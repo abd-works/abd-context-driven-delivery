@@ -13,6 +13,7 @@ from harness.guidance.practice_formats import DrawnPart, PracticeFormats, Render
 from harness.guidance.cells_placed import CellsPlaced, PlacesGathered
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.format import Format
+from harness.whiteboard import ElementId, Whiteboard
 
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramStoryMap
 from cdd_guidance.practices.stories.model.drawn_map import DrawnMap
@@ -20,6 +21,7 @@ from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
 from cdd_guidance.practices.stories.model.story_map import StoryMap
+from cdd_guidance.practices.stories.model.whiteboard.nodes import BOARD_CELL_ROLES
 
 # The key a render order hands a worker process a thin slice under, its story map in Stories' JSON format.
 _THIN_SLICE_ORDER = "thin_slice"
@@ -141,6 +143,13 @@ class StoriesFormats(PracticeFormats):
         if isinstance(drawn, ThinSlicedMap) or not any(epic.read_path == path for epic in drawn.epics):
             return None
         return EpicDrawnAlone(drawn, path)
+
+    def read_back_by(self, format: Format, cell: str) -> bool:
+        """Whether a story map drawing in format is read back by where the cell stands: on a board, each bar, card, actor
+        and estimate is, and a screen card under a story, which reading the board passes over, is not. A render that
+        knows no story's screens keeps the screen cards of the board it draws over at the back of the board, after the
+        last epic's cards, so they stood across every epic and each edit drew the whole board (card c682c9808a5b)."""
+        return format.extension != Whiteboard.SUFFIX or ElementId.read(cell).role in BOARD_CELL_ROLES
 
     def _drawn_map(self, drawn: StoryMap | ThinSlicedMap) -> DrawnMap:
         return DrawnMap(drawn.story_map, with_slice=True) if isinstance(drawn, ThinSlicedMap) else DrawnMap(drawn, with_slice=False)

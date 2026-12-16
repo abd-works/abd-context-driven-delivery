@@ -8,7 +8,7 @@ render nothing is gathered.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, NamedTuple
@@ -34,7 +34,7 @@ class CellsPlaced(NamedTuple):
     so a place elsewhere may be one a person gave; none from an adapter that did not look, as when it moved nothing."""
 
     cells: tuple[PlacedCell, ...] = ()
-    laid_out: dict[str, Box] | None = None
+    laid_out: Mapping[str, Box] | None = None
 
     @property
     def data(self) -> dict[str, Any]:

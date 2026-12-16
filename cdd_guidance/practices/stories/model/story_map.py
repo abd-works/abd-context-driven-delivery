@@ -5,6 +5,7 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 
 from __future__ import annotations
 
+import functools
 import json
 import operator
 from contextlib import nullcontext
@@ -168,6 +169,13 @@ class ChildBand:
         return count == 0 or self.fewest <= count <= self.most
 
 
+@functools.lru_cache(maxsize=16384)
+def _slug_of(name: str) -> str:
+    """A name as a cell id or a folder spells it, worked out once for each name: a drawing asks it of every card
+    beside each card it places, millions of times on this repository's story map (card c682c9808a5b)."""
+    return Name(name).title_slug or "node"
+
+
 @dataclass(frozen=True)
 class LayerBands:
     """The band of each layer of a story map (`child-count-fits-layer`): a node holding sub-epics groups outcomes; a
@@ -303,7 +311,7 @@ class StoryNode(PersistentNode, ABC):
     def slug(self) -> str:
         """The node's name as a cell id or a folder spells it, `place-order`; `node` for a node whose name has no
         letters."""
-        return Name(self.name).title_slug or "node"
+        return _slug_of(self.name)
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None):
         super().__init__(name, sequential_order, graph)

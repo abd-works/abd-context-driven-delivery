@@ -180,7 +180,7 @@ class DrawnAgain:
         if beside is None:
             return False
         part = KeptDocument(self._format, rendered.layout_kept, self._drawing, rewritten=rendered.rewritten).onto(ids.only(held, beside.own), str(rendered.content)).text
-        text = ids.replaced(held, beside.own, part) if ids.stands_clear(held, part, beside) else None
+        text = ids.replaced(held, beside.own, part) if ids.stands_clear(held, part, beside, lambda cell: formats.read_back_by(self._format, cell)) else None
         if text is None:
             return False
         text = self._written(text, held, files)

@@ -6,7 +6,7 @@ own cells, and taken off it for a node removed, every other line of the drawing 
 import json
 
 from expects import equal, expect, have_key
-from mamba import context, description, it
+from mamba import before, context, description, it
 
 from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
 from harness.markdown.format import Format
@@ -213,6 +213,18 @@ with description("the ids a render gives a drawing's cells"):
 
         with it("should find none for a part whose first element the board does not hold"):
             expect(DrawnIds(Format("claude_artifact")).of_top_part(_MAP_BOARD, "epic.gone", _TOPS)).to(equal(None))
+
+        with context("that keeps at its back a screen card drawn under a story of the part, which reading passes over"):
+            with before.each:
+                self.board = json.loads(_MAP_BOARD)
+                self.board["order"].append("screen.packed")
+                self.board["elements"]["screen.packed"] = {"type": "shape", "text": "Packing page", "x": 210, "y": 300, "w": 50}
+                self.board = json.dumps(self.board)
+                self.alone = _board(("epic.ship", {"type": "shape", "text": "Ship", "x": 200, "y": 0, "w": 150}), ("subepic.0.pack", {"type": "shape", "text": "Pack", "x": 200, "y": 100, "w": 100}))
+
+            with it("should hold the part drawn alone to stand clear of the parts beside it that reading finds"):
+                beside = DrawnIds(Format("claude_artifact")).of_top_part(self.board, "epic.ship", _TOPS)
+                expect(DrawnIds(Format("claude_artifact")).stands_clear(self.board, self.alone, beside, lambda cell: not cell.startswith("screen."))).to(equal(True))
 
         with it("should put the part drawn alone in where its elements were, in the board's order"):
             alone = _board(("epic.ship", {"type": "shape", "text": "Ship", "x": 200, "y": 0, "w": 150}), ("story.user.label", {"type": "shape", "text": "Label", "x": 260, "y": 200, "w": 50}))

@@ -95,6 +95,9 @@ class _PartsOfMaps(_WholeMaps):
     def part_drawn_alone(self, drawn, path):
         return self._formats.part_drawn_alone(drawn, path)
 
+    def read_back_by(self, format, cell):
+        return self._formats.read_back_by(format, cell)
+
     def render(self, request):
         self.alone += isinstance(request.drawn, EpicDrawnAlone)
         return self._formats.render(request)

@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import copy
 import math
-from bisect import bisect_left
-from collections.abc import Collection
+from bisect import bisect_left, bisect_right
+from collections.abc import Collection, Mapping
 from typing import Callable, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import BarsInColumns, DiagramStoryCell, DiagramStoryMap, LaidOutEpic, LaidOutStory
@@ -73,16 +73,18 @@ class HeldStoryMap(NamedTuple):
     @property
     def frames(self) -> Set[str]:
         """Each element of the person's drawn round a bar or a card, which stands in no card's way but where its words
-        are (``words_framed``)."""
-        drawn = [cell.box for cell in self.cells.values()]
+        are (``words_framed_of``)."""
+        drawn = sorted((cell.box for cell in self.cells.values()), key=lambda box: box.x)
         narrowest = min((box.w for box in drawn), default=0)
         own = ((name, box) for name, box in self.boxes.items() if name not in self.cells and box.w >= narrowest)
-        return {name for name, box in own if any(_is_round(box, each) for each in drawn)}
+        # Only a cell starting within an element's width can be inside it: on this repository's story map every element
+        # of the person's was compared with every cell, two million times an edit (card c682c9808a5b).
+        starts = [box.x for box in drawn]
+        return {name for name, box in own if any(_is_round(box, each) for each in drawn[bisect_left(starts, box.x):bisect_right(starts, _right(box))])}
 
-    @property
-    def words_framed(self) -> List[Box]:
-        """Where the words of the frames may stand, which a card would cover."""
-        return [line for name in self.frames if name in self.words for line in self.words[name].boxes_in(self.boxes[name])]
+    def words_framed_of(self, frames: Set[str]) -> List[Box]:
+        """Where the words of frames, the frames (``frames``) worked out once, may stand, which a card would cover."""
+        return [line for name in frames if name in self.words for line in self.words[name].boxes_in(self.boxes[name])]
 
 
 class MapPart(NamedTuple):
@@ -189,6 +191,30 @@ class RoomMade:
         return moved
 
 
+class LaidOutWhenAsked(Mapping[str, Box]):
+    """The box a layout alone puts each cell of a drawing in, by its id, laid out only once something reads it: only a
+    drawing with no record of where CDD last drew it reads it (*PlacesPutBack*), and laying the whole map out for every
+    edit's draw took a fifth of a story added (card c682c9808a5b)."""
+
+    def __init__(self, laid_out: Callable[[], Dict[str, Box]]) -> None:
+        self._laid_out = laid_out
+        self._boxes: Optional[Dict[str, Box]] = None
+
+    def __getitem__(self, name: str) -> Box:
+        return self._made()[name]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._made())
+
+    def __len__(self) -> int:
+        return len(self._made())
+
+    def _made(self) -> Dict[str, Box]:
+        if self._boxes is None:
+            self._boxes = self._laid_out()
+        return self._boxes
+
+
 class StoryMapDrawnAgain:
     """A story map drawn over a drawing that held it before an edit (*HeldStoryMap*). Each card stays where it stood, and
     the cards the drawing does not hold in their place are put among them (*StoryMapPlaces*). A drawing that stands as a
@@ -208,7 +234,7 @@ class StoryMapDrawnAgain:
             drawn = self._drawn_with_room(drawn, misplaced, bars)
         if PlacesGathered.is_gathering():
             cells = DrawnCells(self._map.held_in(drawn).cells_drawn(bars.others), self._held.boxes)
-            PlacesGathered.note(CellsPlaced(cells.placed, None if keeps_every_place else self._boxes_laid_out()))
+            PlacesGathered.note(CellsPlaced(cells.placed, None if keeps_every_place else LaidOutWhenAsked(self._boxes_laid_out)))
         return drawn
 
     def _boxes_laid_out(self) -> Dict[str, Box]:
@@ -255,7 +281,8 @@ class StoryMapDrawnAgain:
         """The room others take from a card: a bar the map no longer has takes none, and one drawn round a card only where
         its words are."""
         bars = {name for name, cell in self._held.cells.items() if cell.role in ("epic", "subepic")}
-        return [self._held.boxes[name] for name in others - self._held.frames - bars] + self._held.words_framed
+        frames = self._held.frames
+        return [self._held.boxes[name] for name in others - frames - bars] + self._held.words_framed_of(frames)
 
     def _stands_as_laid(self, part: MapPart) -> bool:
         held = self._held.boxes.get(part.drawn_id)
@@ -292,9 +319,13 @@ class StoryMapPlaces:
         self._top = [epic for epic in story_map.drawn_epics if isinstance(epic, LaidOutEpic)]
         self._epics: List[LaidOutEpic] = [each for epic in self._top for each in [epic, *epic.descendants.epics()]]
         self._bars = held.bars
-        self._frames, self._words = held.frames, held.words_framed
-        self._loose = {id(story) for epic in self._epics for story in self._out_of_place(epic)}
+        self._frames = held.frames
+        self._words = held.words_framed_of(self._frames)
+        # Where the drawing holds each story, by the story's id, worked out once: a story's drawn id is spelt from its
+        # name and its neighbours', and the places tried for one card asked it of every other card (card c682c9808a5b).
+        self._held_boxes = {id(story): cell.box for epic in self._epics for story in epic.stories if (cell := held.cells.get(story.drawn_id)) is not None}
         bars = BarsInColumns(self._bars)
+        self._loose = {id(story) for epic in self._epics for story in self._out_of_place(epic, bars)}
         self._loose |= {id(epic) for epic in self._epics if self._estimate_is_out_of_place(epic, bars)}
         self._pitch = story_map.story_class.pitch
         self._taken = TakenPlaces(self._pitch, [])
@@ -324,10 +355,9 @@ class StoryMapPlaces:
         ids = {epic.drawn_id, *(drawn for story in epic.stories if story.placed for drawn in story.drawn_ids)}
         return ids | {epic.estimate_id} if epic.placed_estimate else ids
 
-    def _out_of_place(self, epic: LaidOutEpic) -> List[LaidOutStory]:
+    def _out_of_place(self, epic: LaidOutEpic, bars: BarsInColumns) -> List[LaidOutStory]:
         """The fewest stories of epic to place again for the drawing to read its stories in order: each it does not hold
         under epic's bar, and each that stands before one it should follow."""
-        bars = BarsInColumns(self._bars)
         held = [(story, cell) for story in epic.stories if (cell := self._held.cells.get(story.drawn_id)) is not None]
         under = [(story, (cell.x, cell.y)) for story, cell in held if (bar := cell.owner_among(bars)) is not None and bar is self._held.cells.get(epic.drawn_id)]
         in_order = {id(under[at][0]) for at in _longest_rising([place for _, place in under])}
@@ -407,7 +437,7 @@ class StoryMapPlaces:
         return (epic.story_pitch - epic.story_class.size) / 2
 
     def _box_of(self, story: LaidOutStory) -> Box:
-        return story.placed or self._held.cells[story.drawn_id].box
+        return story.placed or self._held_boxes[id(story)]
 
     def _stands_under_another(self, place: Box, epic: LaidOutEpic) -> bool:
         """Whether place, beside a card of epic, reaches under a bar that is neither epic's nor over it, which would read
@@ -417,8 +447,8 @@ class StoryMapPlaces:
     def _takes_in_another_card(self, place: Box, epic: LaidOutEpic) -> bool:
         start, end = _right(self._held.cells[epic.drawn_id].box), _right(place) + self._inset(epic)
         own = {id(epic), *(id(each) for each in epic.descendants.epics())}
-        others = [story for each in self._epics if id(each) not in own for story in each.stories if story.placed or story.drawn_id in self._held.cells]
-        return any(start <= box.x + box.w / 2 <= end for box in map(self._box_of, others))
+        boxes = (story.placed or self._held_boxes.get(id(story)) for each in self._epics if id(each) not in own for story in each.stories)
+        return any(start <= box.x + box.w / 2 <= end for box in boxes if box is not None)
 
     def _reaches_another_bar(self, place: Box, epic: LaidOutEpic) -> bool:
         over = {self._held.cells[epic.drawn_id].cell_id}

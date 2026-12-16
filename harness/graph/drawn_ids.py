@@ -517,14 +517,16 @@ class DrawnIds:
         board["elements"] = {key: held[key] for key in order}
         return json.dumps(board, indent=1, ensure_ascii=False)
 
-    def stands_clear(self, text: str, part: str, beside: TopPartCells) -> bool:
+    def stands_clear(self, text: str, part: str, beside: TopPartCells, read_back: Callable[[str], bool] = lambda cell: True) -> bool:
         """Whether part, a drawing of one part at the top of the model drawn alone, stands clear across text, the
-        drawing, of every cell drawn for the parts at the top beside it (beside): after those before it and before
-        those after it, so the drawing read back by where its cells sit finds each part as it did. A story added to an
-        epic that crowds the next epic's cards is drawn with the whole map, which lays out again what it must."""
+        drawing, of every cell drawn for the parts at the top beside it (beside) that the drawing is read back by
+        (read_back): after those before it and before those after it, so the drawing read back by where its cells sit
+        finds each part as it did. A story added to an epic that crowds the next epic's cards is drawn with the whole
+        map, which lays out again what it must. A cell reading passes over, such as the screen card a render kept at the
+        back of a board under a story it no longer links, says nothing of which part a cell is in (card c682c9808a5b)."""
         spans = self._spans(text)
-        left = [end for cell in beside.left if cell in spans for end in spans[cell]]
-        right = [end for cell in beside.right if cell in spans for end in spans[cell]]
+        left = [end for cell in beside.left if cell in spans and read_back(cell) for end in spans[cell]]
+        right = [end for cell in beside.right if cell in spans and read_back(cell) for end in spans[cell]]
         drawn = [end for cell, span in self._spans(part).items() if cell not in PAGE_CELLS for end in span]
         return not drawn or ((not left or max(left) <= min(drawn)) and (not right or max(drawn) <= min(right)))
 
