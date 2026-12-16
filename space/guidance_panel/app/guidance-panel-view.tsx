@@ -16,7 +16,7 @@ export function GuidancePanelView({ panel, rightPanel }: { panel: GuidancePanel;
   return (
     <header className="guidance-panel" aria-label="Guidance panel">
       <div className="guidance-panel-head">
-        <SessionsView session={panel.session} names={panel.session ? panel.sessions.names : []} opening={panel.opening} onOpen={(name) => void panel.openNamed(name)} />
+        <SessionsView session={panel.session} names={panel.session ? panel.sessionNames : []} opening={panel.opening} onOpen={(name) => void panel.openNamed(name)} />
         <GuidanceSelectionView selection={panel.guidance} onToggle={(part, name) => void panel.toggleGuidance(part, name)} onOpenViolations={(practice, fidelity) => void rightPanel?.openReport(practice, fidelity)} />
       </div>
       <div className="guidance-panel-bar">

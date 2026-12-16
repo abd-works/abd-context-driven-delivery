@@ -224,6 +224,13 @@ describe('the guidance page opened on the session graph-fixes', () => {
     expect(panel().textContent).toContain('Reading the open session…');
   });
 
+  it('should draw the panel for a session its address names while the server still reads every session', async () => {
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&session=graph-fixes`);
+    server.held.set('/sessions/show', new Promise(() => undefined));
+    await openPage();
+    expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' })).value).toBe('graph-fixes');
+  });
+
   it('should name the repository, not the checkout the session works in', async () => {
     await openPage();
     expect((await screen.findByText('abd-cdd')).title).toBe(WORKTREE);

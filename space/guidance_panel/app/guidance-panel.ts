@@ -44,6 +44,9 @@ export class GuidancePanel {
   failure = '';
   private openSession: SessionData | null = null;
   private shownPanes: PaneData[] | null = null;
+  // Whether the server has answered the sessions a person can open: a session the address names opens beside that read,
+  // and may show first.
+  private areSessionsRead = false;
   // Whether what the page's address asks for was opened, which the panel does once.
   private isLinkOpened = false;
   // Counts the sessions opened, so an answer about the session before is dropped.
@@ -64,6 +67,12 @@ export class GuidancePanel {
   // The session the page shows, once the server has answered it.
   get session(): SessionData | null {
     return this.openSession;
+  }
+
+  // The sessions a person can open, once the server has answered them; before, only the session the page shows.
+  get sessionNames(): string[] {
+    if (this.areSessionsRead) return this.sessions.names;
+    return this.openSession ? [this.openSession.name] : [];
   }
 
   // The panes, each on or off; null until they are read.
@@ -120,7 +129,10 @@ export class GuidancePanel {
   // Reads the sessions a person can open beside opening the one called name; the session open in the checkout shows
   // when no name is given or the one named does not open.
   private async openSessionOf(name: string): Promise<void> {
-    const reading = this.attempt('Reading the sessions', async () => void (await this.sessions.show()));
+    const reading = this.attempt('Reading the sessions', async () => {
+      await this.sessions.show();
+      this.areSessionsRead = true;
+    });
     if (name) await this.openSessionNamed(name);
     if ((await reading) && !this.openSession) this.show(this.sessions.openSession);
   }
