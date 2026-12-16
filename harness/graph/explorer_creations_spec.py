@@ -66,6 +66,16 @@ def _labels(project: BoardsProject, entry: dict) -> list[str]:
     return [child["label"] for child in project.call_from_chat("graph.explorer_branch", node_id=entry["node"]["node_id"], filter=_FILTER)["children"]]
 
 
+def _placed(answer: dict) -> list[tuple[str, str, str, str]]:
+    """Where the answer of graph.batch says the tree shows each node its edit made: the id of the entry it sits under,
+    of the entry before it there, and its own id and file."""
+    return [(made["under"], made["after"], made["entry"]["node"]["node_id"], made["entry"]["node"]["source"]["file"]) for made in answer["edits"][0]["made"]]
+
+
+def _ids(entry: dict, *labels: str) -> list[str]:
+    return [entry["node"]["node_id"], *(_child(entry, label)["node"]["node_id"] for label in labels)]
+
+
 def _headings(text: str) -> list[str]:
     return re.findall(r"^##? .*$", text, re.M)
 
@@ -83,6 +93,7 @@ with description("a top-level node made from what its practice's root offers, se
         ]
         self.stories, self.ddd, self.ux = (_tree(self.project, practice) for practice in ("stories", "ddd", "ux"))
         self.texts = {file: self.project.text_of(file) for file in (DOCUMENT, OTHER)}
+        self.renamed = self.project.call_from_chat("graph.batch", edits=[{"tool": "epic.rename", "arguments": {"file": MAP, "read_path": "gift-books", "name": "Gift Cards"}}])
 
     with after.all:
         self.made.remove()
@@ -116,6 +127,27 @@ with description("a top-level node made from what its practice's root offers, se
 
     with it("should show the new screen after the map's last screen, before its context"):
         expect(_labels(self.project, _child(self.ux, "Shop"))).to(equal(["Book List", "Basket", "context"]))
+
+    with context("the answer of each edit, which the tree draws the new node from at once"):
+        with it("should place the new epic under the Story Map, after Sell Books, as the node the tree reads"):
+            area, before, made = _ids(_child(self.stories, "Story Map"), "Sell Books", "Gift Books")
+            expect(_placed(self.answers[0])).to(equal([(area, before, made, MAP)]))
+
+        with it("should place the new increment under Increments, after Quantities, as the node the tree reads"):
+            area, before, made = _ids(_child(self.stories, "Increments"), "Quantities", "Gift Wrap")
+            expect(_placed(self.answers[1])).to(equal([(area, before, made, SLICE)]))
+
+        with it("should place the new bounded context at the top of the DDD tree, after Catalogue, as the node the tree reads"):
+            root, before, made = _ids(self.ddd, "Catalogue", "Shipping")
+            expect(_placed(self.answers[2])).to(equal([(root, before, made, OTHER)]))
+
+        with it("should place the new screen under its map, after Book List"):
+            shop = self.project.call_from_chat("graph.explorer_branch", node_id=_child(self.ux, "Shop")["node"]["node_id"], filter=_FILTER)
+            map_id, before, made = _ids(shop, "Book List", "Basket")
+            expect(_placed(self.answers[3])).to(equal([(map_id, before, made, UX_MAP)]))
+
+        with it("should place nothing for an edit that made no node, such as a rename"):
+            expect((self.renamed["failed"], _placed(self.renamed))).to(equal((False, [])))
 
 
 with description("a new bounded context offered where the tree lists the contexts in another order than their document") as self:

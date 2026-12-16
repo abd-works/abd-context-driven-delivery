@@ -17,7 +17,8 @@ from harness.graph.write_failures import FailedWrite, HandEdit
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
-    from harness.graph.graph import Graph
+    from harness.graph.explorer import MadeInTree
+    from harness.graph.graph import Graph, Node
 
 
 class NoServerToAnswer(LookupError):
@@ -40,8 +41,9 @@ class EditAnswered:
     a node tool answers its whole model, which fifty edits would send fifty times; what the node it changed tells with
     its answer (``PersistentNode.told_with_answer``) is answered for every edit."""
 
-    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None, told: dict[str, list[str]] | None = None, refusal: str = "") -> None:
+    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None, told: dict[str, list[str]] | None = None, refusal: str = "", made: list[MadeInTree] | None = None) -> None:
         self._tool = tool
+        self._made = list(made or [])
         self._position = position
         self._failure = failure
         self._refusal = refusal
@@ -59,7 +61,7 @@ class EditAnswered:
         from harness.graph.persistent_node import PersistentNode
 
         edited = self.edited.as_answered() if isinstance(self.edited, PersistentNode) else self.edited
-        return EditAnswered(self._tool, self._position, self.answered if edited is None else edited, self._failure, self.edited, self._told, self._refusal)
+        return EditAnswered(self._tool, self._position, self.answered if edited is None else edited, self._failure, self.edited, self._told, self._refusal, self._made)
 
     @property
     @data_field
@@ -94,6 +96,13 @@ class EditAnswered:
         """What the node the edit changed tells that the edit left for the caller to look at, by the name of its field,
         such as a member rename's `calls_left_alone`; empty for most edits."""
         return dict(self._told)
+
+    @property
+    @data_field
+    def made(self) -> list[MadeInTree]:
+        """Each node the edit made, where the explorer tree shows it, which a view draws at once; none for an edit
+        that made no node, such as a rename, a move or a removal, or that failed."""
+        return list(self._made)
 
 
 class BatchAnswered:
@@ -283,6 +292,7 @@ class NodeBatch:
         host = self._call.request.mcp_host
         # Each edit notes the node it changed on the call being answered, the batch's, so it is read after each edit.
         self._call.edited = None
+        held = _HeldBefore(self._graph)
         try:
             if host is None:
                 raise NoServerToAnswer()
@@ -293,7 +303,24 @@ class NodeBatch:
         edited = self._call.edited
         # Taken as the edit is made, since a later edit of the same node leaves it telling its own.
         told = edited.told_with_answer if isinstance(edited, PersistentNode) else None
-        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told)
+        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told, made=self._graph.made_in_tree(held.made()))
+
+
+class _HeldBefore:
+    """How many nodes each practice open held before an edit, which finds the nodes the edit made: those held since,
+    when the practice holds that many more, read off the end of each type's nodes (``PracticeNodes.held_since``). A
+    rename or a move holds a node again in place of the one let go of, and so makes none."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._marks = {key: (practice.reading.in_graph, practice.reading.in_graph.holding_mark()) for key, practice in graph.practices.opened.items()}
+
+    def made(self) -> list[Node]:
+        made: list[Node] = []
+        for nodes, mark in self._marks.values():
+            since = nodes.held_since(mark)
+            if since and sum(nodes.holding_mark().values()) - sum(mark.values()) == len(since):
+                made.extend(since)
+        return made
 
 
 class _WritesTaken:

@@ -537,6 +537,49 @@ class ExplorerLevel:
         return answered_rules(node).chosen(self._wanted.violations, list(self._wanted.rules))
 
 
+class MadeInTree:
+    """A node an edit made, where the explorer tree shows it: its entry, read as the tree reads it, the id of the entry
+    it sits under, its home parent's or that of the area of a practice's root holding it (the Story Map holds a new
+    epic), and the id of the entry before it there, empty when it comes first. A view draws the node from it at once,
+    whole, with the path and file its tools name it by, so it can be moved, renamed or removed before the tree is read
+    again, which took 10-18 s on this repository's graph (card 283f5dc7c4af)."""
+
+    def __init__(self, entry: ExplorerEntry, under: str, after: str) -> None:
+        self._entry = entry
+        self._under = under
+        self._after = after
+
+    @classmethod
+    def of(cls, node: Node, level: ExplorerLevel) -> MadeInTree | None:
+        """node's place at its home parent, its entry as level keeps it; None for a practice's root, or a node the
+        level keeps nothing of."""
+        parent = node.parent
+        entry = level.opened(node, parent) if parent is not None else None
+        if parent is None or entry is None:
+            return None
+        under, beside = _RootAreas(parent).holding_node(node)
+        ids = [each.node_id for each in beside]
+        place = ids.index(node.node_id) if node.node_id in ids else 0
+        return cls(entry, under.node_id, ids[place - 1] if place > 0 else "")
+
+    @property
+    @data_field
+    def entry(self) -> ExplorerEntry:
+        return self._entry
+
+    @property
+    @data_field
+    def under(self) -> str:
+        """The node id of the entry the node sits under."""
+        return self._under
+
+    @property
+    @data_field
+    def after(self) -> str:
+        """The node id of the entry before it there; empty when it comes first."""
+        return self._after
+
+
 class _RootAreas:
     """The areas a practice's root shows its entries in (``PracticeReading.explorer_areas``), such as the Story Map
     holding the epics and the Increments holding the thin slice's increments: each area an entry of its own, in the
@@ -561,6 +604,17 @@ class _RootAreas:
                 placed.update(entry.node.node_id for entry in inside)
                 held.append(ExplorerEntry(node.practice.reading.in_graph.area(name), inside, label=name))
         return [*held, *(entry for entry in entries if entry.node.node_id not in placed)]
+
+    def holding_node(self, child: Node) -> tuple[Node, list[Node]]:
+        """The entry child sits under at this node, the area holding it at a practice's root that has areas, else this
+        node, with the nodes beside it there, in their order."""
+        node = self._node
+        areas = node.practice.reading.explorer_areas if node.type == "Practice" and node.practice is not None else ()
+        for name, kind in areas:
+            ids = {edge.child.node_id for edge in node.graph.edges.from_parent(kind, node)}
+            if child.node_id in ids:
+                return node.practice.reading.in_graph.area(name), [each for each in node.children if each.node_id in ids]
+        return node, list(node.children)
 
 
 class _LevelLabels:

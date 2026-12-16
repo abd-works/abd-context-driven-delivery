@@ -27,7 +27,7 @@ from harness.graph.drawn_file import DrawnFile
 from harness.graph.editable_facts import EditableFact, EditableFacts
 from harness.graph.edge import CAME, GATHERED, WENT, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.node_batch import BatchAnswered, NodeBatch
-from harness.graph.explorer import ExplorerEntry, ExplorerLevel, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
+from harness.graph.explorer import ExplorerEntry, ExplorerLevel, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, MadeInTree, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind, text_at
@@ -1570,6 +1570,12 @@ class GraphExplorer:
         level = ExplorerLevel(Filter(self, self.practices.narrowed(filter)))
         kept = level.opened(node, node.parent)
         return kept if kept is not None else ExplorerEntry(node, label=level.label_at(node, node.parent))
+
+    def made_in_tree(self, nodes: list[Node]) -> list[MadeInTree]:
+        """Where the explorer tree shows each of nodes, which an edit made, read as explorer_trees reads them with no
+        filter but the session's areas; none for a node the tree keeps nothing of."""
+        level = ExplorerLevel(Filter(self, self.practices.narrowed(None)))
+        return [made for node in nodes if (made := MadeInTree.of(node, level)) is not None]
 
 
 class PracticeNodes:

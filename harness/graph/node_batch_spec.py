@@ -89,6 +89,10 @@ class _EditedGraph:
         """The fidelity format whose outputs name path: the markdown file the story map's, the drawing its drawio."""
         return {"map.md": [_MARKDOWN], "map.drawio": [_DRAWIO]}.get(path, [])
 
+    def made_in_tree(self, nodes: list) -> list:
+        """No practice is open, so no edit makes a node the tree shows."""
+        return []
+
 
 class _NodeLeavingLines(PersistentNode):
     """A node whose edit left lines as they were, which it tells with its answer."""
