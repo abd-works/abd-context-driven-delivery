@@ -11,6 +11,7 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import walk
 from harness.graph.graph import Source
 from harness.graph.skipped_folders import skips_folder
+from harness.markdown.front_matter import FrontMatter
 from harness.process.whole_path import whole_path
 
 
@@ -39,6 +40,18 @@ SCREEN_SPEC_STEM = ".story.ui.spec"
 _MARKDOWN = ".md"
 # A story's own markdown file: `submit_order_story.test.md`, `submit_order_story.spec.md`.
 STORY_FILE_SUFFIXES = ("_story.test.md", "_story.spec.md")
+# What the front matter of a scenarios file says it is (`artifact: [story-scenarios]`), as the scenarios template
+# writes it, so a file of scenarios with no step yet still reads as one.
+SCENARIOS_ARTIFACT = "story-scenarios"
+_SCENARIOS_TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "md" / "scenarios.md"
+
+
+def scenarios_front_matter() -> str:
+    """The front matter the scenarios template opens a scenarios file with, its ``---`` lines included, which a story's
+    first scenarios file is written under."""
+    return f"---\n{FrontMatter.of_file(_SCENARIOS_TEMPLATE).settings}\n---"
+
+
 # What the name of a file holding scenarios every tier runs says, in each language: `fill_cart.story.shared.py`.
 SHARED_STORY_FILE = ".story.shared."
 # The markdown a map's increments are written in, in the order a folder is searched for them.

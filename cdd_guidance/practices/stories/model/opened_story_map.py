@@ -46,7 +46,7 @@ from cdd_guidance.practices.stories.model.story_section_moved_in_graph import St
 from cdd_guidance.practices.stories.model.text_left_in_scenarios_file import TextLeftInScenariosFile
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
-from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SCREEN_SPEC_STEM, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside, story_tests_of
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SCREEN_SPEC_STEM, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside, scenarios_front_matter, story_tests_of
 
 # The fact the notes under a story's heading in a scenarios file are kept in.
 _NOTES_FACT = "notes"
@@ -1747,8 +1747,9 @@ class OpenedStoryMap(OpenedSections):
 
     def _save_first_scenarios_file(self, story: StoryNode) -> StoryMap:
         """Save the first scenario of story, a story of this map no scenarios file holds, by writing its scenarios file in
-        the story's own folder under story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), the story
-        map left as it was, and having the knowledge graph read that one file; a scenario a story test already writes has
+        the story's own folder under story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), under the
+        scenarios template's front matter (``scenarios_front_matter``), so it reads by itself as a scenarios file before
+        its scenario has a step, the story map left as it was, and having the knowledge graph read that one file; a scenario a story test already writes has
         the steps it has there. Refused (``_refused_off_own_lines``) when a
         file is already there, since it holds what the graph did not read as this story's."""
         # The markdown story map's module imports this one.
@@ -1761,8 +1762,10 @@ class OpenedStoryMap(OpenedSections):
         tests = self._story_tests_holding(path)
         if tests:
             story.scenarios = [self._scenario_in(tests[0], path)]
+        written = MarkdownStory.copy_of(story)
+        written.front_matter = written.front_matter or scenarios_front_matter()
         with self._taking_turns:
-            self._session.graph.file_texts.write_now(file, MarkdownStory.copy_of(story).scenarios_text())
+            self._session.graph.file_texts.write_now(file, written.scenarios_text())
             try:
                 root = Path(self._practice.reading.in_graph.source_root)
                 self._session.session_graph.read_again([file, *(root / test for test in tests)])
