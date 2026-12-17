@@ -115,6 +115,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + child_written(add: NodeAdd): Node
 + for_chat(call: ToolCall): object
 + path_moved_to(edit: str, arguments: Mapping[str, Any]): str | None
++ refused_if_own_code_left(): None
 
 // Keeping the Change
 + persist(change: NodeChange): PersistentNode
