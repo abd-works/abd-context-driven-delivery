@@ -7,11 +7,13 @@
  * Story: Render Practice Graph In Practice Explorer (.context/story-map.md, Explore Content With Practice Explorer).
  */
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
-import { useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { GuidancePanel } from '../../../../space/guidance_panel/app/guidance-panel'
 import { KnowledgeGraphPane, PANEL_WAIT_LIMIT_MS } from '../../../../space/guidance_panel/app/knowledge-graph/KnowledgeGraphPane'
 import { pageApi } from '../../../../space/guidance_panel/app/page-api'
+import { PageLink } from '../../../../space/guidance_panel/app/page-link'
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
 
@@ -85,15 +87,122 @@ class SlowTreesServer {
   }
 }
 
+// The cdd server as the guidance panel and the pane reach it: checkout-flow and billing to open, each choosing Stories and
+// Clean Engineering in the specification stage, with no pattern; the waiting read of a selection never answers, as
+// while nobody presses anything elsewhere. What the stages, practices and formats show (graph-filter) fails while
+// filterFailure says why, and waits while filterHeld until the test lets it answer. The trees are SlowTreesServer's.
+class PanelServer {
+  readonly trees = new SlowTreesServer()
+  filterFailure = ''
+  filterHeld = false
+  private readonly heldFilters: (() => void)[] = []
+  // Each path the panel asked, in order, so a test counts what a press read again.
+  readonly asked: string[] = []
+
+  releaseFilters(): void {
+    this.filterHeld = false
+    this.heldFilters.splice(0).forEach((answer) => answer())
+  }
+
+  askedSince(from: number, path: RegExp): number {
+    return this.asked.slice(from).filter((each) => path.test(each)).length
+  }
+
+  readonly fetch = async (url: string, init?: RequestInit): Promise<Response> => {
+    const path = String(url).replace(/^.*\/api/, '')
+    const answer = this.panelAnswer(path, init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {})
+    if (answer === undefined) return this.trees.fetch(url, init)
+    this.asked.push(path)
+    if (path.endsWith('/graph-filter')) return this.graphFilter()
+    return answered(await answer)
+  }
+
+  private async graphFilter(): Promise<Response> {
+    if (this.filterHeld) await new Promise<void>((answer) => this.heldFilters.push(answer))
+    if (this.filterFailure) return answered({ error: this.filterFailure }, 500)
+    return answered({ stage: 'specification' })
+  }
+
+  private panelAnswer(path: string, body: Record<string, unknown>): unknown {
+    if (path === '/sessions/show') return { names: ['checkout-flow', 'billing'], open_session: panelSession('checkout-flow') }
+    if (path === '/sessions/open') return panelSession(String(body.name))
+    if (path === '/pane-layout/show') return { panes: [] }
+    if (path.startsWith('/fix-sending/')) return { chat: null, chats: [], sends_directly: false }
+    if (/^\/ticket\/.+\/overlay-choices$/.test(path)) return []
+    const named = /^\/session\/([^/]+)\/(show|guidance-selection|guidance-selection-after|graph-filter)$/.exec(path)
+    if (!named) return undefined
+    if (named[2] === 'show') return panelSession(named[1])
+    if (named[2] === 'guidance-selection') return CHOSEN
+    if (named[2] === 'guidance-selection-after') return new Promise(() => undefined)
+    return null
+  }
+}
+
+// An answer as fetch gives it, read without the timers a real body's stream waits on.
+const answered = (payload: unknown, status = 200) => {
+  const text = JSON.stringify(payload)
+  return { ok: status < 400, status, headers: new Headers(), text: async () => text, json: async () => payload } as unknown as Response
+}
+
+const panelSession = (name: string) => ({ name, session_file: name, root: 'C:/dev/checkout-flow', repo_name: 'checkout-flow' })
+// The stages, practices and formats each session has chosen: Stories and Clean Engineering in the specification stage.
+const CHOSEN = {
+  version: 1, is_stage_chosen: true,
+  stages: [{ name: 'specification', title: 'Specification', is_selected: true }], covered_stages: ['Specification'],
+  practices: [['stories', 'Stories'], ['clean_engineering', 'Clean Eng']].map(([key, short_name]) => ({ key, short_name, colour: '#888', is_selected: true })),
+  formats: [], fidelities: [], files_shown: 'session', rules: [], is_cross_file: false, change_count: 0, changes_mark: '', commands: {},
+}
+
+// The Knowledge Graph pane as the guidance page draws it over the page's real guidance panel: what the panel has read is
+// handed to the pane each time the panel changes, and Retry asks the panel for what the pane still waits on.
+function PaneOfPanel({ panel }: { panel: GuidancePanel }) {
+  const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, () => undefined))
+  const [, redraw] = useReducer((count: number) => count + 1, 0)
+  useEffect(() => panel.onChanged(redraw), [panel])
+  return <KnowledgeGraphPane practicesOn={panel.practicesOn} patternsOn={panel.patterns?.on ?? null} nodeFilter={panel.graphFilter} rulesCounted={panel.graphCounted} panelFailure={panel.choiceFailure} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} session={files.session} paths={PAGE_FILES} onAskPanelAgain={() => void panel.readMissingChoice()} />
+}
+
+// The guidance page opened over server: its panel opens checkout-flow and the pane shows beside it. The panel's failures
+// are kept, as the page shows them in its Failures pane.
+async function openedPanel(server: PanelServer): Promise<GuidancePanel> {
+  const panel = new GuidancePanel(pageApi, new PageLink(''), () => undefined)
+  render(<PaneOfPanel panel={panel} />)
+  await act(() => panel.open())
+  return panel
+}
+
+// The fetch the page calls goes to server for one describe, with fake timers alone: the clock moves only when the test
+// moves it, so a wait of 10 seconds is never reached by the time the test itself takes. Each step lets what the page
+// has started answer with settled, which waits on promises alone, since waitFor would wait on the faked clock.
+function panelServedBy(server: PanelServer): void {
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.stubGlobal('fetch', vi.fn(server.fetch))
+  })
+  afterAll(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+}
+
+const PANEL_UNANSWERED_SAID = 'The guidance panel has not answered its choice of stages, practices and formats'
+const FILTER_FAILED = 'the cdd server is starting again'
+const statusSaid = () => screen.queryAllByRole('status').map((status) => status.textContent ?? '').join('\n')
+const retry = () => screen.queryByRole('button', { name: 'Retry' })
+// Lets every answer the page waits on arrive and be drawn, without moving the clock.
+const settled = () => act(async () => {
+  for (let turn = 0; turn < 200; turn += 1) await Promise.resolve()
+})
+
 // The Knowledge Graph pane as the guidance page draws it, with the guidance panel's choice given from outside, null
-// until the panel has answered it; Retry asks the panel again, which the test counts.
+// until the panel has answered it.
 let choose: (nodeFilter: string | null) => void = () => undefined
-let panelAskedAgain = 0
 function PaneOfPage() {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, () => undefined))
   const [nodeFilter, setNodeFilter] = useState<string | null>(null)
   choose = setNodeFilter
-  return <KnowledgeGraphPane practicesOn="stories,clean_engineering" patternsOn="" nodeFilter={nodeFilter} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} session={files.session} paths={PAGE_FILES} onAskPanelAgain={() => (panelAskedAgain += 1)} />
+  return <KnowledgeGraphPane practicesOn="stories,clean_engineering" patternsOn="" nodeFilter={nodeFilter} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} session={files.session} paths={PAGE_FILES} />
 }
 
 // The pane shown with the trees of the specification stage read.
@@ -184,12 +293,14 @@ describe('Render Practice Graph In Practice Explorer', () => {
   })
 
   describe('The Knowledge Graph stops waiting for a guidance panel that does not answer', () => {
-    const server = new SlowTreesServer()
-    servedBy(server)
+    const server = new PanelServer()
+    panelServedBy(server)
 
     it("Given the guidance page opens on checkout-flow's session, and the guidance panel has not answered its chosen stages, practices and formats", async () => {
-      render(<PaneOfPage />)
-      await waitFor(() => expect(loadView()?.textContent ?? '').toContain("Waiting for the guidance panel's choice"))
+      server.filterFailure = FILTER_FAILED
+      await openedPanel(server)
+      await settled()
+      expect(loadView()?.textContent ?? '').toContain("Waiting for the guidance panel's choice")
     })
 
     it('When 10 seconds pass with no answer from the guidance panel', () => {
@@ -198,16 +309,106 @@ describe('Render Practice Graph In Practice Explorer', () => {
     })
 
     it('Then the pane stops showing it waits, and says the guidance panel has not answered its choice of stages, practices and formats', async () => {
-      await waitFor(() => expect(loadView()).toBeNull())
-      expect(screen.getByRole('status').textContent).toContain('The guidance panel has not answered its choice of stages, practices and formats')
+      await settled()
+      expect(loadView()).toBeNull()
+      expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
     })
 
     it('And it offers Retry, which asks the guidance panel for its choice again and shows the pane waits for it again', async () => {
-      const asked = panelAskedAgain
-      screen.getByRole('button', { name: 'Retry' }).click()
-      await waitFor(() => expect(loadView()?.textContent ?? '').toContain("Waiting for the guidance panel's choice"))
-      expect(panelAskedAgain).toBe(asked + 1)
-      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+      const from = server.asked.length
+      await act(async () => retry()!.click())
+      await settled()
+      expect(loadView()?.textContent ?? '').toContain("Waiting for the guidance panel's choice")
+      await settled()
+      expect(server.askedSince(from, /graph-filter$/)).toBe(1)
+      expect(retry()).toBeNull()
+    })
+
+    it("And when the guidance panel's last read failed, it says that failure in the panel's own words", async () => {
+      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS))
+      await settled()
+      expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
+      expect(statusSaid()).toContain(`Reading what the stages, practices and formats show failed: ${FILTER_FAILED}`)
+    })
+  })
+
+  describe('Retry reads again only what the guidance panel is missing', () => {
+    const server = new PanelServer()
+    panelServedBy(server)
+    let from = 0
+
+    it("Given the guidance panel has read checkout-flow's chosen stages, practices and formats, but its read of what they show failed, and the pane says the panel has not answered", async () => {
+      server.filterFailure = FILTER_FAILED
+      await openedPanel(server)
+      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS))
+      await settled()
+      expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
+    })
+
+    it('When the Person retries twice before the guidance panel answers', async () => {
+      server.filterFailure = ''
+      server.filterHeld = true
+      from = server.asked.length
+      await act(async () => retry()!.click())
+      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS))
+      await settled()
+      expect(retry()).toBeTruthy()
+      await act(async () => retry()!.click())
+    })
+
+    it('Then the guidance panel reads again what the chosen stages, practices and formats show, once, and reads nothing else again', () => {
+      expect(server.askedSince(from, /graph-filter$/)).toBe(1)
+      expect(server.asked.slice(from)).toEqual(['/session/checkout-flow/graph-filter'])
+    })
+
+    it("And once that read answers, the pane reads checkout-flow's graph for the choice and shows its Stories and Clean Engineering trees", async () => {
+      server.releaseFilters()
+      await settled()
+      expect(server.trees.readsWaiting).toBe(1)
+      server.trees.answerReads()
+      await settled()
+      expect(treeNamed('stories')).toBeTruthy()
+      expect(treeNamed('clean_engineering')).toBeTruthy()
+    })
+  })
+
+  describe('A new wait for the guidance panel gets its full 10 seconds', () => {
+    const server = new PanelServer()
+    panelServedBy(server)
+    let panel: GuidancePanel
+
+    it("Given the pane said the guidance panel had not answered, and the panel has answered checkout-flow's choice since", async () => {
+      server.filterHeld = true
+      panel = await openedPanel(server)
+      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS))
+      await settled()
+      expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
+      server.releaseFilters()
+      await settled()
+      expect(server.trees.readsWaiting).toBe(1)
+      server.trees.answerReads()
+      await settled()
+      expect(treeNamed('stories')).toBeTruthy()
+    })
+
+    it('When the Person opens another session in the guidance panel', async () => {
+      server.filterHeld = true
+      await act(() => panel.openNamed('billing'))
+    })
+
+    it("Then the pane shows it waits for the guidance panel's choice of the session opened", async () => {
+      await settled()
+      expect(loadView()?.textContent ?? '').toContain("Waiting for the guidance panel's choice")
+      expect(statusSaid()).not.toContain(PANEL_UNANSWERED_SAID)
+    })
+
+    it('And it says the guidance panel has not answered only once 10 seconds more pass with no answer', async () => {
+      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS - 1))
+      expect(statusSaid()).not.toContain(PANEL_UNANSWERED_SAID)
+      expect(retry()).toBeNull()
+      act(() => vi.advanceTimersByTime(1))
+      await settled()
+      expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
     })
   })
 
