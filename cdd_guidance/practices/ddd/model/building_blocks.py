@@ -379,9 +379,10 @@ class DomainClass(DomainNode, OoadClass):
     # domain's building blocks, and a domain event is one of its properties, renamed through its member tools.
     schema_types = ("entityRoot", "entity", "valueObject", "repository", "domainService", "factory", "specification")
     # A responsibility is a bullet of its summary, added and taken off by its responsibility tools and reworded with the
-    # summary (edit_description), and the rules that govern it are written under it by the invariant tools.
+    # summary (edit_description), and the rules that govern it are written under it by the invariant tools, as the
+    # block's own rules are at the summary's end.
     part_types = ("responsibility",)
-    fact_tools = {"responsibility.name": "edit_description", "responsibility.rules": "new_invariant"}
+    fact_tools = {"responsibility.name": "edit_description", "responsibility.rules": "new_invariant", "rules": "new_invariant"}
     # An entity's identity is the one of its own properties named for it, `orderId: OrderId`, which set_identity writes.
     facts_not_edited = {
         "identity": "derived: read from the property named for its identity",
