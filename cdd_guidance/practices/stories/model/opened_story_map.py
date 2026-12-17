@@ -1125,7 +1125,45 @@ class OpenedStoryMap(OpenedSections):
         naming = {} if shared else {root / file: None for path in (new_path, old_path) for file in names.files_naming(path) if (root / file).resolve().parent == folder}
         for file in naming:
             self._story_parted_from(file, story, new_path, format)
-        return bool(shared or naming)
+        on_screen = self._story_parted_on_screen(story, new_path, folder, format)
+        return bool(shared or naming or on_screen)
+
+    def _story_parted_on_screen(self, story: StoryNode, new_path: str, folder: Path, format: str) -> list[Path]:
+        """Move story's describe out of each browser story test of format in folder, its old sub-epic's, into a browser
+        story test of its own under the folder new_path names, the lines above the first describe copied there with
+        their relative imports moved, then have the knowledge graph read both again; the files written. A browser story
+        test is found by the scenarios of the story at new_path it holds (``StoryNamesInCode.lines_on_screen``), since the
+        graph places the scenarios there and not the story: a story test whose folder gives the story's old path never
+        holds the story at its new one. Refused (*StoryMapEditRefused*) when the story's own browser story test is
+        already there, or the file was changed by hand since the graph read it."""
+        texts, root = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root)
+        written: list[Path] = []
+        for file, lines in self.story_names_in(format).lines_on_screen(new_path).items():
+            shared = root / file
+            if shared.resolve().parent != folder:
+                continue
+            own_folder = (self._story_tests_folder / new_path).resolve()
+            own = own_folder / f"{Name(story.name).kebab}{_code_suffix(shared.name)}"
+            if long_path(own).exists():
+                raise StoryMapEditRefused(self._model, "save", f"{own} is already there: the describe of {story.name} in {shared} has nowhere to go")
+            if texts.changed_since_kept(shared):
+                raise StoryMapEditRefused(self._model, "save", f"{shared} changed by hand since the graph read it, so the describe of {story.name} stays in it")
+            spec = self._practice.formats.adapter_class(format)().story_file(file, "".join(texts.of(shared)))
+            left, taken = spec.story_parted(lines)
+            if not taken:
+                continue
+            tests = self._story_tests_folder.resolve()
+            folders = [each.relative_to(tests).as_posix() for each in (folder, own_folder)]
+            old_path = f"{folders[0]}/{Name(story.name).kebab}"
+            taken = relative_imports_moved(taken, *folders, old_path, new_path)
+            long_path(own_folder).mkdir(parents=True, exist_ok=True)
+            texts.write(own, taken.splitlines(keepends=True))
+            texts.write(shared, left.splitlines(keepends=True))
+            written += [own, shared]
+        if written:
+            texts.write_held()
+            self._session.session_graph.read_again(written)
+        return written
 
     def scenario_moved_in_code(self, scenario: str, paths: tuple[str, str], before: str, format: str) -> None:
         """Move the block of the scenario called scenario, held at the first of paths before a move and at the second now, and the block of

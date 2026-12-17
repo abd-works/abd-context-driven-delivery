@@ -126,6 +126,28 @@ class ScreenSpecFile(StoryFile):
                 text = f"{text[:describe.start()]}{chr(10).join(block.rendered)}{text[end:]}"
         return text
 
+    def story_parted(self, lines: set[int]) -> tuple[str, str]:
+        """The story whose describe at the top holds one of lines, counted from 1, parted from the file: the text left
+        once each such describe is taken out, with the comment lines just above it, and the text of a browser story test
+        of the story's own, the lines above the file's first describe, its imports and hooks, then those describes. A
+        file whose describes hold none of lines is left as it is, and parts nothing."""
+        text, taken = self.text, []
+        describes = list(self._outermost(_DESCRIBE, text, 0))
+        for describe, end in reversed(describes):
+            first, last = (text.count("\n", 0, at) + 1 for at in (describe.start(), end))
+            if not any(first <= line <= last for line in lines):
+                continue
+            start, stop = _block_bounds(text, describe.start(), end)
+            taken.insert(0, text[start:stop])
+            blank_above = text.rfind("\n", 0, start - 1) + 1
+            if start and not text[blank_above:start].strip() and not text[stop:text.find("\n", stop) + 1 or len(text)].strip():
+                start = blank_above
+            text = text[:start] + text[stop:]
+        if not taken:
+            return self.text, ""
+        header = self.text[:_block_bounds(self.text, describes[0][0].start(), describes[0][1])[0]]
+        return text, header + ("\r\n" if "\r\n" in self.text else "\n").join(taken)
+
     def _outermost(self, pattern: re.Pattern, text: str, offset: int):
         """Each call of pattern in text that no earlier one of them holds in its callback, with where in text its callback
         closes; text starts at offset of the file."""
@@ -260,6 +282,19 @@ class ScreenSpecFile(StoryFile):
         if not acted and _SEED.search(statement):
             return StepType.GIVEN
         return StepType.WHEN
+
+
+def _block_bounds(text: str, opened: int, closed: int) -> tuple[int, int]:
+    """Where the describe opened at opened and closed at closed stands in text: from the start of its line, the
+    comment lines just above it among it, to the end of the line it closes on."""
+    start = text.rfind("\n", 0, opened) + 1
+    while start > 0:
+        above = text.rfind("\n", 0, start - 1) + 1
+        if not text[above:start].lstrip().startswith(("//", "/*", "*")):
+            break
+        start = above
+    stop = text.find("\n", closed)
+    return start, len(text) if stop < 0 else stop + 1
 
 
 def is_screen_spec(text: str) -> bool:

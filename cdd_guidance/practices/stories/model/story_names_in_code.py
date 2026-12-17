@@ -87,6 +87,11 @@ class StoryNamesInCode:
         """Each browser story test, named from the source root, that holds a scenario of the story at path."""
         return list(self._on_screen(path))
 
+    def lines_on_screen(self, path: str) -> dict[str, set[int]]:
+        """Each browser story test, named from the source root, that holds a scenario of the story at path, with the line
+        of each scenario there: the lines of the describe that holds them are the story's there."""
+        return self._on_screen(path)
+
     def _on_screen(self, path: str) -> dict[str, set[int]]:
         """Each browser story test that holds scenarios of the story at path, with the line of each. The graph places
         the scenarios there and not the story, whose describe is the one they stand in."""
