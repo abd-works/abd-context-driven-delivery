@@ -89,6 +89,7 @@ describe('Send commands to a chat', () => {
     expect(page.store.state.toasts[0]?.text).toBe('Sent to repo · fix the board: /actions-validate stories-story-map session=.sessions/checkout-flow/session.json')
   })
 
+  // The 500 ms follow reads FixSending alone; the chat's messages are read on their own two-second read.
   describe("with the chat's messages", () => {
     async function sent() {
       const { page } = await board.page()
@@ -111,28 +112,28 @@ describe('Send commands to a chat', () => {
     it('should show a message as taken, not yet shown, once the chat has taken it', async () => {
       const { page, chat } = await sent()
       await chat.checkIn()
-      await page.chat.follow()
+      await page.chat.refreshMessages()
       expect(page.store.state.messages.map(message => message.state)).toEqual(['taken', 'taken'])
     })
 
     it('should say why the chat could not show a message', async () => {
       const { page, chat } = await sent()
-      await chat.refuseNext('the chat dropped it: a Stop stands')
-      await page.chat.follow()
+      await chat.failNext('the chat dropped it: a Stop stands')
+      await page.chat.refreshMessages()
       expect(page.store.state.messages.find(message => message.state === 'failed')?.reason).toBe('the chat dropped it: a Stop stands')
     })
 
     it('should show a message as done once the chat has finished working on it', async () => {
       const { page, chat } = await sent()
       await chat.finishNext()
-      await page.chat.follow()
+      await page.chat.refreshMessages()
       expect(page.store.state.messages.find(message => message.text === '/actions-validate a')?.state).toBe('done')
     })
 
     it('should put a message the chat did not show back in its queue when a person resends it', async () => {
       const { page, chat } = await sent()
-      await chat.refuseNext('the chat dropped it')
-      await page.chat.follow()
+      await chat.failNext('the chat dropped it')
+      await page.chat.refreshMessages()
       const failed = page.store.state.messages.find(message => message.state === 'failed')!
       await page.chat.resend(failed.message)
       expect(page.store.state.messages.find(message => message.message === failed.message)?.state).toBe('waiting')
@@ -165,7 +166,7 @@ describe('Send commands to a chat', () => {
     board.forgetChat('chat-1')
     await page.chat.command('/actions-validate a')
     expect(page.store.state.toasts).toMatchObject([
-      { text: "cdd chat.send failed: ChatNotConnectedError: chat 'chat-1' is not connected: is the cdd-board mod loaded in it?", isFailure: true },
+      { text: "cdd chat.send failed: ChatNotConnectedError: chat 'chat-1' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it", isFailure: true },
     ])
   })
 })

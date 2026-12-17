@@ -17,6 +17,9 @@ import type { TicketClient } from '@src/kanban/ticket/ticket-client'
 import { CddProject } from './behavior-test/cdd-project'
 import { openSession, STAMP, writeInto, writeSession, type Session } from './fixture-repo'
 
+// How often a chat refuses a message before it fails, as harness/chat/chat.py's MOST_REFUSALS says.
+const MOST_REFUSALS = 3
+
 // Windows holds a folder a moment after the process using it lets go.
 const REMOVE_RETRIES = 20
 const REMOVE_RETRY_MILLISECONDS = 250
@@ -114,10 +117,14 @@ export class TestChat {
     return (await this.take(isBusy)).map(({ kind, text }) => ({ kind, text }))
   }
 
-  // Takes the next command and says the chat could not show it, as the mod does when the chat drops it.
-  async refuseNext(reason: string): Promise<void> {
+  // Takes the next command and says the chat could not show it as often as makes it fail (MOST_REFUSALS in
+  // harness/chat/chat.py): a message refused fewer times waits again for the chat. Each refusal is confirmed at once,
+  // as a mod confirms a message resent since, so the run does not wait out the five seconds before it is given again.
+  async failNext(reason: string): Promise<void> {
     const [command] = await this.take(false)
-    if (command) await ChatClientGenerated.named(this.board.api, this.id).confirm(command.message, false, reason)
+    if (!command) return
+    const chat = ChatClientGenerated.named(this.board.api, this.id)
+    for (let refusal = 0; refusal < MOST_REFUSALS; refusal++) await chat.confirm(command.message, false, reason)
   }
 
   // Takes the next command, shows it, and finishes working on it, as the mod does once the chat's turn ends.

@@ -145,7 +145,8 @@ describe('Choose Action And Formats', () => {
 
   it('should keep Run off with no chat connected', async () => {
     const { page, ticket } = await activeTicketPage()
-    page.store.change({ chats: [], targetChat: null })
+    board.forgetChat('chat-1')
+    await page.chat.follow()
     await page.tiles.open(spot(page), true)
     expect(page.tileActions.barOf(ticket, barAt(page)!).runOff).toBe(true)
   })
@@ -201,7 +202,7 @@ describe('Render Fidelity Format', () => {
     await page.tileActions.toggleFormat(barAt(page)!, 'diagram')
     await page.tileActions.toggleFormat(barAt(page)!, 'markdown')
     await page.tileActions.run(barAt(page)!)
-    expect(await chat.checkIn()).toEqual([{ kind: 'command', text: '/actions-render stories-story-map session=.sessions/billing-report/session.json format=drawio,whiteboard' }])
+    expect(await chat.checkIn()).toEqual([{ kind: 'command', text: '/actions-render stories-story-map session=.sessions/billing-report/session.json format=drawio,claude_artifact' }])
   })
 })
 
@@ -218,7 +219,7 @@ describe('a chip pressed on an action bar', () => {
     await vi.waitFor(() => expect(barAt(page)?.choices.find(choice => choice.label === 'markdown')?.is_chosen).toBe(false), { timeout: 8_000, interval: 5 })
     await page.tileActions.run(barAt(page)!)
     await pressed
-    expect(await chat.checkIn()).toEqual([{ kind: 'command', text: '/actions-render stories-story-map session=.sessions/billing-report/session.json format=drawio,whiteboard' }])
+    expect(await chat.checkIn()).toEqual([{ kind: 'command', text: '/actions-render stories-story-map session=.sessions/billing-report/session.json format=drawio,claude_artifact' }])
   })
 })
 
