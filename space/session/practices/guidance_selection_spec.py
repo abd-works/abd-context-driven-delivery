@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from expects import be_above, be_below, equal, expect
 from mamba import before, context, description, it
 
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from space.session.practices.guidance_selection import GuidanceSelection
 
@@ -67,4 +68,66 @@ with description("a waiting read of the guidance selection") as self:
 
         with it("should hold its thread running Python for almost none of the read"):
             expect(self.seconds_taken - self.seconds_waited).to(be_below(WAIT_SECONDS))
+
+
+# The answer the selection is read in: what it counts is held for it.
+ANSWER = 1
+
+
+class _LiveGraphRules:
+    """A session's choice of rules, every rule counted, beside a live graph holding one violation of rule on the nodes
+    of practice. Each violation it hands over is new and has no hash, as a *HeldViolation* need not; it counts how often
+    the live graph is asked."""
+
+    def __init__(self, practice: str, rule: str) -> None:
+        self._practice = practice
+        self._rule = rule
+        self.asks = 0
+
+    def collection_on(self, key: str) -> bool:
+        return False
+
+    def rule_off(self, key: str) -> bool:
+        return False
+
+    def violations_of(self, practice: str, slugs: list[str]) -> list[SimpleNamespace]:
+        self.asks += 1
+        return [SimpleNamespace(rule=self._rule, node_id="Ticket.settings_of", practice=practice)] if practice == self._practice and self._rule in slugs else []
+
+
+def _selection_choosing(practice, stages: list[str], chosen: _LiveGraphRules) -> GuidanceSelection:
+    """The guidance selection of a session working on practice alone in stages, its rules chosen by chosen."""
+    practice.session = SimpleNamespace(rules_chosen=chosen)
+    record = _Record()
+    record.fields.guidance.stages = stages
+    output = SimpleNamespace(name=practice.key, enabled=True, guidance=practice)
+    return GuidanceSelection(SimpleNamespace(record=record, answer=ANSWER, rules_chosen=chosen, own_practices={practice.key: output}, session_graph=SimpleNamespace(checkout_graph=None)))
+
+
+# Count Violations, 'A violation of a rule two chosen fidelities carry counts once on its practice'.
+with description("the violations a guidance selection counts on each practice") as self:
+    with before.all:
+        # Read once: its markdown holds every rule of the practice.
+        self.clean_engineering = CleanEngineering()
+
+    with context("with Clean Engineering's model and code chosen, and one violation of a rule both carry"):
+        with before.each:
+            self.chosen = _LiveGraphRules("clean_engineering", "refuse-unreadable-input")
+            self.selection = _selection_choosing(self.clean_engineering, ["specification", "implementation"], self.chosen)
+            self.practice = next(practice for practice in self.selection.practices if practice.key == "clean_engineering")
+
+        with it("should count it on each of the two fidelities' rules"):
+            counts = {collection.key: collection.violation_count for collection in self.selection.rules}
+            expect((counts["clean_engineering/model"], counts["clean_engineering/code"])).to(equal((1, 1)))
+
+        with it("should count it once on the practice's chip"):
+            expect(self.practice.violation_count).to(equal(1))
+
+        with it("should count it once among every practice's violations, as the Knowledge Graph adds them up"):
+            expect([violation.rule for violation in self.selection.violations_counted]).to(equal(["refuse-unreadable-input"]))
+
+        with it("should ask the live graph once for the practice in an answer, however many counts read it"):
+            self.chosen.asks = 0
+            [self.practice.violation_count, self.selection.violations_counted, self.selection.violations_counted_on("clean_engineering")]
+            expect(self.chosen.asks).to(equal(1))
 

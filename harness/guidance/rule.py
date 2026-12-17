@@ -265,17 +265,17 @@ class RulesCollection(MarkdownCollection[Owner, "Rule | RulesCollection"]):
         off alone: the violations violation_count counts, which the Knowledge Graph app adds up on each node too, so
         the two counts are one; none for rules of no session's practice."""
         chosen = self.chosen
-        return chosen.violations_of(self.practice_key, list(self._slugs_chosen_by(chosen))) if chosen is not None else []
+        return chosen.violations_of(self.practice_key, list(self.slugs_counted_by(chosen))) if chosen is not None else []
 
     def violation_count_among(self, broken: list[str], chosen: RulesChosen) -> int:
         """How many of broken, the slug of the rule each violation a session's live graph holds on this practice's nodes
         breaks, are of these rules, leaving out a rule chosen, that session's choice, turned off alone: what a board
         counts for each ticket's session, whichever session asks, from the violations it read once for every fidelity
         of the practice."""
-        wanted = self._slugs_chosen_by(chosen)
+        wanted = self.slugs_counted_by(chosen)
         return sum(1 for rule in broken if rule in wanted)
 
-    def _slugs_chosen_by(self, chosen: RulesChosen) -> set[str]:
+    def slugs_counted_by(self, chosen: RulesChosen) -> set[str]:
         """The slug of each of these rules chosen has not turned off alone."""
         return {rule.slug for rule in self if not chosen.rule_off(rule.key)}
 

@@ -84,6 +84,7 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 + violations_counted: list[HeldViolation]
 + leading_group(fidelity: FidelityGuidance, chosen: Iterable[str]): str
 + told_once(text: str, told: list[str]): str
++ violations_counted_on(practice: str): list[HeldViolation]
 
 // Holding the Choices
 + << composition >> stages: list[StageSelection]

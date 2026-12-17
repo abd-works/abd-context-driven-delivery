@@ -16,14 +16,14 @@ from typing import TYPE_CHECKING, Callable, ClassVar, Iterable, Literal
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.graph.schema_edges import SchemaKey
+from harness.graph.violation import Violation
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.guidance.rule import HeldViolation, RulesCollection
 from harness.guidance.stages import DISCOVERY, HARDENING, IMPLEMENTATION, SPECIFICATION, STAGES
 from harness.installation.data_class import data_field
-from space.session.practices.file_listing import FileListing
 from harness.markdown.format import Format
 from harness.process.answer_reads import HeldForAnswer
-from harness.graph.violation import Violation
+from space.session.practices.file_listing import FileListing
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
@@ -133,7 +133,7 @@ class PracticeSelection:
     def violation_count(self) -> int:
         """How many violations the counts of this practice's rules count, each once however many of its chosen
         collections carry its rule: what its chip shows, and what the Knowledge Graph app counts on its root."""
-        return sum(1 for violation in self._selection.violations_counted if violation.practice == self.key)
+        return len(self._selection.violations_counted_on(self.key))
 
 
 class FormatGroup:
@@ -236,6 +236,9 @@ class GuidanceSelection:
         self._session = session
         # The ticket's stage, read once for each answer: reading it reads the board.
         self._ticket_stage_read: HeldForAnswer[str] = HeldForAnswer()
+        # The violations counted on each practice, by its key, asked of the live graph once for each answer: every
+        # practice's chip and the Knowledge Graph's totals read them.
+        self._counted_by_practice: HeldForAnswer[dict[str, list[HeldViolation]]] = HeldForAnswer()
 
     @classmethod
     def start_on_ticket_stage_with(cls, stage_of: Callable[[Session], str]) -> None:
@@ -348,7 +351,27 @@ class GuidanceSelection:
         of a practice carry, such as Clean Engineering's model and code, counts on each fidelity's rules, but a violation
         of it is one violation, told apart by what it breaks and where. The Knowledge Graph app adds these up on its nodes
         and each practice's chip counts them (*PracticeSelection.violation_count*), so the two show one count."""
-        return list(dict.fromkeys(violation for collection in self.rules for violation in collection.violations_counted))
+        return [violation for counted in self._counted.values() for violation in counted]
+
+    def violations_counted_on(self, practice: str) -> list[HeldViolation]:
+        """Each violation counted (``violations_counted``) on the nodes of practice, by its key, such as `stories`: what
+        its chip counts; none for a practice whose rules the selection does not show."""
+        return list(self._counted.get(practice, []))
+
+    @property
+    def _counted(self) -> dict[str, list[HeldViolation]]:
+        return self._counted_by_practice.get(self._session.answer, self._count_by_practice)
+
+    def _count_by_practice(self) -> dict[str, list[HeldViolation]]:
+        """The violations counted on each practice, by its key: the live graph asked once for the practice, for every rule
+        any of its collections shown counts (*RulesCollection.slugs_counted_by*). The live graph holds each violation
+        once (*SessionGraph.violations_held*), so a rule two collections carry is asked for once and its violation is
+        counted once, with no identity of the violation's own to tell two apart."""
+        chosen = self._session.rules_chosen
+        slugs: dict[str, set[str]] = {}
+        for collection in self.rules:
+            slugs.setdefault(collection.practice_key, set()).update(collection.slugs_counted_by(chosen))
+        return {practice: chosen.violations_of(practice, sorted(counted)) for practice, counted in slugs.items()}
 
     @property
     @data_field
