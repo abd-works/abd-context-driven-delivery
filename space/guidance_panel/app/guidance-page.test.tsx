@@ -478,74 +478,36 @@ describe('the guidance panel choosing which rules every pane shows and where fix
   const explorer = () => screen.getByRole('region', { name: 'File Explorer' });
   const fileReads = () => server.calls.filter(({ path }) => path.endsWith('/file') && path.startsWith('/session/'));
 
-  const rulesSwitch = (label: string) => within(panel()).getByRole('button', { name: label });
 
-  it('should offer each collection of rules and Cross-file in the panel, all off, and none in the File Explorer', async () => {
-    await openPage();
-    await within(panel()).findByRole('group', { name: 'Stories rules' });
-    expect([pressed('Stories rules'), pressed('Clean Eng rules'), within(panel()).getByRole('button', { name: 'Cross-file' }).getAttribute('aria-pressed'), within(explorer()).queryByRole('button', { name: 'Cross-file' }), within(explorer()).queryByRole('button', { name: 'Rules' })]).toEqual([[], [], 'false', null, null]);
-  });
+  const practiceCount = (name: string) => within(panel()).findByRole('button', { name: new RegExp(`^\\d+ violations of ${name}:`) });
 
-  it("should ask the session to turn the Stories story map's rules on when its switch is pressed", async () => {
+  // The person, 2026-12-17: "aggregate number beside the practice box 0->Stories"; "i never asked for direct fidelity
+  // switches": the chosen stages turn a fidelity's rules on, so the panel draws no switch or count of a fidelity's own.
+  it('should draw no switch or count of a fidelity, only Cross-file, and none in the File Explorer', async () => {
     await openPage();
-    await userEvent.click(await within(panel()).findByRole('button', { name: 'stories story map' }));
-    await waitFor(() => expect(pressed('Stories rules')).toEqual(['stories story map', ...RULES['stories/story_map']]));
-    expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'rules', name: 'stories/story_map' }]);
-  });
-
-  it('should ask the session to turn one rule off alone when its switch is pressed', async () => {
-    await openPage();
-    await userEvent.click(await within(panel()).findByRole('button', { name: 'verb-noun-format' }));
-    expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'rule', name: 'stories/story_map/verb-noun-format' }]);
-  });
-
-  it('should read the open file with its rules once a collection of rules is on in the panel', async () => {
-    window.history.replaceState(null, '', `/?project=${WORKTREE}&file=docs/cart.md`);
-    await openPage();
-    await waitFor(() => expect(fileReads().length).toBeGreaterThan(0));
-    await userEvent.click(rulesSwitch('stories story map'));
-    await waitFor(() => expect(fileReads().at(-1)?.body.rules).toBe(true));
+    await practiceCount('Stories');
+    expect([within(panel()).queryAllByRole('group', { name: / rules$/ }).length, panel().querySelectorAll('.rules-collection, .rule-toggle').length, within(panel()).getByRole('button', { name: 'Cross-file' }).getAttribute('aria-pressed'), within(explorer()).queryByRole('button', { name: 'Cross-file' })]).toEqual([0, 0, 'false', null]);
   });
 
   it('should read the open file with the rules across the whole working copy once Cross-file is on in the panel', async () => {
     window.history.replaceState(null, '', `/?project=${WORKTREE}&file=docs/cart.md`);
     await openPage();
     await waitFor(() => expect(fileReads().length).toBeGreaterThan(0));
-    await userEvent.click(rulesSwitch('Cross-file'));
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Cross-file' }));
     await waitFor(() => expect(fileReads().at(-1)?.body.cross_file).toBe(true));
   });
 
-  it('should show the Knowledge Graph only the rules the panel has on', async () => {
-    await openPage();
-    expect((await screen.findByTestId('graph')).dataset.rules).toBe('0');
-    await userEvent.click(rulesSwitch('stories story map'));
-    await waitFor(() => expect(screen.getByTestId('graph').dataset.rules).toBe('1'));
-  });
-
-  it("should show each collection's count of violations from the session", async () => {
-    await openPage();
-    const counts = (await within(panel()).findAllByTitle(/violations of the .* rules in the session's live graph/)).map(shownCount);
-    expect(counts).toEqual(['2', '0']);
-  });
-
-  // The person, 2026-12-16: "violation counts don't need practice based boxes, stick them on the practice list already
-  // there"; 2026-12-17: "we dont need a list box for the stages at top ... just total number per fidelity toggled on!".
-  it("should show each chosen fidelity's count of violations on its practice's chip, with no list to open", async () => {
+  it("should show on each practice's chip the one count the session gives the practice, in the look every count of violations shares", async () => {
     await openPage();
     const practices = await within(panel()).findByRole('group', { name: 'Practices' });
-    expect([practices.querySelector('details.practice-rules'), shownCount(within(practices).getByTitle(/^2 violations of the stories story map rules/)), shownCount(within(practices).getByTitle(/^0 violations of the clean engineering code rules/))]).toEqual([null, '2', '0']);
-  });
-
-  // The person, 2026-12-16: "stay consistent with branding guidelines and across interface".
-  it('should draw each collection count in the look every count of violations shares', async () => {
-    await openPage();
-    const counts = await within(panel()).findAllByTitle(/^\d+ violations of the /);
-    expect(counts.map((count) => count.querySelector('.violation-count')?.className)).toEqual(['violation-count has-violations', 'violation-count']);
-  });
-
-  it('should read each count to a screen reader in words, one violation or many', async () => {
-    await openPage();
-    expect(await within(panel()).findByRole('button', { name: /^2 violations of the stories story map rules/ })).toBeTruthy();
+    await practiceCount('Stories');
+    expect([...practices.querySelectorAll('.practice-chip')].map((chip) => [chip.querySelector('.practice-toggle')?.textContent, shownCount(chip as HTMLElement), chip.querySelector('.violation-count')?.className])).toEqual([
+      ['Stories', '2', 'violation-count has-violations'],
+      ['Clean Eng', '0', 'violation-count'],
+      ['UX', '0', 'violation-count'],
+      ['DDD', '0', 'violation-count'],
+      ['BDD', '0', 'violation-count'],
+    ]);
   });
 
   it('should draw Cross-file as a toggle of its own, apart from the files shown', async () => {
@@ -553,32 +515,20 @@ describe('the guidance panel choosing which rules every pane shows and where fix
     expect((await within(panel()).findByRole('button', { name: 'Cross-file' })).className).toBe('cross-file-toggle');
   });
 
-  it('should draw no group of rules apart from the practice list, its switches listed under each practice', async () => {
-    await openPage();
-    const practices = await within(panel()).findByRole('group', { name: 'Practices' });
-    expect([within(panel()).queryByRole('group', { name: 'Rules' }), within(practices).getAllByRole('group', { name: / rules$/ }).map((group) => group.getAttribute('aria-label'))]).toEqual([null, ['Stories rules', 'Clean Eng rules']]);
-  });
+  describe("with the Stories count pressed", () => {
+    const rightPanel = () => screen.queryByRole('complementary', { name: /^Violations of / });
 
-  describe("with the Stories story map's count pressed", () => {
-    const rightPanel = () => screen.queryByRole('complementary', { name: 'Violations of the stories story map rules' });
-
-    it('should open its violations in the right panel', async () => {
+    it("should open the violations of every Stories fidelity the stages turn on in the right panel", async () => {
       await openPage();
-      await userEvent.click((await within(panel()).findAllByTitle(/violations of the stories story map rules/))[0]!);
-      expect(await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' })).not.toBeNull();
-    });
-
-    it('should show its count of violations in the look every count of violations shares', async () => {
-      await openPage();
-      await userEvent.click((await within(panel()).findAllByTitle(/violations of the stories story map rules/))[0]!);
-      const head = (await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' })).querySelector('.right-panel-head')!;
-      expect(head.querySelector('.violation-count')?.textContent).toBe(head.textContent?.match(/^\d+/)?.[0]);
+      await userEvent.click(await practiceCount('Stories'));
+      await waitFor(() => expect(rightPanel()).not.toBeNull());
     });
 
     it('should give the panes the whole width again once the right panel is closed', async () => {
       await openPage();
-      await userEvent.click((await within(panel()).findAllByTitle(/violations of the stories story map rules/))[0]!);
-      await userEvent.click(within((await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' }))).getByRole('button', { name: 'Close the right panel' }));
+      await userEvent.click(await practiceCount('Stories'));
+      await waitFor(() => expect(rightPanel()).not.toBeNull());
+      await userEvent.click(within(rightPanel()!).getByRole('button', { name: 'Close the right panel' }));
       expect(rightPanel()).toBeNull();
     });
   });

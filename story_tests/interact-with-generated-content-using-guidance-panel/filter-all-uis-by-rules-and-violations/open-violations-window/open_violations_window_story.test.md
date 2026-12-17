@@ -42,11 +42,12 @@ Requested (the person, 2026-11-26): "a right-click menu on the file viewer's fol
 *When* the Person closes the right panel  
 *Then* the panes take the whole width again, and the count says 3, the violations the right panel listed
 
-#### Scenario: Each fidelity the Person chose shows its own count, with no list to open
+#### Scenario: The practice chip shows one count of the violations of every fidelity the Person chose
 
 *Given* the Person chose the Discovery and Specification stages and the Stories practice, and the live graph holds 2 violations of the story map's rules and 1 of the scenarios' rules  
 *When* the guidance panel shows the session  
-*Then* the Stories chip shows the story map's count of 2 and the scenarios' count of 1 beside it at once, with no list of stages or fidelities to open first
+*Then* the Stories chip shows one count, 3, the violations of the story map's and the scenarios' rules together, and no fidelity is drawn in the guidance panel with a chip or a count of its own  
+  *And* the count is inside the Stories chip, beside its name, in the look every count of violations wears
 
 #### Scenario: A count in the Knowledge Graph opens its practice's violations in the right panel
 

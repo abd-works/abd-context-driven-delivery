@@ -116,7 +116,7 @@ const listed = () => within(screen.getByRole('complementary')).getAllByRole('lis
 describe('Open Violations Window', () => {
   afterEach(cleanup)
 
-  describe('Each fidelity the Person chose shows its own count, with no list to open', () => {
+  describe('The practice chip shows one count of the violations of every fidelity the Person chose', () => {
     it("Given the Person chose the Discovery and Specification stages and the Stories practice, and the live graph holds 2 violations of the story map's rules and 1 of the scenarios' rules", () => {
       expect(SELECTION.rules.map((collection) => collection.violation_count)).toEqual([0, 2, 1])
     })
@@ -125,12 +125,20 @@ describe('Open Violations Window', () => {
       render(<GuidanceSelectionView selection={SELECTION} onToggle={() => undefined} onOpenViolations={() => undefined} />)
     })
 
-    it("Then the Stories chip shows the story map's count of 2 and the scenarios' count of 1 beside it at once, with no list of stages or fidelities to open first", () => {
+    it("Then the Stories chip shows one count, 3, the violations of the story map's and the scenarios' rules together, and no fidelity is drawn in the guidance panel with a chip or a count of its own", () => {
       const { container } = render(<GuidanceSelectionView selection={SELECTION} onToggle={() => undefined} onOpenViolations={() => undefined} />)
       const chip = container.querySelector('.practice-chip') as HTMLElement
-      expect(chip.querySelector('details.practice-rules')).toBeNull()
-      expect(within(chip).getByRole('button', { name: /^2 violations of the stories story map rules/ })).toBeTruthy()
-      expect(within(chip).getByRole('button', { name: /^1 violation of the stories scenarios rules/ })).toBeTruthy()
+      expect([within(chip).getAllByRole('button', { name: /violations? of/ }).map((button) => button.getAttribute('aria-label')), container.querySelectorAll('.practice-rules, .rules-collection').length])
+        .toEqual([['3 violations of Stories: open them in the right panel'], 0])
+    })
+
+    it("And the count is inside the Stories chip, beside its name, in the look every count of violations wears", async () => {
+      const opened: string[] = []
+      const { container } = render(<GuidanceSelectionView selection={SELECTION} onToggle={() => undefined} onOpenViolations={(practice) => opened.push(practice)} />)
+      const chip = container.querySelector('.practice-chip') as HTMLElement
+      const count = chip.querySelector('.violation-count') as HTMLElement
+      fireEvent.click(within(chip).getByRole('button', { name: /^3 violations of Stories/ }))
+      expect([chip.textContent, count.textContent, count.className, opened]).toEqual(['Stories33 violations', '33 violations', 'violation-count has-violations', ['stories']])
     })
   })
 

@@ -1,10 +1,9 @@
 import type { GuidanceSelectionData } from '@cdd/space/session/session'
-import { practiceAndFidelityOf } from '@guidance-app/rules-collection-view'
 
 import { FilesShownView } from './files-shown-view'
 import { FormatGroupView } from './format-group-view'
-import { PracticeRulesView } from './practice-rules-view'
 import { PracticeSelectionView } from './practice-selection-view'
+import { PracticeViolationsView } from './practice-violations-view'
 import { StageSelectionView } from './stage-selection-view'
 
 // The part of the selection a press toggles, as Session.toggle_guidance names it.
@@ -13,11 +12,11 @@ export type SelectionPart = 'stage' | 'practice' | 'format' | 'master' | 'files'
 type GuidanceSelectionViewProps = {
   selection: GuidanceSelectionData | null
   onToggle: (part: SelectionPart, name: string) => void
-  onOpenViolations: (practice: string, fidelity: string) => void
+  onOpenViolations: (practice: string) => void
 }
 
-// The session's guidance selection: its stages, then its practices, each chip with the count of its rules' violations,
-// which lists the rules every pane shows of it (PracticeRulesView), then the format groups the fidelities they cover
+// The session's guidance selection: its stages, then its practices, each chip with the one count of its violations over
+// the fidelities the stages turn on (PracticeViolationsView), then the format groups the fidelities they cover
 // offer, each group hidden while it has nothing to show, then which files every pane shows, then Cross-file.
 export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }: GuidanceSelectionViewProps) {
   if (!selection) return null
@@ -33,7 +32,7 @@ export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }:
           {selection.practices.map(practice => (
             <span key={practice.key} className="practice-chip">
               <PracticeSelectionView practice={practice} onToggle={() => onToggle('practice', practice.key)} />
-              <PracticeRulesView practice={practice} collections={selection.rules.filter(collection => practiceAndFidelityOf(collection).practice === practice.key)} onToggle={onToggle} onOpenViolations={onOpenViolations} />
+              <PracticeViolationsView practice={practice} onOpen={() => onOpenViolations(practice.key)} />
             </span>
           ))}
         </div>

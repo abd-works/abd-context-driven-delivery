@@ -100,7 +100,7 @@ def _(s):
         expect(world.closed_count).to(equal(len(world.listed)))
 
 
-@shared_stories.scenario("Open Violations Window", "Each fidelity the Person chose shows its own count, with no list to open")
+@shared_stories.scenario("Open Violations Window", "The practice chip shows one count of the violations of every fidelity the Person chose")
 def _(s):
     @s.given("the Person chose the Discovery and Specification stages and the Stories practice, and the live graph holds 2 violations of the story map's rules and 1 of the scenarios' rules")
     def _(world):
@@ -108,11 +108,16 @@ def _(s):
 
     @s.when("the guidance panel shows the session")
     def _(world):
-        world.counts = collection_counts_of(world)
+        world.selection = world.data_of(session_of(world).guidance_selection())
 
-    @s.then("the Stories chip shows the story map's count of 2 and the scenarios' count of 1 beside it at once, with no list of stages or fidelities to open first")
+    @s.then("the Stories chip shows one count, 3, the violations of the story map's and the scenarios' rules together, and no fidelity is drawn in the guidance panel with a chip or a count of its own")
     def _(world):
-        expect((world.counts.get("stories/story_map"), world.counts.get("stories/scenarios"))).to(equal((2, 1)))
+        expect([practice["violation_count"] for practice in world.selection["practices"] if practice["key"] == "stories"]).to(equal([3]))
+
+    @s.and_("the count is inside the Stories chip, beside its name, in the look every count of violations wears")
+    def _(world):
+        # Where the count is drawn and how it looks is the page's alone; the page tier proves it.
+        pass
 
 
 @shared_stories.scenario("Open Violations Window", "A count in the Knowledge Graph opens its practice's violations in the right panel")

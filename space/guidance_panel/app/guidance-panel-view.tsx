@@ -14,7 +14,7 @@ import { WordmarkView } from './wordmark-view';
 
 // The guidance panel, across the top of the page: the repository and its open session, the abd.works wordmark titled
 // CDD Interface at the top right, the stages, practices and
-// formats the session works on, the one theme toggle for every pane, which files every pane shows and which rules, each collection's count opening its
+// formats the session works on, the one theme toggle for every pane, which files every pane shows and each practice's count opening its
 // violations in the right panel, a switch for each pane, and on its last line where every window's messages go: Send
 // directly and the chat chosen for them, then the comments of every pane, how many are not sent, Send all and Clear
 // processed. Each part is drawn by its own object's view; the right panel and the comments are null while no session is
@@ -24,7 +24,7 @@ export function GuidancePanelView({ panel, rightPanel, comments, look }: { panel
     <header className="guidance-panel" aria-label="Guidance panel">
       <div className="guidance-panel-head">
         <SessionsView session={panel.session} names={panel.session ? panel.sessionNames : []} opening={panel.opening} onOpen={(name) => void panel.openNamed(name)} />
-        <GuidanceSelectionView selection={panel.guidance} onToggle={(part, name) => void panel.toggleGuidance(part, name)} onOpenViolations={(practice, fidelity) => void rightPanel?.openReport(practice, fidelity)} />
+        <GuidanceSelectionView selection={panel.guidance} onToggle={(part, name) => void panel.toggleGuidance(part, name)} onOpenViolations={(practice) => void rightPanel?.openPractice(practice, panel.fidelitiesCountedOf(practice))} />
         <WordmarkView look={look} />
       </div>
       <div className="guidance-panel-bar">
