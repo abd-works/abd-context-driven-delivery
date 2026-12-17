@@ -112,7 +112,7 @@ export class SessionCommentsServer implements CddApi {
   private file(path: string) {
     if (path !== ORDER_FILE) return null
     const comments = this.fileComments.filter(comment => comment.range.path === path)
-    return { path, text: ORDER_TEXT, language: 'python', rendered_form: '', comments, folds: [], violations: [], changes: [], steps: [], callouts: [], reaches: [] }
+    return { path, text: ORDER_TEXT, language: 'python', rendered_form: '', comments, folds: [], violations: [], changes: [], steps: [], callouts: [], reaches: [], outline_fold_lines: [], sections: [] }
   }
 
   private kept(added: Comment): void {

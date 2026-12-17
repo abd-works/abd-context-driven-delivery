@@ -1,41 +1,15 @@
 import type { NodeSourceData } from '@cdd/harness/graph/graph'
-import type { FileViolationData, RangeData, SessionFileData } from '@cdd/space/session/session'
+import type { FileViolationData, SessionFileData } from '@cdd/space/session/session'
 import type { SourceRule } from '../source/SourceView'
 import type { SourceCallout } from '../source/source-callouts'
 import type { SourceLines } from '../source/source-folding'
 import type { ViolationFocus } from '../graph/graph-selection'
-import { saidBy } from './reason'
 
 // The node type the source view is handed for a whole file, which it opens with every fold open.
 const FILE_NODE = 'File'
 const VIOLATING = 'violating'
 
 const fileNameOf = (path: string): string => path.split('/').at(-1) ?? path
-
-// The file session.file answered, as the page draws it: none is no file, a file missing a list it holds, as a cdd server
-// lane older than the page answers it (one without callouts, say), holds none of that list, and anything that is not a
-// file, such as the text or error a lane answers for a call it cannot run, is that call's failure, so the page shows it
-// rather than drawing it as a file.
-export function fileAnswered(answer: unknown): SessionFileData | null {
-  if (answer === null || answer === undefined) return null
-  const file = answer as Record<string, unknown>
-  if (typeof answer !== 'object' || typeof file.path !== 'string' || typeof file.text !== 'string') throw new Error(`session.file answered no file: ${saidBy(answer)}`)
-  const steps = listOf<Record<string, unknown>>(file.steps).map(step => ({ ...step, callouts: listOf(step.callouts) }))
-  return {
-    ...(file as SessionFileData),
-    language: typeof file.language === 'string' ? file.language : '',
-    rendered_form: typeof file.rendered_form === 'string' ? file.rendered_form : '',
-    comments: listOf(file.comments),
-    changes: listOf(file.changes),
-    folds: listOf(file.folds),
-    steps: steps as SessionFileData['steps'],
-    callouts: listOf(file.callouts),
-    reaches: listOf(file.reaches),
-    violations: listOf(file.violations),
-  }
-}
-
-const listOf = <Item>(list: unknown): Item[] => (Array.isArray(list) ? (list as Item[]) : [])
 
 // How the graph explorer's source view reads a session's file: the whole file as one source, from its first line, so
 // each line the editor shows is that line of the file, with what the session answered its lines open (reaches) and the
@@ -48,45 +22,20 @@ export function sourceOf(file: SessionFileData, members: NodeSourceData[] = []):
   return { node, owner: '', files: [file.path], text: file.text, members, heading_folds: headingFolds, reaches: file.reaches }
 }
 
-const HEADING = /^(#{1,6})\s/
-const FENCE = /^\s*(`{3,}|~{3,})/
-
-// Each heading's section of a markdown text, numbered from 1: from its heading through its last line with text before the
-// next heading as high or higher, as Python's markdown reads it (harness/markdown HeadingSection). A # in a fenced block
-// is no heading.
-function sectionsOf(text: string): { start_line: number; end_line: number }[] {
-  const lines = text.split(/\r?\n/)
-  let fence = ''
-  const headings = lines.flatMap((line, index) => {
-    const marks = FENCE.exec(line)?.[1] ?? ''
-    if (fence) {
-      if (marks.startsWith(fence)) fence = ''
-      return []
-    }
-    if (marks) fence = marks
-    const level = HEADING.exec(line)?.[1]?.length
-    return level ? [{ index, level }] : []
-  })
-  return headings.map(({ index, level }, at) => {
-    let end = headings.slice(at + 1).find(next => next.level <= level)?.index ?? lines.length
-    while (!lines[end - 1]?.trim()) end -= 1
-    return { start_line: index + 1, end_line: end }
-  })
-}
-
 // The whole part of its markdown file a node is written in: where the graph names an epic, a sub-epic or a story by its
-// heading alone, everything below that heading up to the next as high or higher. A node whose lines start at no heading,
+// heading alone, everything below that heading up to the next as high or higher, as the session reads each heading's
+// section (SessionFile.sections). A node whose lines start at no heading,
 // or whose file changed since the graph read it, keeps the lines the graph names.
 export function wholePartOf(source: NodeSourceData, file: SessionFileData | null): NodeSourceData {
   const lines = source.node.source
   if (!lines || file?.rendered_form !== 'markdown') return source
-  const sections = sectionsOf(file.text)
+  const sections = file.sections.map(section => ({ anchor: section.name, start_line: section.range.start_line, end_line: section.range.end_line }))
   const own = sections.find(section => section.start_line === lines.start_line)
   if (!own || own.end_line <= lines.end_line) return source
   const part = file.text.split(/\r?\n/).slice(own.start_line - 1, own.end_line)
   if (part[0]?.trim() !== source.text?.split(/\r?\n/)[0]?.trim()) return source
   const folds = sections.filter(section => section.start_line >= own.start_line && section.end_line <= own.end_line && section.end_line > section.start_line)
-  return { ...source, node: { ...source.node, source: { ...lines, end_line: own.end_line } }, text: part.join('\n'), heading_folds: folds.map(fold => ({ anchor: '', ...fold })) }
+  return { ...source, node: { ...source.node, source: { ...lines, end_line: own.end_line } }, text: part.join('\n'), heading_folds: folds }
 }
 
 // A callout as session.file answers it since links to whole files and missing targets carry one; a cdd server lane
@@ -112,17 +61,6 @@ export function calloutsOf(file: SessionFileData): SourceCallout[] {
 function stepCallout({ kind, line, title, target }: SessionFileData['steps'][number]['callouts'][number]): SourceCallout {
   const { node_id: id, source } = target.node
   return { id, kind, line, title, path: source?.file ?? '', startLine: source?.start_line ?? line, endLine: source?.end_line ?? line, text: target.text }
-}
-
-// The first lines of the members to fold as a code file opens with no node selected, so it reads as an outline of its
-// classes: each block the session folds, an operation or property, that sits directly in a class it folds whole. A
-// module's own functions, and a block inside another block, stay open; a file the session folds no class in folds none.
-export function memberFoldLines(file: SessionFileData): number[] {
-  const classes = file.folds.filter(fold => fold.kind === 'class').map(fold => fold.range)
-  const blocks = file.folds.filter(fold => fold.kind === 'block').map(fold => fold.range)
-  const holds = (outer: RangeData, inner: RangeData) => outer !== inner && outer.start_line <= inner.start_line && inner.end_line <= outer.end_line
-  const members = blocks.filter(block => classes.some(holder => holds(holder, block)) && !blocks.some(outer => holds(outer, block)))
-  return [...new Set(members.map(member => member.start_line))].sort((first, second) => first - second)
 }
 
 // The lines asked to show, such as the nodes selected in the graph view, each with the lines whose folds open to show

@@ -3,7 +3,7 @@ import type { SourceCallout } from '../source/source-callouts'
 import { ChosenRules } from './chosen-rules'
 
 import type { FilesStore } from './files-state'
-import { calloutsOf, fileAnswered } from './source-of-file'
+import { calloutsOf } from './source-of-file'
 
 // The files a file view shows, read through the session following its guidance selection (session.file with
 // follows_selection), in the rendered view and the source view alike. Which callouts a file holds is the session's
@@ -25,13 +25,13 @@ export class FileCallouts {
   // and always its folds, from which a code file opens as an outline of its classes. A session that does not answer the
   // file fails the read.
   async file(path: string, rules: boolean, crossFile: boolean): Promise<SessionFileData | null> {
-    return fileAnswered(await this.session.file(path, rules, crossFile, true, true))
+    return this.session.file(path, rules, crossFile, true, true)
   }
 
   // The file at path with no folds and no rules: its text, comments and the chat's changes, which never wait on the
   // session's graph, so the page shows the source while the folds are read.
   async source(path: string): Promise<SessionFileData | null> {
-    return fileAnswered(await this.session.file(path, false, false, false, true))
+    return this.session.file(path, false, false, false, true)
   }
 
   // The callouts of the file at path, read as the open file is read, which a section opened in place shows on its lines.

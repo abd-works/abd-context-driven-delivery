@@ -13,7 +13,7 @@ import { selectedMarks } from './file-marks'
 import { useSourceComments } from './source-comments'
 import { keepWrap, storedWrap, type ThemeFailure } from '../shared/files/files-theme'
 import type { FilesFoldKeys } from '../shared/files/files-fold-keys'
-import { calloutsOf, isStoryTest, memberFoldLines, monacoLanguageOf, rulesOf, sourceOf, unfoldedAround, violationFocusOf } from '../shared/files/source-of-file'
+import { calloutsOf, isStoryTest, monacoLanguageOf, rulesOf, sourceOf, unfoldedAround, violationFocusOf } from '../shared/files/source-of-file'
 
 // How far down the window the first line asked to show sits once the page scrolls to it: near the top, so it is plain
 // where the page went, with a line or two above it for context.
@@ -33,12 +33,12 @@ function useSelectedMarks(editor: SourceEditorInstance | null, openAround: Sourc
 }
 
 // A code file opened with no lines asked for opens as an outline: its classes open and their members folded, at the
-// lines the session's folds give them (memberFoldLines). Only a newly opened text, or folds newly answered for it,
+// lines the session's folds give them (SessionFile.outline_fold_lines). Only a newly opened text, or folds newly answered for it,
 // fold so; lines asked for open their own folds instead, as useOpenAround does.
 function useMembersFolded(editor: SourceEditorInstance | null, file: SessionFileData, openAround: SourceLines[]): void {
   const selected = useRef(openAround)
   selected.current = openAround
-  const members = useMemo(() => memberFoldLines(file), [file])
+  const members = file.outline_fold_lines
   const folded = members.join(',')
   useEffect(() => {
     if (!editor || selected.current.length || !members.length) return

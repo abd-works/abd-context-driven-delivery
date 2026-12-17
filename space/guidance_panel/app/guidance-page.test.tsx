@@ -87,7 +87,7 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
 // The files under each session's workpath, and what one of them says.
 const listed = (path: string) => ({ path, exists: true, is_changed: false, link: '', format: 'markdown', fidelities: [], is_listed: true, is_in_changes: true, hidden_by_formats: [] });
 const FILES: Record<string, ReturnType<typeof listed>[]> = { main: [listed('docs/shipping.md')], 'graph-fixes': [listed('docs/cart.md'), listed('docs/order.md')] };
-const opened = (path: string) => ({ path, text: `# What ${path} says\n`, language: 'markdown', rendered_form: 'markdown', comments: [], folds: [], violations: [], changes: [], callouts: [] });
+const opened = (path: string) => ({ path, text: `# What ${path} says\n`, language: 'markdown', rendered_form: 'markdown', comments: [], folds: [], violations: [], changes: [], callouts: [], steps: [], reaches: [], outline_fold_lines: [], sections: [] });
 
 // The server as the page meets it: abd-cdd with main in the repository and graph-fixes in a checkout of its own.
 class GuidancePageServer {
@@ -137,6 +137,8 @@ class GuidancePageServer {
   };
 
   private hub(path: string, body: Record<string, unknown>): unknown {
+    // Each window's id as Windows.new_window_id makes it: its kind and digits no other window has.
+    if (path === '/windows/new-window-id') return `${String(body.kind)}-${String(this.windows.length + 1).padStart(6, '0')}`;
     const window = String(body.window ?? '');
     const kept = this.windows.find((each) => each.window === window);
     if (path === '/windows/join' && !kept) this.windows.push({ window, kind: String(body.kind), title: String(body.title), sync: this.syncOnJoining(String(body.kind)) });
@@ -144,7 +146,9 @@ class GuidancePageServer {
       if (body.sync === 'parent') for (const each of this.windows) if (each.sync === 'parent') each.sync = 'child';
       kept.sync = String(body.sync);
     }
-    return { version: 0, windows: this.windows.map((each) => ({ ...each })) };
+    // Each window with the sync a press turns it to (OpenWindow.next_sync): Parent, Child, Off and round again.
+    const NEXT: Record<string, string> = { parent: 'child', child: 'off', off: 'parent' };
+    return { version: 0, kinds: [], windows: this.windows.map((each) => ({ ...each, next_sync: NEXT[each.sync] })) };
   }
 
   private syncOnJoining(kind: string): string {

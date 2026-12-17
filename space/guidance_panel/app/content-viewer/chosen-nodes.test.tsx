@@ -24,6 +24,16 @@ const TEXT: Record<string, string> = {
   [STORY_MAP]: MAP_LINES.join('\n'),
   [DATA]: '{\n  "items": [1]\n}',
 }
+// Each heading's section of a markdown file, as session.file answers them (SessionFile.sections): from the heading through
+// its last line with text before the next heading as high or higher, a # in a fenced block no heading.
+const sectionOf = (path: string, name: string, start_line: number, end_line: number) => ({ kind: 'section', name, range: { path, start_line, end_line, content: '', anchor: name } })
+const SECTIONS: Record<string, ReturnType<typeof sectionOf>[]> = {
+  [SCENARIOS]: [sectionOf(SCENARIOS, 'add-book-to-cart', 4, 12), sectionOf(SCENARIOS, 'scenario-add-a-book-in-stock', 5, 8), sectionOf(SCENARIOS, 'scenario-refuse-a-book-out-of-stock', 10, 12)],
+  [STORY_MAP]: [
+    sectionOf(STORY_MAP, 'e-browse-books', 1, 5), sectionOf(STORY_MAP, 's-customer-search-books', 5, 5), sectionOf(STORY_MAP, 'e-fill-cart', 7, 22), sectionOf(STORY_MAP, 'e-add-books', 9, 18),
+    sectionOf(STORY_MAP, 's-customer-add-book-to-cart', 11, 11), sectionOf(STORY_MAP, 's-customer-save-book', 12, 18), sectionOf(STORY_MAP, 'e-review-cart', 20, 22), sectionOf(STORY_MAP, 's-customer-view-cart', 22, 22), sectionOf(STORY_MAP, 'e-check-out', 24, 24),
+  ],
+}
 const bookOn = (line: number) => ({ line, title: 'Book', link: '../.context/domain-model.md#book', section: { path: MODEL, start_line: 3, end_line: 4, content: '#### Book\n+ title: Title', anchor: '' }, missing: '' })
 const storyOn = (line: number, title: string) => ({ ...bookOn(line), title, link: '../story_tests/add_book_to_cart_story.test.md', section: { path: SCENARIOS, start_line: 4, end_line: 8, content: SCENARIO_LINES.join('\n'), anchor: '' } })
 const CALLOUTS: Record<string, ReturnType<typeof bookOn>[]> = { [SCENARIOS]: [bookOn(7), bookOn(12)], [STORY_MAP]: [storyOn(11, 'Add Book To Cart'), storyOn(22, 'View Cart')] }
@@ -47,7 +57,7 @@ class FakeServer implements CddApi {
 
   private file(path: string) {
     const comments = path === SCENARIOS ? [commentOn('C1', 8), commentOn('C2', 12)] : []
-    return { path, text: TEXT[path] ?? '', language: '', rendered_form: path === DATA ? 'json' : 'markdown', comments, folds: [], violations: [], changes: [], steps: [], callouts: CALLOUTS[path] ?? [] }
+    return { path, text: TEXT[path] ?? '', language: '', rendered_form: path === DATA ? 'json' : 'markdown', comments, folds: [], violations: [], changes: [], steps: [], callouts: CALLOUTS[path] ?? [], reaches: [], outline_fold_lines: [], sections: SECTIONS[path] ?? [] }
   }
 }
 
