@@ -194,16 +194,29 @@ def _(s):
 def _(s):
     @s.given("checkout-flow's live graph holds 2 violations of the Stories story map's rules and 1 of the Clean Engineering code's, every file shows, and the Knowledge Graph app counts 2 on Stories and none on Clean Engineering while the Person has the Discovery stage alone chosen")
     def _(world):
-        raise NotImplementedError
+        seed_counted(world)
+        session = session_of(world)
+        session.guidance.toggle("files", "all")
+        session.guidance.select(["discovery"], None, None)
+        world.filter_before = session.graph_filter()
+        world.totals_before = practice_totals_of(world.data_of(session.graph_trees(paths=LISTED))["trees"])
 
     @s.when("the Person chooses the Implementation stage beside Discovery in the guidance panel")
     def _(world):
-        raise NotImplementedError
+        session = session_of(world)
+        session.toggle_guidance("stage", "implementation")
+        world.filter_after = session.graph_filter()
+        world.trees = world.data_of(session.graph_trees(paths=LISTED))["trees"]
+        world.selection = world.data_of(session.guidance_selection())
 
     @s.then("the Knowledge Graph app reads its practice trees again, though every file still shows, and Clean Engineering counts 1, the same count as its chip")
     def _(world):
-        raise NotImplementedError
+        # The graph filter the Knowledge Graph app reads its trees with is the same before and after, every file showing,
+        # so the app reads again on the rules counted, not only on the filter (the page tier proves it reads again).
+        expect((world.filter_before, world.filter_after)).to(equal(({}, {})))
+        expect((world.totals_before, practice_totals_of(world.trees))).to(equal(({"stories": 2, "clean_engineering": 0}, {"stories": 2, "clean_engineering": 1})))
+        expect(chip_counts_of(world.selection)).to(equal(practice_totals_of(world.trees)))
 
     @s.and_("the practices count the 3 violations between them, each once, on the practice whose node holds it, as the chips add up to")
     def _(world):
-        raise NotImplementedError
+        expect((sum(practice_totals_of(world.trees).values()), sum(chip_counts_of(world.selection).values()))).to(equal((3, 3)))

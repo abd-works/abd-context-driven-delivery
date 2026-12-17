@@ -79,10 +79,11 @@ class AppliesTo:
 
 
 class HeldViolation(Protocol):
-    """A violation a session's live graph holds, as its choice of rules hands it over: the slug of the rule it breaks
-    (harness/graph's *Violation* is one)."""
+    """A violation a session's live graph holds, as its choice of rules hands it over: the slug of the rule it breaks, the node it was found on (empty when it names none) and the key of the practice whose node holds it, which the Knowledge Graph app counts it on (harness/graph's *Violation* is one)."""
 
     rule: str
+    node_id: str
+    practice: str
 
 
 class RulesChosen(Protocol):

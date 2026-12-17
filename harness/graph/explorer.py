@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.graph.node_filter import Filter
     from harness.guidance.guidance import PracticeGuidance
+    from harness.guidance.rule import HeldViolation
 
 
 class GraphLoaded:
@@ -93,7 +94,7 @@ class ViolationTotals:
     entries break. A violation that names no node, or one the graph no longer holds, counts on its practice's root, so
     the root counts every violation the session counts of the practice, as the guidance panel's chip does."""
 
-    def __init__(self, node_of: Callable[[str], Node | None], violations: Iterable[Violation], root_of: Callable[[str], Node | None]) -> None:
+    def __init__(self, node_of: Callable[[str], Node | None], violations: Iterable[HeldViolation], root_of: Callable[[str], Node | None]) -> None:
         self._totals: dict[str, int] = defaultdict(int)
         # The area each entry straight under a practice's root sits in, by the entry's node id; none where it sits under
         # the root itself. Worked out once for each entry, since many violations climb through the same one.
