@@ -84,6 +84,7 @@
 | spec renamed | a rename to Cart | spec.rename | the spec shelf spec | the spec cart |
 | spec moved | a move to the file shop/ui/basket_spec.py | spec.move_to | the spec shelf spec | the spec basket spec of shop/basket.spec.ts |
 | scenarios moved | a move into the scenarios file of Open Boards | story.move_scenarios_to | the story Close Any Board in its own scenarios file | the story Close Any Board the scenarios file of Open Boards heads already |
+| story tests moved | a move of the story tests left under keep-boards to the epic's folder | epic.move_story_tests | the story test of Close Any Board left under keep-boards | the story test of Close Any Board under show-boards, with other text |
 
 #### Scenario Outline: An edit answers its node at the path the graph holds it at
 
