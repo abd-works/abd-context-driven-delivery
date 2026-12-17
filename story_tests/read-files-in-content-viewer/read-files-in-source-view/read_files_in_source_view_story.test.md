@@ -16,10 +16,10 @@ Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (th
 - [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card): one session on the board.
 - [session](../../../space/kanban/.context/kanban-model.md#session): the work behind a ticket. It works in its workpath, and its files are named from there. The Files app reaches no file outside the session's roots.
 - [chat](../../../space/kanban/.context/kanban-model.md#chat): a Claude Code chat whose cdd-board mod checks in. Its queue holds the messages sent to it. A message is done once the chat's turn that worked on it has ended.
-- [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets): the guidance page's File Explorer and Content Viewer panes, opened beside the chat by a link that names the session, the panes to turn on, the file to open first and the chat that opened it (`space/guidance_panel/app/page-link.ts`); the guidance panel, not the link, chooses which files are listed. It never reads the board.
+- [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets): the guidance page's File Explorer and Content Viewer panes, opened beside the chat by a link that names the session, the panes to turn on, the file to open first and the chat that opened it (`space/guidance_panel/app/page-link.ts`); the guidance panel, not the link, chooses which files are listed. It never reads the board.
 - [practice](../../../space/guidance_panel/.context/files-app-model.md#practicesessionoutput-spacesessionpracticespractice_session_outputpy): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
 - file manager: the session's reader and writer of the files under its roots (`space/session/files/file_manager.py`).
-- [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
+- [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-sharedfilesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
 
 ### Evidence
 
@@ -61,7 +61,7 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 *Given* checkout-flow's session holds *order.py*
 *When* the Person views *order.py*
-*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* in the source view as Python, with line 12 reading *def place(self, cart: Cart) -> Order:*
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows *order.py* in the source view as Python, with line 12 reading *def place(self, cart: Cart) -> Order:*
 *And* the source view is read-only
 *And* the Person can Add Comment To File Selection from there
 
@@ -102,7 +102,7 @@ Found on 2026-11-16 (debug report `debug-20261116T225500.md`): a page reaching a
 
 *Given* checkout-flow's session holds *order.py*, and the cdd server the page reaches answers *order.py* with its text but without callouts, steps or violations
 *When* the Person views *order.py*
-*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* in the source view, with no callout and no broken rule
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows *order.py* in the source view, with no callout and no broken rule
 *And* a server answer that is no file at all, such as the text of a call it cannot run, is shown and told as *order.py* not opening, and the page keeps working
 
 #### Scenario: Say so when a listed file is gone
@@ -111,7 +111,7 @@ Found on 2026-11-19 (exploratory testing, pixel-01): a file deleted or moved on 
 
 *Given* the file bar lists *src/order.py*, and *order.py* was deleted on disk since the page listed it
 *When* the Person views *order.py*
-*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) says *src/order.py* did not open because nothing is at that path, naming the path and the project it was read from
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) says *src/order.py* did not open because nothing is at that path, naming the path and the project it was read from
 *And* shows no editor for it, so nothing can be saved over it
 
 #### Scenario: Refuse a file longer than the viewer shows
@@ -120,12 +120,12 @@ Found on 2026-11-19 (exploratory testing, pixel-03): the source view is as tall 
 
 *Given* the file bar lists *src/big.py*, which has 90,000 lines
 *When* the Person views *big.py*
-*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) says *src/big.py* did not open, naming its lines and the most the viewer shows
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) says *src/big.py* did not open, naming its lines and the most the viewer shows
 *And* the next file the Person views opens as before
 
 #### Scenario: Show another project's code file, not the checkout's
 
-*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, whose checkout-flow session holds *space/kanban/ticket.py*, as the CDD checkout also does
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) is opened on ++another project++, whose checkout-flow session holds *space/kanban/ticket.py*, as the CDD checkout also does
 *When* the Person views *ticket.py*
 *Then* the source view shows that project's *ticket.py*, its first line reading *class Ticket:*, not the CDD checkout's
 
@@ -137,7 +137,7 @@ Requested 2026-11-19: scenarios, story maps and domain models are read as pages,
 
 *Given* checkout-flow's session holds *README.md*, which starts *# Checkout*
 *When* the Person views *README.md*
-*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *Checkout* rendered as a heading, not as *# Checkout*
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows *Checkout* rendered as a heading, not as *# Checkout*
 *And* its Rendered toggle is pressed and its Source toggle is not
 *And* a link to a file that is not there keeps the Files app where it is, *README.md* the one open file
 
@@ -248,7 +248,7 @@ Requested 2026-11-16 by the person: "Format the viewer using ABD branding", then
 
 Intended in the Files app: the board's files panel did it until 2026-11-21, when that panel was removed (design proposal 24); the Files app is read-only today, so no page saves an edited file.
 
-*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* of checkout-flow, read with its version
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows *order.py* of checkout-flow, read with its version
 *And* the Person has edited line 14 to read *raise EmptyCartError(cart.id, "a cart needs one item to be placed")*
 *When* the Person saves the file with the version it was read with
 *Then* *order.py* on disk reads that line 14

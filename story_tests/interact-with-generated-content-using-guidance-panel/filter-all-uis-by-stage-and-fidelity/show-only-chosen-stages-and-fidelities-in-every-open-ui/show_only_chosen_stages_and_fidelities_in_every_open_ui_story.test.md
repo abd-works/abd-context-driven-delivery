@@ -63,10 +63,10 @@ Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (th
 - [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card): one session on the board.
 - [session](../../../../space/kanban/.context/kanban-model.md#session): the work behind a ticket. It works in its workpath, and its files are named from there. The Files app reaches no file outside the session's roots.
 - [chat](../../../../space/kanban/.context/kanban-model.md#chat): a Claude Code chat whose cdd-board mod checks in. Its queue holds the messages sent to it. A message is done once the chat's turn that worked on it has ended.
-- [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets): the guidance page's File Explorer and Content Viewer panes, opened beside the chat by a link that names the session, the panes to turn on, the file to open first and the chat that opened it (`space/guidance_panel/app/page-link.ts`); the guidance panel, not the link, chooses which files are listed. It never reads the board.
+- [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets): the guidance page's File Explorer and Content Viewer panes, opened beside the chat by a link that names the session, the panes to turn on, the file to open first and the chat that opened it (`space/guidance_panel/app/page-link.ts`); the guidance panel, not the link, chooses which files are listed. It never reads the board.
 - [practice](../../../../space/guidance_panel/.context/files-app-model.md#practicesessionoutput-spacesessionpracticespractice_session_outputpy): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
 - file manager: the session's reader and writer of the files under its roots (`space/session/files/file_manager.py`).
-- [file comment](../../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
+- [file comment](../../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-sharedfilesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
 
 ### Evidence
 
@@ -191,13 +191,13 @@ Found by the hardening regression run, 2026-11-26 (`bolt-2-format-press-dropped-
 #### Scenario: Show each practice as a toggle in its colour
 
 *Given* checkout-flow works on Stories and has DDD turned off
-*When* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens
+*When* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) opens
 *Then* the top of the page shows a Stories toggle filled in Stories' colour, *#6BCB77*
 *And* a DDD toggle drawn as an outline in DDD's colour, *#6C5CE7*
 
 #### Scenario: List only the files of the practices turned on
 
-*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names stories-story-map and ddd-bounded-context
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets)'s link names stories-story-map and ddd-bounded-context
 *But* checkout-flow has DDD turned off
 *When* the Files app opens
 *Then* it lists *story-map.md*
@@ -205,7 +205,7 @@ Found by the hardening regression run, 2026-11-26 (`bolt-2-format-press-dropped-
 
 #### Scenario: Turn a practice on to show its files
 
-*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle as an outline
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows the DDD toggle as an outline
 *When* the Person turns DDD on
 *Then* checkout-flow's session works on DDD, saved in its session.json
 *And* the DDD toggle fills in DDD's colour
@@ -214,7 +214,7 @@ Found by the hardening regression run, 2026-11-26 (`bolt-2-format-press-dropped-
 
 #### Scenario: Turn a practice off to hide its files
 
-*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows the Stories toggle filled
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows the Stories toggle filled
 *When* the Person turns Stories off
 *Then* checkout-flow's session no longer works on Stories
 *And* the Stories toggle shows as an outline
@@ -231,14 +231,14 @@ Round 3 of exploratory testing (r3-lens-05): with no stage selected yet the page
 
 #### Scenario: Show a practice turned on in the Files app on the chat bar
 
-*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) was opened from *checkout-chat*, which has checked in
 *When* the Person turns DDD on in the Files app
 *Then* *checkout-chat*'s chat bar, waiting on [session.guidance_selection_after](../../../../space/session/session.py), shows ddd-bounded-context's dot
 *And* no refresh message is sent to *checkout-chat*
 
 #### Scenario: Show a practice turned off on the chat bar in the Files app
 
-*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle filled
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows the DDD toggle filled
 *When* the Person turns DDD off on the chat bar
 *Then* within a second, with no press in the Files app, the DDD toggle shows as an outline
 *And* the Files app no longer lists *bounded-context-map.md*

@@ -83,7 +83,7 @@ def _(s):
     def _(world):
         world.selection = EMPTY_CART_COMMENT
 
-    @s.when("the Person adds the file comment an empty cart should say which cart and why to the selection")
+    @s.when("the Person adds the file comment *an empty cart should say which cart and why* to the selection")
     def _(world):
         selection = world.selection
         world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add(path=selection.path, start_line=selection.start_line, end_line=selection.end_line, text=selection.text)
@@ -154,7 +154,7 @@ def _(s):
         seed_checkout_flow(world)
         seed_file_comments(world, EMPTY_CART_COMMENT)
 
-    @s.when("the Person views order.py again after the board reloads")
+    @s.when("the Person views *order.py* again after the Files app reloads")
     def _(world):
         # A reload reads the session again from its folder.
         world.reloaded = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.on(path=ORDER_FILE))
@@ -193,7 +193,7 @@ def _(s):
 
 @shared_stories.scenario("Send Comments To Chat As Draft", "Send every open comment at once")
 def _(s):
-    @s.given("ticket checkout-flow is assigned the chat checkout-chat, which has checked in")
+    @s.given("the Files app was opened from *checkout-chat*, which has checked in")
     def _(world):
         seed_checkout_flow(world)
         seed_connected_chat(world)

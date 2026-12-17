@@ -146,7 +146,7 @@ def _(s):
 
 @shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "Show a practice turned on in the Files app on the chat bar")
 def _(s):
-    @s.given("the Files app was opened from checkout-chat, which has checked in")
+    @s.given("the Files app was opened from *checkout-chat*, which has checked in")
     def _(world):
         world.project.seed_session(CHECKOUT_FLOW_WITHOUT_DDD)
         seed_connected_chat(world)

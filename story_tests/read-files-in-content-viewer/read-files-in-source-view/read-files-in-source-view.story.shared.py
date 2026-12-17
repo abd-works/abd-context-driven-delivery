@@ -96,7 +96,7 @@ def _(s):
 
 @shared_stories.scenario("Save Edited File", "Save the edited text to the file on disk")
 def _(s):
-    @s.given("the viewer shows order.py of checkout-flow, read with its version")
+    @s.given("the Files app shows *order.py* of checkout-flow, read with its version")
     def _(world):
         seed_checkout_flow(world)
         world.read = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.read_file(path=ORDER_FILE))

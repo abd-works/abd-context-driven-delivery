@@ -59,9 +59,9 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 #### Scenario: Mark a comment beside the selection's first line
 
-*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* of checkout-flow
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows *order.py* of checkout-flow
 *And* the Person has selected lines 12 to 14
-*When* the Person adds the [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *an empty cart should say which cart and why* to the selection
+*When* the Person adds the [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-sharedfilesfile-comments-actionsts) *an empty cart should say which cart and why* to the selection
 *Then* a comment marker shows beside line 12, not sent
 *And* checkout-flow's file comments hold *order.py:L12-L14* with that comment
 *And* the Person can Send File Comments To Chat with it
@@ -70,9 +70,9 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 Requested 2026-12-02, the person: "can comments work in rendered mode as well, e.g. select text, same exact thing?"
 
-*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows story-review's story map *review/.context/story-map.md* rendered as the page it describes
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows story-review's story map *review/.context/story-map.md* rendered as the page it describes
 *And* the Person has selected the text from *Handle Ticket Deletion* to *Delete Ticket*, drawn from lines 6 and 7
-*When* the Person adds the [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts) *name these as person goals* to the selection
+*When* the Person adds the [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-sharedfilesfile-comments-actionsts) *name these as person goals* to the selection
 *Then* story-review's file comments hold *review/.context/story-map.md:L6-L7* with that comment, the same comment the source view keeps for those lines
 *And* a comment marker shows beside *Handle Ticket Deletion* on the rendered page, not sent
 *And* the Person can open, edit, delete and send it from that marker as from the source view's
@@ -81,7 +81,7 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 #### Scenario: Keep file comments when the page reloads
 
 *Given* checkout-flow's file comments hold *order.py:L12-L14*
-*When* the Person views *order.py* again after the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) reloads
+*When* the Person views *order.py* again after the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) reloads
 *Then* the comment marker still shows beside line 12
 
 ## Story: Edit And Delete Comment On Node Or Edge
@@ -90,7 +90,7 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 
 *Given* checkout-flow's file comments hold *order.py:L12-L14*, *an empty cart should say which cart and why*
 *When* the Person opens the comment at the marker beside line 12
-*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *an empty cart should say which cart and why* under lines 12 to 14, with its state
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows *an empty cart should say which cart and why* under lines 12 to 14, with its state
 
 #### Scenario: Edit a file comment
 
@@ -109,7 +109,7 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 
 #### Scenario: Add a comment to the chat's queue
 
-*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from the [chat](../../../space/kanban/.context/kanban-model.md#chat) *checkout-chat*, which has checked in
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) was opened from the [chat](../../../space/kanban/.context/kanban-model.md#chat) *checkout-chat*, which has checked in
 *And* checkout-flow's file comments hold *order.py:L12-L14*, *an empty cart should say which cart and why*, not sent
 *When* the Person sends that comment to the chat
 *Then* the *checkout-chat* queue holds a fill that reads:
@@ -128,7 +128,7 @@ session=.sessions/checkout-flow/session.json
 
 #### Scenario: Send every open comment at once
 
-*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) was opened from *checkout-chat*, which has checked in
 *And* checkout-flow's file comments hold *order.py:L12-L14* and *order.py:L30-L31*, both not sent
 *And* *order.py:L40-L41* already sent
 *When* the Person sends checkout-flow's open file comments to the chat
@@ -140,7 +140,7 @@ session=.sessions/checkout-flow/session.json
 
 Requested 2026-12-02, the person: "toggle the chat send mode like we have in board, e.g. send to chat box so user can edit message, or send directly to chat".
 
-*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) was opened from *checkout-chat*, which has checked in
 *And* the Person turned Send fixes directly on, in the Files app's head or the CDD Kanban's, which is one setting for the repository
 *And* checkout-flow's file comments hold *order.py:L12-L14*, not sent
 *When* the Person sends that comment to the chat
