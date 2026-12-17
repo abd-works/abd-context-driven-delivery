@@ -70,8 +70,10 @@ def moved(place: str, before: str) -> tuple:
     return "step.move_before", {**step(place), "other": step(before)}
 
 
-def added(text: str) -> tuple:
-    return "scenario.new_step", {"file": SCENARIOS_FILE, "read_path": SCENARIO, "step_type": "then", "text": text}
+def added(text: str, step_type: str = "when") -> tuple:
+    """A step of step_type added after the scenario's steps: a step of its own after the last, a Then; one chained onto
+    that Then as an And when it is a Then too."""
+    return "scenario.new_step", {"file": SCENARIOS_FILE, "read_path": SCENARIO, "step_type": step_type, "text": text}
 
 
 SCENARIO_RENAMED = ("scenario.rename", {"file": SCENARIOS_FILE, "read_path": SCENARIO, "name": "Open one board"})
@@ -84,6 +86,7 @@ SEQUENCES = {
     "a step moved, then removed": [moved("step-3", "step-2"), removed("step-2")],
     "a step added, then another removed": [added("the list shows it"), removed("step-2")],
     "a step added, then removed": [added("the list shows it"), removed("step-4")],
+    "a Then added after the last Then, then removed": [added("the list shows it", "then"), removed("step-3/step-1")],
     "a line chained onto a step, then the step before it removed": [("step.new_continuation", {**step("step-3"), "keyword": "And", "text": "the list shows it"}), removed("step-2")],
     "a step's keyword changed, then the one before it removed": [("step.edit_keyword", {**step("step-3"), "keyword": "When"}), removed("step-2")],
     "a step renamed, then its scenario": [renamed("step-2", "the Person clicks the board"), SCENARIO_RENAMED],
@@ -157,6 +160,10 @@ with description("changes of a scenario's steps waiting for its Python story tes
 
         with it("should be written as at once with a step added, then removed"):
             both = self.of["a step added, then removed"]
+            expect(left(both)).to(equal(as_at_once(both)))
+
+        with it("should be written as at once with a Then added after the last Then, then removed"):
+            both = self.of["a Then added after the last Then, then removed"]
             expect(left(both)).to(equal(as_at_once(both)))
 
         with it("should be written as at once with a line chained onto a step, then the step before it removed"):

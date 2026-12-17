@@ -305,7 +305,7 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
 | renames to Place An Order | story Place Order | describe('Place An Order', () => { in place of its top describe |
 | renames to Order a book | scenario Order one book | describe('Order a book', () => { in place of the scenario's describe |
 | says anew as the basket holds a book | step Then the basket holds one book | it('Then the basket holds a book', () => { in place of its it, its body kept |
-| adds the step Then the basket shows its total to | scenario Order one book | an it called Then the basket shows its total after the scenario's last it, throwing until it is written |
+| adds the step Then the basket shows its total to | scenario Order one book | an it called And the basket shows its total after the scenario's last it, the step chained onto its last Then, throwing until it is written |
 
 #### Scenario: A class's bases given in its TypeScript code are written on its declaration line alone
 

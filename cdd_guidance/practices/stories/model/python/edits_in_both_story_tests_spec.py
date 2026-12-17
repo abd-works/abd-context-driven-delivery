@@ -100,7 +100,8 @@ with description("a scenario that the story's own story test and the shared one 
     with context("that had a step added, and one chained onto it, which was then reworded"):
         with before.all:
             self.project = edited(
-                ("scenario.new_step", {"read_path": SCENARIO, "step_type": "then", "text": "the [board](../model.md#board) shows"}),
+                # A When, a step of its own after the scenario's Then: a Then would be chained onto that Then (card 27a56b0a00bc).
+                ("scenario.new_step", {"read_path": SCENARIO, "step_type": "when", "text": "the Person shows the [board](../model.md#board)"}),
                 ("step.new_continuation", {"read_path": step(4), "keyword": "And", "text": "it stays"}),
                 ("step.rename", {"read_path": f"{step(4)}/step-1", "name": "it stays open"}),
             )
@@ -108,8 +109,8 @@ with description("a scenario that the story's own story test and the shared one 
         with it("should write them after its other steps in both"):
             own, shared, failure = said(self.project)
             expect(failure).to(equal(""))
-            expect(own).to(contain('        with then("the board shows"):\n            raise NotImplementedError\n        with and_("it stays open"):\n'))
-            expect(shared).to(contain('    @s.then("the board shows")\n    def _(world):\n        raise NotImplementedError\n\n    @s.and_("it stays open")\n'))
+            expect(own).to(contain('        with when("the Person shows the board"):\n            raise NotImplementedError\n        with and_("it stays open"):\n'))
+            expect(shared).to(contain('    @s.when("the Person shows the board")\n    def _(world):\n        raise NotImplementedError\n\n    @s.and_("it stays open")\n'))
 
     with context("that was removed"):
         with before.all:

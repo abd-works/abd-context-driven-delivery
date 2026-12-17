@@ -77,7 +77,12 @@ class _StepsInTest:
         """Make change, one of a step or a step added, on them, and answer the step it was made on or added; none when
         they hold no step where it was made."""
         if change.operation == "new_step":
-            self.chains.append([_StepHeld(str(change.arguments["step_type"]).lower())])
+            kind = str(change.arguments["step_type"]).strip().lower()
+            if self.chains and self.chains[-1][0].kind == kind:
+                # A step of the last step's type is chained onto it as an And (*Scenario* ``new_step``).
+                self.chains[-1].append(_StepHeld(_CONTINUED))
+                return self.chains[-1][-1]
+            self.chains.append([_StepHeld(kind)])
             return self.chains[-1][0]
         chain, at = self.chain_of(change.node_path)
         if not chain:
@@ -226,13 +231,14 @@ class StepChangesWaiting:
         if change.operation == "move_before":
             return scenario.parts_moved_in_code(self._format, file, (lines[0], lines[-1]), before[0].line)
         if change.operation in ("new_step", "new_continuation"):
-            return scenario.rendered_on(steps.node, steps.at, "step_put", {"step": (now or self._step_added(scenario)).said_in_code(), "after": None if last is None else last - steps.at.line})
+            return scenario.rendered_on(steps.node, steps.at, "step_put", {"step": (now or self._step_added(scenario, step)).said_in_code(), "after": None if last is None else last - steps.at.line})
         return now is None or now.rendered_on(steps.node, Location(file, lines[0], lines[0]), "step_said", {"keyword": now.keyword, "text": now.words_in_code})
 
-    def _step_added(self, scenario: Scenario) -> Step:
-        """The step the change added, as it was added, for one a later change removed."""
+    def _step_added(self, scenario: Scenario, held: _StepHeld | None) -> Step:
+        """The step the change added, held, as it was added, for one a later change removed: an And where it was
+        chained onto the step before it."""
         added = self._change.arguments
-        word = str(added.get("step_type") or added.get("keyword")).strip().capitalize()
+        word = "And" if held is not None and held.kind == _CONTINUED else str(added.get("step_type") or added.get("keyword")).strip().capitalize()
         step = type(scenario).step_class(str(added["text"]), scenario.steps[-1].step_type if scenario.steps else None)
         step.keyword = word
         return step

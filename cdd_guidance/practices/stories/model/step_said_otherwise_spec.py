@@ -127,12 +127,13 @@ with description("an edit of a step whose story test writes other steps than its
             expect([self.edit.shared, self.edit.browser, self.edit.waits]).to(equal([SHARED, OPEN_TESTS, []]))
             expect(self.edit.left).to(contain(f"{SHARED_FILE}\nwrites no step saying the board opens"))
 
+    # A When, a step of its own after the scenario's Then: a Then would be chained onto that Then (card 27a56b0a00bc).
     with context("that adds a step"):
         with before.all:
-            self.edit = StepEdit("scenario.new_step", "", step_type="then", text="a toast says so")
+            self.edit = StepEdit("scenario.new_step", "", step_type="when", text="the Person closes the toast")
 
         with it("should put that step in after the others, and none of those the story test leaves out"):
-            added = '\n    @s.then("a toast says so")\n    def _(world):\n        raise NotImplementedError\n'
+            added = '\n    @s.when("the Person closes the toast")\n    def _(world):\n        raise NotImplementedError\n'
             expect(self.edit.shared).to(equal(f"{SHARED}{added}"))
 
     # A server that stops before it writes a removal in code reads the story test with the step, the scenarios file without.

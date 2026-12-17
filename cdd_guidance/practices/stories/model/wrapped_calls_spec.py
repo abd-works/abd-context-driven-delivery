@@ -166,9 +166,10 @@ def renamed(text: str, quote: str) -> str:
 
 
 def steps_in(file: str) -> str:
-    """file once a Then is added to "Press it again", and its second step moved before its first."""
+    """file once a When is added after the Then of "Press it again", and its second step moved before its first. A Then
+    added there would be chained onto its Then as an And (card 27a56b0a00bc)."""
     project = Wrapped(file)
-    project.edit("scenario.new_step", "press-it-again", step_type="then", text="the list shows")
+    project.edit("scenario.new_step", "press-it-again", step_type="when", text="the Person presses the list")
     project.edit("step.move_before", "press-it-again/step-2", other={"file": SCENARIOS, "read_path": f"{STORY}/press-it-again/step-1"})
     return project.text
 
@@ -192,7 +193,7 @@ with description("a story test whose calls are wrapped over lines") as self:
 
         with it("should write a step added last, and one moved before another, each with its code"):
             first, then = (_python(*step) for step in AGAIN)
-            added = '        with then("the list shows"):\n            raise NotImplementedError\n'
+            added = '        with when("the Person presses the list"):\n            raise NotImplementedError\n'
             expect(self.moved).to(equal(IN_PYTHON.replace(first + then, then + first + added)))
 
     with context("in TypeScript"):
@@ -207,7 +208,7 @@ with description("a story test whose calls are wrapped over lines") as self:
 
         with it("should write a step added last, and one moved before another, each with its code"):
             first, then = (f"      {_script(*step)};\n" for step in AGAIN)
-            expect(self.moved).to(contain(f"{then}{first}      then('the list shows', () => {{"))
+            expect(self.moved).to(contain(f"{then}{first}      when('the Person presses the list', () => {{"))
 
     with context("in JavaScript"):
         with before.all:

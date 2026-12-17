@@ -41,7 +41,7 @@ with description("a scenario's steps edited from a chat, its story test a shared
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
 
-    with context("with a Then added"):
+    with context("with a Then added after the scenario's Then"):
         with before.all:
             self.made_all = SPEC_FOLDERS.since()
             self.project = BoardsProject()
@@ -54,8 +54,8 @@ with description("a scenario's steps edited from a chat, its story test a shared
             if made is not None:
                 made.remove()
 
-        with it("should write the Then as a function under its decorator after the last step"):
-            expect(self.project.steps).to(equal(['given("the session holds a board")', 'when("the Person presses the board")', 'then("the board opens")', 'then("the board shows its cards")']))
+        with it("should write it as an And, a function under its decorator after the last step"):
+            expect(self.project.steps).to(equal(['given("the session holds a board")', 'when("the Person presses the board")', 'then("the board opens")', 'and_("the board shows its cards")']))
 
         with it("should fail in Python for nothing"):
             expect(self.project.python_failure).to(equal(""))
@@ -63,13 +63,13 @@ with description("a scenario's steps edited from a chat, its story test a shared
         with it("should write every format within a second"):
             expect(self.took).to(be_below(1.0))
 
-    with context("with a Then added, its kind written with a capital"):
+    with context("with a Then added after the scenario's Then, its kind written with a capital"):
         with before.all:
             self.project = BoardsProject()
             self.project.call_from_chat("scenario.new_step", file=SCENARIOS_FILE, read_path=SCENARIO, step_type="Then", text="the board shows its cards")
 
-        with it("should write the Then as a function under its decorator after the last step"):
-            expect(self.project.steps[-1]).to(equal('then("the board shows its cards")'))
+        with it("should write it as an And, a function under its decorator after the last step"):
+            expect(self.project.steps[-1]).to(equal('and_("the board shows its cards")'))
 
     with context("with a step of a kind no scenario has added"):
         with before.all:

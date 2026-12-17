@@ -313,6 +313,7 @@ with description("a browser story test of a story") as self:
     # Judged on 2026-12-15: the step waited, and each later edit of the test waited behind it until it was discarded. Of this
     # repository's 33 browser story tests, 18 call their steps with step(), 16 with test(), and 2 call none.
     with context("whose edit puts a step in"):
+        # A Then added after a scenario's Then is chained onto it as an And (card 27a56b0a00bc), so each step put in here is an And.
         with before.all:
             new = {"step_type": "then", "text": "it's on"}
             self.called = BrowserTestEdit(NAMED, "scenario.new_step", "open-a-board", **new).texts
@@ -322,18 +323,18 @@ with description("a browser story test of a story") as self:
             self.looped = BrowserTestEdit(LOOPED_DEEPER, "scenario.new_step", "open-by-kind", step_type="then", text="the {kind} stays").lines
 
         with it("should call it as the test calls its steps, and throw until the person writes it"):
-            expect(self.called).to(equal([NAMED.replace(OPENS, OPENS + step('"Then it\'s on"', "")[: -len("      await ;\n    });\n")] + NOT_WRITTEN + "    });\n")] * 3))
+            expect(self.called).to(equal([NAMED.replace(OPENS, OPENS + step('"And it\'s on"', "")[: -len("      await ;\n    });\n")] + NOT_WRITTEN + "    });\n")] * 3))
 
         with it("should give it a test of its own where each step has one"):
             pressed = "      await press();\n    });\n"
             expect(self.grouped).to(equal([GROUPED.replace(pressed, f'{pressed}    test("And it\'s on", async () => {{\n{NOT_WRITTEN}    }});\n')] * 3))
 
         with it("should end it as the step before it ends, in the quote marks that one is in"):
-            expect(self.one_call).to(equal([ONE_CALL.replace(STAYS, f"{STAYS}    await step(page, 'Then it\\'s on', async () => {{\n{NOT_WRITTEN}    }})\n")] * 3))
+            expect(self.one_call).to(equal([ONE_CALL.replace(STAYS, f"{STAYS}    await step(page, 'And it\\'s on', async () => {{\n{NOT_WRITTEN}    }})\n")] * 3))
 
         with it("should say a column as each example's value, or as the value a loop gives it"):
-            expect([line for line in self.outline[0] if "stays" in line]).to(equal(['await step(page, "Then the drawing stays", async () => {', 'await step(page, "Then the table stays", async () => {']))
-            expect([line for line in self.looped[0] if "stays" in line]).to(equal(["await step(page, `Then the ${row.kind} stays`, async () => {"]))
+            expect([line for line in self.outline[0] if "stays" in line]).to(equal(['await step(page, "And the drawing stays", async () => {', 'await step(page, "And the table stays", async () => {']))
+            expect([line for line in self.looped[0] if "stays" in line]).to(equal(["await step(page, `And the ${row.kind} stays`, async () => {"]))
 
     with context("whose edit puts in what CDD cannot write there"):
         with before.all:
@@ -349,7 +350,7 @@ with description("a browser story test of a story") as self:
 
         with it("should name the test, with what the person writes there"):
             expect([edit.left.partition("\n")[0] for edit in (self.step, self.column, self.scenario)]).to(equal([TEST] * 3))
-            expect(self.step.left).to(contain("write this one there yourself: Then it stays"))
+            expect(self.step.left).to(contain("write this one there yourself: And it stays"))
             expect(self.scenario.left).to(contain("holds no test of Close a board"))
 
     with context("whose story's missing scenarios are written, beside a Python story test"):

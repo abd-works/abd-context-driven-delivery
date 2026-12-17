@@ -1945,7 +1945,8 @@ with description("a story map edited through its tools") as self:
                 # Card 890959b3ddf7: the step above was left without the two spaces that end a markdown line, so it ran
                 # into the new one.
                 removed, added = _changed(self.written, self.project.text(SCENARIO_FILE))
-                expect((removed, added)).to(equal((removed, [removed[0].rstrip() + "  ", "*Then* the story map file keeps its other lines"])))
+                # The scenario ends with a Then, so a Then added is chained onto it as an And (card 27a56b0a00bc).
+                expect((removed, added)).to(equal((removed, [removed[0].rstrip() + "  ", "  *And* the story map file keeps its other lines"])))
                 expect(len(removed)).to(equal(1))
 
         # Seen on main, 2026-12-08 (chat fix): the second step added to a Given + But scenario was written above the
@@ -3625,7 +3626,8 @@ with description("a story map edited through its tools") as self:
 
             with it("should write only the step's line, and the line break that ends the step line above it"):
                 removed, added = _changed(self.project.scenarios_given, self.project.text(SNAPSHOT_SCENARIO_FILE))
-                expect((removed, added)).to(equal((removed, [removed[0].rstrip() + "  ", "*Then* the app status row says what failed"])))
+                # The scenario ends with a Then, so a Then added is chained onto it as an And (card 27a56b0a00bc).
+                expect((removed, added)).to(equal((removed, [removed[0].rstrip() + "  ", "  *And* the app status row says what failed"])))
 
         with context("with a step's text edited"):
             with before.all:

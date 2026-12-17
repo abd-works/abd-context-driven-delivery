@@ -267,12 +267,13 @@ with description("an outline whose Python story test writes each row as a scenar
         with it("should open the step with it in each row's scenario"):
             expect(self.project.text_of(TEST)).to(equal(FILES[TEST].replace("with when(", "with given(")))
 
+    # A When, a step of its own after the outline's Then: a Then would be chained onto it (card 27a56b0a00bc).
     with context("with a step added"):
         with before.all:
-            self.project = edited("scenario.new_step", OUTLINE, step_type="then", text="the list marks the {kind}")
+            self.project = edited("scenario.new_step", OUTLINE, step_type="when", text="the Person marks the {kind}")
 
         with it("should write it in each row's scenario, with the row's cell"):
-            expect(self.project.text_of(TEST)).to(contain('with then("the list marks the whiteboard"):', 'with then("the list marks the drawing"):'))
+            expect(self.project.text_of(TEST)).to(contain('with when("the Person marks the whiteboard"):', 'with when("the Person marks the drawing"):'))
 
         with it("should fail in Python for nothing"):
             expect(self.project.python_failure).to(equal(""))

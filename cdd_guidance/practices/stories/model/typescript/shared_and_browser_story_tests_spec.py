@@ -173,10 +173,11 @@ with description("an epic's shared and browser story tests in TypeScript") as se
             self.shop.call("step.new_continuation", file=DISPLAY, read_path=f"{CATALOG}/step-1", keyword="And", text="the **User** has an ++empty cart++")
 
         with it("should say a new step's plain words in the shared story test"):
-            expect(self.shop.text(SHARED)).to(contain("then('the User sees the plan catalog'"))
+            # A Then added after the scenario's Then is chained onto it as an And (card 27a56b0a00bc).
+            expect(self.shop.text(SHARED)).to(contain(".and('the User sees the plan catalog'"))
 
         with it("should say a new step's plain words in the Python story test"):
-            expect(self.shop.text(PYTHON)).to(contain('with then("the User sees the plan catalog"):'))
+            expect(self.shop.text(PYTHON)).to(contain('with and_("the User sees the plan catalog"):'))
 
         with it("should say a chained step's plain words in the shared story test"):
             expect(self.shop.text(SHARED)).to(contain("'the User has an empty cart'"))

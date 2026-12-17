@@ -308,7 +308,7 @@ PAGE_WRITTEN = {
     "example-1": [("describe('Place Order', () => {", "describe('Place An Order', () => {")],
     "example-2": [("  describe('Order one book', () => {", "  describe('Order a book', () => {")],
     "example-3": [("    it('Then the basket holds one book', () => {", "    it('Then the basket holds a book', () => {")],
-    "example-4": ["    it('Then the basket shows its total', async () => {", '      throw new Error("not implemented");', "    })"],
+    "example-4": ["    it('And the basket shows its total', async () => {", '      throw new Error("not implemented");', "    })"],
 }
 
 
@@ -958,7 +958,7 @@ with story("Write Node Edit To Code"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
     with scenario("A page-tier story test writes a node edit on its describe and it lines"):
         # examples: example-1, example-2, example-3, example-4
-        # outline-examples: {"example-1": {"edit": "renames to Place An Order", "node": "story Place Order", "result": "describe('Place An Order', () => { in place of its top describe"}, "example-2": {"edit": "renames to Order a book", "node": "scenario Order one book", "result": "describe('Order a book', () => { in place of the scenario's describe"}, "example-3": {"edit": "says anew as the basket holds a book", "node": "step Then the basket holds one book", "result": "it('Then the basket holds a book', () => { in place of its it, its body kept"}, "example-4": {"edit": "adds the step Then the basket shows its total to", "node": "scenario Order one book", "result": "an it called Then the basket shows its total after the scenario's last it, throwing until it is written"}}
+        # outline-examples: {"example-1": {"edit": "renames to Place An Order", "node": "story Place Order", "result": "describe('Place An Order', () => { in place of its top describe"}, "example-2": {"edit": "renames to Order a book", "node": "scenario Order one book", "result": "describe('Order a book', () => { in place of the scenario's describe"}, "example-3": {"edit": "says anew as the basket holds a book", "node": "step Then the basket holds one book", "result": "it('Then the basket holds a book', () => { in place of its it, its body kept"}, "example-4": {"edit": "adds the step Then the basket shows its total to", "node": "scenario Order one book", "result": "an it called And the basket shows its total after the scenario's last it, the step chained onto its last Then, throwing until it is written"}}
         with given("the typescript format is active for the story tests of the Stories practice"):
             self.projects = {row: CodeProject(PAGE_FILES, "stories", TS_CHOSEN) for row in PAGE_EDITS}
         with and_("place-order.story.ui.test.tsx in the folder of the story Place Order holds its describe Place Order, the describe Order one book inside it and an it for each of that scenario's steps, beside the scenarios file that names them"):

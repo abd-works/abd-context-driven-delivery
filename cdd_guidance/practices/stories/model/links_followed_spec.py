@@ -300,7 +300,7 @@ with description("a link from a UX map to a story map's node") as self:
             self.project.call("scenario.new_step", file=SCENARIOS_FILE, read_path=SCENARIO, step_type="then", text="the list is sorted by title")
 
         with it("should pair the When with the new Then too"):
-            expect(self.project.pair).to(equal({"when": f"{SCENARIO}/step-2", "thens": [f"{SCENARIO}/step-3", f"{SCENARIO}/step-4"]}))
+            expect(self.project.pair).to(equal({"when": f"{SCENARIO}/step-2", "thens": [f"{SCENARIO}/step-3", f"{SCENARIO}/step-3/step-1"]}))
 
         with it("should keep the graph's interaction whole"):
             expect([node.get_fact("step_pair_broken") for node in self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")]).to(equal([""]))

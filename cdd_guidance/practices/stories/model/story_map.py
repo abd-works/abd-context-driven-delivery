@@ -3025,12 +3025,17 @@ class Scenario(Grounded):
     @persisted
     def new_step(self, step_type: str, text: str) -> "StoryMap":
         """Add a step saying text, of step_type (given, when or then, in any case), after this scenario's steps; save
-        its story map and return it. Any other step_type is refused with StoryMapEditRefused. Every practice linking the scenario's steps is told (``OpenedStoryMap.saved_and_told``), so a UX interaction
+        its story map and return it. A step of the type its last step has continues that step: it is chained onto it
+        as an And, as ``Step.new_continuation`` chains one, so a second Given or Then is never written with its keyword
+        again (the scenarios' ``and-chaining`` rule). Any other step_type is refused with StoryMapEditRefused. Every practice linking the scenario's steps is told (``OpenedStoryMap.saved_and_told``), so a UX interaction
         pairing the When a new Then answers takes it among its Thens."""
         kinds = [kind.value for kind in StepType]
         if step_type.strip().lower() not in kinds:
             raise StoryMapEditRefused(self, "new_step", f"a step is a Given, When or Then, not {step_type}")
-        added = type(self).step_class(text, StepType(step_type.strip().lower()), len(self.steps) + 1)
+        kind = StepType(step_type.strip().lower())
+        if self.steps and self.steps[-1].step_type == kind:
+            return self.steps[-1].new_continuation("And", text)
+        added = type(self).step_class(text, kind, len(self.steps) + 1)
         self.steps.append(added)
         left = self.browser_tests_not_taking(added)
         return _told_left_alone(self.story_map.opened.saved_and_told(lambda: self.story_map.opened.save_added(added, self), [self]), left)
