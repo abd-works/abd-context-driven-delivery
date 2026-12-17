@@ -10,9 +10,9 @@ LEFT_OUT = {
 # The domain tier proves every scenario's behaviour; this tier proves the cdd tools reach it, so it replays only
 # the fewest scenarios that between them call each tool these scenarios use once.
 WIRING = [
-    "Accept a violation as it is",
-    "Take an acceptance back",
-    "Comment on a violation and send it to the chat",
+    "accept-report-violation/accept-a-violation-as-it-is",
+    "accept-report-violation/take-an-acceptance-back",
+    "comment-on-report-violation/comment-on-a-violation-and-send-it-to-the-chat",
 ]
 
 globals().update(replay(load_shared(__file__, "act-on-violations-in-the-violations-window"), ServerTier(), LEFT_OUT, only=WIRING))

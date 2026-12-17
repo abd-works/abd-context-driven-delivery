@@ -230,7 +230,7 @@ class OutlineRuns:
             return
         held = self._held(run, outline)
         for node in held:
-            self._names.replayed_as(node.places[self._format].file, run, now)
+            self._names.replayed_as(node.places[self._format].file, node.path, f"{node.path.rpartition('/')[0]}/{Name(now).title_slug}")
             Scenario(node.name).rendered_on(node, node.places[self._format], "rename", {"name": now})
         former = {node.path: now for node in held if node.name != now}
         if former and not MovedInGraph(self._in_graph, held[0].places[self._format].file).renamed(former):

@@ -8,8 +8,8 @@ from space.kanban.story_test import load_shared, replay
 # The domain tier proves every scenario's behaviour; this tier proves the cdd tools reach it, so it replays only the
 # fewest scenarios that between them call each tool these scenarios use, and pass a node filter through, once.
 WIRING = [
-    "A call to an operation in another file opens in place",
-    "A class opens to its concepts, each to the members that serve it",
+    "open-calls-across-files-in-files-app/a-call-to-an-operation-in-another-file-opens-in-place",
+    "expand-a-class-s-concepts-in-files-app/a-class-opens-to-its-concepts-each-to-the-members-that-serve-it",
 ]
 
 globals().update(replay(load_shared(__file__, "open-links-in-place-in-content-viewer"), ServerTier(), only=WIRING))

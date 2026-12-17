@@ -8,8 +8,8 @@ from space.kanban.story_test import load_shared, replay
 # The domain tier proves every scenario's behaviour; this tier proves the cdd tools reach it, so it replays only the
 # fewest scenarios that between them call each tool these scenarios use, and pass a node filter through, once.
 WIRING = [
-    "Opening a node shows one level of its children",
-    "Selecting a related node opens the related node alone, in its own file",
+    "render-practice-graph-in-practice-explorer/opening-a-node-shows-one-level-of-its-children",
+    "render-practice-graph-in-practice-explorer/selecting-a-related-node-opens-the-related-node-alone-in-its-own-file",
 ]
 
 globals().update(replay(load_shared(__file__, "render-practice-graph-in-practice-explorer"), ServerTier(), only=WIRING))

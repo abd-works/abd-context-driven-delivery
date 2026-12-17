@@ -3241,8 +3241,9 @@ class Scenario(Grounded):
             blocks = [block for held in self._blocks_held(format)[:1] for block in held]
             files = {block.file for block in blocks}
             for block in blocks:
-                block_name = change.node_name if block.node.path == change.node_path else block.node.name
-                opened.story_names_in(format).replayed_as(block.file, block_name, "")
+                # A block held at a name from before a rename is listed at that name, under the scenario's story.
+                held_as = f"{change.node_path.rpartition('/')[0]}/{block.node.path.rpartition('/')[2]}"
+                opened.story_names_in(format).replayed_as(block.file, held_as, "")
             taken_out = self.taken_out_of_code(blocks)
             if self.is_outline:
                 # The scenarios its rows were written as are in no scenarios file, so only a read of the code drops them.
@@ -3297,7 +3298,8 @@ class Scenario(Grounded):
         left = opened.story_names_in(format).scenario_left_at(self, change.node_path.rpartition("/")[2])
         path = left or opened.path_now(self)
         files = [place.file for _, place in opened.code_places_of(path, format)]
-        self._replayed_as(files, format, change.node_name, self.name)
+        story = path.rpartition("/")[0]
+        self._replayed_as(files, format, f"{story}/{change.node_path.rpartition('/')[2]}", f"{story}/{Name(self.name).title_slug}")
         self.runs_in(format).outline_renamed(change.node_name, self.name)
         written = self.rendered_in_code(path, format, "rename", {"name": self.name})
         if left:
@@ -3306,8 +3308,8 @@ class Scenario(Grounded):
         return written
 
     def _replayed_as(self, files: Iterable[str], format: str, old: str, new: str) -> None:
-        """Have the lists that name this scenario as old beside each of files, its story tests of format, name it new,
-        or no more when new is empty (*StoryNamesInCode* ``replayed_as``)."""
+        """Have the lists that name this scenario at the path old beside each of files, its story tests of format, name
+        it at the path new, or no more when new is empty (*StoryNamesInCode* ``replayed_as``)."""
         for file in dict.fromkeys(files):
             self.story_map.opened.story_names_in(format).replayed_as(file, old, new)
 
@@ -3317,7 +3319,7 @@ class Scenario(Grounded):
         (*PersistentNode*), and first out of each list beside it that names the scenario (*StoryNamesInCode*
         ``replayed_as``)."""
         for file in change.written_at.code.get(format, []):
-            StoryNamesInCode(graph, graph.practices.named(change.practice), format).replayed_as(file, change.node_name, "")
+            StoryNamesInCode(graph, graph.practices.named(change.practice), format).replayed_as(file, change.node_path, "")
         story = change.node_path.rpartition("/")[0]
         # A graph opened by names has read no story test of the story yet, and would find none of its rows' scenarios.
         graph.reads.open_path(change.practice, story)
@@ -3407,6 +3409,24 @@ class Scenario(Grounded):
         wrote outside its steps, such as a helper or a comment, which the refusal names."""
         paths = {format: self.paths_in_code(format) for format in self.formats_active if Format(format).is_code}
         return self._removed_with_code(paths, with_code, super().remove)
+
+    @mcp
+    @agent_tool
+    def leave_out_of_tier(self, tier: str, reason: str) -> str:
+        """Leave this scenario out of the Python story test tier called tier, such as domain or server, for reason, such
+        as the page tier alone running it: its path under its sub-epic and the reason are written last in the table of
+        reasons the tier's spec file beside its shared story file gives ``replay``, or a new ``LEFT_OUT`` table, and
+        taken out of the scenarios that tier runs alone; answers that spec file, named from the source root. Its steps
+        stay in the shared story file, so its story test still writes each step the scenario writes, and nothing is
+        taken out that a later read could report lost. Refused with StoryMapEditRefused for an empty reason or a scenario
+        no shared story file holds, and with TierNotFound when no spec file of that tier replays it."""
+        if not reason.strip():
+            raise StoryMapEditRefused(self, "leave_out_of_tier", "say why the tier leaves the scenario out, such as the page tier alone running it")
+        opened = self.story_map.opened
+        shared = [place.file for _, place in opened.code_places_of(self.read_path, "python") if place.file.endswith(".story.shared.py")]
+        if not shared:
+            raise StoryMapEditRefused(self, "leave_out_of_tier", f"no shared story file holds {self.name}, so no tier replays it")
+        return opened.story_names_in("python").left_out_of_tier(shared[0], tier, self.read_path, reason.strip())
 
     def story_tests_not_chosen(self) -> List[Tuple[str, str]]:
         """Each story test in a language the session has not chosen that holds this scenario, which its rename or
@@ -4163,7 +4183,10 @@ class Story(Grounded):
         if change.operation == "rename":
             opened = self.story_map.opened
             now = opened.path_now(self)
-            named = opened.story_names_in(format).named(now, self.name)
+            names = opened.story_names_in(format)
+            for file in names.files_naming(now):
+                names.story_replayed_as(file, change.node_path, now)
+            named = names.named(now, self.name)
             return self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
         if change.operation == "change_actor":
             return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": self.actor})

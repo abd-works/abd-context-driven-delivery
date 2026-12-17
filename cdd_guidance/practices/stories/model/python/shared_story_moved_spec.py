@@ -27,7 +27,7 @@ MOVED_SCENARIOS = f"{OWN_FOLDER}/open_any_board_story.test.md"
 FILES = {
     **TWO_STORIES,
     MAP_FILE: f"{TWO_STORIES[MAP_FILE]}# (E) Print Boards\n## (S) Person --> Print A Board\n",
-    SERVER_FILE: server_tier("    'Open a board',\n    'Close a board',\n"),
+    SERVER_FILE: server_tier("    'open-any-board/open-a-board',\n    'close-any-board/close-a-board',\n"),
     DOMAIN_FILE: DOMAIN_TEXT,
 }
 
@@ -56,10 +56,10 @@ with description("a story moved under another epic, its scenarios in its old sub
             expect(self.project.text_of(f"{OWN_FOLDER}/open-any-board.story.domain.spec.py")).to(equal(DOMAIN_TEXT.replace("open-boards", "open-any-board")))
 
         with it("should have the new tier's lists name its scenarios alone"):
-            expect(self.project.text_of(f"{OWN_FOLDER}/open-any-board.story.server.spec.py")).to(equal(server_tier("    'Open a board',\n", shared="open-any-board")))
+            expect(self.project.text_of(f"{OWN_FOLDER}/open-any-board.story.server.spec.py")).to(equal(server_tier("    'open-any-board/open-a-board',\n", shared="open-any-board")))
 
         with it("should have the old tier's lists name the other story's alone"):
-            expect(self.project.text_of(SERVER_FILE)).to(equal(server_tier("    'Close a board',\n")))
+            expect(self.project.text_of(SERVER_FILE)).to(equal(server_tier("    'close-any-board/close-a-board',\n")))
 
         with it("should fail in Python for nothing"):
             expect(self.project.python_failure).to(equal(""))
@@ -73,7 +73,7 @@ with description("a story moved under another epic, its scenarios in its old sub
 
     with context("with no other story in the file"):
         with before.all:
-            alone = {**FILES, SHARED_FILE: TWO_STORIES[SHARED_FILE].partition('\n\n\n@shared_stories.scenario("Close')[0] + "\n", SERVER_FILE: server_tier("    'Open a board',\n")}
+            alone = {**FILES, SHARED_FILE: TWO_STORIES[SHARED_FILE].partition('\n\n\n@shared_stories.scenario("Close')[0] + "\n", SERVER_FILE: server_tier("    'open-any-board/open-a-board',\n")}
             self.project = BoardsProject(alone)
             move(self.project)
 

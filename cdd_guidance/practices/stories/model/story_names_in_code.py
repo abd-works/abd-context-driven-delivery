@@ -16,6 +16,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.markdown.format import Format
 
+from cdd_guidance.practices.stories.model.python.replay_lists import listed_as
 from cdd_guidance.practices.stories.model.story_map_files import is_screen_spec_file, story_tests_of
 from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import PracticeGuidance
 
+    from cdd_guidance.practices.stories.model.python.replay_lists import ReplayLists
     from cdd_guidance.practices.stories.model.story_map import Scenario, Story, StoryNode
 
 
@@ -46,6 +48,14 @@ class StoryNamedAsBefore(OwnLinesNotWritten):
     def __init__(self, node: StoryNode, edit: str, file: str, left: LeftStoryName, old_name: str) -> None:
         Exception.__init__(self, f"{file} still names {left.story.path} as {old_name}, its name before a rename, so the {edit} of {node.name} has nothing to find there: graph.synch writes the new name in it, then this change")
         self.node, self.edit, self.file, self.line = node, edit, file, None
+
+
+class TierNotFound(LookupError):
+    """No spec file of the tier asked for replays the shared story file that holds the scenario to leave out of it."""
+
+    def __init__(self, file: str, tier: str, beside: list[str]) -> None:
+        super().__init__(f"no {tier} tier spec file replays {file}; the spec files beside it that replay it are {', '.join(beside) or 'none'}")
+        self.file, self.tier = file, tier
 
 
 class StoryNamesInCode:
@@ -128,22 +138,45 @@ class StoryNamesInCode:
         return block.put_beside(written.block_beside(block.text, scenario, story, self._writing))
 
     def replayed_as(self, file: str, old: str, new: str) -> None:
-        """Have every list beside file, a story test named from the source root, that names its scenario old so another
-        file runs it (``replay_lists_beside``), name it new, or name it no more for an empty new, before the scenario
-        itself is written so: a list naming a scenario file no longer holds stops the whole file it is in from loading.
-        A list keeps old where another story of file has a scenario of that name, since it names both."""
-        shared, texts = self._root / file, self._graph.file_texts
-        adapter = self._practice.formats.adapter_class(self._format)
-        beside = adapter.replay_lists_beside(shared, lambda path: "".join(texts.of(path)))
-        if not any(old in lists.names for lists in beside.values()):
-            return
-        written = self._adapter_scenario("")
-        if [written.scenario_named_in([line]) for line in texts.of(shared)].count(old) > 1:
-            return
-        for path, lists in beside.items():
+        """Have every list beside file, a story test named from the source root, that names the scenario at the path
+        old so another file runs it (``replay_lists_beside``), name it at the path new, or name it no more for an empty
+        new, before the scenario itself is written so: a list naming a scenario the shared file no longer holds stops
+        the whole file it is in from loading. Each list names a scenario by its story's part and its own (``listed_as``),
+        so a scenario of the same name under another story keeps its place in the list."""
+        old, new = listed_as(old), listed_as(new) if new else ""
+        for path, lists in self._replay_lists_beside(file).items():
+            if old not in lists.paths:
+                continue
             text = lists.renamed(old, new) if new else lists.without(old)
             if text != lists.text:
                 self._file_written(path, text)
+
+    def story_replayed_as(self, file: str, old: str, new: str) -> None:
+        """Have every list beside file, a story test named from the source root, name the scenarios of the story whose
+        path ends in old under the story whose path ends in new, the story renamed."""
+        old, new = old.rpartition("/")[2], new.rpartition("/")[2]
+        for path, lists in self._replay_lists_beside(file).items():
+            text = lists.story_renamed(old, new)
+            if text != lists.text:
+                self._file_written(path, text)
+
+    def left_out_of_tier(self, file: str, tier: str, scenario: str, reason: str) -> str:
+        """Write in the spec file of tier beside file, the shared story file that holds the scenario at the path
+        scenario, that the tier leaves it out for reason (*ReplayLists* ``left_out_as``); the spec file, named from the
+        source root. Refused (*TierNotFound*) when no spec file of that tier replays file."""
+        lists = self._replay_lists_beside(file)
+        tiers = {path: each for path, each in lists.items() if path.name.endswith(f".story.{tier}.spec.py") and each.replays}
+        if not tiers:
+            raise TierNotFound(file, tier, sorted(path.name for path in lists))
+        path, each = next(iter(tiers.items()))
+        self._file_written(path, each.left_out_as(listed_as(scenario), reason))
+        return path.relative_to(self._root).as_posix()
+
+    def _replay_lists_beside(self, file: str) -> "dict[Path, ReplayLists]":
+        """The lists of each file beside file, a story test named from the source root, that replays it on a tier."""
+        texts = self._graph.file_texts
+        adapter = self._practice.formats.adapter_class(self._format)
+        return adapter.replay_lists_beside(self._root / file, lambda path: "".join(texts.of(path)))
 
     def _file_written(self, path: Path, text: str) -> None:
         """Write text as the whole file at path, the nodes each practice read from it moved with their lines."""

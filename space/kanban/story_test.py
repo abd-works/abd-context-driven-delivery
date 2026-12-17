@@ -57,6 +57,12 @@ class Scenario:
     name: str
     steps: list[Step] = field(default_factory=list)
 
+    @property
+    def path(self) -> str:
+        """Its path under its sub-epic, its story's part and its own as the knowledge graph writes them, which a tier's
+        lists name it by (``open-any-board/open-a-board``)."""
+        return f"{Name(self.story).title_slug}/{Name(self.name).title_slug}"
+
     def given(self, text: str) -> Callable[[StepBody], StepBody]:
         return self._step(GIVEN, text)
 
@@ -122,18 +128,18 @@ def load_shared(spec_file: str, sub_epic_slug: str) -> SharedStories:
 
 def replay(shared: SharedStories, tier: Tier, left_out: dict[str, str] | None = None, only: list[str] | None = None) -> dict[str, type]:
     """Mamba example groups for every shared scenario this tier runs: one group per story, and in it one group per
-    scenario with one example per Then. left_out names each scenario the tier cannot reach and why; only, when given,
-    names the scenarios the tier runs, such as the few that call each cdd tool once, where a tier proves wiring the
-    domain tier already proves the behaviour of."""
+    scenario with one example per Then. left_out names, by its path (``Scenario.path``), each scenario the tier cannot
+    reach and why; only, when given, names by path the scenarios the tier runs, such as the few that call each cdd tool
+    once, where a tier proves wiring the domain tier already proves the behaviour of."""
     skipped = left_out or {}
-    names = {scenario.name for scenario in shared.scenarios}
-    unknown = sorted((set(skipped) | set(only or [])) - names)
+    paths = {scenario.path for scenario in shared.scenarios}
+    unknown = sorted((set(skipped) | set(only or [])) - paths)
     if unknown:
-        raise LookupError(f"{shared.sub_epic} has no shared scenario named {', '.join(unknown)}")
-    runs = set(only) if only is not None else names
+        raise LookupError(f"{shared.sub_epic} has no shared scenario at {', '.join(unknown)}")
+    runs = set(only) if only is not None else paths
     groups: dict[str, type] = {}
     for index, story in enumerate(shared.stories):
-        scenarios = [scenario for scenario in shared.scenarios if scenario.story == story and scenario.name in runs and scenario.name not in skipped]
+        scenarios = [scenario for scenario in shared.scenarios if scenario.story == story and scenario.path in runs and scenario.path not in skipped]
         if scenarios:
             name = _ordered(index, f"Story_{Name(story).title_snake}")
             groups[name] = _group(name, f"{story} ({tier.name})", {_ordered(place, f"Scenario_{Name(scenario.name).title_snake}"): _scenario_group(scenario, tier, place) for place, scenario in enumerate(scenarios)})

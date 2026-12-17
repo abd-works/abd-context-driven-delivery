@@ -240,16 +240,18 @@ class OpenedStoryMap(OpenedSections):
         places = self.code_places_of(scenario.read_path, self._code_format.name)
         if documented or not places:
             self._refused_off_own_lines(f"{documented[0].name} is written in {documented[0].source_file}; rename it there, and its story tests follow" if documented else "")
-        old, new, named_in = places[0][0].name, scenario.name, self.story_names_in(self._code_format.name)
+        new, named_in = scenario.name, self.story_names_in(self._code_format.name)
+        old_path = places[0][0].path
+        new_path = f"{old_path.rpartition('/')[0]}/{Name(new).title_slug}"
         blocks = [(place, lambda node=node, place=place: scenario.rendered_on(node, place, "rename", {"name": new})) for node, place in places]
         files = dict.fromkeys(place.file for _, place in places)
         for file in files:
-            named_in.replayed_as(file, old, new)
+            named_in.replayed_as(file, old_path, new_path)
         try:
             return self._save_on_own_lines(LinesEdit(scenario, [], lambda lines, node: True, lambda in_graph: in_graph.renamed({scenario.read_path: new}), None, blocks, EditKind.RENAME))
         except BaseException:
             for file in files:
-                named_in.replayed_as(file, new, old)
+                named_in.replayed_as(file, new_path, old_path)
             raise
 
     def save_heading_changed(self, story: StoryNode, operation: str, arguments: dict[str, str]) -> StoryMap:

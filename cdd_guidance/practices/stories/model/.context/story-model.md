@@ -411,6 +411,8 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + add_step(step: Step): None
 	// after the last step of its type, so a Given never follows a When
 	-> ModelNode.add(step, "decomposedInto", <the first step of a later type>)
++ leave_out_of_tier(tier: str, reason: str): str
+	// tool: this scenario left out of the Python story test tier called tier for reason, written by path in that tier's spec file beside its shared story file, its steps kept there; answers that spec file
 + move_under(parent: Story): StoryMap
 	// tool: this scenario the last of parent, which need hold none yet, in its scenarios file and in each story test that writes it; refused when parent has a scenario of its name
 + move_before(other: Scenario): StoryMap
@@ -676,7 +678,7 @@ Where each story file a code story map loads puts its stories: on the epic or su
 
 ## StoryNamesInCode
 
-How the story tests of one code format name the stories of a story map where they write no block of a story: a shared story file names a story in the decorator of each of its scenarios. A story's rename writes the new name in each, a new scenario of a story no story test writes a block of goes after the story's last one there, and graph.synch first writes the new name in each file a rename passed over, found by the path the change log's renames give it. An edit under a story a file still names as before is refused (*StoryNamedAsBefore*), so it waits rather than pass unwritten.
+How the story tests of one code format name the stories of a story map where they write no block of a story: a shared story file names a story in the decorator of each of its scenarios. A story's rename writes the new name in each, a new scenario of a story no story test writes a block of goes after the story's last one there, and graph.synch first writes the new name in each file a rename passed over, found by the path the change log's renames give it. An edit under a story a file still names as before is refused (*StoryNamedAsBefore*), so it waits rather than pass unwritten. The lists a tier's spec file gives `replay` beside a shared story file (*ReplayLists*: the scenarios it runs alone, and those it leaves out with why) name each scenario by its path under its sub-epic, its story's part and its own (`open-any-board/open-a-board`), never by its title: a scenario renamed or removed, and a story renamed, is written there by path, and a scenario is left out of a tier through `Scenario.leave_out_of_tier`, so no list is written by hand and two scenarios of one name under two stories stay two.
 
 ## SectionInCode
 

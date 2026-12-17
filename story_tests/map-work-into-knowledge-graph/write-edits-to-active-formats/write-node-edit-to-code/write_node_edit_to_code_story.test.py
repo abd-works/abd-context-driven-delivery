@@ -24,6 +24,7 @@ from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, pending, scenario, story, then, when  # noqa: E402
+from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES as BOARD_FILES, MAP_FILE as BOARD_MAP, SCENARIO as BOARD_SCENARIO, SCENARIOS_FILE as BOARD_SCENARIOS, SHARED_FILE as BOARD_SHARED, STORY as BOARD_STORY, BoardsProject, server_tier  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, BDD_SPEC_CODE, BDD_SPEC_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_TS_CODE, CLASS_TS_CODE_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, SCREEN_AGGREGATE, SCREEN_AGGREGATE_TEXT, SCREEN_VIEW, SCREEN_VIEW_TEXT, STORY_TEST, STORY_TEST_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
@@ -34,6 +35,10 @@ from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZAT
 # Scenarios: write_node_edit_to_code_story.test.md#story-write-node-edit-to-code
 
 SESSION = "write-code"
+# Open Boards' tier spec files beside its shared story file, which replay its scenarios on the server and domain tiers.
+BOARD_SERVER = "story_tests/show-boards/open-boards/open-boards.story.server.spec.py"
+BOARD_DOMAIN = "story_tests/show-boards/open-boards/open-boards.story.domain.spec.py"
+BOARD_DOMAIN_TEXT = 'from space.kanban.story_test import load_shared, replay\n\nglobals().update(replay(load_shared(__file__, "open-boards"), DomainTier()))\n'
 SESSION_FILE = f".sessions/{SESSION}/session.json"
 TOOLSETS = (
     "space.session.sessions:Sessions",
@@ -1214,28 +1219,28 @@ with story("Write Node Edit To Code"):
             expect((self.project.root / CLASS_CODE).read_text(encoding="utf-8")).to(contain('    def append(self, change: NodeChange) -> NodeChange:\n        """Keep the change at the end of the log"""\n'))
     with scenario("A tier spec file names each scenario it replays or leaves out by the scenario path"):
         with given("Open Boards' shared story file holds a scenario called *Open a board* under Open Any Board and another under Close Any Board"):
-            raise NotImplementedError
+            self.files = {**BOARD_FILES, BOARD_SHARED: f'{BOARD_FILES[BOARD_SHARED]}\n\n@shared_stories.scenario("Close Any Board", "Open a board")\ndef _(s):\n    pass\n'}
         with and_("the server tier's spec file runs *open-any-board/open-a-board* and leaves out *close-any-board/open-a-board*, because no tool closes a board"):
-            raise NotImplementedError
+            self.project = BoardsProject({**self.files, BOARD_SERVER: server_tier("    'open-any-board/open-a-board',\n", '    "close-any-board/open-a-board": "no tool closes a board",\n')})
         with when("Open Any Board's scenario *Open a board* is renamed *Open every board*"):
-            raise NotImplementedError
+            self.project.call_from_chat("scenario.rename", file=BOARD_SCENARIOS, read_path=BOARD_SCENARIO, name="Open every board")
         with then("the server tier's spec file runs *open-any-board/open-every-board*"):
-            raise NotImplementedError
+            expect(self.project.text_of(BOARD_SERVER)).to(contain("    'open-any-board/open-every-board',\n"))
         with and_("it still leaves out *close-any-board/open-a-board*, the scenario of the same name under the other story"):
-            raise NotImplementedError
+            expect(self.project.text_of(BOARD_SERVER)).to(contain('    "close-any-board/open-a-board": "no tool closes a board",\n'))
     with scenario("A story renamed is written in the scenario paths each tier spec file names"):
         with given("the server tier's spec file runs *open-any-board/open-a-board*"):
-            raise NotImplementedError
+            self.project = BoardsProject({**BOARD_FILES, BOARD_SERVER: server_tier("    'open-any-board/open-a-board',\n")})
         with when("the story Open Any Board is renamed Open Every Board"):
-            raise NotImplementedError
+            self.project.call_from_chat("story.rename", file=BOARD_MAP, read_path=BOARD_STORY, name="Open Every Board")
         with then("the server tier's spec file runs *open-every-board/open-a-board*, and loads"):
-            raise NotImplementedError
+            expect((self.project.text_of(BOARD_SERVER), self.project.python_failure)).to(equal((server_tier("    'open-every-board/open-a-board',\n"), "")))
     with scenario("A scenario the page tier alone runs is left out of a Python tier through its node tool, its steps kept"):
         with given("Open Boards' domain tier spec file replays every scenario of the shared story file"):
-            raise NotImplementedError
+            self.project = BoardsProject({**BOARD_FILES, BOARD_DOMAIN: BOARD_DOMAIN_TEXT})
         with when("the Person leaves Open Any Board's scenario *Open a board* out of the domain tier, because the page tier runs it"):
-            raise NotImplementedError
+            self.project.call_from_chat("scenario.leave_out_of_tier", file=BOARD_SCENARIOS, read_path=BOARD_SCENARIO, tier="domain", reason="the page tier runs it")
         with then("the domain tier's spec file leaves out *open-any-board/open-a-board*, because the page tier runs it"):
-            raise NotImplementedError
+            expect(self.project.text_of(BOARD_DOMAIN)).to(contain('LEFT_OUT = {\n    "open-any-board/open-a-board": "the page tier runs it",\n}\n\nglobals().update(replay(load_shared(__file__, "open-boards"), DomainTier(), left_out=LEFT_OUT))\n'))
         with and_("the shared story file still holds the scenario's steps, so no story test is told it lost them"):
-            raise NotImplementedError
+            expect(self.project.text_of(BOARD_SHARED)).to(equal(BOARD_FILES[BOARD_SHARED]))

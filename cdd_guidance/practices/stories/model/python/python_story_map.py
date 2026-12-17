@@ -91,7 +91,7 @@ class PythonStoryMap(CodeStoryMap):
         moved = SharedStoryMoved(text_of(shared), story)
         slug, own_slug = (file.name.removesuffix(SHARED_SUFFIX) for file in (shared, own))
         parted = {shared: moved.left, own: moved.taken}
-        taken, left = (FunctionDecorator.scenarios_in(text) for text in (moved.taken, moved.left))
+        taken, left = (FunctionDecorator.scenario_paths_in(text) for text in (moved.taken, moved.left))
         for file, lists in cls.replay_lists_beside(shared, text_of).items():
             if not lists.replays:
                 continue

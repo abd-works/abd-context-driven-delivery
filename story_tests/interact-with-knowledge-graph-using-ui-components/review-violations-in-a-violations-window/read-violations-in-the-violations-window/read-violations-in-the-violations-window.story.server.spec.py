@@ -10,8 +10,8 @@ LEFT_OUT = {
 # The domain tier proves every scenario's behaviour; this tier proves the cdd tools reach it, so it replays only
 # the fewest scenarios that between them call each tool these scenarios use once.
 WIRING = [
-    "Open a fidelity's latest report",
-    "Show every fidelity's violations at once",
+    "open-validation-report/open-a-fidelity-s-latest-report",
+    "open-validation-report/show-every-fidelity-s-violations-at-once",
 ]
 
 globals().update(replay(load_shared(__file__, "read-violations-in-the-violations-window"), ServerTier(), LEFT_OUT, only=WIRING))

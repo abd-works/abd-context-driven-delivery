@@ -1,6 +1,7 @@
 """The lists a tier's spec file names the scenarios it replays from a shared story file in (``only=WIRING``, and the
 reasons it leaves others out), kept naming the scenarios the shared story file holds. A scenario taken out of the shared
-file while a list still named it left the whole spec file failing to load with a LookupError (card a94db2d0b70a)."""
+file while a list still named it left the whole spec file failing to load with a LookupError (card a94db2d0b70a). Each list names a scenario by its path under its sub-epic,
+never by its title, so two scenarios of one name under two stories are two (card f6b2bb738018)."""
 
 from pathlib import Path
 
@@ -13,58 +14,70 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES, RENAMED_FILES, SCENARIO, SCENARIOS_FILE, SHARED_FILE, BoardsProject, scenario_removed, server_tier  # noqa: E402
+from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES, MAP_FILE, RENAMED_FILES, SCENARIO, SCENARIOS_FILE, SHARED_FILE, STORY, BoardsProject, scenario_removed, server_tier  # noqa: E402
 from cdd_guidance.practices.stories.model.python.replay_lists import ReplayLists  # noqa: E402
+from cdd_guidance.practices.stories.model.story_names_in_code import TierNotFound  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 
 SERVER_FILE = "story_tests/show-boards/open-boards/open-boards.story.server.spec.py"
 OTHER_SERVER_FILE = "story_tests/show-boards/open-boards/close-boards.story.server.spec.py"
+DOMAIN_FILE = "story_tests/show-boards/open-boards/open-boards.story.domain.spec.py"
+DOMAIN_TEXT = 'from space.kanban.story_test import load_shared, replay\n\nglobals().update(replay(load_shared(__file__, "open-boards"), DomainTier()))\n'
 
 
 with description("the replay lists of a spec file, one scenario a line") as self:
     with before.all:
-        self.lists = ReplayLists(server_tier("    'Open a board',\n    \"Close a person's board\",  # by hand\n", '    "Print a board": (\n        "no tool prints, "\n        "so none is called"\n    ),\n'), "open-boards")
+        self.lists = ReplayLists(server_tier("    'open-any-board/open-a-board',\n    \"close-any-board/close-a-person-s-board\",  # by hand\n", '    "print-boards/print-a-board": (\n        "no tool prints, "\n        "so none is called"\n    ),\n'), "open-boards")
 
     with it("should name each scenario replayed or left out"):
-        expect(self.lists.names).to(equal({"Open a board", "Close a person's board", "Print a board"}))
+        expect(self.lists.paths).to(equal({"open-any-board/open-a-board", "close-any-board/close-a-person-s-board", "print-boards/print-a-board"}))
 
     with it("should write a new name in its place, every other line as it was"):
-        expect(self.lists.renamed("Open a board", "Open any board")).to(equal(self.lists.text.replace("'Open a board'", "'Open any board'")))
+        expect(self.lists.renamed("open-any-board/open-a-board", "open-any-board/open-any-board")).to(equal(self.lists.text.replace("'open-any-board/open-a-board'", "'open-any-board/open-any-board'")))
 
-    with it("should quote a name that holds an apostrophe"):
-        expect(self.lists.renamed("Open a board", "Open a person's board")).to(contain('    "Open a person\'s board",\n'))
+    with it("should write each path under a story renamed under its new name"):
+        expect(self.lists.story_renamed("open-any-board", "open-every-board")).to(equal(self.lists.text.replace("'open-any-board/", "'open-every-board/")))
 
     with it("should take out the line of a scenario removed"):
-        expect(self.lists.without("Close a person's board")).to(equal(self.lists.text.replace("    \"Close a person's board\",  # by hand\n", "")))
+        expect(self.lists.without("close-any-board/close-a-person-s-board")).to(equal(self.lists.text.replace("    \"close-any-board/close-a-person-s-board\",  # by hand\n", "")))
 
     with it("should take out a left out scenario with its reason"):
-        expect(self.lists.without("Print a board")).to(contain("LEFT_OUT = {\n}\n"))
+        expect(self.lists.without("print-boards/print-a-board")).to(contain("LEFT_OUT = {\n}\n"))
 
-    with it("should change nothing for a name in no list"):
-        expect(self.lists.without("Draw a board")).to(equal(self.lists.text))
+    with it("should change nothing for a path in no list"):
+        expect(self.lists.without("draw-boards/draw-a-board")).to(equal(self.lists.text))
+
+    with it("should write a scenario left out last among the reasons, taken out of the scenarios run alone"):
+        expect(self.lists.left_out_as("open-any-board/open-a-board", "the page tier runs it")).to(equal(server_tier("    \"close-any-board/close-a-person-s-board\",  # by hand\n", '    "print-boards/print-a-board": (\n        "no tool prints, "\n        "so none is called"\n    ),\n    "open-any-board/open-a-board": "the page tier runs it",\n')))
+
+
+with description("the replay of a spec file given no reasons to leave a scenario out") as self:
+    with it("should write a LEFT_OUT table above the replay and give it to the replay"):
+        text = 'from space.kanban.story_test import load_shared, replay\n\nglobals().update(replay(load_shared(__file__, "open-boards"), DomainTier()))\n'
+        expect(ReplayLists(text, "open-boards").left_out_as("open-any-board/open-a-board", "the page tier runs it")).to(equal('from space.kanban.story_test import load_shared, replay\n\nLEFT_OUT = {\n    "open-any-board/open-a-board": "the page tier runs it",\n}\n\nglobals().update(replay(load_shared(__file__, "open-boards"), DomainTier(), left_out=LEFT_OUT))\n'))
 
 
 with description("the replay lists of a spec file, all on one line") as self:
     with before.all:
-        self.text = 'from space.kanban.story_test import load_shared, replay\n\nreplay(load_shared(__file__, "open-boards"), None, only=["Open a board", "Éteindre", "Close a board"])\n'
+        self.text = 'from space.kanban.story_test import load_shared, replay\n\nreplay(load_shared(__file__, "open-boards"), None, only=["a/open-a-board", "a/éteindre", "a/close-a-board"])\n'
         self.lists = ReplayLists(self.text, "open-boards")
 
     with it("should take out the first with the comma after it"):
-        expect(self.lists.without("Open a board")).to(contain('only=["Éteindre", "Close a board"]'))
+        expect(self.lists.without("a/open-a-board")).to(contain('only=["a/éteindre", "a/close-a-board"]'))
 
     with it("should take out the last with the comma before it"):
-        expect(self.lists.without("Close a board")).to(contain('only=["Open a board", "Éteindre"]'))
+        expect(self.lists.without("a/close-a-board")).to(contain('only=["a/open-a-board", "a/éteindre"]'))
 
 
 with description("a spec file that replays another shared story file") as self:
     with it("should name none of this one's scenarios"):
-        expect(ReplayLists(server_tier("    'Open a board',\n", shared="close-boards"), "open-boards").names).to(equal(set()))
+        expect(ReplayLists(server_tier("    'open-any-board/open-a-board',\n", shared="close-boards"), "open-boards").paths).to(equal(set()))
 
 
 with description("a scenario a server tier's replay list names, edited from a chat") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-        self.files = {**FILES, SERVER_FILE: server_tier("    'Open a board',\n"), OTHER_SERVER_FILE: server_tier("    'Open a board',\n", shared="close-boards")}
+        self.files = {**FILES, SERVER_FILE: server_tier("    'open-any-board/open-a-board',\n"), OTHER_SERVER_FILE: server_tier("    'open-any-board/open-a-board',\n", shared="close-boards")}
 
     with context("with the scenario renamed"):
         with before.all:
@@ -75,7 +88,7 @@ with description("a scenario a server tier's replay list names, edited from a ch
             expect(self.project.scenarios).to(equal(['"Open Any Board", "Open any board"']))
 
         with it("should name it by its new name in the list"):
-            expect(self.project.text_of(SERVER_FILE)).to(equal(server_tier("    'Open any board',\n")))
+            expect(self.project.text_of(SERVER_FILE)).to(equal(server_tier("    'open-any-board/open-any-board',\n")))
 
         with it("should leave the list of a spec file that replays another shared story file"):
             expect(self.project.text_of(OTHER_SERVER_FILE)).to(equal(self.files[OTHER_SERVER_FILE]))
@@ -97,15 +110,16 @@ with description("a scenario a server tier's replay list names, edited from a ch
     with context("with the scenario removed, another story's scenario having its name"):
         with before.all:
             same_name = '\n\n@shared_stories.scenario("Close Any Board", "Open a board")\ndef _(s):\n    pass\n'
-            self.project = BoardsProject({**self.files, SHARED_FILE: f"{FILES[SHARED_FILE]}{same_name}"})
+            both = server_tier("    'open-any-board/open-a-board',\n", '    "close-any-board/open-a-board": "no tool closes a board",\n')
+            self.project = BoardsProject({**self.files, SHARED_FILE: f"{FILES[SHARED_FILE]}{same_name}", SERVER_FILE: both})
             self.project.call_from_chat("scenario.remove", file=SCENARIOS_FILE, read_path=SCENARIO)
 
-        with it("should leave the list naming the other story's"):
-            expect(self.project.text_of(SERVER_FILE)).to(equal(self.files[SERVER_FILE]))
+        with it("should take the removed one out of the list and leave the other story's"):
+            expect(self.project.text_of(SERVER_FILE)).to(equal(server_tier("", '    "close-any-board/open-a-board": "no tool closes a board",\n')))
 
     with context("with its removal waiting in Python until graph.synch"):
         with before.all:
-            removed = {**RENAMED_FILES, SERVER_FILE: self.files[SERVER_FILE], SCENARIOS_FILE: "# Sub-epic: Open Boards\n\n## Story: Open Every Board\n"}
+            removed = {**RENAMED_FILES, SERVER_FILE: server_tier("    'open-every-board/open-a-board',\n"), SCENARIOS_FILE: "# Sub-epic: Open Boards\n\n## Story: Open Every Board\n"}
             self.project = BoardsProject(removed, (scenario_removed(),), python_passed=1)
             self.project.synch()
 
@@ -114,6 +128,40 @@ with description("a scenario a server tier's replay list names, edited from a ch
 
         with it("should take it out of the list"):
             expect(self.project.text_of(SERVER_FILE)).to(equal(server_tier("")))
+
+    with context("with its story renamed"):
+        with before.all:
+            self.project = BoardsProject(self.files)
+            self.project.call_from_chat("story.rename", file=MAP_FILE, read_path=STORY, name="Open Every Board")
+
+        with it("should name the scenario in the list under the story's new name"):
+            expect(self.project.text_of(SERVER_FILE)).to(equal(server_tier("    'open-every-board/open-a-board',\n")))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("with the scenario left out of the domain tier, the page tier alone running it"):
+        with before.all:
+            self.project = BoardsProject({**self.files, DOMAIN_FILE: DOMAIN_TEXT})
+            self.answer = self.project.call_from_chat("scenario.leave_out_of_tier", file=SCENARIOS_FILE, read_path=SCENARIO, tier="domain", reason="the page tier runs it")
+
+        with it("should write it in a LEFT_OUT table the domain tier's replay is given"):
+            expect(self.project.text_of(DOMAIN_FILE)).to(equal(DOMAIN_TEXT.replace("\nglobals()", '\nLEFT_OUT = {\n    "open-any-board/open-a-board": "the page tier runs it",\n}\n\nglobals()').replace("DomainTier()", "DomainTier(), left_out=LEFT_OUT")))
+
+        with it("should keep the scenario's steps in the shared story file"):
+            expect(self.project.text_of(SHARED_FILE)).to(equal(FILES[SHARED_FILE]))
+
+    with context("with the scenario left out of a tier no spec file replays it on"):
+        with before.all:
+            self.project = BoardsProject(self.files)
+            try:
+                self.project.call_from_chat("scenario.leave_out_of_tier", file=SCENARIOS_FILE, read_path=SCENARIO, tier="domain", reason="the page tier runs it")
+                self.refusal = None
+            except TierNotFound as refusal:
+                self.refusal = refusal
+
+        with it("should be refused, naming the tier"):
+            expect(str(self.refusal)).to(contain("no domain tier spec file replays"))
 
     with after.all:
         made = getattr(self, "made_describe", None)

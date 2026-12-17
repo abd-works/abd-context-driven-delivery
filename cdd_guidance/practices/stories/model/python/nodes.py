@@ -5,6 +5,7 @@ import ast
 import re
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
+from harness.annotations.name import Name
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.stories.model.code_story_map import CodeEpic, CodeScenario, CodeStory, StorySyntax, unescaped
@@ -168,11 +169,12 @@ class FunctionDecorator:
         return cls(call.func.value.id, call.func.attr, words[0] if len(words) > 1 else None, words[-1])
 
     @classmethod
-    def scenarios_in(cls, text: str) -> set[str]:
-        """The scenarios the decorators of text, a shared story file, name."""
+    def scenario_paths_in(cls, text: str) -> set[str]:
+        """The path under its sub-epic of each scenario the decorators of text, a shared story file, name: its story's
+        part and its own, as a tier's lists name it (*ReplayLists*)."""
         lines = text.splitlines()
         read = [cls.read(lines[at:]) for at, line in enumerate(lines) if line.startswith("@")]
-        return {each.name for each in read if each is not None and each.call == "scenario"}
+        return {f"{Name(each.story).title_slug}/{Name(each.name).title_slug}" for each in read if each is not None and each.call == "scenario"}
 
     def written_as(self, span: SpanAsRead, opening: str) -> List[str]:
         """span's lines with its decorator written as opening, on one line where a formatter had wrapped it."""

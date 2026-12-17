@@ -7,8 +7,8 @@ from space.kanban.story_test import load_shared, replay
 # The domain tier proves every scenario's behaviour; this tier proves the cdd tools reach it, so it replays only
 # the fewest scenarios that between them call each tool these scenarios use once.
 WIRING = [
-    "Show a code file in the viewer with its lines numbered",
-    "Save the edited text to the file on disk",
+    "view-file-in-source-view/show-a-code-file-in-the-viewer-with-its-lines-numbered",
+    "save-edited-file/save-the-edited-text-to-the-file-on-disk",
 ]
 
 globals().update(replay(load_shared(__file__, "read-files-in-source-view"), ServerTier(), only=WIRING))
