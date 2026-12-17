@@ -281,6 +281,10 @@ The places of one code file that name a member, and whose member each names: the
 
 The members of one name that override one another, above and below the member renamed, which are renamed with it; a class whose base the code does not tell is named in the answer instead (member_overrides.py).
 
+------
+----
+- _walked_read(): None
+
 ## PackageImports
 
 The imports of one Python file as they read once a package is moved, the file itself among what may move (python/package_imports.py).

@@ -297,11 +297,6 @@ class ClassReferences:
         built = re.compile(rf"\b(?:{'|'.join(map(re.escape, sorted(classes)))}|_replace|(?:dataclasses|copy)\b[^\n]*\breplace)\b|\b(?:dataclasses|copy)\.replace\b")
         return [path for path in self._code_files if field in (text := self.text_of(path)) and giving.search(text) and built.search(text)]
 
-    def files_naming_class(self, name: str) -> dict[Path, set[int]]:
-        """Each file whose text names a class called name, with no line of it."""
-        is_named = _naming(name)
-        return {path: set() for path in self._code_files if is_named(self.text_of(path))}
-
     @property
     def code(self) -> "CodeApart | CodeHeld":
         """The code to ask whose member a line names: the graph's, or, of a graph opened by names, which holds only the
@@ -385,8 +380,9 @@ class ClassReferences:
         return module_name(f"{reference.source}.py") in own and not any((self._root / each).is_file() for each in self.import_roots.files_of(reference, importer))
 
     def importers_of(self, name: str, declared: str) -> tuple[list[str], set[str]]:
-        """Each file whose imports bring in the class the file declared declares as name, and those passing it on."""
-        return self._importers(name, declared, self.files_naming_class(name) if self.is_opened_by_names else {})
+        """Each file whose imports bring in the class the file declared declares as name, and those passing it on: of a
+        graph opened by names, the imports of the files it has not read are read from their text (``imports_called``)."""
+        return self._importers(name, declared, {})
 
     ## the class's other cards
 

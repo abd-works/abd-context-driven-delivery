@@ -19,6 +19,12 @@ _FILES = {"work/job.py": _JOB, "work/held.py": _HELD, "work/late.py": _LATE, "wo
 _NAMED_BY = [("work/job", "work/job.py"), ("work/job", _CARDED), ("work/late", "work/late.py"), ("work/late", _CARDED)]
 _TRIP = "class Base:\n    pass\n\n\nclass Trip(Base, Exception):\n    def run(self) -> None:\n        pass\n"
 _LATE_GOING = {"work/job.py": _JOB, "work/late.py": "from work.job import Job\n\n\nclass Late(Job):\n    def go(self) -> None:\n        pass\n"}
+# Another class called Job, which a class of its own folder extends with an operation of the name renamed.
+_OTHER_JOB = {
+    "work/job.py": _JOB,
+    "other/job.py": "class Job:\n    pass\n",
+    "other/late.py": "from other.job import Job\n\n\nclass Late(Job):\n    def run(self) -> None:\n        pass\n",
+}
 _TS = {
     "work/job.ts": "export class Job {\n  run(): void {}\n}\n",
     "work/late.ts": "import { Job } from './job';\n\nexport class Late extends Job {\n  run(): void {\n    super.run();\n  }\n}\n",
@@ -56,6 +62,22 @@ with description("an operation renamed that other classes override"):
 
         with it("should be renamed with each override"):
             expect((self.files, self.left)).to(equal((_with_every_name_new(_TS), [])))
+
+    # Card 5ccdc8d8fc57, review of b0935af8c9d9: the classes extending one were found by its name in the text of every
+    # heading, so a class extending another of that name was read, and walked, as one of its own.
+    with context("on a graph opened by names, beside another class of its class's name that a class extends"):
+        with before.all:
+            self.project = EditedProject(_OTHER_JOB, is_read=False)
+            self.project.call("ooad-class.rename_member", file="work/job.py", read_path="work/job", member="work/job/run", name="go")
+
+        with after.all:
+            projects_closed()
+
+        with it("should not read the file of the class that extends the other"):
+            expect(self.project.graph.reads.has_read(self.project.root / "other/late.py")).to(equal(False))
+
+        with it("should rename it in its own class alone"):
+            expect({file: text for file, text in self.project.texts.items() if text != _OTHER_JOB.get(file)}).to(equal({"work/job.py": _JOB.replace("run(", "go(")}))
 
 with description("a call of an operation renamed with an override, on an object of its class"):
     with before.all:

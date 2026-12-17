@@ -38,8 +38,6 @@ _ALIAS = re.compile(r"\b(?P<name>[\w$]+)\s+as\s+(?P<alias>[\w$]+)")
 _WORD = re.compile(r"[A-Za-z_$][\w$]*")
 # An argument by name, `metaclass=Synced`, which is no base: its members are not on the class's objects.
 _METACLASS = re.compile(r",?\s*\b\w+\s*=\s*[\w.]+")
-# What a heading writes beside its bases: the types a generic is of, and the words of a script's heading.
-_BESIDE_BASES = re.compile(r"\[(?:[^\[\]]|\[[^\[\]]*\])*\]|<(?:[^<>]|<[^<>]*>)*>|\b(?:extends|implements)\b")
 # The bases from outside the code that declare no member a class may override.
 _PROTOCOL = "Protocol"
 _DECLARE_NOTHING = frozenset({"object", "ABC", _PROTOCOL, "Generic", "Enum", "NamedTuple", "TypedDict"})
@@ -86,17 +84,16 @@ class MemberOverrides:
         # The files of the classes that extend the member's and write its name, read to tell what each declares.
         self.files_extending: list[Path] = []
         self._classes: list["Node"] = []
-        # The classes the member's extends whose files declare neither name, left unread.
-        self._declaring_neither: set[str] = set()
         # An edit of a class before this one changed the classes the index holds, with no read to renew it.
         self._index.forget()
         declaring = self._index.class_declaring(member)
         if declaring is None or not self._is_overridable:
             return
-        self._extending_read(declaring.name)
+        self._not_told_read(declaring)
         self._index.forget()
         declaring = self._index.class_declaring(member) or declaring
         self._find_from(declaring)
+        self._walked_read()
         self._find_not_told()
 
     @property
@@ -113,19 +110,10 @@ class MemberOverrides:
 
     @property
     def classes(self) -> set[str]:
-        """The names of the classes the members may be reached on: each that declares one and each whose heading extends
-        one of these, at any depth."""
-        found = {declaring.name for declaring in map(self._index.class_declaring, self.members) if declaring is not None}
-        extending: dict[str, set[str]] = {}
-        for each in self._headings:
-            for base in each.bases:
-                extending.setdefault(base, set()).add(each.name)
-        waiting = list(found)
-        while waiting:
-            added = extending.get(waiting.pop(), set()) - found
-            found |= added
-            waiting += added
-        return found
+        """The names of the classes the members may be reached on: each that declares one and each that extends one of
+        these, at any depth, as the graph's links from their code say (``classes_extending``)."""
+        declaring = [each for each in map(self._index.class_declaring, self.members) if each is not None]
+        return {each.name for held in declaring for each in (held, *self._extending(held))}
 
     def declaring(self, member: "Node") -> "Node":
         """The class that declares member, one of ``members``."""
@@ -143,54 +131,29 @@ class MemberOverrides:
 
     ## the files read
 
-    def _extending_read(self, name: str) -> None:
-        """Have a graph opened by names read the files that may declare an override: those of the classes the class called
-        name extends, at any depth, and of each class that extends one of these and declares a member of either name, with
-        the classes between them, unless none above declares either; and of each protocol it may satisfy, or class that may satisfy it. The files are found
-        by their text; the graph's links then say which classes they are."""
+    def _not_told_read(self, declaring: "Node") -> None:
+        """Have a graph opened by names read the files that may declare an override the code tells no link to: each
+        class that declares a member of either name and extends what is worked out as the code runs, or a name no class
+        of the code has and its file does not import; each protocol that declares one; and, when declaring is a
+        protocol, each class that may satisfy it. Those files are found by their text, since no import leads to them.
+        The classes declaring extends and those extending it are the code's to tell: the walk reads them through what
+        each file imports (``classes_extended``, ``classes_extending``), never by a heading that writes the class's name,
+        which another class of that name has too (card 5ccdc8d8fc57)."""
         if not self._references.is_opened_by_names:
             return
         headings = self._headings
         bases: dict[str, list[str]] = {}
         for each in headings:
             bases.setdefault(each.name, []).extend(each.bases)
-        above, waiting = {name}, [name]
-        while waiting:
-            for base in bases.get(waiting.pop(), ()):
-                if base in bases and base not in above:
-                    above.add(base)
-                    waiting.append(base)
-        # A class above that declares neither name has no override of its own, so what else extends it is not asked.
         declared = re.compile(rf"(?:(?<![\w$.])|\b(?:self|this)\.)(?:{'|'.join(map(re.escape, filter(None, (self._member.name, self._name))))})\s*[(:=?!]")
 
         def declares(each: ClassHeading) -> bool:
             return declared.search(self._references.text_of(each.file), *each.lines) is not None
 
-        from_class = {name, *(each.name for each in headings if each.name in above and declares(each))}
-        # The files from the member's class to each class that extends it, by the class: two files may each declare one of
-        # the same name.
-        path_to: dict[str, dict[Path | None, set[Path]]] = {each: {None: set()} for each in from_class}
-        # Where none above declares either name, nor extends one outside the code that may, no class above is renamed,
-        # refuses the rename or is named, so none is read: linking again every file that reaches them took a third of a
-        # rename.
-        extending = [each for each in headings if each.name in above]
-        if from_class == {name} and not any(each.name != name and each.extends_outside(bases, self._may_declare) for each in extending):
-            self._declaring_neither = {written for each in extending for written, base in each.written.items() if base in above and base != name}
-        files = {each.file for each in headings if each.name in above and not self._declaring_neither or each.is_base_not_told(bases) and declares(each)}
-        found = True
-        while found:
-            found = False
-            for each in headings:
-                reached = [path for base in each.bases for path in path_to.get(base, {}).values()]
-                if reached and each.name not in from_class and each.file not in path_to.get(each.name, {}):
-                    path_to.setdefault(each.name, {})[each.file] = path = set().union({each.file}, *reached)
-                    found = True
-                    if declares(each):
-                        files |= path
-        files |= {each.file for each in headings if _PROTOCOL in each.bases and declares(each)}
-        if _PROTOCOL in bases.get(name, ()):
-            files |= self._files_satisfying(name)
-        self.files_extending = sorted(files | self._passing_on(files))
+        files = {each.file for each in headings if (each.is_base_not_told(bases) or _PROTOCOL in each.bases) and declares(each)}
+        if any(str(base).split("[")[0].strip().rsplit(".", 1)[-1] == _PROTOCOL for base in declaring.get_fact("bases") or []):
+            files |= self._files_satisfying(declaring.name)
+        self.files_extending = sorted(files)
         self._references.read(self.files_extending)
 
     def _passing_on(self, files: set[Path]) -> set[Path]:
@@ -277,7 +240,7 @@ class MemberOverrides:
         """Each base declaring's heading writes that the graph holds no class for, as it writes it."""
         file = self._index.file(declaring.source.file)
         written = (str(base).split("[")[0].split("<")[0].strip() for base in declaring.get_fact("bases") or [])
-        return [base for base in written if base and "=" not in base and base.rsplit(".", 1)[-1] not in self._declaring_neither and file.class_named(base) is None]
+        return [base for base in written if base and "=" not in base and file.class_named(base) is None]
 
     def _may_declare(self, base: str) -> bool:
         """Whether base, a class the graph does not hold, may declare the member: a built-in one is asked."""
@@ -300,6 +263,18 @@ class MemberOverrides:
     def _keep(self, node: "Node") -> None:
         self.lines_not_told.setdefault(self._references.file_at(node.source.file), set()).add(node.source.start_line)
 
+    def _walked_read(self) -> None:
+        """Have a graph opened by names read, and keep in ``files_extending`` for the code read to find the callers,
+        the files of the classes the walk reached: each that declares one of ``members``, each of these extends and each
+        that extends one of these, at any depth, as the graph's links say; and each file not read yet that one of them
+        imports a base through, such as a package's `__init__.py`."""
+        if not self._references.is_opened_by_names:
+            return
+        walked = {each for held in self._classes for each in (held, *self._extended_by(held), *self._extending(held))}
+        files = {*self.files_extending, *(self._references.file_at(each.source.file) for each in walked if each.source is not None)}
+        self.files_extending = sorted(files | self._passing_on(files))
+        self._references.read(self.files_extending)
+
 
 class ClassHeading:
     """A class's heading in the text of file: its name, and each word of what it extends, written, a class imported
@@ -317,12 +292,6 @@ class ClassHeading:
         self.bases = list(self.written.values())
         # The text is not kept, since the headings of every file are from one edit to the next.
         self._imported = {base for base in self.bases if re.search(rf"\bimport\b[^\n]*\b{re.escape(base)}\b", text)}
-
-    def extends_outside(self, declared: dict[str, list[str]], may_declare: Callable[[str], bool]) -> bool:
-        """Whether it extends what a call answers, or a class that none of declared is and may_declare says yes to. What
-        stands in a generic's brackets is no base."""
-        outside = (each for each in _WORD.findall(_BESIDE_BASES.sub("", self._written)) if self.written.get(each, each) not in declared)
-        return "(" in self._written or any(may_declare(each) for each in outside)
 
     def is_base_not_told(self, declared: dict[str, list[str]]) -> bool:
         """Whether what it extends is worked out as the code runs, `class Odd(made()):`, or a name that no class of
