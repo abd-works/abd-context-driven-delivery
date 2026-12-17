@@ -34,6 +34,7 @@ from cdd_guidance.practices.stories.model.screen_spec_spans import NAMED_CALL, S
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import StepType
 from cdd_guidance.practices.stories.model.story_map_files import source_at
+from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from harness.graph.file_lines import text_at
 
 if TYPE_CHECKING:
@@ -283,31 +284,39 @@ class ScreenSpecFile(StoryFile):
             return StepType.GIVEN
         return StepType.WHEN
 
-    def scenario_moved_under(self, line: int, story: str, before: str | None) -> str:
+    def scenario_moved_under(self, line: int, story: str, story_lines: list[int], before_line: int | None) -> str:
         """The text with the describe or test of the scenario that opens on line, counted from 1, in a describe at the
-        file's top, moved with the comment lines above it into the describe of story: just before its scenario called
-        before, else after its last; into a describe of story's own, made just after the old story's, where the file
-        describes none. The text as it is when no scenario opens on line."""
+        file's top, moved with the comment lines above it into the describe of story, the one that opens on, or holds a
+        scenario that opens on, a line of story_lines, the lines the knowledge graph holds the story and its scenarios
+        at in this file, line aside: just before the
+        scenario that opens on before_line, else after its last; into a describe of story's own, called story and made
+        just after the old story's, where none of them opens one. Refused (*StoryTestLeft*) when no scenario opens on
+        line, since the move would otherwise be answered as made."""
         text, describes = self.text, list(self._outermost(_DESCRIBE, self.text, 0))
         held = [(describe, call) for describe, _ in describes for call in self._scenario_calls(describe) if self._line_at(call[1]) == line]
         if not held:
-            return text
+            raise StoryTestLeft(f"opens no scenario of a story's describe, so the scenario moved under {story} is not moved here: move it by hand, then call graph.synch", line, "".join(text.splitlines(keepends=True)[line - 1:line]).strip(), self.path)
         old, (_, opened, closed) = held[0]
         start, stop = _block_bounds(text, opened, closed)
         block = text[start:stop]
         taken = self._taken_with_blank(start, stop)
-        into = next((describe for describe, _ in describes if describe.group("name") == story), None)
+        into = self._describe_holding(describes, [each for each in story_lines if each != line])
         if into is None:
             quote = old.group(1)
             at = _block_bounds(text, old.start(), self._brackets.closing_bracket(old.end() - 1))[1]
             put = f"\ntest.describe({quote}{story.replace(quote, chr(92) + quote)}{quote}, () => {{\n{block}}})\n"
         else:
-            at, put = self._place_in(into, block, before)
+            at, put = self._place_in(into, block, before_line)
         # The later of the two changes first, so the place of the other stays where it was read.
         if at >= taken[1]:
             text = text[:at] + put + text[at:]
         text = text[:taken[0]] + text[taken[1]:]
         return text if at >= taken[1] else text[:at] + put + text[at:]
+
+    def _describe_holding(self, describes: list[tuple[re.Match, int]], lines: list[int]) -> re.Match | None:
+        """The describe at the file's top that opens on one of lines, or holds a scenario that does; none when no
+        describe does."""
+        return next((describe for describe, _ in describes if self._line_at(describe.start()) in lines or any(self._line_at(call[1]) in lines for call in self._scenario_calls(describe))), None)
 
     def _scenario_calls(self, describe: re.Match) -> list[tuple[str, int, int]]:
         """Each describe and test inside describe, one at the file's top, that is a scenario: its name, where its call
@@ -333,11 +342,12 @@ class ScreenSpecFile(StoryFile):
             return above, stop
         return start, stop
 
-    def _place_in(self, describe: re.Match, block: str, before: str | None) -> tuple[int, str]:
-        """Where in the file block goes inside describe, and what is put there: just before its scenario called before,
-        a blank line after it, else after its last scenario, a blank line before it, else just inside its closing line."""
+    def _place_in(self, describe: re.Match, block: str, before_line: int | None) -> tuple[int, str]:
+        """Where in the file block goes inside describe, and what is put there: just before its scenario that opens on
+        before_line, a blank line after it, else after its last scenario, a blank line before it, else just inside its
+        closing line."""
         calls = self._scenario_calls(describe)
-        following = next((call for call in calls if before is not None and call[0] == before), None)
+        following = next((call for call in calls if before_line is not None and self._line_at(call[1]) == before_line), None)
         if following is not None:
             return _block_bounds(self.text, following[1], following[2])[0], f"{block}\n"
         if calls:

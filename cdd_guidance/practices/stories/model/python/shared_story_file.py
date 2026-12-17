@@ -272,10 +272,11 @@ class SharedStoryFile(StoryFile):
             return func.attr
         return func.id if isinstance(func, ast.Name) else ""
 
-    def scenario_moved_under(self, line: int, story: str, before: str | None) -> str:
-        """The text with the scenario whose statement opens on line, counted from 1, registered under story, just
-        before its scenario called before, else after its last (*SharedScenarioMoved*)."""
-        return SharedScenarioMoved(self.text).under(line, story, before)
+    def scenario_moved_under(self, line: int, story: str, story_lines: list[int], before_line: int | None) -> str:
+        """The text with the scenario whose statement opens on line, counted from 1, registered under story, whose
+        scenarios the knowledge graph holds on story_lines of this file: just before the one that opens on before_line,
+        else after its last (*SharedScenarioMoved*)."""
+        return SharedScenarioMoved(self.text).under(line, story, story_lines, before_line)
 
 
 def is_shared_story_file(text: str) -> bool:

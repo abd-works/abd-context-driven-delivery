@@ -201,3 +201,9 @@
 *When* the Agent moves Open a board under Close Someone's Board through scenario.move_under  
 *Then* the browser story test holds one describe of Close Someone's Board, with Open a board's describe inside it after Close a board's  
   *And* no format waits for the move
+
+#### Scenario: A scenario moved before one its browser story test does not write goes before the next one it writes
+
+*Given* the story Close Any Board holds the scenarios Close a board, Shut a board and Lock a board, and the browser story test of Open Boards describes Close a board and Lock a board inside Close Any Board's describe, but not Shut a board  
+*When* the Agent moves Open a board just before Shut a board through scenario.move_before  
+*Then* the browser story test holds Open a board's describe inside Close Any Board's, after Close a board's and before Lock a board's

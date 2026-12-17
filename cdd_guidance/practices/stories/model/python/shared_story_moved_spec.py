@@ -138,18 +138,25 @@ def _registered(story: str, scenario: str, said: str) -> str:
 
 _SHARED_HEAD = 'shared_stories = SharedStories("Open Boards")\n\n\n'
 _OPENED, _CLOSED, _SHUT = _registered("Open Any Board", "Open a board", "it opens"), _registered("Close Any Board", "Close a board", "it closes"), _registered("Close Any Board", "Shut a board", "it shuts")
-# Open a board is registered on line 4.
+# Open a board is registered on line 4, Close a board on line 11 and Shut a board on line 18.
 _SHARED_TWO = f"{_SHARED_HEAD}{_OPENED}\n\n{_CLOSED}\n\n{_SHUT}"
+_CLOSE_LINES = [11, 18]
+_NOTED = "# Opens the board the person picked.\n"
 
 with description("a shared story file whose scenario moved under another story (issue 281)"):
     with it("should register the scenario under that story, after the last of its scenarios"):
-        moved = SharedScenarioMoved(_SHARED_TWO).under(4, "Close Any Board", None)
+        moved = SharedScenarioMoved(_SHARED_TWO).under(4, "Close Any Board", _CLOSE_LINES, None)
         expect(moved).to(equal(f"{_SHARED_HEAD}{_CLOSED}\n\n{_SHUT}\n\n{_OPENED.replace('Open Any Board', 'Close Any Board')}"))
 
-    with it("should register it just before the scenario of that story it goes before"):
-        moved = SharedScenarioMoved(_SHARED_TWO).under(4, "Close Any Board", "Shut a board")
+    with it("should register it just before the scenario of that story that opens on the line it goes before"):
+        moved = SharedScenarioMoved(_SHARED_TWO).under(4, "Close Any Board", _CLOSE_LINES, 18)
         expect(moved).to(equal(f"{_SHARED_HEAD}{_CLOSED}\n\n{_OPENED.replace('Open Any Board', 'Close Any Board')}\n\n{_SHUT}"))
 
     with it("should register it under a story the file registers nothing of where it stands"):
-        moved = SharedScenarioMoved(_SHARED_TWO).under(4, "Print Any Board", None)
+        moved = SharedScenarioMoved(_SHARED_TWO).under(4, "Print Any Board", [], None)
         expect(moved).to(equal(_SHARED_TWO.replace('"Open Any Board"', '"Print Any Board"')))
+
+    with it("should take the comment lines above the scenario with it"):
+        noted = f"{_SHARED_HEAD}{_NOTED}{_OPENED}\n\n{_CLOSED}\n\n{_SHUT}"
+        moved = SharedScenarioMoved(noted).under(5, "Close Any Board", [12, 19], None)
+        expect(moved).to(equal(f"{_SHARED_HEAD}{_CLOSED}\n\n{_SHUT}\n\n{_NOTED}{_OPENED.replace('Open Any Board', 'Close Any Board')}"))

@@ -84,19 +84,20 @@ class SharedScenarioMoved:
     def __init__(self, text: str) -> None:
         self.text = text
 
-    def under(self, line: int, story: str, before: str | None) -> str:
-        """The text with the scenario whose statement opens on line, counted from 1, registered under story: just before
-        the statement of story's scenario called before, else after story's last; where the file registers nothing of
-        story, where it stands. Refused (*StoriesNotParted*) when no statement of one scenario opens on line."""
+    def under(self, line: int, story: str, story_lines: list[int], before_line: int | None) -> str:
+        """The text with the scenario whose statement opens on line, counted from 1, registered under story, whose
+        scenarios' statements open on story_lines, as the knowledge graph holds them: just before the statement that
+        opens on before_line, else after story's last; where the file registers nothing of story, where it stands.
+        Refused (*StoriesNotParted*) when no statement of one scenario opens on line."""
         lines = self.text.splitlines(keepends=True)
         registered = _Registered.every(self.text)
         moved = next((each for each in registered if each.start == line and each.scenario is not None), None)
         if moved is None:
             raise StoriesNotParted(story, line)
         lines[moved.named_on - 1] = moved.story_named(lines[moved.named_on - 1], story)
-        others = [each for each in registered if each.story == story and each is not moved]
+        others = [each for each in registered if each.start in story_lines and each is not moved]
         if others:
-            following = next((each for each in others if before is not None and each.scenario == before), None)
+            following = next((each for each in others if each.start == before_line), None)
             self._put_beside(lines, moved, following or others[-1], following is not None)
         return "".join(lines)
 

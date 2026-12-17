@@ -1256,21 +1256,35 @@ class OpenedStoryMap(OpenedSections):
         if stories[0].rpartition("/")[0] != stories[1].rpartition("/")[0]:
             file, line = next(iter(named.items()))
             raise StoryTestLeft(f"stands in a story test of its sub-epic that names its story, and {scenario} moved to a story of another sub-epic, so it stays there: move it by hand, then call graph.synch", line, "".join(texts.of(self._root_of_files / file)[line - 1:line]).strip(), file)
-        story, following = in_graph.node_at_path(stories[1]).name, in_graph.node_at_path(before).name if before else None
+        story = in_graph.node_at_path(stories[1]).name
+        story_lines, following = self._story_lines(stories[1], format), self._first_written_from(stories[1], before, format) if before else {}
         adapter, moved = self._practice.formats.adapter_class(format)(), {}
         for file, line in named.items():
             text = "".join(texts.of(self._root_of_files / file))
-            now = adapter.story_file(file, text).scenario_moved_under(line, story, following)
+            now = adapter.story_file(file, text).scenario_moved_under(line, story, story_lines.get(file, []), following.get(file))
             if now != text:
                 moved[file] = now
         return moved
 
+    def _story_lines(self, story: str, format: str) -> dict[str, list[int]]:
+        """In each story test of format, the lines the knowledge graph holds the story at story and each of its
+        scenarios at, so a move finds the story's block there by where it stands, never by the words of its name."""
+        found: dict[str, list[int]] = {}
+        for path in [story, *self._scenario_paths_of(story)]:
+            for _, place in self.code_places_of(path, format):
+                found.setdefault(place.file, []).append(place.line)
+        return found
+
+    def _scenario_paths_of(self, story: str) -> list[str]:
+        """The path of each scenario of the story at story, in its order; none when the graph holds no story there."""
+        in_graph = self._practice.reading.in_graph
+        node = next((each for each in in_graph.nodes_at_path(story) if each.type == "Story"), None)
+        return [edge.child.path for edge in in_graph.edge_index.from_parent("scenarios", node)] if node is not None else []
+
     def _first_written_from(self, story: str, before: str, format: str) -> dict[str, int]:
         """In each story test of format, the line of the first scenario of the story at story, from the one at before on,
         that it writes."""
-        in_graph = self._practice.reading.in_graph
-        node = next((each for each in in_graph.nodes_at_path(story) if each.type == "Story"), None)
-        paths = [edge.child.path for edge in in_graph.edge_index.from_parent("scenarios", node)] if node is not None else []
+        paths = self._scenario_paths_of(story)
         found: dict[str, int] = {}
         for path in paths[paths.index(before):] if before in paths else []:
             for _, place in self.code_places_of(path, format):

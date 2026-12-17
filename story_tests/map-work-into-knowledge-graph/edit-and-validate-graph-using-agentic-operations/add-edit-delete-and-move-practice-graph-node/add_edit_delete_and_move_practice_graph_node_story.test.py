@@ -213,7 +213,7 @@ def _described(story: str, *scenarios: str) -> str:
     return f"test.describe('{story}', () => {{\n{inside}}})\n"
 
 
-_OPEN, _CLOSE = ("Open a board", "the board opens"), ("Close a board", "the board closes")
+_OPEN, _CLOSE, _LOCK = ("Open a board", "the board opens"), ("Close a board", "the board closes"), ("Lock a board", "the board locks")
 _BROWSER_HEAD = "import { test } from '@playwright/test'\n\n"
 # Close Someone's Board as a browser story test writes it in a describe quoted with apostrophes.
 _SOMEONES_DESCRIBED = "Close Someone\\'s Board"
@@ -551,3 +551,13 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             expect(self.project.text_of(_BROWSER_TEST)).to(equal(f"{_BROWSER_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described(_SOMEONES_DESCRIBED, _CLOSE, _OPEN)}"))
         with and_("no format waits for the move"):
             expect((self.project.synch(), self.project.failure_of("python"), self.project.failure_of("typescript"))).to(equal(([], "", "")))
+    with scenario("A scenario moved before one its browser story test does not write goes before the next one it writes"):
+        with given("the story Close Any Board holds the scenarios Close a board, Shut a board and Lock a board, and the browser story test of Open Boards describes Close a board and Lock a board inside Close Any Board's describe, but not Shut a board"):
+            three = {**TWO_STORIES, SCENARIOS_FILE: f"{TWO_STORIES[SCENARIOS_FILE]}\n#### Scenario: Shut a board\n\n*When* the Person shuts the board\n\n#### Scenario: Lock a board\n\n*When* the Person locks the board\n"}
+            browser = f"{_BROWSER_HEAD}{_described('Open Any Board', _OPEN)}\n{_described('Close Any Board', _CLOSE, _LOCK)}"
+            self.project = BoardsProject({**three, _BROWSER_TEST: browser})
+            self.project.call_from_chat("story-map.activate_format", file=SCENARIOS_FILE, format="typescript")
+        with when("the Agent moves Open a board just before Shut a board through scenario.move_before"):
+            self.project.call_from_chat("scenario.move_before", file=SCENARIOS_FILE, read_path=OPEN_A_BOARD, other={"file": SCENARIOS_FILE, "read_path": f"{_CLOSE_ANY_BOARD}/shut-a-board"})
+        with then("the browser story test holds Open a board's describe inside Close Any Board's, after Close a board's and before Lock a board's"):
+            expect(self.project.text_of(_BROWSER_TEST)).to(equal(f"{_BROWSER_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Close Any Board', _CLOSE, _OPEN, _LOCK)}"))

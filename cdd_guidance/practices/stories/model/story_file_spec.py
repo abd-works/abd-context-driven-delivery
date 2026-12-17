@@ -10,6 +10,7 @@ from cdd_guidance.practices.stories.model.python.python_story_map import PythonS
 from cdd_guidance.practices.stories.model.python.shared_story_file import SharedStoryFile
 from cdd_guidance.practices.stories.model.python.story_file import PythonStoryFile
 from cdd_guidance.practices.stories.model.screen_spec_file import ScreenSpecFile
+from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from cdd_guidance.practices.stories.model.typescript.typescript_story_map import TypeScriptStoryMap
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -181,18 +182,44 @@ def _described(story: str, *scenarios: str) -> str:
 
 
 _HEAD = "import { test } from '@playwright/test'\n\n"
-# Open a board's describe opens on line 4, Close a board's on line 12, Shut a board's on line 18.
+# Open a board's describe opens on line 4; Close Any Board's on line 11, its Close a board's on line 12, Shut a board's on line 18.
 _OPEN_AND_CLOSE = f"{_HEAD}{_described('Open Any Board', 'Open a board')}\n{_described('Close Any Board', 'Close a board', 'Shut a board')}"
+_CLOSE_LINES = [11, 12, 18]
+_SOMEONES = "Close Someone\\'s Board"
+_NOTED = "  // Opens the board the person picked.\n"
+
+
+def _moved(text: str, line: int, story: str, story_lines: list[int], before_line: int | None) -> str:
+    return TypeScriptStoryMap().story_file("open-boards.story.ui.spec.ts", text).scenario_moved_under(line, story, story_lines, before_line)
+
 
 with description("a browser story test whose scenario moved under another story (issue 281)"):
     with it("should hold the scenario's describe last inside that story's describe, its old story's left with none"):
-        moved = TypeScriptStoryMap().story_file("open-boards.story.ui.spec.ts", _OPEN_AND_CLOSE).scenario_moved_under(4, "Close Any Board", None)
+        moved = _moved(_OPEN_AND_CLOSE, 4, "Close Any Board", _CLOSE_LINES, None)
         expect(moved).to(equal(f"{_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Close Any Board', 'Close a board', 'Shut a board', 'Open a board')}"))
 
-    with it("should hold it just before the scenario of that story it goes before"):
-        moved = TypeScriptStoryMap().story_file("open-boards.story.ui.spec.ts", _OPEN_AND_CLOSE).scenario_moved_under(4, "Close Any Board", "Shut a board")
+    with it("should hold it just before the scenario of that story that opens on the line it goes before"):
+        moved = _moved(_OPEN_AND_CLOSE, 4, "Close Any Board", _CLOSE_LINES, 18)
         expect(moved).to(equal(f"{_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Close Any Board', 'Close a board', 'Open a board', 'Shut a board')}"))
 
     with it("should give a story the file does not describe a describe of its own after the old story's"):
-        moved = TypeScriptStoryMap().story_file("open-boards.story.ui.spec.ts", _OPEN_AND_CLOSE).scenario_moved_under(4, "Print Any Board", None)
+        moved = _moved(_OPEN_AND_CLOSE, 4, "Print Any Board", [], None)
         expect(moved).to(equal(f"{_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Print Any Board', 'Open a board')}\n{_described('Close Any Board', 'Close a board', 'Shut a board')}"))
+
+    with it("should find that story's describe by the line the graph holds it at, when its name is written with an escaped apostrophe"):
+        someones = _OPEN_AND_CLOSE.replace("Close Any Board", _SOMEONES)
+        moved = _moved(someones, 4, "Close Someone's Board", _CLOSE_LINES, None)
+        expect(moved).to(equal(f"{_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described(_SOMEONES, 'Close a board', 'Shut a board', 'Open a board')}"))
+
+    with it("should take the comment lines above the scenario's describe with it"):
+        noted = _OPEN_AND_CLOSE.replace("  test.describe('Open a board'", f"{_NOTED}  test.describe('Open a board'")
+        moved = _moved(noted, 5, "Close Any Board", [12, 13, 19], None)
+        expect(moved.index(_NOTED) > moved.index("test.describe('Shut a board'")).to(equal(True))
+
+    with it("should refuse a move from a line that opens no scenario, rather than answer it made"):
+        refused = None
+        try:
+            _moved(_OPEN_AND_CLOSE, 3, "Close Any Board", _CLOSE_LINES, None)
+        except StoryTestLeft as raised:
+            refused = raised
+        expect((refused.line, refused.file) if refused else None).to(equal((3, "open-boards.story.ui.spec.ts")))
