@@ -41,3 +41,21 @@ Requested (the person, 2026-11-26): "a right-click menu on the file viewer's fol
 *Then* the right panel opens at the right of the panes, the whole height under the guidance panel, listing the three violations of the story map's rules with their rule, file and lines, the older map read in turn, and the panes share the width it leaves  
 *When* the Person closes the right panel  
 *Then* the panes take the whole width again, and the count says 3, the violations the right panel listed
+
+#### Scenario: Each fidelity the Person chose shows its own count, with no list to open
+
+*Given* the Person chose the Discovery and Specification stages and the Stories practice, and the live graph holds 2 violations of the story map's rules and 1 of the scenarios' rules  
+*When* the guidance panel shows the session  
+*Then* the Stories chip shows the story map's count of 2 and the scenarios' count of 1 beside it at once, with no list of stages or fidelities to open first
+
+#### Scenario: A count in the Knowledge Graph opens its practice's violations in the right panel
+
+*Given* the Knowledge Graph app counts 3 violations on Stories, 2 of the story map's rules and 1 of the scenarios'  
+*When* the Person presses the count on Stories in the Knowledge Graph app  
+*Then* the right panel opens listing the 3 violations of every Stories fidelity the Person chose, each with its rule, file and lines
+
+#### Scenario: Fix on a violation in the right panel sends it to the chat as a comment
+
+*Given* the right panel lists the story map's violation of epic-has-more-than-one-child on Manage Tickets, and the guidance panel chose a chat for messages  
+*When* the Person presses Fix on that violation  
+*Then* the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through file-comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat

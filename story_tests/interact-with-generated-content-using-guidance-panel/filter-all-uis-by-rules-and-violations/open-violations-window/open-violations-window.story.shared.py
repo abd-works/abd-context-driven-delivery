@@ -59,3 +59,48 @@ def _(s):
     @s.then("the panes take the whole width again, and the count says 3, the violations the right panel listed")
     def _(world):
         expect(world.closed_count).to(equal(len(world.listed)))
+
+
+@shared_stories.scenario("Open Violations Window", "Each fidelity the Person chose shows its own count, with no list to open")
+def _(s):
+    @s.given("the Person chose the Discovery and Specification stages and the Stories practice, and the live graph holds 2 violations of the story map's rules and 1 of the scenarios' rules")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the guidance panel shows the session")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the Stories chip shows the story map's count of 2 and the scenarios' count of 1 beside it at once, with no list of stages or fidelities to open first")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Open Violations Window", "A count in the Knowledge Graph opens its practice's violations in the right panel")
+def _(s):
+    @s.given("the Knowledge Graph app counts 3 violations on Stories, 2 of the story map's rules and 1 of the scenarios'")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person presses the count on Stories in the Knowledge Graph app")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the right panel opens listing the 3 violations of every Stories fidelity the Person chose, each with its rule, file and lines")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Open Violations Window", "Fix on a violation in the right panel sends it to the chat as a comment")
+def _(s):
+    @s.given("the right panel lists the story map's violation of epic-has-more-than-one-child on Manage Tickets, and the guidance panel chose a chat for messages")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person presses Fix on that violation")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through file-comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat")
+    def _(world):
+        raise NotImplementedError
