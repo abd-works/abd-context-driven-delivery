@@ -68,7 +68,8 @@
 
 *Given* <held> stands at the path <edit> would give <node>  
 *When* the Agent makes <edit> through <tool>  
-*Then* the Agent receives a refusal naming <held>, before any line is written
+*Then* the Agent receives a refusal naming <held>, before any line is written  
+  *And* the change log is given no change for <edit>, so nothing waits on it or replays it
 
 ##### Examples
 
@@ -82,6 +83,7 @@
 | UX map renamed | a rename to Shipping | ux-map.rename | the UX map ordering | the UX map shipping |
 | spec renamed | a rename to Cart | spec.rename | the spec shelf spec | the spec cart |
 | spec moved | a move to the file shop/ui/basket_spec.py | spec.move_to | the spec shelf spec | the spec basket spec of shop/basket.spec.ts |
+| scenarios moved | a move into the scenarios file of Open Boards | story.move_scenarios_to | the story Close Any Board in its own scenarios file | the story Close Any Board the scenarios file of Open Boards heads already |
 
 #### Scenario Outline: An edit answers its node at the path the graph holds it at
 

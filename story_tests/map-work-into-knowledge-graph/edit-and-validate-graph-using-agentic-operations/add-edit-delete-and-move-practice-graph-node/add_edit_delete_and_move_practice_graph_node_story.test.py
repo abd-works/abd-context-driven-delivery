@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 from expects import contain, equal, expect
 
@@ -98,13 +99,29 @@ class PathsHeld:
         self.maps = RuleFixture(Ux, _UX_FILES)
         self.specs = SpecsOnGraph()
         self.moved_specs = SpecsOnGraph()
+        self.headed_twice = BoardsProject(_HEADED_TWICE)
         self._before = self._texts()
         self.refused: dict[str, str] = {}
         self._after: dict[str, dict[str, str]] = {}
+        # The last position each row's change log gave, before its edit and after it.
+        self.positions: dict[str, tuple[int, int]] = {}
+
+    def _log_of(self, project: str) -> Any:
+        """The change log of the graph project's edits are made on."""
+        graphs = {
+            "boards": lambda: ToolCall({}, self.boards.root).session.graph,
+            "bookshop": lambda: self.bookshop.graph,
+            "classes": lambda: self.classes.graph,
+            "maps": lambda: self.maps.practice.reading.graph,
+            "specs": lambda: self.specs.practice.reading.graph,
+            "moved specs": lambda: self.moved_specs.practice.reading.graph,
+            "headed twice": lambda: ToolCall({}, self.headed_twice.root).session.graph,
+        }
+        return graphs[project]().changes
 
     def _texts(self) -> dict[str, dict[str, str]]:
         """The text of every file of each project."""
-        projects = {"boards": self.boards.root, "bookshop": self.bookshop.root, "classes": self.classes.root, "maps": self.maps.root, "specs": self.specs.root, "moved specs": self.moved_specs.root}
+        projects = {"boards": self.boards.root, "bookshop": self.bookshop.root, "classes": self.classes.root, "maps": self.maps.root, "specs": self.specs.root, "moved specs": self.moved_specs.root, "headed twice": self.headed_twice.root}
         return {name: {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in sorted(root.rglob("*")) if path.is_file() and not {".sessions", ".git"} & set(path.relative_to(root).parts)} for name, root in projects.items()}
 
     def is_as_it_was(self, example: str) -> bool:
@@ -124,8 +141,13 @@ class PathsHeld:
             "UX map renamed": lambda: ordering.rename("Shipping"),
             "spec renamed": lambda: self.specs.standing(BddModel, "shelf-spec").rename("Cart"),
             "spec moved": lambda: self.moved_specs.standing(BddModel, "shelf-spec").move_to("shop/ui/basket_spec.py"),
+            "scenarios moved": lambda: self.headed_twice.call_from_chat("story.move_scenarios_to", file=_CLOSE_SCENARIOS, read_path=_CLOSE_ANY_BOARD, into=SCENARIOS_FILE),
         }
-        self.refused = {example: refusal_of(edit) for example, edit in edits.items()}
+        for example, edit in edits.items():
+            log = self._log_of(_PROJECT_OF[example])
+            before = log.last_position
+            self.refused[example] = refusal_of(edit)
+            self.positions[example] = (before, log.last_position)
         self._after = self._texts()
 
 
@@ -139,6 +161,7 @@ HELD_AT = {
     "UX map renamed": "shipping",
     "spec renamed": "cart",
     "spec moved": "basket-spec",
+    "scenarios moved": SCENARIOS_FILE,
 }
 
 
@@ -161,6 +184,12 @@ _CLOSE_FILES = {
     **BOARD_FILES,
     MAP_FILE: f"{BOARD_FILES[MAP_FILE]}### (S) Person --> Close Any Board\n",
     _CLOSE_SCENARIOS: "# Sub-epic: Open Boards\n\n## Story: Close Any Board\n\n#### Scenario: Close a board\n\n*When* the Person closes the board  \n*Then* the list of boards shows\n",
+}
+# Close Any Board headed in its own scenarios file and in the scenarios file of Open Boards, each with a scenario of its
+# own: a move of its scenarios into the file of Open Boards would head it there twice.
+_HEADED_TWICE = {
+    **_CLOSE_FILES,
+    SCENARIOS_FILE: f"{BOARD_FILES[SCENARIOS_FILE]}\n## Story: Close Any Board\n\n#### Scenario: Shut the board\n\n*When* the Person shuts the board\n",
 }
 
 
@@ -221,7 +250,7 @@ ANSWERED_AT ={"member added": "shop/ledger", "step added": _OPEN_A_BOARD}
 
 
 # The project each row's edit is made on.
-_PROJECT_OF = {"scenario renamed": "boards", "sub-epic moved": "boards", "column renamed": "bookshop", "concept renamed": "classes", "class moved": "classes", "UX map renamed": "maps", "spec renamed": "specs", "spec moved": "moved specs"}
+_PROJECT_OF = {"scenario renamed": "boards", "sub-epic moved": "boards", "column renamed": "bookshop", "concept renamed": "classes", "class moved": "classes", "UX map renamed": "maps", "spec renamed": "specs", "spec moved": "moved specs", "scenarios moved": "headed twice"}
 
 
 def story_names(shown: dict) -> list[str]:
@@ -295,14 +324,16 @@ with story("Add Edit Delete And Move Practice Graph Node"):
         with and_("`.context/story-map.md` holds the same lines it held before"):
             expect(self.project.text_of(MAP_FILE)).to(equal(CHECKOUT))
     with scenario("A node given the path another node holds is refused"):
-        # examples: scenario renamed, sub-epic moved, column renamed, concept renamed, class moved, UX map renamed, spec renamed, spec moved
-        # outline-examples: {"scenario renamed": {"example": "scenario renamed", "edit": "a rename to Open a board", "tool": "scenario.rename", "node": "the scenario Shut a board", "held": "the scenario Open a board of the same story"}, "sub-epic moved": {"example": "sub-epic moved", "edit": "a move under the epic Show Boards", "tool": "epic.move_under", "node": "the sub-epic Keep Boards > List Boards", "held": "the story Show Boards > List Boards"}, "column renamed": {"example": "column renamed", "edit": "a rename to total", "tool": "scenario.rename_column", "node": "the column copies of an Examples table", "held": "the column total of the same table"}, "concept renamed": {"example": "concept renamed", "edit": "a rename to Holding the Lines", "tool": "ooad-class.rename_concept", "node": "the concept Emptying of the class Tray", "held": "the concept Holding the Lines of the same class"}, "class moved": {"example": "class moved", "edit": "a move to the module desk", "tool": "ooad-class.move_to", "node": "the class shop > Shelf", "held": "the class desk > Shelf another file of desk declares"}, "UX map renamed": {"example": "UX map renamed", "edit": "a rename to Shipping", "tool": "ux-map.rename", "node": "the UX map ordering", "held": "the UX map shipping"}, "spec renamed": {"example": "spec renamed", "edit": "a rename to Cart", "tool": "spec.rename", "node": "the spec shelf spec", "held": "the spec cart"}, "spec moved": {"example": "spec moved", "edit": "a move to the file shop/ui/basket_spec.py", "tool": "spec.move_to", "node": "the spec shelf spec", "held": "the spec basket spec of shop/basket.spec.ts"}}
+        # examples: scenario renamed, sub-epic moved, column renamed, concept renamed, class moved, UX map renamed, spec renamed, spec moved, scenarios moved
+        # outline-examples: {"scenario renamed": {"example": "scenario renamed", "edit": "a rename to Open a board", "tool": "scenario.rename", "node": "the scenario Shut a board", "held": "the scenario Open a board of the same story"}, "sub-epic moved": {"example": "sub-epic moved", "edit": "a move under the epic Show Boards", "tool": "epic.move_under", "node": "the sub-epic Keep Boards > List Boards", "held": "the story Show Boards > List Boards"}, "column renamed": {"example": "column renamed", "edit": "a rename to total", "tool": "scenario.rename_column", "node": "the column copies of an Examples table", "held": "the column total of the same table"}, "concept renamed": {"example": "concept renamed", "edit": "a rename to Holding the Lines", "tool": "ooad-class.rename_concept", "node": "the concept Emptying of the class Tray", "held": "the concept Holding the Lines of the same class"}, "class moved": {"example": "class moved", "edit": "a move to the module desk", "tool": "ooad-class.move_to", "node": "the class shop > Shelf", "held": "the class desk > Shelf another file of desk declares"}, "UX map renamed": {"example": "UX map renamed", "edit": "a rename to Shipping", "tool": "ux-map.rename", "node": "the UX map ordering", "held": "the UX map shipping"}, "spec renamed": {"example": "spec renamed", "edit": "a rename to Cart", "tool": "spec.rename", "node": "the spec shelf spec", "held": "the spec cart"}, "spec moved": {"example": "spec moved", "edit": "a move to the file shop/ui/basket_spec.py", "tool": "spec.move_to", "node": "the spec shelf spec", "held": "the spec basket spec of shop/basket.spec.ts"}, "scenarios moved": {"example": "scenarios moved", "edit": "a move into the scenarios file of Open Boards", "tool": "story.move_scenarios_to", "node": "the story Close Any Board in its own scenarios file", "held": "the story Close Any Board the scenarios file of Open Boards heads already"}}
         with given("<held> stands at the path <edit> would give <node>"):
             self.held = PathsHeld()
         with when("the Agent makes <edit> through <tool>"):
             self.held.made()
         with then("the Agent receives a refusal naming <held>, before any line is written"):
             expect({example: (HELD_AT[example] in said, self.held.is_as_it_was(example)) for example, said in self.held.refused.items()}).to(equal({example: (True, True) for example in HELD_AT}))
+        with and_("the change log is given no change for <edit>, so nothing waits on it or replays it"):
+            expect({example: after - before for example, (before, after) in self.held.positions.items()}).to(equal({example: 0 for example in HELD_AT}))
     with scenario("An edit answers its node at the path the graph holds it at"):
         # examples: member added, step added
         # outline-examples: {"member added": {"example": "member added", "edit": "an operation close added to Ledger", "tool": "ooad-class.new_member", "node": "the class Ledger of the module shop", "path": "shop/ledger"}, "step added": {"example": "step added", "edit": "a When step added to Open a board", "tool": "scenario.new_step", "node": "the scenario Open a board of the story Open Any Board", "path": "show-boards/open-boards/open-any-board/open-a-board"}}
