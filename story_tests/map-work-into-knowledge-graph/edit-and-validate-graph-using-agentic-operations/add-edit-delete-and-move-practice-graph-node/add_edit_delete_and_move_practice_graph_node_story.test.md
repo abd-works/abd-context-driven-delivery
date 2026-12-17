@@ -186,3 +186,11 @@
   *And* someone moved it there by hand, so the shared story test names Close Any Board in the call that declares Open a board  
 *When* the Agent synchs the formats through graph.synch  
 *Then* the shared story test waits for nothing, as the hand left it, and no format is told it could not write the move
+
+#### Scenario: A scenario moved to another story of its sub-epic moves in its shared and browser story tests
+
+*Given* the shared story test of Open Boards declares Open a board under Open Any Board and Close a board under Close Any Board, and its browser story test describes each scenario inside its story's describe  
+*When* the Agent moves Open a board under Close Any Board through scenario.move_under  
+*Then* the shared story test names Close Any Board in the call that declares Open a board, its block after Close a board's  
+  *And* the browser story test holds Open a board's describe inside Close Any Board's, after Close a board's  
+  *And* no format waits for the move

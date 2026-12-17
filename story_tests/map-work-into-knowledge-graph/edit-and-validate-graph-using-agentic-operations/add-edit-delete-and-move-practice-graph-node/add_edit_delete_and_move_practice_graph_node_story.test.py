@@ -203,6 +203,18 @@ _LEFT_UNDER_KEEP_BOARDS = {
     **_CLOSE_FILES,
     _CLOSE_SCENARIOS.replace("show-boards/open-boards/", "keep-boards/"): "# Sub-epic: Open Boards\n\n## Story: Close Any Board\n\n#### Scenario: Shut the board\n\n*When* the Person shuts the board\n",
 }
+# The browser story test of Open Boards, beside its shared story test: each scenario a describe inside its story's.
+_BROWSER_TEST = "story_tests/show-boards/open-boards/open-boards.story.ui.spec.ts"
+
+
+def _described(story: str, *scenarios: str) -> str:
+    """story's describe, each of scenarios a describe inside it holding the one test its Then is."""
+    inside = "\n".join(f"  test.describe('{name}', () => {{\n    test('Then {then}', async ({{ page }}) => {{\n      await page.check()\n    }})\n  }})\n" for name, then in scenarios)
+    return f"test.describe('{story}', () => {{\n{inside}}})\n"
+
+
+_OPEN, _CLOSE = ("Open a board", "the board opens"), ("Close a board", "the board closes")
+_BROWSER_HEAD = "import { test } from '@playwright/test'\n\n"
 
 
 def paths_in(answered: object) -> list[str]:
@@ -509,3 +521,19 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             self.waiting = self.project.synch()
         with then("the shared story test waits for nothing, as the hand left it, and no format is told it could not write the move"):
             expect((self.waiting, self.project.shared == self.by_hand)).to(equal(([], True)))
+    with scenario("A scenario moved to another story of its sub-epic moves in its shared and browser story tests"):
+        with given("the shared story test of Open Boards declares Open a board under Open Any Board and Close a board under Close Any Board, and its browser story test describes each scenario inside its story's describe"):
+            browser = f"{_BROWSER_HEAD}{_described('Open Any Board', _OPEN)}\n{_described('Close Any Board', _CLOSE)}"
+            self.project = BoardsProject({**TWO_STORIES, _BROWSER_TEST: browser})
+            self.project.call_from_chat("story-map.activate_format", file=SCENARIOS_FILE, format="typescript")
+        with when("the Agent moves Open a board under Close Any Board through scenario.move_under"):
+            self.project.call_from_chat("scenario.move_under", file=SCENARIOS_FILE, read_path=OPEN_A_BOARD, parent={"file": MAP_FILE, "read_path": _CLOSE_ANY_BOARD})
+        with then("the shared story test names Close Any Board in the call that declares Open a board, its block after Close a board's"):
+            head, opened = BOARD_FILES[SHARED_FILE].split("@shared_stories", 1)
+            closed = TWO_STORIES[SHARED_FILE].removeprefix(BOARD_FILES[SHARED_FILE]).strip("\n")
+            moved = f"@shared_stories{opened}".replace('"Open Any Board"', '"Close Any Board"')
+            expect(self.project.shared).to(equal(f"{head}{closed}\n\n\n{moved}"))
+        with and_("the browser story test holds Open a board's describe inside Close Any Board's, after Close a board's"):
+            expect(self.project.text_of(_BROWSER_TEST)).to(equal(f"{_BROWSER_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Close Any Board', _CLOSE, _OPEN)}"))
+        with and_("no format waits for the move"):
+            expect((self.project.synch(), self.project.failure_of("python"), self.project.failure_of("typescript"))).to(equal(([], "", "")))
