@@ -90,13 +90,17 @@ class _EditedGraph:
         """The fidelity format whose outputs name path: the markdown file the story map's, the drawing its drawio."""
         return {"map.md": [_MARKDOWN], "map.drawio": [_DRAWIO]}.get(path, [])
 
+    # No practice is open, so the nodes an edit made and the nodes the graph no longer holds are given by the example.
+    made: list = []
+    gone: set = set()
+
     def made_in_tree(self, nodes: list) -> list:
-        """No practice is open, so no edit makes a node the tree shows."""
-        return []
+        """The entries of the nodes the example says the edit made, none by default."""
+        return self.made
 
     def changed_in_tree(self, node_id: str) -> list:
-        """No practice is open, so no edit changes a node the tree shows."""
-        return []
+        """The entry of node_id, as the tree shows it now, or none for a node the graph no longer holds."""
+        return [] if node_id in self.gone else [f"entry of {node_id}"]
 
 
 class _NodeLeavingLines(PersistentNode):
@@ -108,6 +112,20 @@ class _NodeLeavingLines(PersistentNode):
     @property
     def told_with_answer(self) -> dict[str, list[str]]:
         return {"lines_left": self._left}
+
+
+class _NodeAnsweredAs(PersistentNode):
+    """A node an edit changed, answered by its id as a node tool answers it (``PersistentNode.as_answered``)."""
+
+    def __init__(self, node_id: str) -> None:
+        self._id = node_id
+
+    def as_answered(self) -> object:
+        return {"node_id": self._id}
+
+    @property
+    def told_with_answer(self) -> dict[str, list[str]]:
+        return {}
 
 
 class _Toolsets:
@@ -133,6 +151,8 @@ class _Toolsets:
         self.answered.append(tool)
         if tool == "missing":
             raise LookupError("no node at that path")
+        if tool == "changes":
+            return self._changed(call.arguments)
         if tool == "taken back":
             self._written_and_taken_back(self._root / "map.md", call.arguments["name"])
         if tool.startswith("screen."):
@@ -150,6 +170,13 @@ class _Toolsets:
             CALLS_BEING_ANSWERED.current.edited = _NodeLeavingLines([call.arguments["name"]]) if tool == "leaves lines" else {"story": call.arguments["name"]}
         return {"named": call.arguments["name"], "put_off": self._graph.answers_put_off}
 
+
+    def _changed(self, arguments: dict) -> object:
+        """Keep each change arguments names, as a node tool's edit keeps its changes, and note the node it edited."""
+        for change in arguments["changes"]:
+            self._graph.changes.append(NodeChange("stories.Story", change["path"], "map.md", change["operation"], change.get("arguments", {}), ChangeSource.CHAT, practice="stories", new_path=change.get("new_path", "")))
+        CALLS_BEING_ANSWERED.current.edited = _NodeAnsweredAs(arguments["edited"])
+        return {}
 
     def _written_and_taken_back(self, path: Path, name: str) -> None:
         """Write name as a line of the file at path, then fail, putting the file back as it was, as a node tool's edit
@@ -442,6 +469,34 @@ with description("a batch of node edits made in one call"):
 
         with it("should leave the earlier edit's drawing as it was drawn"):
             expect((self.root / "earlier.drawio").read_text(encoding="utf-8")).to(equal("Drawn\n"))
+
+    # Card 38c7226e5cc5: an edit answers the node it edited as changed, at the entry the tree shows it at now, when it
+    # made nothing or gave a node another path (NodeBatch._made), so the page draws it where the graph holds it.
+    with context("that a chat's call makes, each edit changing a node"):
+        with before.each:
+            self.graph.made, self.graph.gone = [], set()
+
+        def changed_by(self, edited: str, *changes: dict) -> list:
+            with CALLS_BEING_ANSWERED.answering(self.call):
+                return NodeBatch(self.graph, self.call).answered([{"tool": "changes", "arguments": {"edited": edited, "changes": list(changes)}}]).edits[0].changed
+
+        with it("should answer a node renamed to its own name as changed, where it stands"):
+            expect(self.changed_by("sell/add-book", {"path": "sell/add-book", "operation": "rename", "arguments": {"name": "Add Book"}, "new_path": "sell/add-book"})).to(equal(["entry of sell/add-book"]))
+
+        with it("should answer nothing changed for a node it removed"):
+            self.graph.gone = {"sell/add-book"}
+            expect(self.changed_by("sell/add-book", {"path": "sell/add-book", "operation": "remove"})).to(equal([]))
+
+        with it("should answer a node moved beside its siblings as changed, where it stands"):
+            expect(self.changed_by("sell/add-book", {"path": "sell/add-book", "operation": "move_before", "arguments": {"other": "sell/pay"}})).to(equal(["entry of sell/add-book"]))
+
+        with it("should answer the node it edited as changed beside the nodes it made, when it moved another node"):
+            self.graph.made = ["entry of sell/add-book/one-book"]
+            expect(self.changed_by("sell/add-book", {"path": "sell/add-book/one-book", "operation": "new_scenario"}, {"path": "sell/old-book", "operation": "rename", "arguments": {"name": "New Book"}, "new_path": "sell/new-book"})).to(equal(["entry of sell/add-book"]))
+
+        with it("should answer no node changed when it only made nodes"):
+            self.graph.made = ["entry of sell/add-book/one-book"]
+            expect(self.changed_by("sell/add-book", {"path": "sell/add-book/one-book", "operation": "new_scenario"})).to(equal([]))
 
     with context("that no server answers"):
         with before.each:
