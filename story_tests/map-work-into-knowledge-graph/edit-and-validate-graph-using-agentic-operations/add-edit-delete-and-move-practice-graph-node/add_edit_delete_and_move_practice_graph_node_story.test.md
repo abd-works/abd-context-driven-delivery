@@ -110,3 +110,12 @@
 *When* the Agent moves ++Fill Cart++ under the Story Map, the top of the map, through epic.move_under  
 *Then* the Agent receives a refusal saying the Story Map is the top of the map, not an epic, and to drop ++Fill Cart++ on an epic  
   *And* `.context/story-map.md` holds the same lines it held before
+
+#### Scenario: A batch of ten edits answers the Agent each node without the rules it runs
+
+*Given* the scenario Open a board of the story Open Any Board holds three steps, each running every rule of its kind  
+*When* the Agent renames those steps ten times in one graph.batch through step.rename  
+*Then* the Agent's answer names, for each of the ten edits, the step it made or changed by its id, path and file, and the scenario it sits under  
+  *And* the answer names no rule a step runs that found nothing on it, the Agent asking graph.return_nodes for them  
+  *And* the whole answer holds fewer than 10,000 characters, where each edit took about 3,000 before  
+  *And* the Knowledge Graph, sending the same batch, is answered each step's tree entry with the rules it runs, as its tree draws it

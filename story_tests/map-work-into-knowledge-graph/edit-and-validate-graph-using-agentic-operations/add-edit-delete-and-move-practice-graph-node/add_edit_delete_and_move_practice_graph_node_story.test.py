@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import contain, equal, expect
 
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -166,8 +169,32 @@ class AnswersSent:
             self.sent[example] = self.project.sent
 
 
+class TenRenames:
+    """Ten renames of the three steps of Open a board in one graph.batch, as a chat sends it and as the Knowledge Graph,
+    a view, sends it, each on a project of the boards of its own, with what each was sent."""
+
+    def __init__(self) -> None:
+        self.chat, self.view = BoardsProject(), BoardsProject()
+        self.edits = [{"tool": "step.rename", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{_OPEN_A_BOARD}/step-{index % 3 + 1}", "name": f"the board number {index} opens"}} for index in range(10)]
+        self.sent: dict = {}
+        self.viewed: dict = {}
+
+    def made(self) -> None:
+        self.chat.call_from_chat("graph.batch", edits=self.edits)
+        self.sent = self.chat.sent
+        call = ToolCall({"edits": self.edits}, self.view.root, ToolRequest(tool="graph.batch", mcp_host=SimpleNamespace(checkout_toolsets=self.view.server), from_a_view=True))
+        with CALLS_BEING_ANSWERED.answering(call):
+            self.viewed = json.loads(json.dumps(self.view.server.answer("graph.batch", call), default=data_of))
+        WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
+
+    @property
+    def nodes_sent(self) -> list[list[dict]]:
+        """Each node each edit answered the chat, made or changed, in the order made."""
+        return [[*edit["made"], *edit["changed"]] for edit in self.sent["edits"]]
+
+
 # The path each row's node stands at in the knowledge graph.
-ANSWERED_AT = {"member added": "shop/ledger", "step added": _OPEN_A_BOARD}
+ANSWERED_AT ={"member added": "shop/ledger", "step added": _OPEN_A_BOARD}
 
 
 # The project each row's edit is made on.
@@ -283,3 +310,17 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             expect(self.refused).to(equal("move_under on Fill Cart refused: Story Map is the top of the map, not an epic: drop it on an epic"))
         with and_("`.context/story-map.md` holds the same lines it held before"):
             expect(self.project.text_of(MAP_FILE)).to(equal(CHECKOUT))
+    with scenario("A batch of ten edits answers the Agent each node without the rules it runs"):
+        with given("the scenario Open a board of the story Open Any Board holds three steps, each running every rule of its kind"):
+            self.renames = TenRenames()
+        with when("the Agent renames those steps ten times in one graph.batch through step.rename"):
+            self.renames.made()
+        with then("the Agent's answer names, for each of the ten edits, the step it made or changed by its id, path and file, and the scenario it sits under"):
+            named = [[(each["node"]["node_id"].startswith("stories:"), each["node"]["path"].rsplit("/", 1)[-1], each["node"]["file_named_by_tools"], each["under"]) for each in nodes] for nodes in self.renames.nodes_sent]
+            expect(named).to(equal([[(True, f"step-{index % 3 + 1}", SCENARIOS_FILE, f"stories:Scenario:{SCENARIOS_FILE}:Open a board")] for index in range(10)]))
+        with and_("the answer names no rule a step runs that found nothing on it, the Agent asking graph.return_nodes for them"):
+            expect([[(sorted(each), each["findings"]) for each in nodes] for nodes in self.renames.nodes_sent]).to(equal([[(["after", "findings", "node", "under"], [])]] * 10))
+        with and_("the whole answer holds fewer than 10,000 characters, where each edit took about 3,000 before"):
+            expect(len(json.dumps(self.renames.sent)) < 10_000).to(equal(True))
+        with and_("the Knowledge Graph, sending the same batch, is answered each step's tree entry with the rules it runs, as its tree draws it"):
+            expect([[bool(each["entry"]["rules"]) for each in [*edit["made"], *edit["changed"]]] for edit in self.renames.viewed["edits"]]).to(equal([[True]] * 10))

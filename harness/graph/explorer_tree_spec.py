@@ -14,6 +14,7 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.graph.graph import Graph, Node, NodeTree
+from harness.graph.graph_rules_collection import GraphRule
 from harness.graph.location import Location
 from harness.graph.node_filter import Filter
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -472,3 +473,38 @@ with description("an explorer entry totalling the violations of its node and eve
 
     with it("should give a node whose children the answer leaves out the total of the nodes under it all the same"):
         expect(self.root["violation_total"]).to(equal(3))
+
+
+# Card d2118d625561: a chat's graph.batch of 13 edits filled much of a robot's context, each edit sending the whole
+# explorer entry of the node it made, about 4,000 characters, most of them every rule the node runs, none finding anything.
+with description("a node an edit made, as a chat is sent it"):
+    with before.all:
+        graph = Graph()
+        part = graph.practices.named("clean_engineering").reading.in_graph
+        cart = part.add_file("OoadClass", "cart.py", "Cart")
+        graph.edges.link("owns", part.root, cart)
+        self.operations = [part.add_file("Operation", f"step{index}") for index in range(2)]
+        for operation in self.operations:
+            graph.edges.link("owns", cart, operation)
+        part.root.tree.rebuild()
+        self.cart, self.placed = cart, graph.made_in_tree([self.operations[1]])[0]
+        self.sent = data_of(self.placed.for_chat())
+        self.slug = self.placed.entry.rules[0].slug
+
+    with it("should name the node by its identity"):
+        expect(self.sent["node"]).to(equal(data_of(self.placed.entry)["node"]))
+
+    with it("should name the entry it sits under and the one before it"):
+        expect((self.sent["under"], self.sent["after"])).to(equal((self.cart.node_id, self.operations[0].node_id)))
+
+    with it("should send none of the rules it runs that found nothing on it"):
+        expect((sorted(self.sent), self.sent["findings"])).to(equal((["after", "findings", "node", "under"], [])))
+
+    with context("that a rule it runs found something on"):
+        with before.all:
+            found = property(lambda rule: ["found here"] if rule.slug == self.slug else [])
+            with patch.object(GraphRule, "violations", found):
+                self.sent = data_of(self.placed.for_chat())
+
+        with it("should send that rule alone, with what it found"):
+            expect([(rule["slug"], rule["violations"]) for rule in self.sent["findings"]]).to(equal([(self.slug, ["found here"])]))
