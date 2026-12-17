@@ -7,6 +7,7 @@ from unittest.mock import patch
 from expects import be_none, contain, equal, expect
 
 from space.kanban.board_tools_examples import ProjectTools, session_file_of
+from space.session.spec_support.outside_folder import OutsideFolder
 from story_test import and_, given, scenario, story, then, when
 
 # Epic: Open Files In Files App
@@ -58,21 +59,28 @@ with story("Open File In File Browser"):
             self.project.close()
     with scenario("Refuse to show a file a link leads to outside the session's folders"):
         with given("the folder *notes*, in the folder the session works in, is a link to a folder outside every folder the session works in, which holds *win.ini*"):
-            raise NotImplementedError
+            self.project = ProjectTools()
+            self.outside = OutsideFolder()
+            self.outside.link_from(self.project.root / "notes")
         with and_("a request to the Files server names *notes/win.ini*"):
-            raise NotImplementedError
+            self.named = "notes/win.ini"
         with when("it asks to show that file in the system's file browser"):
-            raise NotImplementedError
+            self.answer, self.started = revealed(self.project, self.named)
         with then("it is refused, saying *notes/win.ini* is outside the session's roots, judged where the link leads"):
-            raise NotImplementedError
+            expect(str(self.answer)).to(contain("notes/win.ini is outside the session's roots"))
         with and_("no file browser starts"):
-            raise NotImplementedError
+            expect(self.started).to(equal([]))
+            self.project.close()
+            self.outside.close()
     with scenario("Refuse to show a path inside a .git folder"):
         with given("a request to the Files server names *.git/config*, inside the .git folder of the repository the session works in"):
-            raise NotImplementedError
+            self.project = ProjectTools()
+            (self.project.root / ".git").mkdir(exist_ok=True)
+            (self.project.root / ".git" / "config").write_text("[core]\n", encoding="utf-8")
         with when("it asks to show that file in the system's file browser"):
-            raise NotImplementedError
+            self.answer, self.started = revealed(self.project, ".git/config")
         with then("it is refused, saying *.git/config* is inside a .git folder"):
-            raise NotImplementedError
+            expect(str(self.answer)).to(contain(".git/config is inside a .git folder"))
         with and_("no file browser starts"):
-            raise NotImplementedError
+            expect(self.started).to(equal([]))
+            self.project.close()

@@ -22,6 +22,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSIONS = (".drawio", ".drawio.xml")
+# The folder a project keeps its sessions in: a diagram under a folder holding one is in a project a session works in.
+SESSIONS_FOLDER = ".sessions"
 SKIPPED_FOLDERS = {".git", ".venv", "node_modules", "__pycache__", ".pycache", ".retired"}
 EMBED_URL = "https://embed.diagrams.net/?embed=1&proto=json&spin=1&noExitBtn=1&saveAndExit=0&libraries=1"
 
@@ -106,6 +108,15 @@ class DiagramLinks:
         return f"{match.group(1)}{html.escape(sent)}{match.group(3)}"
 
 
+class DiagramRefused(PermissionError):
+    """A diagram the viewer is asked to open or save that lies in no folder a session works in, or inside a .git folder:
+    it is neither read nor written, and the refusal names the diagram as the request named it."""
+
+    def __init__(self, name: str, reason: str) -> None:
+        super().__init__(f"{name} {reason}")
+        self.name = name
+
+
 def links_written_back(xml: str) -> str:
     """xml with each link the viewer sent to the guidance page written back as the link the diagram held, so the file
     never holds the viewer's addresses."""
@@ -143,6 +154,36 @@ class DrawioFiles:
     def label(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix() if path.is_relative_to(self.root) else str(path)
 
+    def read(self, name: str) -> tuple[Path, str]:
+        """The diagram name names and its text, empty for a diagram not there yet; refused (*DiagramRefused*) for one
+        in no folder a session works in or inside a .git folder, judged where every link on its way leads."""
+        path = self._served(name)
+        return path, path.read_text(encoding="utf-8") if path.exists() else ""
+
+    def write(self, name: str, xml: str) -> Path:
+        """Save xml as the diagram name names, refused as ``read`` refuses it."""
+        path = self._served(name)
+        path.write_text(xml, encoding="utf-8")
+        return path
+
+    def _served(self, name: str) -> Path:
+        """The diagram name names, once it lies under the folder the viewer serves or in a project a session works in,
+        and in no .git folder: a .git folder holds git's hooks and config, and a page on this machine could otherwise
+        ask the viewer for any diagram on the drive."""
+        path = self.resolve(name)
+        if any(part.lower() == ".git" for part in path.parts):
+            raise DiagramRefused(name, "is inside a .git folder")
+        if not path.is_relative_to(self.root) and not self._in_session_project(path):
+            raise DiagramRefused(name, "is in no folder a session works in")
+        return path
+
+    def _in_session_project(self, path: Path) -> bool:
+        """Whether path lies in a repository whose top folder holds a .sessions folder: a project a session works in.
+        The top is the nearest folder above holding .git, a folder in a clone or a file in a worktree; a .sessions
+        folder elsewhere, such as one left in a home folder, makes no folder under it a project."""
+        top = next((folder for folder in path.parents if (folder / ".git").exists()), None)
+        return top is not None and (top / SESSIONS_FOLDER).is_dir()
+
 
 class DrawioViewerHandler(BaseHTTPRequestHandler):
     """Answers one request to the viewer: the list of diagrams, the editor on one of them, or a save from the editor.
@@ -164,8 +205,7 @@ class DrawioViewerHandler(BaseHTTPRequestHandler):
             return self.reply(403, "refused", "text/plain")
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         try:
-            path = self.files.resolve(body["f"])
-            path.write_text(links_written_back(body["xml"]), encoding="utf-8")
+            self.files.write(body["f"], links_written_back(body["xml"]))
         except (ValueError, OSError) as error:
             return self.reply(400, str(error), "text/plain")
         self.reply(200, "saved", "text/plain")
@@ -190,8 +230,7 @@ class DrawioViewerHandler(BaseHTTPRequestHandler):
 
     def _open_editor(self, query: dict[str, list[str]]) -> None:
         try:
-            path = self.files.resolve(query.get("f", [""])[0])
-            xml = path.read_text(encoding="utf-8") if path.exists() else ""
+            path, xml = self.files.read(query.get("f", [""])[0])
         except (ValueError, OSError) as error:
             return self.reply(404, str(error), "text/plain")
         xml = self._links_of(path, query).sent_through_page(xml)
