@@ -710,10 +710,16 @@ with description("a language adapter"):
                 "cdd_guidance.practices.stories.model.story_map:Epic",
                 "cdd_guidance.practices.stories.model.story_map:Story",
                 "cdd_guidance.practices.ux.model.nodes:Region",
+                "cdd_guidance.practices.ddd.model.nodes:ContextMapping",
                 "harness.graph.graph:Graph",
+                "space.session.session:Session",
                 "space.session.practices.practice_session_output:FidelitySessionOutput",
             ])
-            self.epic = (out / _ADAPTERS / "practices/stories/model/epic-views.tsx").read_text(encoding="utf-8")
+            self.session = (out / _ADAPTERS / "space/session/session-views.tsx").read_text(encoding="utf-8")
+            self.context_mapping = (out / _ADAPTERS / "practices/ddd/model/context-mapping-views.tsx").read_text(encoding="utf-8")
+            ddd_kinds = out / _ADAPTERS / "practices/ddd/ddd-node-kinds.tsx"
+            self.ddd = ddd_kinds.read_text(encoding="utf-8") if ddd_kinds.is_file() else ""
+            self.epic =(out / _ADAPTERS / "practices/stories/model/epic-views.tsx").read_text(encoding="utf-8")
             self.story_map = (out / _ADAPTERS / "practices/stories/model/story-map-views.tsx").read_text(encoding="utf-8")
             self.story = (out / _ADAPTERS / "practices/stories/model/story-views.tsx").read_text(encoding="utf-8")
             self.region = (out / _ADAPTERS / "practices/ux/model/region-views.tsx").read_text(encoding="utf-8")
@@ -811,6 +817,35 @@ with description("a language adapter"):
         with description("each practice's kinds"):
             with it("should list the kind of each node class of the practice"):
                 expect(self.stories).to(contain("export const STORIES_NODE_KINDS: NodeKind[] = [epicKind, storyKind, storyMapKind]"))
+
+        with context("the two kinds of generated view"):
+            with context("with an object the knowledge graph holds no node of, as a session"):
+                with it("should read the object itself before drawing it, saying a read that failed"):
+                    expect(self.session).to(contain("  const readFailure = useReadFirst(session, () => session.show())\n  if (readFailure) return <ReadFailedView what=\"session\" reason={readFailure} />\n"))
+
+                with it("should import nothing of the base node view, a practice's base view, the node kinds or the edit options"):
+                    imported = "\n".join(line for line in self.session.splitlines() if line.startswith("import "))
+                    expect([name for name in ("node-view", "cdd-node-kinds", "node-edits-views", "EditOptions", "NodeKind", "offeredBeside") if name in imported]).to(equal([]))
+
+            with context("with a practice node, as a story"):
+                with it("should be built on its practice's base view, which reads the node"):
+                    expect(self.story).to(contain("    <StoriesNodeViewGenerated node={story} kind=\"story\" read={() => story.show()} editOptions={editOptions}>\n"))
+
+                with it("should import its practice's base view, the node kinds and the edit options, and no read of its own"):
+                    imported = [line for line in self.story.splitlines() if line.startswith("import ")]
+                    expect([
+                        "import { StoriesNodeViewGenerated } from '../stories-node-view'" in imported,
+                        "import { offeredBeside, type NodeKind } from '../../../cdd-node-kinds'" in imported,
+                        "import type { EditOptions } from '../../../harness/graph/node-edits-views'" in imported,
+                        "useReadFirst" in self.story or "ReadFailedView" in self.story,
+                    ]).to(equal([True, True, True, False]))
+
+            with context("with a practice node its tools never rename, remove or move, as a context mapping"):
+                with it("should be built on its practice's base view too"):
+                    expect(self.context_mapping).to(contain("    <DddNodeViewGenerated node={contextMapping} kind=\"context-mapping\" read={() => contextMapping.show()} editOptions={editOptions}>\n"))
+
+                with it("should be listed among its practice's kinds, with nothing offered beside it"):
+                    expect([self.ddd.splitlines()[-1:], "operations={" in self.context_mapping]).to(equal([["export const DDD_NODE_KINDS: NodeKind[] = [contextMappingKind]"], False]))
 
     with description("a published schema"):
         with it("should keep only what checking a sent value needs"):
