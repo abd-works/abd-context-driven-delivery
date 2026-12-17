@@ -327,6 +327,54 @@ describe('an edit through the story map tools', () => {
     })
   })
 
+  // Scenario: A story moved into or out of an increment is edited at its own place afterwards (Assign Stories To
+  // Increments). graph.batch answers increment.add_story and increment.remove_story with the increment changed, the
+  // node the increment's own tool edited (harness/graph/node_batch.py, EditAnswered.changed), never the story: a story
+  // given to an increment or taken out of one keeps its path under its sub-epic.
+  describe('with a story given to an increment, whose answer names the increment changed', () => {
+    const THE_INCREMENT = madeInTree(INCREMENT, 'Integrate Practice Content Editor Apps', 'Increment')
+    const answers = (posted: Posted[] = []) => serverAnswering({ '/graph/batch': graphAnswering({}, { 'increment.add_story': THE_INCREMENT, 'increment.remove_story': THE_INCREMENT }) }, posted)
+
+    it('should name the story at its own path in the next edit made on it', async () => {
+      const posted: Posted[] = []
+      const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), CHECKOUT_FLOW)
+      await client.deliver(incrementsOf(client)[0]!, storyNamed(client, 'Trace Story Through Artifacts'))
+      await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
+      expect(editsSent(posted).at(-1)).toEqual(['story.rename', { file: FILE, read_path: TRACE_STORY, name: 'Trace Story Across Artifacts' }])
+    })
+
+    it('should name the story at its own path in an edit made on it before the increment answered', async () => {
+      const posted: Posted[] = []
+      const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), CHECKOUT_FLOW)
+      const story = storyNamed(client, 'Trace Story Through Artifacts')
+      await Promise.all([client.deliver(incrementsOf(client)[0]!, story), enteredRename(client, story, 'Trace Story Across Artifacts')])
+      expect(editsSent(posted).at(-1)).toEqual(['story.rename', { file: FILE, read_path: TRACE_STORY, name: 'Trace Story Across Artifacts' }])
+    })
+
+    it('should keep drawing the story at its own path, delivered by the increment', async () => {
+      const client = new StoryMapClient(new StoryMapApi(() => {}, answers()), CHECKOUT_FLOW)
+      await client.deliver(incrementsOf(client)[0]!, storyNamed(client, 'Trace Story Through Artifacts'))
+      expect([rowsOf(client)[0]!.stories.map(each => each.read_path), incrementOfStory(client, storyNamed(client, 'Trace Story Through Artifacts'))?.read_path]).toEqual([[OPEN_STORY_UI, TRACE_STORY], INCREMENT])
+    })
+
+    it('should name a story taken out of its increment at its own path in the next edit made on it', async () => {
+      const posted: Posted[] = []
+      const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), CHECKOUT_FLOW)
+      const story = rowsOf(client)[0]!.stories.find(each => each.read_path === OPEN_STORY_UI)!
+      await client.stopDelivering(incrementsOf(client)[0]!, story)
+      await client.saved(StoryEdits, story, edits => edits.changeActor('Librarian'))
+      expect(editsSent(posted).at(-1)).toEqual(['story.change_actor', { file: FILE, read_path: OPEN_STORY_UI, actor: 'Librarian' }])
+    })
+
+    it('should name the increment at its own path in the next edit made on it', async () => {
+      const posted: Posted[] = []
+      const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), CHECKOUT_FLOW)
+      await client.deliver(incrementsOf(client)[0]!, storyNamed(client, 'Trace Story Through Artifacts'))
+      await enteredRename(client, incrementsOf(client)[0]!, 'Open Editor Apps')
+      expect(editsSent(posted).at(-1)).toEqual(['increment.rename', { file: FILE, read_path: INCREMENT, name: 'Open Editor Apps' }])
+    })
+  })
+
   describe('with a second edit made while the first still saves', () => {
     // graph.batch answering each edit only when the spec lets it, one at a time, in the order the edits came.
     function answeringInTurn() {

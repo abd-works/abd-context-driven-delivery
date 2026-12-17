@@ -80,6 +80,13 @@ function changedBy(answer: BatchAnsweredData): NodeReference | null {
   return changed ? { file: changed.entry.node.file_named_by_tools, read_path: changed.entry.node.path } : null
 }
 
+// Where answer to edit puts the node at path: the node the graph changed when edit was made on that node, as a story's
+// own move is; none when edit was made on another node, as an increment's add_story and remove_story are, whose answer
+// names the increment changed while the story keeps its path.
+function movedBy(edit: BatchEdit, path: string, answer: BatchAnsweredData): NodeReference | null {
+  return edit.arguments.read_path === path ? changedBy(answer) : null
+}
+
 // One batch of a move: the edit a node's own tools move it with, given how each node it names is named by its tools now
 // (StoryMapClient.moved).
 export type Moving = (named: (node: NodeReference) => NodeReference) => BatchEdit
@@ -205,7 +212,8 @@ export class StoryMapClient {
   // it there from then on (movedTo), so the next edit, and the words kept of a refused one, follow it.
   async saved<Edits>(edits: EditsOf<Edits>, node: NodeReference, edit: (edits: Edits) => BatchEdit): Answer {
     const named = this.namedNow(node)
-    const to = changedBy(await this.batched([edit(new edits(named.file, named.read_path))]))
+    const sent = edit(new edits(named.file, named.read_path))
+    const to = movedBy(sent, named.read_path, await this.batched([sent]))
     if (to) this.movedTo(node.read_path, to)
     return this
   }
@@ -315,7 +323,8 @@ export class StoryMapClient {
   private async movesSent(path: string, [first, ...after]: Moving[]): Promise<{ from: string; to: string } | null> {
     const from = this.pathNow(path)
     const refused = (why: string) => new MoveRefused(why)
-    const to = changedBy(await this.batched([first!(this.namedNow)], refused))
+    const sent = first!(this.namedNow)
+    const to = movedBy(sent, from, await this.batched([sent], refused))
     if (to) this.movedTo(path, to)
     for (const each of after) await this.batched([each(this.namedNow)], refused)
     return to && to.read_path !== from ? { from, to: to.read_path } : null
