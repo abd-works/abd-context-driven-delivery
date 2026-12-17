@@ -2,7 +2,11 @@ import type { Monaco } from '@monaco-editor/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { NodeSourceData } from '@cdd/harness/graph/graph'
+import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
 import type { SessionFileData } from '@cdd/space/session/session'
+
+import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views'
+import { practiceBaseViewOf } from '../shared/graph/practice-base-views'
 
 import { FileCommentsActions, type CommentLines } from '../shared/files/file-comments-actions'
 import type { PressedNode } from '../shared/files/chosen-nodes'
@@ -34,7 +38,28 @@ export function ChosenNodesView({ page }: { page: FilesPage }) {
   )
 }
 
+// A chosen node of a practice's kind is drawn on its practice's generated base view, as the File Explorer's graph list
+// draws one, its node read when it was chosen, so what the person enters on it reaches the page's catch and its edits
+// are sent as the page sends every chosen node's (ChosenNodes.sending); any other part, such as a folder's range, as it is.
 function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean }) {
+  const graphNode = node.source?.node
+  const kind = graphNode ? NODE_VIEWS.of(graphNode) : null
+  const BaseView = graphNode ? practiceBaseViewOf(graphNode.practice) : null
+  const part = <NodePartLinesView page={page} node={node} isOneOfSeveral={isOneOfSeveral} />
+  if (!kind || !BaseView) return part
+  return (
+    <EditsSentThrough sending={page.nodes.sending}>
+      <BaseView node={READ_WHEN_CHOSEN} kind={kind.tools}>
+        {() => part}
+      </BaseView>
+    </EditsSentThrough>
+  )
+}
+
+// A chosen node's lines are read when it is chosen, so its base view reads nothing before drawing it.
+const READ_WHEN_CHOSEN = { isRead: true }
+
+function NodePartLinesView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean }) {
   const isCollapsed = isOneOfSeveral && page.openFiles.isCollapsed(partKeyOf(node))
   return (
     <section className="chosen-node-part" aria-label={node.name} data-node-id={node.nodeId}>
