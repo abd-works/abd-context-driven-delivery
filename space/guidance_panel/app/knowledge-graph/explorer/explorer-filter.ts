@@ -157,10 +157,12 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
     await this.#readEachAgain(practiceRoots(this.trees));
   }
 
-  // With no tree shown, as while the read the pane opened with is still out, no entry can show the edit, and that read
-  // may have begun before it, so the trees are read whole again (card 99925a1a339f).
+  // While no read has answered, as while the read the pane opened with is still out, no entry can show the edit, and
+  // that read may have begun before it, so the trees are read whole again (card 99925a1a339f). Once a read has answered,
+  // the entries are read again even when it answered none, as for a stage with nothing in it, where a whole read after
+  // every edit took 10-18 s (card 7c6ffce8fefd).
   async #readEachAgain(nodeIds: string[]): Promise<void> {
-    if (!this.trees.entries.length) {
+    if (this.state.shown.current === null) {
       if (!this.isNothingChosen) await this.showAgain();
       return;
     }

@@ -18,18 +18,21 @@ const TREES = new ExplorerTrees([entry('', [entry('sell-books', [entry('sell-boo
 
 const REMOVED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book/add-one', path_after: null }];
 
+// What the trees on the page were read with: sell-books's stories in the story map.
+const SHOWN = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map.md'] };
+
 // The pane's filter over trees, whose session reads each branch with read, and the whole trees with readTrees; drawn
-// keeps the edits drawn on them.
-function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES): ExplorerFilter {
+// keeps the edits drawn on them. shown is what the trees on the page were read with, null while no read has answered,
+// and chosen what the guidance panel has chosen, null when nothing is.
+function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES, { shown = SHOWN as typeof SHOWN | null, chosen = SHOWN.filter as Record<string, string[]> | null } = {}): ExplorerFilter {
   const session = { graphBranch: read, graphTrees: readTrees } as unknown as SessionClientGenerated;
-  const shown = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map.md'] };
   return new ExplorerFilter({
     trees: [trees, () => undefined],
     saving: [{ state: 'idle' }, () => undefined],
     drawn,
     shown: { current: shown },
-    panelFilter: { current: JSON.stringify(shown.filter) },
-    source: { current: { session, paths: shown.paths } },
+    panelFilter: { current: JSON.stringify(chosen) },
+    source: { current: { session, paths: SHOWN.paths } },
     hasRead: { current: true },
     staleEntries: new Set(),
     readsUnderWay: new Map(),
@@ -146,19 +149,47 @@ describe('a Knowledge Graph whose change log cannot say which nodes changed', ()
 // Card 99925a1a339f: an edit made while the read the pane opened with was still out read no entry, since none was shown,
 // so the pane showed what that read answered, begun before the edit ('A read answered after a newer one never shows its
 // trees', Render Practice Graph In Practice Explorer).
-describe('a Knowledge Graph showing no tree yet', () => {
+describe('a Knowledge Graph whose first read has not answered yet', () => {
   it('should read the whole trees again for a change log that cannot say which nodes changed', async () => {
     let treesRead = 0;
-    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE);
+    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE, { shown: null });
     await filter.rootsChanged();
     expect(treesRead).toBe(1);
   });
 
   it('should read the whole trees again for an edit it names', async () => {
     let treesRead = 0;
-    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE);
+    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE, { shown: null });
     await filter.changedAt(REMOVED);
     expect(treesRead).toBe(1);
+  });
+});
+
+// Card 7c6ffce8fefd: a read that answered no tree, as for a chosen stage with nothing in it, left the pane with no entry,
+// so every edit any chat made read the whole trees again, 10 to 18 s on this repository's graph ('An edit while the pane
+// shows no node of the choice asks for no trees again', Render Practice Graph In Practice Explorer).
+describe('a Knowledge Graph whose read answered no tree', () => {
+  it('should read no trees whole again for an edit it names', async () => {
+    let treesRead = 0;
+    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE);
+    await filter.changedAt(REMOVED);
+    expect(treesRead).toBe(0);
+  });
+
+  it('should read no trees whole again for a change log that cannot say which nodes changed', async () => {
+    let treesRead = 0;
+    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE);
+    await filter.rootsChanged();
+    expect(treesRead).toBe(0);
+  });
+});
+
+describe('a Knowledge Graph with nothing chosen in the guidance panel', () => {
+  it('should read no trees for an edit', async () => {
+    let treesRead = 0;
+    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE, { shown: null, chosen: null });
+    await filter.changedAt(REMOVED);
+    expect(treesRead).toBe(0);
   });
 });
 

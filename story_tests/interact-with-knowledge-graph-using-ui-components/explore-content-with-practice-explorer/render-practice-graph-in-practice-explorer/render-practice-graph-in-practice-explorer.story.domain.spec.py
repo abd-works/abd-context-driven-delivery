@@ -13,6 +13,7 @@ LEFT_OUT = {
     "render-practice-graph-in-practice-explorer/a-read-of-the-trees-that-ends-without-trees-says-what-happened": DRAWN_BY_THE_PAGE,
     "render-practice-graph-in-practice-explorer/a-read-answered-after-a-newer-one-never-shows-its-trees": DRAWN_BY_THE_PAGE,
     "render-practice-graph-in-practice-explorer/trees-read-whole-again-after-an-edit-stay-shown-while-they-are-read": DRAWN_BY_THE_PAGE,
+    "render-practice-graph-in-practice-explorer/an-edit-while-the-pane-shows-no-node-of-the-choice-asks-for-no-trees-again": DRAWN_BY_THE_PAGE,
     "render-practice-graph-in-practice-explorer/the-file-explorer-s-graph-view-shows-it-waits-until-its-graph-is-read": "the graph view's waits are the page's; space/guidance_panel/app/shared/files/files-graph.spec.ts runs it",
     "render-practice-graph-in-practice-explorer/retry-reads-again-only-what-the-guidance-panel-is-missing": DRAWN_BY_THE_PAGE,
     "render-practice-graph-in-practice-explorer/a-new-wait-for-the-guidance-panel-gets-its-full-10-seconds": DRAWN_BY_THE_PAGE,

@@ -553,6 +553,36 @@ describe('Render Practice Graph In Practice Explorer', () => {
     })
   })
 
+  // Card 7c6ffce8fefd: a pane whose read answered no tree read the whole trees again on every edit any chat made, 10 to
+  // 18 s on this repository's graph.
+  describe('An edit while the pane shows no node of the choice asks for no trees again', () => {
+    const server = new SlowTreesServer()
+    treesServedBy(server)
+    const NO_NODE_SAID = "The session's graph holds no node of the chosen stages, practices and formats in the 2 files the page lists."
+
+    it("Given the Knowledge Graph pane says the session's graph holds no node of the chosen stages, practices and formats in checkout-flow's files", async () => {
+      render(<PaneOfPage />)
+      await act(async () => choose('{"stage": "specification"}'))
+      await settled()
+      server.answerRead(0, [])
+      await settled()
+      expect(screen.getByRole('status').textContent).toContain(NO_NODE_SAID)
+    })
+
+    it("When a chat edits a node at the top of a practice in the session's graph", async () => {
+      server.changeGraph()
+      await settled()
+    })
+
+    it('Then the pane asks the cdd server for no trees again', () => {
+      expect(server.readsWaiting).toBe(0)
+    })
+
+    it("And it still says the session's graph holds no node of the chosen stages, practices and formats", () => {
+      expect(screen.getByRole('status').textContent).toContain(NO_NODE_SAID)
+    })
+  })
+
   describe('A failure the guidance panel has read past is not said', () => {
     const server = new PanelServer()
     servedBy(server.fetch)

@@ -739,3 +739,22 @@ def _(s):
     @s.and_("Delete Ticket holds its scenario a ticket is deleted")
     def _(world):
         expect(names_above(world, "a ticket is deleted", NO_MAP_LISTED)[-1:]).to(equal(["Delete Ticket"]))
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "An edit while the pane shows no node of the choice asks for no trees again")
+def _(s):
+    @s.given("the Knowledge Graph pane says the session's graph holds no node of the chosen stages, practices and formats in checkout-flow's files")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("a chat edits a node at the top of a practice in the session's graph")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the pane asks the cdd server for no trees again")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("it still says the session's graph holds no node of the chosen stages, practices and formats")
+    def _(world):
+        raise NotImplementedError

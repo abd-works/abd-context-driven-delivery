@@ -293,6 +293,13 @@ From the review of card 41f445872b18 (2026-12-16), which feared a whole read aft
 *Then* the Stories and Clean Engineering trees stay shown while they are read  
   *And* the load steps show under them, with the time the read has taken, until it answers
 
+#### Scenario: An edit while the pane shows no node of the choice asks for no trees again
+
+*Given* the Knowledge Graph pane says the session's graph holds no node of the chosen stages, practices and formats in checkout-flow's files  
+*When* a chat edits a node at the top of a practice in the session's graph  
+*Then* the pane asks the cdd server for no trees again  
+  *And* it still says the session's graph holds no node of the chosen stages, practices and formats
+
 #### Scenario: The File Explorer's graph view shows it waits until its graph is read
 
 *Given* the File Explorer shows its graph view while the page still lists checkout-flow's files  
