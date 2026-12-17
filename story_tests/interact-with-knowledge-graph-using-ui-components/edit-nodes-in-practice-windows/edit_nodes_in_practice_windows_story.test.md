@@ -427,6 +427,12 @@ epic.move_under(holder)
 *When* the Person renames the lane *Sell Books* or the increment *First Sales*, or deletes either  
 *Then* the page catches the entry on the epic or the increment, a node of the Stories practice, as it catches one entered in any node view, and the Story Editor shows the new name the moment it is entered, before the rename answers
 
+#### Scenario: An edit on the story map stays shown and is let go after a read of the map fails
+
+*Given* the Story Editor shows the story card *Add Book To Cart* under the epic *Sell Books* and reads the story map again every two seconds  
+*When* the Person renames the card *Add A Book To The Cart* and a read of the map begun before the rename answers fails  
+*Then* the card shows *Add A Book To The Cart* while the rename saves, and the Story Editor holds the rename no longer once it answers, since its answer is a read of the map of its own, so no later read draws it again
+
 ## Story: Edit DDD Node In Practice Explorer
 
 A DDD node's edits in a practice explorer, each through the DDD node tool for that node, written in the domain model.
