@@ -410,8 +410,13 @@ class DrawnAgain:
             self._stamps.keep_tops(self._drawing, tops)
 
     def _taken_off(self, cells: tuple[str, ...], held: str, files: list[Path]) -> str:
-        """The drawing of files written with cells taken off held, the drawing as it was read for this draw."""
-        text = self._written(DrawnIds(self._format).taken_out(held, cells), held, files)
+        """The drawing of files written with cells taken off held, the drawing as it was read for this draw; held, with
+        nothing written or stamped, when held shows none of the cells: taking nothing off is no draw of the model, so it
+        cannot tell a person's drawing for a tool's, and stamping it would mark it as one."""
+        taken = DrawnIds(self._format).taken_out(held, cells)
+        if taken == held:
+            return held
+        text = self._written(taken, held, files)
         self._stamps.redrawn(self._drawing, held, text, None)
         return text
 

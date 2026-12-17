@@ -22,6 +22,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
+from harness.graph.drawn_mark import DrawnMark  # noqa: E402
 from harness.guidance.kept_document import KeptDocument  # noqa: E402
 from harness.markdown.format import Format, SourceDocument  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
@@ -182,6 +183,12 @@ def cells_but(drawing: str, path: str) -> list[str]:
     return [cell for cell in cells_in(drawing) if not re.search(rf'\bid="{re.escape(path)}(?:/[^"]*)?"', cell)]
 
 
+def marked(drawing: str) -> str:
+    """drawing as a tool writes it: carrying the mark of a tool's draw of it as it is (*DrawnMark*), which every draw an
+    edit writes carries, so a person's later edit of the file is told from it (bd8dc75f2)."""
+    return DrawnMark(drawing).marked
+
+
 def drawn_by(practice: type, text: str, written_in: str = "markdown") -> str:
     """text, written in the practice's format written_in, by default markdown, as the practice's drawio format renders
     it."""
@@ -277,7 +284,7 @@ with story("Write Node Edit To Drawio"):
             expect(label_of(self.project.written, "sales-custom")).to(start_with('<b style="font-size: 14px;">Sales | custom</b>'))
         with and_("every other line of .context/bounded-context-map.drawio is as it was"):
             # The drawing is what the drawio adapter renders of the renamed map, cell for cell.
-            expect(self.project.written).to(equal(drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT.replace("## Ordering | custom\n", "## Sales | custom\n"))))
+            expect(self.project.written).to(equal(marked(drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT.replace("## Ordering | custom\n", "## Sales | custom\n")))))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -295,7 +302,7 @@ with story("Write Node Edit To Drawio"):
             expect(label_of(self.project.written, "ordering-custom-purchase")).to(start_with('<b style="font-size: 14px;">Ordering | custom/Purchase</b>'))
         with and_("every other line of .context/bounded-context-map.drawio is as it was"):
             # The drawing is what the drawio adapter renders of the renamed map, cell for cell.
-            expect(self.project.written).to(equal(drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT.replace("### Order\n", "### Purchase\n"))))
+            expect(self.project.written).to(equal(marked(drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT.replace("### Order\n", "### Purchase\n")))))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -322,7 +329,7 @@ with story("Write Node Edit To Drawio"):
             # The site map's note of the top nav names its destinations by the screens' new names and paths too.
             moved = re.sub(r"(Destinations:&lt;/b&gt; )Catalog", r"\1Story Map", moved).replace("uxPaths=catalog,", "uxPaths=story-map,")
             arrows = [cell_of(self.project.written, f"{page}transition/ordering/story-map/to/ordering/cart") for page in ("", "site-")]
-            expect((self.project.written, all('edge="1"' in arrow for arrow in arrows))).to(equal((moved, True)))
+            expect((self.project.written, all('edge="1"' in arrow for arrow in arrows))).to(equal((marked(moved), True)))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -367,7 +374,7 @@ with story("Write Node Edit To Drawio"):
             #   -> ChangeLog.passed("drawio")
             self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
         with then("`harness/graph/.context/change-log-persistence-model.drawio` no longer draws the class NodeChange, nor anything drawn inside it or joining it, and keeps the model document as the file holds it now, every other line as it was"):
-            expect(self.project.written).to(equal(self.project.documented(without_cells(self.project.drawn, "change-log-persistence-model--nodechange"))))
+            expect(self.project.written).to(equal(marked(self.project.documented(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))))
         with and_("the drawio format has passed the removal in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -445,7 +452,7 @@ with story("Write Node Edit To Drawio"):
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": True})
             self.project.call_from_chat("graph.synch")
         with then("`harness/graph/.context/change-log-persistence-model.drawio` no longer draws the class NodeChange and keeps the model document as the file holds it now, every other line as it was"):
-            expect(self.project.written).to(equal(self.project.documented(without_cells(self.project.drawn, "change-log-persistence-model--nodechange"))))
+            expect(self.project.written).to(equal(marked(self.project.documented(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))))
         with and_("the drawio format has passed the removal in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -460,7 +467,7 @@ with story("Write Node Edit To Drawio"):
             expect(ORDER_DRAWN.findall(self.project.written)).to(be_empty)
         with and_("every other line of .context/domain-model.drawio is as it was"):
             taken = [cell for cell in re.findall(r'id="([^"]+)"', self.project.drawn) if cell == "aggregate-ordering-custom-order" or cell.startswith("ordering-custom-order--") or ORDER_DRAWN.search(cell_of(self.project.drawn, cell))]
-            expect(self.project.written).to(equal(self.project.documented(without_cells(self.project.drawn, *taken))))
+            expect(self.project.written).to(equal(marked(self.project.documented(without_cells(self.project.drawn, *taken)))))
         with and_("the drawio format has passed the removal in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
