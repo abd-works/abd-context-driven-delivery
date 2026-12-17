@@ -4,7 +4,7 @@ from every test file on the first refresh after a start."""
 from expects import equal, expect
 from mamba import context, description, it
 
-from cdd_guidance.practices.tdd.tiers import stubs_in
+from cdd_guidance.practices.tdd.tiers import recorded_tier_of, stubs_in, tier_of
 
 _SPEC = (
     "from unittest.mock import patch\n"
@@ -32,3 +32,13 @@ with description("the stand-ins a test file puts at a boundary"):
     with context("writing none of the words a stand-in's call holds"):
         with it("should answer none"):
             expect(stubs_in("def check():\n    return Cart().total()\n")).to(equal([]))
+
+
+with description("the tier a story test's name puts it in"):
+    with context("a browser story test, run by Playwright against the real server"):
+        with it("should be the end-to-end tier, at the web tier of its module's record"):
+            expect([tier_of("story_tests/a/b/open-boards.story.ui.spec.ts"), recorded_tier_of("story_tests/a/b/open-boards.story.ui.spec.ts")]).to(equal(["e2e", "web"]))
+
+    with context("a page-tier story test, run by vitest on the page's own components with no browser"):
+        with it("should be the unit tier, at the unit tier of its module's record"):
+            expect([tier_of("story_tests/a/b/show-node-editor-as-pane.story.ui.test.tsx"), recorded_tier_of("story_tests/a/b/show-node-editor-as-pane.story.ui.test.tsx")]).to(equal(["unit", "unit"]))

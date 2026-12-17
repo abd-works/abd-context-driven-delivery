@@ -189,4 +189,4 @@ Observed (`cdd_guidance/practices/stories/model/graph_story_map_spec.py`, "a sto
 
 *Given* the story Place Order's folder holds its scenarios file, with the scenario Order one book, and `place-order.story.ui.test.tsx`, whose describe Place Order holds the describe Order one book with an it for each of its steps  
 *When* the Knowledge Graph reads the project for Stories  
-*Then* Place Order holds Order one book once, read from its scenarios file and from the page-tier story test
+*Then* Place Order holds Order one book once, read from its scenarios file and from the page-tier story test, with each of its steps placed on the it that runs it

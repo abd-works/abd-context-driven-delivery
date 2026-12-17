@@ -156,3 +156,19 @@ with description("a screen spec whose step words name a message its examples mod
 
     with it("should keep an outline row's placeholder for the row to fill"):
         expect(self.steps[1]).to(equal("the ${row.example} stays"))
+
+
+# A page-tier story test, run by vitest: `describe` for the story and the scenario, `it` for each step. A call of a
+# member named `it` or `describe` on some other object, such as `rows.it('...')`, is no step and no scenario.
+_PAGE = (
+    "describe('Place Order', () => {\n  describe('Order one book', () => {\n"
+    "    it('Given a basket with no book', () => {\n      rows.it('the first row', () => {\n        rows.describe('it', () => {})\n      })\n    })\n"
+    "    it('Then the basket holds one book', () => {\n      expect(basket.count).toBe(1)\n    })\n  })\n})\n"
+)
+
+with description("a page-tier story test whose steps call a member named it or describe on another object"):
+    with it("should read only the describes and its vitest runs as its story, scenario and steps"):
+        story_file = TypeScriptStoryMap().story_file("place-order.story.ui.test.tsx", _PAGE)
+        expect([(story.name, [(scenario.name, [step.text for step in scenario.steps]) for scenario in story.scenarios]) for story in story_file.stories]).to(
+            equal([("Place Order", [("Order one book", ["a basket with no book", "the basket holds one book"])])])
+        )

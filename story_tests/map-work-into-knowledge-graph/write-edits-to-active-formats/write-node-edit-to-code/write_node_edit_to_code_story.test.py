@@ -39,6 +39,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.stories.model.story_map:Scenario",
+    "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
     "cdd_guidance.practices.ddd.model.building_blocks:DomainClass",
@@ -235,6 +236,56 @@ REALIZED_WITHDRAWN = "change-log/the-change-log-a-graph-keeps-its-edits-in/that-
 # The spec change log with both its contexts, the second after a blank line.
 # It imports `context` already: a block added in code imports the mamba name it opens, which BDD's own specs show.
 SPEC_TWO_CONTEXTS_TEXT = f"{BDD_SPEC_CODE_TEXT}\n{WITHDRAWN_BLOCK}".replace("from mamba import describe, it", "from mamba import context, describe, it")
+
+
+# The story Place Order, its scenarios file and its page-tier story test, run by vitest on the page's own components: the
+# story is the describe at its top, the scenario the describe inside it, and each of the scenario's steps one it.
+PAGE_MAP_TEXT = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n"
+PAGE_FOLDER = "story_tests/sell-books/take-orders/place-order"
+PAGE_SCENARIOS = f"{PAGE_FOLDER}/place_order_story.test.md"
+PAGE_SCENARIOS_TEXT = """## Story: Place Order
+
+#### Scenario: Order one book
+
+*Given* a basket with no book
+*When* the Customer adds one book
+*Then* the basket holds one book
+"""
+PAGE_TEST = f"{PAGE_FOLDER}/place-order.story.ui.test.tsx"
+PAGE_TEST_TEXT = """import { describe, expect, it } from 'vitest'
+
+describe('Place Order', () => {
+  describe('Order one book', () => {
+    it('Given a basket with no book', () => {
+      basket = new Basket()
+    })
+    it('When the Customer adds one book', () => {
+      basket.add(BOOK)
+    })
+    it('Then the basket holds one book', () => {
+      expect(basket.count).toBe(1)
+    })
+  })
+})
+"""
+PAGE_FILES = {STORY_MAP: PAGE_MAP_TEXT, PAGE_SCENARIOS: PAGE_SCENARIOS_TEXT, PAGE_TEST: PAGE_TEST_TEXT}
+PAGE_SCENARIO = "sell-books/take-orders/place-order/order-one-book"
+# Each example's node tool and its arguments, and where its page-tier story test stands after it: a story renamed takes
+# its story tests to the folder of its new name.
+PAGE_EDITS = {
+    "example-1": ("story.rename", {"file": STORY_MAP, "read_path": "sell-books/take-orders/place-order", "name": "Place An Order"}, PAGE_TEST.replace("/place-order/", "/place-an-order/")),
+    "example-2": ("scenario.rename", {"file": PAGE_SCENARIOS, "read_path": PAGE_SCENARIO, "name": "Order a book"}, PAGE_TEST),
+    "example-3": ("step.rename", {"file": PAGE_SCENARIOS, "read_path": f"{PAGE_SCENARIO}/step-3", "name": "the basket holds a book"}, PAGE_TEST),
+    "example-4": ("scenario.new_step", {"file": PAGE_SCENARIOS, "read_path": PAGE_SCENARIO, "step_type": "then", "text": "the basket shows its total"}, PAGE_TEST),
+}
+# What each example writes in the page-tier story test: each line changed, as it was and as it is; the step added, its
+# lines put in after the scenario's last it.
+PAGE_WRITTEN = {
+    "example-1": [("describe('Place Order', () => {", "describe('Place An Order', () => {")],
+    "example-2": [("  describe('Order one book', () => {", "  describe('Order a book', () => {")],
+    "example-3": [("    it('Then the basket holds one book', () => {", "    it('Then the basket holds a book', () => {")],
+    "example-4": ["    it('Then the basket shows its total', async () => {", '      throw new Error("not implemented");', "    })"],
+}
 
 
 # Story: Write Node Edit To Code
@@ -881,3 +932,25 @@ with story("Write Node Edit To Code"):
             expect(self.project.lines_changed(DOMAIN_MODEL)).to(equal([("### Order", "### Purchase")]))
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
+    with scenario("A page-tier story test writes a node edit on its describe and it lines"):
+        # examples: example-1, example-2, example-3, example-4
+        # outline-examples: {"example-1": {"edit": "renames to Place An Order", "node": "story Place Order", "result": "describe('Place An Order', () => { in place of its top describe"}, "example-2": {"edit": "renames to Order a book", "node": "scenario Order one book", "result": "describe('Order a book', () => { in place of the scenario's describe"}, "example-3": {"edit": "says anew as the basket holds a book", "node": "step Then the basket holds one book", "result": "it('Then the basket holds a book', () => { in place of its it, its body kept"}, "example-4": {"edit": "adds the step Then the basket shows its total to", "node": "scenario Order one book", "result": "an it called Then the basket shows its total after the scenario's last it, throwing until it is written"}}
+        with given("the typescript format is active for the story tests of the Stories practice"):
+            self.projects = {row: CodeProject(PAGE_FILES, "stories", TS_CHOSEN) for row in PAGE_EDITS}
+        with and_("place-order.story.ui.test.tsx in the folder of the story Place Order holds its describe Place Order, the describe Order one book inside it and an it for each of that scenario's steps, beside the scenarios file that names them"):
+            pass
+        with when("the Agent {edit} the {node} through its node tool"):
+            # Agent -> story.rename | scenario.rename | step.rename | scenario.new_step -> PersistentNode.persist(change)
+            #   -> StoryNode.rendered_in_code("typescript") -> OpenedStoryMap.code_places_of -> ScreenSpecSpans -> ChangeLog.passed("typescript")
+            for row, (tool, arguments, _) in PAGE_EDITS.items():
+                self.projects[row].call_from_chat(tool, **arguments)
+        with then("the page-tier story test holds {result}"):
+            for row in ("example-1", "example-2", "example-3"):
+                expect((row, self.projects[row].lines_changed(PAGE_TEST, moved_to=PAGE_EDITS[row][2]))).to(equal((row, PAGE_WRITTEN[row])))
+            added = (self.projects["example-4"].root / PAGE_TEST).read_text(encoding="utf-8").splitlines()
+            last_it_ends = len(PAGE_TEST_TEXT.splitlines()) - 2
+            expect(added[last_it_ends:last_it_ends + 3]).to(equal(PAGE_WRITTEN["example-4"]))
+        with and_("every other line of the page-tier story test is as it was"):
+            for row, (_, _, at) in PAGE_EDITS.items():
+                written = (self.projects[row].root / at).read_text(encoding="utf-8").splitlines()
+                expect((row, len(written))).to(equal((row, len(PAGE_TEST_TEXT.splitlines()) + (3 if row == "example-4" else 0))))

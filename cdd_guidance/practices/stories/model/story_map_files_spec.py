@@ -7,7 +7,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model import story_map_files
-from cdd_guidance.practices.stories.model.story_map_files import ScenariosTemplateWithoutSettings, StoryMapFiles, scenarios_front_matter
+from cdd_guidance.practices.stories.model.story_map_files import ScenariosTemplateWithoutSettings, StoryMapFiles, is_screen_spec_file, scenarios_front_matter
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = "# Story Map\n"
@@ -197,3 +197,13 @@ with description("the settings a story's first scenarios file opens with"):
         with it("should refuse, naming the template's path"):
             _write(self.template.parent, self.template.name, "# Story\n")
             expect(_refusal()).to(contain(str(self.template)))
+
+
+with description("a story test file's name"):
+    with context("ending in a screen spec stem and an extension"):
+        with it("should name a story test that drives a screen, in a browser or on the page's own components"):
+            expect([is_screen_spec_file(name) for name in ("shop/orders.story.ui.spec.ts", "shop/place-order.story.ui.test.tsx", "shop\\pay.story.ui.test.js")]).to(equal([True, True, True]))
+
+    with context("holding a screen spec stem before more of its name"):
+        with it("should name no story test that drives a screen"):
+            expect([is_screen_spec_file(name) for name in ("shop/orders.story.ui.spec.ts.bak", "shop/place-order.story.ui.test.helpers.ts", "shop/place-order.story.ui.testing.tsx")]).to(equal([False, False, False]))

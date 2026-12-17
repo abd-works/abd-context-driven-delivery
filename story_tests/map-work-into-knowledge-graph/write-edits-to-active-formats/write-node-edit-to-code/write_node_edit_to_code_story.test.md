@@ -290,3 +290,20 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
   *And* every line the story test held is as it was  
   *And* the code format has passed the scenario in the Change Log
 
+#### Scenario Outline: A page-tier story test writes a node edit on its describe and it lines
+
+*Given* the typescript format is active for the story tests of the Stories practice  
+  *And* place-order.story.ui.test.tsx in the folder of the story Place Order holds its describe Place Order, the describe Order one book inside it and an it for each of that scenario's steps, beside the scenarios file that names them  
+*When* the Agent {edit} the {node} through its node tool  
+*Then* the page-tier story test holds {result}  
+  *And* every other line of the page-tier story test is as it was
+
+##### Examples
+
+| edit | node | result |
+| --- | --- | --- |
+| renames to Place An Order | story Place Order | describe('Place An Order', () => { in place of its top describe |
+| renames to Order a book | scenario Order one book | describe('Order a book', () => { in place of the scenario's describe |
+| says anew as the basket holds a book | step Then the basket holds one book | it('Then the basket holds a book', () => { in place of its it, its body kept |
+| adds the step Then the basket shows its total to | scenario Order one book | an it called Then the basket shows its total after the scenario's last it, throwing until it is written |
+
