@@ -81,6 +81,9 @@ with description("the files a page lists") as self:
             with it("should name each from the top the link leads to, as the graph names its files"):
                 expect(self.linked.in_project(_LISTED)).to(equal(_LISTED))
 
+            with it("should read each from the top the link leads to, not through the link"):
+                expect(self.linked.listed(_LISTED)).to(equal([self.top.resolve() / listed for listed in _LISTED]))
+
     with context("that are named from the graph's folder"):
         with context("with the graph opened on the project's top"):
             with it("should name each as the page listed it, with forward slashes"):
