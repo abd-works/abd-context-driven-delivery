@@ -14,7 +14,7 @@ import { practiceSessionOutputRoutes } from '@cdd/space/session/practices/practi
 import { SessionAdapter, sessionRoutes } from '@cdd/space/session/session'
 import { SessionsAdapter } from '@cdd/space/session/sessions'
 
-import { API_ROOT, DRAWIO_LINK, DRAWIO_PAGE, PAGE_FILES, filesPageOf } from '../shared/files/files-paths'
+import { API_ROOT, DRAWIO_LINK, DRAWIO_PAGE, PAGE_FILES, filesPageOf, type DrawioOpening } from '../shared/files/files-paths'
 import type { DrawioViewer } from './drawio-viewer'
 import type { PageFiles } from './page-files'
 
@@ -110,6 +110,14 @@ export async function pageFilesBaseOf(cdd: CddConnection, session: string, pageF
   return pageFiles.baseOf(await new SessionAdapter(cdd, session).pageFilesFolder())
 }
 
+// The draw.io editor's address for a diagram, path named from the project: the session the request's ticket names, or the
+// one open in the project, reads the diagram first, so one outside its folders or inside .git is refused before the viewer
+// is started, as the viewer itself refuses it.
+export async function drawioPageOf(cdd: CddConnection, path: string, opening: DrawioOpening, drawio: Pick<DrawioViewer, 'urlOf'>): Promise<string> {
+  await (await sessionPressedIn(cdd, opening.ticket ?? '')).readFile(path)
+  return drawio.urlOf(path, opening)
+}
+
 const isRefusal = (failure: unknown): boolean => [CddCallRefused, ProjectFolderMissingError, LinkedFileNotThere].some(refusal => failure instanceof refusal)
 
 // What the panes ask of their server that no cdd route answers: a .drawio file's editor and its links, and the files an
@@ -118,16 +126,18 @@ const isRefusal = (failure: unknown): boolean => [CddCallRefused, ProjectFolderM
 export type FilesServing = { projects: ProjectConnections; drawio: DrawioViewer; opener: string; pageFiles: PageFiles }
 
 export function serveFiles(app: Express, { projects, drawio, opener, pageFiles }: FilesServing): void {
-  // A .drawio file's link: start the viewer on the file and send the tab on to it. A viewer that does not start is shown
-  // in the tab and told to the chat chosen for messages, as the page tells every failure.
+  // A .drawio file's link: start the viewer on the file and send the tab on to it, once the session says the file is one it
+  // works on. A diagram the session refuses, or a viewer that does not start, is shown in the tab and told to the chat
+  // chosen for messages, as the page tells every failure.
   app.get(`${API_ROOT}${DRAWIO_PAGE}`, async (request, response) => {
     const path = String(request.query.path ?? '')
+    const opening = { project: String(request.query.project ?? ''), opener, chat: String(request.query.chat ?? ''), ticket: String(request.query.ticket ?? '') }
+    const naming = { get: (name: string) => (name === PROJECT_HEADER ? opening.project : undefined) }
     try {
-      const opening = { project: String(request.query.project ?? ''), opener, chat: String(request.query.chat ?? ''), ticket: String(request.query.ticket ?? '') }
-      response.redirect(302, await drawio.urlOf(path, opening))
+      response.redirect(302, await drawioPageOf(connectionOf(projects, naming), path, opening, drawio))
     } catch (failure) {
       const said = `${path} did not open in the draw.io viewer: ${textOf(failure)}`
-      response.status(FAILED).type('text/plain').send(said)
+      response.status(isRefusal(failure) ? NOT_FOUND : FAILED).type('text/plain').send(said)
       await tellChat(projects.of(request), request, { failure: said, context: `Opening ${path} from the Files app` })
     }
   })

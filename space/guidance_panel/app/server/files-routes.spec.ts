@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 
-import { LinkedFileNotThere, ProjectFolderMissingError, connectionOf, filesRoutes, pageFilesBaseOf, pageLinkedFrom, tellChat } from './files-routes'
+import { LinkedFileNotThere, ProjectFolderMissingError, connectionOf, drawioPageOf, filesRoutes, pageFilesBaseOf, pageLinkedFrom, tellChat } from './files-routes'
 
 // Seed: a folder that is there, and one that is not, such as a ticket's worktree removed while its page stays open.
 const THERE = tmpdir()
@@ -155,5 +155,44 @@ describe("the files of an HTML page the Files app shows", () => {
   it('should serve nothing when the session refuses, as for a folder no session works in', async () => {
     const { cdd } = cddAnswering({ 'session.page_files_folder': () => { throw new Error('NoSessionWorksInError: C:/Users') } })
     await expect(pageFilesBaseOf(cdd, 'ui-fixes', keyed)).rejects.toThrow('NoSessionWorksInError')
+  })
+})
+
+// Card 5684d2fd2d2f: the Files route started the draw.io viewer on any path a request named; the session now says
+// first whether the diagram is one it works on, refusing one outside its folders or inside .git, so the viewer is not
+// started for it (Open Files In Files App, 'Refuse to open a diagram outside the session's folders in the draw.io editor').
+describe("a request for the draw.io editor on a diagram", () => {
+  const OPENING = { project: THERE, opener: 'http://127.0.0.1:5173', chat: 'chat-1', ticket: 'ui-fixes' }
+  const viewer = () => {
+    const started: string[] = []
+    return { started, drawio: { urlOf: async (path: string) => { started.push(path); return `http://127.0.0.1:8791/edit?f=${path}` } } }
+  }
+
+  describe('that the session works on', () => {
+    const reading = () => cddAnswering({ 'session.read_file': ({ path }) => ({ path, text: '<mxfile/>', version: 'v1', exists: true }) })
+
+    it("should ask the ticket's session for the diagram first", async () => {
+      const { cdd, calls } = reading()
+      await drawioPageOf(cdd, '.context/story-map.drawio', OPENING, viewer().drawio)
+      expect(calls).toEqual([{ tool: 'session.read_file', args: { session: 'ui-fixes', path: '.context/story-map.drawio' } }])
+    })
+
+    it('should open the draw.io editor on it', async () => {
+      expect(await drawioPageOf(reading().cdd, '.context/story-map.drawio', OPENING, viewer().drawio)).toBe('http://127.0.0.1:8791/edit?f=.context/story-map.drawio')
+    })
+  })
+
+  describe('that lies outside every folder the session works in', () => {
+    const refusing = () => cddAnswering({ 'session.read_file': () => { throw new Error("C:/Users/Public/plan.drawio is outside the session's roots") } })
+
+    it("should be refused, saying the diagram is outside the session's roots", async () => {
+      await expect(drawioPageOf(refusing().cdd, 'C:/Users/Public/plan.drawio', OPENING, viewer().drawio)).rejects.toThrow("C:/Users/Public/plan.drawio is outside the session's roots")
+    })
+
+    it('should not start the draw.io viewer', async () => {
+      const { started, drawio } = viewer()
+      await drawioPageOf(refusing().cdd, 'C:/Users/Public/plan.drawio', OPENING, drawio).catch(() => undefined)
+      expect(started).toEqual([])
+    })
   })
 })
