@@ -50,12 +50,12 @@ class SessionRulesChosen:
 
         self._changed(turned, f"cross-file rules turned {'on' if is_on else 'off'}")
 
-    def violation_count(self, practice: str, slugs: list[str]) -> int:
-        """How many violations of the rules called slugs the session's live graph holds on the nodes of practice: those
-        its checks found or its saved graph kept, and those each file's own read found (*SessionGraph.violations_held*).
-        Counting never makes a graph, reads a file or runs a rule, so the panel never waits for one."""
+    def violations_of(self, practice: str, slugs: list[str]) -> list[Violation]:
+        """Each violation of the rules called slugs the session's live graph holds on the nodes of practice: those its
+        checks found or its saved graph kept, and those each file's own read found (*SessionGraph.violations_held*).
+        It never makes a graph, reads a file or runs a rule, so the panel never waits for one."""
         wanted = set(slugs)
-        return sum(1 for violation in self._session.session_graph.violations_held(practice) if violation.rule in wanted)
+        return [violation for violation in self._session.session_graph.violations_held(practice) if violation.rule in wanted]
 
     def shows(self, violation: Violation) -> bool:
         """Whether every pane shows violation: its rule is on, in the collection of its practice that holds it, and, for

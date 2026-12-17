@@ -78,6 +78,13 @@ class AppliesTo:
         return cls.from_value(MarkdownText(text).yaml_fields)
 
 
+class HeldViolation(Protocol):
+    """A violation a session's live graph holds, as its choice of rules hands it over: the slug of the rule it breaks
+    (harness/graph's *Violation* is one)."""
+
+    rule: str
+
+
 class RulesChosen(Protocol):
     """Which rules the panes of a session show, as the session keeps it (space/session's *SessionRulesChosen*): each
     collection of rules turned on, off until the person turns it on, since browsing never waits for a rule; each rule
@@ -95,8 +102,8 @@ class RulesChosen(Protocol):
     def turn_rule_off(self, key: str, is_off: bool) -> None:
         """Turn the rule known by key off alone, or on again."""
 
-    def violation_count(self, practice: str, slugs: list[str]) -> int:
-        """How many violations of the rules called slugs, of the practice whose key is practice, the live graph holds."""
+    def violations_of(self, practice: str, slugs: list[str]) -> list[HeldViolation]:
+        """Each violation of the rules called slugs, of the practice whose key is practice, the live graph holds."""
 
 
 class Rule:
@@ -249,8 +256,15 @@ class RulesCollection(MarkdownCollection[Owner, "Rule | RulesCollection"]):
     def violation_count(self) -> int:
         """How many violations of these rules the session's live graph holds, whether they are shown or not, leaving out
         a rule turned off alone: what the panel's count, the chat bar's dot and the board's tile show."""
+        return len(self.violations_counted)
+
+    @property
+    def violations_counted(self) -> list[HeldViolation]:
+        """Each violation of these rules the session's live graph holds, whether shown or not, leaving out a rule turned
+        off alone: the violations violation_count counts, which the Knowledge Graph app adds up on each node too, so
+        the two counts are one; none for rules of no session's practice."""
         chosen = self.chosen
-        return chosen.violation_count(self.practice_key, list(self._slugs_chosen_by(chosen))) if chosen is not None else 0
+        return chosen.violations_of(self.practice_key, list(self._slugs_chosen_by(chosen))) if chosen is not None else []
 
     def violation_count_among(self, broken: list[str], chosen: RulesChosen) -> int:
         """How many of broken, the slug of the rule each violation a session's live graph holds on this practice's nodes

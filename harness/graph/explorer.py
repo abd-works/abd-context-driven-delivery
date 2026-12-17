@@ -86,15 +86,21 @@ class ExplorerTrees:
 
 
 class ViolationTotals:
-    """How many violations each node holds with every node under it, read from the violations a graph holds: each
-    counts on the node it was found on and on every node above it, so a parent shows what its whole branch breaks (the
-    person, 2026-12-16: "violations should show on graph nodes and aggregate up"). A violation that names no node, or one
-    the graph no longer holds, counts nowhere."""
+    """How many violations each node holds with every node under it, read from the violations a session counts (the
+    person, 2026-12-16: "violations should show on graph nodes and aggregate up"): each counts on the node it was found
+    on and on every node above it, so a parent shows what its whole branch breaks, and on the area of its practice's
+    root that shows the entry below the root it climbs through, such as the Story Map, so an area shows what its
+    entries break. A violation that names no node, or one the graph no longer holds, counts on its practice's root, so
+    the root counts every violation the session counts of the practice, as the guidance panel's chip does."""
 
-    def __init__(self, node_of: Callable[[str], Node | None], violations: Iterable[Violation]) -> None:
+    def __init__(self, node_of: Callable[[str], Node | None], violations: Iterable[Violation], root_of: Callable[[str], Node | None]) -> None:
         self._totals: dict[str, int] = defaultdict(int)
+        # The area each entry straight under a practice's root sits in, by the entry's node id; none where it sits under
+        # the root itself. Worked out once for each entry, since many violations climb through the same one.
+        self._areas: dict[str, Node | None] = {}
         for violation in violations:
-            self._count_up(node_of(violation.node_id) if violation.node_id else None)
+            node = node_of(violation.node_id) if violation.node_id else None
+            self._count_up(node if node is not None else root_of(violation.practice))
 
     def of(self, node_id: str) -> int:
         """How many violations the node node_id and every node under it hold; 0 for a node that holds none."""
@@ -106,7 +112,18 @@ class ViolationTotals:
         while node is not None and node.node_id not in counted:
             counted.add(node.node_id)
             self._totals[node.node_id] += 1
-            node = node.parent
+            parent = node.parent
+            if parent is not None and parent.type == "Practice":
+                area = self._area_of(parent, node)
+                if area is not None:
+                    self._totals[area.node_id] += 1
+            node = parent
+
+    def _area_of(self, root: Node, node: Node) -> Node | None:
+        if node.node_id not in self._areas:
+            area, _ = _RootAreas(root).holding_node(node)
+            self._areas[node.node_id] = None if area is root else area
+        return self._areas[node.node_id]
 
 
 class GraphSaved:

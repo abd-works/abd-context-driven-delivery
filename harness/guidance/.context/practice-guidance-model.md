@@ -505,6 +505,7 @@ applies_to: AppliesTo
 	// which edited files the rules apply to: always, or the files its glob patterns match
 practice_key: str
 fidelity_name: str
++ violations_counted: list[HeldViolation]
 ----
 matches(path: str): bool
 from_markdown(text: str, fidelity: str | None, parent): RulesCollection

@@ -1,6 +1,7 @@
 """BDD spec — Rule and RulesCollection validate."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
@@ -245,8 +246,8 @@ class ChosenRules:
     def turn_rule_off(self, key: str, is_off: bool) -> None:
         (self.off.add if is_off else self.off.discard)(key)
 
-    def violation_count(self, practice: str, slugs: list[str]) -> int:
-        return sum(count for (found_in, slug), count in self._found.items() if found_in == practice and slug in slugs)
+    def violations_of(self, practice: str, slugs: list[str]) -> list[SimpleNamespace]:
+        return [SimpleNamespace(rule=slug) for (found_in, slug), count in self._found.items() if found_in == practice and slug in slugs for _ in range(count)]
 
 
 class SessionChoosingRules:

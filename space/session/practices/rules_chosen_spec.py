@@ -90,15 +90,15 @@ with description("the rules a session's panes show") as self:
             graph = _graph("stories", [_node("verb-noun-format", "verb-noun-format"), _node("plain-english-gwt-steps")])
             self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance=self.guidance, session_graph=graph))
 
-        with it("should count the violations of the rules asked about"):
-            expect(self.chosen.violation_count("stories", ["verb-noun-format"])).to(equal(2))
+        with it("should hand over the violations of the rules asked about"):
+            expect([violation.rule for violation in self.chosen.violations_of("stories", ["verb-noun-format"])]).to(equal(["verb-noun-format", "verb-noun-format"]))
 
-        with it("should count none of a practice it has not read"):
-            expect(self.chosen.violation_count("ddd", ["verb-noun-format"])).to(equal(0))
+        with it("should hand over none of a practice it has not read"):
+            expect(self.chosen.violations_of("ddd", ["verb-noun-format"])).to(equal([]))
 
     with context("with no live graph made yet"):
-        with it("should count none, never making the graph"):
-            expect(self.chosen.violation_count("stories", ["verb-noun-format"])).to(equal(0))
+        with it("should hand over none, never making the graph"):
+            expect(self.chosen.violations_of("stories", ["verb-noun-format"])).to(equal([]))
 
 
 def _practices(*keys: str) -> dict:

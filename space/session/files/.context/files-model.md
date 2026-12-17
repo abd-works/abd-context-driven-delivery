@@ -8,7 +8,7 @@ The files a session works with, as its pages list, read, show, and comment on th
 
 ## SessionExplorer
 
-Mixed into *Session*: the published graph tools a page browsing the session's files calls, each reading the session's graph itself. Each tree and branch it answers carries, on every entry, the violations of the node and of every node under it added up (*ViolationTotals*, from the violations each own practice holds), so the Knowledge Graph tree shows a broken story on its closed epic.
+Mixed into *Session*: the published graph tools a page browsing the session's files calls, each reading the session's graph itself. Each tree and branch it answers carries, on every entry, the violations of the node and of every node under it added up (*ViolationTotals*), so the Knowledge Graph tree shows a broken story on its closed epic. They are the violations the guidance panel's counts count for the session's chosen stages and practices (*GuidanceSelection.violations_counted*), so a practice's root counts what that practice's chip counts: a violation that names no node counts on its practice's root, and an area of the root, such as the Story Map, counts what the entries it shows count (card e187f9643de7).
 
 ------
 ----

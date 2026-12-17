@@ -171,7 +171,7 @@ def _(s):
     @s.given("checkout-flow's live graph holds 2 violations of the Stories story map's rules and 1 of the Clean Engineering code's, and the Person chose the Discovery stage alone")
     def _(world):
         seed_counted(world)
-        session_of(world).toggle_guidance(part="stage", name="discovery", alone=True)
+        session_of(world).guidance.select(["discovery"], None, None)
 
     @s.when("the Person opens checkout-flow's practice trees in the Knowledge Graph app")
     def _(world):

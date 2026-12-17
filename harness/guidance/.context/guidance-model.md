@@ -342,6 +342,7 @@ Built (2026-12-15, card 0ef25ef78b5f): what is on is the session's one choice fo
 + practice_key: str
 + fidelity_name: str
 + owner_practice: Any
++ violations_counted: list[HeldViolation]
 
 // Listing the Rules
 + << composition >> rules: list[Rule]

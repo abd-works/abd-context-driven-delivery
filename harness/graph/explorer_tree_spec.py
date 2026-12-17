@@ -461,7 +461,7 @@ with description("an explorer entry totalling the violations of its node and eve
         part.root.tree.rebuild()
         broken = lambda node: Violation(FoundBy("keep-operations-small-focused", "clean_engineering", FoundOn(node.node_id)), "too long")  # noqa: E731
         held = [broken(pay), broken(pay), broken(cart), Violation(FoundBy("source-parses", "clean_engineering"), "names no node")]
-        totals = ViolationTotals(graph.node, held)
+        totals = ViolationTotals(graph.node, held, lambda practice: part.root if practice == "clean_engineering" else None)
         self.branch = data_of(graph.explorer_branch(cart.node_id).totalled(totals))
         self.root = data_of(graph.explorer_branch(part.root.node_id).totalled(totals))
 
@@ -472,7 +472,10 @@ with description("an explorer entry totalling the violations of its node and eve
         expect(self.branch["violation_total"]).to(equal(3))
 
     with it("should give a node whose children the answer leaves out the total of the nodes under it all the same"):
-        expect(self.root["violation_total"]).to(equal(3))
+        expect(self.root["children"][0]["violation_total"]).to(equal(3))
+
+    with it("should count a violation that names no node on its practice's root, as the guidance panel's chip counts it"):
+        expect(self.root["violation_total"]).to(equal(4))
 
 
 # Card d2118d625561: a chat's graph.batch of 13 edits filled much of a robot's context, each edit sending the whole

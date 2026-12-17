@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Callable, ClassVar, Iterable, Literal
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.graph.schema_edges import SchemaKey
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
-from harness.guidance.rule import RulesCollection
+from harness.guidance.rule import HeldViolation, RulesCollection
 from harness.guidance.stages import DISCOVERY, HARDENING, IMPLEMENTATION, SPECIFICATION, STAGES
 from harness.installation.data_class import data_field
 from space.session.practices.file_listing import FileListing
@@ -329,6 +329,14 @@ class GuidanceSelection:
         practices = list({id(fidelity.practice_guidance): fidelity.practice_guidance for fidelity in covered}.values())
         collections = [*(practice.rules for practice in practices), *(fidelity.rules for fidelity in covered)]
         return [collection for collection in collections if isinstance(collection, RulesCollection) and collection.entries]
+
+    @property
+    def violations_counted(self) -> list[HeldViolation]:
+        """Each violation the counts of rules shows count, collection by collection (``RulesCollection.violations_counted``):
+        those of each selected practice's shared rules and each covered fidelity's, whatever is shown. The Knowledge
+        Graph app adds these up on its nodes, so its practice's root counts what the panel's chip of that practice adds
+        up, for the same stages and practices."""
+        return [violation for collection in self.rules for violation in collection.violations_counted]
 
     @property
     @data_field
