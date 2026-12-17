@@ -92,8 +92,8 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
   // The trees the read started answered: the edits answered since it started are drawn on it, and those still
   // unanswered over it. A read that started before the one shown now is dropped.
   read(read: Shown, started: ReadStarted): void {
+    if (started.number < this.#readShown) return this.abandoned(started);
     this.#readsOut.delete(started.number);
-    if (started.number < this.#readShown) return;
     this.#readShown = started.number;
     this.#read = this.carried(this.#answeredSince(read, started), this.#drawnOnRead());
     this.#letGo();
@@ -105,11 +105,21 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
   // drawn over it. A branch read is numbered as a whole read is: one that started before the read shown now is dropped,
   // since its children are older than those trees and would take away a node an answered edit added (card bb0bf9742c04).
   readInto(change: Drawing<Shown>, started: ReadStarted): void {
+    if (started.number < this.#readShown) return this.abandoned(started);
     this.#readsOut.delete(started.number);
-    if (started.number < this.#readShown) return;
     this.#read = this.#answeredSince(change(this.#read), started);
     this.#letGo();
     this.#show();
+  }
+
+  // A read started that is over without landing: it failed, answered nothing to draw, or its view dropped it, such as a
+  // read of the trees made again for a filter changed while it was out. It holds no answered edit any more, so each one
+  // no read still out started before is let go, where it stayed kept for good and was drawn again on every later read
+  // (card 60dfd59f4774). What shows stays as it is, since answered edits are drawn on the read shown already; a read
+  // that landed is over already and changes nothing. A view calls it once each read it started ends, whatever the end.
+  abandoned(started: ReadStarted): void {
+    if (!this.#readsOut.delete(started.number)) return;
+    this.#letGo();
   }
 
   // read with every edit answered since started drawn on it, in the order they were sent.

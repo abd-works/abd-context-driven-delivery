@@ -76,16 +76,20 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
     this.state.hasRead.current = true;
     for (;;) {
       const started = this.state.drawn.reading();
-      const asked = this.state.panelFilter.current;
-      const { session, paths } = this.state.source.current;
-      const wanted = JSON.parse(asked) as PanelFilter;
-      const answered = wanted && paths.length ? await session.graphTrees(paths, wanted) : null;
-      const { trees, rebuiltBecause } = treesAnswered(answered);
-      if (asked !== this.state.panelFilter.current || paths !== this.state.source.current.paths) continue;
-      this.state.shown.current = wanted && { filter: wanted, paths };
-      this.state.drawn.read(new ExplorerTrees(trees), started);
-      const waiting = answered?.files_waiting?.length ?? 0;
-      return rebuiltBecause ? `The session's graph was read whole again: ${rebuiltBecause}` : waiting ? `${waiting} files are not read yet` : '';
+      try {
+        const asked = this.state.panelFilter.current;
+        const { session, paths } = this.state.source.current;
+        const wanted = JSON.parse(asked) as PanelFilter;
+        const answered = wanted && paths.length ? await session.graphTrees(paths, wanted) : null;
+        const { trees, rebuiltBecause } = treesAnswered(answered);
+        if (asked !== this.state.panelFilter.current || paths !== this.state.source.current.paths) continue;
+        this.state.shown.current = wanted && { filter: wanted, paths };
+        this.state.drawn.read(new ExplorerTrees(trees), started);
+        const waiting = answered?.files_waiting?.length ?? 0;
+        return rebuiltBecause ? `The session's graph was read whole again: ${rebuiltBecause}` : waiting ? `${waiting} files are not read yet` : '';
+      } finally {
+        this.state.drawn.abandoned(started);
+      }
     }
   }
 
@@ -108,13 +112,15 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
   // with another filter or files since, though it started after that read did: it holds the old filter's children.
   // The tree asks again for each open entry of the new trees.
   async openBranch(nodeId: string): Promise<void> {
+    const started = this.state.drawn.reading();
     try {
-      const started = this.state.drawn.reading();
       const { current } = this.state.shown;
       const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
       if (branch && current === this.state.shown.current) this.state.drawn.readInto((trees) => trees.withBranch(branch), started);
     } catch (cause) {
       failures.fail(reasonOf(cause), `Opening ${nodeId} in the Graph app's tree`);
+    } finally {
+      this.state.drawn.abandoned(started);
     }
   }
 
@@ -134,8 +140,8 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
   // entry's run of them is told, since every edit any chat makes reads again, and a server that keeps failing would tell
   // one each time; one entry's read answering leaves another entry's run as it was.
   async #readAgain(nodeId: string): Promise<boolean> {
+    const started = this.state.drawn.reading();
     try {
-      const started = this.state.drawn.reading();
       const { current } = this.state.shown;
       const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
       this.state.branchReadsFailing.delete(nodeId);
@@ -147,6 +153,8 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
       if (!this.state.branchReadsFailing.has(nodeId)) failures.fail(reasonOf(cause), `Reading ${nodeId} again in the Graph app's tree after an edit of the graph`);
       this.state.branchReadsFailing.add(nodeId);
       return true;
+    } finally {
+      this.state.drawn.abandoned(started);
     }
   }
 }
