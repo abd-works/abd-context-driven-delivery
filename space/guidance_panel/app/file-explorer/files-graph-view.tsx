@@ -1,9 +1,13 @@
 import { useState, useSyncExternalStore } from 'react'
 
 import type { RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph'
+import { SavingView, EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
+import type { NodeEdited } from '@cdd/harness/graph/node-view'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { isAlso } from '../shared/graph/graph-selection'
-import { labelOf, rowsBelow } from '../shared/graph/explorer-trees'
+import { labelOf, rowsBelow, type TreeDrawing } from '../shared/graph/explorer-trees'
+import { practiceBaseViewOf } from '../shared/graph/practice-base-views'
+import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
 import { WAITING_FOR_FILES } from '../shared/graph/query-progress'
 import { KindMark } from '../shared/labels/kind-mark'
@@ -21,8 +25,43 @@ function useFilesState(page: FilesPage) {
 
 // A node's row as the Graph app draws it: a twist while it holds entries below it, then its kind's mark, its label and
 // the violations of the node and every node under it, added up, while there are any (ExplorerEntry.violation_total),
-// which select it, and Edit, which chooses it and shows it in the Node Editor.
+// which select it, and Edit, which chooses it and shows it in the Node Editor. A node of a practice's kind is drawn on
+// its practice's generated base view, with the ✕ that removes it through the base (PracticeNodeRowView); any other,
+// such as a practice's root, as it is.
 function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: ExplorerEntryData; hasBelow: boolean }) {
+  const kind = NODE_VIEWS.of(entry.node)
+  const BaseView = practiceBaseViewOf(entry.node.practice)
+  if (!kind || !BaseView) return <GraphRowLineView page={page} entry={entry} hasBelow={hasBelow} />
+  const removedFromTrees: TreeDrawing = trees => trees.withRemoved(entry.node.node_id)
+  return (
+    <EditsSentThrough sending={page.graph.edits} drawing={removedFromTrees}>
+      <BaseView node={READ_WITH_THE_TREES} kind={kind.tools} read={() => page.graph.read()}>
+        {edited => <GraphRowLineView page={page} entry={entry} hasBelow={hasBelow} removes={remover(page, entry, edited)} />}
+      </BaseView>
+    </EditsSentThrough>
+  )
+}
+
+// A graph-list entry's node is read with the trees, so its base view reads nothing before drawing it, and reads the
+// list again once an edit of it is saved.
+const READ_WITH_THE_TREES = { isRead: true }
+
+// What the ✕ of a node of a practice's kind does once the person confirms it: the node's generated remove, sent
+// through its base view, which gives the page's catch what was entered, draws the node gone at once and says Saving,
+// then Saved and reads the list again, or brings it back with Not saved and why. None for a node its practice gives no
+// remove, such as a UX map. A failure that is no refusal goes to the page's failures.
+function remover(page: FilesPage, entry: ExplorerEntryData, edited: NodeEdited): (() => void) | undefined {
+  const edits = NODE_VIEWS.of(entry.node)?.client(page.api, entry.node.file_named_by_tools, entry.node.path).edits
+  const remove = edits?.remove?.bind(edits)
+  if (!remove) return undefined
+  const name = labelOf(entry)
+  return () => {
+    if (!window.confirm(`Remove ${name}?`)) return
+    edited.sent({ operation: 'remove', values: {} }, () => page.graph.removed(remove())).catch(failure => page.notices.fail(`${name} was not removed: ${failure instanceof Error ? failure.message : String(failure)}`, 'Removing a node in the Files app graph view, calling graph.batch', { kind: 'graph_view' }))
+  }
+}
+
+function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage; entry: ExplorerEntryData; hasBelow: boolean; removes?: () => void }) {
   const isOpen = page.graph.isOpen(entry)
   const isSelected = page.graph.isSelected(entry)
   return (
@@ -44,6 +83,11 @@ function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: Explo
       <button type="button" className="node-edit" title={`Edit ${labelOf(entry)} in the Node Editor`} aria-label={`Edit ${labelOf(entry)}`} onClick={() => void page.graph.edit(entry)}>
         Edit
       </button>
+      {removes ? (
+        <button type="button" className="node-edit" title="Remove" aria-label={`Remove ${labelOf(entry)}`} data-testid="node-remove" onClick={removes}>
+          ✕
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -178,14 +222,19 @@ function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEnt
 }
 
 
-// Fix all above the trees, for every broken rule the graph view shows.
+// Fix all above the trees, for every broken rule the graph view shows, then what the pane says of the edits sent from
+// the list: Saving, Saved or Not saved and why, as every view that edits the graph says it.
 function GraphFixAllView({ page }: { page: FilesPage }) {
   const { graph } = useFilesState(page)
-  if (!graph.trees?.length) return null
   return (
-    <div className="graph-filter-bar">
-      <FixButton label="Fix all" title="Send the fix of every broken rule the graph view shows to the chat chosen for messages" testId="graph-fix-all" fix={() => page.graph.fix()} />
-    </div>
+    <>
+      {graph.trees?.length ? (
+        <div className="graph-filter-bar">
+          <FixButton label="Fix all" title="Send the fix of every broken rule the graph view shows to the chat chosen for messages" testId="graph-fix-all" fix={() => page.graph.fix()} />
+        </div>
+      ) : null}
+      <SavingView saving={graph.saving} />
+    </>
   )
 }
 

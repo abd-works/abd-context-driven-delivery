@@ -203,10 +203,13 @@ export class ChosenNodes {
   }
 
   // Takes the rules of each chosen node as a tree read again holds them; a node the tree does not hold keeps its own.
+  // A node that holds them already is left as it is, with no change told, since the page takes the rules again on every
+  // change of the trees, a branch read into them included, and a change told for nothing would bring it back here.
   acceptRules(rulesOf: (nodeId: string) => RuleOnNodeData[] | null): void {
     for (const nodeId of this.ids) {
       const rules = rulesOf(nodeId)
-      if (rules) this.change(nodeId, node => (node.rules === rules ? node : { ...node, rules }))
+      const held = this.all.find(node => node.nodeId === nodeId)
+      if (rules && held && held.rules !== rules) this.change(nodeId, node => ({ ...node, rules }))
     }
   }
 
