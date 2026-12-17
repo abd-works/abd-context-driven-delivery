@@ -127,6 +127,21 @@ with description("a scenario's steps edited from a chat, its story test a shared
         with it("should write the step's decorator again with its new words, its body kept"):
             expect(self.project.shared).to(contain('    @s.when("the Person double-clicks the board")\n    def _(world):\n        world.press()\n'))
 
+    with context("with a scenario added whose When says new words, then another scenario's When renamed to them, in one batch"):
+        with before.all:
+            self.project = BoardsProject()
+            self.project.call_from_chat("graph.batch", edits=[
+                {"tool": "story.new_scenario", "arguments": {"file": SCENARIOS_FILE, "read_path": STORY, "name": "Open the board twice"}},
+                {"tool": "scenario.new_step", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{STORY}/open-the-board-twice", "step_type": "when", "text": "the Person double-clicks the board"}},
+                {"tool": "step.rename", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{SCENARIO}/step-2", "name": "the Person double-clicks the board"}},
+            ])
+
+        with it("should write the renamed step's decorator again with its new words, its body kept"):
+            expect(self.project.shared).to(contain('    @s.when("the Person double-clicks the board")\n    def _(world):\n        world.press()\n'))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
     with after.all:
         made = getattr(self, "made_describe", None)
         if made is not None:
