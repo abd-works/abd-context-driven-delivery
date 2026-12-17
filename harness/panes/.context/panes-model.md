@@ -20,6 +20,7 @@ The panes of one project, in their order from left to right, and the one that is
 + << association >> session: Session
 + parent: str
 	// the kind of the parent pane, empty when none
++ chooses_one_format: bool
 ----
 + load(project: Path, session: Session): PaneLayout
 	// a project with no layout yet opens every pane the master app has, side by side, in equal shares

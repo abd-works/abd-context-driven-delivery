@@ -15,13 +15,15 @@ from space.repo.repo import Repo
 PANE_LAYOUTS_FILE = "pane-layouts.json"
 _PANES_ON = "panes_on"
 _PARENT = "parent"
+# The one pane that takes several formats at once: while another is the parent, a format pressed is chosen alone.
+FILE_EXPLORER = "file-explorer"
 # Every pane of the page in its order from left to right: its kind, which names its UI's folder in the master app
 # (space/guidance_panel/app), its title, and whether the master app has that UI yet.
 _PANES = (
     ("kanban", "CDD Kanban", False),
     ("story-ui", "Story UI", False),
     ("knowledge-graph", "Knowledge Graph", True),
-    ("file-explorer", "File Explorer", True),
+    (FILE_EXPLORER, "File Explorer", True),
     ("content-viewer", "Content Viewer", True),
     ("node-editor", "Node Editor", True),
     ("story-explorer", "Story Explorer", False),
@@ -112,6 +114,13 @@ class PaneLayout:
     def show(self) -> PaneLayout:
         """The panes of the guidance page, each on or off as the person left it."""
         return self
+
+    @property
+    def chooses_one_format(self) -> bool:
+        """Whether a format pressed, on the guidance panel or the chat bar, is chosen alone, in place of the others:
+        while a pane other than the File Explorer is the parent, since only the File Explorer takes several formats at
+        once (the person, 2026-12-07)."""
+        return self.parent not in ("", FILE_EXPLORER)
 
 
 @identity("kind")

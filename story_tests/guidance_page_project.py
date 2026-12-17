@@ -112,10 +112,10 @@ class GuidancePageProject:
         areas = [entry for tree in trees for entry in tree["children"] if entry["node"]["type"] == "Area"]
         return [entry["label"] for area in areas for entry in area["children"] if entry["node"]["type"] == "Epic"]
 
-    def press(self, part: str, name: str, alone: bool = False) -> dict:
+    def press(self, part: str, name: str) -> dict:
         """What a press on the stage, practice or format chip name leaves of checkout-flow's guidance selection, in the
-        panel or on the chat bar."""
-        return self.ask(self.repository, "session.toggle_guidance", {"session": "checkout-flow", "part": part, "name": name, "alone": alone})
+        panel or on the chat bar: the same call from both, the session deciding whether a format is chosen alone."""
+        return self.ask(self.repository, "session.toggle_guidance", {"session": "checkout-flow", "part": part, "name": name})
 
     def guidance(self) -> dict:
         """checkout-flow's guidance selection, as a page opened now reads it."""

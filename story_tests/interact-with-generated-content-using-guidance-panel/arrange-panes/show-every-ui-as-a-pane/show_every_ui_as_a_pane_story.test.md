@@ -222,6 +222,14 @@ The person, 2026-12-15: "callouts work when file viewer is open; file viewer ope
 *When* the Person presses the scenario *Add a book in stock* in the Knowledge Graph app's tree
 *Then* the Content Viewer turns on and shows that scenario
 
+#### Scenario: Choose one format at a time on the chat bar while another pane is the parent
+
+*Given* the session graph-fixes is open on the chat bar, with the markdown format group chosen  
+*When* the Person chooses the code format group on the chat bar while the Knowledge Graph app is the parent  
+*Then* the chat bar and the panel show code chosen and markdown no longer chosen
+
+Decided by the lead, 2026-12-16 (card c4f072ef9c9d): the chat bar's format chips follow the same rule as the guidance panel, because the session decides whether a format is chosen alone from the parent pane (Session.toggle_guidance), not the page that was pressed.
+
 
 ## Story: Show Story Explorer As Pane
 

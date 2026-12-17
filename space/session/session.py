@@ -34,6 +34,7 @@ from space.session.practices.rules_chosen import SessionRulesChosen
 from space.session.practices.practice_session_output import PracticeSessionOutput
 from space.session.practices.session_practices import SessionPractices
 from space.session.session_checkout import SessionCheckout
+from harness.panes.panes import PaneLayout
 from space.session.session_folder import SessionFolder
 from space.session.session_graph import SessionGraph
 from space.session.session_hierarchy import SessionHierarchy
@@ -220,6 +221,7 @@ class SessionGuidanceTools:
     """The tools that read and change a session's guidance selection, which the session holds (*GuidanceSelection*)."""
 
     guidance: GuidanceSelection
+    checkout: SessionCheckout
 
     @idempotent
     @mcp
@@ -241,9 +243,9 @@ class SessionGuidanceTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def toggle_guidance(self, part: SelectionPart, name: str, alone: bool = False) -> GuidanceSelection:
-        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the guidance panel asks; part is stage, practice, format, or files. Which rules every pane shows is the session's too: part rules turns the collection whose key is name on or off, a practice's shared rules (stories) or one fidelity's (stories/story_map); part rule turns one rule of it on or off alone (stories/story_map/verb-noun-format); part cross_file, with name empty, turns on or off the rules only the whole working copy finds. Which files every pane shows is one choice, all, session or changes: the one pressed takes the place of the one before, and pressed again leaves session. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it. With alone, name selected takes the place of the others of its part in the same change, as the guidance panel chooses one format at a time while a pane other than the File Explorer is the parent. Part master makes the format group called name the master, the one chosen format the others follow, choosing it as well when it was left out; the former master stays chosen, and a master left out is the master no longer."""
-        return self.guidance.toggle(part, name, alone)
+    def toggle_guidance(self, part: SelectionPart, name: str) -> GuidanceSelection:
+        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the guidance panel asks; part is stage, practice, format, or files. Which rules every pane shows is the session's too: part rules turns the collection whose key is name on or off, a practice's shared rules (stories) or one fidelity's (stories/story_map); part rule turns one rule of it on or off alone (stories/story_map/verb-noun-format); part cross_file, with name empty, turns on or off the rules only the whole working copy finds. Which files every pane shows is one choice, all, session or changes: the one pressed takes the place of the one before, and pressed again leaves session. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it. A format group pressed while a pane other than the File Explorer is the parent (*PaneLayout.chooses_one_format*) takes the place of the others in the same change, whichever page it was pressed on, the guidance panel or the chat bar. Part master makes the format group called name the master, the one chosen format the others follow, choosing it as well when it was left out; the former master stays chosen, and a master left out is the master no longer."""
+        return self.guidance.toggle(part, name, part == "format" and PaneLayout.load(project=self.checkout.root).chooses_one_format)
 
     @mcp
     @skill

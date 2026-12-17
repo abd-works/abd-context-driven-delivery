@@ -11,7 +11,8 @@ from guidance_page_project import KNOWLEDGE_GRAPH, STORY_MAP, GuidancePageProjec
 from story_test import and_, given, scenario, story, then, when
 
 # Epic: Show Every UI As A Pane
-# The panel deciding from the parent whether a format is chosen alone is proven in guidance-page.test.tsx.
+# The session decides from the parent whether a format pressed is chosen alone (Session.toggle_guidance), so a press on
+# the panel and on the chat bar is the same call with nothing else sent.
 
 FILE_EXPLORER = "file-explorer"
 STORY_TEST = "story_tests/sell-books/fill-cart/fill_cart_story.test.py"
@@ -35,9 +36,9 @@ def open_with_code() -> GuidancePageProject:
 
 
 def choose_code(page: GuidancePageProject) -> None:
-    """The press on the code chip in the panel, alone while a pane other than the File Explorer is the parent."""
-    parent = page.ask(page.repository, "pane-layout.show")["parent"]
-    page.press("format", "code", alone=parent not in ("", FILE_EXPLORER))
+    """The press on the code chip, in the panel or on the chat bar: the session chooses it alone while a pane other than
+    the File Explorer is the parent."""
+    page.press("format", "code")
 
 
 # Story: Show File Explorer And Content Viewer As Panes
@@ -73,3 +74,13 @@ with story("Show File Explorer And Content Viewer As Panes"):
         with and_("the File Explorer lists the session's code files only"):
             listed = self.page.files_listed()
             expect((STORY_TEST in listed, STORY_MAP in listed)).to(equal((True, False)))
+
+    with scenario("Choose one format at a time on the chat bar while another pane is the parent"):
+        with given("the session graph-fixes is open on the chat bar, with the markdown format group chosen"):
+            self.page = open_with_code()
+            expect(formats_chosen(self.page.guidance())).to(equal(["markdown"]))
+        with when("the Person chooses the code format group on the chat bar while the Knowledge Graph app is the parent"):
+            self.page.ask(self.page.repository, "pane.make_parent", {"pane": KNOWLEDGE_GRAPH, "is_parent": True})
+            choose_code(self.page)
+        with then("the chat bar and the panel show code chosen and markdown no longer chosen"):
+            expect(formats_chosen(self.page.guidance())).to(equal(["code"]))
