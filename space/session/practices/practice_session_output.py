@@ -312,7 +312,8 @@ class FidelitySessionOutput:
         Refused when leaving them out would leave the fidelity no format chosen (*LastFormatLeftOut*), so it always writes
         in at least one. One newly chosen whose files are there already starts where the change log stands
         (``_started_in_log``), and one left out keeps its place there, so it is owed what is edited until it is chosen
-        again."""
+        again. A master kept for formats compared nowhere before the change, as a session an older CDD saved can keep
+        one, is let go of, so a format chosen now is compared with what the others hold, never drawn over it."""
         if not names:
             return self
         changed = [name for name in names if (name in self.chosen_formats) != is_chosen]
@@ -320,6 +321,8 @@ class FidelitySessionOutput:
             # Before the session says it is chosen, so no synch meanwhile writes it the changes it is not owed.
             self._started_in_log(changed)
         defaults = self.formats.switched_on
+        # Decided before the change, from the formats and files as they were: once chosen, the formats are compared.
+        drawn_from_nothing = bool(changed) and bool(self.drawn_from) and not self.is_compared
 
         def chosen(fields: FidelityFields) -> None:
             # Worked out from the formats the file holds inside the change, so a format another chat chooses at the
@@ -329,6 +332,8 @@ class FidelitySessionOutput:
             if not is_chosen and held and not others:
                 raise LastFormatLeftOut(self._fidelity, held)
             fields.formats = held + [name for name in names if name not in held] if is_chosen else others
+            if drawn_from_nothing:
+                fields.drawn_from = ""
 
         self._change(chosen, f"format {', '.join(names)} {'chosen' if is_chosen else 'left out'}")
         if not is_chosen:

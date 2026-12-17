@@ -110,6 +110,20 @@ with description("a fidelity's formats as format alignment compares them") as se
         with it("should compare no file of one group with a file of another"):
             expect(_story_map_with(self.refund, ["drawio", "claude_artifact"], ["drawio", "claude_artifact"]).is_compared).to(equal(False))
 
+    # A session an older CDD saved can keep a master for a fidelity written in one format; the Story UI's toggles and
+    # the chips choose a second format through choose_format, and Align would then draw over what the first held alone.
+    with context("with the drawing chosen alone and written, keeping the diagram as the master it was drawn from"):
+        with it("should let go of that master once the markdown is chosen"):
+            story_map = _story_map_with(self.refund, ["drawio"], ["drawio", "markdown"])
+            story_map.record_drawn_from("diagram")
+            expect(story_map.choose_format("markdown", True).drawn_from).to(equal(""))
+
+    with context("with the markdown and the drawing chosen and written, keeping the diagram as the master it was drawn from"):
+        with it("should keep that master once the whiteboard is chosen"):
+            story_map = _story_map_with(self.refund, ["markdown", "drawio"], ["markdown", "drawio"])
+            story_map.record_drawn_from("diagram")
+            expect(story_map.choose_format("claude_artifact", True).drawn_from).to(equal("diagram"))
+
 
 with description("a fidelity's chosen formats in a session") as self:
     # A session costs about 100 ms to open, so the contexts whose examples only read it share one, and each context whose

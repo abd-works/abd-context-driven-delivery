@@ -256,6 +256,29 @@ with description("a session's story map with its markdown, drawing and whiteboar
             with it("should leave no conflict"):
                 expect([gap.kind for gap in self.result.diagnosis.gaps]).not_to(contain("formats_conflict"))
 
+        # Card a4bd331c1230: a session an older CDD saved keeps the diagram as the master of a story map whose drawing
+        # and whiteboard alone are chosen, which Align compares with nothing. The markdown, left on disk lacking a story
+        # the drawing holds, is then made the master in one press, which chooses it too; the older CDD's Align drew the
+        # drawing again from the markdown and the story the drawing held alone was gone.
+        with context("that kept the diagram as its master with only its drawing and whiteboard chosen, then had its markdown, lacking a story the drawing holds, made the master"):
+            with after.all:
+                self.home.close()
+
+            with before.all:
+                _open_aligned(self)
+                self.session.guidance.toggle("format", "markdown")
+                self.session.practice("stories").guidance.fidelities.called("story_map").session_output.record_drawn_from("diagram")
+                markdown = self.project / STORY_MAP
+                markdown.write_text(markdown.read_text(encoding="utf-8").replace(REMOVE_CART_LINE, ""), encoding="utf-8")
+                self.session.guidance.toggle("master", "markdown")
+                self.result = self.alignment.align()
+
+            with it("should not draw the drawing again from the markdown"):
+                expect([(done.file, done.source) for done in self.result.aligned]).not_to(contain((DRAWING, STORY_MAP)))
+
+            with it("should keep the story the drawing holds alone"):
+                expect(self.drawing.read_text(encoding="utf-8")).to(contain('label="Remove Cart Line"'))
+
         with context("that a story was added to in the markdown alone"):
             with after.all:
                 self.home.close()
