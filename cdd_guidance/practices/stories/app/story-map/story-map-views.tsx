@@ -16,6 +16,7 @@ import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import {
   type Answer,
+  type DescribedNodeTools,
   type EpicOnPage,
   type IncrementOnPage,
   type ScenarioOnPage,
@@ -2143,7 +2144,7 @@ function ExampleCellEditor({ label, value, onSave }: { label: string; value: str
 }
 
 // What the story map says about a node, under its heading; saved through the node's edit_description when it changes.
-function DescriptionEditor({ node, edit }: { node: StoryNodeOnPage; edit: Edit }) {
+function DescriptionEditor({ node, edit }: { node: StoryNodeOnPage<DescribedNodeTools>; edit: Edit }) {
   const [text, setText] = useState(node.description);
   const save = () => { if (text.trim() !== node.description) edit(() => node.describe(text)); };
   return (

@@ -21,7 +21,7 @@ import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
 
 const FILE = '.context/story-map.md'
 // The parts every node of the map is sent with: its graph node's, its file and path, and its description.
-const node = (path: string, name: string, type: string, description_text = '') => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, read_path: path, source: null, practice: 'stories', file: FILE, file_named_by_tools: FILE, description_text })
+const node = (path: string, name: string, type: string, description_text = '') => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, path, read_path: path, source: null, practice: 'stories', file: FILE, file_named_by_tools: FILE, description_text })
 const SUB_EPIC = 'ep-subep1'
 const story = (path: string, name: string) => ({ ...node(path, name, 'Story'), story_type: 'user', actor: '', scenarios: [], acceptance_tests: [], scenarios_files: [] })
 const OPEN_STORY_UI = 'st-open01'
@@ -37,9 +37,11 @@ const toolPath = (kind: string, path: string, tool: string) => `/api/${kind}/${e
 const CHECKOUT_FLOW: StoryMapData = {
   ...node('', 'StoryMap', 'StoryMap'),
   refusal: '',
+  // What an edit left behind or took out, as an edit's answer says it: nothing for a map only read.
+  text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
   scope: [],
   increments: [{ ...node(INCREMENT, 'Integrate Practice Content Editor Apps', 'Increment', '**Outcome:** the editor apps open on the ticket.'), stories: [{ file: FILE, read_path: OPEN_STORY_UI }] }],
-  formats: { session_file: '.sessions/checkout-flow/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown', 'drawio'], root_paths: [] },
+  formats: { session_file: '.sessions/checkout-flow/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown', 'drawio'] },
   format_states: [{ format: 'markdown', active: true, behind: 0, failure: '' }, { format: 'drawio', active: true, behind: 0, failure: '' }],
   epics: [
     {
