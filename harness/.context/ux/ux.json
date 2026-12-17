@@ -444,6 +444,18 @@
               "shows": [],
               "shows_scenarios": [],
               "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Node name",
+              "control_type": "text input",
+              "label": "Node name",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
             }
           ]
         },
@@ -546,6 +558,18 @@
               "shows": [],
               "shows_scenarios": [],
               "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Node name",
+              "control_type": "text input",
+              "label": "Node name",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
             }
           ]
         },
@@ -620,6 +644,18 @@
               "name": "Canvas screen",
               "control_type": "frame",
               "label": "Screen",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Node name",
+              "control_type": "text input",
+              "label": "Node name",
               "bound_field": "",
               "bound_property": "",
               "states": [],

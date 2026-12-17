@@ -6,6 +6,7 @@ import { ExplorerTrees, labelOf, rowsBelow } from '../../shared/graph/explorer-t
 import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
 import { LoadProgressView } from '../../shared/graph/LoadProgressView';
 import { NodeCommentView } from '../../shared/files/node-comment-view';
+import { NodeNameView } from './node-name-view';
 import { NodeGraphView, nodeDragging, useDragEndedWhenGone, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
 
 type GraphViewProps = {
@@ -151,15 +152,17 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
       <div className={['tree-row', drop ? DROP_LOOKS[drop] : ''].filter(Boolean).join(' ')} {...nodeDragging(shown, editing, shown.path ? around : { ...around, children: children.map((each) => each.node) }, setDrop)}>
         <TreeTwist opens={opens} open={open} label={labelOf(entry)} testId="tree-expand" onToggle={() => opened.toggle(key)} />
         <NodeCommentView node={shown}>
-          <button
-            type="button"
-            className={[isSelected ? 'selected' : '', violating ? 'tree-violating' : rules.some((rule) => rule.status === 'candidate') ? 'tree-candidate' : ''].filter(Boolean).join(' ')}
-            aria-pressed={isSelected}
-            onClick={(event) => onSelect({ nodeId: shown.node_id }, isAlso(event))}
-          >
-            <KindMark label={shown.type_label} />
-            <span className="node-name">{labelOf(entry)}</span>
-          </button>
+          <NodeNameView node={shown} editing={editing}>
+            <button
+              type="button"
+              className={[isSelected ? 'selected' : '', violating ? 'tree-violating' : rules.some((rule) => rule.status === 'candidate') ? 'tree-candidate' : ''].filter(Boolean).join(' ')}
+              aria-pressed={isSelected}
+              onClick={(event) => onSelect({ nodeId: shown.node_id }, isAlso(event))}
+            >
+              <KindMark label={shown.type_label} />
+              <span className="node-name">{labelOf(entry)}</span>
+            </button>
+          </NodeNameView>
         </NodeCommentView>
         <ViolationTotal entry={entry} onOpen={onOpenViolations} />
         <NodeGraphView node={shown} editing={editing} creations={entry.creations} shownUnder={(ids) => opened.opened(ids)} />

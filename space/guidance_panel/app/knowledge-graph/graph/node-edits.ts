@@ -55,13 +55,23 @@ export function added(editing: NodeEditing, parent: NodeData, adding: ChildAddin
   }, toldOf);
 }
 
+// Whether node's kind renames it: its generated edits hold a rename. A practice's root, an area, or a node whose practice
+// registered no views does not.
+export function renames(editing: NodeEditing, node: NodeData): boolean {
+  return Boolean(editsOf(editing, node)?.rename);
+}
+
+function editsOf(editing: NodeEditing, node: NodeData) {
+  return editing.views.of(node)?.client(editing.api, node.file_named_by_tools, node.path).edits;
+}
+
 // Renames node name through its own node tool's rename, built by its client's edits and sent through graph.batch: drawn under its new name at once,
 // then, once the graph answers, drawn as the graph holds it now (EditAnswered.changed), with the id and path a rename
 // gives it, so its next edit names it where it is (GitHub #271: a second rename named the old path). The node's id and
 // what the page holds of it change too (NodeEditing.changed), so the Node Editor and the chosen nodes take the renamed
 // node. A refusal written for the person is thrown as NodeEditRefused; any other failure by its kind.
 export function renamed(editing: NodeEditing, node: NodeData, name: string): Promise<BatchAnsweredData | null> {
-  const edits = editing.views.of(node)?.client(editing.api, node.file_named_by_tools, node.path).edits;
+  const edits = editsOf(editing, node);
   // Bound before the send, which TypeScript does not narrow edits in; each generated edit reads its node's place from its edits.
   const rename = edits?.rename?.bind(edits);
   if (!rename) return Promise.resolve(null);
@@ -85,7 +95,7 @@ export function renamed(editing: NodeEditing, node: NodeData, name: string): Pro
 // NodeEditRefused; any other failure by its kind; either throws before anything is told, so a remove that answers,
 // with or without anything in its answer, removed the node (card d0bd7ea6b8b4).
 export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsweredData | null> {
-  const edits = editing.views.of(node)?.client(editing.api, node.file_named_by_tools, node.path).edits;
+  const edits = editsOf(editing, node);
   // Bound before the send, which TypeScript does not narrow edits in; each generated edit reads its node's place from its edits.
   const remove = edits?.remove?.bind(edits);
   if (!remove) return Promise.resolve(null);

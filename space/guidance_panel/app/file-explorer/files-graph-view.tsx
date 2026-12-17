@@ -7,6 +7,7 @@ import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { isAlso } from '../shared/graph/graph-selection'
 import { labelOf, rowsBelow, type TreeDrawing } from '../shared/graph/explorer-trees'
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views'
+import { filesPageEditing, NodeNameView } from '../knowledge-graph/graph/node-name-view'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
 import { WAITING_FOR_FILES } from '../shared/graph/query-progress'
 import { KindMark } from '../shared/labels/kind-mark'
@@ -24,7 +25,8 @@ function useFilesState(page: FilesPage) {
 
 // A node's row as the Graph app draws it: a twist while it holds entries below it, then its kind's mark, its label and
 // the violations of the node and every node under it, added up, while there are any (ExplorerEntry.violation_total),
-// which select it, and Edit, which chooses it and shows it in the Node Editor. A node of a practice's kind is drawn on
+// which select it, a double-click on the name, which renames the node in place (NodeNameView), and Edit, which chooses
+// it and shows it in the Node Editor. A node of a practice's kind is drawn on
 // its practice's generated base view, with the ✕ that removes it through the base (PracticeNodeRowView); any other,
 // such as a practice's root, as it is.
 function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: ExplorerEntryData; hasBelow: boolean }) {
@@ -73,11 +75,13 @@ function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage;
         <span className="tree-twist-spacer" />
       )}
       <NodeCommentView node={entry.node}>
+        <NodeNameView node={entry.node} editing={filesPageEditing(page, page.graph.edits)}>
         <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
           <KindMark label={entry.node.type_label} />
           <span className="node-name">{labelOf(entry)}</span>
           {entry.violation_total ? <ViolationCount count={entry.violation_total} title={`${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`} /> : null}
         </button>
+        </NodeNameView>
       </NodeCommentView>
       <button type="button" className="node-edit" title={`Edit ${labelOf(entry)} in the Node Editor`} aria-label={`Edit ${labelOf(entry)}`} onClick={() => void page.graph.edit(entry)}>
         Edit

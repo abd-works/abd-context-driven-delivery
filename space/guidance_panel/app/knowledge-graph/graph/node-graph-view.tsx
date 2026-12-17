@@ -16,7 +16,9 @@ import { placeOf, type NodeGraphViews } from './node-graph-views';
 // what holds it lets it go (ChosenNodes.nodeRemoved).
 // How the tree edits a node: caught is the one place the page catches what the person entered (EntriesCaughtBy), given
 // each add, rename, remove and move before it is sent.
-export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: TreeSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void; removed?: (node: NodeData) => void; caught?: (entered: NodeEntered) => void };
+// failed is where a failure that is no refusal goes, such as the Files app's notices; the Knowledge Graph's failures when
+// none is given (editFailed).
+export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: TreeSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void; removed?: (node: NodeData) => void; caught?: (entered: NodeEntered) => void; failed?: (failure: unknown, context: string) => void };
 
 const DRAGGED = 'application/x-cdd-node-place';
 
@@ -57,18 +59,6 @@ export function NodeGraphView({ node, editing, creations = [], shownUnder }: { n
 function NodeCreationsView({ node, editing, creations, shownUnder }: { node: NodeData; editing: NodeEditing; creations: NodeCreationData[]; shownUnder?: (nodeIds: string[]) => void }) {
   const [adding, setAdding] = useState('');
   const [refusal, setRefusal] = useState('');
-  const shown = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!refusal) return undefined;
-    const elsewhere = (event: PointerEvent) => { if (!shown.current?.contains(event.target as Node | null)) setRefusal(''); };
-    const escaped = (event: KeyboardEvent) => { if (event.key === 'Escape') setRefusal(''); };
-    document.addEventListener('pointerdown', elsewhere);
-    document.addEventListener('keydown', escaped);
-    return () => {
-      document.removeEventListener('pointerdown', elsewhere);
-      document.removeEventListener('keydown', escaped);
-    };
-  }, [refusal]);
   const addings = creationAddings(creations);
   const create = async (creation: ChildAdding, name: string) => {
     try {
@@ -86,12 +76,29 @@ function NodeCreationsView({ node, editing, creations, shownUnder }: { node: Nod
       ) : (
         <NodeAddView name={node.name} labels={creations.map((each) => each.label)} onChoose={choose} />
       )}
-      {refusal ? (
-        <span className="node-refusal" role="status" ref={shown}>
-          {refusal}
-          <button type="button" className="node-refusal-close" aria-label="Close the refusal" onClick={() => setRefusal('')}>✕</button>
-        </span>
-      ) : null}
+      {refusal ? <RefusalView refusal={refusal} onClose={() => setRefusal('')} /> : null}
+    </span>
+  );
+}
+
+// A refusal the graph wrote for the person, such as a name the map already holds, said beside what they edited until
+// they close it, press Escape, or press anywhere else on the page, as they do to edit elsewhere.
+export function RefusalView({ refusal, onClose }: { refusal: string; onClose: () => void }) {
+  const shown = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const elsewhere = (event: PointerEvent) => { if (!shown.current?.contains(event.target as Node | null)) onClose(); };
+    const escaped = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    document.addEventListener('pointerdown', elsewhere);
+    document.addEventListener('keydown', escaped);
+    return () => {
+      document.removeEventListener('pointerdown', elsewhere);
+      document.removeEventListener('keydown', escaped);
+    };
+  }, [onClose]);
+  return (
+    <span className="node-refusal" role="status" ref={shown}>
+      {refusal}
+      <button type="button" className="node-refusal-close" aria-label="Close the refusal" onClick={onClose}>✕</button>
     </span>
   );
 }
