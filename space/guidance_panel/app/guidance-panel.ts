@@ -21,6 +21,10 @@ const FIX_SENDING_READ_MILLISECONDS = 2_000;
 
 const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+// The reads of the choice the panes that show the graph wait on, each by what it is, as its failure says it.
+const STAGES_READ = 'Reading the stages and practices';
+const FILTER_READ = 'Reading what the stages, practices and formats show';
+
 // What the guidance panel shows: the sessions a person can open and the one open, the open session's stages, practices
 // and formats, and the panes. Each of them is the domain object's own, read and changed through its generated client;
 // the panel only holds the last answers, and tells its views when one arrives.
@@ -38,13 +42,18 @@ export class GuidancePanel {
   // even while every file shows and a stage pressed leaves the filter as it was (card c77daee41733). Set with
   // graphFilter, so a press read again changes both at once and the trees are read once; null with it.
   graphCounted: string | null = null;
-  // Why the choice the panes that show the graph wait on is still missing: the failure of the last read of it, in the
-  // panel's own words, which the Knowledge Graph says beside Retry (card c7d58f31ef90); empty while none failed.
-  choiceFailure = '';
+  // The failure of each read of the choice the panes that show the graph wait on, by what the read is, the last failed
+  // last: each read clears its own once its answer is used (card 95738975cad4).
+  private readonly choiceFailures = new Map<string, string>();
   // The version of the selection whose graph filter was asked for last, so an answer about an older one is dropped.
   private filterAskedFor = -1;
   // The read of the graph filter under way, so a Retry waits on it rather than asking again; null while none runs.
   private filterReading: Promise<void> | null = null;
+  // The read of the stages and practices under way, so a Retry waits on it rather than asking again; null while none runs.
+  private stagesReading: Promise<boolean> | null = null;
+  // The read of the sessions, or the open of one, under way, so a Retry waits on it rather than reading the sessions
+  // again (card 95738975cad4); null while none runs.
+  private sessionReading: Promise<void> | null = null;
   // The read of what is missing under way (readMissingChoice), so two presses of Retry start one read; null while none runs.
   private missingRead: Promise<void> | null = null;
   // The open session's patterns; null until a session is open.
@@ -90,6 +99,11 @@ export class GuidancePanel {
     return this.shownPanes;
   }
 
+  /** why the choice the panes that show the graph wait on is still missing, in the panel's own words: the failure of its last read that has not answered since, each read clearing its own once its answer is used; the Knowledge Graph says it beside Retry */
+  get choiceFailure(): string {
+    return [...this.choiceFailures.values()].at(-1) ?? '';
+  }
+
   // The practices on, as one text, so a pane that reads them can tell when they changed; null until they are read.
   get practicesOn(): string | null {
     return this.guidance?.practices.filter((practice) => practice.is_selected).map((practice) => practice.key).join(',') ?? null;
@@ -114,10 +128,10 @@ export class GuidancePanel {
   }
 
   // Reads again only what the panes that show the graph still wait on, one read at a time: a call while one runs waits on
-  // that one (the Knowledge Graph's Retry, card c7d58f31ef90). The session is opened when none is; the graph filter is
-  // read when it is missing, or waited on while its read runs. The stages and practices are left to follow, which reads
-  // them again every second while they fail, and the patterns to their own read, after which a failure counts as none
-  // on, so neither is ever asked twice at once.
+  // that one (the Knowledge Graph's Retry, card c7d58f31ef90). The session is opened when none is, or the read or open of
+  // one under way waited on; the stages and practices are read when they are missing, at once rather than at follow's
+  // next try, or their read under way waited on; the graph filter is read when it is missing, or waited on while its
+  // read runs. The patterns are left to their own read, after which a failure counts as none on.
   readMissingChoice(): Promise<void> {
     this.missingRead ??= this.readMissing().finally(() => {
       this.missingRead = null;
@@ -126,8 +140,10 @@ export class GuidancePanel {
   }
 
   private async readMissing(): Promise<void> {
+    if (this.sessionReading) return this.sessionReading;
     if (!this.openSession) return this.openSessionOf('');
-    if (!this.guidance || this.graphFilter !== null) return;
+    if (!this.guidance) return void (await (this.stagesReading ?? this.readStages(this.generation)));
+    if (this.graphFilter !== null) return;
     await (this.filterReading ?? this.readGraphFilter(this.guidance.version, this.generation));
   }
 
@@ -156,13 +172,26 @@ export class GuidancePanel {
 
   // Reads the sessions a person can open beside opening the one called name; the session open in the checkout shows
   // when no name is given or the one named does not open.
-  private async openSessionOf(name: string): Promise<void> {
+  private openSessionOf(name: string): Promise<void> {
+    return this.keptAsSessionReading(this.readSessionsOpening(name));
+  }
+
+  private async readSessionsOpening(name: string): Promise<void> {
     const reading = this.attempt('Reading the sessions', async () => {
       await this.sessions.show();
       this.areSessionsRead = true;
     });
     if (name) await this.openSessionNamed(name);
     if ((await reading) && !this.openSession) this.show(this.sessions.openSession);
+  }
+
+  // Keeps reading as the read or open of a session under way until it ends, so a Retry meanwhile waits on it.
+  private keptAsSessionReading(reading: Promise<void>): Promise<void> {
+    const kept = reading.finally(() => {
+      if (this.sessionReading === kept) this.sessionReading = null;
+    });
+    this.sessionReading = kept;
+    return kept;
   }
 
   private async openPanes(kinds: string[]): Promise<void> {
@@ -192,7 +221,11 @@ export class GuidancePanel {
     await this.openSessionNamed(name);
   }
 
-  private async openSessionNamed(name: string): Promise<void> {
+  private openSessionNamed(name: string): Promise<void> {
+    return this.keptAsSessionReading(this.openingNamed(name));
+  }
+
+  private async openingNamed(name: string): Promise<void> {
     this.opening = name;
     this.changed();
     await this.attempt(`Opening the session ${name}`, async () => this.show(await this.sessions.open(name)));
@@ -273,7 +306,8 @@ export class GuidancePanel {
     this.guidance = null;
     this.graphFilter = null;
     this.graphCounted = null;
-    this.choiceFailure = '';
+    this.choiceFailures.clear();
+    this.stagesReading = null;
     this.generation += 1;
     this.patterns = new SessionPatterns(this.api, opened.name);
     void this.readPatterns();
@@ -292,15 +326,27 @@ export class GuidancePanel {
   }
 
   // Follows the open session's guidance selection with one waiting read after another, so a press made on the chat bar
-  // or in another window draws here at once; it stops when the page opens another session.
+  // or in another window draws here at once; it stops when the page opens another session. A read a Retry started
+  // meanwhile is waited on rather than asked again (readMissing).
   private async follow(generation: number): Promise<void> {
     while (generation === this.generation) {
-      const isRead = await this.attempt('Reading the stages and practices', async () => {
-        const session = this.sessionClient();
-        this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version) : await session.guidanceSelection(), generation);
-      }, (failure) => this.keepChoiceFailure(failure, generation));
+      const isRead = await (this.stagesReading ?? this.readStages(generation));
       if (!isRead) await wait(RETRY_MILLISECONDS);
     }
+  }
+
+  // Reads the open session's stages and practices, waiting for the next change once they are read; kept as the read under
+  // way until it ends (stagesReading). A read that answers about the session open says its failure no longer.
+  private readStages(generation: number): Promise<boolean> {
+    const reading = this.attempt(STAGES_READ, async () => {
+      const session = this.sessionClient();
+      this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version) : await session.guidanceSelection(), generation);
+      if (generation === this.generation) this.choiceFailures.delete(STAGES_READ);
+    }, (failure) => this.keepChoiceFailure(STAGES_READ, failure, generation)).finally(() => {
+      if (this.stagesReading === reading) this.stagesReading = null;
+    });
+    this.stagesReading = reading;
+    return reading;
   }
 
   // An answer older than the selection drawn is one a press has already moved past.
@@ -322,19 +368,23 @@ export class GuidancePanel {
     return reading;
   }
 
+  // An answer dropped as about an older selection says nothing of the failure of the read of the one drawn.
   private async readFilterOf(version: number, generation: number): Promise<void> {
-    const isRead = await this.attempt('Reading what the stages, practices and formats show', async () => {
+    await this.attempt(FILTER_READ, async () => {
       const filter = await this.sessionClient().graphFilter();
       if (generation !== this.generation || version !== this.filterAskedFor) return;
       this.graphFilter = JSON.stringify(filter ?? null);
       this.graphCounted = (this.guidance?.rules ?? []).map((rules) => `${rules.key}:${rules.violation_count}`).join('\n');
-    }, (failure) => this.keepChoiceFailure(failure, generation));
-    if (isRead && generation === this.generation) this.choiceFailure = '';
+      this.choiceFailures.delete(FILTER_READ);
+    }, (failure) => this.keepChoiceFailure(FILTER_READ, failure, generation));
   }
 
-  // A failure of a read about the session before says nothing of the choice the panes wait on now.
-  private keepChoiceFailure(failure: string, generation: number): void {
-    if (generation === this.generation) this.choiceFailure = failure;
+  // The failure of read, kept as the last; a failure of a read about the session before says nothing of the choice the
+  // panes wait on now.
+  private keepChoiceFailure(read: string, failure: string, generation: number): void {
+    if (generation !== this.generation) return;
+    this.choiceFailures.delete(read);
+    this.choiceFailures.set(read, failure);
   }
 
   // Each failure is told to failed, and to kept, which holds it where a view says it beside what it left missing.
