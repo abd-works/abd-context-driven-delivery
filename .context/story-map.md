@@ -173,7 +173,7 @@ Intended (requested 2026-11-16; `harness/mcp/.context/cdr/0003-two-lanes-main-st
 
 ### (S) Person --> [Serve A Feature Branch On The Dev Lane](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/serve-a-feature-branch-on-the-dev-lane/serve_a_feature_branch_on_the_dev_lane_story.test.py)
 
-### (S:system) CDD Server --> [Send A Dev-Lane Chat's Calls To The Dev Lane](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/send-a-dev-lane-chat-s-calls-to-the-dev-lane/send_a_dev_lane_chats_calls_to_the_dev_lane_story.test.py)
+### (S:system) CDD Server --> [Send A Dev-Lane Chat's Calls To The Dev Lane](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/send-a-dev-lane-chat-s-calls-to-the-dev-lane/send_a_dev_lane_chat_s_calls_to_the_dev_lane_story.test.py)
 
 ### (S) Person --> Switch The Served Feature After Other Chats Agree
 
