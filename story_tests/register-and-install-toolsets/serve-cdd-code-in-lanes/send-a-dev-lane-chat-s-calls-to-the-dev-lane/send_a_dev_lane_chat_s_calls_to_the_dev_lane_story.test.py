@@ -22,9 +22,6 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 # Story: Send A Dev-Lane Chat's Calls To The Dev Lane
 # Actor: CDD Server (system)
 with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
-    # Seen 2026-11-17: a dev-lane chat could not call a tool that only the served feature had, because the stable lane
-    # listed its own tools to every chat.
-    # Answered 2026-11-23 (bolt-15): once the served feature's worktree is gone, the dev lane falls back to main and says so.
     with scenario("Answer a ticket worktree's call on the served feature"):
         with given("the dev lane serves checkout-flow's worktree seed_ticket_worktree"):
             root = Path(SPEC_FOLDERS.made())
@@ -78,6 +75,8 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
             self.calling = lambda: self.stable_host.dispatch(LOCKED_LEDGER_TOOL, {}, self.worktree)
         with then("the chat sees LEDGER_IS_LOCKED from the dev lane"):
             expect(self.calling).to(raise_error(LaneCallFailed, contain(LEDGER_IS_LOCKED)))
+    # Seen 2026-11-17: a dev-lane chat could not call a tool that only the served feature had, because the stable lane
+    # listed its own tools to every chat.
     with scenario("List the served feature's tools to a dev-lane chat"):
         with given("the dev lane serves checkout-flow's worktree seed_ticket_worktree on a feature that adds FEATURE_TOOL"):
             root = Path(SPEC_FOLDERS.made())
@@ -93,6 +92,7 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
             expect(self.listed).to(contain(FEATURE_TOOL))
         with but_("a chat in the main checkout seed_main_checkout is listed no FEATURE_TOOL"):
             expect([tool["name"] for tool in self.stable_host.tools_listed_for(self.main)]).not_to(contain(FEATURE_TOOL))
+    # Answered 2026-11-23 (bolt-15): once the served feature's worktree is gone, the dev lane falls back to main and says so.
     with scenario("Run dev-lane chats on main once the served feature's worktree is gone"):
         with given("the dev lane serves checkout-flow's worktree seed_ticket_worktree"):
             root = Path(SPEC_FOLDERS.made())

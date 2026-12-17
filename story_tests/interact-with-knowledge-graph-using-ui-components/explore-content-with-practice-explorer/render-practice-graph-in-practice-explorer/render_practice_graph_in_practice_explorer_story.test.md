@@ -238,13 +238,13 @@ Requested 2026-12-01: "you only see things in the formats that are chosen": mark
 
 #### Scenario: The Knowledge Graph shows what it is reading until its trees show
 
+Asked by the person on 2026-12-16 ("need some kind of indication when a ui is loading that was weird"): after a reload the pane showed no entry and no sign for about 9 s, so loading could not be told from empty. The pane waits on the guidance panel's choice, then on the files the page lists, then on the read of its trees; each wait shows the shared load view (`LoadProgressView`) saying what it waits on. Page test: `space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx`.
+
 *Given* the guidance page opens on checkout-flow's session, and the guidance panel has not yet answered its chosen stages, practices and formats  
 *When* the Knowledge Graph pane shows  
 *Then* the pane shows it waits for the guidance panel's choice  
   *And* once the panel has answered, it shows it reads the session's graph, with the time it has taken, until the Stories and Clean Engineering trees show  
   *But* the pane is never empty with no sign while it waits
-
-Asked by the person on 2026-12-16 ("need some kind of indication when a ui is loading that was weird"): after a reload the pane showed no entry and no sign for about 9 s, so loading could not be told from empty. The pane waits on the guidance panel's choice, then on the files the page lists, then on the read of its trees; each wait shows the shared load view (`LoadProgressView`) saying what it waits on. Page test: `space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx`.
 
 #### Scenario: A tree read again for a new choice shows it is reading
 
@@ -359,9 +359,11 @@ From the review of card c7d58f31ef90 (card 95738975cad4, 2026-12-16): Retry with
 
 #### Scenario: A node opens at once with every file of a large project listed
 
+From card 789435d8660d (2026-12-17): the Knowledge Graph app sends every file the page lists with each node it opens, and again for each entry an edit reads again. On this repository (9,052 files listed) session.graph_branch took 5.5-9.9 s where the same branch with one file listed took 0.56 s, and the server log counted 139 calls of 10 s or more, every robot's edits waiting behind them. A py-spy profile put 78% of the time in looking up each listed file on the disk (Path.resolve), twice a call. 10 seconds is about as long as a person keeps their attention on a wait (Work Priority, level 3). Heavy test: session_graph_heavy_spec.py.
+
 *Given* the session lists every file of a project of thousands of files, and the Knowledge Graph app has opened Ticket once  
 *When* an edit of the graph reads Ticket's entry again  
 *Then* Ticket shows its operations within 1 second on dataset every-file-of-this-repository  
   *And* none of the listed files is looked up on the disk again
 
-From card 789435d8660d (2026-12-17): the Knowledge Graph app sends every file the page lists with each node it opens, and again for each entry an edit reads again. On this repository (9,052 files listed) session.graph_branch took 5.5-9.9 s where the same branch with one file listed took 0.56 s, and the server log counted 139 calls of 10 s or more, every robot's edits waiting behind them. A py-spy profile put 78% of the time in looking up each listed file on the disk (Path.resolve), twice a call. 10 seconds is about as long as a person keeps their attention on a wait (Work Priority, level 3). Heavy test: session_graph_heavy_spec.py.
+#### Scenario: The Stories tree of a project with no story map holds the epics and stories of its story files

@@ -109,9 +109,10 @@ class ScenarioNodeLines(NodeLines):
         held = self.text
         steps = [at for at, line in enumerate(held) if at and STEP_LINE.match(line)]
         if not steps:
-            self._replace(start + 1, start, ["", step_line(step)])
-            if start >= end:
-                self._node.source.end_line = start + 2
+            at = start + _described_until(held)
+            self._replace(at + 1, at, ["", step_line(step)])
+            if at >= end:
+                self._node.source.end_line = at + 2
             return
         at, above = start + steps[-1], held[steps[-1]]
         self._replace(at, at, [above if above.endswith(_LINE_BREAK) else above + _LINE_BREAK, step_line(step)])
@@ -135,6 +136,19 @@ class ScenarioNodeLines(NodeLines):
             return
         self._replace(end + 1, end, ["", *put])
 
+
+
+def _described_until(held: list[str]) -> int:
+    """The place, among held, a scenario's lines from its heading, of the last line of the description under its
+    heading; 0, its heading, when it has none. A step put in a scenario with no steps goes after it, so a description
+    given before the first step stays above the steps (card 10009186a00f)."""
+    last = 0
+    for at, line in enumerate(held[1:], start=1):
+        if line.lstrip().startswith(("#", "|", "```")):
+            break
+        if line.strip():
+            last = at
+    return last
 
 
 def _level(line: str) -> int:

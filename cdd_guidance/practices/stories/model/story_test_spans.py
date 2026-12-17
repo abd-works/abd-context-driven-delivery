@@ -157,8 +157,20 @@ class SpanAsRead:
             end = parts[after - 1][1]
             while after < len(starts) and end + 1 < starts[after] and not self.lines[end + 1].strip():
                 end += 1
-            self.moved = (first, end, before)
+            self.moved = (self._noted_from(first), end, self._noted_from(before))
         return True
+
+    def _noted_from(self, start: int) -> int:
+        """The first of the comment lines just above the part that begins at start, written as far in as it, which are
+        a note on that part and move with it; start when none is (card 10009186a00f). The comment lines that carry the
+        block's examples (``EXAMPLES_SAID``) belong to the block, not to the part under them, and stay."""
+        while start - 1 >= self.opened and depth_of(self.lines[start - 1]) == depth_of(self.lines[start]) and self._is_note(self.lines[start - 1]):
+            start -= 1
+        return start
+
+    def _is_note(self, line: str) -> bool:
+        words = self.comment_words(line)
+        return words is not None and not EXAMPLES_SAID.match(words)
 
     def parts_taken(self, first: int, last: int) -> bool:
         """Take out the parts from the one that begins at first through the one that begins at last, with the blank

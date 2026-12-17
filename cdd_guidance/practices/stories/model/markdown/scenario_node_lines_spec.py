@@ -10,6 +10,7 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
+from cdd_guidance.practices.stories.model.story_map import Step, StepType
 from harness.graph.graph import Graph
 from harness.graph.node_lines import NodeLines
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -151,3 +152,49 @@ with description("the lines a scenarios document writes a scenario on, a step of
 
         with it("should keep the line break of the step above it"):
             expect(self.written()).to(equal("".join([*BROKEN_LINES[:7], *BROKEN_LINES[8:]])))
+
+
+DESCRIBED_SCENARIOS = (
+    "# Sub-epic: Fill Cart\n"
+    "\n"
+    "## Story: Add Book\n"
+    "\n"
+    "#### Scenario: Add one book\n"
+    "\n"
+    "A book is added from its page.\n"
+    "\n"
+    "#### Scenario: Add no book\n"
+    "\n"
+    "*When* the Shopper adds nothing\n"
+)
+DESCRIBED_LINES = DESCRIBED_SCENARIOS.splitlines(keepends=True)
+
+
+def _step_saying(text: str, keyword: str) -> Step:
+    """A step of keyword saying text, as scenario.new_step adds one."""
+    step = Step(text, StepType(keyword.lower()), 1)
+    step.keyword = keyword
+    return step
+
+
+# Card 10009186a00f, changes 1534-1537: scenario.edit_description then scenario.new_step in one graph.batch wrote the step
+# just under the heading and the description after it.
+with description("the lines a scenarios document writes a scenario on, a step put after its steps") as self:
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        (self.root / SCENARIOS_FILE).parent.mkdir(parents=True)
+        (self.root / MAP_FILE).write_text(STORY_MAP, encoding="utf-8")
+        (self.root / SCENARIOS_FILE).write_text(DESCRIBED_SCENARIOS, encoding="utf-8")
+        self.graph = _read(self.root)
+        self.written = lambda: (self.root / SCENARIOS_FILE).read_text(encoding="utf-8")
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("of a scenario with a description and no steps yet"):
+        with before.each:
+            owner = next(node for node in self.graph.practices.named("stories").reading.in_graph.nodes() if node.type == "Scenario" and node.name == "Add one book")
+            ScenarioNodeLines(owner, self.graph.file_texts).step_put_after_its_steps(_step_saying("the Shopper adds a book", "When"))
+
+        with it("should write the step under the description, parted from it by a blank line"):
+            expect(self.written()).to(equal("".join([*DESCRIBED_LINES[:7], "\n", "*When* the Shopper adds a book\n", *DESCRIBED_LINES[7:]])))

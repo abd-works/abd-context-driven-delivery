@@ -49,3 +49,15 @@
 *Given* the graph holds the Stories of a project the size of this repository, one story renamed in the story map's file since the graph read it  
 *When* the Person checks the story map against the Stories rules  
 *Then* the Person sees each violation of that story under its new name (target: speed at most 5 s on dataset cdd-story-map-one-story-renamed)
+
+#### Scenario: A description given to a scenario before its first step stays above its steps
+
+*Given* a scenario with no steps yet  
+*When* the **Agent** gives the scenario a description, then adds its first step, in one batch  
+*Then* the scenarios file writes the description just under the scenario's heading and the step under the description
+
+#### Scenario: A note above a scenario in its story test moves with the scenario
+
+*Given* a Python story test with a comment note on the line above one of its scenarios  
+*When* the **Agent** moves the scenarios of the story before its last scenario, one by one  
+*Then* the note stays on the line above its own scenario in the story test
