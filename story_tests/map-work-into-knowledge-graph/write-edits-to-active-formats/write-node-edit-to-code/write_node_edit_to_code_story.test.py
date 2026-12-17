@@ -8,7 +8,7 @@ from pathlib import Path
 from expects import be_empty, contain, equal, expect
 
 from harness.agent_tools.agent_tools import ToolsetReference
-from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.installation.data_class import data_of
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -18,6 +18,7 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 import cdd_guidance.patterns  # noqa: E402,F401 - registers the patterns a graph applies as overlays
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberInherited  # noqa: E402
 from harness.graph.persistent_node import OwnLinesNotWritten  # noqa: E402
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
@@ -90,6 +91,17 @@ class CodeProject:
         """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""
         answered = self.server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True)))
         return json.loads(json.dumps(answered, default=data_of))
+
+    def answered_while_being_answered(self, tool: str, **arguments: str) -> None:
+        """tool called as call_from_chat calls it, the call being the one answered while it runs, as the cdd server's
+        chat calls are (``MCPServer.answer_for_chat``), so an edit that meets a hand edit reads it in and is made again on
+        it; the drawings it leaves for after its answer are drawn before this returns."""
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True))
+        try:
+            with CALLS_BEING_ANSWERED.answering(call):
+                self.server.answer(tool, call)
+        finally:
+            WRITES_AFTER_ANSWER.of(ToolCall({}, self.root).session.graph.changes).write_waiting()
 
     def lines_changed(self, file: str, moved_to: str = "") -> list[tuple[str, str]]:
         """Each line of file that differs from what it was written with, as it was and as it is, read at moved_to once an
@@ -979,7 +991,7 @@ with story("Write Node Edit To Code"):
             #   -> FileTexts.of(change_log.py) -> FileChangedOutside -> PersistentNode._after_hand_edit -> GraphReads.refresh
             #   -> OoadClass.new_member (again) -> MemberEdits.refused_if_inherited -> MemberInherited
             try:
-                self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="graph/change-log", declaration="flush(): None")
+                self.project.answered_while_being_answered("ooad-class.new_member", file=CLASS_MODEL, read_path="graph/change-log", declaration="flush(): None")
                 self.refused = ""
             except MemberInherited as refusal:
                 self.refused = str(refusal)

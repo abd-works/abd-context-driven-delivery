@@ -186,16 +186,29 @@ class MemberEdits:
     def refused_if_inherited(self, member: "Property | Operation") -> None:
         """Refuse member, about to be added to the class, when a class it extends, at any depth, declares one of its name
         (*MemberInherited*), naming the nearest such class and the line that declares it: the member would be added with
-        no body, so it would hide the one inherited as the program runs (issue 270). A constructor is each class's own."""
+        no body, so it would hide the one inherited as the program runs (issue 270). A constructor is each class's own.
+        The classes are read as their code is now (``_hand_edits_refused``): a member given a base by hand since the
+        graph read it was not seen, and the stub hid it (card cfdeb2b4f07b)."""
         from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberInherited
 
         if self._class.is_constructor(member):
             return
+        self._hand_edits_refused([self._node])
+        extended = self._extended()
+        self._hand_edits_refused(extended)
         local = Name(member.name).kebab
-        for base in self._extended():
+        for base in extended:
             held = next((each for each in self._members_of(base) if each.local_name == local), None)
             if held is not None:
                 raise MemberInherited(self._class, held.name, base.name, f"{held.source.file}:{held.source.start_line}")
+
+    def _hand_edits_refused(self, classes: "list[Node]") -> None:
+        """Refuse each code file of classes changed by hand since the graph read it (*FileChangedOutside*) before anything
+        is written: the edit reads it into the graph and is made again on what the file now holds
+        (``PersistentNode._after_hand_edit``)."""
+        texts, root = self._class.persisted_on.file_texts, self._class._source_root
+        for file in {place.file for each in classes for format, place in each.places.items() if Format(format).is_code}:
+            texts.refused_if_changed_outside(root / file)
 
     def _extended(self) -> "list[Node]":
         """Each class the class extends, at any depth, nearest first; a graph opened by names first reads the files that

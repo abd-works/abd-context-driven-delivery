@@ -289,6 +289,7 @@ drawn once, when its text is next asked for or the batch ends, however many of t
 + new_line(path: Path): str
 	// the line ending its first line ends with, which a line written into it ends with too
 + forget(path: Path): None
++ refused_if_changed_outside(path: Path): None
 
 ## EditPartlyTakenBack
 

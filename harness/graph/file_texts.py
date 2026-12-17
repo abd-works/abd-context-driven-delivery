@@ -554,6 +554,15 @@ class FileTexts:
         """The text kept of the file at resolved, its whole path, as the graph read it or an edit left it; none when none is kept."""
         return "".join(self._lines[resolved]) if resolved in self._lines else None
 
+    def refused_if_changed_outside(self, path: Path) -> None:
+        """Refuse when the file at path changed since its text was kept, or since the graph read it
+        (*FileChangedOutside*), even where an edit would be made on the text the graph read and joined with the file's
+        own after (``WritesWaiting.edited_as_read``): an edit that decides from what the graph holds of a file, such as
+        a member a class's base declares, is then made again once the graph has read what the file holds now."""
+        resolved = whole_path(path)
+        if self._is_changed(resolved):
+            raise FileChangedOutside(resolved, list(self._lines.get(resolved, [])), _read(resolved) if _stamp(resolved) is not None else [])
+
 
 class HeldWrites:
     """The writes *FileTexts* holds while a block runs: the text of each file written before its first write, in the
