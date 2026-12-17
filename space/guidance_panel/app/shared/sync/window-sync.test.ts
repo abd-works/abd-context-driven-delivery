@@ -79,6 +79,23 @@ describe('a window joining its project', () => {
     });
   });
 
+  // React's StrictMode runs an effect, cleans it up and runs it again at once, and a pane drawn again for another
+  // session does the same: the join of the first start answers after the second start, and must not start a second
+  // round of asks beside the first (card 41f445872b18: the page joined /api/windows/join several times a second).
+  describe('that is stopped and started again before its first join answered', () => {
+    beforeEach(async () => {
+      sync.start()();
+      leave = sync.start();
+      await vi.advanceTimersByTimeAsync(0);
+      hub.calls.length = 0;
+    });
+
+    it('should ask the hub once a second, as one window', async () => {
+      await vi.advanceTimersByTimeAsync(5 * FOLLOW_EVERY_MILLISECONDS);
+      expect(hub.joins()).toBe(5);
+    });
+  });
+
   describe('that the cdd server is restarting', () => {
     beforeEach(async () => {
       hub.isRestarting = true;

@@ -42,7 +42,9 @@ export class WindowSync {
   // How many of the hub's answers this window has drawn, so an answer can tell whether another arrived while it was asked.
   private answersDrawn = 0;
   private hasJoined = false;
-  private isStarted = false;
+  // Which start the window's asks belong to: a stop and a start again before the first start's join answered would
+  // otherwise leave that join's round of asks running beside the new one, two asks a second for one window.
+  private run = 0;
   private isAnswering = true;
   private readonly listeners = new Set<() => void>();
   private readonly followers = { selection: [] as Follower<SyncedSelection>[] };
@@ -98,8 +100,8 @@ export class WindowSync {
   // Joins the project's windows and follows them until the answer is called, which leaves them. A join that fails, as
   // while the cdd server restarts, is made again at the next ask, so the window still joins once the server answers.
   start(): () => void {
-    this.isStarted = true;
-    void this.keepFollowing('Joining the other windows', () => this.rejoin()).finally(() => this.schedule());
+    const run = ++this.run;
+    void this.keepFollowing('Joining the other windows', () => this.rejoin()).finally(() => this.schedule(run));
     const leave = () => void this.windows.leave(this.id);
     const comeBack = () => {
       if (document.visibilityState === 'visible') void this.keepFollowing('Following the other windows', () => this.followNow());
@@ -109,7 +111,7 @@ export class WindowSync {
     return () => {
       window.removeEventListener('pagehide', leave);
       document.removeEventListener('visibilitychange', comeBack);
-      this.isStarted = false;
+      if (run === this.run) this.run += 1;
       if (this.timer) clearTimeout(this.timer);
       leave();
     };
@@ -204,11 +206,12 @@ export class WindowSync {
     }
   }
 
-  private schedule(): void {
-    if (!this.isStarted) return;
+  // The next ask of the start run, unless the window was stopped or started again since.
+  private schedule(run: number): void {
+    if (run !== this.run) return;
     this.timer = setTimeout(() => {
       void this.keepFollowing('Following the other windows', () => this.followNow()).then(() => {
-        this.schedule();
+        this.schedule(run);
       });
     }, FOLLOW_EVERY_MILLISECONDS);
   }
