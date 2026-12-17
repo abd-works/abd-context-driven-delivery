@@ -8,6 +8,7 @@ import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeE
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import { NodeGraphViews } from './node-graph-views';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { DrawnEdits } from '../../shared/graph/drawn-edits';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 
 // node's entry of the tree, holding children.
@@ -98,6 +99,34 @@ describe('A tree entry of the Knowledge Graph', () => {
 
     it('should tell nothing of a remove that failed', async () => {
       expect((await removedWith(async () => { throw new Error('graph.batch did not answer'); })).mock.calls).toEqual([]);
+    });
+
+    // From the review of card 087f5bcfa356 (card c2edf049b896): a refusal is written for the person, so the pane says it
+    // once, as Not saved beside the edits; the failure pane is for what went wrong, and sends the chat a failure to fix.
+    describe('by a remove the graph refuses, sent through graph.batch', () => {
+      const refusal = 'sell/checkout is the only root of sell, which still holds sell/line';
+      const refusedRemove = async () => {
+        const said: string[] = [];
+        const sending = new DrawnEdits(ExplorerTrees.NONE, (_trees, saving) => { if (saving.state === 'failed') said.push(`Not saved: ${saving.reason}`); });
+        const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const told = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+        const editing = { ...EDITING, sending, api: { post: answered({ failure: `AggregateRuleBroken: ${refusal}`, refusal }) as never } };
+        render(<NodeGraphView node={nodeOf('Story', 'sell/checkout')} editing={editing} />);
+        fireEvent.click(screen.getByTestId('node-remove'));
+        await new Promise((settled) => setTimeout(settled, 0));
+        const failuresTold = told.mock.calls.length;
+        confirmed.mockRestore();
+        told.mockRestore();
+        return { said, failuresTold };
+      };
+
+      it('should say Not saved with why, once', async () => {
+        expect((await refusedRemove()).said).toEqual([`Not saved: ${refusal}`]);
+      });
+
+      it('should send nothing to the failure pane', async () => {
+        expect((await refusedRemove()).failuresTold).toEqual(0);
+      });
     });
   });
 
