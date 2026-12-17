@@ -62,11 +62,11 @@ class SessionExplorer:
     @agent_tool
     @noSessionLog
     def graph_branch(self, node_id: str, paths: list[str], node_filter: FilterRequest | None = None) -> ExplorerEntry | None:
-        """Return the node node_id's entry in this session's graph, kept to the nodes read from the files at paths and matched by node_filter as graph_trees keeps them, with the entries below it, closed; None for an id the graph no longer holds, or a view that keeps no node."""
+        """Return the node node_id's entry in this session's graph, kept to the nodes read from the files at paths and matched by node_filter as graph_trees keeps them, with the entries below it, closed; None for an id the graph no longer holds, or a view that keeps no node. The graph is made current, and reads only the files the node itself needs (graph.explorer_branch), such as a story's scenarios: an epic or sub-epic reads none, its children held from the story map. None of the other files listed is read, so a branch opens at once (the person, 2026-12-17: "open the file when you get to the lowest node")."""
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return None
-        self.session_graph.current(None, self.paths.paths_named(paths))
+        self.session_graph.current(None, [])
         branch = self.graph.explorer_branch(node_id, viewed)
         return None if branch is None else branch.totalled(self._violation_totals())
 

@@ -36,7 +36,7 @@ from harness.installation.data_class import data_of
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_rebuilt import GraphRebuilt
-from harness.graph.graph_reads import GraphLetGo, GraphReads
+from harness.graph.graph_reads import FILES_OPENED_AT_ONCE, GraphLetGo, GraphReads
 from harness.graph.location import Location
 from harness.graph.practice_rule import SCOPE_ALL
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -652,6 +652,28 @@ with description("a session's graph"):
 
             with it("should build nothing"):
                 expect(self.builds).to(equal([]))
+
+    # The person, 2026-12-17: opening a sub-epic showed "opening..." for seconds before its sub-epics: "we should already
+    # have the json open ... you are loading file by file -- DONT; open the file when you get to the lowest node". Each
+    # branch the page opened read the next ten files the page lists that the graph had not read, whatever the branch.
+    with context("asked for the trees of more files than a call reads at once, then asked for a branch"):
+        with before.all:
+            _session_of_its_own(self)
+            desks = [f"work/desks/desk_{number}.py" for number in range(FILES_OPENED_AT_ONCE + 2)]
+            for number, desk in enumerate(desks):
+                (Path(self.session.checkout.root) / desk).parent.mkdir(parents=True, exist_ok=True)
+                (Path(self.session.checkout.root) / desk).write_text(f"class Desk{number}:\n    def open(self) -> None:\n        return None\n", encoding="utf-8")
+            paths = [TICKET_FILE, *desks]
+            ticket = _entry_named(self.session, self.session.graph_trees(paths).trees, [TICKET_FILE], "Ticket")
+            self.unread_before = [desk for desk in desks if not self.session.graph.reads.has_read(Path(self.session.checkout.root) / desk)]
+            self.session.graph_branch(ticket.node.node_id, paths)
+            self.unread_after = [desk for desk in desks if not self.session.graph.reads.has_read(Path(self.session.checkout.root) / desk)]
+
+        with after.all:
+            self.home.close()
+
+        with it("should read none of the files listed that the branch's node does not need"):
+            expect((len(self.unread_before) > 0, self.unread_after)).to(equal((True, self.unread_before)))
 
     with context("asked for the trees of no file"):
         with before.all:
