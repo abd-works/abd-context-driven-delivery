@@ -9,15 +9,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import type { FileCommentData } from '@cdd/space/session/files/file-comments'
-
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
 import { SessionCommentsView } from '../../../../space/guidance_panel/app/shared/files/session-comments-view'
-import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, ORDER_FILE, SessionCommentsServer } from '../session-comments-server'
+import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, type HeldOnLines, ORDER_FILE, SessionCommentsServer } from '../session-comments-server'
 
 // Interaction: a comment on order.py's lines start to end, in state.
-const commentOn = (start: number, end: number, state: FileCommentData['state']): FileCommentData => {
+const commentOn = (start: number, end: number, state: HeldOnLines['state']): HeldOnLines => {
   const anchor = `${ORDER_FILE}:L${start}-L${end}`
   return { ...EMPTY_CART_COMMENT, anchor, state, range: { ...EMPTY_CART_COMMENT.range, start_line: start, end_line: end, anchor } }
 }
@@ -36,7 +34,7 @@ describe('Clear Processed Comments', () => {
 
     it("Given checkout-flow's file comments hold *order.py:L12-L14* processed, *order.py:L30-L31* sent, and *order.py:L40-L41* not sent", async () => {
       server.seed(commentOn(12, 14, 'processed'), commentOn(30, 31, 'sent'), commentOn(40, 41, 'not_sent'))
-      render(<SessionCommentsView comments={page.sessionComments} />)
+      render(<SessionCommentsView comments={page.sessionComments} onShowList={() => undefined} />)
       expect(await within(screen.getByLabelText('Comments')).findByRole('button', { name: 'Clear processed (1)' })).toBeTruthy()
     })
 

@@ -46,9 +46,9 @@ describe('Send Comments To Chat As Draft', () => {
       page = new FilesPage(server, linkTo(CHECKOUT_FLOW), undefined, undefined, new FixSendingClientGenerated(server, { chat: checkoutChat, chats: [checkoutChat], sends_directly: false }))
       render(
         <SessionCommentsContext.Provider value={page.sessionComments}>
-          <SessionCommentsView comments={page.sessionComments} />
+          <SessionCommentsView comments={page.sessionComments} onShowList={() => undefined} />
           <ContentViewerPane page={page} />
-          <GraphView trees={new ExplorerTrees([ADD_BOOK_TO_CART_ENTRY])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={{ views: new NodeGraphViews(), api: server, sending: { sent: async (_drawing, send) => send() } }} />
+          <GraphView trees={new ExplorerTrees([ADD_BOOK_TO_CART_ENTRY])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={{ views: new NodeGraphViews(), api: server, sending: { sent: async (_drawing, send) => send() } }} />
         </SessionCommentsContext.Provider>,
       )
     })

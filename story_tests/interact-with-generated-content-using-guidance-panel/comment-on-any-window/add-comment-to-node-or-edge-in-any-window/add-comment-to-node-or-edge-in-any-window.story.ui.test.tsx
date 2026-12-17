@@ -48,8 +48,8 @@ describe('Add Comment To Node Or Edge In Any Window', () => {
       page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
       render(
         <SessionCommentsContext.Provider value={page.sessionComments}>
-          <SessionCommentsView comments={page.sessionComments} />
-          <GraphView trees={new ExplorerTrees([ADD_BOOK_TO_CART_ENTRY])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={{ views: new NodeGraphViews(), api: server, sending: { sent: async (_drawing, send) => send() } }} />
+          <SessionCommentsView comments={page.sessionComments} onShowList={() => undefined} />
+          <GraphView trees={new ExplorerTrees([ADD_BOOK_TO_CART_ENTRY])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={{ views: new NodeGraphViews(), api: server, sending: { sent: async (_drawing, send) => send() } }} />
         </SessionCommentsContext.Provider>,
       )
     })
@@ -89,7 +89,7 @@ describe('Add Comment To Node Or Edge In Any Window', () => {
       page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
       render(
         <SessionCommentsContext.Provider value={page.sessionComments}>
-          <GraphView trees={new ExplorerTrees([STORIES_AREA_ENTRY])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={{ views: new NodeGraphViews(), api: server, sending: { sent: async (_drawing, send) => send() } }} />
+          <GraphView trees={new ExplorerTrees([STORIES_AREA_ENTRY])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={{ views: new NodeGraphViews(), api: server, sending: { sent: async (_drawing, send) => send() } }} />
         </SessionCommentsContext.Provider>,
       )
     })

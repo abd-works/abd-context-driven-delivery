@@ -11,7 +11,7 @@ const commentsSaid = (count: number): string => (count === 1 ? '1 comment' : `${
 // has worked on. One place for the whole page, so no pane draws them again (the person, 2026-12-16: "ANY panel can
 // receive comments"). Its words open every comment in the right panel (the person, 2026-12-16: "clicking a comment text
 // --> show the comments list in the side panel").
-export function SessionCommentsView({ comments, onShowList }: { comments: SessionComments; onShowList?: () => void }) {
+export function SessionCommentsView({ comments, onShowList }: { comments: SessionComments; onShowList: () => void }) {
   useFileComments(comments.client)
   // Followed while the panel shows them, as no pane may be on to read them; asked for no more once it closes.
   useEffect(() => comments.follow(), [comments])

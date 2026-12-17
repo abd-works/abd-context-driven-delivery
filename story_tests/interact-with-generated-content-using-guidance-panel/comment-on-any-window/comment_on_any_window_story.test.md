@@ -135,6 +135,15 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 
 Requested (2026-12-16, the person, card 992fec96083f): "clicking a comment text --> show the comments list in the side panel". The mockup's right-panel card of the session's comments (`harness/.context/ux/design-canvas/version-6/project/screens/GuidancePage.dc.html`) is what opens.
 
+#### Scenario: The right panel never says there are no comments before they are read
+
+*Given* checkout-flow's comments hold *order.py:L12-L14*, not sent, and the session has not yet answered the guidance panel's ask for them  
+*When* the Person presses the words of the guidance panel's comment count  
+*Then* the right panel says *Reading the session's comments…*, and not *No comments yet*  
+*When* the session's answer fails with *the cdd server did not answer*  
+*Then* the right panel says *The session's comments were not read*, and not *No comments yet*  
+  *And* the error icon holds *The session's comments were not read: the cdd server did not answer*, the reason the right panel leaves to it
+
 ## Story: Send Comments To Chat As Draft
 
 #### Scenario: Add a comment to the chat's queue

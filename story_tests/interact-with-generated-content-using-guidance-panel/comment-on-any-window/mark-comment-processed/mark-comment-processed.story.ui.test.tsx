@@ -20,7 +20,7 @@ const ASKS_AGAIN_AFTER = 2_000
 
 const drawnFor = (server: SessionCommentsServer) => {
   const page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
-  return { page, ...render(<SessionCommentsView comments={page.sessionComments} />) }
+  return { page, ...render(<SessionCommentsView comments={page.sessionComments} onShowList={() => undefined} />) }
 }
 
 const waited = (milliseconds: number) => act(() => vi.advanceTimersByTimeAsync(milliseconds))

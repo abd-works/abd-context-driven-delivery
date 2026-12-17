@@ -176,6 +176,9 @@ with description("the comments of a session counted for the guidance panel") as 
     with it("should count the comment the chat has processed"):
         expect(self.counted.processed_count).to(equal(1))
 
+    with it("should say each comment on lines is on the lines its anchor names"):
+        expect([comment.on for comment in self.counted.comments]).to(equal([comment.anchor for comment in self.counted.comments]))
+
 
 # A node any pane draws, commented on by its practice and path (card 992fec96083f): Python finds the node in the
 # session's graph and words what it is for the chat, so no page words it, and a path no node is at, such as a story
@@ -202,6 +205,10 @@ with description("a comment on a node of the session's graph") as self:
 
     with it("should tell the chat what the node is: its practice, its kind, its name and the file it is written in"):
         expect([comment.subject.about for comment in self.added]).to(equal([f"stories Story Add Book To Cart, in {SELL_BOOKS_STORY_MAP_FILE}"]))
+
+    # From the review of card 992fec96083f: the right panel's list decided what a comment is on itself.
+    with it("should say it is on what the node is, as a person reads it in the right panel"):
+        expect([comment.on for comment in self.added]).to(equal([f"stories Story Add Book To Cart, in {SELL_BOOKS_STORY_MAP_FILE}"]))
 
     with context("that was removed since the pane drew it"):
         with before.all:

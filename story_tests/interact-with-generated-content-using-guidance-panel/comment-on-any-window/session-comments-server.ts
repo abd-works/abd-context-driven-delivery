@@ -16,7 +16,7 @@ export const CHECKOUT_CHAT = 'checkout-chat'
 export const ORDER_FILE = 'src/checkout/order.py'
 
 // Interaction: the comment on order.py's lines 12 to 14, made in the Content Viewer.
-export const EMPTY_CART_COMMENT: FileCommentData = {
+export const EMPTY_CART_COMMENT: HeldOnLines = {
   anchor: `${ORDER_FILE}:L12-L14`,
   text: 'an empty cart should say which cart and why',
   state: 'not_sent',
@@ -38,7 +38,10 @@ export const ORDER_TEXT = [...Array.from({ length: 11 }, (_, at) => `# line ${at
 // Reason: what the page is told when the cdd server does not answer.
 export const NOT_ANSWERING = 'the cdd server did not answer'
 
-type Comment = FileCommentData | SubjectCommentData
+// A comment as FileComments keeps it; what it is on (FileComment.on, SubjectComment.on) is worded as it is answered.
+export type HeldOnLines = Omit<FileCommentData, 'on'>
+export type HeldOnSubject = Omit<SubjectCommentData, 'on'>
+type Comment = HeldOnLines | HeldOnSubject
 
 export class SessionCommentsServer implements CddApi {
   private comments: Comment[] = []
@@ -74,11 +77,11 @@ export class SessionCommentsServer implements CddApi {
   }
 
   get subjectComments(): SubjectCommentData[] {
-    return this.comments.filter((comment): comment is SubjectCommentData => 'subject' in comment)
+    return this.comments.filter((comment): comment is HeldOnSubject => 'subject' in comment).map(comment => ({ ...comment, on: comment.subject.about || comment.anchor }))
   }
 
   get fileComments(): FileCommentData[] {
-    return this.comments.filter((comment): comment is FileCommentData => 'range' in comment)
+    return this.comments.filter((comment): comment is HeldOnLines => 'range' in comment).map(comment => ({ ...comment, on: comment.anchor }))
   }
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
@@ -108,13 +111,13 @@ export class SessionCommentsServer implements CddApi {
 
   // A comment on the node of practice at path, kept on the path and worded as the session's graph says the node; a path
   // no node is at is refused, as NoNodeAtPathError refuses it.
-  private onNode(practice: string, path: string, text: string): SubjectCommentData {
+  private onNode(practice: string, path: string, text: string): HeldOnSubject {
     const about = NODES_HELD[`${practice}:${path}`]
     if (!about) throw new Error(`NoNodeAtPathError: no node of ${practice} is at ${path}`)
     return { anchor: path, text, state: 'not_sent', subject: { anchor: path, about } }
   }
 
-  private onLines(path: string, start: number, end: number, text: string): FileCommentData {
+  private onLines(path: string, start: number, end: number, text: string): HeldOnLines {
     const anchor = `${path}:L${start}-L${end}`
     const content = ORDER_TEXT.split('\n').slice(start - 1, end).join('\n')
     return { anchor, text, state: 'not_sent', range: { path, start_line: start, end_line: end, content, anchor } }

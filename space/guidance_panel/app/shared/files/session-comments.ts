@@ -1,6 +1,6 @@
 import type { NodeData } from '@cdd/harness/graph/graph'
-import { FileCommentsClientGenerated } from '@cdd/space/session/files/file-comments'
-import type { CommentComposing, CommentHandling, CommentTarget, ShownComment } from '@comment-box/comment-box-view'
+import { FileCommentsClientGenerated, type FileCommentData, type SubjectCommentData } from '@cdd/space/session/files/file-comments'
+import type { CommentComposing, CommentHandling, CommentTarget } from '@comment-box/comment-box-view'
 
 import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
 import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'
@@ -18,6 +18,10 @@ export class SessionComments implements CommentHandling {
   private followers = 0
   // Which ask is the latest: an ask answered after a newer one, or after the last follower left, asks nothing more.
   private asking = 0
+  // Whether the last read failed, so no view says there are no comments when they could not be read; the reason itself
+  // is told on the error icon alone.
+  private hasFailed = false
+  private readonly listeners = new Set<() => void>()
 
   constructor(private readonly page: FilesPage) {
     this.client = FileCommentsClientGenerated.named(page.api, page.link.sessionFile)
@@ -46,11 +50,34 @@ export class SessionComments implements CommentHandling {
     const ask = this.asking
     try {
       await this.client.show()
+      this.failed(false)
     } catch (failure) {
       this.page.notices.fail(`The session's comments were not read: ${reasonOf(failure)}`, 'Reading the comments of the session open in the guidance page')
+      this.failed(true)
     }
     if (ask !== this.asking || !this.followers) return
     if (this.every.some(comment => comment.state === 'sent')) this.readAgainTimer = setTimeout(() => void this.read(), SENT_REFRESH_MILLISECONDS)
+  }
+
+  // Whether the comments have not been read because their last read failed.
+  get readFailed(): boolean {
+    return this.hasFailed && !this.client.isRead
+  }
+
+  // A view subscribes here so it draws the comments again when they change or their read fails; the answer unsubscribes.
+  onChanged(listener: () => void): () => void {
+    const stopFollowingClient = this.client.onChanged(listener)
+    this.listeners.add(listener)
+    return () => {
+      stopFollowingClient()
+      this.listeners.delete(listener)
+    }
+  }
+
+  private failed(hasFailed: boolean): void {
+    if (this.hasFailed === hasFailed) return
+    this.hasFailed = hasFailed
+    for (const listener of this.listeners) listener()
   }
 
   private stopReading(): void {
@@ -59,8 +86,8 @@ export class SessionComments implements CommentHandling {
     this.readAgainTimer = null
   }
 
-  // Every comment, on lines and on nodes; none until they are read.
-  get every(): ShownComment[] {
+  // Every comment, on lines and then on nodes, each with what it is on in Python's words; none until they are read.
+  get every(): (FileCommentData | SubjectCommentData)[] {
     if (!this.client.isRead) return []
     return [...this.client.comments, ...this.client.subjectComments]
   }

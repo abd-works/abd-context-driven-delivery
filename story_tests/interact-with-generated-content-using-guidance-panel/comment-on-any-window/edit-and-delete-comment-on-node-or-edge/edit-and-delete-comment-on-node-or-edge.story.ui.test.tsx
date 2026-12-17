@@ -7,7 +7,7 @@
  *
  * Story: Edit And Delete Comment On Node Or Edge (.context/story-map.md, Comment On Any Window).
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { RightPanel } from '../../../../space/guidance_panel/app/right-panel'
@@ -15,7 +15,7 @@ import { RightPanelView } from '../../../../space/guidance_panel/app/right-panel
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
 import { SessionCommentsView } from '../../../../space/guidance_panel/app/shared/files/session-comments-view'
-import { ADD_BOOK_TO_CART, ADD_BOOK_TO_CART_ABOUT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
+import { ADD_BOOK_TO_CART, ADD_BOOK_TO_CART_ABOUT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
 
 // The right panel's list of the session's comments, each item's text as drawn.
 const listed = () => within(screen.getByRole('complementary', { name: "The session's comments" })).getAllByRole('listitem').map((item) => item.textContent)
@@ -52,6 +52,58 @@ describe('Edit And Delete Comment On Node Or Edge', () => {
         `${EMPTY_CART_COMMENT.anchor} — not sent${EMPTY_CART_COMMENT.text}`,
         `${ADD_BOOK_TO_CART_ABOUT} — processed${SPLIT_BY_PAYMENT}`,
       ])
+    })
+  })
+
+  // From the review of card 992fec96083f: the list said *No comments yet* while the comments were still being read and
+  // after their read failed, so a person with comments was told they had none.
+  describe('The right panel never says there are no comments before they are read', () => {
+    const server = new SessionCommentsServer()
+    let page: FilesPage
+    let panel: RightPanel
+    const rightPanel = () => screen.getByRole('complementary', { name: "The session's comments" })
+
+    beforeAll(() => {
+      page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
+      panel = new RightPanel(page)
+    })
+    afterAll(cleanup)
+
+    it("Given checkout-flow's comments hold *order.py:L12-L14*, not sent, and the session has not yet answered the guidance panel's ask for them", () => {
+      server.seed(EMPTY_CART_COMMENT)
+      server.holdNextShow()
+      render(
+        <>
+          <SessionCommentsView comments={page.sessionComments} onShowList={() => panel.showComments()} />
+          <RightPanelView panel={panel} files={page} />
+        </>,
+      )
+      expect(server.shows).toBe(1)
+    })
+
+    it("When the Person presses the words of the guidance panel's comment count", () => {
+      fireEvent.click(within(screen.getByLabelText('Comments')).getByRole('button', { name: /No comments not sent/ }))
+    })
+
+    it("Then the right panel says *Reading the session's comments…*, and not *No comments yet*", () => {
+      expect(within(rightPanel()).getByText("Reading the session's comments…")).toBeTruthy()
+      expect(within(rightPanel()).queryByText(/No comments yet/)).toBeNull()
+    })
+
+    it('When the session\'s answer fails with *the cdd server did not answer*', async () => {
+      server.refuseNextShow()
+      server.letShowGo()
+      await waitFor(() => expect(page.state.failures.length).toBe(1))
+    })
+
+    it("Then the right panel says *The session's comments were not read*, and not *No comments yet*", async () => {
+      expect(await within(rightPanel()).findByText("The session's comments were not read")).toBeTruthy()
+      expect(within(rightPanel()).queryByText(/No comments yet/)).toBeNull()
+    })
+
+    it("And the error icon holds *The session's comments were not read: the cdd server did not answer*, the reason the right panel leaves to it", () => {
+      expect(page.state.failures.map((each) => each.failure)).toEqual([`The session's comments were not read: ${NOT_ANSWERING}`])
+      expect(within(rightPanel()).queryByText(new RegExp(NOT_ANSWERING))).toBeNull()
     })
   })
 })

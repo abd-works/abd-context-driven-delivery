@@ -213,6 +213,12 @@ class FileComment(Comment):
             **self._sending_record,
         }
 
+    @property
+    @data_field
+    def on(self) -> str:
+        """What a person reads the comment as being on: the lines it is on, as its anchor names them."""
+        return self.anchor
+
 
 class CommentSubject:
     """Something a person comments on that is not lines of a file, such as a violation in a validation report or a
@@ -277,6 +283,12 @@ class SubjectComment(Comment):
     @property
     def record(self) -> CommentRecord:
         return {"subject": self.anchor, "about": self._subject.about, **self._sending_record}
+
+    @property
+    @data_field
+    def on(self) -> str:
+        """What a person reads the comment as being on: what its subject says it is, or its anchor when it says nothing."""
+        return self._subject.about or self.anchor
 
 
 @identity("session_file")
