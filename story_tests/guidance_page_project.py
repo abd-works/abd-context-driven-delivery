@@ -106,10 +106,11 @@ class GuidancePageProject:
             return json.loads(json.dumps(served.answer(tool, call), default=data_of))
 
     def epics_shown(self, checkout: Path) -> list[str]:
-        """The epics in the Stories tree the Knowledge Graph draws of checkout."""
+        """The epics in the Stories tree the Knowledge Graph draws of checkout, under its Story Map area."""
         self.ask(checkout, "graph.load_practice_roots")
         trees = self.ask(checkout, "graph.explorer_trees", {"filter": {"practices": ["stories"]}})
-        return [entry["label"] for tree in trees for entry in tree["children"] if entry["node"]["type"] in ("Epic", "StoryMap")]
+        areas = [entry for tree in trees for entry in tree["children"] if entry["node"]["type"] == "Area"]
+        return [entry["label"] for area in areas for entry in area["children"] if entry["node"]["type"] == "Epic"]
 
     def press(self, part: str, name: str, alone: bool = False) -> dict:
         """What a press on the stage, practice or format chip name leaves of checkout-flow's guidance selection, in the

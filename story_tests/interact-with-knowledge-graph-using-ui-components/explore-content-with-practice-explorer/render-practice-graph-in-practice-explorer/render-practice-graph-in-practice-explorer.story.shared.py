@@ -216,7 +216,8 @@ def _(s):
 
     @s.then("Restore Ticket, which only its story test holds, sits under Manage Tickets and Remove Tickets")
     def _(world):
-        expect((names_above(world, "Restore Ticket", world.listed), world.names.count("Restore Ticket"))).to(equal((["stories", "Manage Tickets", "Remove Tickets"], 1)))
+        # The Stories tree holds the epics under its Story Map area, beside its Increments (explorer_areas_spec).
+        expect((names_above(world, "Restore Ticket", world.listed), world.names.count("Restore Ticket"))).to(equal((["stories", "Story Map", "Manage Tickets", "Remove Tickets"], 1)))
 
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "A story map listed in markdown and drawio is read once, from its markdown")

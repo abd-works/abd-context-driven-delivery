@@ -35,7 +35,8 @@ def files_drawn(page: GuidancePageProject) -> tuple[set[str], list[str]]:
     map, so only the filter tells a drawing shown from one left out."""
     narrowed = page.graph_filter()
     answered = page.ask(page.repository, "session.graph_trees", {"session": "checkout-flow", "paths": page.files_listed(), "node_filter": narrowed})
-    epics = {entry["node"]["source"]["file"] for tree in answered["trees"] for entry in tree["children"] if entry["node"]["type"] == "Epic"}
+    areas = [entry for tree in answered["trees"] for entry in tree["children"] if entry["node"]["type"] == "Area"]
+    epics = {entry["node"]["source"]["file"] for area in areas for entry in area["children"] if entry["node"]["type"] == "Epic"}
     return epics, narrowed["written_in"]
 
 
