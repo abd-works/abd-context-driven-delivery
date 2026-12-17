@@ -35,13 +35,23 @@ const SCENARIOS = 'story_tests/manage-tickets/manage_tickets_story.test.md'
 
 const broken = (rule: string, location: string, line: number): ViolationData => ({ rule, practice: 'stories', node_id: `${location}:${line}`, subject: '', location, line, end_line: line, message: `${rule} at ${line}`, severity: 'error', scope: '', source: [] })
 
-// Each Stories fidelity's report as Session.open_report answers it: the story map's 2, the scenarios' 1, and none of
-// the practice's shared rules.
-const REPORTS: Record<string, ViolationsReportData> = {
-  '': { practice: 'stories', fidelity: '', title: 'stories shared', violations: [], files_listed: 0, files_read: 0, problems: [] },
-  story_map: { practice: 'stories', fidelity: 'story_map', title: 'stories story map', violations: [broken('epic-has-more-than-one-child', STORY_MAP, 4), broken('epic-has-more-than-one-child', STORY_MAP, 12)], files_listed: 1, files_read: 1, problems: [] },
-  scenarios: { practice: 'stories', fidelity: 'scenarios', title: 'stories scenarios', violations: [broken('scenario-has-a-then', SCENARIOS, 7)], files_listed: 1, files_read: 1, problems: [] },
+// Each Stories fidelity's violations, the story map's 2, the scenarios' 1, and none of the practice's shared rules, and
+// the report Session.open_report answers for the fidelities asked: one fidelity's under its own title, several under the
+// practice's.
+const VIOLATIONS: Record<string, ViolationData[]> = {
+  '': [],
+  story_map: [broken('epic-has-more-than-one-child', STORY_MAP, 4), broken('epic-has-more-than-one-child', STORY_MAP, 12)],
+  scenarios: [broken('scenario-has-a-then', SCENARIOS, 7)],
 }
+const reportOf = (fidelities: string[]): ViolationsReportData => ({
+  practice: 'stories',
+  fidelities,
+  title: fidelities.length === 1 ? `stories ${fidelities[0].replace('_', ' ') || 'shared rules'}` : 'stories',
+  violations: fidelities.flatMap((fidelity) => VIOLATIONS[fidelity]),
+  files_listed: fidelities.length,
+  files_read: fidelities.length,
+  problems: [],
+})
 
 // The guidance selection the session answers with Discovery and Specification chosen and Stories on.
 const SELECTION = {
@@ -57,14 +67,17 @@ const SELECTION = {
   is_cross_file: false,
 } as unknown as GuidanceSelectionData
 
-// The page as the right panel reaches it: the session answers each report asked for, and the session's comments send
+// The page as the right panel reaches it: the session answers each report asked for, or holds it while reading is set,
+// the cdd server's progress tells one more of the steps in told each time it is read, and the session's comments send
 // each fix asked of them (SessionComments.fix, which calls file-comments.fix with the chat chosen).
-function pageOf() {
-  const asked: string[] = []
+function pageOf({ told = [] as string[], reading = false } = {}) {
+  const asked: string[][] = []
   const fixed: string[][] = []
+  let read = 0
   const page = {
-    session: { openReport: async (_practice: string, fidelity: string) => { asked.push(fidelity); return REPORTS[fidelity] } },
+    session: { openReport: async (_practice: string, fidelities: string[]) => { asked.push(fidelities); return reading ? new Promise(() => undefined) : reportOf(fidelities) } },
     sessionComments: { fix: async (path: string, rule: string) => { fixed.push([path, rule]); return true } },
+    api: { post: async (path: string) => (path === '/cdd/progress' ? told.slice(0, ++read).map((message) => ({ tool: 'session.open_report', message })) : null) },
     openViolation: async () => undefined,
   } as unknown as FilesPage
   return { page, asked, fixed }
@@ -144,7 +157,7 @@ describe('Open Violations Window', () => {
       render(<GraphAndRightPanel panel={new RightPanel(page)} />)
       fireEvent.click(await screen.findByRole('button', { name: /^3 violations in stories/ }))
       await waitFor(() => expect(listed()).toHaveLength(3))
-      expect(asked).toEqual(['', 'story_map', 'scenarios'])
+      expect(asked).toEqual([['', 'story_map', 'scenarios']])
       expect(listed().map((item) => item.textContent)).toEqual([
         expect.stringContaining(`${STORY_MAP}:4`),
         expect.stringContaining(`${STORY_MAP}:12`),
@@ -177,6 +190,38 @@ describe('Open Violations Window', () => {
       fireEvent.click(await screen.findByRole('button', { name: `Fix ${STORY_MAP}:4` }))
       expect(await screen.findByText('Sent to chat')).toBeTruthy()
       expect(fixed).toEqual([[STORY_MAP, 'epic-has-more-than-one-child']])
+    })
+  })
+
+  describe('The right panel tells each file it reads while the report is read', () => {
+    const OLD_MAP = 'harness/.context/stories/story-map.md'
+    const TOLD = [`Reading 1 of 2 files: ${STORY_MAP}`, `Reading 2 of 2 files: ${OLD_MAP}`]
+    const panelHead = () => within(screen.getByRole('complementary')).getByRole('banner')
+
+    it('Given the session lists two files of the Stories story map, *.context/story-map.md* and an older map, *harness/.context/stories/story-map.md*', () => {
+      expect(TOLD).toHaveLength(2)
+    })
+
+    it("When the Person opens the story map's violations from its count", async () => {
+      const panel = new RightPanel(pageOf({ told: TOLD, reading: true }).page)
+      render(<RightPanelView panel={panel} files={null} />)
+      void panel.openReport('stories', 'story_map')
+      expect(await screen.findByRole('complementary')).toBeTruthy()
+    })
+
+    it('Then while the session reads the report, the right panel is headed *Violations report* and lists each step the session tells, *Reading 1 of 2 files: .context/story-map.md* then *Reading 2 of 2 files: harness/.context/stories/story-map.md*', async () => {
+      const panel = new RightPanel(pageOf({ told: TOLD, reading: true }).page)
+      render(<RightPanelView panel={panel} files={null} />)
+      void panel.openReport('stories', 'story_map')
+      await waitFor(() => expect(screen.getAllByText(TOLD[1]).length).toBeGreaterThan(0))
+      expect([panelHead().textContent, screen.getAllByText(TOLD[0]).length > 0]).toEqual([expect.stringContaining('Violations report'), true])
+    })
+
+    it('And once the report is read, the right panel is headed with the title the session gives it, *stories story map*', async () => {
+      const panel = new RightPanel(pageOf().page)
+      render(<RightPanelView panel={panel} files={null} />)
+      await panel.openReport('stories', 'story_map')
+      expect(await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' })).toBeTruthy()
     })
   })
 })

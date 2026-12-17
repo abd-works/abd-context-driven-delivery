@@ -117,12 +117,12 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 
 ## ViolationsReport
 
-The violations report of one collection of rules the guidance selection shows, a practice's shared rules or one fidelity's, as the right panel lists it: its title, each violation of the rules its count counts in the files the session lists for the fidelity (every fidelity of the practice the selection covers, for its shared rules), each file read in turn through the session's own read, so the report and the count agree, how many files it listed and read, and why each file that could not be read was not. A file listed but not there yet is not read.
+The violations report of the rules the guidance selection shows for one practice, as the right panel lists it: of one collection of rules, a practice's shared rules or one fidelity's, or of several fidelities of the practice at once, as a count in the Knowledge Graph opens them. It holds its title, each violation of the rules each collection's count counts in the files the session lists for its fidelity (every fidelity of the practice the selection covers, for its shared rules), each file read in turn through the session's own read, so the report and the counts agree, how many files it listed and read, and why each file that could not be read was not. A file listed but not there yet is not read.
 
-+ ViolationsReport(session: Session, practice: str, fidelity: str = '')
++ ViolationsReport(session: Session, practice: str, fidelities: list[str])
 ------
 + practice: str
-+ fidelity: str
++ fidelities: list[str]
 + title: str
 + violations: list[Violation]
 + files_listed: int

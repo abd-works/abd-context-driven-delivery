@@ -220,6 +220,14 @@ class GuidancePageServer {
     if (name?.[2] === 'listed-files') return { files: this.filesUnder(name[1]).filter((file) => file.is_listed), hidden_by_formats: [] };
     if (name?.[2] === 'file') return opened(String(body.path));
     if (name?.[2] === 'graph-members') return [];
+    // The violations report a count opens, as Session.open_report answers it: none here, under the title it gives.
+    if (name?.[2] === 'open-report') {
+      const fidelities = body.fidelities as string[];
+      const title = fidelities.length === 1 ? `${String(body.practice)} ${fidelities[0].replaceAll('_', ' ') || 'shared rules'}` : String(body.practice);
+      return { practice: body.practice, fidelities, title, violations: [], files_listed: 0, files_read: 0, problems: [] };
+    }
+    // The cdd server's progress (cdd.progress): no step told.
+    if (path === '/cdd/progress') return [];
     const ticket = /^\/ticket\/(.+)\/files-under-workpath$/.exec(path);
     if (ticket) return this.filesUnder(ticket[1]);
     return {};

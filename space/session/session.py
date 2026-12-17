@@ -312,9 +312,9 @@ class SessionGuidanceTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def open_report(self, practice: str, fidelity: str = "") -> ViolationsReport:
-        """Return the violations report of practice's rules, a practice's key such as stories, for fidelity, such as story_map, or its shared rules with fidelity empty, as the guidance panel's count of them opens it in the right panel: each violation of the rules the count counts (every rule of the collection while it is off) in each file the session lists for the fidelity, every fidelity of the practice the selection covers for its shared rules, each read in turn with its rules through file, so the report lists what the count counts; its title; how many files it listed and read; and why each file it could not read was not. A file listed but not there yet is not read. It tells whoever listens to the call which file it reads."""
-        return ViolationsReport(self, practice, fidelity).read()
+    def open_report(self, practice: str, fidelities: list[str]) -> ViolationsReport:
+        """Return the violations report of practice's rules, a practice's key such as stories, for each of fidelities, each a fidelity such as story_map or empty for the practice's shared rules, as the guidance panel's count of one collection, or the Knowledge Graph's count of the practice over every fidelity counted, opens it in the right panel: each violation of the rules each count counts (every rule of a collection while it is off) in each file the session lists for its fidelity, every fidelity of the practice the selection covers for its shared rules, each read in turn with its rules through file, so the report lists what the counts count; its title, the practice and its one fidelity in words or the practice alone for several; how many files it listed and read; and why each file it could not read was not. A file listed but not there yet is not read. It tells whoever listens to the call which file it reads."""
+        return ViolationsReport(self, practice, fidelities).read()
 
 
 @hosted_only

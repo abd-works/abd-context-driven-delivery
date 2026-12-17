@@ -5,11 +5,13 @@ Scenarios: open_violations_window_story.test.md beside this file.
 The validate scenarios run in a real browser (open-violations-window.story.ui_e2e_spec.py). The right panel a count opens
 is drawn by the page (*RightPanel*, *RightPanelView*), and its spec checks where it opens and that closing it gives the
 panes the whole width (`space/guidance_panel/app/right-panel.spec.ts`); the steps below check the report the session
-answers the panel (`session.open_report`), which reads each file the session lists for the fidelity in turn, and that it
+answers the panel (`session.open_report`), which reads each file the session lists for each fidelity in turn, and that it
 lists what the count counted.
 """
 
 from __future__ import annotations
+
+from unittest.mock import patch
 
 from expects import equal, expect
 from space.kanban.story_test import SharedStories
@@ -80,7 +82,7 @@ def _(s):
 
     @s.when("the Person opens the story map's violations from that count")
     def _(world):
-        world.report = world.data_of(session_of(world).open_report(practice="stories", fidelity="story_map"))
+        world.report = world.data_of(session_of(world).open_report(practice="stories", fidelities=["story_map"]))
         world.listed = sorted((each["rule"], each["location"], each["line"]) for each in world.report["violations"])
 
     @s.then("the right panel opens at the right of the panes, the whole height under the guidance panel, listing the three violations of the story map's rules with their rule, file and lines, the older map read in turn, and the panes share the width it leaves")
@@ -124,7 +126,7 @@ def _(s):
     @s.when("the Person presses the count on Stories in the Knowledge Graph app")
     def _(world):
         fidelities = [key.partition("/")[2] for key in collection_counts_of(world)]
-        world.reports = [world.data_of(session_of(world).open_report(practice="stories", fidelity=fidelity)) for fidelity in fidelities]
+        world.reports = [world.data_of(session_of(world).open_report(practice="stories", fidelities=fidelities))]
 
     @s.then("the right panel opens listing the 3 violations of every Stories fidelity the Person chose, each with its rule, file and lines")
     def _(world):
@@ -138,7 +140,7 @@ def _(s):
     def _(world):
         seed_stories_chosen(world)
         world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
-        report = world.data_of(session_of(world).open_report(practice="stories", fidelity="story_map"))
+        report = world.data_of(session_of(world).open_report(practice="stories", fidelities=["story_map"]))
         world.violation = min(report["violations"], key=lambda each: each["line"])
 
     @s.when("the Person presses Fix on that violation")
@@ -150,3 +152,25 @@ def _(s):
         fills = [message for message in world.data_of(world.Chat.load(CHECKOUT_CHAT).messages()) if message["kind"] == "fill"]
         states = {comment["state"] for comment in world.data_of(session_of(world).file_comments.on(path=STORY_MAP))}
         expect((len(fills), states)).to(equal((1, {"sent"})))
+
+
+@shared_stories.scenario("Open Violations Window", "The right panel tells each file it reads while the report is read")
+def _(s):
+    @s.given("the session lists two files of the Stories story map, *.context/story-map.md* and an older map, *harness/.context/stories/story-map.md*")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+        session_of(world).graph_trees(paths=LISTED)
+
+    @s.when("the Person opens the story map's violations from its count")
+    def _(world):
+        world.told = []
+        with patch("space.session.practices.guidance_selection.report_progress", world.told.append):
+            world.report = world.data_of(session_of(world).open_report(practice="stories", fidelities=["story_map"]))
+
+    @s.then("while the session reads the report, the right panel is headed *Violations report* and lists each step the session tells, *Reading 1 of 2 files: .context/story-map.md* then *Reading 2 of 2 files: harness/.context/stories/story-map.md*")
+    def _(world):
+        expect(world.told).to(equal([f"Reading 1 of 2 files: {STORY_MAP}", f"Reading 2 of 2 files: {OLD_MAP}"]))
+
+    @s.and_("once the report is read, the right panel is headed with the title the session gives it, *stories story map*")
+    def _(world):
+        expect(world.report["title"]).to(equal("stories story map"))

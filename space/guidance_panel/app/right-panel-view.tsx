@@ -18,20 +18,25 @@ export function RightPanelView({ panel, files }: { panel: RightPanel | null; fil
   if (shown === 'comments') return files ? <SessionCommentsListView comments={files.sessionComments} onClose={() => panel.close()} /> : null;
   const report = shown.answered;
   const violations = report?.violations ?? [];
-  const title = report?.title ?? `${shown.practice.replaceAll('_', ' ')} ${shown.fidelities.length === 1 ? shown.fidelities[0].replaceAll('_', ' ') : ''}`.trim();
+  // The session names the report once it answers (ViolationsReport.title); until then the panel says only what it is.
+  const title = report?.title;
   const byRule = new Map<string, ViolationData[]>();
   violations.forEach((violation) => byRule.set(violation.rule, [...(byRule.get(violation.rule) ?? []), violation]));
   return (
-    <aside className="right-panel" aria-label={`Violations of the ${title} rules`}>
+    <aside className="right-panel" aria-label={title ? `Violations of the ${title} rules` : 'Violations report'}>
       <header className="right-panel-head">
-        <span>
-          <span className={violations.length ? 'violation-count has-violations' : 'violation-count'}>{violations.length}</span> violations of the {title} rules
-        </span>
+        {title ? (
+          <span>
+            <span className={violations.length ? 'violation-count has-violations' : 'violation-count'}>{violations.length}</span> violations of the {title} rules
+          </span>
+        ) : (
+          <span>Violations report</span>
+        )}
         <button type="button" aria-label="Close the right panel" title="Close" onClick={() => panel.close()}>
           ✕
         </button>
       </header>
-      {panel.isReading ? <LoadProgressView loadingLabel={`Reading the files of ${title}…`} loadingLog={[]} /> : null}
+      {panel.isReading ? <LoadProgressView loadingLabel="Reading the violations report…" loadingLog={panel.log} /> : null}
       {shown.failure ? (
         <p className="files-note" role="alert">
           The report was not read: {shown.failure}

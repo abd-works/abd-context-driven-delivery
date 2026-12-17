@@ -376,7 +376,7 @@ Mixed into *Session*: the published tools that read and change its guidance sele
 ----
 + guidance_selection(): GuidanceSelection
 	// the selection's parts change themselves: a stage, a practice, a fidelity, a format group, a collection of rules or one rule, each by its own tool, so the session has no toggle that takes a part and a name
-+ open_report(practice: str, fidelity: str = ''): ViolationsReport
++ open_report(practice: str, fidelities: list[str]): ViolationsReport
 
 ## SessionFilterTools
 

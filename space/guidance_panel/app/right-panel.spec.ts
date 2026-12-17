@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ViolationData } from '@cdd/harness/graph/graph';
 import type { ViolationsReportData } from '@cdd/space/session/session';
@@ -13,7 +13,7 @@ const broken = (rule: string, location: string, line: number) => ({ rule, locati
 // second file was not read.
 const STORY_MAP_REPORT: ViolationsReportData = {
   practice: 'stories',
-  fidelity: 'story_map',
+  fidelities: ['story_map'],
   title: 'stories story map',
   violations: [broken('verb-noun-format', '.context/story-map.md', 5), broken('verb-noun-format', '.context/story-map.md', 9)],
   files_listed: 2,
@@ -21,16 +21,19 @@ const STORY_MAP_REPORT: ViolationsReportData = {
   problems: ['.context/old-map.md was not read: it was moved'],
 };
 
-// The page as the right panel reads it: its session, which answers each report asked for, or fails with failure.
-function pageOf(answer: () => Promise<ViolationsReportData | null>): { page: FilesPage; asked: string[][] } {
-  const asked: string[][] = [];
+// The page as the right panel reads it: its session, which answers each report asked for, or fails with failure, and
+// the cdd server's progress, which tells each step in told, one more each time it is read.
+function pageOf(answer: () => Promise<ViolationsReportData | null>, told: string[] = []): { page: FilesPage; asked: unknown[][] } {
+  const asked: unknown[][] = [];
+  let read = 0;
   const page = {
     session: {
-      openReport: async (practice: string, fidelity: string) => {
-        asked.push([practice, fidelity]);
+      openReport: async (practice: string, fidelities: string[]) => {
+        asked.push([practice, fidelities]);
         return answer();
       },
     },
+    api: { post: async (path: string) => (path === '/cdd/progress' ? told.slice(0, ++read).map((message) => ({ tool: 'session.open_report', message })) : null) },
   } as unknown as FilesPage;
   return { page, asked };
 }
@@ -46,7 +49,7 @@ describe('the right panel', () => {
 
     it('should ask the session for the report of that practice and fidelity', async () => {
       const { asked } = await opened();
-      expect(asked).toEqual([['stories', 'story_map']]);
+      expect(asked).toEqual([['stories', ['story_map']]]);
     });
 
     it('should show the violations the session answered', async () => {
@@ -80,6 +83,26 @@ describe('the right panel', () => {
       void panel.openReport('stories', 'story_map');
       expect(panel.isReading).toBe(true);
     });
+
+    // Open Violations Window, 'The right panel tells each file it reads while the report is read': the session told
+    // each file it read, and the panel showed none of it (card 2dc248f02571, item 4).
+    it('should list each step the session tells', async () => {
+      const told = ['Reading 1 of 2 files: .context/story-map.md', 'Reading 2 of 2 files: harness/.context/stories/story-map.md'];
+      const { page } = pageOf(() => new Promise(() => undefined), told);
+      const panel = new RightPanel(page);
+      void panel.openReport('stories', 'story_map');
+      await vi.waitFor(() => expect(panel.log).toEqual(told));
+    });
+  });
+
+  // A count in the Knowledge Graph opens the practice over every fidelity counted: one report the session answers,
+  // headed as the session heads it.
+  describe("with a practice's violations opened over several fidelities", () => {
+    it('should ask the session for one report of every fidelity', async () => {
+      const { page, asked } = pageOf(async () => ({ ...STORY_MAP_REPORT, fidelities: ['', 'story_map'], title: 'stories' }));
+      await new RightPanel(page).openPractice('stories', ['', 'story_map']);
+      expect(asked).toEqual([['stories', ['', 'story_map']]]);
+    });
   });
 
   describe('when the session does not answer the report', () => {
@@ -96,7 +119,7 @@ describe('the right panel', () => {
   describe('when a later press opens another report before the first is answered', () => {
     it('should show the later one', async () => {
       let answerFirst: (report: ViolationsReportData) => void = () => undefined;
-      const answers = [new Promise<ViolationsReportData>((resolve) => (answerFirst = resolve)), Promise.resolve({ ...STORY_MAP_REPORT, fidelity: 'scenarios' })];
+      const answers = [new Promise<ViolationsReportData>((resolve) => (answerFirst = resolve)), Promise.resolve({ ...STORY_MAP_REPORT, fidelities: ['scenarios'] })];
       const { page } = pageOf(() => answers.shift() ?? Promise.resolve(null));
       const panel = new RightPanel(page);
       const first = panel.openReport('stories', 'story_map');

@@ -723,12 +723,18 @@ class GuidanceSelection:
 
 
 class ViolationsReport:
-    """The violations report of one collection of rules the guidance selection shows, a practice's shared rules or one fidelity's, as the right panel lists it: its title, each violation of the rules its count counts in the files the session lists for the fidelity (every fidelity of the practice the selection covers, for its shared rules), each file read in turn through the session's own read, so the report and the count agree, how many files it listed and read, and why each file that could not be read was not. A file listed but not there yet is not read."""
+    """The violations report of the rules the guidance selection shows for one practice, as the right panel lists it: of
+    one collection of rules, a practice's shared rules or one fidelity's, or of several fidelities of the practice at
+    once, as a count in the Knowledge Graph opens them. It holds its title, each violation of the rules each collection's
+    count counts in the files the session lists for its fidelity (every fidelity of the practice the selection covers,
+    for its shared rules), each file read in turn through the session's own read, so the report and the counts agree, how
+    many files it listed and read, and why each file that could not be read was not. A file listed but not there yet is
+    not read."""
 
-    def __init__(self, session: Session, practice: str, fidelity: str = "") -> None:
+    def __init__(self, session: Session, practice: str, fidelities: list[str]) -> None:
         self._session = session
         self._practice = practice
-        self._fidelity = fidelity
+        self._fidelities = list(fidelities)
         self._violations: list[Violation] = []
         self._files_read = 0
         self._problems: list[str] = []
@@ -741,30 +747,34 @@ class ViolationsReport:
 
     @property
     @data_field
-    def fidelity(self) -> str:
-        """The fidelity whose own rules it reports, such as `story_map`; empty for the practice's shared rules."""
-        return self._fidelity
+    def fidelities(self) -> list[str]:
+        """The fidelities whose rules it reports, each named as `story_map` is, or empty for the practice's shared rules."""
+        return list(self._fidelities)
 
     @property
     @data_field
     def title(self) -> str:
-        """What the right panel heads it with: the practice and the fidelity in words, or the practice's shared rules."""
-        fidelity = self._fidelity.replace("_", " ") if self._fidelity else "shared rules"
-        return f"{self._practice.replace('_', ' ')} {fidelity}"
+        """What the right panel heads it with: the practice and its one fidelity in words, or the practice's shared rules;
+        the practice alone in words when it reports several fidelities."""
+        practice = self._practice.replace("_", " ")
+        if len(self._fidelities) != 1:
+            return practice
+        fidelity = self._fidelities[0].replace("_", " ") or "shared rules"
+        return f"{practice} {fidelity}"
 
     @property
     @data_field
     def violations(self) -> list[Violation]:
-        """Each violation of the rules counted, in the order the files were read: those of the collection not turned off
+        """Each violation of the rules counted, in the order the files were read: those of each collection not turned off
         alone while it is on, every one of its rules while it is off."""
         return list(self._violations)
 
     @property
     @data_field
     def files_listed(self) -> int:
-        """How many files the session lists for the fidelity, every fidelity of the practice the selection covers for its
-        shared rules, that a page lists for the selection and are there to read."""
-        return len(self._paths)
+        """How many files the session lists for its fidelities, every fidelity of the practice the selection covers for
+        its shared rules, that a page lists for the selection and are there to read, counted once for each fidelity."""
+        return sum(len(paths) for _, paths in self._reads)
 
     @property
     @data_field
@@ -779,41 +789,47 @@ class ViolationsReport:
         return list(self._problems)
 
     def read(self) -> ViolationsReport:
-        """Read each file listed in turn with its rules, through the session's own read of its live graph, which is what
-        the count counts, telling whoever listens which file it reads; answer itself."""
-        slugs = self._slugs
-        for number, path in enumerate(self._paths, start=1):
-            report_progress(f"Reading {number} of {len(self._paths)} files: {path}")
-            try:
-                found = self._session.file(path, rules=True).violations
-            except Exception as failure:  # a file the session cannot read is named in the report, never ends it
-                self._problems.append(f"{path} was not read: {failure}")
-                continue
-            self._files_read += 1
-            self._violations.extend(shown.violation for shown in found if shown.violation.rule in slugs)
+        """Read each file listed for each fidelity in turn with its rules, through the session's own read of its live
+        graph, which is what the counts count, telling whoever listens which file it reads, numbered over every file of
+        every fidelity; answer itself."""
+        total = self.files_listed
+        number = 0
+        for slugs, paths in self._reads:
+            for path in paths:
+                number += 1
+                report_progress(f"Reading {number} of {total} files: {path}")
+                self._read_file(path, slugs)
         return self
 
-    @property
-    def _collection(self) -> RulesCollection | None:
-        key = f"{self._practice}/{self._fidelity}" if self._fidelity else self._practice
-        return next((collection for collection in self._session.guidance.rules if collection.key == key), None)
+    def _read_file(self, path: str, slugs: set[str]) -> None:
+        try:
+            found = self._session.file(path, rules=True).violations
+        except Exception as failure:  # a file the session cannot read is named in the report, never ends it
+            self._problems.append(f"{path} was not read: {failure}")
+            return
+        self._files_read += 1
+        self._violations.extend(shown.violation for shown in found if shown.violation.rule in slugs)
 
-    @property
-    def _slugs(self) -> set[str]:
-        collection = self._collection
+    @functools.cached_property
+    def _reads(self) -> list[tuple[set[str], list[str]]]:
+        """For each fidelity, the rules its count counts and the files it reads them in."""
+        return [(self._slugs_of(fidelity), self._paths_of(fidelity)) for fidelity in self._fidelities]
+
+    def _slugs_of(self, fidelity: str) -> set[str]:
+        key = f"{self._practice}/{fidelity}" if fidelity else self._practice
+        collection = next((collection for collection in self._session.guidance.rules if collection.key == key), None)
         if collection is None:
             return set()
         return {rule.slug for rule in collection.rules if rule.is_on or not collection.is_on}
 
-    @functools.cached_property
-    def _paths(self) -> list[str]:
+    def _paths_of(self, fidelity: str) -> list[str]:
         output = self._session.own_practices.get(self._practice)
         if output is None:
             return []
         guidance = self._session.guidance
         covered = guidance.covered
-        listing = guidance.listing([fidelity.slug for fidelity in covered])
-        fidelities = [fidelity for fidelity in covered if fidelity.practice_guidance.key == self._practice and (not self._fidelity or fidelity.name == self._fidelity)]
-        entries = (listing.of_fidelity(fidelity.slug, entry) for fidelity in fidelities for entries in output.of_fidelity(fidelity).written.files_to_review().values() for entry in entries)
+        listing = guidance.listing([each.slug for each in covered])
+        fidelities = [each for each in covered if each.practice_guidance.key == self._practice and (not fidelity or each.name == fidelity)]
+        entries = (listing.of_fidelity(each.slug, entry) for each in fidelities for entries in output.of_fidelity(each).written.files_to_review().values() for entry in entries)
         return list(dict.fromkeys(entry.path for entry in entries if entry.exists and entry.is_listed))
 

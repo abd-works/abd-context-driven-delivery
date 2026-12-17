@@ -59,3 +59,10 @@ Requested (the person, 2026-11-26): "a right-click menu on the file viewer's fol
 *Given* the right panel lists the story map's violation of epic-has-more-than-one-child on Manage Tickets, and the guidance panel chose a chat for messages  
 *When* the Person presses Fix on that violation  
 *Then* the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through file-comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat
+
+#### Scenario: The right panel tells each file it reads while the report is read
+
+*Given* the session lists two files of the Stories story map, *.context/story-map.md* and an older map, *harness/.context/stories/story-map.md*  
+*When* the Person opens the story map's violations from its count  
+*Then* while the session reads the report, the right panel is headed *Violations report* and lists each step the session tells, *Reading 1 of 2 files: .context/story-map.md* then *Reading 2 of 2 files: harness/.context/stories/story-map.md*  
+  *And* once the report is read, the right panel is headed with the title the session gives it, *stories story map*

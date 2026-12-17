@@ -4,6 +4,7 @@ rise: its wait holds no interpreter, so the cdd server's watch counts it as wait
 import threading
 import time
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from expects import be_above, be_below, equal, expect
 from mamba import before, context, description, it
@@ -183,7 +184,7 @@ with description("the violations report a rules count opens") as self:
     with context("of one fidelity's own rules"):
         with before.each:
             self.session = _ReportedSession({"story_map": STORY_MAP_FILES, "scenarios": SCENARIOS_FILES})
-            self.report = ViolationsReport(self.session, "stories", "story_map").read()
+            self.report = ViolationsReport(self.session, "stories", ["story_map"]).read()
 
         with it("should list the violations of that fidelity's rules alone, in its own files"):
             expect(rules_of(self.report)).to(equal(["story-has-actor"]))
@@ -193,7 +194,7 @@ with description("the violations report a rules count opens") as self:
 
     with context("of a practice's shared rules"):
         with before.each:
-            self.report = ViolationsReport(_ReportedSession({"story_map": STORY_MAP_FILES, "scenarios": SCENARIOS_FILES}), "stories").read()
+            self.report = ViolationsReport(_ReportedSession({"story_map": STORY_MAP_FILES, "scenarios": SCENARIOS_FILES}), "stories", [""]).read()
 
         with it("should list the violations of the shared rules in the files of every fidelity of the practice"):
             expect(rules_of(self.report)).to(equal(["verb-noun-format"] * 3))
@@ -201,9 +202,32 @@ with description("the violations report a rules count opens") as self:
         with it("should be headed with the practice's shared rules"):
             expect(self.report.title).to(equal("stories shared rules"))
 
+    # Open Violations Window, 'A count in the Knowledge Graph opens its practice's violations in the right panel': the
+    # page read one report for each fidelity and joined them, and headed the joined one with a title of its own.
+    with context("of several fidelities of a practice, as a count in the Knowledge Graph opens them"):
+        with before.each:
+            self.report = ViolationsReport(_ReportedSession({"story_map": STORY_MAP_FILES, "scenarios": SCENARIOS_FILES}), "stories", ["story_map", "scenarios"]).read()
+
+        with it("should list the violations of each fidelity's own rules, in each fidelity's files"):
+            expect(rules_of(self.report)).to(equal(["story-has-actor", "given-when-then"]))
+
+        with it("should count the files each fidelity listed and read"):
+            expect((self.report.files_listed, self.report.files_read)).to(equal((3, 3)))
+
+        with it("should be headed with the practice in words"):
+            expect(self.report.title).to(equal("stories"))
+
+    # Open Violations Window, 'The right panel tells each file it reads while the report is read'.
+    with context("that is read"):
+        with it("should tell each file it reads, numbered over every file of every fidelity"):
+            told: list[str] = []
+            with patch("space.session.practices.guidance_selection.report_progress", told.append):
+                ViolationsReport(_ReportedSession({"story_map": STORY_MAP_FILES, "scenarios": SCENARIOS_FILES}), "stories", ["story_map", "scenarios"]).read()
+            expect(told).to(equal(["Reading 1 of 3 files: .context/story-map.md", "Reading 2 of 3 files: story_tests/cart/add-book.md", "Reading 3 of 3 files: story_tests/cart/remove-book.md"]))
+
     with context("with a file it cannot read"):
         with before.each:
-            self.report = ViolationsReport(_ReportedSession({"scenarios": SCENARIOS_FILES}, unreadable=("story_tests/cart/add-book.md",)), "stories").read()
+            self.report = ViolationsReport(_ReportedSession({"scenarios": SCENARIOS_FILES}, unreadable=("story_tests/cart/add-book.md",)), "stories", [""]).read()
 
         with it("should name the file and why in its problems"):
             expect(self.report.problems).to(equal(["story_tests/cart/add-book.md was not read: story_tests/cart/add-book.md is not UTF-8"]))
@@ -217,8 +241,8 @@ with description("the violations report a rules count opens") as self:
             self.session.collections["stories/scenarios"].rules[0].is_on = False
 
         with it("should leave that rule's violations out while its rules are on"):
-            expect(rules_of(ViolationsReport(self.session, "stories", "scenarios").read())).to(equal([]))
+            expect(rules_of(ViolationsReport(self.session, "stories", ["scenarios"]).read())).to(equal([]))
 
         with it("should list every rule's violations while its rules are off, as the count counts them"):
             self.session.collections["stories/scenarios"].is_on = False
-            expect(rules_of(ViolationsReport(self.session, "stories", "scenarios").read())).to(equal(["given-when-then"]))
+            expect(rules_of(ViolationsReport(self.session, "stories", ["scenarios"]).read())).to(equal(["given-when-then"]))
