@@ -3,6 +3,8 @@
 // page shows it the moment it is made, keeps showing it while the map is read again, and shows the map as answered
 // again only when the save is refused. Each edit names nodes by path; saved names the path the file gave a
 // node the page still shows as being added, once its add answered.
+import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
+import type { NodeEntry } from '@cdd/harness/graph/node-view'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 
 export type ShownEdit = (map: StoryMapData, saved: (path: string) => string) => StoryMapData
@@ -119,4 +121,31 @@ export function delivered(story: { file: string; read_path: string }, increment:
       return { ...each, stories: each.read_path === increment ? [...others, story] : others }
     }),
   })
+}
+
+// A field of the map's nodes as the page names it, such as descriptionText, as the map holds it, description_text.
+const heldAs = (field: string): string => field.replace(/[A-Z]/g, capital => `_${capital.toLowerCase()}`)
+
+// The one drawing of what the person entered in a node's view (NodeEntry), on the node at path: a field typed sets the
+// map's field of that name, a step's text its name as well, since a step's words are its name; a rename, a description
+// and a removal draw as those edits do anywhere on the page; an example's cell changed sets that cell of its row. An
+// entry no drawing knows draws nothing, and the map the edit answers shows it.
+export function enteredOn(path: string, entry: NodeEntry): ShownEdit {
+  if ('field' in entry) return fieldEntered(path, entry.field, String(entry.value))
+  if (entry.operation === 'remove') return removed(path)
+  if (entry.operation === 'rename') return renamed(path, String(entry.values.name))
+  if (entry.operation === 'editField') return cellEntered(path, String(entry.values.field), String(entry.values.text))
+  return DRAWS_NOTHING
+}
+
+function fieldEntered(path: string, field: string, value: string): ShownEdit {
+  if (field === 'name') return renamed(path, value)
+  if (field === 'descriptionText') return described(path, value)
+  if (field === 'text') return changed(path, node => ({ ...node, text: value, name: value }))
+  return changed(path, node => ({ ...node, [heldAs(field)]: value }))
+}
+
+// A cell of an example's row; a node with no row has its field of that name set.
+function cellEntered(path: string, field: string, text: string): ShownEdit {
+  return changed(path, node => (node.row ? { ...node, row: { ...(node.row as Record<string, string>), [field]: text } } : { ...node, [heldAs(field)]: text }))
 }

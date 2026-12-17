@@ -352,7 +352,8 @@ story.change_actor("Customer")
 ```
 
 *Then* the card shows the actor *Customer*
-*And* the story map writes *Add Book To Cart* with the actor *Customer*
+*And* the story map writes *Add Book To Cart* with the actor *Customer*  
+*Then* the card shows the actor *Customer* the moment it is entered, before the change answers
 
 #### Scenario: A story added to an epic's lane is added to the map
 
@@ -413,6 +414,12 @@ epic.move_under(holder)
 
 *Then* the Story Editor says the move is refused because *Wrap Gifts* is under *Sell Books*
 *But* the story map keeps *Wrap Gifts* under *Sell Books*
+
+#### Scenario: An edit entered on a story card reaches the page's catch as a Stories node
+
+*Given* the Story Editor is drawn inside a page that catches what the person enters in every node view  
+*When* the Person picks *Then* as the keyword of a step of *Add Book To Cart*, or changes a cell of one of its examples  
+*Then* the page catches the entry on the step or the example, a node of the Stories practice, as it catches one entered in any node view
 
 ## Story: Edit DDD Node In Practice Explorer
 

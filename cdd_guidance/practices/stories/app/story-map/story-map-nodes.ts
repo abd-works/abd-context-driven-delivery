@@ -11,9 +11,10 @@ import { StepClientGenerated, type StepData } from '@cdd/practices/stories/model
 import { StoryClientGenerated, type StoryData } from '@cdd/practices/stories/model/story'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
+import type { NodeEntry } from '@cdd/harness/graph/node-view'
 
 import type { StoryMapClient } from './story-map-client'
-import { changed, delivered, described, movedAfter, movedBefore, movedUnder, removed, renamed, type ShownEdit } from './story-map-shown-edits'
+import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 export type Answer = Promise<StoryMapClient | null>
@@ -119,6 +120,9 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
     return this.sentNode.read_path
   }
 
+  // Read already: the map the node was made from is the read, so the base node view draws it at once.
+  readonly isRead = true
+
   // Whether this is the new node the person is still naming, which nothing has been sent for yet.
   get isBeingNamed(): boolean {
     return this.id === BEING_NAMED
@@ -159,22 +163,36 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
     return this.sentNode.description_text
   }
 
-  // Each edit below is shown on the page at once and saved through the node's own tool (StoryMapClient.edited).
+  // Each edit below is shown on the page at once, drawn as the same entry made in the node's view draws, and saved
+  // through the node's own tool (StoryMapClient.edited).
   rename(name: string): Answer {
-    return this.edited(renamed(this.id, name), tools => tools.rename(name))
+    return this.sentAsEntered({ operation: 'rename', values: { name } }, () => this.saved(tools => tools.rename(name)))
   }
 
   describe(this: StoryNodeOnPage<DescribedNodeTools>, description: string): Answer {
-    return this.edited(described(this.id, description), tools => tools.editDescription(description))
+    return this.sentAsEntered({ field: 'descriptionText', value: description }, () => this.saved(tools => tools.editDescription(description)))
   }
 
   remove(): Answer {
-    return this.edited(removed(this.id), tools => tools.remove())
+    return this.sentAsEntered({ operation: 'remove', values: {} }, () => this.saved(tools => tools.remove()))
   }
 
-  // shown made on the page at once, and save made with the node's tools, naming it as its file does.
+  // What the person entered on the node, drawn on the map the node is on at once (enteredOn) while send saves it: the
+  // one way an edit entered in the node's view, or made here, is shown and saved, on the map of the file holding the
+  // node, which a story's scenarios file has of its own.
+  sentAsEntered(entry: NodeEntry, send: () => Answer): Answer {
+    return this.map.edited(this.id, enteredOn(this.id, entry), send)
+  }
+
+  // An edit made with the node's tools, naming it as its file does, the map it answers taken on: what a node view
+  // built on the base node view sends, through the page's sending, which draws it (EnteredEdits).
+  saved(save: (tools: Tools) => Edit): Answer {
+    return this.map.answerTo(this.map.afterAdded(this.id, path => save(this.tools(path))))
+  }
+
+  // shown made on the page at once, and save made with the node's tools.
   protected edited(shown: ShownEdit, save: (tools: Tools) => Edit): Answer {
-    return this.map.edited(this.id, shown, () => this.map.answerTo(this.map.afterAdded(this.id, saved => save(this.tools(saved)))))
+    return this.map.edited(this.id, shown, () => this.saved(save))
   }
 
   // What Delete asks before it removes the node: its kind, its name, and what goes with it.
@@ -364,11 +382,6 @@ export class StoryOnPage extends StoryNodeOnPage<StoryClientGenerated> {
     return this.story.actor
   }
 
-  // Name actor as the one the story serves, or each of several, in place of every one it had, shown at once and saved through the story's own tool.
-  changeActor(actor: string): Answer {
-    return this.edited(changed(this.id, story => ({ ...story, actor })), tools => tools.changeActor(actor))
-  }
-
   // The story's acceptance-test files, which open in the chat bar's file viewer.
   get acceptanceTests(): string[] {
     return this.story.acceptance_tests
@@ -400,7 +413,7 @@ export class StoryOnPage extends StoryNodeOnPage<StoryClientGenerated> {
   }
 }
 
-export class ScenarioOnPage extends StoryNodeOnPage {
+export class ScenarioOnPage extends StoryNodeOnPage<ScenarioClientGenerated> {
   constructor(
     map: StoryMapClient,
     scenario: SentNode,
@@ -445,7 +458,7 @@ export class ScenarioOnPage extends StoryNodeOnPage {
   }
 }
 
-export class StepOnPage extends StoryNodeOnPage {
+export class StepOnPage extends StoryNodeOnPage<StepClientGenerated> {
   constructor(
     map: StoryMapClient,
     private readonly step: StepData,
@@ -488,19 +501,10 @@ export class StepOnPage extends StoryNodeOnPage {
     return this.step.text
   }
 
-  rename(text: string): Answer {
-    return this.map.edited(this.id, changed(this.id, step => ({ ...step, text, name: text })), () => this.map.answerTo(this.tools().rename(text)))
-  }
-
   // The keywords this step's line may open with: Given, When or Then for a step of its scenario, And or But for one
   // chained onto a step, since another would take it into or out of the chain it stands in.
   get keywordsTaken(): readonly StepKeyword[] {
     return this.chained ? CHAINED_KEYWORDS : SCENARIO_KEYWORDS
-  }
-
-  editKeyword(keyword: StepKeyword): Answer {
-    const written = keyword[0].toUpperCase() + keyword.slice(1)
-    return this.map.edited(this.id, changed(this.id, step => ({ ...step, keyword: written })), () => this.map.answerTo(this.tools().editKeyword(written)))
   }
 
   protected tools(path = this.sentNode.read_path): StepClientGenerated {
@@ -534,13 +538,18 @@ export class ExampleOnPage {
     return !(column === 'example' && this.example.named_by_its_place)
   }
 
-  // A cell of the example's row; the column that names it renames it.
-  editField(field: string, cellText: string): Answer {
-    return this.map.edited(this.id, changed(this.id, example => ({ ...example, row: { ...(example.row as Record<string, string>), [field]: cellText } })), () => this.map.answerTo(this.tools.editField(field, cellText)))
+  // Read already, as every node of the map is (StoryNodeOnPage.isRead).
+  readonly isRead = true
+
+  // An edit made with the example's tools, the map it answers taken on: a cell changed, where the column that names it
+  // renames it, or the example removed, each sent from its node view (StoryNodeOnPage.saved).
+  saved(save: (tools: ExampleClientGenerated) => Edit): Answer {
+    return this.map.answerTo(save(this.tools))
   }
 
-  remove(): Answer {
-    return this.map.edited(this.id, removed(this.id), () => this.map.answerTo(this.tools.remove()))
+  // What the person entered on the example, drawn on its map at once while send saves it (StoryNodeOnPage.sentAsEntered).
+  sentAsEntered(entry: NodeEntry, send: () => Answer): Answer {
+    return this.map.edited(this.id, enteredOn(this.id, entry), send)
   }
 
   get removalQuestion(): string {

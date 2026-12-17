@@ -6,10 +6,13 @@
 import React, { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
-import { SavingView } from '@cdd/harness/graph/node-edits-views';
+import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-views';
+import { NodeViewPartsFor, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
+import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { StoryMapClient } from './story-map-client';
+import { EnteredEdits } from './story-map-entered-edits';
 import { useWaitShown, WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
@@ -20,7 +23,6 @@ import {
   type EpicOnPage,
   type IncrementOnPage,
   type ScenarioOnPage,
-  type StepKeyword,
   type StepOnPage,
   type StoryOnPage,
   type StoryNodeOnPage,
@@ -1600,7 +1602,7 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
               from={lane}
               adds={(name) => onAddAfter(named(name, newName))}
             />
-            <RemoveNodeButton title={names.remove} node={lane} edit={edit} />
+            <RemoveNodeButton title={names.remove} node={lane} onRemove={() => edit(() => lane.remove())} />
           </span>}
         </div>
       </div>
@@ -1609,7 +1611,7 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
         : <NodeNameInput node={lane} edit={edit} className="node-label" />}
       {folded.has(lane.id) && <span className="folded-holds">{lane.holds}</span>}
       {!isEpicsOwnStories && expandedNodeIds.has(lane.id) && (
-        <DescriptionEditor key={lane.description} node={lane} edit={edit} />
+        <DescriptionEditor node={lane} kind="epic" />
       )}
       {!isEpicsOwnStories && (
         <div className={`lane-drop-inside${dropInsideActive ? ' drop-target-active' : ''}`} aria-label={`Drop inside ${lane.name}`} title={`Drop an epic or sub-epic here to put it inside ${lane.name}`} {...dropInside} />
@@ -1705,7 +1707,7 @@ function IncrementLabel({
         }}
         onBlur={save}
       />
-      <RemoveNodeButton title="Delete Increment" node={increment} edit={edit} />
+      <RemoveNodeButton title="Delete Increment" node={increment} onRemove={() => edit(() => increment.remove())} />
     </div>
   );
 }
@@ -1762,11 +1764,14 @@ function NewStoryCard({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
 
 // The card's header: its drag handle, the buttons that add, expand and remove stories, and its name, edited in place.
 // A story added after this one goes before the story that follows it in its row.
-function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeClick, onExpand, edit, dragHandlers }: StoryCardProps) {
+// The story's own controls, its actor, its name and its Delete, are built on the Stories practice's base node view, so
+// what the person enters in them is drawn, saved and caught as it is in every node view.
+function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeClick, onExpand, dragHandlers }: StoryCardProps) {
   const { draggable: storyDraggable, onDragStart: storyOnDragStart, onDragEnd: storyOnDragEnd } = dragHandlers;
   const following = row.stories[row.stories.findIndex((each) => each.id === story.id) + 1];
   return (
     <div className="story-card-header" onClick={() => onNodeClick(story.id)} onDoubleClick={focusNameFieldOnDoubleClick}>
+      <StoriesNodeViewGenerated node={story} kind="story">{(edited) => (<>
       <div className="type-label-row">
         <div className="type-label-left">
           {isFirst && (
@@ -1785,39 +1790,39 @@ function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeCli
               {isExpanded ? '▲' : '▼'}
             </button>
             <AddNodeButton className="node-btn plus-btn" title="Add Story" from={row} adds={(name) => row.newStory(named(name, NEW_NAMES.story), following, increment)} />
-            <RemoveNodeButton title="Delete Story" node={story} edit={edit} />
+            <RemoveNodeButton title="Delete Story" node={story} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, () => story.saved((tools) => tools.remove()), false)} />
           </span>
         </div>
       </div>
-      <StoryActorEditor story={story} edit={edit} />
-      <StoryNameEditor story={story} edit={edit} />
+      <StoryActorEditor story={story} edited={edited} />
+      <StoryNameEditor story={story} edited={edited} />
+      </>)}</StoriesNodeViewGenerated>
     </div>
   );
 }
 
 // Who the story serves, its heading's actor or actors (`Customer, Clerk`), changed in place and saved on Enter or when the person leaves the
 // field; an empty field names no one.
-function StoryActorEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
-  const [actor, setActor] = useState(story.actor);
-  useEffect(() => setActor(story.actor), [story.actor]);
-  const save = () => {
-    const typed = actor.trim();
-    if (typed !== story.actor) edit(() => story.changeActor(typed));
+// The field keeps what is typed and shows the story's actor anew whenever the map changes it.
+function StoryActorEditor({ story, edited }: { story: StoryOnPage; edited: NodeEdited }) {
+  const save = (field: HTMLInputElement) => {
+    const actor = field.value.trim();
+    if (actor !== story.actor) void edited.sent({ field: 'actor', value: actor }, () => story.saved((tools) => tools.changeActor(actor)), false);
   };
   return (
     <input
+      key={story.actor}
       className="story-actor-input"
       aria-label={`Actor of ${story.name}`}
       placeholder="actor"
-      value={actor}
+      defaultValue={story.actor}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
-      onChange={(e) => setActor(e.target.value)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') { e.preventDefault(); save(); }
-        if (e.key === 'Escape') setActor(story.actor);
+        if (e.key === 'Enter') { e.preventDefault(); save(e.currentTarget); }
+        if (e.key === 'Escape') e.currentTarget.value = story.actor;
       }}
-      onBlur={save}
+      onBlur={(e) => save(e.currentTarget)}
     />
   );
 }
@@ -1829,21 +1834,23 @@ function StoryActorEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'
 // non-breaking space, made plain text: plain spaces, its ends trimmed, as the story map's file reads a name back.
 const plainName = (typed: string) => typed.replace(/\u00a0/g, ' ').trim();
 
-function StoryNameEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
-  const [editName, setEditName] = useState(story.name);
+function StoryNameEditor({ story, edited }: { story: StoryOnPage; edited: NodeEdited }) {
   // A content-editable field draws its text only when the story's name changes, so a cleared name is put back by hand.
-  const saveName = (field: HTMLElement) => saveTypedName(editName, story, (name) => { field.textContent = name; setEditName(name); }, edit);
+  const saveName = (field: HTMLElement) => {
+    const name = plainName(field.textContent || '');
+    if (!name) field.textContent = story.name;
+    else if (name !== story.name) void edited.sent({ operation: 'rename', values: { name } }, () => story.saved((tools) => tools.rename(name)), false);
+  };
   return (
     <div
       key={story.name}
       className="story-name-input"
       contentEditable={true}
       suppressContentEditableWarning={true}
-      onInput={(e) => setEditName(plainName(e.currentTarget.textContent || ''))}
       onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectWholeName(e.currentTarget); }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); saveName(e.currentTarget); }
-        if (e.key === 'Escape') { e.currentTarget.textContent = story.name; setEditName(story.name); e.currentTarget.blur(); }
+        if (e.key === 'Escape') { e.currentTarget.textContent = story.name; e.currentTarget.blur(); }
       }}
       onBlur={(e) => saveName(e.currentTarget)}
       onClick={(e) => e.stopPropagation()}
@@ -1892,7 +1899,7 @@ function StoryExpansionPanel({ story, edit, onOpenFile }: StoryCardProps) {
   const holders = [story, ...inFiles];
   return (
     <div className="story-expansion-panel">
-      <DescriptionEditor key={story.description} node={story} edit={edit} />
+      <DescriptionEditor node={story} kind="story" />
       <AcceptanceTestsView files={story.acceptanceTests} onOpen={onOpenFile} />
       <div className="section-heading">
         <span>Scenarios</span>
@@ -1974,7 +1981,7 @@ function NewNodeNameField({ node, kind, placeholder, edit, className }: { node: 
 
 // A node's Delete: it asks whether the person is sure, naming the node and what goes with it, and removes the node only
 // on yes, so one stray press never takes a sub-epic and its stories off the map.
-function RemoveNodeButton({ title, node, edit }: { title: string; node: { removalQuestion: string; remove(): Answer }; edit: Edit }) {
+function RemoveNodeButton({ title, node, onRemove }: { title: string; node: { removalQuestion: string }; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
   const [rightwards, setRightwards] = useState(false);
   const question = useRef<HTMLSpanElement>(null);
@@ -1990,7 +1997,7 @@ function RemoveNodeButton({ title, node, edit }: { title: string; node: { remova
       {asking && (
         <span ref={question} className={`add-node-popover-card remove-node-question${rightwards ? ' opens-rightwards' : ''}`} role="dialog" aria-label={`${title} dialog`}>
           <span>{node.removalQuestion}</span>
-          <button className="save-inline-btn" type="button" autoFocus onClick={() => { setAsking(false); edit(() => node.remove()); }}>Delete</button>
+          <button className="save-inline-btn" type="button" autoFocus onClick={() => { setAsking(false); onRemove(); }}>Delete</button>
           <button className="cancel-inline-btn" type="button" onClick={() => setAsking(false)}>Cancel</button>
         </span>
       )}
@@ -2002,27 +2009,12 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
   const stepDragRef = useRef<string | null>(null);
   // An And or But step is dragged among the steps chained onto its own step only, so it keeps a ref of its own.
   const andDragRef = useRef<string | null>(null);
-  const [scenarioName, setScenarioName] = useState(scenario.name);
-  const saveScenarioName = () => saveTypedName(scenarioName, scenario, setScenarioName, edit);
 
   return (
     <div className="scenario-panel">
       <div className="scenario-header">
         <span className="drag-handle" aria-hidden="true">⠿</span>
-        <input
-          className="scenario-name-input"
-          value={scenarioName}
-          placeholder="Scenario name…"
-          onClick={(e) => e.stopPropagation()}
-          onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
-          onChange={(e) => setScenarioName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); saveScenarioName(); }
-            if (e.key === 'Escape') setScenarioName(scenario.name);
-          }}
-          onBlur={saveScenarioName}
-        />
-        <RemoveNodeButton title="Delete Scenario" node={scenario} edit={edit} />
+        <ScenarioHeaderControls scenario={scenario} />
       </div>
 
       <div className="steps-section">
@@ -2038,8 +2030,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
               {...makeDragHandlers(stepDragRef, step.id, () => scenario.steps.map((s) => s.id), (ids) => edit(() => scenario.reorderSteps(ids)))}
             >
               <span className="drag-handle" aria-hidden="true">⠿</span>
-              <StepEditor key={`${step.id}-${step.keyword}-${step.text}`} step={step} edit={edit} />
-              <RemoveNodeButton title="Delete Step" node={step} edit={edit} />
+              <StepEditor step={step} />
               {step.ands.length > 0 && (
                 <ol className="step-list step-ands">
                   {step.ands.map((chained) => (
@@ -2049,8 +2040,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
                       {...makeDragHandlers(andDragRef, chained.id, () => step.ands.map((s) => s.id), (ids) => edit(() => step.reorderAnds(ids)))}
                     >
                       <span className="drag-handle" aria-hidden="true">⠿</span>
-                      <StepEditor key={`${chained.id}-${chained.keyword}-${chained.text}`} step={chained} edit={edit} />
-                      <RemoveNodeButton title="Delete Step" node={chained} edit={edit} />
+                      <StepEditor step={chained} />
                     </li>
                   ))}
                 </ol>
@@ -2060,42 +2050,80 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
         </ol>
       </div>
 
-      <ExampleTableView scenario={scenario} edit={edit} />
+      <ExampleTableView scenario={scenario} />
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// StepEditor — inline-editable step (keyword selector + text). A keyword is saved through the step's edit_keyword as
-// soon as it is picked, the text through its edit_text when the field is left or Enter pressed.
-// ---------------------------------------------------------------------------
-function StepEditor({ step, edit }: { step: StepOnPage; edit: Edit }) {
-  const [text, setText] = useState(step.text);
-  const save = () => { if (text !== step.text) edit(() => step.rename(text)); };
+// A scenario's name, edited in place, and its Delete, built on the Stories practice's base node view. A name cleared to
+// nothing saves nothing and the field shows the scenario's name again.
+function ScenarioHeaderControls({ scenario }: { scenario: ScenarioOnPage }) {
   return (
-    <span className="step-editor">
-      <select
-        className="step-type-select"
-        aria-label="Step keyword"
-        value={step.keyword}
-        onChange={(e) => { const keyword = e.target.value as StepKeyword; if (keyword !== step.keyword) edit(() => step.editKeyword(keyword)); }}
-      >
-        {step.keywordsTaken.map((each) => <option key={each} value={each}>{each}</option>)}
-      </select>
-      <input
-        className="step-text-input"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(); } if (e.key === 'Escape') { setText(step.text); } }}
-        onBlur={save}
-      />
-    </span>
+    <StoriesNodeViewGenerated node={scenario} kind="scenario">{(edited) => {
+      const save = (field: HTMLInputElement) => {
+        const name = field.value.trim();
+        if (!name) field.value = scenario.name;
+        else if (name !== scenario.name) void edited.sent({ operation: 'rename', values: { name } }, () => scenario.saved((tools) => tools.rename(name)), false);
+      };
+      return (<>
+        <input
+          key={scenario.name}
+          className="scenario-name-input"
+          defaultValue={scenario.name}
+          placeholder="Scenario name…"
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(e.currentTarget); }
+            if (e.key === 'Escape') e.currentTarget.value = scenario.name;
+          }}
+          onBlur={(e) => save(e.currentTarget)}
+        />
+        <RemoveNodeButton title="Delete Scenario" node={scenario} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, () => scenario.saved((tools) => tools.remove()), false)} />
+      </>);
+    }}</StoriesNodeViewGenerated>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// StepEditor — inline-editable step (keyword selector + text) and its Delete, built on the Stories practice's base node
+// view. A keyword is saved through the step's edit_keyword as soon as it is picked, written as the step's line writes
+// it (Then), the text through its rename when the field is left or Enter pressed.
+// ---------------------------------------------------------------------------
+const writtenKeyword = (keyword: string): string => keyword[0]!.toUpperCase() + keyword.slice(1);
+
+function StepEditor({ step }: { step: StepOnPage }) {
+  return (
+    <StoriesNodeViewGenerated node={step} kind="step">{(edited) => {
+      const save = (field: HTMLInputElement) => {
+        const text = field.value;
+        if (text !== step.text) void edited.sent({ field: 'text', value: text }, () => step.saved((tools) => tools.rename(text)), false);
+      };
+      const pick = (keyword: string) => {
+        if (keyword.toLowerCase() !== step.keyword) void edited.sent({ field: 'keyword', value: keyword }, () => step.saved((tools) => tools.editKeyword(keyword)), false);
+      };
+      return (<>
+        <span className="step-editor">
+          <select className="step-type-select" aria-label="Step keyword" value={writtenKeyword(step.keyword)} onChange={(e) => pick(e.target.value)}>
+            {step.keywordsTaken.map((each) => <option key={each} value={writtenKeyword(each)}>{each}</option>)}
+          </select>
+          <input
+            key={step.text}
+            className="step-text-input"
+            defaultValue={step.text}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(e.currentTarget); } if (e.key === 'Escape') e.currentTarget.value = step.text; }}
+            onBlur={(e) => save(e.currentTarget)}
+          />
+        </span>
+        <RemoveNodeButton title="Delete Step" node={step} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, () => step.saved((tools) => tools.remove()), false)} />
+      </>);
+    }}</StoriesNodeViewGenerated>
   );
 }
 
 // A scenario's examples as the story model holds them: a row per example. Each cell its row has is edited through that
 // example's edit_field when it changes; a column only other rows have stays empty and read only.
-function ExampleTableView({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edit }) {
+function ExampleTableView({ scenario }: { scenario: ScenarioOnPage }) {
   if (!scenario.examples.length) return null;
   const columns = scenario.exampleColumns;
   return (
@@ -2113,10 +2141,10 @@ function ExampleTableView({ scenario, edit }: { scenario: ScenarioOnPage; edit: 
                 <td key={column}>
                   {!(column in example.row) ? null : !example.isEditable(column)
                     ? <span className="example-cell-read-only" aria-label={`${column} of ${example.name}`}>{example.row[column]}</span>
-                    : <ExampleCellEditor key={`${example.id}-${example.row[column]}`} label={`${column} of ${example.name}`} value={example.row[column]!} onSave={(value) => edit(() => example.editField(column, value))} />}
+                    : <StoriesNodeViewGenerated node={example} kind="example">{(edited) => <ExampleCellEditor key={example.row[column]} label={`${column} of ${example.name}`} value={example.row[column]!} onSave={(text) => void edited.sent({ operation: 'editField', values: { field: column, text } }, () => example.saved((tools) => tools.editField(column, text)), false)} />}</StoriesNodeViewGenerated>}
                 </td>
               ))}
-              <td><RemoveNodeButton title="Delete Example" node={example} edit={edit} /></td>
+              <td><StoriesNodeViewGenerated node={example} kind="example">{(edited) => <RemoveNodeButton title="Delete Example" node={example} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, () => example.saved((tools) => tools.remove()), false)} />}</StoriesNodeViewGenerated></td>
             </tr>
           ))}
         </tbody>
@@ -2128,39 +2156,44 @@ function ExampleTableView({ scenario, edit }: { scenario: ScenarioOnPage; edit: 
 
 // One cell of an example's row, saved when it changes and the person leaves it or presses Enter.
 function ExampleCellEditor({ label, value, onSave }: { label: string; value: string; onSave: (value: string) => void }) {
-  const [text, setText] = useState(value);
-  const save = () => { if (text !== value) onSave(text); };
+  const save = (field: HTMLInputElement) => { if (field.value !== value) onSave(field.value); };
   return (
     <input
       className="example-cell-input"
       aria-label={label}
-      value={text}
+      defaultValue={value}
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') setText(value); }}
-      onBlur={save}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(e.currentTarget); } if (e.key === 'Escape') e.currentTarget.value = value; }}
+      onBlur={(e) => save(e.currentTarget)}
     />
   );
 }
 
-// What the story map says about a node, under its heading; saved through the node's edit_description when it changes.
-function DescriptionEditor({ node, edit }: { node: StoryNodeOnPage<DescribedNodeTools>; edit: Edit }) {
-  const [text, setText] = useState(node.description);
-  const save = () => { if (text.trim() !== node.description) edit(() => node.describe(text)); };
+// What the story map says about a node, under its heading, built on the Stories practice's base node view; saved
+// through the node's edit_description when it changes.
+function DescriptionEditor({ node, kind }: { node: StoryNodeOnPage<DescribedNodeTools>; kind: 'epic' | 'story' }) {
   return (
-    <div className="description-section">
-      <div className="section-heading"><span>Description</span></div>
-      <textarea
-        className="description-input"
-        aria-label={`Description of ${node.name}`}
-        value={text}
-        placeholder="What the story map says about it…"
-        onChange={(e) => setText(e.target.value)}
-        onClick={(e) => e.stopPropagation()}
-        onBlur={save}
-        onKeyDown={(e) => { if (e.key === 'Escape') setText(node.description); }}
-      />
-    </div>
+    <StoriesNodeViewGenerated node={node} kind={kind}>{(edited) => {
+      const save = (field: HTMLTextAreaElement) => {
+        const text = field.value;
+        if (text.trim() !== node.description) void edited.sent({ field: 'descriptionText', value: text }, () => node.saved((tools) => tools.editDescription(text)), false);
+      };
+      return (
+        <div className="description-section">
+          <div className="section-heading"><span>Description</span></div>
+          <textarea
+            key={node.description}
+            className="description-input"
+            aria-label={`Description of ${node.name}`}
+            defaultValue={node.description}
+            placeholder="What the story map says about it…"
+            onClick={(e) => e.stopPropagation()}
+            onBlur={(e) => save(e.currentTarget)}
+            onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.value = node.description; }}
+          />
+        </div>
+      );
+    }}</StoriesNodeViewGenerated>
   );
 }
 
@@ -2447,6 +2480,9 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   // A save that runs long shows what the server is doing in the message area.
   const saveShown = useWaitShown(map.saving.state === 'saving');
   const scenariosFiles = useMemo(() => new ScenariosFilesOpened(map.api), [map.api]);
+  // The map's sending, lent to every node view on the canvas, and the entry hook it draws each of their edits from.
+  const sending = useMemo(() => new EnteredEdits(client, edit), [client, edit]);
+  const parts = useMemo<NodeViewParts>(() => ({ entered: (entered) => sending.entered(entered) }), [sending]);
 
   return (
     <main className="story-map-workspace">
@@ -2457,7 +2493,11 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
       {saveShown && <WaitShownView shown={saveShown} waitingFor="Saving" />}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
         <ScenariosFilesContext.Provider value={scenariosFiles}>
-          <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={showInChat} folds={folds} />
+          <NodeViewPartsFor practice="stories" parts={parts}>
+            <EditsSentThrough sending={sending}>
+              <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={showInChat} folds={folds} />
+            </EditsSentThrough>
+          </NodeViewPartsFor>
         </ScenariosFilesContext.Provider>
       </div>
       <MapSavingView map={map} />

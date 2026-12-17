@@ -417,7 +417,7 @@ describe('an edit through the story map tools', () => {
 
   it('should send a keyword picked in the step editor at once, without the text being left', async () => {
     const posted = await openedPage({ '/edit-keyword': WITH_EXAMPLES }, '')
-    fireEvent.change((await screen.findAllByRole('combobox', { name: 'Step keyword' }))[0]!, { target: { value: 'then' } })
+    fireEvent.change((await screen.findAllByRole('combobox', { name: 'Step keyword' }))[0]!, { target: { value: 'Then' } })
     await waitFor(() => expect(posted.filter(each => each.path.endsWith('/edit-keyword')).map(each => each.body)).toEqual([{ keyword: 'Then' }]))
   })
 

@@ -1496,3 +1496,9 @@ body {
   outline: 1px solid var(--accent-soft);
   outline-offset: 1px;
 }
+
+/* A node view a card's controls are built on (the Stories practice's base node view) draws no box of its own, so the
+   controls inside it lay out as the card places them. */
+.cdd-node-view {
+  display: contents;
+}
