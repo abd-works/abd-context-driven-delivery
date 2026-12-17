@@ -457,6 +457,13 @@ A practice node class, one whose nodes the knowledge graph holds, whose tools do
 + NodeClassNotNamedByPlace(name: str, identity: tuple[str, ...])
 ------
 
+## ChildNotAddedByItsTool : ValueError
+
+A child a practice node class declares in child_added_by (AddedBy) that its tool cannot add by the name a person types: the class has no tool of that name, or the tool takes an argument it cannot go without that neither the name typed nor the AddedBy gives. The Knowledge Graph's + would leave the child out without a word, so the install stops, naming the kind, the child and the tool or argument missing (card 59b066c258c3).
+
++ ChildNotAddedByItsTool(kind: str, child: str, missing: str, tool: str)
+------
+
 ## SkippedTool : Exception
 
 One published tool, handler, or toolset a server skipped so it could serve the rest: its toolset could not be loaded, its name or arguments were wrong, or it raised while answering.

@@ -30,10 +30,16 @@ from harness.installation.install_target import InstallTarget  # noqa: E402
 from harness.installation.repository_toolsets import RepositoryToolsets  # noqa: E402
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.installation.language_adapter import (  # noqa: E402
+    ChildNotAddedByItsTool,
     LanguageAdapters,
     MissingIdentityError,
+    NodeClassNotNamedByPlace,
     PublishedSchema,
 )
+from harness.agent_tools import agent_toolset  # noqa: E402
+from harness.agent_tools.agent_tools import tool_subject  # noqa: E402
+from harness.agent_tools.tool_call import ToolCall  # noqa: E402
+from harness.graph.declared_tools import AddedBy  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _KANBAN = (
@@ -53,6 +59,20 @@ def _install(install_path, references=_KANBAN):
         adapters.record(ToolsetReference.parsed(reference).made())
     adapters.write_all()
     return adapters
+
+
+# The toolsets a practice node's data names besides its own, which its install is given so their types resolve.
+_NODE_PEERS = ("space.session.practices.practice_session_output:FidelitySessionOutput",)
+
+
+def _install_made_up(toolset_class):
+    """Install a made-up toolset class beside the peers its data names, as a repository's install would write it."""
+    out = Path(SPEC_FOLDERS.made(prefix="language-adapter-made-up-"))
+    adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), out), RepositoryToolsets(_REPO))
+    for reference in _NODE_PEERS:
+        adapters.record(ToolsetReference.parsed(reference).made())
+    adapters.record(ToolsetReference.of(toolset_class).made())
+    return adapters.write_all()
 
 
 def _between(text, start, end):
@@ -782,6 +802,28 @@ with description("a language adapter"):
             with it("should draw the node with its view, leaving out each operation the tree offers beside it"):
                 expect(self.epic).to(contain("operations={offeredBeside('moveBefore', 'moveUnder', 'newEpic', 'newStory', 'remove', 'rename')}"))
 
+            # From the review of card 4b1c03dc98d6: a child whose tool needed an argument nothing gave was left out of the
+            # + without a word, so the person never saw the child and nobody knew why.
+            with context("with a child a tool written by hand adds, given no argument the tool cannot go without"):
+                with it("should stop the install, naming the kind, the child and the argument"):
+                    from cdd_guidance.practices.stories.model.story_map import Scenario
+
+                    @agent_toolset
+                    class StepTypeUntold(Scenario):
+                        child_added_by = {"Then": AddedBy("new_step", "text")}
+
+                    expect(lambda: _install_made_up(StepTypeUntold)).to(raise_error(ChildNotAddedByItsTool, contain("StepTypeUntold", "Then", "step_type")))
+
+            with context("with a child added through a tool the class does not have"):
+                with it("should stop the install, naming the kind, the child and the tool"):
+                    from cdd_guidance.practices.stories.model.story_map import Scenario
+
+                    @agent_toolset
+                    class StepToolMisnamed(Scenario):
+                        child_added_by = {"Then": AddedBy("new_steps", "text", step_type="then")}
+
+                    expect(lambda: _install_made_up(StepToolMisnamed)).to(raise_error(ChildNotAddedByItsTool, contain("StepToolMisnamed", "Then", "new_steps")))
+
         with description("a view of a node whose add of a child answers the node itself"):
             with it("should save no field through that add, whose name argument names the child it adds"):
                 expect(self.story_map).not_to(contain("storyMap.newEpic(value as string)"))
@@ -853,12 +895,38 @@ with description("a language adapter"):
                         "useReadFirst" in self.story or "ReadFailedView" in self.story,
                     ]).to(equal([True, True, True, False]))
 
+                with it("should import its edits class, which builds each child it adds as graph.batch is sent"):
+                    expect(self.story).to(contain("import { StoryClientGenerated, StoryEdits, type Story, type StoryData } from './story'\n"))
+
+            with context("with a practice node that moves under another, as a region"):
+                with it("should import its edits class, which builds its move as graph.batch is sent"):
+                    expect(self.region).to(contain("import { RegionClientGenerated, RegionEdits, type Region, type RegionData } from './region'\n"))
+
             with context("with a practice node its tools never rename, remove or move, as a context mapping"):
                 with it("should be built on its practice's base view too"):
                     expect(self.context_mapping).to(contain("    <DddNodeViewGenerated node={contextMapping} kind=\"context-mapping\" read={() => contextMapping.show()} editOptions={editOptions}>\n"))
 
                 with it("should be listed among its practice's kinds, with nothing offered beside it"):
                     expect([self.ddd.splitlines()[-1:], "operations={" in self.context_mapping]).to(equal([["export const DDD_NODE_KINDS: NodeKind[] = [contextMappingKind]"], False]))
+
+                with it("should import no edits class, since its kind builds no edit"):
+                    expect(self.context_mapping).to(contain("import { ContextMappingClientGenerated, type ContextMapping, type ContextMappingData } from './context-mapping'\n"))
+
+            # From the review of card 4c0db17feca3: nothing showed the install stops for such a class rather than write it
+            # as a plain object's view.
+            with context("with a practice node class its tools name by something other than its file and its path"):
+                with it("should stop the install, naming the class and what its tools name a node by"):
+                    from cdd_guidance.practices.ddd.model.nodes import ContextMapping
+
+                    @identity("name")
+                    @agent_toolset
+                    class NamedByItsName(ContextMapping):
+                        @classmethod
+                        @tool_subject
+                        def load(cls, name: str, *, call: ToolCall) -> "NamedByItsName":
+                            raise NotImplementedError
+
+                    expect(lambda: _install_made_up(NamedByItsName)).to(raise_error(NodeClassNotNamedByPlace, contain("NamedByItsName", "by name")))
 
     with description("a published schema"):
         with it("should keep only what checking a sent value needs"):

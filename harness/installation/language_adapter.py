@@ -990,6 +990,16 @@ class NodeClassNotNamedByPlace(ValueError):
         self.identity = identity
 
 
+class ChildNotAddedByItsTool(ValueError):
+    """A child a practice node class declares in child_added_by (AddedBy) that its tool cannot add by the name a person types: the class has no tool of that name, or the tool takes an argument it cannot go without that neither the name typed nor the AddedBy gives. The Knowledge Graph's + would leave the child out without a word, so the install stops, naming the kind, the child and the tool or argument missing (card 59b066c258c3)."""
+
+    def __init__(self, kind: str, child: str, missing: str, tool: str) -> None:
+        self.kind = kind
+        self.child = child
+        self.missing = missing
+        self.tool = tool
+
+
 class TypeScriptViews:
     """Starting-point React views of one object: never a finished page, always composed or copied by the application.
     A practice node class's view is built on its practice's base view over the base node view; any other object's is a
