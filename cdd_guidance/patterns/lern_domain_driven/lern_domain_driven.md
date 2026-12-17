@@ -230,7 +230,7 @@ An aggregate whose rules and state live in the Python CDD domain follows `patter
 | `<aggregate>.ts` | Optional: only types or logic the page needs that Python does not hold. `{Object}`, the shared base, is generated, and nothing uses it directly |
 | `<aggregate>-node.ts` | None: `{Object}Adapter` is generated |
 | `<aggregate>-routes.ts` | None: mount the generated `{object}Routes` once, with `cdd-routes.ts` from `patterns-cdd-architecture` |
-| `<aggregate>-client.tsx` | `{Object}Client extends {Object}ClientGenerated`. A person acts on it; it does the page's work with the other page clients and calls up to the generated client to reach the routes |
+| `<aggregate>-client.tsx` | `{Object}Client`, which holds the object's `{Object}ClientGenerated` and composes it, never extends it. A person acts on it; it does the page's work with the other page clients and calls the generated client to reach the routes; what a page would add to the object is a field and an operation of the Python object, generated into the client |
 | `<aggregate>.json`, `{Domain}Repository` | None: the tool is the store |
 
 Its server tier drives `{Object}Adapter` against a real cdd server on a throwaway project, where an aggregate this application owns drives `{Domain}Node`.

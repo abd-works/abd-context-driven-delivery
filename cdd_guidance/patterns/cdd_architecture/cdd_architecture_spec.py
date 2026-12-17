@@ -101,3 +101,9 @@ with description("a CDD architecture pattern"):
         with it("should have every template the guidance names"):
             for template in _TEMPLATES:
                 expect((_MODULE_DIR / "templates" / template).is_file()).to(be_true)
+
+        with it("should teach a page's client to hold the generated client and compose it, in every template and example, never to extend it"):
+            taught = [_MODULE_DIR / "templates" / "README.md", _MODULE_DIR / "templates" / "src/{context}/{object}/{object}-client.tsx",
+                      _MODULE_DIR / "_examples" / "examples.md", _MODULE_DIR.parent / "lern_domain_driven" / "lern_domain_driven.md"]
+            extending = [str(path.name) for path in taught if re.search(r"extends \S*ClientGenerated", path.read_text(encoding="utf-8"))]
+            expect(extending).to(equal([]))

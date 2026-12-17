@@ -8,7 +8,7 @@ templates/
     ├── cdd/
     │   └── cdd-routes.ts               ← one per application: mounts every generated {object}Routes
     └── {context}/{object}/
-        └── {object}-client.tsx         ← {Object}Client extends {Object}ClientGenerated: what only the page knows
+        └── {object}-client.tsx         ← {Object}Client holds {Object}ClientGenerated and composes it: what only the page knows
 ```
 
 `{Object}Data`, `{Object}`, `{Object}Adapter`, `{Object}ClientGenerated`, `{object}Routes`, and `CddConnection` are not templated, because the installer writes them to `<install path>/language-adapters/typescript/` from the Python. Annotate the domain class with `@language_adapter(language="typescript")` and `@identity(...)`, annotate each property the application reads with `@data_field`, and install.

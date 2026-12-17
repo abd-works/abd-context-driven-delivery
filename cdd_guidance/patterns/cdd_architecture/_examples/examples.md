@@ -29,12 +29,14 @@ export class TicketNode extends TicketAdapter {
 }
 ```
 
-**Repaired.** The generated route reads the arguments against the tool's schema, and the page's subclass adds only what the page knows.
+**Repaired.** The generated route reads the arguments against the tool's schema, and the page's class holds the generated client, never extends it, and adds only what the page knows.
 
 ```ts
-export class TicketClient extends TicketClientGenerated {
-  override async moveTo(stage: string, done?: boolean): Promise<this | null> {
-    const moved = await super.moveTo(stage, done)
+export class TicketClient {
+  constructor(readonly client: TicketClientGenerated, private readonly page: BoardPage) {}
+
+  async moveTo(stage: string, done?: boolean): Promise<TicketClientGenerated | null> {
+    const moved = await this.client.moveTo(stage, done)
     await this.page.reader.refresh()
     return moved
   }
