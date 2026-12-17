@@ -108,14 +108,21 @@ describe('Display Child Tickets In Parent', () => {
   describe("that a person has dragged a child's row onto another stage's list", () => {
     async function dropped() {
       writeChild('confirm-order')
-      const { page } = await board.page()
+      const { page, asked } = await board.page()
       await ticketOn(page, ACTIVE).childTickets[0].drops.dropInStage('Specification', false, true)
-      return page.board.tickets.find(ticket => ticket.name === 'confirm-order')!
+      return { child: page.board.tickets.find(ticket => ticket.name === 'confirm-order')!, asked }
     }
 
     it('should land the child in that stage, pulled out of its parent', async () => {
-      const child = await dropped()
+      const { child } = await dropped()
       expect([child.column.name, child.isPulledOut]).toEqual(['Specification', true])
+    })
+
+    // Python pulls it out and moves it in one call, so a drop it refuses leaves the child in its parent's card.
+    it('should send the drop to Python in one call', async () => {
+      const { asked } = await dropped()
+      const sent = asked.filter(request => request.path.startsWith('/api/ticket/confirm-order/')).map(request => [request.path, request.body])
+      expect(sent).toEqual([['/api/ticket/confirm-order/drop-in-stage', { stage: 'Specification', done: false, keeps_parent: true }]])
     })
   })
 

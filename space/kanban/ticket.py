@@ -273,12 +273,19 @@ class TicketMoveTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def move_before(self, other: Ticket) -> Ticket:
-        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes with its work left as it is, which a ticket with an open child is refused. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children takes each open child with it into another stage. A child stacked inside its parent's card is no card of its own, so a drop of it, or above it, is refused with CardNotInColumnError before anything moves."""
+    def drop_in_stage(self, stage: str, done: bool = False, keeps_parent: bool = True) -> Ticket:
+        """Drop ticket on stage's In progress, or its Done when done is true, in one move, as dragging its card onto that list does. A child stacked inside its parent's card leaves the card first: pulled out and still keeping its parent, or, when keeps_parent is false (an Alt-drag), with no parent at all; then it moves into that list unless it is there already, a parent taking each open child that stands behind that place with it. stage is matched in any capitals. The stage is found, and every session.json the move writes is read, before anything is written, so a stage the board does not have (NotAStageError) or a record that cannot be read refuses the drop with ticket left in its parent's card as it was. Committed on main and pushed."""
+        return self.moves.drop_in_stage(stage, done, keeps_parent).in_answer()
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def move_before(self, other: Ticket, leaving: list[str] | None = None) -> Ticket:
+        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes, doing with its work what leaving names, as ticket.close does (none leaves it as it is), which a ticket with an open child is refused; so an open ticket dropped above a closed one closes through its Close dialog and is placed in this one call. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children takes each open child with it into another stage. A child stacked inside its parent's card is no card of its own, so a drop of it, or above it, is refused with CardNotInColumnError before anything moves."""
         for card in (self, other):
             if card.is_stacked:
                 raise CardNotInColumnError(card.key, other.column.name)
-        beside = self.moves.move_beside(other)
+        beside = self.moves.move_beside(other, leaving or [])
         Card.move_before(beside, other)
         return beside.in_answer()
 
@@ -1055,13 +1062,33 @@ class TicketMoves:
             return ticket.to_backlog()
         return self._placed_with_children(ticket.board.stage(stage), done)
 
-    def move_beside(self, other: Ticket) -> Ticket:
+    def drop_in_stage(self, stage: str, done: bool, keeps_parent: bool) -> Ticket:
+        """Dropped on stage's In progress, or its Done when done: a stacked child leaves its parent's card first, pulled
+        out and keeping its parent, or with none when keeps_parent is false; then it moves there unless it is there
+        already. The stage is found and every session.json the move writes is read before the first write, so a refusal
+        leaves the child in its parent's card."""
+        ticket = self._ticket
+        target = ticket.board.stage(stage)
+        lands = ticket.column is not target or ticket.is_done != done
+        moving = [*self._family_behind(StagePlace(target, done)), ticket] if lands else [ticket]
+        for relative in moving:
+            relative.marks.refuse_unreadable()
+        if ticket.is_stacked:
+            hierarchy = ticket.session.hierarchy
+            if keeps_parent:
+                hierarchy.mark_pulled_out()
+            else:
+                hierarchy.set_parent(None)
+            ticket.forget_reads()
+        return self._placed_with_children(target, done) if lands else ticket
+
+    def move_beside(self, other: Ticket, leaving: list[str]) -> Ticket:
         """Into the column and list other is in, so the ticket can be placed next to it: itself where it is there
-        already; closed, its work left as it is, beside a closed ticket; else in other's stage, In progress or Done as
-        other is."""
+        already; beside a closed ticket, closed, doing with its work what leaving names; else in other's stage, In
+        progress or Done as other is."""
         ticket = self._ticket
         if other.is_closed:
-            return ticket if ticket.is_closed else ticket.close([])
+            return ticket if ticket.is_closed else ticket.close(leaving)
         if not ticket.is_closed and ticket.column is other.column and ticket.is_done == other.is_done:
             return ticket
         return self._placed_with_children(other.column, other.is_done)

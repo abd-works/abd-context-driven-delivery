@@ -5,7 +5,7 @@ import type { TicketData } from '@cdd/space/kanban/ticket'
 
 import { BoardPage } from './board-page'
 import type { Send } from './board-api'
-import { PendingChanges, TicketMove, TicketNewParent, TicketPlacedBefore, TicketPulledOut, TicketTextEdit } from '../shared/pending-changes'
+import { ChangesTogether, PendingChanges, TicketMove, TicketNewParent, TicketPlacedBefore, TicketPulledOut, TicketTextEdit } from '../shared/pending-changes'
 
 const ticket = (name: string, column: string, isDone = false, text = ''): TicketData => ({ name, title: name, text, column: { name: column }, is_done: isDone, is_stacked: false, is_pulled_out: false, is_closed: false, children: [] }) as unknown as TicketData
 
@@ -112,6 +112,25 @@ describe('a change a person makes on the board', () => {
         pending.add(new TicketNewParent('pet-visits', null))
         const shown = pending.over(parented())
         expect([namesIn(shown, 'Discovery', 'in_progress'), shown.columns[0].in_progress?.[0]?.children]).toEqual([['checkout-flow', 'pet-visits'], []])
+      })
+    })
+
+    // One drop of a stacked child onto another stage's list is one call, which pulls it out and moves it together.
+    describe('and dropped on another stage in the same call', () => {
+      const dropped = (): PendingChanges => {
+        const pending = new PendingChanges()
+        pending.add(new ChangesTogether(new TicketPulledOut('pet-visits'), new TicketMove('pet-visits', 'Specification', false)))
+        return pending
+      }
+
+      it('should show the child as a card of its own in that stage', () => {
+        expect(namesIn(dropped().over(parented()), 'Specification', 'in_progress')).toEqual(['pet-visits'])
+      })
+
+      it('should keep showing the drop over a read that shows it pulled out but not moved yet', () => {
+        const pending = dropped()
+        const pulledOnly = boardOf(stage('Discovery', [{ ...ticket('checkout-flow', 'Discovery'), children: [{ ...ticket('pet-visits', 'Discovery'), is_pulled_out: true }] }, { ...ticket('pet-visits', 'Discovery'), is_pulled_out: true }]), stage('Specification', []))
+        expect(namesIn(pending.over(pulledOnly), 'Specification', 'in_progress')).toEqual(['pet-visits'])
       })
     })
   })

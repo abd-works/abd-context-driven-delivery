@@ -117,8 +117,9 @@ export class TicketClient extends TicketClientGenerated {
     return this.landed(moved)
   }
 
-  override async moveBefore(other: string): Promise<this | null> {
-    return this.page.reader.change(new TicketPlacedBefore(this.name, other), () => super.moveBefore(other))
+  // leaving, from the Close dialog of a drop above a closed card, is what closing it beside other does with its work.
+  override async moveBefore(other: string, leaving?: string[] | null): Promise<this | null> {
+    return this.page.reader.change(new TicketPlacedBefore(this.name, other), () => super.moveBefore(other, leaving))
   }
 
   override async editText(text: string): Promise<this | null> {

@@ -1,4 +1,5 @@
 import type { BoardPage } from '../board/board-page'
+import { ChangesTogether, TicketMove, TicketNewParent, TicketPulledOut } from '../shared/pending-changes'
 import type { TicketClient } from './ticket-client'
 
 // Where a dragged ticket can be dropped, as Python names it, and what a drop on the Backlog or Complete does to it.
@@ -22,10 +23,17 @@ export class TicketDrops {
 
   // Dropped on a stage's list: a stacked child leaves its parent's card first, pulled out and keeping its parent, or no
   // longer a child at all when keepsParent is false; then the ticket moves into that list when it is not there already.
+  // Python does both in one call (ticket.drop_in_stage), so a drop it refuses leaves the child in its parent's card; the
+  // board draws the drop at once and takes it back on a refusal.
   async dropInStage(stage: string, done: boolean, keepsParent: boolean): Promise<void> {
+    const ticket = this.ticket
     const lands = this.acceptsInStage(stage, done)
-    if (this.ticket.isStacked) await (keepsParent ? this.ticket.pullOut() : this.ticket.reassignParent())
-    if (lands) await this.ticket.moveTo(stage, done)
+    if (!lands && !ticket.isStacked) return
+    const leaving = ticket.isStacked ? [keepsParent ? new TicketPulledOut(ticket.name) : new TicketNewParent(ticket.name, null)] : []
+    const drawn = new ChangesTogether(...leaving, ...(lands ? [new TicketMove(ticket.name, stage, done)] : []))
+    const dropped = await this.page.reader.change(drawn, () => ticket.dropInStage(stage, done, keepsParent))
+    await this.page.reader.refresh()
+    if (dropped) await this.page.cards.follow(this.page.ticket(dropped.toJSON()))
   }
 
   // Complete closes it: an open ticket through its Close dialog, which asks what to do with its work, and one not opened,

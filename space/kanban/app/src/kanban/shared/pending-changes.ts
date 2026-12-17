@@ -52,6 +52,24 @@ function stagedTicket(board: BoardData, name: string): TicketData | undefined {
   return board.columns.flatMap(column => [...(column.in_progress ?? []), ...(column.done ?? [])]).find(ticket => ticket.name === name)
 }
 
+// The changes one call makes together, such as a stacked child pulled out of its parent's card and moved into another
+// stage's list: the board draws them all at once, and a read shows the call once it shows each of them.
+export class ChangesTogether implements PendingChange {
+  private readonly changes: PendingChange[]
+
+  constructor(...changes: PendingChange[]) {
+    this.changes = changes
+  }
+
+  appliedTo(board: BoardData): BoardData {
+    return this.changes.reduce((shown, change) => change.appliedTo(shown), board)
+  }
+
+  isShownIn(board: BoardData): boolean {
+    return this.changes.every(change => change.isShownIn(board))
+  }
+}
+
 // A ticket dropped on a stage's In progress or Done.
 export class TicketMove implements PendingChange {
   constructor(

@@ -363,7 +363,7 @@ The base type of Ticket and BacklogItem. It marks `title` and `last_activity` as
 
 ## Ticket : Card
 
-Marked `@identity("name")`. Never moves to another column by itself: a person moves it, and the move is written to its session log. It holds five parts, each made once with it: its *TicketWork* (its progress), its *TicketCheckout* (its branch and worktree), its *StageMarks* (the moves and marks a person made), its *TicketTree* (where it sits among its parent and children), and its *TicketMoves* (Move next, Move previous, a drag). Its data fields stay on it, and its tools are declared by job on six bases mixed in ahead of *Card*, each `@hosted_only`, so the toolset still publishes every one as `ticket.*` (`cdr/0004`): *TicketCheckoutTools* (`branch`, `work_branch`, `assign_chat`, `close_choices`, `activate`, each asking its *TicketCheckout*), *TicketChoices* (`fidelity_files`, `files_under_workpath`, `format_choices`, `choose_formats`, `overlay_choices`, `choose_overlays`), *TicketMoveTools* (`move_next`, `move_previous`, `move_to`, asking its *TicketMoves*, and `move_before`), *TicketTreeTools* (`add_child`, `pull_out`, `reassign_parent`), *TicketEnding* (`close`, `archive`, `delete`, and `to_backlog`, which is no tool), and *TicketTextTools* (`edit_text`, `tag`). *TicketChoices*, *TicketTreeTools*, and *TicketEnding* do their own work on the ticket they are mixed into, with no part behind them. Below they are listed with the ticket, as its toolset publishes them.
+Marked `@identity("name")`. Never moves to another column by itself: a person moves it, and the move is written to its session log. It holds five parts, each made once with it: its *TicketWork* (its progress), its *TicketCheckout* (its branch and worktree), its *StageMarks* (the moves and marks a person made), its *TicketTree* (where it sits among its parent and children), and its *TicketMoves* (Move next, Move previous, a drag). Its data fields stay on it, and its tools are declared by job on six bases mixed in ahead of *Card*, each `@hosted_only`, so the toolset still publishes every one as `ticket.*` (`cdr/0004`): *TicketCheckoutTools* (`branch`, `work_branch`, `assign_chat`, `close_choices`, `activate`, each asking its *TicketCheckout*), *TicketChoices* (`fidelity_files`, `files_under_workpath`, `format_choices`, `choose_formats`, `overlay_choices`, `choose_overlays`), *TicketMoveTools* (`move_next`, `move_previous`, `move_to`, `drop_in_stage`, asking its *TicketMoves*, and `move_before`), *TicketTreeTools* (`add_child`, `pull_out`, `reassign_parent`), *TicketEnding* (`close`, `archive`, `delete`, and `to_backlog`, which is no tool), and *TicketTextTools* (`edit_text`, `tag`). *TicketChoices*, *TicketTreeTools*, and *TicketEnding* do their own work on the ticket they are mixed into, with no part behind them. Below they are listed with the ticket, as its toolset publishes them.
 
 + Ticket(session: Session, board: Board)
 ------
@@ -519,12 +519,15 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 	// `ticket.reassign_parent`, from *TicketTreeTools*: parent, or none, becomes its parent, and it is no longer pulled out; raises `ParentLoopError` when parent is it or one of its children; the tool names parent as it names any ticket
 	-> SessionHierarchy.can_take_parent
 	-> SessionHierarchy.set_parent
-+ move_before(other: Ticket): Ticket
-	// `ticket.move_before`: keeps it just above other, first moving it into other's column and list when it is elsewhere (TicketMoves.move_beside), closing it beside a closed ticket; the tool names other as it names any ticket
++ move_before(other: Ticket, leaving: list[str] | None = None): Ticket
+	// `ticket.move_before`: keeps it just above other, first moving it into other's column and list when it is elsewhere (TicketMoves.move_beside), closing it beside a closed ticket with what leaving names, so the Close dialog of a drop above a closed card closes and places it in one call; the tool names other as it names any ticket
 	-> Card.move_before
 + violations(): Report
 	// `ticket.violations`: the rules broken on every fidelity of its stage left with violations, each naming its fidelity, a rule two fidelities share listed once; its path is the session's reports folder from the project
 	-> TicketWork.violations
++ drop_in_stage(stage: str, done: bool = False, keeps_parent: bool = True): Ticket
+	// `ticket.drop_in_stage`, from *TicketMoveTools*: a drag onto a stage's list in one call; a stacked child leaves its parent's card first (pulled out, or with no parent when keeps_parent is false), then moves there unless it is there already; the stage and every record it writes are checked before the first write
+	-> TicketMoves.drop_in_stage
 
 ## TicketTree
 
@@ -572,6 +575,13 @@ The moves a person makes with one ticket, made once with the ticket in `ticket.p
 	-> StageMarks.place
 	-> TicketMoves.reopened
 	-> Ticket.to_backlog
++ drop_in_stage(stage: str, done: bool, keeps_parent: bool): Ticket
+	-> Board.stage
+	-> StageMarks.refuse_unreadable
+	-> SessionHierarchy.mark_pulled_out
+	-> SessionHierarchy.set_parent
+	-> TicketMoves._placed_with_children
++ move_beside(other: Ticket, leaving: list[str]): Ticket
 
 ## TicketWork
 

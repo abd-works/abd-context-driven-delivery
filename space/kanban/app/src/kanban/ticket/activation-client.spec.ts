@@ -140,6 +140,26 @@ describe('Close Active Session', () => {
     })
   })
 
+  // Python closes it and places it in one call, so a close it refuses leaves the ticket open where it was.
+  describe('that a person dropped it above a closed card', () => {
+    async function closedAbove() {
+      board.openWorktree(ACTIVE)
+      const { page, asked } = await board.page()
+      const shipped = page.board.tickets.find(ticket => ticket.name === 'shipped-work')!
+      await ticketOn(page, ACTIVE).drops.dropAbove(shipped)
+      page.activation.toggleLeaving('handoff')
+      const leaving = page.store.state.closing!.leaving
+      await page.activation.confirm()
+      const sent = asked.filter(request => request.path.startsWith(`/api/ticket/${ACTIVE}/`) && !request.path.endsWith('/close-choices'))
+      return { sent: sent.map(request => [request.path, request.body]), leaving }
+    }
+
+    it('should close it above that card in one call, with what the person ticked', async () => {
+      const { sent, leaving } = await closedAbove()
+      expect(sent).toEqual([[`/api/ticket/${ACTIVE}/move-before`, { other: 'shipped-work', leaving }]])
+    })
+  })
+
   describe('that a person has cancelled', () => {
     async function cancelled() {
       const { page, asked } = await closing()

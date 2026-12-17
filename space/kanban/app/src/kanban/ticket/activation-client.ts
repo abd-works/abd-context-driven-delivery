@@ -55,7 +55,7 @@ export class ActivationClient {
 
   // Python says what closing the ticket can do with its work now, with those chosen at first. A read that failed
   // offers nothing, since the page has shown the failure.
-  // above names the closed ticket it was dropped above, which it is put above once it has closed.
+  // above names the closed ticket it was dropped above, which closing it puts it above in the same call.
   async startClosing(ticket: TicketClient, above: string | null = null): Promise<void> {
     ticket.selection.select()
     const choices = await ticket.closeChoices()
@@ -82,10 +82,10 @@ export class ActivationClient {
     const closing = this.closing
     if (!closing) return
     this.show(null)
-    const closed = await closing.ticket.close(closing.leaving)
+    // Dropped above a closed card, Python closes it and puts it above that card in one call (ticket.move_before).
+    const closed = closing.above ? await closing.ticket.moveBefore(closing.above, closing.leaving) : await closing.ticket.close(closing.leaving)
     await this.page.reader.refresh()
     if (!closed) return
-    if (closing.above) await this.page.ticket(closed.toJSON()).moveBefore(closing.above)
     this.page.ticket(closed.toJSON()).selection.select()
     this.page.store.toast(closedReport(closing, closed.toJSON().dropped_work))
   }
