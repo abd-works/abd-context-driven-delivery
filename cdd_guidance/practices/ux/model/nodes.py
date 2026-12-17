@@ -796,6 +796,8 @@ class Screen(ServesStories):
     """One screen of the map, with the stories, scenarios, and steps it serves."""
 
     _semantic_type_name = "Screen"
+    # Its move of what it shows to another screen moves links only; every screen keeps its path.
+    moves_keeping_paths = ServesStories.moves_keeping_paths | {"move_shown_to"}
     graph_facts = ("slug", "layout", "description", "shows", "shows_scenarios", "state",
                    "domain_terms", "domain_concepts", "inactive_tabs", "image", "prototype", "view", "steps_served_alone")
 

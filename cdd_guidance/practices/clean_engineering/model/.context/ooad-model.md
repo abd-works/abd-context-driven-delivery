@@ -211,11 +211,12 @@ A class moved to another code file (`ooad-class.move_to`): its declaration with 
 + target: str
 + changes_nothing: bool
 + files: list[str]
-+ path_given: str
++ path_given: str | None
 ----
 + checked(): ClassMove
 + made(): Node | None
 + {static} goes_to(file: str, to: str, name: str): bool
+- _folder_path(folder: str): str
 
 ## MemberAlreadyHeld
 

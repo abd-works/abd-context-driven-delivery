@@ -136,6 +136,24 @@ with description("a class moved to another file"):
         with it("should leave every file as it was"):
             expect(self.is_as_it_was).to(equal(True))
 
+    # Card 2f2d22bae63b: the path a move gives a class is read from the folder it goes in, as a read of the code places
+    # it, not guessed from the first class the graph holds there; a folder holding no class was not checked at all.
+    with context("to a folder holding no class, beside a package of its name"):
+        with before.all:
+            project = EditedProject({**_FILES, "desk/drawers/count.py": "def count() -> int:\n    return 0\n", "desk/drawers/shelf/stock.py": "def stocked() -> bool:\n    return True\n"})
+            was = project.texts
+            self.refused = project.refusal("ooad-class.move_to", file=LEDGER, read_path=_SHELF, to="desk/drawers")
+            self.is_as_it_was = project.texts == was
+
+        with after.all:
+            projects_closed()
+
+        with it("should be refused, naming the package already there"):
+            expect(self.refused).to(contain("NodeNotMovable", "already holds desk/drawers/shelf"))
+
+        with it("should leave every file as it was"):
+            expect(self.is_as_it_was).to(equal(True))
+
     with context("checked and not made yet"):
         with before.all:
             shop = ShopOnGraph(_FILES)

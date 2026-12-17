@@ -229,6 +229,9 @@ class OoadClass(OoadNode):
     _semantic_type_name = "OoadClass"
     # A class card's paragraphs under its heading are its intent, which the graph keeps as its description.
     description_fact = "description"
+    # Its moves of a member keep the class at its path: one orders its members, and the other's member is refused where
+    # the class it goes to holds one of its name (*MemberNotMovable*).
+    moves_keeping_paths = OoadNode.moves_keeping_paths | {"move_member_before", "move_member_to"}
 
     @mcp
     @agent_tool
@@ -1784,12 +1787,15 @@ class OoadClass(OoadNode):
         self._added = moved
         return type(self).from_graph_node(moved, moved.practice)
 
-    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str:
-        """The path its ``move_to`` gives it, under the module of the folder it goes to (*ClassMove* ``path_given``),
-        for ``persisted`` to refuse when another class stands there; as any node's for every other edit."""
+    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str | None:
+        """The path its ``move_to`` gives it, under the folder it goes to (*ClassMove* ``path_given``), for ``persisted``
+        to refuse when another node stands there; a class no code declares is refused as its move is
+        (*ClassNotMovable*). As any node's for every other edit."""
         if edit != "move_to":
             return super().path_moved_to(edit, arguments)
-        return ClassMove(self, str(arguments["to"])).path_given
+        move = ClassMove(self, str(arguments["to"]))
+        given = move.path_given
+        return given if given is not None else move.checked().path_given
 
     @classmethod
     def part_left_by(cls, change: NodeChange) -> str:

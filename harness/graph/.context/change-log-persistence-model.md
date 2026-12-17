@@ -93,6 +93,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 + PersistentNode(name: str, sequential_order: int, graph: Graph | None = None)
 ------
++ moves_keeping_paths: frozenset[str] = frozenset({"move_before"})
 + field_edited(field: str, text: str): PersistentNode
 + linked(relation: str, target: str): PersistentNode
 	// target is the other node's path, or a markdown link to it; a link the node has already changes nothing
@@ -113,7 +114,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + added(kind: str, name: str, before: str, fields: Mapping[str, Any]): PersistentNode
 + child_written(add: NodeAdd): Node
 + for_chat(call: ToolCall): object
-+ path_moved_to(edit: str, arguments: Mapping[str, Any]): str
++ path_moved_to(edit: str, arguments: Mapping[str, Any]): str | None
 
 // Keeping the Change
 + persist(change: NodeChange): PersistentNode
@@ -277,7 +278,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 ## NodeMovedOnto
 
-*NodeMovedOnto* is one node a move gives a path, the path its move tool would leave it at (`PersistentNode.path_moved_to`). The persisted decorator checks it for every move tool, whichever kind of node writes it, before anything is logged or written, as it checks *NodeRename* for every rename: a move to a path another node of the practice already stands at is refused (*NodeNotMovable*), naming that node, such as a sub-epic moved under an epic holding a story of its name, or a class moved to a module another file of which declares a class of its name. A move that leaves the node at the path it has, such as a class moved to a file of its own in its module, is allowed.
+*NodeMovedOnto* is one node a move gives a path, the path its move tool would leave it at (`PersistentNode.path_moved_to`). The persisted decorator checks it for every move tool, whichever kind of node writes it, before anything is logged or written, as it checks *NodeRename* for every rename: a move to a path another node of the practice already stands at is refused (*NodeNotMovable*), naming that node, such as a sub-epic moved under an epic holding a story of its name, a class moved to a folder holding a module or a package of its name, or a spec moved to a file named like another spec. A move that leaves the node at the path it has, such as a class moved to a file of its own in its module, is allowed. Every edit named `move_...` says the path it gives, or is one its kind declares keeps the node's path (`PersistentNode.moves_keeping_paths`), such as an increment's `move_story`, which only orders its stories; any other move is refused, since the path it would take cannot be told and the move could not be checked. A model that names no practice is refused too (*ModelWithoutPractice*), since no graph can be asked what stands at the path.
 
 ------
 ----

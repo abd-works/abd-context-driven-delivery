@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from harness.graph.change_log import NodeChange
 from harness.graph.model_node import ModelChildren
@@ -130,6 +130,16 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         (*SpecFileRefused*)."""
         SpecFiles(self).moved(new_file)
         return self
+
+    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str | None:
+        """The path its ``move_to`` gives it: a spec its file's name names is called by its new file's name there
+        (*SpecFiles*), for ``persisted`` to refuse when another spec of that name stands there already; none for a spec
+        a realization names, which keeps its path. As any node's for every other edit."""
+        if edit != "move_to":
+            return super().path_moved_to(edit, arguments)
+        if self._graph_node.name != Path(self.change_file).stem:
+            return None
+        return self._graph_node.path_named(Path(str(arguments["new_file"])).stem)
 
     @mcp
     @agent_tool

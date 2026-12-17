@@ -1647,6 +1647,8 @@ class Increment(StoryNode):
     stay on the map as its spine until this increment replaces them."""
 
     _semantic_type_name = "Increment"
+    # Its move of a story only orders the stories it delivers; every story keeps its path under its epic.
+    moves_keeping_paths = StoryNode.moves_keeping_paths | {"move_story"}
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"stories": "add_story"}
     facts_not_edited = {
@@ -2472,6 +2474,9 @@ def _held_by_all(background: "Background", keys: List[set]) -> bool:
 class Grounded(CodeHeld):
     """A story or a scenario: what a background and an examples table are written under, in its section of a scenarios
     file."""
+
+    # Its move of a column only orders the columns of its Examples table.
+    moves_keeping_paths = CodeHeld.moves_keeping_paths | {"move_column"}
 
     @mcp
     @agent_tool
@@ -3653,6 +3658,8 @@ class Headings(list):
 @agent_toolset
 class Story(Grounded):
     _semantic_type_name = "Story"
+    # Its move of its scenarios to another scenarios file keeps the story and each scenario at its path.
+    moves_keeping_paths = Grounded.moves_keeping_paths | {"move_scenarios_to"}
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"story_type": "change_kind", "decomposedInto": "new_scenario", "shownOn": "screen.link"}
     facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
@@ -4185,6 +4192,8 @@ class Epic(CodeHeld):
     """An epic. A nested epic is an epic whose parent is an epic."""
 
     _semantic_type_name = "Epic"
+    # Its move of its story tests follows the epic to its folder and keeps every path on the story map.
+    moves_keeping_paths = CodeHeld.moves_keeping_paths | {"move_story_tests"}
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     schema_types = ("epic", "subEpic", "storyNode")
     fact_tools = {"decomposedInto": "new_story"}

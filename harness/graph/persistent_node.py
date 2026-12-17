@@ -42,7 +42,7 @@ from harness.graph.links_to_moved import LinksToMoved, LinksToRenumbered
 from harness.graph.links_to_removed import LinksToRemoved
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd
-from harness.graph.node_move import NodeMove, NodeMovedOnto
+from harness.graph.node_move import NodeMove, NodeMovedOnto, NodeNotMovable
 from harness.graph.node_rename import NodeRename
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.writes_put_off import WRITES_PUT_OFF
@@ -98,7 +98,7 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
                 NodeRename(node, bound.arguments["name"]).checked()
             handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
             moved_to = node.path_moved_to(edit.__name__, handed)
-            if moved_to:
+            if moved_to is not None:
                 NodeMovedOnto(node, _place_said(edit.__name__, handed), moved_to).checked()
             said = {name: _said(value) for name, value in handed.items()}
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
@@ -211,6 +211,8 @@ _HEADING_EDITS = ("move_before", "edit_description", "remove")
 _MOVE_UNDER = "move_under"
 # The edit that calls a node by a new name, which a name another child of its parent has refuses (*NodeRename*).
 _RENAME = "rename"
+# How the name of every move edit starts, each one saying the path it gives a node (``path_moved_to``).
+_MOVE = "move_"
 # The edits that give a node, and every node under it, another path: each link to one of them is led to its new path
 # (*LinksToMoved*).
 _MOVES = (_RENAME, "move_under", "move_to")
@@ -331,6 +333,10 @@ class PersistentNode(ModelNode):
     # Whether the last level of its path is its name, as a story's is, so a rename gives it the path its new name gives
     # (``Graph.node_changed_by``); a kind whose path its place gives, as a step's ``step-2``, keeps its path through one.
     path_names_it = True
+    # The moves of its kind that give the node they edit no other path, such as a move before a sibling, so
+    # ``path_moved_to`` has no path to check; a kind adds its own, as an increment its ``move_story``, which only
+    # orders its stories.
+    moves_keeping_paths: frozenset[str] = frozenset({"move_before"})
     # The fields its kind's edit_field tool writes, each with the type it holds, such as ``{"state": dict}``
     # (``field_edited``, *FieldText*); none for a kind with no such tool.
     editable_fields: Mapping[str, type] = {}
@@ -685,18 +691,25 @@ class PersistentNode(ModelNode):
         MovedInGraph(node.practice.reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
         return self
 
-    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str:
-        """The path edit, called with arguments, gives this node when it is a move: under the parent ``move_under``
-        names, by its node or its path, its own last level kept; empty for any other edit, and for a kind whose path
-        its place gives (``path_names_it``). A kind whose move goes elsewhere, such as a class moved to another file,
-        or whose parent is named otherwise, such as a folder by its path from the project, says its own; empty where it
-        cannot tell before the move is made. ``persisted`` refuses the move when another node stands there
-        (*NodeMovedOnto*)."""
-        if edit != _MOVE_UNDER or not type(self).path_names_it:
-            return ""
+    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str | None:
+        """The path edit, called with arguments, gives this node when it is a move, an edit named ``move_...``: under
+        the parent ``move_under`` names, by its node or its path, its own last level kept. None for an edit that is no
+        move, for a move its kind declares keeps the node's path (``moves_keeping_paths``), and for a move under a parent
+        of a kind whose path its place gives (``path_names_it``), which numbers it after the parent's children. A kind
+        whose move goes elsewhere, such as a class moved to another file, says its own. Any other move, and a move under
+        no parent, is refused (*NodeNotMovable*): the path it would take cannot be told, so it could not be checked.
+        ``persisted`` refuses the move when another node stands at the path (*NodeMovedOnto*)."""
+        if not edit.startswith(_MOVE) or edit in type(self).moves_keeping_paths:
+            return None
+        if edit != _MOVE_UNDER:
+            raise NodeNotMovable(self, _place_said(edit, arguments), f"{edit} says no path it gives a {self.type}, so the path it would take cannot be told and the move cannot be checked")
+        if not type(self).path_names_it:
+            return None
         parent = arguments.get("parent")
         under = parent.change_path if isinstance(parent, PersistentNode) else parent if isinstance(parent, str) else ""
-        return f"{under}/{self.change_path.rpartition('/')[2]}" if under else ""
+        if not under:
+            raise NodeNotMovable(self, _place_said(edit, arguments), "it names no parent, so the path it would take cannot be told")
+        return f"{under}/{self.change_path.rpartition('/')[2]}"
 
     def parent_at(self, path: str) -> PersistentNode:
         """The node at path in its file its ``move_under`` tool moves it under; a path no node of its file is at is

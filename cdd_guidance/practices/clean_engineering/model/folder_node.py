@@ -142,10 +142,13 @@ class FolderNode(OoadNode):
         read. A write that fails puts back what was moved."""
         return self._moved(self._folder_under(parent))
 
-    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str:
-        """None: its move names a folder by its path from the project, which gives a module no path on the graph before
-        it is read there, and *ModuleMove* refuses a folder of its name where it goes."""
-        return ""
+    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str | None:
+        """None for its move under a folder: the move names the folder by its path from the project, which gives a
+        module no path on the graph before it is read there, and *ModuleMove* refuses a folder of its name where it goes.
+        As any node's for every other edit."""
+        if edit == "move_under":
+            return None
+        return super().path_moved_to(edit, arguments)
 
     def _moved(self, to: str) -> FolderNode:
         """The module or package once its folder is to, with each line that still names it where it was kept for the answer."""

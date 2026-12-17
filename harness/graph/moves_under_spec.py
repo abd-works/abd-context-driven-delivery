@@ -243,6 +243,11 @@ with description("a persistent node that cannot move where it is asked to"):
             self.on.card("catalog/book/book").rename("Note")
             expect(lambda: self.on.card("catalog/book/note").moved_under(self.on.aggregate("ordering/basket"))).to(raise_error(NodeNotMovable, contain("ordering/basket/note")))
 
+    # Card 2f2d22bae63b: a move whose kind never says the path it gives would be made unchecked, so it is refused.
+    with context("by a move its kind says no path of"):
+        with it("should refuse the move, saying the path it would take cannot be told"):
+            expect(lambda: self.line.path_moved_to("move_aside", {"to": "ordering/basket"})).to(raise_error(NodeNotMovable, contain("move_aside", "cannot be told")))
+
 
 with description("the drawing beside the file of a node moved under another parent"):
     with before.each:

@@ -85,6 +85,7 @@ class PathsHeld:
         self.moved_specs = SpecsOnGraph()
         self._before = self._texts()
         self.refused: dict[str, str] = {}
+        self._after: dict[str, dict[str, str]] = {}
 
     def _texts(self) -> dict[str, dict[str, str]]:
         """The text of every file of each project."""
@@ -94,7 +95,7 @@ class PathsHeld:
     def is_as_it_was(self, example: str) -> bool:
         """Whether every file of the project example's edit was made on is as it was before."""
         project = _PROJECT_OF[example]
-        return self._texts()[project] == self._before[project]
+        return self._after[project] == self._before[project]
 
     def made(self) -> None:
         """Make each row's edit through its tool, as the Agent makes it."""
@@ -110,6 +111,7 @@ class PathsHeld:
             "spec moved": lambda: self.moved_specs.standing(BddModel, "shelf-spec").move_to("shop/ui/basket_spec.py"),
         }
         self.refused = {example: refusal_of(edit) for example, edit in edits.items()}
+        self._after = self._texts()
 
 
 # The path each row's held node stands at, which its refusal names.

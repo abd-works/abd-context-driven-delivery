@@ -135,9 +135,10 @@ class NodeMovedOnto:
 
     def _taken(self) -> Node | None:
         """The node the practice's graph holds at the path, other than the one moved; none when the move leaves the node
-        at its path, or its model names no practice whose nodes the graph holds."""
+        at its path. A model that names no practice is refused by ``practice_kind`` (*ModelWithoutPractice*), since no
+        graph can be asked what stands at the path."""
         moved = self._moved
-        if self._path == moved.change_path or moved.practice_class is None:
+        if self._path == moved.change_path:
             return None
         in_graph = moved.persisted_on.practices.of(moved.practice_kind).reading.in_graph
         own = {id(each) for each in in_graph.nodes_at_path(moved.change_path)}

@@ -9,7 +9,7 @@ answers which is its root and its repository, whichever format it was read from.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Callable, NamedTuple
@@ -1416,6 +1416,14 @@ class BoundedContext(SectionNode, Module):
             in_graph.edge_index.drop_edges([each for each in in_graph.edge_index.from_parent("belongsTo", node)])
 
         return self.document_edited("move_to_top", edit, taken)
+
+    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str | None:
+        """The path its ``move_to_top`` gives it, its own last level alone, as no context holds it, for ``persisted`` to
+        refuse when a context of its name stands at the top already (*NodeMovedOnto*); as any node's for every other
+        edit."""
+        if edit != "move_to_top":
+            return super().path_moved_to(edit, arguments)
+        return self._graph_node.local_name
 
     @mcp
     @agent_tool

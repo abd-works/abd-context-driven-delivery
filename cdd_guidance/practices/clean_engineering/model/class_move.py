@@ -14,6 +14,7 @@ from harness.annotations.name import Name
 from harness.graph.location import Location
 from harness.markdown.format import Format
 
+from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.clean_engineering.model.moved_cards import MODEL_DOCUMENTS, CardAt, MovedCards, document_describing, documents_linking, leaves_its_document
 
 if TYPE_CHECKING:
@@ -135,15 +136,28 @@ class ClassMove:
         return (PurePosixPath(self._to) / f"{Name(self._class.name).snake}{PurePosixPath(self._place.file).suffix}").as_posix()
 
     @property
-    def path_given(self) -> str:
-        """The path the move gives the class on the knowledge graph: its own last level under the module of the classes
-        the graph holds in the folder it goes to, since a class's path names its module and not its file; empty when no
-        code declares it, or the graph holds no class in that folder to tell the module by."""
+    def path_given(self) -> str | None:
+        """The path the move gives the class on the knowledge graph, since a class's path names its folder and not its
+        file: its own last level under the folder it goes to (``_folder_path``); none when no code declares it."""
         if self._place is None:
+            return None
+        last = self._node.path.rpartition("/")[2]
+        under = self._folder_path(PurePosixPath(self.target).parent.as_posix())
+        return f"{under}/{last}" if under else last
+
+    def _folder_path(self, folder: str) -> str:
+        """The path on the graph of folder, by its path from the project, as a read of the code once the class is there
+        places it: the module or package the graph holds there; else the package it becomes, under the nearest folder
+        the graph holds above it, or the practice's root; empty for the project's own folder, whose classes stand under
+        the root."""
+        if folder in ("", "."):
             return ""
-        folder = PurePosixPath(self.target).parent
-        held = next((node for node in self._in_graph.nodes() if self._class.loads_type(node.type) and node.source is not None and PurePosixPath(node.source.file).parent == folder and "/" in node.path), None)
-        return f"{held.path.rpartition('/')[0]}/{self._node.path.rpartition('/')[2]}" if held is not None else ""
+        held = {node.source.file: node.path for node in folders_of(self._in_graph) if node.source is not None}
+        if folder in held:
+            return held[folder]
+        above = next((held[each.as_posix()] for each in PurePosixPath(folder).parents if each.as_posix() in held), "")
+        local = Name(PurePosixPath(folder).name).kebab
+        return f"{above}/{local}" if above else local
 
     @staticmethod
     def goes_to(file: str, to: str, name: str) -> bool:

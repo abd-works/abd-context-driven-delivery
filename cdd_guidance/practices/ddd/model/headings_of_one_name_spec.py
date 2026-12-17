@@ -80,8 +80,10 @@ with description("a domain model with two headings of one name"):
             self.described = _EditedModel(_TWO_STOCKS, "catalogue/stock/bin", "edit_description", "Never over its size.")
             self.added_alike = _EditedModel(BOOKSHOP, "catalogue", "new_bounded_context", "Ordering", "custom", "Where copies are ordered.")
             self.barred = [_EditedModel(BOOKSHOP, "catalogue", tool, "Prices | custom") for tool in ("new_bounded_context", "new_context_after", "rename")]
+            # Card 2f2d22bae63b: a context taken out of the one it is nested in stands at the top, at its name alone.
+            self.taken_to_top = _EditedModel(self.added_alike.text, "catalogue/ordering", "move_to_top")
             self.unbarred = [self.first_renamed, self.first_removed, self.second_renamed, self.described, self.added_alike]
-            self.every = [*self.unbarred, *self.barred]
+            self.every = [*self.unbarred, *self.barred, self.taken_to_top]
 
         with after.all:
             for each in self.every:
@@ -103,6 +105,10 @@ with description("a domain model with two headings of one name"):
         with it("should hold a new one named like a context elsewhere as a node of its own"):
             expect([self.added_alike.shop.node(path).name for path in ("ordering", "catalogue/ordering")]).to(equal(["Ordering", "Ordering"]))
             expect(self.added_alike.text).to(contain("## Ordering | custom\n\n**Part of:** [Catalogue](#catalogue)\n\nWhere copies are ordered.\n"))
+
+        with it("should refuse to take one to the top beside a context of its name, and write nothing"):
+            expect(self.taken_to_top.refusal).to(contain("NodeNotMovable", "already holds ordering"))
+            expect(self.taken_to_top.text).to(equal(self.added_alike.text))
 
         with it("should refuse a name that holds an owner after a bar, and write nothing"):
             for each in self.barred:
