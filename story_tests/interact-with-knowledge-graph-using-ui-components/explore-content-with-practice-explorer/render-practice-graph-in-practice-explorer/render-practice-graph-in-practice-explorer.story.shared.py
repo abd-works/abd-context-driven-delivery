@@ -44,6 +44,7 @@ from space.kanban.story_test import SharedStories
 from harness.graph.spec_support import node_sent
 from space.kanban.graph_view_examples import (
     BOARD_CODE,
+    TICKET_CODE,
     LISTED,
     node_id_of,
     seed_checkout_flow_with_graph_files,
@@ -572,8 +573,12 @@ def _(s):
         raise NotImplementedError
 
 
-# The files the page lists in the scenario below: the story map and Delete Ticket's scenarios.
-LISTED_WITH_SCENARIOS = [STORY_MAP, SCENARIOS]
+# The kanban module's card, which names the module its folder is, so the Clean Engineering tree shows it from its name.
+KANBAN_CARD = "space/kanban/.context/module-context.md"
+KANBAN_CARD_TEXT = "# space/kanban\nThe board shows every ticket.\n"
+
+# The files the page lists in the scenario below: the story map, Delete Ticket's scenarios, and the ticket and board code.
+LISTED_WITH_SCENARIOS = [STORY_MAP, SCENARIOS, TICKET_CODE, BOARD_CODE]
 
 
 def unread_of(world, files: list[str]) -> list[str]:
@@ -593,11 +598,12 @@ def child_names(entry: dict) -> list[str]:
     return [node_sent(child)["name"] for child in entry["children"] if "node" in child]
 
 
-@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The tree reads a story's file only when the story is opened")
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The tree reads a node's file only when the node is opened")
 def _(s):
-    @s.given("the session lists checkout-flow's story map and Delete Ticket's scenarios, and its graph holds the story map")
+    @s.given("the session lists checkout-flow's story map, Delete Ticket's scenarios and its ticket code and board code, and its graph holds the story map and the kanban module's card")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
+        world.project.seed_file(KANBAN_CARD, KANBAN_CARD_TEXT)
 
     @s.when("the Person opens the Knowledge Graph app")
     def _(world):
@@ -607,6 +613,11 @@ def _(s):
     def _(world):
         stories = [tree for tree in world.trees if node_sent(tree)["node_id"].startswith("stories:")]
         expect((len(stories), unread_of(world, [SCENARIOS]))).to(equal((1, [SCENARIOS])))
+
+    @s.and_("the Clean Engineering practice tree shows, with the ticket code and the board code still not read")
+    def _(world):
+        engineering = [tree for tree in world.trees if node_sent(tree)["node_id"].startswith("clean_engineering:")]
+        expect((len(engineering), unread_of(world, [TICKET_CODE, BOARD_CODE]))).to(equal((1, [TICKET_CODE, BOARD_CODE])))
 
     @s.when("the Person opens the epic Manage Tickets, then its sub-epic Remove Tickets")
     def _(world):
@@ -626,3 +637,7 @@ def _(s):
     @s.then("Delete Ticket shows its scenario a ticket is deleted, read from its scenarios file")
     def _(world):
         expect(("a ticket is deleted" in child_names(world.delete_ticket), unread_of(world, [SCENARIOS]))).to(equal((True, [])))
+
+    @s.and_("the ticket code and the board code are still not read")
+    def _(world):
+        expect(unread_of(world, [TICKET_CODE, BOARD_CODE])).to(equal([TICKET_CODE, BOARD_CODE]))

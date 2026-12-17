@@ -223,6 +223,9 @@ class GraphReads:
         # Whether the graph was opened by names (``open_names``): it reads a node's files when the node is opened, in
         # this process, and saves what it read with the manifest of those files alone.
         self.opened_by_names = False
+        # The keys of the practices whose first read took names from files of their own (``files_of_names``) when the
+        # graph was opened by names: each draws its tree from them, so reads every other file once its node opens.
+        self._practices_naming: set[str] = set()
         # The checks of a graph opened by names, which read into it what they check and run the rules there.
         self.whole_check = WholeCheck(graph)
         self.files_not_read = FilesNotRead(graph)
@@ -301,7 +304,9 @@ class GraphReads:
         self.open(folder)
         with self.taken():
             with WALKS.walked_once():
-                files = sorted({whole_path(path) for practice in graph.practices.chosen for path in practice.reading.files_of_names()})
+                named_by = {practice.key: practice.reading.files_of_names() for practice in graph.practices.chosen}
+                self._practices_naming = {key for key, named in named_by.items() if named}
+                files = sorted({whole_path(path) for named in named_by.values() for path in named})
                 self._named_on(folder, files)
                 dropped = self._restored_by_names(folder, files)
                 if dropped is not None:
@@ -679,22 +684,30 @@ class GraphReads:
     def _opened_at_once(self, files: list[Path]) -> list[Path]:
         """The first ``FILES_OPENED_AT_ONCE`` of files, those a view lists, that the graph has not read: the rest stay not
         read yet until a view opens them. Asked once the graph is current, since one just given other overlays holds no
-        manifest to tell what it read. A file every practice that reads it reads once the node it holds is opened is
-        left out (``PracticeReading.read_when_opened``)."""
-        return [path for path in files if path.is_file() and not self.has_read(path) and not self._read_when_opened(path)][:FILES_OPENED_AT_ONCE]
+        manifest to tell what it read."""
+        return [path for path in files if path.is_file() and not self.has_read(path)][:FILES_OPENED_AT_ONCE]
 
     def waiting_among(self, files: list[Path]) -> list[Path]:
-        """Those of files, which a view lists, that a practice reads and the graph has not read yet, leaving out each one
-        read when the node it holds is opened (``_read_when_opened``), which no tree waits for."""
+        """Those of files, which a view lists, that a practice reads and the graph has not read yet."""
         if not self.opened_by_names:
             return []
         chosen, is_read_by = self._graph.practices.chosen, self.files_not_read.is_read_by
-        return [file for file in files if file.is_file() and not self.has_read(file) and any(is_read_by(practice, file) for practice in chosen) and not self._read_when_opened(file)]
+        return [file for file in files if file.is_file() and not self.has_read(file) and any(is_read_by(practice, file) for practice in chosen)]
+
+    def read_for_trees(self, files: list[Path]) -> list[Path]:
+        """Those of files, which a view lists, that drawing the practices' trees reads: each but those every practice
+        reading it reads only once the node it holds is opened (``_read_when_opened``), such as a story's scenarios or
+        the code of a module its card names (the person, 2026-12-17: "open the file when you get to the lowest node eg
+        story ... same logic for all practices"). A read of a file for itself, such as the Files app opening it, or of
+        every file, reads them all."""
+        return [file for file in files if not self._read_when_opened(file)]
 
     def _read_when_opened(self, file: Path) -> bool:
-        """Whether every chosen practice that reads file reads it once the node it holds is opened, never to draw a tree."""
+        """Whether every chosen practice that reads file reads it once the node it holds is opened, never to draw a tree:
+        each names files its tree shows from (``files_of_names``), which file is not. A practice that names none, such
+        as BDD, draws its tree from the files listed, so reads them."""
         readers = [practice for practice in self._graph.practices.chosen if self.files_not_read.is_read_by(practice, file)]
-        return bool(readers) and all(practice.reading.read_when_opened(file) for practice in readers)
+        return bool(readers) and all(practice.key in self._practices_naming and practice.reading.read_when_opened(file) for practice in readers)
 
     def _owes_links_to(self, practices: list[str]) -> bool:
         """Whether a practice keyed in practices owes its links (*LinksOwed*): a call naming it right after an edit's

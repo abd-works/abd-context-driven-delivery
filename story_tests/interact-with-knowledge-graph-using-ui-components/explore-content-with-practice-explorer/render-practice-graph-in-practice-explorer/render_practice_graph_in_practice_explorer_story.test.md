@@ -345,12 +345,14 @@ From the review of card c7d58f31ef90 (card 95738975cad4, 2026-12-16): Retry with
 *Then* the guidance panel reads checkout-flow's chosen stages and practices again at once  
   *And* once they answer, the pane reads checkout-flow's graph for the choice and shows its Stories and Clean Engineering trees
 
-#### Scenario: The tree reads a story's file only when the story is opened
+#### Scenario: The tree reads a node's file only when the node is opened
 
-*Given* the session lists checkout-flow's ++story map++ and ++Delete Ticket++'s scenarios, and its graph holds the story map  
+*Given* the session lists checkout-flow's ++story map++, ++Delete Ticket++'s scenarios and its ++ticket code++ and ++board code++, and its graph holds the story map and the kanban module's card  
 *When* the Person opens the ++Knowledge Graph app++  
 *Then* the Stories ++practice tree++ shows, with Delete Ticket's scenarios still not read  
+  *And* the Clean Engineering ++practice tree++ shows, with the ticket code and the board code still not read  
 *When* the Person opens the epic Manage Tickets, then its sub-epic Remove Tickets  
 *Then* Remove Tickets shows ++Delete Ticket++, from the story map alone, with Delete Ticket's scenarios still not read  
 *When* the Person opens ++Delete Ticket++  
-*Then* Delete Ticket shows its scenario a ticket is deleted, read from its scenarios file
+*Then* Delete Ticket shows its scenario a ticket is deleted, read from its scenarios file  
+  *And* the ticket code and the board code are still not read

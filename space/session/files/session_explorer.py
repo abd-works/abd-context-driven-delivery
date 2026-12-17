@@ -52,7 +52,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ExplorerTrees([])
-        named = self.paths.paths_named(paths)
+        named = self.graph.reads.read_for_trees(self.paths.paths_named(paths))
         rebuilt = self.session_graph.current(call, named)
         waiting = set(self.graph.reads.waiting_among(named))
         return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, named) if file in waiting]).totalled(self._violation_totals())
