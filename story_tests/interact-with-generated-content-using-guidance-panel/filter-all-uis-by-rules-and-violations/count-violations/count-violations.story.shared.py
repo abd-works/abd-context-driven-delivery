@@ -188,3 +188,22 @@ def _(s):
         stories = next(tree for tree in world.trees if tree["node"]["practice"] == "stories")
         story_map = next(entry for entry in stories["children"] if entry["node"]["type"] == "Area" and entry["node"]["name"] == "Story Map")
         expect((story_map["violation_total"], sum(epic["violation_total"] for epic in story_map["children"]))).to(equal((2, 2)))
+
+
+@shared_stories.scenario("Count Violations", "The Knowledge Graph counts again when the Person chooses another stage")
+def _(s):
+    @s.given("checkout-flow's live graph holds 2 violations of the Stories story map's rules and 1 of the Clean Engineering code's, every file shows, and the Knowledge Graph app counts 2 on Stories and none on Clean Engineering while the Person has the Discovery stage alone chosen")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person chooses the Implementation stage beside Discovery in the guidance panel")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the Knowledge Graph app reads its practice trees again, though every file still shows, and Clean Engineering counts 1, the same count as its chip")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("the practices count the 3 violations between them, each once, on the practice whose node holds it, as the chips add up to")
+    def _(world):
+        raise NotImplementedError

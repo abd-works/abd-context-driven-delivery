@@ -96,3 +96,10 @@ section: body
 *When* the Person opens checkout-flow's practice trees in the ++Knowledge Graph app++  
 *Then* the Stories practice counts 2 violations and Clean Engineering none, the same counts as the guidance panel's Stories and Clean Engineering chips, since the code's rules belong to Implementation, a stage not chosen  
   *And* the Story Map entry under Stories counts the same 2 as the epics it groups
+
+#### Scenario: The Knowledge Graph counts again when the Person chooses another stage
+
+*Given* checkout-flow's ++live graph++ holds 2 ++violation++s of the Stories story map's rules and 1 of the Clean Engineering code's, every file shows, and the ++Knowledge Graph app++ counts 2 on Stories and none on Clean Engineering while the Person has the Discovery stage alone chosen  
+*When* the Person chooses the Implementation stage beside Discovery in the guidance panel  
+*Then* the Knowledge Graph app reads its practice trees again, though every file still shows, and Clean Engineering counts 1, the same count as its chip  
+  *And* the practices count the 3 violations between them, each once, on the practice whose node holds it, as the chips add up to
