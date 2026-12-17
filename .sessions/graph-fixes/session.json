@@ -63,7 +63,7 @@
     }
   },
   "guidance": {
-    "version": 89,
+    "version": 90,
     "stages": [
       "discovery",
       "specification"
@@ -76,7 +76,8 @@
     "files_shown": "session",
     "rules_on": [
       "stories/story_map",
-      "stories/scenarios"
+      "stories/scenarios",
+      "stories"
     ]
   },
   "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
