@@ -15,6 +15,7 @@ import functools
 import json
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -193,15 +194,20 @@ class _SizedProject:
         write when it answered, and each drawing's text once the writes after the answers were made."""
         log = ToolCall({}, self.root).session.graph.changes
         renamed = f"{story['name']}{_NAMED_AGAIN}"
+        files = {Format.from_extension(Path(drawing).suffix).name: self.root / drawing for drawing in _drawings_beside(_STORY_MAP)}
         with log.taking_turns:
+            watching = _DrawingsWatched(log, files)
             self._answered_for_the_story_editor("story.rename", file=story["file"], read_path=story["read_path"], name=renamed)
             started = time.perf_counter()
             answered = self._answered_for_the_story_editor("story.rename", file=story["file"], read_path=f"{story['read_path'].rpartition('/')[0]}/{Name(renamed).kebab}", name=story["name"])
             took = time.perf_counter() - started
             behind = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
+            watching.look()
+        watching.start()
         WRITES_AFTER_ANSWER.of(log).write_waiting()
-        drawn = {Format.from_extension(Path(drawing).suffix).name: (self.root / drawing).read_text(encoding="utf-8") for drawing in _drawings_beside(_STORY_MAP)}
-        return _NamedBack(took, json.dumps(answered), behind, drawn)
+        watching.stop()
+        drawn = {format: file.read_text(encoding="utf-8") for format, file in files.items()}
+        return _NamedBack(took, json.dumps(answered), behind, drawn, watching)
 
     def _answered_for_the_story_editor(self, tool: str, **arguments: str) -> Any:
         return self._host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True, from_a_view=True)), None)
@@ -249,11 +255,56 @@ class _NamedBack:
     its JSON, how many changes each story map drawing had still to write when it answered (behind), and the text of
     each drawing, by its format, once the writes after both answers were made (drawn)."""
 
-    def __init__(self, seconds: float, answer: str, behind: dict[str, int], drawn: dict[str, str]) -> None:
+    def __init__(self, seconds: float, answer: str, behind: dict[str, int], drawn: dict[str, str], watched: "_DrawingsWatched") -> None:
         self.seconds = seconds
         self.answer = answer
         self.behind = behind
         self.drawn = drawn
+        self.watched = watched
+
+
+class _DrawingsWatched:
+    """The changes each story map drawing still had to write each time the test looked while the writes after the
+    answers were made, by the positions of the changes in the change log, the first made first: each state kept once
+    while it stayed (waiting, by the drawing's format). The drawings are drawn from the graph as it stands, so a drawing
+    of the first rename holds the name the second gave back: what shows the writes were made, and in the order the
+    edits were, is the changes waiting leaving the drawing one by one, the first made first."""
+
+    _LOOK_SECONDS = 0.002
+
+    def __init__(self, log: Any, files: dict[str, Path]) -> None:
+        self._log = log
+        self._formats = list(files)
+        self._running = threading.Event()
+        self._thread = threading.Thread(target=self._look, daemon=True)
+        self.waiting: dict[str, list[tuple[int, ...]]] = {format: [] for format in files}
+
+    def start(self) -> None:
+        self._running.set()
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._running.clear()
+        self._thread.join()
+        self.look()
+
+    def written_in_order(self, format: str) -> bool:
+        """Whether each state of the drawing's waiting changes is what the one before it still waited for, less the
+        changes written first: a write out of order or twice leaves a state that is no such rest."""
+        states = self.waiting[format]
+        return all(later == earlier[len(earlier) - len(later):] and len(later) < len(earlier) for earlier, later in zip(states, states[1:]))
+
+    def _look(self) -> None:
+        while self._running.is_set():
+            self.look()
+            time.sleep(self._LOOK_SECONDS)
+
+    def look(self) -> None:
+        """Note which changes each drawing waits for now."""
+        for format in self._formats:
+            waiting = tuple(change.position for change in self._log.waiting_for(_STORY_MAP_DRAWINGS[format]))
+            if not self.waiting[format] or self.waiting[format][-1] != waiting:
+                self.waiting[format].append(waiting)
 
 
 class _Renamed:
@@ -329,6 +380,10 @@ def _story_renamed() -> _EditedFromView:
 def _edit_after_edit_limit() -> float:
     """What the person waits for the second of two edits in a row, in seconds: the limit its scenario writes."""
     return _TARGETS.of(_EDIT_AFTER_EDIT).limit
+
+
+def _first_story_name() -> str:
+    return _project().first_story()["name"]
 
 
 @functools.cache
@@ -545,8 +600,32 @@ with description("a single node edit, made from the Story editor on a project th
         with it("answers before the story map's drawings hold either rename"):
             expect(_named_back().behind).to(equal({"drawio": 2, "claude_artifact": 2}))
 
-        with it("draws both renames after the second answer, in the order they were made, so each drawing shows the first name"):
+        with it("draws both renames after the second answer, so no drawing shows the name the first rename gave"):
             expect([text for text in _named_back().drawn.values() if _NAMED_AGAIN in text]).to(equal([]))
+
+        with it("draws the story's own name in the drawio drawing"):
+            expect(_named_back().drawn["drawio"]).to(contain(_first_story_name()))
+
+        with it("draws the story's own name in the Claude artifact drawing"):
+            expect(_named_back().drawn["claude_artifact"]).to(contain(_first_story_name()))
+
+        with it("starts the drawio drawing with the first rename and the second waiting, in the order they were made"):
+            expect(len(_named_back().watched.waiting["drawio"][0])).to(equal(2))
+
+        with it("starts the Claude artifact drawing with the first rename and the second waiting, in the order they were made"):
+            expect(len(_named_back().watched.waiting["claude_artifact"][0])).to(equal(2))
+
+        with it("writes the first rename into the drawio drawing, leaving the second waiting, before the second"):
+            expect(_named_back().watched.waiting["drawio"][1:2]).to(equal([_named_back().watched.waiting["drawio"][0][1:]]))
+
+        with it("writes the first rename into the Claude artifact drawing, leaving the second waiting, before the second"):
+            expect(_named_back().watched.waiting["claude_artifact"][1:2]).to(equal([_named_back().watched.waiting["claude_artifact"][0][1:]]))
+
+        with it("ends the drawio drawing with no change waiting, each written once and in order"):
+            expect((_named_back().watched.waiting["drawio"][-1], _named_back().watched.written_in_order("drawio"))).to(equal(((), True)))
+
+        with it("ends the Claude artifact drawing with no change waiting, each written once and in order"):
+            expect((_named_back().watched.waiting["claude_artifact"][-1], _named_back().watched.written_in_order("claude_artifact"))).to(equal(((), True)))
 
 with description("the first node edits after the cdd server restarts, on a project the size of this repository's story map with every format active") as self:
     with it("answers the first, a class renamed, within a second"):
