@@ -528,9 +528,9 @@ describe('Open File In File Browser', () => {
           return opened
         }
 
-        it("should ask the Files server to show it in the system's file browser", async () => {
+        it("should ask the session to show it in the system's file browser", async () => {
           const { server } = await revealed()
-          expect(server.posted('/reveal').map(post => post.body.path)).toEqual(['.context/stories-story-map.md'])
+          expect(server.posted('/reveal-file').map(post => [post.path.startsWith('/session/'), post.body.path])).toEqual([[true, '.context/stories-story-map.md']])
         })
 
         it('should close the menu', async () => {
@@ -540,7 +540,7 @@ describe('Open File In File Browser', () => {
         describe('with a file browser that does not open', () => {
           class RefusingFilesServer extends FakeFilesServer {
             override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-              if (path.endsWith('/reveal')) throw new Error('explorer.exe is not there')
+              if (path.endsWith('/reveal-file')) throw new Error('explorer.exe is not there')
               return super.post<Result>(path, body)
             }
           }

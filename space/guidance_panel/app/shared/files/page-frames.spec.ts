@@ -13,13 +13,18 @@ const KEYED = '/page-files/a1b2/'
 // Seed: the Files server's answer to the page's ask for its project's address, counting the asks.
 class AnsweringServer implements CddApi {
   asks = 0
+  sent: Record<string, unknown>[] = []
   constructor(private readonly answer: { base: string } | null) {}
 
-  async post<Result>(): Promise<Result | null> {
+  async post<Result>(_path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.asks += 1
+    this.sent.push(body)
     return this.answer as Result | null
   }
 }
+
+// The session the page shows, which says which folder its pages find their files in (session.page_files_folder).
+const SESSION = '.sessions/ui-fixes/session.json'
 
 describe('an HTML page shown in the Files app', () => {
   describe('with a head', () => {
@@ -38,7 +43,7 @@ describe('an HTML page shown in the Files app', () => {
 
   describe("in its project's subfolder", () => {
     it("should find what it loads from that folder, under the project's key", async () => {
-      const page = await new PageFrames(new AnsweringServer({ base: KEYED })).pageOf('bookshop/my mockups/buy-a-book.html', '<h1>Buy</h1>')
+      const page = await new PageFrames(new AnsweringServer({ base: KEYED }), SESSION).pageOf('bookshop/my mockups/buy-a-book.html', '<h1>Buy</h1>')
       expect(page).toBe(`<base href="${new URL(`${KEYED}bookshop/my%20mockups/`, window.location.href).href}"><h1>Buy</h1>`)
     })
   })
@@ -46,16 +51,22 @@ describe('an HTML page shown in the Files app', () => {
   describe('that is the second page shown', () => {
     it("should ask the Files server for the project's address once", async () => {
       const server = new AnsweringServer({ base: KEYED })
-      const frames = new PageFrames(server)
+      const frames = new PageFrames(server, SESSION)
       await frames.pageOf('a.html', '<p>a</p>')
       await frames.pageOf('b.html', '<p>b</p>')
       expect(server.asks).toBe(1)
+    })
+
+    it('should name the session it shows, whose folder the Files server serves', async () => {
+      const server = new AnsweringServer({ base: KEYED })
+      await new PageFrames(server, SESSION).pageOf('a.html', '<p>a</p>')
+      expect(server.sent).toEqual([{ session: SESSION }])
     })
   })
 
   describe("whose project's address the Files server did not answer", () => {
     it('should fail, saying no address was answered', async () => {
-      await expect(new PageFrames(new AnsweringServer(null)).pageOf('a.html', '<p>a</p>')).rejects.toThrow('no address')
+      await expect(new PageFrames(new AnsweringServer(null), SESSION).pageOf('a.html', '<p>a</p>')).rejects.toThrow('no address')
     })
   })
 })

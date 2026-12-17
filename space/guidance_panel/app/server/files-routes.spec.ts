@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 
-import { ProjectFolderMissingError, connectionOf, filesRoutes, tellChat } from './files-routes'
+import { LinkedFileNotThere, ProjectFolderMissingError, connectionOf, filesRoutes, pageFilesBaseOf, pageLinkedFrom, tellChat } from './files-routes'
 
 // Seed: a folder that is there, and one that is not, such as a ticket's worktree removed while its page stays open.
 const THERE = tmpdir()
@@ -83,5 +83,77 @@ describe("a failure the page's server meets", () => {
 
   it('should tell the chat chosen for messages on a page no chat opened', async () => {
     expect(await told('')).toEqual([{ tool: 'fix-sending.tell_failure', args: { ...FAILURE, opened_from: '' } }])
+  })
+})
+
+// A cdd server that answers each tool from answers and keeps each call, as the session's file tools answer them.
+const cddAnswering = (answers: Record<string, (args: Record<string, unknown>) => unknown>) => {
+  const calls: { tool: string; args: Record<string, unknown> }[] = []
+  const cdd = {
+    call: async (tool: string, args: Record<string, unknown>) => {
+      calls.push({ tool, args })
+      const answer = answers[tool]
+      if (!answer) throw new Error(`${tool} was not expected`)
+      return answer(args)
+    },
+  } as unknown as CddConnection
+  return { cdd, calls }
+}
+
+// Card 7dad85186164: the page's server read and showed any path on disk a request named; the session now says which file a
+// diagram's link names and which folder a page's files come from, and refuses one outside its folders.
+describe("a press on a link in a diagram the draw.io viewer shows", () => {
+  const PRESS = { diagram: '.context/story-map.drawio', link: 'story-map.md#s-author----register', project: THERE, ticket: 'ui-fixes', chat: 'chat-1' }
+  const linking = (exists: boolean) =>
+    cddAnswering({ 'session.diagram_link': () => ({ path: '.context/story-map.md', anchor: 's-author----register', exists }) })
+
+  it("should ask the ticket's session which file the link names", async () => {
+    const { cdd, calls } = linking(true)
+    await pageLinkedFrom(cdd, PRESS)
+    expect(calls).toEqual([{ tool: 'session.diagram_link', args: { session: 'ui-fixes', diagram: PRESS.diagram, link: PRESS.link } }])
+  })
+
+  it('should open the Files app on that file at the heading its anchor names, for the ticket and chat named', async () => {
+    const page = new URLSearchParams((await pageLinkedFrom(linking(true).cdd, PRESS)).slice(2))
+    expect([page.get('session'), page.get('panes'), page.get('file'), page.get('anchor'), page.get('chat'), page.get('project')]).toEqual(['ui-fixes', 'file-explorer,content-viewer', '.context/story-map.md', 's-author----register', 'chat-1', THERE])
+  })
+
+  it('should say which link of which diagram names a file that is not there', async () => {
+    await expect(pageLinkedFrom(linking(false).cdd, PRESS)).rejects.toThrow(new LinkedFileNotThere(PRESS, '.context/story-map.md'))
+  })
+
+  it('should pass on the session refusing a link to a file outside its folders', async () => {
+    const { cdd } = cddAnswering({ 'session.diagram_link': () => { throw new Error('PathOutsideRootsError: ../../secrets.md') } })
+    await expect(pageLinkedFrom(cdd, PRESS)).rejects.toThrow('PathOutsideRootsError')
+  })
+
+  describe('that names no ticket', () => {
+    const unnamed = { ...PRESS, ticket: '' }
+    const answering = () =>
+      cddAnswering({ 'sessions.current': () => ({ session_file: '.sessions/main/session.json' }), 'session.diagram_link': () => ({ path: '.context/story-map.md', anchor: '', exists: true }) })
+
+    it('should read the link in the session open in the project', async () => {
+      const { cdd, calls } = answering()
+      await pageLinkedFrom(cdd, unnamed)
+      expect(calls.map(call => call.args.session ?? call.tool)).toEqual(['sessions.current', '.sessions/main/session.json'])
+    })
+
+    it('should name no session, so the one open in the project shows', async () => {
+      expect(new URLSearchParams((await pageLinkedFrom(answering().cdd, unnamed)).slice(2)).get('session')).toBeNull()
+    })
+  })
+})
+
+describe("the files of an HTML page the Files app shows", () => {
+  const keyed = { baseOf: (folder: string) => `/page-files/key-of-${folder}/` }
+
+  it('should be served from the folder the session says its pages find their files in', async () => {
+    const { cdd, calls } = cddAnswering({ 'session.page_files_folder': () => 'C:/dev/bookshop' })
+    expect([await pageFilesBaseOf(cdd, 'ui-fixes', keyed), calls]).toEqual(['/page-files/key-of-C:/dev/bookshop/', [{ tool: 'session.page_files_folder', args: { session: 'ui-fixes' } }]])
+  })
+
+  it('should serve nothing when the session refuses, as for a folder no session works in', async () => {
+    const { cdd } = cddAnswering({ 'session.page_files_folder': () => { throw new Error('NoSessionWorksInError: C:/Users') } })
+    await expect(pageFilesBaseOf(cdd, 'ui-fixes', keyed)).rejects.toThrow('NoSessionWorksInError')
   })
 })

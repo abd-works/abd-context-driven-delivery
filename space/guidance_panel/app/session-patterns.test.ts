@@ -6,13 +6,14 @@ import { describe, expect, it } from 'vitest';
 import type { PageApi } from './page-api';
 import { SessionPatterns } from './session-patterns';
 
-// The session graph-fixes, which works with two patterns; folder is what the person picks in the folder dialog.
+// The session graph-fixes, which works with two patterns; folder is what the person picks in the folder dialog the session
+// opens (session.choose_folder).
 async function patterns(chosen: string[], folder = '') {
   const asked: string[][] = [];
   let on = chosen;
   const api = {
     async post(path: string, body: { overlays?: string[]; folder?: string }) {
-      if (path.endsWith('choose-folder')) return { folder };
+      if (path === '/session/graph-fixes/choose-folder') return folder;
       if (path.endsWith('overlay-of')) return { overlay: String(body.folder).replace(/\\practices$/, '') };
       if (path.endsWith('choose-overlays')) asked.push((on = body.overlays!));
       return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: on.includes(pattern) }));
