@@ -1543,7 +1543,7 @@ function selectionWithRules(version: number, isOn: boolean): GuidanceSelectionDa
     is_stage_chosen: true,
     stages: [],
     covered_stages: [],
-    practices: [{ key: 'clean_engineering', short_name: 'CE', colour: '#888', is_selected: true }],
+    practices: [{ key: 'clean_engineering', short_name: 'CE', colour: '#888', is_selected: true, violation_count: 0 }],
     formats: [],
     fidelities: [],
     files_shown: 'session',

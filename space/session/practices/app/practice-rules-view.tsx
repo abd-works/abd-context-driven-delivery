@@ -13,11 +13,12 @@ type PracticeRulesViewProps = {
 
 // The rules of one practice, on its chip in the practice list (the person, 2026-12-16: "violation counts don't need
 // practice based boxes, stick them on the practice list already there"): the count of their violations in the session's
-// live graph, which lists them under the chip, a RulesCollectionView for the practice's shared rules and one for each
-// fidelity's, each with its switch, its count that opens its violations in the right panel, and its rules' switches.
+// live graph as the session counts them (PracticeSelection.violation_count: a violation of a rule two of its fidelities
+// carry counts once), which lists them under the chip, a RulesCollectionView for the practice's shared rules and one for
+// each fidelity's, each with its switch, its count that opens its violations in the right panel, and its rules' switches.
 export function PracticeRulesView({ practice, collections, onToggle, onOpenViolations }: PracticeRulesViewProps) {
   if (collections.length === 0) return null
-  const count = collections.reduce((total, collection) => total + collection.violation_count, 0)
+  const count = practice.violation_count
   return (
     <details className="practice-rules">
       <summary className="practice-count" title={`${count} violations of the ${practice.short_name} rules: press to list them, each fidelity's with its switch and count`}>
