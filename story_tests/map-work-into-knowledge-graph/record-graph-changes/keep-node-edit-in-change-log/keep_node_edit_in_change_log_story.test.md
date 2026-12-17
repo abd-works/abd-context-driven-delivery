@@ -152,3 +152,15 @@ story.persist(change)
 *Given* someone changed a story test by hand where an edit writes, writing the edit's steps there but taking out a step the edit kept  
 *When* the Agent makes the edit through its node tool  
 *Then* the story test waits for the edit, and the chat is told the hand edit changed the same lines
+
+#### Scenario: An edit whose line was commented out or changed in its punctuation still waits for it
+
+*Given* someone changed a code file by hand where an edit writes, leaving the edit's new line only in a comment, or with its signs or brackets changed, such as x = 1 for x = -1  
+*When* the Agent makes the edit through its node tool  
+*Then* the code file waits for the edit, and the chat is told the file lacks it
+
+#### Scenario: An edit that only moved lines stops waiting once the file has them in the new order
+
+*Given* an edit that only moved lines, or only added or took away blank lines, waits behind a file changed outside the session  
+*When* the file is read again with the moved lines in the order the edit put them  
+*Then* the file waits for nothing, and a file that still has them in the old order keeps waiting

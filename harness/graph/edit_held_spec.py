@@ -70,3 +70,37 @@ with description("an edit held against a text somebody else wrote"):
 
         with it("should not be held by a file whose hand changed a line beside it, reusing the edit's words"):
             expect(EditHeld("a = 1\nc = 3\n", "a = 1\nb = 2\nc = 3\n").is_in("a = 1\nb = 2\nc = 4\n")).to(be_false)
+
+    with context("that put in a line of code"):
+        with it("should not be held by the line left only in a comment"):
+            expect(EditHeld("a\n", "a\nx = compute(1)\n").is_in("a\n# x = compute(1)\n")).to(be_false)
+
+        with it("should not be held by the line left only in a comment of another language"):
+            expect(EditHeld("a\n", "a\nx = compute(1);\n").is_in("a\n// x = compute(1);\n")).to(be_false)
+
+        with it("should not be held by the line with a sign of it changed"):
+            expect(EditHeld("a\n", "a\nx = -1\n").is_in("a\nx = 1\n")).to(be_false)
+
+        with it("should not be held by the line with its brackets taken off"):
+            expect(EditHeld("a\n", "a\nrun(x)\n").is_in("a\nrun x\n")).to(be_false)
+
+        with it("should be held by the line written with spaces of the hand's own"):
+            expect(EditHeld("a\n", "a\nx = -1\n").is_in("a\nx  =  -1\n")).to(be_true)
+
+    with context("that put in a comment"):
+        with it("should be held by the file holding that comment"):
+            expect(EditHeld("a\n", "a\n# keep the till open\n").is_in("a\n# keep the till open\n")).to(be_true)
+
+    with context("that only moved lines"):
+        with it("should be held by the file with them in the new order"):
+            expect(EditHeld("a\nb\nc\n", "b\nc\na\n").is_in("b\nc\na\n")).to(be_true)
+
+        with it("should not be held by the file with them in the old order"):
+            expect(EditHeld("a\nb\nc\n", "b\nc\na\n").is_in("a\nb\nc\n")).to(be_false)
+
+    with context("that only put in a blank line"):
+        with it("should be held by the file with the lines beside it in their order"):
+            expect(EditHeld("a\nb\n", "a\n\nb\n").is_in("a\nb\n")).to(be_true)
+
+        with it("should not be held by a file without the lines beside it"):
+            expect(EditHeld("a\nb\n", "a\n\nb\n").is_in("zzz\n")).to(be_false)
