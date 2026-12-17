@@ -12,12 +12,24 @@ import { DRAWS_NOTHING, DrawnEdits, type ReadStarted, type Saving } from '@cdd/h
 
 import { StoryMapApi } from './story-map-api'
 import { BEING_NAMED, EpicOnPage, IncrementOnPage, shownAdding, type Adding, type Answer, type NodeReference, type StoryNodeOnPage, type StoryOnPage } from './story-map-nodes'
-import { added as addedTo, delivered, type ShownEdit } from './story-map-shown-edits'
+import { added as addedTo, delivered, movedBefore, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 
 // An edit the server refused: its drawing is taken back and the page says why it was not saved.
 class NotSaved extends Error {}
+
+// A node added whose move into place, before the node it was added ahead of or into the increment it was added in, was
+// refused: the file holds it last under its parent, where the page shows it, and placedAgain sends only that move
+// again, which a Retry repeats in place of the add, so the node is never added twice.
+export class AddedButNotPlaced extends Error {
+  constructor(
+    reason: string,
+    readonly placedAgain: () => Answer,
+  ) {
+    super(`Added at the end; moving it into place failed: ${reason}`)
+  }
+}
 
 // The edits a node added is placed with once its add answered, by its kind: moved before the node it was added ahead of.
 const EDITS_OF: Record<Adding['kind'], (made: NodeReference) => { moveBefore(other: NodeReference): BatchEdit }> = {
@@ -58,10 +70,12 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // meeting another's change.
   private sending: Promise<unknown> = Promise.resolve()
   private addedSoFar = 0
-  // The path graph.batch's answer gave each node added, by the path the page showed it with while its add saved: null
-  // once the add was refused. An edit made on a node still being added is sent after the add, as every edit is sent
-  // after the ones before it, so it goes out under the path the answer gave, and is drawn on it.
-  private readonly madeAs = new Map<string, string | null>()
+  // The node graph.batch's answer made for each node added, by the path the page showed it with while its add saved:
+  // null once the add was refused, with why in notAddedBecause. An edit made on a node still being added is sent after
+  // the add, as every edit is sent after the ones before it, so it goes out under the path the answer gave, and is
+  // drawn on it.
+  private readonly madeAs = new Map<string, NodeReference | null>()
+  private readonly notAddedBecause = new Map<string, string>()
   // The new node the person is naming, shown where its add puts it with nothing sent yet: the edit that places it, and
   // the add that sends it under the name typed. One at a time; a second add pressed takes its place.
   private beingNamed: { shown: ShownEdit; add: (name: string) => Answer } | null = null
@@ -166,7 +180,10 @@ export class StoryMapClient extends StoryMapClientGenerated {
   }
 
   private readAt(state: StoryMapData, started: ReadStarted): this {
-    if (started.number < this.readShown) return this
+    if (started.number < this.readShown) {
+      this.drawnEdits.abandoned(started)
+      return this
+    }
     this.readShown = started.number
     this.answered = state
     this.drawnEdits.read(state, started)
@@ -174,20 +191,29 @@ export class StoryMapClient extends StoryMapClientGenerated {
   }
 
   // The path a node is shown with now: the one graph.batch's answer gave it, for a node the page showed as being added.
-  private readonly saved = (path: string): string => this.madeAs.get(path) ?? path
+  private readonly saved = (path: string): string => this.madeAs.get(path)?.read_path ?? path
+
+  // The path a node a new node is placed by is named with now: none when the page showed it as being added and its add
+  // was refused, since no node on the map has the page's own path.
+  private placedBy(path: string | undefined): string | null {
+    if (path === undefined || this.madeAs.get(path) === null) return null
+    return this.saved(path)
+  }
 
   // made on the node the page shows at path, under the path graph.batch's answer gave it when the page showed it as
   // being added; nothing is made on a node whose add was refused, answering null. Called as an edit is sent, after the
   // edits made before it have answered, the add among them.
   afterAdded<Made>(path: string, made: (saved: string) => Promise<Made | null>): Promise<Made | null> {
-    const saved = this.madeAs.has(path) ? this.madeAs.get(path)! : path
+    const saved = this.madeAs.has(path) ? this.madeAs.get(path)?.read_path ?? null : path
     return saved === null ? Promise.resolve(null) : made(saved)
   }
 
   // A node added through graph.batch with the edit its parent's own tool adds it with (adding, given the parent's path),
-  // shown where it was added at once, as every edit is. Once the graph answers, the node is moved before the node it was
-  // added ahead of and given to the increment it was added in, in one more batch, and drawn at the path the answer's
-  // made names, so the next edit names it there; until then it carries a path of the page's own.
+  // shown where it was added at once, as every edit is. Once the graph answers, the node is drawn at the path the
+  // answer's made names, last under its parent, where the file holds it, so the next edit names it there; until then it
+  // carries a path of the page's own. When it was added ahead of a node or in an increment's lane, its move there is an
+  // edit of its own, drawn at once with the add and sent once the add answered (placed), so a refused move leaves the
+  // node shown where the file holds it.
   async added(added: Omit<Adding, 'read_path'>, adding: (parent: string) => BatchEdit): Answer {
     if (this.keptUnsent) {
       this.keptUnsent(added)
@@ -195,39 +221,78 @@ export class StoryMapClient extends StoryMapClientGenerated {
     }
     const shown: Adding = { ...added, read_path: `adding-${++this.addedSoFar}` }
     const file = this.file
-    return this.sentAfterTheOthers(shown.read_path, this.shownAdded(shown, file), () => this.addSent(shown, adding), made => this.shownAdded({ ...shown, read_path: made.read_path }, made.file))
+    const add = this.sentAfterTheOthers(shown.read_path, this.shownAdded(shown, file), () => this.addSent(shown, adding), made => this.shownAdded({ ...shown, read_path: made.read_path, before: undefined, increment: undefined }, made.file))
+    if (shown.before === undefined && shown.increment === undefined) return add
+    const [answered] = await Promise.all([add, this.placed(shown)])
+    return answered
   }
 
-  // The add of shown sent, then its placing: the node the graph made, its path kept for the edits made on it meanwhile.
+  // The add of shown sent: the node the graph made, its path kept for the edits made on it meanwhile, or why it was not
+  // made, which a node added under it names.
   private async addSent(shown: Adding, adding: (parent: string) => BatchEdit): Promise<NodeReference> {
     const made = await this.madeFor(shown, adding).catch((failure: unknown) => {
       this.madeAs.set(shown.read_path, null)
+      this.notAddedBecause.set(shown.read_path, failure instanceof Error ? failure.message : String(failure))
       throw failure
     })
-    this.madeAs.set(shown.read_path, made.read_path)
-    const placing = this.placing(shown, made)
-    if (placing.length) await this.batched(placing)
+    this.madeAs.set(shown.read_path, made)
     return made
   }
 
   // The node the add of shown made, under its parent as the graph names it now; refused under a parent whose own add
-  // was refused.
+  // was refused, naming why.
   private async madeFor(shown: Adding, adding: (parent: string) => BatchEdit): Promise<NodeReference> {
-    if (shown.parent !== null && this.madeAs.get(shown.parent) === null) throw new NotSaved(this.whyRefused)
+    if (shown.parent !== null && this.madeAs.get(shown.parent) === null) throw new NotSaved(`Its parent was not added: ${this.notAddedBecause.get(shown.parent)}`)
     const made = madeBy(await this.batched([adding(shown.parent === null ? '' : this.saved(shown.parent))]))
     if (!made) throw new NotSaved('The graph answered the add with no node made.')
     return made
   }
 
+  // The node added as shown moved where it was added, before the node it was added ahead of and into the increment it
+  // was added in: drawn at once, sent once its add answered, and kept drawn once the move answers. A refused move reads
+  // the map again and fails with AddedButNotPlaced, whose placedAgain is this move alone.
+  private placed(shown: Adding): Answer {
+    const placing: ShownEdit = (map, saved) => {
+      const before = this.placedBy(shown.before)
+      const moved = before ? movedBefore(shown.read_path, saved(before))(map, saved) : map
+      const increment = this.placedBy(shown.increment)
+      return increment ? delivered({ file: this.file, read_path: saved(shown.read_path) }, saved(increment))(moved, saved) : moved
+    }
+    return this.sentAfterTheOthers(shown.read_path, placing, () => this.placingSent(shown), () => placing)
+  }
+
+  // The move of the node added as shown sent; nothing when its add was refused, as the add said so already.
+  private async placingSent(shown: Adding): Promise<void> {
+    const made = this.madeAs.get(shown.read_path)
+    if (!made) return
+    const placing = this.placing(shown, made)
+    if (!placing.length) return
+    try {
+      await this.batched(placing)
+    } catch (failure) {
+      if (!(failure instanceof NotSaved)) throw failure
+      await this.readAgain()
+      throw new AddedButNotPlaced(failure.message, () => this.placed(shown))
+    }
+  }
+
   // The edits that put a node the graph made where it was added: before the node it was added ahead of, and in the
-  // increment it was added in.
+  // increment it was added in, unless that node's own add was refused.
   private placing(shown: Adding, made: NodeReference): BatchEdit[] {
-    const before = shown.before === undefined ? null : this.saved(shown.before)
-    const increment = shown.increment === undefined ? null : this.saved(shown.increment)
+    const before = this.placedBy(shown.before)
+    const increment = this.placedBy(shown.increment)
     return [
       ...(before && before !== made.read_path ? [EDITS_OF[shown.kind](made).moveBefore({ file: made.file, read_path: before })] : []),
       ...(increment ? [new IncrementEdits(this.file, increment).addStory(made)] : []),
     ]
+  }
+
+  // The map read again as its file holds it now, taken on over the edits still saving.
+  private async readAgain(): Promise<void> {
+    const started = this.readStarting()
+    const read = await new StoryMapClientGenerated(this.api, null, this.file).show()
+    if (read) this.readAt(read.toJSON(), started)
+    else this.drawnEdits.abandoned(started)
   }
 
   // An add pressed on the page: the new node is shown at once where add puts it, under the path BEING_NAMED, its name

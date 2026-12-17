@@ -11,7 +11,7 @@ import { NodeViewPartsFor, type NodeEdited, type NodeViewParts } from '@cdd/harn
 import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
-import { StoryMapClient } from './story-map-client';
+import { AddedButNotPlaced, StoryMapClient } from './story-map-client';
 import { EnteredEdits } from './story-map-entered-edits';
 import { useWaitShown, WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
@@ -130,7 +130,8 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
       return !!answered;
     } catch (thrown) {
       failures.failWith(thrown, 'An edit in the Story UI');
-      keptWithItsFailure(change);
+      // A node added whose move into place was refused is in the file: its Retry repeats only the move.
+      keptWithItsFailure(thrown instanceof AddedButNotPlaced ? thrown.placedAgain : change);
       return false;
     } finally {
       editing.current = client.isSavingAny;
