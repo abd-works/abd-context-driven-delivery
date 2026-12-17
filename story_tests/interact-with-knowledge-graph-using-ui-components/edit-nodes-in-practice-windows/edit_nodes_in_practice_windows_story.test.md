@@ -421,6 +421,12 @@ epic.move_under(holder)
 *When* the Person picks *Then* as the keyword of a step of *Add Book To Cart*, or changes a cell of one of its examples  
 *Then* the page catches the entry on the step or the example, a node of the Stories practice, as it catches one entered in any node view
 
+#### Scenario: A name or Delete entered on an epic lane or an increment reaches the page's catch as a Stories node
+
+*Given* the Story Editor shows the epic lane *Sell Books* and the increment *First Sales*, drawn inside a page that catches what the person enters in every node view  
+*When* the Person renames the lane *Sell Books* or the increment *First Sales*, or deletes either  
+*Then* the page catches the entry on the epic or the increment, a node of the Stories practice, as it catches one entered in any node view, and the Story Editor shows the new name the moment it is entered, before the rename answers
+
 ## Story: Edit DDD Node In Practice Explorer
 
 A DDD node's edits in a practice explorer, each through the DDD node tool for that node, written in the domain model.

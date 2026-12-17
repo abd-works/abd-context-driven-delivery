@@ -483,6 +483,70 @@ describe('an edit made in a story card', () => {
   })
 })
 
+// An epic lane's and an increment's name and Delete are built on the Stories practice's base node view too, so what the
+// person enters there reaches the page's one catch as an epic or an increment, and is drawn on the map at once.
+describe('an edit made on an epic lane or an increment', () => {
+  const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
+  const INCREMENT_NAME = 'Integrate Practice Content Editor Apps'
+  const caughtOnPage = async (answers: Record<string, unknown>, send: Send = serverAnswering({ '/show': CHECKOUT_FLOW, ...answers })): Promise<NodeEntered[]> => {
+    const caught: NodeEntered[] = []
+    vi.stubGlobal('fetch', send)
+    render(
+      <EntriesCaughtBy onEntered={entered => caught.push(entered)}>
+        <StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />
+      </EntriesCaughtBy>,
+    )
+    await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
+    return caught
+  }
+  const laneName = (name: string) => screen.getByDisplayValue(name) as HTMLTextAreaElement
+  const entries = (caught: NodeEntered[]) => caught.map(each => [each.kind, each.practice, each.entry])
+  const deleted = (title: string) => {
+    fireEvent.click(screen.getAllByTitle(title)[0]!)
+    fireEvent.click(within(screen.getByRole('dialog', { name: `${title} dialog` })).getByRole('button', { name: 'Delete' }))
+  }
+
+  it("should reach the page's one catch as a sub-epic's name entered", async () => {
+    const caught = await caughtOnPage({ '/rename': CHECKOUT_FLOW })
+    const field = laneName(SUB_EPIC_NAME)
+    fireEvent.change(field, { target: { value: 'Open Editor Apps From Chat Bar' } })
+    fireEvent.blur(field)
+    await waitFor(() => expect(entries(caught)).toEqual([['epic', 'stories', { operation: 'rename', values: { name: 'Open Editor Apps From Chat Bar' } }]]))
+  })
+
+  it("should show a sub-epic's new name the moment it is entered, before the rename answers", async () => {
+    const server = savingUntilAnswered(CHECKOUT_FLOW)
+    const reads = serverAnswering({ '/show': CHECKOUT_FLOW })
+    await caughtOnPage({}, (path, init) => (path.endsWith('/rename') ? server.send() : reads(path, init)))
+    const field = laneName(SUB_EPIC_NAME)
+    fireEvent.change(field, { target: { value: 'Open Editor Apps From Chat Bar' } })
+    fireEvent.blur(field)
+    expect(await screen.findByDisplayValue('Open Editor Apps From Chat Bar')).toBeTruthy()
+  })
+
+  it("should reach the page's one catch as an epic's Delete", async () => {
+    const caught = await caughtOnPage({ '/remove': CHECKOUT_FLOW })
+    deleted('Delete Epic')
+    await waitFor(() => expect(entries(caught)).toEqual([['epic', 'stories', { operation: 'remove', values: {} }]]))
+  })
+
+  it("should reach the page's one catch as an increment's name entered", async () => {
+    const caught = await caughtOnPage({ '/rename': CHECKOUT_FLOW })
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+    const field = screen.getByLabelText(`Increment name for ${INCREMENT_NAME}`) as HTMLInputElement
+    fireEvent.change(field, { target: { value: 'Open Editor Apps' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(entries(caught)).toEqual([['increment', 'stories', { operation: 'rename', values: { name: 'Open Editor Apps' } }]]))
+  })
+
+  it("should reach the page's one catch as an increment's Delete", async () => {
+    const caught = await caughtOnPage({ '/remove': CHECKOUT_FLOW })
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+    deleted('Delete Increment')
+    await waitFor(() => expect(entries(caught)).toEqual([['increment', 'stories', { operation: 'remove', values: {} }]]))
+  })
+})
+
 describe('the saying of an edit in the Story UI', () => {
   const RENAMED = 'Trace Story Across Artifacts'
 
