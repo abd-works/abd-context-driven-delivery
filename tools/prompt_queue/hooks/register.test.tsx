@@ -6428,11 +6428,13 @@ test("a robot's sub-agent ending a turn with its card done asks the lead to star
 })
 
 // Card 5d3b1742f9a3 (2026-12-09): a summary asks nothing, so its own mark keeps it out of the decisions waiting.
-test("the review's summary goes on the card as a [review summary] step the person ticks, not a [human review] decision", async ($, on) => {
+// The person, 2026-12-16 and again 2026-12-17: "not every card should create a decision notification!" A code review is
+// kept on the card as a done step, and the person is asked to look only at what they can see.
+test("the review's summary goes on the card as a done Code review step, never a decision waiting on the person", async ($, on) => {
   const { asked } = await robotStopped($, on, CARD_A_DONE)
 
   const review = asked.join('\n')
-  expect([review.includes('"[review summary] '), review.includes('[human review]')]).toEqual([true, false])
+  expect([review.includes('text="Code review: '), review.includes('item-step.done'), review.includes('text="[review summary] ')]).toEqual([true, true, false])
 })
 
 // Card 53dbd3b2912d (the person, 2026-12-14): "this needs to be readable by a person!"
