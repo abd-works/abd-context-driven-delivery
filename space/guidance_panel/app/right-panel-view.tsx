@@ -3,13 +3,16 @@ import type { ViolationData } from '@cdd/harness/graph/graph';
 import { useRightPanel, type RightPanel } from './right-panel';
 import { LoadProgressView } from './shared/graph/LoadProgressView';
 import type { FilesPage } from './shared/files/files-page';
+import { SessionCommentsListView } from './shared/files/session-comments-list-view';
 
 // The right panel, the column at the right of the page the whole height under the guidance panel, with its title and
 // ✕, and under them the violations report of its practice and fidelity: each rule broken, and under it each violation
-// with its file and lines, which opens the file at those lines. It draws nothing while it shows nothing.
+// with its file and lines, which opens the file at those lines; or the session's comments. It draws nothing while it
+// shows nothing.
 export function RightPanelView({ panel, files }: { panel: RightPanel | null; files: FilesPage | null }) {
   const shown = useRightPanel(panel);
   if (!panel || !shown) return null;
+  if (shown === 'comments') return files ? <SessionCommentsListView comments={files.sessionComments} onClose={() => panel.close()} /> : null;
   const report = shown.answered;
   const violations = report?.violations ?? [];
   const title = report?.title ?? `${shown.practice.replaceAll('_', ' ')} ${shown.fidelity.replaceAll('_', ' ')}`.trim();

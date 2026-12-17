@@ -34,7 +34,7 @@ export function GuidancePanelView({ panel, rightPanel, comments, look }: { panel
       <div className="guidance-panel-sending">
         <LookToggleView look={look} />
         <FixSendingView fixSending={panel.fixSending} onChoose={(chat) => void panel.chooseChat(chat)} onTurn={(isOn) => void panel.sendDirectly(isOn)} />
-        {comments ? <SessionCommentsView comments={comments} /> : null}
+        {comments ? <SessionCommentsView comments={comments} onShowList={() => rightPanel?.showComments()} /> : null}
       </div>
     </header>
   );

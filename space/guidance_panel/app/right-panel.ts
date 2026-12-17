@@ -15,25 +15,41 @@ export type ShownReport = {
   failure: string;
 };
 
-// The one column at the right of the guidance page, the whole height under the panel, where a report opens: here the
-// violations report of the practice and fidelity whose count was pressed, which the session works out. It shows one at
-// a time, and closing it gives the panes the whole width again.
+// What the right panel shows: a violations report, the session's comments, or nothing.
+export type RightPanelShown = ShownReport | 'comments' | null;
+
+// The one column at the right of the guidance page, the whole height under the panel, where a report opens: the
+// violations report of the practice and fidelity whose count was pressed, which the session works out, or the list of
+// the session's comments, opened from the guidance panel's comment count. It shows one at a time, and closing it gives
+// the panes the whole width again.
 export class RightPanel {
-  private shownReport: ShownReport | null = null;
+  private shownNow: RightPanelShown = null;
   private readonly listeners = new Set<() => void>();
   // Which open the report read last, so the answer to a press a later press replaced is not drawn.
   private opened = 0;
 
   constructor(private readonly files: FilesPage) {}
 
-  // What it shows: the violations report, or nothing.
+  // What it shows: a violations report, the session's comments, or nothing.
+  get shown(): RightPanelShown {
+    return this.shownNow;
+  }
+
+  // The violations report it shows; none while it shows the comments or nothing.
   get report(): ShownReport | null {
-    return this.shownReport;
+    return this.shownNow === 'comments' ? null : this.shownNow;
   }
 
   // Whether the session is still reading the report shown.
   get isReading(): boolean {
-    return Boolean(this.shownReport && !this.shownReport.answered && !this.shownReport.failure);
+    const report = this.report;
+    return Boolean(report && !report.answered && !report.failure);
+  }
+
+  // Shows the session's comments, every one made in any pane, in place of what it showed, as FileComments holds them.
+  showComments(): void {
+    this.opened += 1;
+    this.show('comments');
   }
 
   // Opens the violations report of practice and fidelity, empty for a practice's shared rules, as the session answers it.
@@ -61,16 +77,16 @@ export class RightPanel {
     return () => this.listeners.delete(listener);
   }
 
-  private show(report: ShownReport | null): void {
-    this.shownReport = report;
+  private show(shown: RightPanelShown): void {
+    this.shownNow = shown;
     this.listeners.forEach((listener) => listener());
   }
 }
 
-// The right panel's report as a view reads it, drawn again whenever it changes.
-export function useRightPanel(panel: RightPanel | null): ShownReport | null {
+// What the right panel shows, as a view reads it, drawn again whenever it changes.
+export function useRightPanel(panel: RightPanel | null): RightPanelShown {
   return useSyncExternalStore(
     (listener) => panel?.onChanged(listener) ?? (() => undefined),
-    () => panel?.report ?? null,
+    () => panel?.shown ?? null,
   );
 }
