@@ -170,3 +170,68 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     expect(drawn.editsDrawn).toBe(0);
   });
 });
+
+// Card d43554867841, from the review of card 60dfd59f4774: the paths of that fix no example held. Each read again of an
+// entry an edit changed, and each read of the trees made again for a filter changed while one was out, ends without
+// landing when it fails, answers that the graph no longer holds the node, or answers after the trees were read with
+// another filter; each example fails with its finally taken out of ExplorerFilter.
+describe('a Knowledge Graph whose read again of an entry, begun before an edit answered, ends without landing', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books' }];
+  const settled = () => new Promise((done) => setTimeout(done, 0));
+
+  it('should let the edit go once the entry read again fails', async () => {
+    vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
+    const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
+    const branch = held<ExplorerEntryData | null>();
+    const changed = filterReading(() => branch.asked, drawn);
+    const readAgain = changed.changedAt(EDITED);
+    await changed.sent(RENAMED, async () => null);
+    branch.fail(new Error('The server answered 500 to /session/graph_branch.'));
+    await readAgain;
+    expect(drawn.editsDrawn).toBe(0);
+  });
+
+  // The whole read that follows starts after the edit answered and is held out, so only the read again's own end lets
+  // the edit go.
+  it('should let the edit go once the entry read again answers that the graph no longer holds the node', async () => {
+    const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
+    const branch = held<ExplorerEntryData | null>();
+    const changed = filterReading(() => branch.asked, drawn, () => held<unknown>().asked);
+    void changed.changedAt(EDITED);
+    await changed.sent(RENAMED, async () => null);
+    branch.answer(null);
+    await settled();
+    expect(drawn.editsDrawn).toBe(0);
+  });
+
+  it('should let the edit go once the entry read again answers after the trees were read with another filter', async () => {
+    const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
+    const branch = held<ExplorerEntryData | null>();
+    const changed = filterReading(() => branch.asked, drawn);
+    const readAgain = changed.changedAt(EDITED);
+    await changed.sent(RENAMED, async () => null);
+    (changed as unknown as { state: { shown: { current: unknown } } }).state.shown.current = { filter: { stories: ['check-out'] }, paths: ['.context/story-map.md'] };
+    branch.answer(entry('sell-books'));
+    await readAgain;
+    expect(drawn.editsDrawn).toBe(0);
+  });
+
+  // The read made again for the new filter fails, so nothing lands to let the first read go: only show()'s end of each
+  // read it starts again does, which a catch of the failure alone would not.
+  it('should let the edit go once the read of the trees made again for a filter changed while it was out fails', async () => {
+    const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
+    const reads = [held<unknown>(), held<unknown>()];
+    const asked = [...reads];
+    const filter = filterReading(async () => null, drawn, () => asked.shift()!.asked);
+    const shown = filter.show();
+    shown.catch(() => undefined);
+    await filter.sent(RENAMED, async () => null);
+    (filter as unknown as { state: { panelFilter: { current: string } } }).state.panelFilter.current = JSON.stringify({ stories: ['check-out'] });
+    reads[0].answer({ trees: [] });
+    await settled();
+    reads[1].fail(new Error('The server answered 500 to /session/graph_trees.'));
+    await expect(shown).rejects.toThrow('500');
+    expect(drawn.editsDrawn).toBe(0);
+  });
+});
