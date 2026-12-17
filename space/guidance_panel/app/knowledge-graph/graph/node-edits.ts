@@ -1,6 +1,6 @@
 import type { BatchEdit } from '@cdd/cdd-shared';
 import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
-import { GraphClientGenerated } from '@cdd/harness/graph/graph';
+import { GraphClientGenerated, blankExplorerEntryData } from '@cdd/harness/graph/graph';
 import { failures } from './graph-page';
 import type { TreeDrawing, TreePlace } from '../../shared/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
@@ -156,22 +156,10 @@ export function creationAddings(creations: NodeCreationData[]): ChildAdding[] {
 // The entry a node being added is drawn as until the graph answers it: its name, under the entry it is added to, and no
 // path, so no edit is offered on it until it is whole.
 function drawnEntry(under: string, label: string, name: string): ExplorerEntryData {
+  const blank = blankExplorerEntryData();
   return {
-    node: { node_id: `drawn:${under}/${name}`, name, type: label.replace(/[^A-Za-z]/g, ''), source: null, type_label: label, practice: '', path: '', file_named_by_tools: '' },
+    ...blank,
+    node: { ...blank.node, node_id: `drawn:${under}/${name}`, name, type: label.replace(/[^A-Za-z]/g, ''), type_label: label },
     label: name,
-    children: [],
-    rules: [],
-    outdated_rules: [],
-    rule_texts: {},
-    metrics: [],
-    warnings: [],
-    is_unread: false,
-    has_unread_links: false,
-    unread_files_naming_it: null,
-    files_changed_since_check: 0,
-    edge: null,
-    children_left_out: 0,
-    creations: [],
-    violation_total: 0,
   };
 }
