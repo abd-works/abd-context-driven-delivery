@@ -45,11 +45,12 @@ class _StepsInTest:
     """The steps one story test writes a scenario as, each with the lines chained onto it, which each change waiting is
     made on in turn."""
 
-    def __init__(self, scenario: Scenario, node: Node, at: Location, format: str, chains_same_kind: bool = True) -> None:
+    def __init__(self, scenario: Scenario, node: Node, at: Location, format: str) -> None:
         self.scenario = scenario
         self.node = node
         self.at = at
-        self.chains_same_kind = chains_same_kind
+        # Whether a step added of the last step's type is chained onto it as an And (*StepChangesWaiting* ``_lines_up_in``).
+        self.chains_same_kind = True
         self.chains =[[_StepHeld(_CONTINUED if chained else kind, line) for chained, (line, kind, _) in enumerate(chain)] for chain in scenario.steps_written_in_code(format, at.file)]
 
     @property
@@ -184,7 +185,9 @@ class StepChangesWaiting:
 
     def _steps_in(self, scenario: Scenario, file: str) -> _StepsInTest:
         node, at = next(each for each in scenario.story_map.opened.code_places_of(scenario.read_path, self._format) if each[1].file == file)
-        return _StepsInTest(scenario, node, at, self._format, self._chains_same_kind)
+        steps = _StepsInTest(scenario, node, at, self._format)
+        steps.chains_same_kind = self._chains_same_kind
+        return steps
 
     def _lines_up_in(self, places: list[tuple[Scenario, str]]) -> bool:
         """Whether the changes waiting line up in the story test of each place, a step added of its scenario's last
