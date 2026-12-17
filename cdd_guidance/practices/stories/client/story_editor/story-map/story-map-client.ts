@@ -1,7 +1,7 @@
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
 import { GraphClientGenerated, type BatchAnsweredData } from '@cdd/harness/graph/graph'
-import { EpicEdits } from '@cdd/practices/stories/model/epic'
-import { IncrementEdits } from '@cdd/practices/stories/model/increment'
+import { EpicEdits, type EpicData } from '@cdd/practices/stories/model/epic'
+import { IncrementEdits, type IncrementData } from '@cdd/practices/stories/model/increment'
 import { ScenarioEdits } from '@cdd/practices/stories/model/scenario'
 import { StepEdits } from '@cdd/practices/stories/model/step'
 import { StoryEdits } from '@cdd/practices/stories/model/story'
@@ -12,10 +12,11 @@ import { DRAWS_NOTHING, DrawnEdits, type ReadStarted, type Saving } from '@cdd/h
 import type { NodeEntry } from '@cdd/harness/graph/node-view'
 
 import { StoryMapApi } from './story-map-api'
-import { BEING_NAMED, EpicOnPage, IncrementOnPage, shownAdding, type Adding, type Answer, type NodeReference, type StoryNodeOnPage, type StoryOnPage } from './story-map-nodes'
-import { added as addedTo, delivered, enteredOn, movedBefore, repathed, type ShownEdit } from './story-map-shown-edits'
+import { referenceOf, type NodeReference } from './story-map-node-reading'
+import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, repathed, shownAdded, type Adding, type ShownEdit } from './story-map-shown-edits'
 
-type Edit = Promise<StoryMapData | null>
+// What an edit of the map answers: the map once its edit is made, or null when it was refused.
+export type Answer = Promise<StoryMapClient | null>
 
 // An edit the server refused: its drawing is taken back and the page says why it was not saved.
 class NotSaved extends Error {}
@@ -37,15 +38,21 @@ export class AddedButNotPlaced extends Error {
   }
 }
 
+// A node of the map's kind's generated edits, made for the node a tool names by its file and path.
+type EditsOf<Edits> = new (file: string, readPath: string) => Edits
+
+// The edits a node of the map moves before another with, by the kind of node the map sends it as.
+type MovedBefore = { moveBefore(other: NodeReference): BatchEdit }
+const MOVED_AS: Record<string, EditsOf<MovedBefore>> = { Epic: EpicEdits, SubEpic: EpicEdits, Story: StoryEdits, Scenario: ScenarioEdits, Step: StepEdits, Increment: IncrementEdits }
+
 // The edits a node added is placed with once its add answered, by its kind: moved before the node it was added ahead of.
-const EDITS_OF: Record<Adding['kind'], (made: NodeReference) => { moveBefore(other: NodeReference): BatchEdit }> = {
-  epic: made => new EpicEdits(made.file, made.read_path),
-  story: made => new StoryEdits(made.file, made.read_path),
-  scenario: made => new ScenarioEdits(made.file, made.read_path),
-  increment: made => new IncrementEdits(made.file, made.read_path),
-  step: made => new StepEdits(made.file, made.read_path),
-  and: made => new StepEdits(made.file, made.read_path),
-}
+const PLACED_AS: Record<Adding['kind'], EditsOf<MovedBefore>> = { epic: EpicEdits, story: StoryEdits, scenario: ScenarioEdits, increment: IncrementEdits, step: StepEdits, and: StepEdits }
+
+// A node of the map no edit moves, as an example is not: its kind has no move before another.
+export class NotMovable extends Error {}
+
+// A node of the map as the views draw it: its kind, as Python sends it, and what its tools name it by.
+type NodeOnMap = NodeReference & { type: string }
 
 // The field of a node's view entry was typed into, and what it typed there: a field's value, a rename's name, an
 // example cell's text; none for an entry typed in no field, such as a removal.
@@ -57,7 +64,8 @@ function typedIn(entry: NodeEntry): { field: string; typed: string } | null {
 }
 
 // What a refused entry is kept by: its node's path and the field it was typed in, so each field of a node keeps its own.
-const keptAt = (path: string, field: string): string => `${path}\n${field}`
+const KEPT_APART = '\n'
+const keptAt = (path: string, field: string): string => `${path}${KEPT_APART}${field}`
 
 // The node the first edit of answer made, named as its tools name it; none when it made none.
 function madeBy(answer: BatchAnsweredData): NodeReference | null {
@@ -77,12 +85,13 @@ function changedBy(answer: BatchAnsweredData): NodeReference | null {
 export type Moving = (named: (node: NodeReference) => NodeReference) => BatchEdit
 
 // The story map the Story UI shows: the one the Python story model holds in its file, which every edit changes through
-// that node's own tool: an add or a move through graph.batch, drawn from the node its answer made or changed, and every
-// other edit through the tool's own route, which answers the map again. The map holds its nodes, made once from each answer, each knowing its kind
-// and its own edits (story-map-nodes.ts); what only the page knows is here: the part of the map a ticket's scope shows,
-// and how a drag the views report as a new order becomes one move before a sibling. It holds the story map's generated
-// client and composes it, never extends it (cdd_architecture adapter-is-generated): the client held is the map as last
-// answered, which the views read the map's own fields from.
+// that node's own tool, each sent through graph.batch with the edits its kind's generated {Kind}Edits make, drawn at
+// once and kept drawn, and drawn where the graph's answer names the node it made or changed. The views read the map
+// as Python sends it (shown, StoryMapData) with the plain functions of story-map-node-reading.ts; what only the page
+// knows is here: what each edit still saving draws, the paths the graph gave nodes since the map was read, and how a
+// drag the views report as a new order becomes one move before a sibling. It holds the story map's generated client and
+// composes it, never extends it (cdd_architecture adapter-is-generated): the client held is the map as last answered,
+// which the views read the map's own fields from.
 export class StoryMapClient {
   // The generated client of the map, holding the map as last answered: made again from each answer the page takes on, so
   // a read dropped as older than an edit's answer never shows through it.
@@ -95,9 +104,12 @@ export class StoryMapClient {
     readonly file: string = state?.file ?? '',
   ) {
     this.#client = new StoryMapClientGenerated(api, state, file)
+    this.answered = state
   }
 
-  private made: { shown: StoryMapData; beingNamed: ShownEdit | null; epics: EpicOnPage[]; increments: IncrementOnPage[] } | null = null
+  // The map as last answered, which the views draw while no edit is drawn on it; none before the map is read.
+  private answered: StoryMapData | null
+
   // The map last answered with each edit made on the page that no answer holds yet, drawn on it, and what the page says
   // of the edits sent: the shared sending every node view draws and says its edits with (DrawnEdits), made on the first
   // edit, so an edit shows the moment it is made and stays shown whatever the page reads meanwhile.
@@ -115,16 +127,12 @@ export class StoryMapClient {
   // on it.
   private readonly madeAs = new Map<string, NodeReference | null>()
   private readonly notAddedBecause = new Map<string, string>()
-  // The new node the person is naming, shown where its add puts it with nothing sent yet: the edit that places it, and
-  // the add that sends it under the name typed. One at a time; a second add pressed takes its place.
-  private beingNamed: { shown: ShownEdit; add: (name: string) => Answer } | null = null
   // What the person typed in each field of a node in an edit the story map's tools refused, by the node's path and the
   // field (keptAt): the drawing is taken back, but the field the person typed in keeps showing what they typed until
   // Retry saves it or they dismiss the failure (typedRefused, forgetRefused), so a refusal never throws their words
-  // away, and a second field refused on the same node never takes away the first's.
+  // away, and a second field refused on the same node never takes away the first's. Each is kept under the path the
+  // graph names the node by now, so a node renamed or moved since keeps them.
   private readonly refusedEntries = new Map<string, string>()
-  // While an add is begun, what it would add is kept here rather than sent.
-  private keptUnsent: ((added: Omit<Adding, 'read_path'>) => void) | null = null
 
   // Whether an edit's save on the node at path is still running.
   isSaving(path: string): boolean {
@@ -142,11 +150,10 @@ export class StoryMapClient {
     return this.drawn?.saving ?? { state: 'idle' }
   }
 
-  // An edit whose node's own tool answers the whole map, through the shared sending: shown made on the map the page
+  // An edit of the map as a whole, such as a format chosen, through the shared sending: shown made on the map the page
   // draws at once, kept shown while save waits for the edits made before it and runs, and drawn as nothing once save
   // answers, since the map it answers holds the edit. A refused save answers null: its drawing is taken back, the page
-  // says why it was not saved, and the failure is shown by the page (useStoryMapEdit). An add is sent through
-  // graph.batch instead, and drawn from the node its answer made (added).
+  // says why it was not saved, and the failure is shown by the page (useStoryMapEdit).
   async edited(path: string, shown: ShownEdit, save: () => Answer): Answer {
     return this.sentAfterTheOthers(path, shown, async () => {
       const answered = await save()
@@ -155,37 +162,52 @@ export class StoryMapClient {
     }, () => DRAWS_NOTHING)
   }
 
-  // What the person entered on the node at path, drawn on the map at once (enteredOn) while send saves it; a refused
-  // entry is kept for the field it was typed in before its drawing is taken back, and let go once it saves.
+  // What the person entered on the node at path, drawn on the map at once (enteredOn) while send saves it, and kept
+  // drawn once it saved, since graph.batch answers no map: at the path the graph names the node by now, when the edit,
+  // a rename, gave it another. A refused entry is kept for the field it was typed in before its drawing is taken back,
+  // and let go once it saves.
   async entered(path: string, entry: NodeEntry, send: () => Answer): Answer {
     const typed = typedIn(entry)
     const kept = (refused: boolean) => {
       if (!typed) return
-      if (refused) this.refusedEntries.set(keptAt(path, typed.field), typed.typed)
-      else this.refusedEntries.delete(keptAt(path, typed.field))
+      if (refused) this.refusedEntries.set(keptAt(this.pathNow(path), typed.field), typed.typed)
+      else this.refusedEntries.delete(keptAt(this.pathNow(path), typed.field))
     }
-    return this.edited(path, enteredOn(path, entry), async () => {
+    const drawn = enteredOn(path, entry)
+    const sending = async () => {
       const answered = await send().catch((failure: unknown) => {
         kept(true)
         throw failure
       })
       kept(!answered)
+      if (!answered) throw new NotSaved(this.whyRefused)
       return answered
-    })
+    }
+    return this.sentAfterTheOthers(path, drawn, sending, () => (map, saved) => repathed(path, saved(path))(drawn(map, saved), saved))
   }
 
   // What the person typed into field of the node at path in an edit that was refused; none once it saved or the
   // failure was dismissed.
   typedRefused(path: string, field: string): string | undefined {
-    return this.refusedEntries.get(keptAt(path, field))
+    return this.refusedEntries.get(keptAt(this.pathNow(path), field))
   }
 
   // The failure dismissed: each field shows what the map holds again.
   forgetRefused(): void {
     if (!this.refusedEntries.size) return
     this.refusedEntries.clear()
-    this.made = null
     this.toldViews()
+  }
+
+  // An edit of node made with its kind's generated edits (Edits, such as StoryEdits), naming the node where the graph
+  // names it now, sent through graph.batch, as every view of the knowledge graph sends a node's edits: the map once the
+  // graph made it, or NotSaved naming why it did not. An edit that gave the node another path, as a rename does, names
+  // it there from then on (movedTo), so the next edit, and the words kept of a refused one, follow it.
+  async saved<Edits>(edits: EditsOf<Edits>, node: NodeReference, edit: (edits: Edits) => BatchEdit): Answer {
+    const named = this.namedNow(node)
+    const to = changedBy(await this.batched([edit(new edits(named.file, named.read_path))]))
+    if (to) this.movedTo(node.read_path, to)
+    return this
   }
 
   // The map as last answered, as its generated client holds it: the views read its file, formats and scope here.
@@ -229,6 +251,7 @@ export class StoryMapClient {
   // The map answered held as the map last answered, without telling the views.
   private holding(state: StoryMapData): void {
     this.#client = new StoryMapClientGenerated(this.api, state, this.file)
+    this.answered = state
   }
 
   private toldViews(): void {
@@ -241,7 +264,7 @@ export class StoryMapClient {
   private async sentAfterTheOthers<T>(path: string, shown: ShownEdit, send: () => Promise<T>, answered: (answer: T) => ShownEdit): Answer {
     this.savingPaths.push(path)
     try {
-      await this.drawnEdits.sent(map => shown(map, this.saved), () => this.settledOn(path, send), answer => map => answered(answer)(map, this.saved))
+      await this.drawnEdits.sent(map => shown(map, this.pathNow), () => this.settledOn(path, send), answer => map => answered(answer)(map, this.pathNow))
       return this
     } catch (failure) {
       if (failure instanceof NotSaved) return null
@@ -255,7 +278,6 @@ export class StoryMapClient {
       return await send()
     } finally {
       this.savingPaths.splice(this.savingPaths.indexOf(path), 1)
-      this.made = null
     }
   }
 
@@ -284,14 +306,14 @@ export class StoryMapClient {
   // there; so a move last in a list, made as a move before the last node and that node's move back before it, sends
   // the second once the first answered, naming the node where the first put it. A node whose add was refused moves
   // nowhere, saying why; a move the graph refused is thrown as MoveRefused.
-  moved(path: string, shown: ShownEdit, batches: [Moving, ...Moving[]]): Answer {
+  private moved(path: string, shown: ShownEdit, batches: [Moving, ...Moving[]]): Answer {
     return this.sentAfterTheOthers(path, shown, () => this.movesSent(path, batches), now => (now ? (map, saved) => shown(repathed(now.from, now.to)(map, saved), saved) : shown))
   }
 
   // The batches of a move sent in turn: the path the node had and the one the first batch's answer gave it, when it
   // gave it another.
   private async movesSent(path: string, [first, ...after]: Moving[]): Promise<{ from: string; to: string } | null> {
-    const from = this.saved(path)
+    const from = this.pathNow(path)
     const refused = (why: string) => new MoveRefused(why)
     const to = changedBy(await this.batched([first!(this.namedNow)], refused))
     if (to) this.movedTo(path, to)
@@ -299,21 +321,35 @@ export class StoryMapClient {
     return to && to.read_path !== from ? { from, to: to.read_path } : null
   }
 
-  // node as its tools name it now: at the path graph.batch's answer gave it, when it was added or moved since the map
-  // was read; refused, naming why, when its add was refused.
+  // node as its tools name it now, by its file and path alone, never the whole node a view holds: at the path
+  // graph.batch's answer gave it, when it was added or moved since the map was read; refused, naming why, when its add
+  // was refused.
   private readonly namedNow = (node: NodeReference): NodeReference => {
     const made = this.madeAs.get(node.read_path)
     if (made === null) throw new NotSaved(`It was not added: ${this.notAddedBecause.get(node.read_path)}`)
-    return made ?? node
+    return made ?? referenceOf(node)
   }
 
-  // The node shown at path moved to to: every edit made on it from now on names it there.
+  // The node shown at path moved to to: every edit made on it from now on names it there, and the words kept of its
+  // refused edits, and of those of every node under it, are kept there.
   private movedTo(path: string, to: NodeReference): void {
-    const from = this.saved(path)
+    const from = this.pathNow(path)
     if (from === to.read_path) return
     for (const [shown, made] of this.madeAs) if (made?.read_path === from) this.madeAs.set(shown, to)
     if (!this.madeAs.has(path)) this.madeAs.set(path, to)
     this.madeAs.delete(to.read_path)
+    this.refusedMoved(from, to.read_path)
+  }
+
+  // The words kept of the refused edits of the node at from, and of every node under it, kept at to.
+  private refusedMoved(from: string, to: string): void {
+    for (const [key, typed] of [...this.refusedEntries]) {
+      const [path = '', field = ''] = key.split(KEPT_APART)
+      const under = path === from || path.startsWith(`${from}/`)
+      if (!under) continue
+      this.refusedEntries.delete(key)
+      this.refusedEntries.set(keptAt(`${to}${path.slice(from.length)}`, field), typed)
+    }
   }
 
   // The shared sending, made on the first edit over the map shown then, sending the edits in order: an edit made while
@@ -328,7 +364,6 @@ export class StoryMapClient {
   // The map with every edit drawn on it, as the shared sending gives it: the views holding the map draw it again.
   private drawnOn(shown: StoryMapData): void {
     this.drawnMap = shown
-    this.made = null
     this.toldViews()
   }
 
@@ -337,7 +372,6 @@ export class StoryMapClient {
   private tookOn(state: StoryMapData): this {
     if (this.drawn) return this.readAt(state, this.drawn.reading())
     this.holding(state)
-    this.made = null
     this.toldViews()
     return this
   }
@@ -360,38 +394,27 @@ export class StoryMapClient {
     return this
   }
 
-  // The path a node is shown with now: the one graph.batch's answer gave it, for a node the page showed as being added.
-  private readonly saved = (path: string): string => this.madeAs.get(path)?.read_path ?? path
+  // The path a node is named by now: the one graph.batch's answer gave it, for a node the page showed as being added or
+  // that an edit gave another path.
+  private readonly pathNow = (path: string): string => this.madeAs.get(path)?.read_path ?? path
 
   // The path a node a new node is placed by is named with now: none when the page showed it as being added and its add
   // was refused, since no node on the map has the page's own path.
   private placedBy(path: string | undefined): string | null {
     if (path === undefined || this.madeAs.get(path) === null) return null
-    return this.saved(path)
+    return this.pathNow(path)
   }
 
-  // made on the node the page shows at path, under the path graph.batch's answer gave it when the page showed it as
-  // being added; nothing is made on a node whose add was refused, answering null. Called as an edit is sent, after the
-  // edits made before it have answered, the add among them.
-  afterAdded<Made>(path: string, made: (saved: string) => Promise<Made | null>): Promise<Made | null> {
-    const saved = this.madeAs.has(path) ? this.madeAs.get(path)?.read_path ?? null : path
-    return saved === null ? Promise.resolve(null) : made(saved)
-  }
-
-  // A node added through graph.batch with the edit its parent's own tool adds it with (adding, given the parent's path),
-  // shown where it was added at once, as every edit is. Once the graph answers, the node is drawn at the path the
-  // answer's made names, last under its parent, where the file holds it, so the next edit names it there; until then it
-  // carries a path of the page's own. When it was added ahead of a node or in an increment's lane, its move there is an
-  // edit of its own, drawn at once with the add and sent once the add answered (placed), so a refused move leaves the
-  // node shown where the file holds it.
-  async added(added: Omit<Adding, 'read_path'>, adding: (parent: string) => BatchEdit): Answer {
-    if (this.keptUnsent) {
-      this.keptUnsent(added)
-      return null
-    }
+  // A node added through graph.batch with the edit its parent's own generated edits add it with, by its kind, shown
+  // where it was added at once, as every edit is. Once the graph answers, the node is drawn at the path the answer's
+  // made names, last under its parent, where the file holds it, so the next edit names it there; until then it carries
+  // a path of the page's own. When it was added ahead of a node or in an increment's lane, its move there is an edit of
+  // its own, drawn at once with the add and sent once the add answered (placed), so a refused move leaves the node
+  // shown where the file holds it.
+  async added(added: Omit<Adding, 'read_path'>): Answer {
     const shown: Adding = { ...added, read_path: `adding-${++this.addedSoFar}` }
     const file = this.file
-    const add = this.sentAfterTheOthers(shown.read_path, this.shownAdded(shown, file), () => this.addSent(shown, adding), made => this.shownAdded({ ...shown, read_path: made.read_path, before: undefined, increment: undefined }, made.file))
+    const add = this.sentAfterTheOthers(shown.read_path, shownAdded(shown, file), () => this.addSent(shown), made => shownAdded({ ...shown, read_path: made.read_path, before: undefined, increment: undefined }, made.file))
     if (shown.before === undefined && shown.increment === undefined) return add
     const [answered] = await Promise.all([add, this.placed(shown)])
     return answered
@@ -399,8 +422,8 @@ export class StoryMapClient {
 
   // The add of shown sent: the node the graph made, its path kept for the edits made on it meanwhile, or why it was not
   // made, which a node added under it names.
-  private async addSent(shown: Adding, adding: (parent: string) => BatchEdit): Promise<NodeReference> {
-    const made = await this.madeFor(shown, adding).catch((failure: unknown) => {
+  private async addSent(shown: Adding): Promise<NodeReference> {
+    const made = await this.madeFor(shown).catch((failure: unknown) => {
       this.madeAs.set(shown.read_path, null)
       this.notAddedBecause.set(shown.read_path, failure instanceof Error ? failure.message : String(failure))
       throw failure
@@ -411,11 +434,22 @@ export class StoryMapClient {
 
   // The node the add of shown made, under its parent as the graph names it now; refused under a parent whose own add
   // was refused, naming why.
-  private async madeFor(shown: Adding, adding: (parent: string) => BatchEdit): Promise<NodeReference> {
+  private async madeFor(shown: Adding): Promise<NodeReference> {
     if (shown.parent !== null && this.madeAs.get(shown.parent) === null) throw new NotSaved(`Its parent was not added: ${this.notAddedBecause.get(shown.parent)}`)
-    const made = madeBy(await this.batched([adding(shown.parent === null ? '' : this.saved(shown.parent))]))
+    const made = madeBy(await this.batched([this.addEdit(shown, shown.parent === null ? '' : this.pathNow(shown.parent))]))
     if (!made) throw new NotSaved('The graph answered the add with no node made.')
     return made
+  }
+
+  // The edit the parent at parent adds the node shown with, by its kind: an epic or an increment at the map's top
+  // through the map's own edits.
+  private addEdit(shown: Adding, parent: string): BatchEdit {
+    if (shown.kind === 'increment') return this.#client.edits.newIncrement(shown.name)
+    if (shown.kind === 'epic') return shown.parent === null ? this.#client.edits.newEpic(shown.name) : new EpicEdits(this.file, parent).newEpic(shown.name)
+    if (shown.kind === 'story') return new EpicEdits(this.file, parent).newStory(shown.name)
+    if (shown.kind === 'scenario') return new StoryEdits(this.file, parent).newScenario(shown.name)
+    if (shown.kind === 'step') return new ScenarioEdits(this.file, parent).newStep(shown.keyword ?? 'given', shown.name)
+    return new StepEdits(this.file, parent).newContinuation(shown.keyword ?? 'and', shown.name)
   }
 
   // The node added as shown moved where it was added, before the node it was added ahead of and into the increment it
@@ -453,53 +487,9 @@ export class StoryMapClient {
     const before = this.placedBy(shown.before)
     const increment = this.placedBy(shown.increment)
     return [
-      ...(before && before !== made.read_path ? [EDITS_OF[shown.kind](made).moveBefore({ file: made.file, read_path: before })] : []),
+      ...(before && before !== made.read_path ? [new PLACED_AS[shown.kind](made.file, made.read_path).moveBefore({ file: made.file, read_path: before })] : []),
       ...(increment ? [new IncrementEdits(this.file, increment).addStory(made)] : []),
     ]
-  }
-
-  // An add pressed on the page: the new node is shown at once where add puts it, under the path BEING_NAMED, its name
-  // still to be typed, and nothing is sent until finishAdd names it. add is the node's own add, given the name typed.
-  beginAdd(add: (name: string) => Answer): void {
-    let adding: Omit<Adding, 'read_path'> | null = null
-    this.keptUnsent = added => { adding = added }
-    try {
-      void add('')
-    } finally {
-      this.keptUnsent = null
-    }
-    if (!adding) return
-    const shown: Adding = { ...(adding as Omit<Adding, 'read_path'>), read_path: BEING_NAMED }
-    this.beingNamed = { shown: this.shownAdded(shown, this.file), add }
-    this.drawnAgain()
-  }
-
-  // A node added, as the page shows it while it is named and saved: under its parent, and in the increment it was added
-  // in, when it was added in an increment's lane.
-  private shownAdded(shown: Adding, file: string): ShownEdit {
-    const placed = addedTo(shownAdding(shown, file), shown.parent, shown.before, shown.kind === 'and' ? 'ands' : undefined)
-    if (!shown.increment) return placed
-    const inIncrement = delivered({ file, read_path: shown.read_path }, shown.increment)
-    return (map, saved) => inIncrement(placed(map, saved), saved)
-  }
-
-  // The new node named: its add is sent with the name typed, and shown as every add is while it saves.
-  finishAdd(name: string): Answer {
-    const named = this.beingNamed
-    this.beingNamed = null
-    this.made = null
-    return named ? named.add(name) : Promise.resolve(null)
-  }
-
-  // The new node dropped before it was named: it leaves the page, and nothing was sent.
-  cancelAdd(): void {
-    this.beingNamed = null
-    this.drawnAgain()
-  }
-
-  private drawnAgain(): void {
-    this.made = null
-    this.tookOn(this.#client.toJSON())
   }
 
   // The story map of the session open in the project: the page with no file to open follows it, so a ticket activated
@@ -515,68 +505,84 @@ export class StoryMapClient {
   // large map again each time keeps the page too busy to follow what the person types.
   takeOn(read: StoryMapClient, started: ReadStarted = this.readStarting()): this {
     const state = read.client.toJSON()
-    return JSON.stringify(state) === JSON.stringify(this.#client.toJSON()) ? this : this.readAt(state, started)
+    if (!this.isShownAlready(JSON.stringify(state))) return this.readAt(state, started)
+    // The map shown already: nothing to draw again, but the read is over, so it holds no answered edit any more.
+    this.drawnEdits.abandoned(started)
+    return this
   }
 
-  // The answer an edit gives is the whole map as its file now holds it; a failed edit keeps the map as it was.
-  async answerTo(edit: Edit): Answer {
-    const state = await edit
-    return state ? this.tookOn(state) : null
+  // Whether the map read is the one last answered and the one shown: an edit graph.batch made stays drawn on the map
+  // shown, since it answers no map, so a read that does not hold it is drawn, to show what the file holds now.
+  private isShownAlready(read: string): boolean {
+    if (read !== JSON.stringify(this.#client.toJSON())) return false
+    return this.shown === this.answered || read === JSON.stringify(this.shown)
   }
 
-  // The epics of the map as nodes, each with its rows and their stories, made once from each answer.
-  get epicsOnPage(): EpicOnPage[] {
-    return this.nodes().epics
-  }
-
-  get incrementsOnPage(): IncrementOnPage[] {
-    return this.nodes().increments
-  }
-
-  // The story at path, under an epic at any depth; none when the map holds no story there. A story has the same path on
-  // every file the knowledge graph reads it from, so a scenarios file's map finds the story the story map shows.
-  storyAt(path: string): StoryOnPage | undefined {
-    return this.epicsOnPage.flatMap(epic => epic.storiesShown).find(story => story.id === path)
-  }
-
-  // The epics the page shows: scoped, only the part the session's ticket covers (its `scope`, each story it links and
-  // each epic above one, as the graph's filter keeps them) when the session names any of its stories, each part still
-  // edited through its own node; else every epic.
-  epicsShown(scoped: boolean): EpicOnPage[] {
-    const scope = new Set(this.#client.scope.map(story => story.read_path))
-    return scoped && scope.size ? this.epicsOnPage.flatMap(epic => epic.within(scope) ?? []) : this.epicsOnPage
+  // The map the page draws: the map last answered with every edit still saving drawn on it, the same object until an
+  // answer arrives or an edit is made or answered, so a view drawing it again draws the same nodes.
+  get shown(): StoryMapData {
+    return this.drawnMap ?? this.answered ?? this.#client.toJSON()
   }
 
   // A new epic, placed before the epic before names, else last.
-  addEpic(name: string, before?: EpicOnPage): Answer {
-    return this.added({ parent: null, kind: 'epic', name, before: before?.id }, () => this.#client.edits.newEpic(name))
+  addEpic(name: string, before?: NodeReference): Answer {
+    return this.added({ parent: null, kind: 'epic', name, before: before?.read_path })
   }
 
   // A new increment, shown last at once.
   addIncrement(name: string): Answer {
-    return this.added({ parent: null, kind: 'increment', name }, () => this.#client.edits.newIncrement(name))
+    return this.added({ parent: null, kind: 'increment', name })
+  }
+
+  // node moved before other, in other's list, which may be under another parent: sent through graph.batch as the
+  // node's own move before that node.
+  moveBefore(node: NodeOnMap, other: NodeOnMap): Answer {
+    return this.moved(node.read_path, movedBefore(node.read_path, other.read_path), [this.movedBefore(node, other)])
+  }
+
+  // node dropped in a list of siblings goes before the node before names, else last: after the last of them, sent as a
+  // move before it and then that node's move before this one where the first move put it, as a node moves only before
+  // another. A list with no other node is moved into by epic.move_under.
+  moveInto(node: NodeOnMap, siblings: NodeOnMap[], before?: NodeOnMap): Answer {
+    const at = siblings.findIndex(each => each.read_path === node.read_path)
+    if (at >= 0 && siblings[at + 1]?.read_path === before?.read_path) return Promise.resolve(this)
+    if (before) return this.moveBefore(node, before)
+    const last = siblings.filter(each => each.read_path !== node.read_path).at(-1)
+    if (!last) return Promise.resolve(this)
+    return this.moved(node.read_path, movedAfter(node.read_path, last.read_path), [this.movedBefore(node, last), this.movedBefore(last, node)])
+  }
+
+  // epic moved, with every node under it, to be the last sub-epic of parent, which may hold none yet: shown there at
+  // once, and saved as one move naming parent.
+  moveUnder(epic: EpicData, parent: EpicData): Answer {
+    return this.moved(epic.read_path, movedUnder(epic.read_path, parent.read_path), [named => new EpicEdits(named(epic).file, named(epic).read_path).moveUnder(named(parent))])
+  }
+
+  // story given to increment, leaving the increment that delivered it, as the story model keeps it in one at most:
+  // moved into the increment's lane through graph.batch with the increment's own edit.
+  deliver(increment: IncrementData, story: NodeReference): Answer {
+    return this.moved(story.read_path, delivered(story, increment.read_path), [named => new IncrementEdits(named(increment).file, named(increment).read_path).addStory(named(story))])
+  }
+
+  stopDelivering(increment: IncrementData, story: NodeReference): Answer {
+    return this.moved(story.read_path, delivered(story, null), [named => new IncrementEdits(named(increment).file, named(increment).read_path).removeStory(named(story))])
+  }
+
+  // node's own move before other, each named as its tools name it when the move is sent.
+  private movedBefore(node: NodeOnMap, other: NodeOnMap): Moving {
+    const edits = MOVED_AS[node.type]
+    if (!edits) throw new NotMovable(`A ${node.type} is not moved before another.`)
+    return named => new edits(named(node).file, named(node).read_path).moveBefore(named(other))
   }
 
   // A drag reports the order the siblings take: the node dropped goes before the one now after it, else last.
-  async reorder(siblings: StoryNodeOnPage[], order: string[]): Answer {
-    const before = siblings.map(node => node.id)
-    const byId = new Map(siblings.map(node => [node.id, node]))
+  async reorder(siblings: NodeOnMap[], order: string[]): Answer {
+    const before = siblings.map(node => node.read_path)
+    const byPath = new Map(siblings.map(node => [node.read_path, node]))
     const without = (nodes: string[], node: string) => nodes.filter(each => each !== node).join('\n')
-    const moved = byId.get(order.find((node, index) => node !== before[index] && without(before, node) === without(order, node)) ?? '')
+    const moved = byPath.get(order.find((node, index) => node !== before[index] && without(before, node) === without(order, node)) ?? '')
     if (!moved) return this
-    return moved.moveInto(siblings, byId.get(order[order.indexOf(moved.id) + 1] ?? ''))
-  }
-
-  // The nodes of the map the page draws: the map last answered with every edit still saving made on it, made again
-  // once another answer arrives or an edit is made or answered.
-  private nodes(): { epics: EpicOnPage[]; increments: IncrementOnPage[] } {
-    const drawn = this.drawnMap ?? this.#client.toJSON()
-    const beingNamed = this.beingNamed?.shown ?? null
-    if (this.made?.shown !== drawn || this.made.beingNamed !== beingNamed) {
-      const shown = beingNamed ? beingNamed(drawn, this.saved) : drawn
-      this.made = { shown: drawn, beingNamed, epics: shown.epics.map(epic => EpicOnPage.of(this, epic)), increments: shown.increments.map(increment => new IncrementOnPage(this, increment)) }
-    }
-    return this.made
+    return this.moveInto(moved, siblings, byPath.get(order[order.indexOf(moved.read_path) + 1] ?? ''))
   }
 
   // A format turned on or off here is the session's choice for the fidelity, the one the chat bar's chips show, and the

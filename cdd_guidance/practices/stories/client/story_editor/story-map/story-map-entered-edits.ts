@@ -6,14 +6,18 @@ import { DRAWS_NOTHING, type Drawing, type EditSending } from '@cdd/harness/grap
 import type { NodeEntered, NodeEntry } from '@cdd/harness/graph/node-view'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 
-import type { StoryMapClient } from './story-map-client'
-import type { Answer } from './story-map-nodes'
+import type { Answer, StoryMapClient } from './story-map-client'
 
 // The page's edit, which shows a change saving and keeps a refused one for Retry.
 export type PageEdit = (change: () => Answer) => Promise<boolean> | void
 
-// A node of a map drawn in a node view, which draws what was entered on it on its own map while the edit saves.
-type NodeOnMap = { sentAsEntered(entry: NodeEntry, send: () => Answer): Answer }
+// A node as a node view of the Story UI is given it: read already, as every node of a map the page holds is, and named
+// by the map it is on and its path there, so what was entered on it is drawn on its own map, which a story's scenarios
+// file has of its own, while the edit saves.
+export type NodeOnMap = { readonly isRead: true; readonly map: StoryMapClient; readonly read_path: string }
+
+// The node view's node for node, on map.
+export const onMap = (map: StoryMapClient, node: { read_path: string }): NodeOnMap => ({ isRead: true, map, read_path: node.read_path })
 
 export class EnteredEdits implements EditSending<StoryMapData> {
   // The entry the base node view handed over last, taken by the send that follows it at once.
@@ -37,9 +41,14 @@ export class EnteredEdits implements EditSending<StoryMapData> {
     const entered = this.#entered
     this.#entered = null
     const saved = send as () => Answer
-    const edited = entered ? () => (entered.node as NodeOnMap).sentAsEntered(entered.entry, saved) : () => this.map.edited('', DRAWS_NOTHING, saved)
+    const edited = entered ? () => enteredOnItsMap(entered.node as NodeOnMap, entered.entry, saved) : () => this.map.edited('', DRAWS_NOTHING, saved)
     let answer: Awaited<Answer> = null
     await this.edit(async () => (answer = await edited()))
     return answer as T
   }
+}
+
+// What was entered on node, drawn on the map it is on while send saves it.
+function enteredOnItsMap(node: NodeOnMap, entry: NodeEntry, send: () => Answer): Answer {
+  return node.map.entered(node.read_path, entry, send)
 }

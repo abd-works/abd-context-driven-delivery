@@ -12,15 +12,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { PROJECT_HEADER, type BatchEdit } from '@cdd/cdd-shared'
 import { blankExplorerEntryData, type BatchAnsweredData, type MadeInTreeData } from '@cdd/harness/graph/graph'
-import type { StepData } from '@cdd/practices/stories/model/step'
+import { EpicEdits, type EpicData } from '@cdd/practices/stories/model/epic'
+import { ExampleEdits } from '@cdd/practices/stories/model/example'
+import { IncrementEdits, type IncrementData } from '@cdd/practices/stories/model/increment'
+import { ScenarioEdits, type ScenarioData } from '@cdd/practices/stories/model/scenario'
+import { StepEdits, type StepData } from '@cdd/practices/stories/model/step'
+import { StoryEdits } from '@cdd/practices/stories/model/story'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import { EntriesCaughtBy, type NodeEntered } from '@cdd/harness/graph/node-view'
 import { StoryMapClientGenerated, type FormatStateData, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 
 import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 import { StoryMapClient } from './story-map-client'
-import type { DescribedNodeTools, StoryNodeOnPage } from './story-map-nodes'
-import { EnteredEdits } from './story-map-entered-edits'
+import { EnteredEdits, onMap } from './story-map-entered-edits'
+import { delivers, epicsShown, exampleColumns, incrementOf, keywordsTaken, lanes, newStep, referenceOf, type NodeReference, type StepKeyword } from './story-map-node-reading'
 import { StoryMapFailures } from './story-map-failures'
 import { ScenariosFilesOpened } from './story-map-scenarios-files'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
@@ -36,8 +41,6 @@ const INCREMENT = 'in-incr01'
 // The scope the story map sends for a ticket linking the trace story: that story and each epic above it, as the graph's
 // filter keeps them.
 const TRACE_SCOPE = ['ep-epic01', SUB_EPIC, TRACE_STORY].map(path => ({ file: FILE, read_path: path }))
-// The path a node's own tool is reached at: its kind, its file and its path.
-const toolPath = (kind: string, path: string, tool: string) => `/api/${kind}/${encodeURIComponent(FILE)}/${encodeURIComponent(path)}/${tool}`
 
 // The checkout-flow story map as the story map tools send it.
 const CHECKOUT_FLOW: StoryMapData = {
@@ -94,13 +97,30 @@ type Posted = { path: string; body: Record<string, unknown> }
 
 // The map the Story UI holds for state, answering nothing: its nodes as the page makes them.
 const mapOf = (state: StoryMapData, send: Send = serverAnswering({}), posted?: Posted[]) => new StoryMapClient(new StoryMapApi(() => {}, posted ? serverAnswering({}, posted) : send), state)
-const rowsOf = (client: StoryMapClient) => client.epicsOnPage[0]!.lanes
+const rowsOf = (client: StoryMapClient) => lanes(client.shown.epics[0]!)
 const storyNamed = (client: StoryMapClient, name: string) => rowsOf(client).flatMap(row => row.stories).find(each => each.name === name)!
-// An edit as a node view built on the Stories base node view sends it: drawn on the node's map from what was entered
-// while the node's own tool saves it (StoryNodeOnPage.sentAsEntered, EnteredEdits).
-const enteredRename = (node: StoryNodeOnPage, name: string) => node.sentAsEntered({ operation: 'rename', values: { name } }, () => node.saved(tools => tools.rename(name)))
-const enteredDescription = (node: StoryNodeOnPage<DescribedNodeTools>, description: string) => node.sentAsEntered({ field: 'descriptionText', value: description }, () => node.saved(tools => tools.editDescription(description)))
-const enteredRemove = (node: StoryNodeOnPage) => node.sentAsEntered({ operation: 'remove', values: {} }, () => node.saved(tools => tools.remove()))
+const epicsOf = (client: StoryMapClient) => client.shown.epics
+const incrementsOf = (client: StoryMapClient) => client.shown.increments
+const incrementOfStory = (client: StoryMapClient, story: NodeReference) => incrementOf(client.shown.increments, story)
+
+// A node of the map as the views send its edits: what its tools name it by, and its kind, as Python sends it.
+type NodeShown = NodeReference & { type: string }
+type NodeEdits = { rename(name: string): BatchEdit; remove(): BatchEdit }
+type DescribedEdits = NodeEdits & { editDescription(description: string): BatchEdit }
+const EDITS_OF: Record<string, new (file: string, readPath: string) => NodeEdits> = { Epic: EpicEdits, SubEpic: EpicEdits, Story: StoryEdits, Scenario: ScenarioEdits, Step: StepEdits, Example: ExampleEdits, Increment: IncrementEdits }
+const editsOf = (node: NodeShown) => EDITS_OF[node.type]!
+
+// An edit as a node view of the Story UI sends it: drawn on the node's map from what was entered while the kind's
+// generated edits save it through graph.batch (StoryMapClient.entered, StoryMapClient.saved).
+const enteredRename = (client: StoryMapClient, node: NodeShown, name: string) => client.entered(node.read_path, { operation: 'rename', values: { name } }, () => client.saved(editsOf(node), node, edits => edits.rename(name)))
+const enteredDescription = (client: StoryMapClient, node: NodeShown, description: string) => client.entered(node.read_path, { field: 'descriptionText', value: description }, () => client.saved(editsOf(node) as new (file: string, readPath: string) => DescribedEdits, node, edits => edits.editDescription(description)))
+const enteredRemove = (client: StoryMapClient, node: NodeShown) => client.entered(node.read_path, { operation: 'remove', values: {} }, () => client.saved(editsOf(node), node, edits => edits.remove()))
+
+// A node added as the views' add buttons add it, named at once.
+const newStory = (client: StoryMapClient, lane: EpicData, name: string, before?: NodeReference, increment?: IncrementData) => client.added({ parent: lane.read_path, kind: 'story', name, before: before?.read_path, increment: increment?.read_path })
+const newSubEpic = (client: StoryMapClient, epic: EpicData, name: string, before?: NodeReference) => client.added({ parent: epic.read_path, kind: 'epic', name, before: before?.read_path })
+const newScenario = (client: StoryMapClient, story: NodeReference, name: string) => client.added({ parent: story.read_path, kind: 'scenario', name })
+const newStepOf = (client: StoryMapClient, scenario: ScenarioData, keyword: StepKeyword, text: string) => client.added({ ...newStep(scenario, keyword), name: text })
 
 // The board's server as the page reaches it: it answers each path from answers, and refuses the rest as down.
 function serverAnswering(answers: Record<string, unknown>, posted: Posted[] = []) {
@@ -145,6 +165,13 @@ const graphAnswering = (made: Record<string, MadeInTreeData> = {}, changed: Reco
 // Each edit sent through graph.batch, in order: its tool and its arguments.
 const editsSent = (posted: Posted[]): [string, Record<string, unknown>][] => posted.filter(each => each.path.endsWith('/graph/batch')).flatMap(each => (each.body.edits as BatchEdit[]).map(edit => [edit.tool, edit.arguments] as [string, Record<string, unknown>]))
 
+// What a call to the board's server asks for: the tool of the edit a graph.batch call sends, since the Story UI sends
+// each edit of a node as one batch of one edit, else the call's path.
+const calledFor = (path: string, init: RequestInit): string => (path.endsWith('/graph/batch') ? (JSON.parse(String(init.body)).edits as BatchEdit[])[0]!.tool : path)
+
+// The tool of each edit sent through graph.batch, in order.
+const toolsSent = (posted: Posted[]): string[] => editsSent(posted).map(([tool]) => tool)
+
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
@@ -158,104 +185,99 @@ describe('the story map the Story UI draws', () => {
   })
 
   it('should draw each story under its sub-epic, named by the path its tools take', () => {
-    expect(rowsOf(mapOf(CHECKOUT_FLOW))[0]!.stories.map(each => each.reference)).toEqual([{ file: FILE, read_path: OPEN_STORY_UI }, { file: FILE, read_path: TRACE_STORY }])
+    expect(rowsOf(mapOf(CHECKOUT_FLOW))[0]!.stories.map(referenceOf)).toEqual([{ file: FILE, read_path: OPEN_STORY_UI }, { file: FILE, read_path: TRACE_STORY }])
   })
 
   it('should draw an epic nested under a sub-epic in a lane of its own, with its own stories', () => {
     const nested = { ...node('ep-nested1', 'Trace Artifacts', 'Epic'), epics: [], stories: [story('st-deep01', 'Follow A Link')] }
     const deep: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [{ ...CHECKOUT_FLOW.epics[0]!.epics[0]!, epics: [nested] }] }] }
-    expect(rowsOf(mapOf(deep)).map(lane => [lane.name, lane.depth, lane.stories.map(each => each.name)])).toEqual([
-      ['Integrate Practice Content Editor Apps In Chat Bar', 1, ['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts']],
-      ['Trace Artifacts', 2, ['Follow A Link']],
+    expect(rowsOf(mapOf(deep)).map(lane => [lane.name, lane.stories.map(each => each.name)])).toEqual([
+      ['Integrate Practice Content Editor Apps In Chat Bar', ['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts']],
+      ['Trace Artifacts', ['Follow A Link']],
     ])
   })
 
   it("should draw an epic's own stories in the epic's own lane", () => {
     const own: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, stories: [story('st-own0001', 'Open Board')] }] }
-    expect(rowsOf(mapOf(own))[0]!.id).toBe('ep-epic01')
+    expect(rowsOf(mapOf(own))[0]!.read_path).toBe('ep-epic01')
   })
 
   it('should draw the And steps chained onto a step under that step', () => {
     const scenario = rowsOf(mapOf(WITH_EXAMPLES))[0]!.stories[0]!.scenarios[0]!
     expect(scenario.steps.map(each => [each.text, each.ands.map(chained => chained.text)])).toEqual([['the chat bar is open', ['the editor is installed']]])
   })
-
-  it('should make its nodes once from each answer, so reading them again draws the same nodes', () => {
-    const client = mapOf(CHECKOUT_FLOW)
-    expect(client.epicsOnPage).toBe(client.epicsOnPage)
-  })
 })
 
 // The person's decisions of 2026-11-12: the story model's descriptions, increments and examples, and the ticket's scope.
 describe('the story model the Story UI draws', () => {
   it("should draw each node's description as the story map says it", () => {
-    expect(rowsOf(mapOf(CHECKOUT_FLOW))[0]!.description).toBe('Requested (2026-11-06): the chat bar opens the editor apps.')
+    expect(rowsOf(mapOf(CHECKOUT_FLOW))[0]!.description_text).toBe('Requested (2026-11-06): the chat bar opens the editor apps.')
   })
 
   it('should draw the increments the story model holds, each knowing the stories it delivers', () => {
     const client = mapOf(CHECKOUT_FLOW)
-    const [increment] = client.incrementsOnPage
-    expect([increment!.name, rowsOf(client)[0]!.stories.filter(story => increment!.delivers(story)).map(story => story.id)]).toEqual(['Integrate Practice Content Editor Apps', [OPEN_STORY_UI]])
+    const [increment] = incrementsOf(client)
+    expect([increment!.name, rowsOf(client)[0]!.stories.filter(story => delivers(increment!, story)).map(story => story.read_path)]).toEqual(['Integrate Practice Content Editor Apps', [OPEN_STORY_UI]])
   })
 
   it('should give each story the increment that delivers it', () => {
     const client = mapOf(CHECKOUT_FLOW)
-    expect([storyNamed(client, 'Open Story UI Side Panel From Chat Bar').increment?.id, storyNamed(client, 'Trace Story Through Artifacts').increment]).toEqual([INCREMENT, undefined])
+    expect([incrementOfStory(client, storyNamed(client, 'Open Story UI Side Panel From Chat Bar'))?.read_path, incrementOfStory(client, storyNamed(client, 'Trace Story Through Artifacts'))]).toEqual([INCREMENT, undefined])
   })
 
   it("should draw a scenario's examples as the story model's one table, each row by the path its tools take", () => {
     const scenario = rowsOf(mapOf(WITH_EXAMPLES))[0]!.stories[0]!.scenarios[0]!
-    expect([scenario.exampleColumns, scenario.examples.map(example => [example.id, example.row])]).toEqual([['example', 'status'], [[EXAMPLE, { example: 'Story UI editor', status: 'running' }]]])
+    expect([exampleColumns(scenario), scenario.examples.map(example => [example.read_path, example.row])]).toEqual([['example', 'status'], [[EXAMPLE, { example: 'Story UI editor', status: 'running' }]]])
   })
 
   it("should draw only the stories the ticket's session names, scoped", () => {
-    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: TRACE_SCOPE }).epicsShown(true)
-    expect(scoped.flatMap(epic => epic.lanes.flatMap(sub => sub.stories.map(each => each.name)))).toEqual(['Trace Story Through Artifacts'])
+    const scoped = epicsShown(mapOf({ ...CHECKOUT_FLOW, scope: TRACE_SCOPE }).shown, true)
+    expect(scoped.flatMap(epic => lanes(epic).flatMap(sub => sub.stories.map(each => each.name)))).toEqual(['Trace Story Through Artifacts'])
   })
 
   it('should keep editing a scoped sub-epic through the sub-epic itself', () => {
-    const scoped = mapOf({ ...CHECKOUT_FLOW, scope: TRACE_SCOPE }).epicsShown(true)
-    expect(scoped[0]!.lanes[0]!.id).toBe(SUB_EPIC)
+    const scoped = epicsShown(mapOf({ ...CHECKOUT_FLOW, scope: TRACE_SCOPE }).shown, true)
+    expect(lanes(scoped[0]!)[0]!.read_path).toBe(SUB_EPIC)
   })
 
   it('should draw no epic the scope does not name, though it holds a story the scope names', () => {
-    expect(mapOf({ ...CHECKOUT_FLOW, scope: [{ file: FILE, read_path: TRACE_STORY }] }).epicsShown(true)).toEqual([])
+    expect(epicsShown(mapOf({ ...CHECKOUT_FLOW, scope: [{ file: FILE, read_path: TRACE_STORY }] }).shown, true)).toEqual([])
   })
 
   it('should draw the whole map when the session names no story', () => {
-    expect(mapOf(CHECKOUT_FLOW).epicsShown(true)[0]!.lanes[0]!.stories.length).toBe(2)
+    expect(lanes(epicsShown(mapOf(CHECKOUT_FLOW).shown, true)[0]!)[0]!.stories.length).toBe(2)
   })
 })
 
 describe('an edit through the story map tools', () => {
   it("should change a story's description through its own tool", async () => {
     const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-description': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
-    await enteredDescription(storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
-    expect(posted).toEqual([{ path: toolPath('story', TRACE_STORY, 'edit-description'), body: { description: 'Requested: one trace view.' } }])
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() }, posted)), CHECKOUT_FLOW)
+    await enteredDescription(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
+    expect(editsSent(posted)).toEqual([['story.edit_description', { file: FILE, read_path: TRACE_STORY, description: 'Requested: one trace view.' }]])
   })
 
   it("should change a story's actor through its own tool", async () => {
-    const posted = await openedPage({ '/change-actor': WITH_EXAMPLES }, CHAT)
+    const posted = await openedPage({ '/graph/batch': graphAnswering() }, CHAT)
     const actor = screen.getByRole('textbox', { name: 'Actor of Open Story UI Side Panel From Chat Bar' })
     fireEvent.change(actor, { target: { value: 'Product Owner' } })
     fireEvent.blur(actor)
-    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('story', OPEN_STORY_UI, 'change-actor'), body: { actor: 'Product Owner' } }))
+    await waitFor(() => expect(editsSent(posted).at(-1)).toEqual(['story.change_actor', { file: FILE, read_path: OPEN_STORY_UI, actor: 'Product Owner' }]))
   })
 
   it("should show a story's new actor, as it was entered, before its change answers", () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, () => new Promise(() => {})), CHECKOUT_FLOW)
     const story = storyNamed(client, 'Trace Story Through Artifacts')
     const sending = new EnteredEdits(client, change => void change())
-    sending.entered({ node: story, kind: 'story', practice: 'stories', entry: { field: 'actor', value: 'Product Owner' } })
-    void sending.sent(DRAWS_NOTHING, () => story.saved(tools => tools.changeActor('Product Owner')))
+    sending.entered({ node: onMap(client, story), kind: 'story', practice: 'stories', entry: { field: 'actor', value: 'Product Owner' } })
+    void sending.sent(DRAWS_NOTHING, () => client.saved(StoryEdits, story, edits => edits.changeActor('Product Owner')))
     expect(storyNamed(client, 'Trace Story Through Artifacts').actor).toBe('Product Owner')
   })
 
   it("should give a story to an increment through graph.batch, with the increment's own edit", async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() }, posted)), CHECKOUT_FLOW)
-    await client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+    await client.deliver(incrementsOf(client)[0]!, storyNamed(client, 'Trace Story Through Artifacts'))
     expect(editsSent(posted)).toEqual([['increment.add_story', { file: FILE, read_path: INCREMENT, story: { file: FILE, read_path: TRACE_STORY } }]])
   })
 
@@ -264,84 +286,84 @@ describe('an edit through the story map tools', () => {
     it('should show the story in the increment it was dropped on before the save answers', () => {
       const server = savingUntilAnswered(batchAnswered([]))
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      void client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
-      expect(storyNamed(client, 'Trace Story Through Artifacts').increment?.id).toBe(INCREMENT)
+      void client.deliver(incrementsOf(client)[0]!, storyNamed(client, 'Trace Story Through Artifacts'))
+      expect(incrementOfStory(client, storyNamed(client, 'Trace Story Through Artifacts'))?.read_path).toBe(INCREMENT)
     })
 
     it('should mark the story as saving until the save answers', async () => {
       const server = savingUntilAnswered(batchAnswered([]))
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
-      const whileSaving = storyNamed(client, 'Trace Story Through Artifacts').isSaving
+      const saved = client.deliver(incrementsOf(client)[0]!, storyNamed(client, 'Trace Story Through Artifacts'))
+      const whileSaving = client.isSaving(TRACE_STORY)
       server.answerNow()
       await saved
-      expect([whileSaving, storyNamed(client, 'Trace Story Through Artifacts').isSaving]).toEqual([true, false])
+      expect([whileSaving, client.isSaving(TRACE_STORY)]).toEqual([true, false])
     })
 
     it('should keep the story shown in the increment once the save answers, before the map is read again', async () => {
       const server = savingUntilAnswered(batchAnswered([]))
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      const saved = client.deliver(incrementsOf(client)[0]!, storyNamed(client, 'Trace Story Through Artifacts'))
       server.answerNow()
       await saved
-      expect(storyNamed(client, 'Trace Story Through Artifacts').increment?.id).toBe(INCREMENT)
+      expect(incrementOfStory(client, storyNamed(client, 'Trace Story Through Artifacts'))?.read_path).toBe(INCREMENT)
     })
 
     it('should show the story where it was again when the save fails', async () => {
       const server = savingUntilAnswered(null)
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      const saved = client.deliver(incrementsOf(client)[0]!, storyNamed(client, 'Trace Story Through Artifacts'))
       server.answerNow()
       await saved
-      expect(storyNamed(client, 'Trace Story Through Artifacts').increment).toBeUndefined()
+      expect(incrementOfStory(client, storyNamed(client, 'Trace Story Through Artifacts'))).toBeUndefined()
     })
 
     it('should show a story taken out of its increment as delivered by none before the save answers', () => {
       const server = savingUntilAnswered(batchAnswered([]))
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      const story = rowsOf(client)[0]!.stories.find(each => each.id === OPEN_STORY_UI)!
-      void client.incrementsOnPage[0]!.stopDelivering(story)
-      expect(story.increment).toBeUndefined()
+      const story = rowsOf(client)[0]!.stories.find(each => each.read_path === OPEN_STORY_UI)!
+      void client.stopDelivering(incrementsOf(client)[0]!, story)
+      expect(incrementOfStory(client, story)).toBeUndefined()
     })
   })
 
   describe('with a second edit made while the first still saves', () => {
-    // A server that answers each call only when the spec lets it, one at a time, in the order the calls came.
-    function answeringInTurn(answer: unknown) {
+    // graph.batch answering each edit only when the spec lets it, one at a time, in the order the edits came.
+    function answeringInTurn() {
       const posted: string[] = []
       const waiting: (() => void)[] = []
-      const send = async (path: string): Promise<Response> => {
-        posted.push(path.split('/').at(-1)!)
+      const send = async (path: string, init: RequestInit): Promise<Response> => {
+        posted.push(calledFor(path, init))
         await new Promise<void>(resolve => waiting.push(resolve))
-        return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+        return new Response(JSON.stringify(batchAnswered(JSON.parse(String(init.body)).edits)), { status: 200, headers: { 'content-type': 'application/json' } })
       }
       return { send, posted, answerNext: () => waiting.shift()?.() }
     }
 
     it('should show both edits before either answers', () => {
-      const server = answeringInTurn(CHECKOUT_FLOW)
+      const server = answeringInTurn()
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      void enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
-      void enteredRename(storyNamed(client, 'Open Story UI Side Panel From Chat Bar'), 'Open Story UI Beside The Chat')
+      void enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
+      void enteredRename(client, storyNamed(client, 'Open Story UI Side Panel From Chat Bar'), 'Open Story UI Beside The Chat')
       expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Beside The Chat', 'Trace Story Across Artifacts'])
     })
 
     it('should send the second edit only once the first has answered', async () => {
-      const server = answeringInTurn(CHECKOUT_FLOW)
+      const server = answeringInTurn()
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      const first = enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
-      void enteredDescription(storyNamed(client, 'Open Story UI Side Panel From Chat Bar'), 'Requested: the panel opens beside the chat.')
-      await waitFor(() => expect(server.posted).toEqual(['rename']))
+      const first = enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
+      void enteredDescription(client, storyNamed(client, 'Open Story UI Side Panel From Chat Bar'), 'Requested: the panel opens beside the chat.')
+      await waitFor(() => expect(server.posted).toEqual(['story.rename']))
       server.answerNext()
       await first
-      await waitFor(() => expect(server.posted).toEqual(['rename', 'edit-description']))
+      await waitFor(() => expect(server.posted).toEqual(['story.rename', 'story.edit_description']))
     })
 
     it('should count as saving until the last edit has answered', async () => {
-      const server = answeringInTurn(CHECKOUT_FLOW)
+      const server = answeringInTurn()
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      const first = enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
-      const second = enteredRename(storyNamed(client, 'Open Story UI Side Panel From Chat Bar'), 'Open Story UI Beside The Chat')
+      const first = enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
+      const second = enteredRename(client, storyNamed(client, 'Open Story UI Side Panel From Chat Bar'), 'Open Story UI Beside The Chat')
       await waitFor(() => expect(server.posted).toHaveLength(1))
       server.answerNext()
       await first
@@ -355,9 +377,9 @@ describe('an edit through the story map tools', () => {
 
   it('should rename the story through its own tool', async () => {
     const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/rename': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
-    await enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
-    expect(posted).toEqual([{ path: toolPath('story', TRACE_STORY, 'rename'), body: { name: 'Trace Story Across Artifacts' } }])
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() }, posted)), CHECKOUT_FLOW)
+    await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
+    expect(editsSent(posted)).toEqual([['story.rename', { file: FILE, read_path: TRACE_STORY, name: 'Trace Story Across Artifacts' }]])
   })
 
   it('should move a story dropped first before the story it was dropped on, through graph.batch', async () => {
@@ -371,7 +393,7 @@ describe('an edit through the story map tools', () => {
   it('should keep a story dropped first where it was dropped once its move answers, before the map is read again', async () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() })), CHECKOUT_FLOW)
     await client.reorder(rowsOf(client)[0]!.stories, [TRACE_STORY, OPEN_STORY_UI])
-    expect(rowsOf(client)[0]!.stories.map(each => each.id)).toEqual([TRACE_STORY, OPEN_STORY_UI])
+    expect(rowsOf(client)[0]!.stories.map(each => each.read_path)).toEqual([TRACE_STORY, OPEN_STORY_UI])
   })
 
   // Card b8d37dd83b62: a move to another parent gives the node another path, which the graph's answer names (changed),
@@ -381,36 +403,36 @@ describe('an edit through the story map tools', () => {
     const OTHER_STORY = 'st-other1'
     const MOVED_TO = 'ep-subep9/st-trace1'
     const TWO_LANES: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [...CHECKOUT_FLOW.epics[0]!.epics, { ...node(OTHER_LANE, 'Close Editor Apps In Chat Bar', 'Epic'), epics: [], stories: [story(OTHER_STORY, 'Close Story UI Side Panel')] }] }] }
-    const answers = (posted: Posted[] = []) => serverAnswering({ '/graph/batch': graphAnswering({}, { 'story.move_before': madeInTree(MOVED_TO, 'Trace Story Through Artifacts', 'Story') }), '/rename': TWO_LANES }, posted)
-    const otherLane = (client: StoryMapClient) => rowsOf(client).find(lane => lane.id === OTHER_LANE)!
+    const answers = (posted: Posted[] = []) => serverAnswering({ '/graph/batch': graphAnswering({}, { 'story.move_before': madeInTree(MOVED_TO, 'Trace Story Through Artifacts', 'Story') }) }, posted)
+    const otherLane = (client: StoryMapClient) => rowsOf(client).find(lane => lane.read_path === OTHER_LANE)!
 
     it("should send it through graph.batch as the story's own move before the story it was dropped on", async () => {
       const posted: Posted[] = []
       const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), TWO_LANES)
-      await storyNamed(client, 'Trace Story Through Artifacts').moveInto(otherLane(client).stories, storyNamed(client, 'Close Story UI Side Panel'))
+      await client.moveInto(storyNamed(client, 'Trace Story Through Artifacts'), otherLane(client).stories, storyNamed(client, 'Close Story UI Side Panel'))
       expect(editsSent(posted)).toEqual([['story.move_before', { file: FILE, read_path: TRACE_STORY, other: { file: FILE, read_path: OTHER_STORY } }]])
     })
 
     it('should draw it at the path the graph moved it to, once the move answers', async () => {
       const client = new StoryMapClient(new StoryMapApi(() => {}, answers()), TWO_LANES)
-      await storyNamed(client, 'Trace Story Through Artifacts').moveInto(otherLane(client).stories, storyNamed(client, 'Close Story UI Side Panel'))
-      expect(otherLane(client).stories.map(each => each.id)).toEqual([MOVED_TO, OTHER_STORY])
+      await client.moveInto(storyNamed(client, 'Trace Story Through Artifacts'), otherLane(client).stories, storyNamed(client, 'Close Story UI Side Panel'))
+      expect(otherLane(client).stories.map(each => each.read_path)).toEqual([MOVED_TO, OTHER_STORY])
     })
 
     it('should name it at its new path in an edit made on it before the move answered', async () => {
       const posted: Posted[] = []
       const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), TWO_LANES)
       const moved = storyNamed(client, 'Trace Story Through Artifacts')
-      const moving = moved.moveInto(otherLane(client).stories, storyNamed(client, 'Close Story UI Side Panel'))
-      const renamed = enteredRename(moved, 'Trace Story Across Artifacts')
+      const moving = client.moveInto(moved, otherLane(client).stories, storyNamed(client, 'Close Story UI Side Panel'))
+      const renamed = enteredRename(client, moved, 'Trace Story Across Artifacts')
       await Promise.all([moving, renamed])
-      expect(posted.at(-1)!.path).toBe(toolPath('story', MOVED_TO, 'rename'))
+      expect(editsSent(posted).at(-1)).toEqual(['story.rename', { file: FILE, read_path: MOVED_TO, name: 'Trace Story Across Artifacts' }])
     })
 
     it('should move it last in two batches, the second naming it at its new path', async () => {
       const posted: Posted[] = []
       const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), TWO_LANES)
-      await storyNamed(client, 'Trace Story Through Artifacts').moveInto(otherLane(client).stories)
+      await client.moveInto(storyNamed(client, 'Trace Story Through Artifacts'), otherLane(client).stories)
       expect(posted.filter(each => each.path.endsWith('/graph/batch')).map(each => (each.body.edits as BatchEdit[]).map(edit => [edit.tool, edit.arguments]))).toEqual([
         [['story.move_before', { file: FILE, read_path: TRACE_STORY, other: { file: FILE, read_path: OTHER_STORY } }]],
         [['story.move_before', { file: FILE, read_path: OTHER_STORY, other: { file: FILE, read_path: MOVED_TO } }]],
@@ -419,17 +441,17 @@ describe('an edit through the story map tools', () => {
   })
 
   it("should remove an example through its own tool", async () => {
-    const posted = await openedPage({ '/remove': WITH_EXAMPLES }, CHAT)
+    const posted = await openedPage({ '/graph/batch': graphAnswering() }, CHAT)
     fireEvent.click(screen.getByTitle('Delete Example'))
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete Example dialog' })).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('example', EXAMPLE, 'remove'), body: {} }))
+    await waitFor(() => expect(editsSent(posted).at(-1)).toEqual(['example.remove', { file: FILE, read_path: EXAMPLE }]))
   })
 
   it("should change an epic's description through its own tool", async () => {
     const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-description': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
-    await enteredDescription(rowsOf(client)[0]!, 'Requested: the editor apps open from the chat bar.')
-    expect(posted).toEqual([{ path: toolPath('epic', SUB_EPIC, 'edit-description'), body: { description: 'Requested: the editor apps open from the chat bar.' } }])
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() }, posted)), CHECKOUT_FLOW)
+    await enteredDescription(client, rowsOf(client)[0]!, 'Requested: the editor apps open from the chat bar.')
+    expect(editsSent(posted)).toEqual([['epic.edit_description', { file: FILE, read_path: SUB_EPIC, description: 'Requested: the editor apps open from the chat bar.' }]])
   })
 
   it('should add a story before the story it is added ahead of, moving the new story there', async () => {
@@ -437,7 +459,7 @@ describe('an edit through the story map tools', () => {
     const added = 'st-new0001'
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'epic.new_story': madeInTree(added, 'New Story', 'Story') }) }, posted)), CHECKOUT_FLOW)
     const row = rowsOf(client)[0]!
-    await row.newStory('New Story', row.stories[1])
+    await newStory(client, row, 'New Story', row.stories[1])
     expect(editsSent(posted)).toEqual([
       ['epic.new_story', { file: FILE, read_path: SUB_EPIC, name: 'New Story' }],
       ['story.move_before', { file: FILE, read_path: added, other: { file: FILE, read_path: TRACE_STORY } }],
@@ -447,14 +469,14 @@ describe('an edit through the story map tools', () => {
   it('should add a story last when it is added ahead of none', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'epic.new_story': madeInTree('st-new0001', 'New Story', 'Story') }) }, posted)), CHECKOUT_FLOW)
-    await rowsOf(client)[0]!.newStory('New Story')
+    await newStory(client, rowsOf(client)[0]!, 'New Story')
     expect(editsSent(posted)).toEqual([['epic.new_story', { file: FILE, read_path: SUB_EPIC, name: 'New Story' }]])
   })
 
   it('should show the added story at the path the graph made it at, once its add answers', async () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'epic.new_story': madeInTree('st-new0001', 'New Story', 'Story') }) })), CHECKOUT_FLOW)
-    await rowsOf(client)[0]!.newStory('New Story')
-    expect(rowsOf(client)[0]!.stories.map(each => each.id)).toEqual([OPEN_STORY_UI, TRACE_STORY, 'st-new0001'])
+    await newStory(client, rowsOf(client)[0]!, 'New Story')
+    expect(rowsOf(client)[0]!.stories.map(each => each.read_path)).toEqual([OPEN_STORY_UI, TRACE_STORY, 'st-new0001'])
   })
 
   // Card abbd0dab7a06: a story added on a card in an increment's lane of the Increments view is a story of that
@@ -466,7 +488,7 @@ describe('an edit through the story map tools', () => {
     it('should add the story through its epic, then give it to the increment through the increment\'s own tool', async () => {
       const posted: Posted[] = []
       const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering(graph(), posted)), CHECKOUT_FLOW)
-      await rowsOf(client)[0]!.newStory('New Story', undefined, client.incrementsOnPage[0])
+      await newStory(client, rowsOf(client)[0]!, 'New Story', undefined, incrementsOf(client)[0])
       expect(editsSent(posted)).toEqual([
         ['epic.new_story', { file: FILE, read_path: SUB_EPIC, name: 'New Story' }],
         ['increment.add_story', { file: FILE, read_path: INCREMENT, story: { file: FILE, read_path: ADDED } }],
@@ -477,47 +499,47 @@ describe('an edit through the story map tools', () => {
       const posted: Posted[] = []
       const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering(graph(), posted)), CHECKOUT_FLOW)
       const row = rowsOf(client)[0]!
-      await row.newStory('New Story', row.stories[1], client.incrementsOnPage[0])
+      await newStory(client, row, 'New Story', row.stories[1], incrementsOf(client)[0])
       expect(editsSent(posted).map(([tool]) => tool)).toEqual(['epic.new_story', 'story.move_before', 'increment.add_story'])
     })
 
     it('should show the new story in the increment before its save answers', () => {
       const server = savingUntilAnswered(null)
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      void rowsOf(client)[0]!.newStory('New Story', undefined, client.incrementsOnPage[0])
-      expect(storyNamed(client, 'New Story').increment?.id).toBe(INCREMENT)
+      void newStory(client, rowsOf(client)[0]!, 'New Story', undefined, incrementsOf(client)[0])
+      expect(incrementOfStory(client, storyNamed(client, 'New Story'))?.read_path).toBe(INCREMENT)
     })
   })
 
   it("should chain a new And step onto the scenario's last step, through that step's own tool", async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'step.new_continuation': madeInTree('st-and0002', 'the editor shows', 'Step') }) }, posted)), WITH_EXAMPLES)
-    await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('and', 'the editor shows')
+    await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'and', 'the editor shows')
     expect(editsSent(posted)).toEqual([['step.new_continuation', { file: FILE, read_path: STEP, keyword: 'and', text: 'the editor shows' }]])
   })
 
   it('should write a new Given step through its scenario\'s own tool', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'scenario.new_step': madeInTree('st-new0002', 'the editor shows', 'Step') }) }, posted)), WITH_EXAMPLES)
-    await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('given', 'the editor shows')
+    await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'given', 'the editor shows')
     expect(editsSent(posted)).toEqual([['scenario.new_step', { file: FILE, read_path: SCENARIO, step_type: 'given', text: 'the editor shows' }]])
   })
 
   it('should show a new And step chained onto the last step at once, before its save answers', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, savingUntilAnswered(null).send), WITH_EXAMPLES)
-    void rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('and', 'the editor shows')
+    void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'and', 'the editor shows')
     expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.ands.map(each => each.text)).toEqual(['the editor is installed', 'the editor shows'])
   })
 
   it('should offer a step of its scenario Given, When and Then', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({})), WITH_EXAMPLES)
-    expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.keywordsTaken).toEqual(['given', 'when', 'then'])
+    expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]! && keywordsTaken(false)).toEqual(['given', 'when', 'then'])
   })
 
   it('should send a keyword picked in the step editor at once, without the text being left', async () => {
-    const posted = await openedPage({ '/edit-keyword': WITH_EXAMPLES }, '')
+    const posted = await openedPage({ '/graph/batch': graphAnswering() }, '')
     fireEvent.change((await screen.findAllByRole('combobox', { name: 'Step keyword' }))[0]!, { target: { value: 'Then' } })
-    await waitFor(() => expect(posted.filter(each => each.path.endsWith('/edit-keyword')).map(each => each.body)).toEqual([{ keyword: 'Then' }]))
+    await waitFor(() => expect(editsSent(posted).filter(([tool]) => tool === 'step.edit_keyword').map(([, args]) => args.keyword)).toEqual(['Then']))
   })
 
   it('should show the name of an example its table names by its place as read only, offering no rename', async () => {
@@ -560,7 +582,7 @@ describe('an edit made in a story card', () => {
   }
 
   it("should reach the page's one catch as the story's actor entered", async () => {
-    const caught = await caughtOnPage({ '/change-actor': WITH_EXAMPLES })
+    const caught = await caughtOnPage({ '/graph/batch': graphAnswering() })
     const actor = screen.getByRole('textbox', { name: 'Actor of Open Story UI Side Panel From Chat Bar' })
     fireEvent.change(actor, { target: { value: 'Clerk' } })
     fireEvent.blur(actor)
@@ -568,13 +590,13 @@ describe('an edit made in a story card', () => {
   })
 
   it("should reach the page's one catch as a step's keyword entered", async () => {
-    const caught = await caughtOnPage({ '/edit-keyword': WITH_EXAMPLES })
+    const caught = await caughtOnPage({ '/graph/batch': graphAnswering() })
     fireEvent.change(screen.getAllByRole('combobox', { name: 'Step keyword' })[0]!, { target: { value: 'Then' } })
     await waitFor(() => expect(caught.map(each => [each.kind, each.practice, each.entry])).toEqual([['step', 'stories', { field: 'keyword', value: 'Then' }]]))
   })
 
   it("should reach the page's one catch as an example's cell entered", async () => {
-    const caught = await caughtOnPage({ '/edit-field': WITH_EXAMPLES })
+    const caught = await caughtOnPage({ '/graph/batch': graphAnswering() })
     const cell = screen.getByRole('textbox', { name: 'status of Story UI editor' })
     fireEvent.change(cell, { target: { value: 'not running' } })
     fireEvent.blur(cell)
@@ -606,7 +628,7 @@ describe('an edit made on an epic lane or an increment', () => {
   }
 
   it("should reach the page's one catch as a sub-epic's name entered", async () => {
-    const caught = await caughtOnPage({ '/rename': CHECKOUT_FLOW })
+    const caught = await caughtOnPage({ '/graph/batch': graphAnswering() })
     const field = laneName(SUB_EPIC_NAME)
     fireEvent.change(field, { target: { value: 'Open Editor Apps From Chat Bar' } })
     fireEvent.blur(field)
@@ -616,7 +638,7 @@ describe('an edit made on an epic lane or an increment', () => {
   it("should show a sub-epic's new name the moment it is entered, before the rename answers", async () => {
     const server = savingUntilAnswered(CHECKOUT_FLOW)
     const reads = serverAnswering({ '/show': CHECKOUT_FLOW })
-    await caughtOnPage({}, (path, init) => (path.endsWith('/rename') ? server.send() : reads(path, init)))
+    await caughtOnPage({}, (path, init) => (calledFor(path, init).endsWith('.rename') ? server.send() : reads(path, init)))
     const field = laneName(SUB_EPIC_NAME)
     fireEvent.change(field, { target: { value: 'Open Editor Apps From Chat Bar' } })
     fireEvent.blur(field)
@@ -624,13 +646,13 @@ describe('an edit made on an epic lane or an increment', () => {
   })
 
   it("should reach the page's one catch as an epic's Delete", async () => {
-    const caught = await caughtOnPage({ '/remove': CHECKOUT_FLOW })
+    const caught = await caughtOnPage({ '/graph/batch': graphAnswering() })
     deleted('Delete Epic')
     await waitFor(() => expect(entries(caught)).toEqual([['epic', 'stories', { operation: 'remove', values: {} }]]))
   })
 
   it("should reach the page's one catch as an increment's name entered", async () => {
-    const caught = await caughtOnPage({ '/rename': CHECKOUT_FLOW })
+    const caught = await caughtOnPage({ '/graph/batch': graphAnswering() })
     fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
     const field = screen.getByLabelText(`Increment name for ${INCREMENT_NAME}`) as HTMLInputElement
     fireEvent.change(field, { target: { value: 'Open Editor Apps' } })
@@ -639,7 +661,7 @@ describe('an edit made on an epic lane or an increment', () => {
   })
 
   it("should reach the page's one catch as an increment's Delete", async () => {
-    const caught = await caughtOnPage({ '/remove': CHECKOUT_FLOW })
+    const caught = await caughtOnPage({ '/graph/batch': graphAnswering() })
     fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
     deleted('Delete Increment')
     await waitFor(() => expect(entries(caught)).toEqual([['increment', 'stories', { operation: 'remove', values: {} }]]))
@@ -666,13 +688,13 @@ describe('a card or lane edit the story map tools refuse', () => {
   const actorField = () => screen.getByRole('textbox', { name: `Actor of ${STORY_NAME}` }) as HTMLInputElement
   const laneField = () => [...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].find(each => each.value !== 'Move Work Forward From Chat Bar')!
   const fields: { field: string; tool: string; typed: string; was: string; entered: (typed: string) => void; element: () => HTMLElement; shows: () => string }[] = [
-    { field: "a story's actor", tool: '/change-actor', typed: 'Clerk', was: '', entered: typed => typedInto(actorField(), typed), element: actorField, shows: () => actorField().value },
-    { field: "a story's name", tool: '/rename', typed: 'Open Story UI Beside The Chat', was: STORY_NAME, entered: typed => { const field = storyNameField(); field.textContent = typed; fireEvent.blur(field) }, element: storyNameField, shows: () => storyNameField().textContent ?? '' },
-    { field: "a scenario's name", tool: '/rename', typed: 'A press opens the board', was: 'A press opens the editor', entered: typed => typedInto(screen.getByDisplayValue('A press opens the editor'), typed), element: () => document.querySelector('.scenario-name-input') as HTMLInputElement, shows: () => (document.querySelector('.scenario-name-input') as HTMLInputElement).value },
-    { field: "a step's text", tool: '/rename', typed: 'the board is open', was: 'the chat bar is open', entered: typed => typedInto(screen.getByDisplayValue('the chat bar is open'), typed), element: () => document.querySelector('.step-text-input') as HTMLInputElement, shows: () => (document.querySelector('.step-text-input') as HTMLInputElement).value },
-    { field: "a story's description", tool: '/edit-description', typed: 'Requested: the editor opens beside the chat.', was: '', entered: typed => typedInto(screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }), typed), element: () => screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }), shows: () => (screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }) as HTMLTextAreaElement).value },
-    { field: "an example's cell", tool: '/edit-field', typed: 'not running', was: 'running', entered: typed => typedInto(screen.getByRole('textbox', { name: 'status of Story UI editor' }), typed), element: () => screen.getByRole('textbox', { name: 'status of Story UI editor' }), shows: () => (screen.getByRole('textbox', { name: 'status of Story UI editor' }) as HTMLInputElement).value },
-    { field: "a sub-epic's lane name", tool: '/rename', typed: 'Open Editor Apps From Chat Bar', was: SUB_EPIC_NAME, entered: typed => typedInto(laneField(), typed), element: laneField, shows: () => laneField().value },
+    { field: "a story's actor", tool: '.change_actor', typed: 'Clerk', was: '', entered: typed => typedInto(actorField(), typed), element: actorField, shows: () => actorField().value },
+    { field: "a story's name", tool: '.rename', typed: 'Open Story UI Beside The Chat', was: STORY_NAME, entered: typed => { const field = storyNameField(); field.textContent = typed; fireEvent.blur(field) }, element: storyNameField, shows: () => storyNameField().textContent ?? '' },
+    { field: "a scenario's name", tool: '.rename', typed: 'A press opens the board', was: 'A press opens the editor', entered: typed => typedInto(screen.getByDisplayValue('A press opens the editor'), typed), element: () => document.querySelector('.scenario-name-input') as HTMLInputElement, shows: () => (document.querySelector('.scenario-name-input') as HTMLInputElement).value },
+    { field: "a step's text", tool: '.rename', typed: 'the board is open', was: 'the chat bar is open', entered: typed => typedInto(screen.getByDisplayValue('the chat bar is open'), typed), element: () => document.querySelector('.step-text-input') as HTMLInputElement, shows: () => (document.querySelector('.step-text-input') as HTMLInputElement).value },
+    { field: "a story's description", tool: '.edit_description', typed: 'Requested: the editor opens beside the chat.', was: '', entered: typed => typedInto(screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }), typed), element: () => screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }), shows: () => (screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }) as HTMLTextAreaElement).value },
+    { field: "an example's cell", tool: '.edit_field', typed: 'not running', was: 'running', entered: typed => typedInto(screen.getByRole('textbox', { name: 'status of Story UI editor' }), typed), element: () => screen.getByRole('textbox', { name: 'status of Story UI editor' }), shows: () => (screen.getByRole('textbox', { name: 'status of Story UI editor' }) as HTMLInputElement).value },
+    { field: "a sub-epic's lane name", tool: '.rename', typed: 'Open Editor Apps From Chat Bar', was: SUB_EPIC_NAME, entered: typed => typedInto(laneField(), typed), element: laneField, shows: () => laneField().value },
   ]
   // Words typed over what a field shows, without leaving it: a content-editable field's text (jsdom has no
   // isContentEditable), else its value.
@@ -680,18 +702,19 @@ describe('a card or lane edit the story map tools refuse', () => {
     if (field.getAttribute('contenteditable') === 'true') field.textContent = typed
     else fireEvent.change(field, { target: { value: typed } })
   }
-  // The page opened on the map with its story open, the board's server refusing the first call to each of tools, then
-  // answering it.
+  // The page opened on the map with its story open, the board's server refusing the first edit sent with each of tools
+  // (the end of a tool's name, such as .rename), then making it.
   const openedRefusingOnce = async (tools: string | string[], posted: Posted[] = []) => {
     const refusals = new Map([tools].flat().map(tool => [tool, 1]))
     const show = serverAnswering({ '/show': WITH_EXAMPLES }, posted)
     vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-      const tool = [...refusals.keys()].find(each => path.endsWith(each))
+      const tool = [...refusals.keys()].find(each => calledFor(path, init).endsWith(each))
       if (!tool) return show(path, init)
-      posted.push({ path, body: JSON.parse(String(init.body)) })
+      const body = JSON.parse(String(init.body))
+      posted.push({ path, body })
       const refused = refusals.get(tool)! > 0
       refusals.set(tool, refusals.get(tool)! - 1)
-      return new Response(JSON.stringify(refused ? REFUSED : WITH_EXAMPLES), { status: refused ? 500 : 200, headers: { 'content-type': 'application/json' } })
+      return new Response(JSON.stringify(refused ? REFUSED : batchAnswered(body.edits)), { status: refused ? 500 : 200, headers: { 'content-type': 'application/json' } })
     })
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
     fireEvent.click((await screen.findAllByText(STORY_NAME))[0]!.closest('.story-card-header')!)
@@ -719,7 +742,7 @@ describe('a card or lane edit the story map tools refuse', () => {
         const posted = await openedRefusingOnce(tool)
         entered(typed)
         fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
-        await waitFor(() => expect(posted.filter(each => each.path.endsWith(tool)).length).toBe(2))
+        await waitFor(() => expect(toolsSent(posted).filter(each => each.endsWith(tool)).length).toBe(2))
       })
 
       // Card 023f562ce304: only Retry sends a refused edit again; leaving the field it shows in untouched does not.
@@ -730,7 +753,7 @@ describe('a card or lane edit the story map tools refuse', () => {
         fireEvent.focus(element())
         fireEvent.blur(element())
         await new Promise(resolve => setTimeout(resolve, 20))
-        expect(posted.filter(each => each.path.endsWith(tool)).length).toBe(1)
+        expect(toolsSent(posted).filter(each => each.endsWith(tool)).length).toBe(1)
       })
 
       // Escape takes back what is being typed now, so a refused field shows again what the person typed before.
@@ -763,20 +786,20 @@ describe('a card or lane edit the story map tools refuse', () => {
   // Card 023f562ce304: each field of a node keeps its own refused words, so a second refused field on the same story does
   // not take away what the person typed in the first.
   it("should keep what the person typed in both of a story's fields when both edits are refused", async () => {
-    const posted = await openedRefusingOnce(['/change-actor', '/rename'])
+    const posted = await openedRefusingOnce(['.change_actor', '.rename'])
     typedInto(actorField(), 'Clerk')
     await screen.findByRole('button', { name: 'Retry' })
     const name = storyNameField()
     name.textContent = 'Open Story UI Beside The Chat'
     fireEvent.blur(name)
-    await waitFor(() => expect(posted.filter(each => each.path.endsWith('/rename')).length).toBe(1))
+    await waitFor(() => expect(toolsSent(posted).filter(each => each.endsWith('.rename')).length).toBe(1))
     await new Promise(resolve => setTimeout(resolve, 20))
     expect([actorField().value, storyNameField().textContent]).toEqual(['Clerk', 'Open Story UI Beside The Chat'])
   })
 
   // The field the person is in when the refusal arrives stays the one they type in, so the next key goes where they were.
   it('should keep the focus in the field the person entered a refused edit from', async () => {
-    await openedRefusingOnce('/change-actor')
+    await openedRefusingOnce('.change_actor')
     actorField().focus()
     typedInto(actorField(), 'Clerk', 'Enter')
     await screen.findByRole('button', { name: 'Retry' })
@@ -784,7 +807,7 @@ describe('a card or lane edit the story map tools refuse', () => {
   })
 
   it("should keep the focus in a story's name field once its rename is refused", async () => {
-    await openedRefusingOnce('/rename')
+    await openedRefusingOnce('.rename')
     const name = storyNameField()
     name.focus()
     name.textContent = 'Open Story UI Beside The Chat'
@@ -795,7 +818,7 @@ describe('a card or lane edit the story map tools refuse', () => {
 
   it('should keep the focus in a field the person moved to before the refusal of another field of the same story arrived', async () => {
     const answers = savingUntilAnswered(null)
-    vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/change-actor') ? answers.send() : serverAnswering({ '/show': WITH_EXAMPLES, '/rename': WITH_EXAMPLES })(path, init)))
+    vi.stubGlobal('fetch', (path: string, init: RequestInit) => (calledFor(path, init).endsWith('.change_actor') ? answers.send() : serverAnswering({ '/show': WITH_EXAMPLES, '/graph/batch': graphAnswering() })(path, init)))
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
     fireEvent.click((await screen.findAllByText(STORY_NAME))[0]!.closest('.story-card-header')!)
     typedInto(actorField(), 'Clerk')
@@ -810,7 +833,7 @@ describe('a card or lane edit the story map tools refuse', () => {
     const incrementName = () => screen.getByRole('textbox', { name: /^Increment name for / }) as HTMLInputElement
 
     it('should keep what the person typed in the field once the rename is refused', async () => {
-      await openedRefusingOnce('/rename')
+      await openedRefusingOnce('.rename')
       fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
       typedInto(incrementName(), 'Open Editor Apps', 'Enter')
       await screen.findByRole('button', { name: 'Retry' })
@@ -820,7 +843,7 @@ describe('a card or lane edit the story map tools refuse', () => {
     it('should show the new name the moment it is entered, before the rename answers', async () => {
       const server = savingUntilAnswered(CHECKOUT_FLOW)
       const reads = serverAnswering({ '/show': CHECKOUT_FLOW })
-      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/rename') ? server.send() : reads(path, init)))
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (calledFor(path, init).endsWith('.rename') ? server.send() : reads(path, init)))
       render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
       await screen.findAllByText(STORY_NAME)
       fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
@@ -831,7 +854,7 @@ describe('a card or lane edit the story map tools refuse', () => {
     it('should take the increment off the page the moment its Delete is confirmed, before the removal answers', async () => {
       const server = savingUntilAnswered(CHECKOUT_FLOW)
       const reads = serverAnswering({ '/show': CHECKOUT_FLOW })
-      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/remove') ? server.send() : reads(path, init)))
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (calledFor(path, init).endsWith('.remove') ? server.send() : reads(path, init)))
       render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
       await screen.findAllByText(STORY_NAME)
       fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
@@ -846,7 +869,7 @@ describe('a card or lane edit the story map tools refuse', () => {
     const lane = [...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].find(each => each.value === SUB_EPIC_NAME)!
     fireEvent.click(within(lane.closest('.sub-epic-lane') as HTMLElement).getByTitle('Delete SubEpic'))
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete SubEpic dialog' })).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(posted.map(each => each.path)).toContain(toolPath('epic', SUB_EPIC, 'remove')))
+    await waitFor(() => expect(editsSent(posted)).toContainEqual(['epic.remove', { file: FILE, read_path: SUB_EPIC }]))
   })
 
   it('should show a lane name pasted with a line break as one line', async () => {
@@ -876,27 +899,27 @@ describe('the saying of an edit in the Story UI', () => {
   })
 
   it('should say Saving while a rename saves', () => {
-    const server = savingUntilAnswered(CHECKOUT_FLOW)
+    const server = savingUntilAnswered(batchAnswered([]))
     const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-    void enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    void enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     expect(client.saving).toEqual({ state: 'saving' })
   })
 
   it('should say Saved once the rename answers', async () => {
-    const server = savingUntilAnswered(CHECKOUT_FLOW)
+    const server = savingUntilAnswered(batchAnswered([]))
     const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-    const renamed = enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    const renamed = enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     server.answerNow()
     await renamed
     expect(client.saving).toEqual({ state: 'saved' })
   })
 
   it('should tell the views holding the map that the rename was saved', async () => {
-    const server = savingUntilAnswered(CHECKOUT_FLOW)
+    const server = savingUntilAnswered(batchAnswered([]))
     const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
     const said: string[] = []
     client.onChanged(() => said.push(client.saving.state))
-    const renamed = enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    const renamed = enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     server.answerNow()
     await renamed
     expect(said.at(-1)).toBe('saved')
@@ -905,7 +928,7 @@ describe('the saying of an edit in the Story UI', () => {
   it('should take a refused rename back', async () => {
     const server = savingUntilAnswered(null)
     const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-    const renamed = enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    const renamed = enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     server.answerNow()
     await renamed
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
@@ -914,22 +937,22 @@ describe('the saying of an edit in the Story UI', () => {
   it('should say why a refused rename was not saved', async () => {
     const server = savingUntilAnswered(null)
     const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-    const renamed = enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    const renamed = enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     server.answerNow()
     await renamed
-    expect(client.saving).toEqual({ state: 'failed', reason: `The server answered 500 to /story/${encodeURIComponent(FILE)}/${TRACE_STORY}/rename.` })
+    expect(client.saving).toEqual({ state: 'failed', reason: 'The server answered 500 to /graph/batch.' })
   })
 
   it('should show an added epic once after its add answers', async () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'story-map.new_epic': madeInTree('ep-epic02', 'Trace Work', 'Epic') }) })), CHECKOUT_FLOW)
     await client.addEpic('Trace Work')
-    expect(client.epicsOnPage.map(each => each.name)).toEqual(['Move Work Forward From Chat Bar', 'Trace Work'])
+    expect(epicsOf(client).map(each => each.name)).toEqual(['Move Work Forward From Chat Bar', 'Trace Work'])
   })
 
   it('should say Saving while a new step saves, which draws nothing before its answer', () => {
     const server = savingUntilAnswered(WITH_EXAMPLES)
     const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), WITH_EXAMPLES)
-    void rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('given', 'the editor shows')
+    void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'given', 'the editor shows')
     expect(client.saving).toEqual({ state: 'saving' })
   })
 
@@ -947,17 +970,16 @@ describe('the saying of an edit in the Story UI', () => {
 describe('a story map read and edited at once', () => {
   const RENAMED = 'Trace Story Across Artifacts'
   const json = (answer: unknown) => new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
-  const renamedIn = (map: StoryMapData): StoryMapData => JSON.parse(JSON.stringify(map).replace('"Trace Story Through Artifacts"', `"${RENAMED}"`))
-  const epicNames = (client: StoryMapClient) => client.epicsOnPage.map(each => each.name)
+  const epicNames = (client: StoryMapClient) => epicsOf(client).map(each => each.name)
 
   it('should keep a rename drawn when a read begun before it answers after it', async () => {
     let answerRead: () => void = () => {}
     const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
-    const api = new StoryMapApi(() => {}, async (path: string) => (path.endsWith('/show') ? readAnswered.then(() => json(CHECKOUT_FLOW)) : json(renamedIn(CHECKOUT_FLOW))))
+    const api = new StoryMapApi(() => {}, async (path: string) => (path.endsWith('/show') ? readAnswered.then(() => json(CHECKOUT_FLOW)) : json(batchAnswered([]))))
     const client = new StoryMapClient(api, CHECKOUT_FLOW)
     const started = client.readStarting()
     const read = new StoryMapClient(api, null, FILE).show()
-    await enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     answerRead()
     client.takeOn((await read)!, started)
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain(RENAMED)
@@ -969,7 +991,7 @@ describe('a story map read and edited at once', () => {
   const readHeldUntil = () => {
     let answerRead: () => void = () => {}
     const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
-    const api = new StoryMapApi(() => {}, async (path: string) => (path.endsWith('/show') ? readAnswered.then(() => json(CHECKOUT_FLOW)) : json(renamedIn(CHECKOUT_FLOW))))
+    const api = new StoryMapApi(() => {}, async (path: string) => (path.endsWith('/show') ? readAnswered.then(() => json(CHECKOUT_FLOW)) : json(batchAnswered([]))))
     return { api, answerRead }
   }
 
@@ -977,7 +999,7 @@ describe('a story map read and edited at once', () => {
     const { api, answerRead } = readHeldUntil()
     const client = new StoryMapClient(api, CHECKOUT_FLOW)
     const read = client.show()
-    await enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     answerRead()
     await read
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain(RENAMED)
@@ -988,22 +1010,22 @@ describe('a story map read and edited at once', () => {
     let answerRead: () => void = () => {}
     const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
     const api = new StoryMapApi(() => {}, async (path: string) => {
-      if (!path.endsWith('/show')) return json(renamedIn(CHECKOUT_FLOW))
+      if (!path.endsWith('/show')) return json(batchAnswered([]))
       return ++reads === 1 ? json(CHECKOUT_FLOW) : readAnswered.then(() => json(CHECKOUT_FLOW))
     })
     const opened = new ScenariosFilesOpened(api)
     const client = (await opened.read(FILE))!
     const read = opened.read(FILE)
-    await enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     answerRead()
     await read
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain(RENAMED)
   })
 
   it('should draw a read begun after the edit answered', async () => {
-    const api = new StoryMapApi(() => {}, async (path: string) => json(path.endsWith('/show') ? CHECKOUT_FLOW : renamedIn(CHECKOUT_FLOW)))
+    const api = new StoryMapApi(() => {}, async (path: string) => json(path.endsWith('/show') ? CHECKOUT_FLOW : batchAnswered([])))
     const client = new StoryMapClient(api, CHECKOUT_FLOW)
-    await enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     const started = client.readStarting()
     client.takeOn((await new StoryMapClient(api, null, FILE).show())!, started)
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain('Trace Story Through Artifacts')
@@ -1021,7 +1043,7 @@ describe('a story map read and edited at once', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'story-map.new_epic': madeInTree('ep-epic02', 'Trace Work', 'Epic') }) })), CHECKOUT_FLOW)
     const orders = new Set<string>()
     client.onChanged(() => orders.add(epicNames(client).join(' | ')))
-    await client.addEpic('Trace Work', client.epicsOnPage[0])
+    await client.addEpic('Trace Work', epicsOf(client)[0])
     expect([...orders]).toEqual(['Trace Work | Move Work Forward From Chat Bar'])
   })
 })
@@ -1045,36 +1067,36 @@ describe('A node added in the Story UI editor shows once, where it was added', (
   it('should never show a story added before another in an increment twice, and show it once before that story, in the increment', async () => {
     const client = sentAnswering({ 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }, CHECKOUT_FLOW)
     const row = () => rowsOf(client)[0]!
-    const shown = await drawnWhileAdding(client, () => row().stories.filter(each => each.name === NEW_STORY.name).map(each => each.id), () => row().newStory(NEW_STORY.name, row().stories[1], client.incrementsOnPage[0]))
-    expect([Math.max(...shown), row().stories.map(each => each.name), storyNamed(client, NEW_STORY.name).increment?.id]).toEqual([1, [OPEN.name, NEW_STORY.name, TRACE.name], INCREMENT])
+    const shown = await drawnWhileAdding(client, () => row().stories.filter(each => each.name === NEW_STORY.name).map(each => each.read_path), () => newStory(client, row(), NEW_STORY.name, row().stories[1], incrementsOf(client)[0]))
+    expect([Math.max(...shown), row().stories.map(each => each.name), incrementOfStory(client, storyNamed(client, NEW_STORY.name))?.read_path]).toEqual([1, [OPEN.name, NEW_STORY.name, TRACE.name], INCREMENT])
   })
 
   it('should keep a story added before another in an increment in its place and its increment while its move and its giving save', async () => {
     const client = sentAnswering({ 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }, CHECKOUT_FLOW)
     const row = () => rowsOf(client)[0]!
     const places = new Set<string>()
-    client.onChanged(() => places.add(`${row().stories.map(each => each.name).join(' | ')} @ ${storyNamed(client, NEW_STORY.name)?.increment?.id ?? 'none'}`))
-    await row().newStory(NEW_STORY.name, row().stories[1], client.incrementsOnPage[0])
+    client.onChanged(() => places.add(`${row().stories.map(each => each.name).join(' | ')} @ ${incrementOfStory(client, storyNamed(client, NEW_STORY.name))?.read_path ?? 'none'}`))
+    await newStory(client, row(), NEW_STORY.name, row().stories[1], incrementsOf(client)[0])
     expect([...places]).toEqual([`${OPEN.name} | ${NEW_STORY.name} | ${TRACE.name} @ ${INCREMENT}`])
   })
 
   it('should never show a scenario added twice, and show it once last under its story', async () => {
     const client = sentAnswering({ 'story.new_scenario': madeInTree('sc-new0001', 'A press opens the board', 'Scenario') }, WITH_EXAMPLES)
     const scenarios = () => rowsOf(client)[0]!.stories[0]!.scenarios.map(each => each.name)
-    const shown = await drawnWhileAdding(client, () => scenarios().filter(name => name === 'A press opens the board'), () => rowsOf(client)[0]!.stories[0]!.newScenario('A press opens the board'))
+    const shown = await drawnWhileAdding(client, () => scenarios().filter(name => name === 'A press opens the board'), () => newScenario(client, rowsOf(client)[0]!.stories[0]!, 'A press opens the board'))
     expect([Math.max(...shown), scenarios()]).toEqual([1, ['A press opens the editor', 'A press opens the board']])
   })
 
   it('should never show a step added twice, and show it once last under its scenario', async () => {
     const client = sentAnswering({ 'scenario.new_step': madeInTree('st-new0002', 'the board is open', 'Step') }, WITH_EXAMPLES)
     const steps = () => rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps.map(each => each.name)
-    const shown = await drawnWhileAdding(client, () => steps().filter(name => name === 'the board is open'), () => rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('given', 'the board is open'))
+    const shown = await drawnWhileAdding(client, () => steps().filter(name => name === 'the board is open'), () => newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'given', 'the board is open'))
     expect([Math.max(...shown), steps()]).toEqual([1, ['the chat bar is open', 'the board is open']])
   })
 
   it('should never show an increment added twice, and show it once last among the increments', async () => {
     const client = sentAnswering({ 'story-map.new_increment': madeInTree('in-new0001', 'Trace Work Across Apps', 'Increment') }, CHECKOUT_FLOW)
-    const increments = () => client.incrementsOnPage.map(each => each.name)
+    const increments = () => incrementsOf(client).map(each => each.name)
     const shown = await drawnWhileAdding(client, () => increments().filter(name => name === 'Trace Work Across Apps'), () => client.addIncrement('Trace Work Across Apps'))
     expect([Math.max(...shown), increments()]).toEqual([1, ['Integrate Practice Content Editor Apps', 'Trace Work Across Apps']])
   })
@@ -1103,7 +1125,7 @@ describe('A story added in an increment lane whose move is refused stays shown w
   const refusingTheMove = (posted: Posted[] = []) => new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/show': ADDED_LAST, '/graph/batch': graphRefusing({ 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }, 'story.move_before', MOVE_REFUSED) }, posted)), CHECKOUT_FLOW)
   const addedInTheIncrement = async (client: StoryMapClient) => {
     const row = rowsOf(client)[0]!
-    await row.newStory(NEW_STORY.name, row.stories[1], client.incrementsOnPage[0]).catch(() => null)
+    await newStory(client, row, NEW_STORY.name, row.stories[1], incrementsOf(client)[0]).catch(() => null)
   }
 
   it('should show the story once, last under its sub-epic, where the file holds it', async () => {
@@ -1115,7 +1137,7 @@ describe('A story added in an increment lane whose move is refused stays shown w
   it('should show the story in no increment, since its giving to the increment was not sent', async () => {
     const client = refusingTheMove()
     await addedInTheIncrement(client)
-    expect(storyNamed(client, NEW_STORY.name).increment).toBeUndefined()
+    expect(incrementOfStory(client, storyNamed(client, NEW_STORY.name))).toBeUndefined()
   })
 
   it('should say the story was added at the end and why moving it into place failed', async () => {
@@ -1142,8 +1164,8 @@ describe('A story added in an increment lane whose move is refused stays shown w
   it("should name its parent's refusal for a story added under a sub-epic whose add was refused", async () => {
     const PARENT_REFUSED = 'NodeNameRefused: a sub-epic named New Sub-Epic is under Move Work Forward From Chat Bar already'
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphRefusing({}, 'epic.new_epic', PARENT_REFUSED) })), CHECKOUT_FLOW)
-    const parent = client.epicsOnPage[0]!.newSubEpic('New Sub-Epic')
-    const child = rowsOf(client).at(-1)!.newStory('Read Reviews')
+    const parent = newSubEpic(client, epicsOf(client)[0]!, 'New Sub-Epic')
+    const child = newStory(client, rowsOf(client).at(-1)!, 'Read Reviews')
     await Promise.allSettled([parent, child])
     expect(client.saving).toEqual({ state: 'failed', reason: `Its parent was not added: ${PARENT_REFUSED}` })
   })
@@ -1151,9 +1173,9 @@ describe('A story added in an increment lane whose move is refused stays shown w
   it('should send no move for a story added before a story whose own add was refused', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphRefusing({ 'epic.new_story': madeInTree(ADDED, 'Read Reviews', 'Story') }, 'epic.new_story', 'NodeNameRefused: refused') }, posted)), CHECKOUT_FLOW)
-    const refused = rowsOf(client)[0]!.newStory('Refused Story')
+    const refused = newStory(client, rowsOf(client)[0]!, 'Refused Story')
     const ahead = storyNamed(client, 'Refused Story')
-    const added = rowsOf(client)[0]!.newStory('Read Reviews', ahead)
+    const added = newStory(client, rowsOf(client)[0]!, 'Read Reviews', ahead)
     await Promise.allSettled([refused, added])
     expect(editsSent(posted).map(([tool]) => tool)).toEqual(['epic.new_story', 'epic.new_story'])
   })
@@ -1194,20 +1216,19 @@ describe('A read begun before an edit and answered after it leaves the edit show
   const RENAMED = 'Open Editor Apps From Chat Bar'
   const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
   const json = (answer: unknown) => new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
-  const renamedIn = (map: StoryMapData): StoryMapData => JSON.parse(JSON.stringify(map).replace(`"${SUB_EPIC_NAME}"`, `"${RENAMED}"`))
 
   beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
 
   it('should still show the rename once the read begun before it answers', async () => {
     // The first read answers at once; the next, begun by the two-second timer, answers only when the spec lets it, with
-    // the map as it was before the rename; the rename answers the renamed map at once.
+    // the map as it was before the rename; graph.batch makes the rename at once.
     let reads = 0
     let answerRead: () => void = () => {}
     const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
-    vi.stubGlobal('fetch', async (path: string) => {
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
       if (path.endsWith('/cdd/progress')) return json([])
       if (path.endsWith('/show')) return ++reads === 1 ? json(CHECKOUT_FLOW) : readAnswered.then(() => json(CHECKOUT_FLOW))
-      return json(renamedIn(CHECKOUT_FLOW))
+      return json(batchAnswered(JSON.parse(String(init.body)).edits))
     })
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
     await screen.findAllByDisplayValue(SUB_EPIC_NAME)
@@ -1412,9 +1433,8 @@ describe('a story whose scenarios its own scenarios file holds', () => {
     epics: [{ ...inFile(CHECKOUT_FLOW.epics[0]!), epics: [{ ...inFile(sub), stories: [{ ...inFile(story(OPEN_STORY_UI, FIRST_STORY)), scenarios: [{ ...inFile(pressed), steps: pressed.steps.map(inFile), examples: [] }] }] }] }],
   }
   const showOf = (file: string) => `/api/story-map/${encodeURIComponent(file)}/show`
-  const toolOn = (kind: string, path: string, tool: string) => `/api/${kind}/${encodeURIComponent(SCENARIOS_FILE)}/${encodeURIComponent(path)}/${tool}`
-  // The board's server: the story map and the scenarios file each answer show with their own map, and every edit on
-  // the scenarios file answers it.
+  // The board's server: the story map and the scenarios file each answer show with their own map, and graph.batch makes
+  // every edit.
   const opened = async (posted: Posted[] = []) => {
     vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
       posted.push({ path, body: JSON.parse(String(init.body)) })
@@ -1452,7 +1472,7 @@ describe('a story whose scenarios its own scenarios file holds', () => {
     const field = await screen.findByDisplayValue('A press opens the editor')
     fireEvent.change(field, { target: { value: 'A press opens the Story UI' } })
     fireEvent.blur(field)
-    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolOn('scenario', SCENARIO, 'rename'), body: { name: 'A press opens the Story UI' } }))
+    await waitFor(() => expect(editsSent(posted).at(-1)).toEqual(['scenario.rename', { file: SCENARIOS_FILE, read_path: SCENARIO, name: 'A press opens the Story UI' }]))
   })
 
   it("should add a scenario through the story's own tool on the scenarios file", async () => {
@@ -1475,11 +1495,11 @@ describe('a story whose scenarios its own scenarios file holds', () => {
 // (S) Refactor Story UI App To Web Domain Access: a scenario's example rows are edited through each example's tools.
 describe("a scenario's example row on the page", () => {
   it("should save a changed cell through that example's edit_field", async () => {
-    const posted = await openedPage({ '/edit-field': WITH_EXAMPLES }, CHAT)
+    const posted = await openedPage({ '/graph/batch': graphAnswering() }, CHAT)
     const cell = screen.getByRole('textbox', { name: 'status of Story UI editor' })
     fireEvent.change(cell, { target: { value: 'not running' } })
     fireEvent.blur(cell)
-    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('example', EXAMPLE, 'edit-field'), body: { field: 'status', text: 'not running' } }))
+    await waitFor(() => expect(editsSent(posted).at(-1)).toEqual(['example.edit_field', { file: FILE, read_path: EXAMPLE, field: 'status', text: 'not running' }]))
   })
 
   it('should name each cell by the example, whatever column its table names it in', async () => {
@@ -1497,12 +1517,12 @@ describe("a scenario's example row on the page", () => {
 // (S) Refactor Story UI App To Web Domain Access: an epic's and a sub-epic's descriptions are edited on screen.
 describe("an epic's description on the page", () => {
   it("should save a changed description through the sub-epic's own tool", async () => {
-    const posted = await openedPage({ '/edit-description': WITH_EXAMPLES }, CHAT)
+    const posted = await openedPage({ '/graph/batch': graphAnswering() }, CHAT)
     fireEvent.click(screen.getAllByText('SUB-EPIC')[0]!)
     const description = screen.getByRole('textbox', { name: 'Description of Integrate Practice Content Editor Apps In Chat Bar' })
     fireEvent.change(description, { target: { value: 'Requested: the editor apps open from the chat bar.' } })
     fireEvent.blur(description)
-    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'edit-description'), body: { description: 'Requested: the editor apps open from the chat bar.' } }))
+    await waitFor(() => expect(editsSent(posted).at(-1)).toEqual(['epic.edit_description', { file: FILE, read_path: SUB_EPIC, description: 'Requested: the editor apps open from the chat bar.' }]))
   })
 
   it("should show the epic's description once the epic is opened", async () => {
@@ -1516,17 +1536,17 @@ describe("an epic's description on the page", () => {
 // does not read back: Retry shows the map again and repeats the edit, which names its nodes by path.
 describe('an edit the story map tools refuse', () => {
   const REFUSED = { error: 'cdd story_map.save failed: the markdown does not read it back: Open Story UI Side Panel From Chat Bar' }
-  // The board's server refusing the first call to the tool path ends with, then answering it with the map; the map from
-  // the show; recording each call.
+  // The board's server refusing the first edit sent with the tool its name ends with, then making it; the map from the
+  // show; recording each call.
   const openedRefusingOnce = async (tool: string, posted: Posted[]) => {
     let refusals = 1
     const show = serverAnswering({ '/show': WITH_EXAMPLES }, posted)
     vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-      if (!path.endsWith(tool)) return show(path, init)
+      if (!calledFor(path, init).endsWith(tool)) return show(path, init)
       const body = JSON.parse(String(init.body))
       posted.push({ path, body })
       const refused = refusals-- > 0
-      const answer = tool === '/graph/batch' ? batchAnswered(body.edits, { 'story.new_scenario': madeInTree('sc-new0001', 'New Scenario', 'Scenario') }) : WITH_EXAMPLES
+      const answer = batchAnswered(body.edits, { 'story.new_scenario': madeInTree('sc-new0001', 'New Scenario', 'Scenario') })
       return new Response(JSON.stringify(refused ? REFUSED : answer), { status: refused ? 500 : 200, headers: { 'content-type': 'application/json' } })
     })
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
@@ -1549,10 +1569,10 @@ describe('an edit the story map tools refuse', () => {
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete Scenario dialog' })).getByRole('button', { name: 'Delete' }))
   }
   const edits: [string, string, () => void][] = [
-    ['a rename', '/rename', renameEpic],
-    ['a description edit', '/edit-description', editDescription],
-    ['a new scenario', '/graph/batch', addScenario],
-    ['a delete', '/remove', deleteScenario],
+    ['a rename', '.rename', renameEpic],
+    ['a description edit', '.edit_description', editDescription],
+    ['a new scenario', '.new_scenario', addScenario],
+    ['a delete', '.remove', deleteScenario],
   ]
 
   for (const [edit, tool, made] of edits) {
@@ -1570,7 +1590,7 @@ describe('an edit the story map tools refuse', () => {
         const retry = await screen.findByRole('button', { name: 'Retry' })
         const before = posted.length
         fireEvent.click(retry)
-        await waitFor(() => expect(posted.slice(before).map(each => (each.path.endsWith(tool) ? tool : `/${each.path.split('/').at(-1)}`)).slice(0, 2)).toEqual(['/show', tool]))
+        await waitFor(() => expect(posted.slice(before).map(each => (calledFor(each.path, { body: JSON.stringify(each.body) }).endsWith(tool) ? tool : `/${each.path.split('/').at(-1)}`)).slice(0, 2)).toEqual(['/show', tool]))
       })
     })
   }
@@ -1622,12 +1642,12 @@ describe('a name typed key by key on the page', () => {
 
   // A content-editable field gives back a space typed at its end, or beside another, as a non-breaking space.
   it("should save a story's name typed with non-breaking and trailing spaces as plain text", async () => {
-    const posted = await openedPage({ '/rename': WITH_EXAMPLES }, CHAT)
+    const posted = await openedPage({ '/graph/batch': graphAnswering() }, CHAT)
     const field = screen.getAllByText(STORY_NAME)[0]!.closest('.story-name-input') as HTMLElement
     field.focus()
     typedAtEndOfStory(field, '\u00a0Now\u00a0 \u00a0')
     fireEvent.keyDown(field, { key: 'Enter' })
-    await waitFor(() => expect(posted.filter(each => each.path.endsWith('/rename')).map(each => each.body)).toEqual([{ name: `${STORY_NAME} Now` }]))
+    await waitFor(() => expect(editsSent(posted).filter(([tool]) => tool === 'story.rename').map(([, args]) => args.name)).toEqual([`${STORY_NAME} Now`]))
   })
 
   it("should keep the cursor after the last key typed into an epic's name", async () => {
@@ -1650,7 +1670,7 @@ describe('a name typed key by key on the page', () => {
 // A node has a name on the map whatever the person types, so a name cleared and left saves nothing and shows the name
 // the map holds again, rather than a nameless card the map file does not have.
 describe('a name cleared on the page and left', () => {
-  const renames = (posted: Posted[]) => posted.filter(each => each.path.endsWith('/rename'))
+  const renames = (posted: Posted[]) => toolsSent(posted).filter(tool => tool.endsWith('.rename'))
 
   it("should show the epic's name again and save nothing", async () => {
     const posted = await openedPage({}, CHAT)
@@ -2426,7 +2446,7 @@ describe('with the cdd server not answering', () => {
 
   it('should keep the story map as Python last sent it', async () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({})), CHECKOUT_FLOW)
-    await enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
+    await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
     expect(rowsOf(client)[0]!.stories[1]!.name).toBe('Trace Story Through Artifacts')
   })
 
@@ -2566,11 +2586,22 @@ describe('the story map the page holds', () => {
     expect(mapOf(CHECKOUT_FLOW).client.toJSON()).toEqual(CHECKOUT_FLOW)
   })
 
-  it('should hold the map an edit answered', async () => {
-    const described: StoryMapData = { ...CHECKOUT_FLOW, description_text: 'Requested: the editor apps open on the ticket.' }
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-description': described })), CHECKOUT_FLOW)
-    await enteredDescription(storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
-    expect(client.client.descriptionText).toBe('Requested: the editor apps open on the ticket.')
+  // graph.batch answers no map: what the person entered stays drawn on the map shown until a read answers the map that
+  // holds it.
+  it('should keep an edit drawn once graph.batch made it', async () => {
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() })), CHECKOUT_FLOW)
+    await enteredDescription(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
+    expect(storyNamed(client, 'Trace Story Through Artifacts').description_text).toBe('Requested: one trace view.')
+  })
+
+  it('should show the map the next read answers once an edit was made', async () => {
+    const sub = CHECKOUT_FLOW.epics[0]!.epics[0]!
+    const traced = sub.stories.map(each => (each.read_path === TRACE_STORY ? { ...each, description_text: 'Requested: a trace view of its own.' } : each))
+    const described: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [{ ...sub, stories: traced }] }] }
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering(), '/show': described })), CHECKOUT_FLOW)
+    await enteredDescription(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
+    await client.show()
+    expect(storyNamed(client, 'Trace Story Through Artifacts').description_text).toBe('Requested: a trace view of its own.')
   })
 
   it('should hold the map a read answered', async () => {
@@ -2674,7 +2705,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
 
   it('should save an edit the server never got by itself once it answers again', async () => {
     const posted: Posted[] = []
-    const server = await opened(posted, { '/rename': WITH_EXAMPLES })
+    const server = await opened(posted, { '/graph/batch': graphAnswering() })
     server.up = false
     const field = screen.getByDisplayValue(EPIC_NAME)
     fireEvent.change(field, { target: { value: `${EPIC_NAME} Now` } })
@@ -2684,7 +2715,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     server.up = true
     await aReadLater()
     await settled()
-    expect([posted.filter(each => each.path.endsWith('/rename')), screen.queryByRole('alert')]).toEqual([[{ path: toolPath('epic', 'ep-epic01', 'rename'), body: { name: `${EPIC_NAME} Now` } }], null])
+    expect([editsSent(posted), screen.queryByRole('alert')]).toEqual([[['epic.rename', { file: FILE, read_path: 'ep-epic01', name: `${EPIC_NAME} Now` }]], null])
   })
 
   it('should send it to the chat again when the server goes down again after it was back', async () => {
@@ -2843,19 +2874,19 @@ describe('an edit on the page that is still saving', () => {
   }
   // What the page draws: each sub-epic with its stories, and each increment with the stories it delivers.
   const drawn = (client: StoryMapClient) => ({
-    lanes: rowsOf(client).map(lane => [lane.name, lane.description, ...lane.stories.map(each => each.name)]),
-    increments: client.incrementsOnPage.map(increment => [increment.name, ...rowsOf(client).flatMap(lane => lane.stories).filter(each => increment.delivers(each)).map(each => each.name)]),
+    lanes: rowsOf(client).map(lane => [lane.name, lane.description_text, ...lane.stories.map(each => each.name)]),
+    increments: incrementsOf(client).map(increment => [increment.name, ...rowsOf(client).flatMap(lane => lane.stories).filter(each => delivers(increment, each)).map(each => each.name)]),
   })
   const lane = (client: StoryMapClient, name: string) => rowsOf(client).find(each => each.name === name)!
   const EDITS: [string, (client: StoryMapClient) => Promise<unknown>][] = [
-    ['a story renamed', client => enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')],
-    ['a sub-epic described', client => enteredDescription(lane(client, 'Close Editor Apps In Chat Bar'), 'Requested: close the editor apps.')],
-    ['a story deleted', client => enteredRemove(storyNamed(client, 'Trace Story Through Artifacts'))],
-    ['a story added', client => lane(client, 'Close Editor Apps In Chat Bar').newStory('Reopen Story UI Side Panel')],
-    ['a story moved before a story of another sub-epic', client => storyNamed(client, 'Trace Story Through Artifacts').moveBefore(storyNamed(client, 'Close Story UI Side Panel'))],
-    ['a story dropped last in another sub-epic', client => storyNamed(client, 'Trace Story Through Artifacts').moveInto(lane(client, 'Close Editor Apps In Chat Bar').stories)],
-    ['a sub-epic dropped last among its sub-epics', client => lane(client, 'Integrate Practice Content Editor Apps In Chat Bar').moveInto(client.epicsOnPage[0]!.epics)],
-    ['a story taken into an increment', client => client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Close Story UI Side Panel'))],
+    ['a story renamed', client => enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')],
+    ['a sub-epic described', client => enteredDescription(client, lane(client, 'Close Editor Apps In Chat Bar'), 'Requested: close the editor apps.')],
+    ['a story deleted', client => enteredRemove(client, storyNamed(client, 'Trace Story Through Artifacts'))],
+    ['a story added', client => newStory(client, lane(client, 'Close Editor Apps In Chat Bar'), 'Reopen Story UI Side Panel')],
+    ['a story moved before a story of another sub-epic', client => client.moveBefore(storyNamed(client, 'Trace Story Through Artifacts'), storyNamed(client, 'Close Story UI Side Panel'))],
+    ['a story dropped last in another sub-epic', client => client.moveInto(storyNamed(client, 'Trace Story Through Artifacts'), lane(client, 'Close Editor Apps In Chat Bar').stories)],
+    ['a sub-epic dropped last among its sub-epics', client => client.moveInto(lane(client, 'Integrate Practice Content Editor Apps In Chat Bar'), epicsOf(client)[0]!.epics)],
+    ['a story taken into an increment', client => client.deliver(incrementsOf(client)[0]!, storyNamed(client, 'Close Story UI Side Panel'))],
   ]
 
   // A drop where the node already is, before the node that already follows it or last where it is already last,
@@ -2869,17 +2900,17 @@ describe('an edit on the page that is still saving', () => {
     }
 
     it('should keep it where it is, dropped before the story that follows it', () => {
-      const { client } = droppedInPlace(client => storyNamed(client, 'Open Story UI Side Panel From Chat Bar').moveInto(rowsOf(client)[0]!.stories, storyNamed(client, 'Trace Story Through Artifacts')))
+      const { client } = droppedInPlace(client => client.moveInto(storyNamed(client, 'Open Story UI Side Panel From Chat Bar'), rowsOf(client)[0]!.stories, storyNamed(client, 'Trace Story Through Artifacts')))
       expect(drawn(client)).toEqual(drawn(mapOf(TWO_SUB_EPICS)))
     })
 
     it('should send no move, dropped before the story that follows it', () => {
-      const { posted } = droppedInPlace(client => storyNamed(client, 'Open Story UI Side Panel From Chat Bar').moveInto(rowsOf(client)[0]!.stories, storyNamed(client, 'Trace Story Through Artifacts')))
+      const { posted } = droppedInPlace(client => client.moveInto(storyNamed(client, 'Open Story UI Side Panel From Chat Bar'), rowsOf(client)[0]!.stories, storyNamed(client, 'Trace Story Through Artifacts')))
       expect(posted).toEqual([])
     })
 
     it('should send no move, dropped last where it is already last', () => {
-      const { posted } = droppedInPlace(client => storyNamed(client, 'Trace Story Through Artifacts').moveInto(rowsOf(client)[0]!.stories))
+      const { posted } = droppedInPlace(client => client.moveInto(storyNamed(client, 'Trace Story Through Artifacts'), rowsOf(client)[0]!.stories))
       expect(posted).toEqual([])
     })
   })
@@ -2935,14 +2966,14 @@ describe('a node deleted on the page', () => {
   })
 
   it('should delete the node through its own tool once the person says yes', async () => {
-    const posted = await openedPage({ '/remove': WITH_EXAMPLES }, CHAT)
+    const posted = await openedPage({ '/graph/batch': graphAnswering() }, CHAT)
     const asked = await pressDelete('Delete SubEpic')
     fireEvent.click(within(asked).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'remove'), body: {} }))
+    await waitFor(() => expect(editsSent(posted).at(-1)).toEqual(['epic.remove', { file: FILE, read_path: SUB_EPIC }]))
   })
 
   it('should leave everything as it was when the person cancels', async () => {
-    const posted = await openedPage({ '/remove': WITH_EXAMPLES }, CHAT)
+    const posted = await openedPage({ '/graph/batch': graphAnswering() }, CHAT)
     const asked = await pressDelete('Delete Story')
     fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
     expect([posted.some(each => each.path.endsWith('/remove')), screen.queryByRole('dialog')]).toEqual([false, null])
@@ -2953,14 +2984,14 @@ describe('a node deleted on the page', () => {
     it('should no longer show the story before its save answers', () => {
       const server = savingUntilAnswered(CHECKOUT_FLOW)
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      void enteredRemove(storyNamed(client, 'Trace Story Through Artifacts'))
+      void enteredRemove(client, storyNamed(client, 'Trace Story Through Artifacts'))
       expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar'])
     })
 
     it('should show the story again when its save fails', async () => {
       const server = savingUntilAnswered(null)
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-      const saved = enteredRemove(storyNamed(client, 'Trace Story Through Artifacts'))
+      const saved = enteredRemove(client, storyNamed(client, 'Trace Story Through Artifacts'))
       server.answerNow()
       await saved
       expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
@@ -2971,7 +3002,7 @@ describe('a node deleted on the page', () => {
     async function deletedOnThePage(answer: unknown) {
       const removing = savingUntilAnswered(answer)
       const answering = serverAnswering({ '/show': WITH_EXAMPLES })
-      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/remove') ? removing.send() : answering(path, init)))
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (calledFor(path, init).endsWith('.remove') ? removing.send() : answering(path, init)))
       render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />)
       await screen.findAllByText(STORY_NAME_DELETED)
       fireEvent.click(screen.getAllByTitle('Delete Story')[0]!)
@@ -3016,38 +3047,38 @@ describe('a node added on the page that is still saving', () => {
   it('should show a new story before its save answers, ahead of the story it was added ahead of', () => {
     const { client } = savingClient(CHECKOUT_FLOW)
     const row = rowsOf(client)[0]!
-    void row.newStory('New Story', row.stories[1])
+    void newStory(client, row, 'New Story', row.stories[1])
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'New Story', 'Trace Story Through Artifacts'])
   })
 
   it('should show a new sub-epic last under its epic before its save answers', () => {
     const { client } = savingClient(CHECKOUT_FLOW)
-    void client.epicsOnPage[0]!.newSubEpic('New Sub-Epic')
+    void newSubEpic(client, epicsOf(client)[0]!, 'New Sub-Epic')
     expect(rowsOf(client).map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps In Chat Bar', 'New Sub-Epic'])
   })
 
   it('should show a new epic last before its save answers', () => {
     const { client } = savingClient(CHECKOUT_FLOW)
     void client.addEpic('New Epic')
-    expect(client.epicsOnPage.map(each => each.name)).toEqual(['Move Work Forward From Chat Bar', 'New Epic'])
+    expect(epicsOf(client).map(each => each.name)).toEqual(['Move Work Forward From Chat Bar', 'New Epic'])
   })
 
   it('should show a new scenario last under its story before its save answers', () => {
     const server = savingUntilAnswered(WITH_EXAMPLES)
     const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), WITH_EXAMPLES)
-    void rowsOf(client)[0]!.stories[0]!.newScenario('A second press closes the editor')
+    void newScenario(client, rowsOf(client)[0]!.stories[0]!, 'A second press closes the editor')
     expect(rowsOf(client)[0]!.stories[0]!.scenarios.map(each => each.name)).toEqual(['A press opens the editor', 'A second press closes the editor'])
   })
 
   it('should show a new increment last before its save answers', () => {
     const { client } = savingClient(CHECKOUT_FLOW)
     void client.addIncrement('Later Still')
-    expect(client.incrementsOnPage.map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps', 'Later Still'])
+    expect(incrementsOf(client).map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps', 'Later Still'])
   })
 
   it('should no longer show the new story once its save is refused', async () => {
     const { server, client } = savingClient(null)
-    const saved = rowsOf(client)[0]!.newStory('New Story')
+    const saved = newStory(client, rowsOf(client)[0]!, 'New Story')
     server.answerNow()
     await saved
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
@@ -3069,52 +3100,52 @@ describe('a node added on the page that is still saving', () => {
         return new Response(JSON.stringify(WITH_ADDED), { status: 200, headers: { 'content-type': 'application/json' } })
       }
       const client = new StoryMapClient(new StoryMapApi(() => {}, send), CHECKOUT_FLOW)
-      const saved = client.epicsOnPage[0]!.newSubEpic('New Sub-Epic')
+      const saved = newSubEpic(client, epicsOf(client)[0]!, 'New Sub-Epic')
       return { client, posted, saved, answerNow: adding.answerNow, added: () => rowsOf(client).at(-1)! }
     }
 
     it('should show the rename at once', () => {
       const { client, added } = addingClient(WITH_ADDED)
-      void enteredRename(added(), 'Renamed Sub-Epic')
+      void enteredRename(client, added(), 'Renamed Sub-Epic')
       expect(rowsOf(client).map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps In Chat Bar', 'Renamed Sub-Epic'])
     })
 
     it('should send nothing but the add before the add answers', async () => {
-      const { posted, added } = addingClient(WITH_ADDED)
-      void enteredRename(added(), 'Renamed Sub-Epic')
+      const { client, posted, added } = addingClient(WITH_ADDED)
+      void enteredRename(client, added(), 'Renamed Sub-Epic')
       await new Promise(resolve => setTimeout(resolve, 0))
       expect(posted.map(each => each.path)).toEqual(['/api/graph/batch'])
     })
 
     it('should send the rename once, under the path the file gave the sub-epic', async () => {
-      const { posted, saved, answerNow, added } = addingClient(WITH_ADDED)
-      const renamed = enteredRename(added(), 'Renamed Sub-Epic')
+      const { client, posted, saved, answerNow, added } = addingClient(WITH_ADDED)
+      const renamed = enteredRename(client, added(), 'Renamed Sub-Epic')
       answerNow()
       await Promise.all([saved, renamed])
-      expect(posted.map(each => [each.path, each.body])).toEqual([['/api/graph/batch', { edits: [{ tool: 'epic.new_epic', arguments: { file: FILE, read_path: 'ep-epic01', name: 'New Sub-Epic' } }] }], [toolPath('epic', ADDED, 'rename'), { name: 'Renamed Sub-Epic' }]])
+      expect(editsSent(posted)).toEqual([['epic.new_epic', { file: FILE, read_path: 'ep-epic01', name: 'New Sub-Epic' }], ['epic.rename', { file: FILE, read_path: ADDED, name: 'Renamed Sub-Epic' }]])
     })
 
     it('should send the removal under the path the file gave the sub-epic', async () => {
-      const { posted, saved, answerNow, added } = addingClient(WITH_ADDED)
-      const removed = enteredRemove(added())
+      const { client, posted, saved, answerNow, added } = addingClient(WITH_ADDED)
+      const removed = enteredRemove(client, added())
       answerNow()
       await Promise.all([saved, removed])
-      expect(posted.map(each => each.path)).toEqual(['/api/graph/batch', toolPath('epic', ADDED, 'remove')])
+      expect(editsSent(posted)).toEqual([['epic.new_epic', { file: FILE, read_path: 'ep-epic01', name: 'New Sub-Epic' }], ['epic.remove', { file: FILE, read_path: ADDED }]])
     })
 
     // Debug 2026-12-08: a story dropped before a story still being added went out naming the page's own path,
     // adding-1, which no node on the map has, so the server refused the move.
     it('should send a move before it under the path the file gave the sub-epic', async () => {
       const { client, posted, saved, answerNow, added } = addingClient(WITH_ADDED)
-      const moved = rowsOf(client)[0]!.moveBefore(added())
+      const moved = client.moveBefore(rowsOf(client)[0]!, added())
       answerNow()
       await Promise.all([saved, moved])
       expect(editsSent(posted).at(-1)).toEqual(['epic.move_before', { file: FILE, read_path: SUB_EPIC, other: { file: CHECKOUT_FLOW.file, read_path: ADDED } }])
     })
 
     it('should send no edit once the add is refused', async () => {
-      const { posted, saved, answerNow, added } = addingClient(null)
-      const renamed = enteredRename(added(), 'Renamed Sub-Epic')
+      const { client, posted, saved, answerNow, added } = addingClient(null)
+      const renamed = enteredRename(client, added(), 'Renamed Sub-Epic')
       answerNow()
       await Promise.all([saved, renamed])
       expect(posted.map(each => each.path)).toEqual(['/api/graph/batch'])
@@ -3256,15 +3287,15 @@ describe('a scenario or an increment deleted on the page that is still saving', 
   it('should take the scenario off its story at once', () => {
     const server = savingUntilAnswered(WITH_EXAMPLES)
     const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), WITH_EXAMPLES)
-    void enteredRemove(rowsOf(client)[0]!.stories[0]!.scenarios[0]!)
+    void enteredRemove(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!)
     expect(rowsOf(client)[0]!.stories[0]!.scenarios).toEqual([])
   })
 
   it('should take the increment off at once', () => {
     const server = savingUntilAnswered(CHECKOUT_FLOW)
     const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
-    void enteredRemove(client.incrementsOnPage[0]!)
-    expect(client.incrementsOnPage).toEqual([])
+    void enteredRemove(client, incrementsOf(client)[0]!)
+    expect(incrementsOf(client)).toEqual([])
   })
 })
 
@@ -3423,20 +3454,20 @@ describe('a sub-epic holding sub-epics on the page', () => {
     }
 
     it("should save its notes through the sub-epic's own tool", async () => {
-      const posted = await openedPage({ '/show': NESTED, '/edit-description': NESTED }, CHAT)
+      const posted = await openedPage({ '/show': NESTED, '/graph/batch': graphAnswering() }, CHAT)
       fireEvent.click(within(laneElement(STEER)).getByText('SUB-EPIC'))
       const description = screen.getByRole('textbox', { name: `Description of ${STEER}` })
       fireEvent.change(description, { target: { value: 'Requested: a ticket session is steered from the chat.' } })
       fireEvent.blur(description)
-      await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'edit-description'), body: { description: 'Requested: a ticket session is steered from the chat.' } }))
+      await waitFor(() => expect(editsSent(posted).at(-1)).toEqual(['epic.edit_description', { file: FILE, read_path: SUB_EPIC, description: 'Requested: a ticket session is steered from the chat.' }]))
     })
 
     it("should rename it through the sub-epic's own tool", async () => {
-      const posted = await openedPage({ '/show': NESTED, '/rename': NESTED }, CHAT)
+      const posted = await openedPage({ '/show': NESTED, '/graph/batch': graphAnswering() }, CHAT)
       const field = screen.getByDisplayValue(STEER)
       fireEvent.change(field, { target: { value: `${STEER} Now` } })
       fireEvent.blur(field)
-      await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'rename'), body: { name: `${STEER} Now` } }))
+      await waitFor(() => expect(editsSent(posted).at(-1)).toEqual(['epic.rename', { file: FILE, read_path: SUB_EPIC, name: `${STEER} Now` }]))
     })
 
     it('should open every story under its sub-epics from its expand button', async () => {
@@ -3456,12 +3487,12 @@ describe('a sub-epic holding sub-epics on the page', () => {
     })
 
     it('should ask before deleting it, naming the sub-epics and stories that go with it, and delete it through its own tool', async () => {
-      const posted = await openedPage({ '/show': NESTED, '/remove': NESTED }, CHAT)
+      const posted = await openedPage({ '/show': NESTED, '/graph/batch': graphAnswering() }, CHAT)
       fireEvent.click(within(laneElement(STEER)).getByTitle('Delete SubEpic'))
       const asked = screen.getByRole('dialog', { name: 'Delete SubEpic dialog' })
       expect(asked.textContent).toContain(`Delete the sub-epic "${STEER}", with 2 sub-epics and 3 stories? Are you sure?`)
       fireEvent.click(within(asked).getByRole('button', { name: 'Delete' }))
-      await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('epic', SUB_EPIC, 'remove'), body: {} }))
+      await waitFor(() => expect(editsSent(posted).at(-1)).toEqual(['epic.remove', { file: FILE, read_path: SUB_EPIC }]))
     })
   })
 })
@@ -3545,20 +3576,20 @@ describe('increments reordered on the page that are still saving', () => {
     }
     return { answerNow, client: new StoryMapClient(new StoryMapApi(() => {}, send), TWO_INCREMENTS) }
   }
-  const incrementsOf = (client: StoryMapClient) => client.incrementsOnPage.map(each => each.name)
+  const incrementNames = (client: StoryMapClient) => incrementsOf(client).map(each => each.name)
 
   it('should show the increment before the other before its save answers', () => {
     const { client } = savingClient(batchAnswered([]))
-    void client.reorder(client.incrementsOnPage, [LATER, INCREMENT])
-    expect(incrementsOf(client)).toEqual(['Maybe Later', 'Integrate Practice Content Editor Apps'])
+    void client.reorder(incrementsOf(client), [LATER, INCREMENT])
+    expect(incrementNames(client)).toEqual(['Maybe Later', 'Integrate Practice Content Editor Apps'])
   })
 
   it('should show the increments as they were when its save fails', async () => {
     const { answerNow, client } = savingClient(null)
-    const saved = client.reorder(client.incrementsOnPage, [LATER, INCREMENT])
+    const saved = client.reorder(incrementsOf(client), [LATER, INCREMENT])
     answerNow()
     await saved.catch(() => null)
-    expect(incrementsOf(client)).toEqual(['Integrate Practice Content Editor Apps', 'Maybe Later'])
+    expect(incrementNames(client)).toEqual(['Integrate Practice Content Editor Apps', 'Maybe Later'])
   })
 })
 
@@ -3572,13 +3603,13 @@ describe('a node renamed or described on the page that is still saving', () => {
 
   it('should show the story under its new name before its save answers', () => {
     const { client } = savingClient(CHECKOUT_FLOW)
-    void enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
+    void enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain('Trace Story Across Artifacts')
   })
 
   it('should show the story under its old name again when its save fails', async () => {
     const { server, client } = savingClient(null)
-    const saved = enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
+    const saved = enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
     server.answerNow()
     await saved
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain('Trace Story Through Artifacts')
@@ -3586,23 +3617,23 @@ describe('a node renamed or described on the page that is still saving', () => {
 
   it('should show the epic under its new name before its save answers', () => {
     const { client } = savingClient(CHECKOUT_FLOW)
-    void enteredRename(client.epicsOnPage[0]!, 'Advance Work From Chat Bar')
-    expect(client.epicsOnPage[0]!.name).toBe('Advance Work From Chat Bar')
+    void enteredRename(client, epicsOf(client)[0]!, 'Advance Work From Chat Bar')
+    expect(epicsOf(client)[0]!.name).toBe('Advance Work From Chat Bar')
   })
 
   it("should show the story's new description before its save answers", () => {
     const { client } = savingClient(CHECKOUT_FLOW)
-    void enteredDescription(storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
-    expect(storyNamed(client, 'Trace Story Through Artifacts').description).toBe('Requested: one trace view.')
+    void enteredDescription(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
+    expect(storyNamed(client, 'Trace Story Through Artifacts').description_text).toBe('Requested: one trace view.')
   })
 
   it("should show the story's old description again when its save fails", async () => {
     const { server, client } = savingClient(null)
-    const was = storyNamed(client, 'Trace Story Through Artifacts').description
-    const saved = enteredDescription(storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
+    const was = storyNamed(client, 'Trace Story Through Artifacts').description_text
+    const saved = enteredDescription(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
     server.answerNow()
     await saved
-    expect(storyNamed(client, 'Trace Story Through Artifacts').description).toBe(was)
+    expect(storyNamed(client, 'Trace Story Through Artifacts').description_text).toBe(was)
   })
 })
 

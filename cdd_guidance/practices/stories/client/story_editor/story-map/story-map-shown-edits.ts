@@ -5,7 +5,13 @@
 // node the page still shows as being added, once its add answered.
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { NodeEntry } from '@cdd/harness/graph/node-view'
+import type { IncrementData } from '@cdd/practices/stories/model/increment'
+import type { ScenarioData } from '@cdd/practices/stories/model/scenario'
+import type { StepData } from '@cdd/practices/stories/model/step'
+import type { StoryData } from '@cdd/practices/stories/model/story'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
+
+import type { StepKeyword } from './story-map-node-reading'
 
 export type ShownEdit = (map: StoryMapData, saved: (path: string) => string) => StoryMapData
 
@@ -161,4 +167,30 @@ function fieldEntered(path: string, field: string, value: string): ShownEdit {
 // A cell of an example's row; a node with no row has its field of that name set.
 function cellEntered(path: string, field: string, text: string): ShownEdit {
   return changed(path, node => (node.row ? { ...node, row: { ...(node.row as Record<string, string>), [field]: text } } : { ...node, [heldAs(field)]: text }))
+}
+
+// An epic, sub-epic, story, scenario, increment, step or And step whose add is still saving, or still being named: where
+// the page shows it, under the node carrying parent (the map's top for null) and ahead of the node carrying before, else
+// last, the increment carrying increment that delivers a story added in its lane, a step's keyword, whose words are its
+// name, and the path the page shows it with.
+export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment' | 'step' | 'and'; name: string; before?: string; increment?: string; keyword?: StepKeyword; read_path: string }
+
+// The node an add shows while its save runs, as the data a saved node of its kind is sent with, carrying the path the
+// page shows it with.
+export function shownAdding(adding: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData | StepData {
+  const node = { node_id: adding.read_path, name: adding.name, type: '', path: adding.read_path, read_path: adding.read_path, source: null, type_label: '', practice: 'stories', file, file_named_by_tools: file, description_text: '' }
+  if (adding.kind === 'step' || adding.kind === 'and') return { ...node, type: 'Step', text: adding.name, keyword: adding.keyword ?? 'given', ands: [] }
+  if (adding.kind === 'story') return { ...node, type: 'Story', scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
+  if (adding.kind === 'scenario') return { ...node, type: 'Scenario', steps: [], examples: [] }
+  if (adding.kind === 'increment') return { ...node, type: 'Increment', stories: [] }
+  return { ...node, type: adding.parent ? 'SubEpic' : 'Epic', epics: [], stories: [] }
+}
+
+// A node added, as the page shows it while it is named and saved: under its parent, and in the increment it was added
+// in, when it was added in an increment's lane.
+export function shownAdded(adding: Adding, file: string): ShownEdit {
+  const placed = added(shownAdding(adding, file), adding.parent, adding.before, adding.kind === 'and' ? 'ands' : undefined)
+  if (!adding.increment) return placed
+  const inIncrement = delivered({ file, read_path: adding.read_path }, adding.increment)
+  return (map, saved) => inIncrement(placed(map, saved), saved)
 }
