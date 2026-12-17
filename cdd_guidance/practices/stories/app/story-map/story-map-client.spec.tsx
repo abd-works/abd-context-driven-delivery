@@ -1176,7 +1176,14 @@ const CHAT_ANSWER = { message: '1', kind: 'failure', text: '', sent_at: 0, state
 // Where a page tells the chat chosen for messages of a failure (FixSending.tell_failure).
 const TELL_FAILURE = '/api/fix-sending/tell-failure'
 
-const apiSending = (send?: Send) => (notTold: (reason: string) => void) => new StoryMapApi(notTold, send, undefined, CALLED_AGAIN_UNTIL_DELIVERED)
+// The api a page's failures send with, calling again until the chat is told: through the fetch its test stubbed, held
+// from its first call, so a call it still makes again after its test ended goes to that test's server, not to a later
+// test's, which would count a failure its own page never met.
+const apiSending = (send?: Send) => (notTold: (reason: string) => void) => {
+  let stubbed: Send | null = null
+  const sentThroughItsTest: Send = (path, init) => (stubbed ??= globalThis.fetch as unknown as Send)(path, init)
+  return new StoryMapApi(notTold, send ?? sentThroughItsTest, undefined, CALLED_AGAIN_UNTIL_DELIVERED)
+}
 
 // The Story UI page opened on story-map.md, its story expanded, with its server answering as the board's does.
 async function openedPage(answers: Record<string, unknown>, chat: string, posted: Posted[] = []): Promise<Posted[]> {
@@ -2362,17 +2369,32 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     return server
   }
   const render_ = () => render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />)
+  // What has answered drawn, waiting on real macrotasks alone, since waitFor would wait on the faked clock.
+  const settled = () => act(async () => {
+    for (let turn = 0; turn < 10; turn++) await new Promise(resolve => setImmediate(resolve))
+  })
   const opened = async (posted: Posted[], answers: Record<string, unknown> = {}) => {
     const server = restartable(posted, answers)
     render_()
-    await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
+    await settled()
+    expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBeGreaterThan(0)
     return server
   }
-  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  // The clock moved ms in steps, what answered in each step drawn before the next, so a timer never fires ahead of an
+  // answer that came in before it, as on a real clock.
+  const STEP_MS = 100
+  const later = async (ms: number) => {
+    for (let moved = 0; moved < ms; moved += STEP_MS) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(Math.min(STEP_MS, ms - moved)) })
+      await settled()
+    }
+  }
   const aReadLater = () => later(READ_EVERY_MS + 100)
   const READ_EVERY_MS = 2_000
 
-  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+  // Fake timers alone, with no real time moving the clock: under load a clock moved by real time read the map once
+  // more while the server was down, and the chat was told SERVER_DOWN twice (as Panel's describes, bab81bcef).
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] }) })
   afterEach(() => { vi.useRealTimers() })
 
   it('should show the failure a read meets with Retry and Fix with AI Chat', async () => {
@@ -2389,7 +2411,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     server.up = false
     await aReadLater()
     server.up = true
-    await afterCallingAgain()
+    await later(CALL_AGAIN_MS + 100)
     expect(failuresSent(posted)).toEqual([SERVER_DOWN])
   })
 
@@ -2408,7 +2430,8 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     await aReadLater()
     server.up = true
     fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    await settled()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('should open the map by itself once the server answers, when it was down as the page opened', async () => {
@@ -2429,10 +2452,12 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     const field = screen.getByDisplayValue(EPIC_NAME)
     fireEvent.change(field, { target: { value: `${EPIC_NAME} Now` } })
     fireEvent.blur(field)
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(SERVER_DOWN))
+    await settled()
+    expect(screen.getByRole('alert').textContent).toContain(SERVER_DOWN)
     server.up = true
     await aReadLater()
-    await waitFor(() => expect([posted.filter(each => each.path.endsWith('/rename')), screen.queryByRole('alert')]).toEqual([[{ path: toolPath('epic', 'ep-epic01', 'rename'), body: { name: `${EPIC_NAME} Now` } }], null]))
+    await settled()
+    expect([posted.filter(each => each.path.endsWith('/rename')), screen.queryByRole('alert')]).toEqual([[{ path: toolPath('epic', 'ep-epic01', 'rename'), body: { name: `${EPIC_NAME} Now` } }], null])
   })
 
   it('should send it to the chat again when the server goes down again after it was back', async () => {
@@ -2442,7 +2467,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
       server.up = false
       await aReadLater()
       server.up = true
-      await afterCallingAgain()
+      await later(CALL_AGAIN_MS + 100)
       await aReadLater()
     }
     expect(failuresSent(posted)).toEqual([SERVER_DOWN, SERVER_DOWN])
@@ -2857,7 +2882,7 @@ describe('a node added on the page that is still saving', () => {
       const moved = rowsOf(client)[0]!.moveBefore(added())
       answerNow()
       await Promise.all([saved, moved])
-      expect(posted.at(-1)!.body).toEqual({ other: { file: CHECKOUT_FLOW.file, read_path: ADDED } })
+      expect(editsSent(posted).at(-1)).toEqual(['epic.move_before', { file: FILE, read_path: SUB_EPIC, other: { file: CHECKOUT_FLOW.file, read_path: ADDED } }])
     })
 
     it('should send no edit once the add is refused', async () => {

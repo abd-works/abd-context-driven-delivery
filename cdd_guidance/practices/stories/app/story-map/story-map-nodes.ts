@@ -11,8 +11,9 @@ import { StepClientGenerated, type StepData } from '@cdd/practices/stories/model
 import { StoryClientGenerated, type StoryData } from '@cdd/practices/stories/model/story'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 import type { NodeEntry } from '@cdd/harness/graph/node-view'
+import type { BatchEdit } from '@cdd/cdd-shared'
 
-import type { StoryMapClient } from './story-map-client'
+import type { Moving, StoryMapClient } from './story-map-client'
 import { delivered, movedAfter, movedBefore, movedUnder, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
@@ -33,11 +34,12 @@ export type NodeReference = { file: string; read_path: string }
 // about it.
 type SentNode = NodeReference & { name: string; description_text: string }
 
-// The tools every node of the map takes, each on the node's own generated client.
+// The tools every node of the map takes, each on the node's own generated client, and the edits graph.batch moves it
+// with (StoryMapClient.moved).
 interface NodeTools {
   rename(name: string): Edit
   remove(): Edit
-  moveBefore(other: NodeReference): Edit
+  readonly edits: { moveBefore(other: NodeReference): BatchEdit }
 }
 
 // The tools of a node that holds a description: every kind but a step, whose words are its name.
@@ -140,11 +142,6 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
     return this.map.answerTo(this.map.afterAdded(this.id, path => save(this.tools(path))))
   }
 
-  // shown made on the page at once, and save made with the node's tools.
-  protected edited(shown: ShownEdit, save: (tools: Tools) => Edit): Answer {
-    return this.map.edited(this.id, shown, () => this.saved(save))
-  }
-
   // What Delete asks before it removes the node: its kind, its name, and what goes with it.
   get removalQuestion(): string {
     return `Delete the ${this.kind} "${this.name}"${this.removedWith ? `, with ${this.removedWith}` : ''}? Are you sure?`
@@ -158,32 +155,27 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
     return ''
   }
 
-  // Moving a node under another parent drops it before the node that follows it there.
+  // Moving a node under another parent drops it before the node that follows it there: sent through graph.batch as
+  // the node's own move before that node.
   moveBefore(other: StoryNodeOnPage): Answer {
-    return this.edited(movedBefore(this.id, other.id), tools => other.savedReference().then(reference => reference && tools.moveBefore(reference)))
+    return this.map.moved(this.id, movedBefore(this.id, other.id), [this.movedBefore(other)])
   }
 
   // Dropped in a list of siblings, the node goes before the node before names, else last: after the last of them,
-  // saved as a move before it and that node's move before this one, as a node moves only before another. A list with
-  // no other node is moved into by epic.move_under.
+  // sent as a move before it and then that node's move before this one where the first move put it, as a node moves
+  // only before another. A list with no other node is moved into by epic.move_under.
   moveInto(siblings: StoryNodeOnPage[], before?: StoryNodeOnPage): Answer {
     const at = siblings.findIndex(each => each.id === this.id)
     if (at >= 0 && siblings[at + 1]?.id === before?.id) return Promise.resolve(this.map)
     if (before) return this.moveBefore(before)
     const last = siblings.filter(each => each.id !== this.id).at(-1)
     if (!last) return Promise.resolve(this.map)
-    return this.map.edited(this.id, movedAfter(this.id, last.id), async () => ((await this.savedBefore(last)) ? last.savedBefore(this) : null))
+    return this.map.moved(this.id, movedAfter(this.id, last.id), [this.movedBefore(last), last.movedBefore(this)])
   }
 
-  // The node's move before other saved, with nothing more shown than what the edit it is part of shows.
-  savedBefore(other: StoryNodeOnPage): Answer {
-    return this.map.answerTo(this.map.afterAdded(this.id, saved => other.savedReference().then(reference => reference && this.tools(saved).moveBefore(reference))))
-  }
-
-  // The node as its file names it: for a node the page shows as being added, once its add answered, since the page's
-  // own path names nothing on the map; null when that add was refused.
-  savedReference(): Promise<NodeReference | null> {
-    return this.map.afterAdded(this.id, async saved => ({ ...this.reference, read_path: saved }))
+  // The node's own move before other, each named as its tools name it when the move is sent.
+  protected movedBefore(other: StoryNodeOnPage): Moving {
+    return named => this.tools(named(this.reference).read_path).edits.moveBefore(named(other.reference))
   }
 
   // The node's own tools, naming it by its path: the one it is shown with, else the one its file gave it once its add
@@ -278,7 +270,7 @@ export class EpicOnPage extends StoryNodeOnPage<EpicClientGenerated> {
   // Moved, with every node under it, to be the last sub-epic of parent, which may hold none yet: shown there at once,
   // and saved as one move naming parent. An epic moved under another becomes its sub-epic.
   moveUnder(parent: EpicOnPage): Answer {
-    return this.edited(movedUnder(this.id, parent.id), tools => tools.moveUnder(parent.reference))
+    return this.map.moved(this.id, movedUnder(this.id, parent.id), [named => this.tools(named(this.reference).read_path).edits.moveUnder(named(parent.reference))])
   }
 
   // Whether this epic can be moved under parent: parent is neither this epic nor any epic under it.
@@ -542,13 +534,14 @@ export class IncrementOnPage extends StoryNodeOnPage<IncrementClientGenerated> {
     return this.increment.stories.some(delivered => delivered.read_path === story.id)
   }
 
-  // A story given to an increment leaves the increment that delivered it, as the story model keeps it in one at most.
+  // A story given to an increment leaves the increment that delivered it, as the story model keeps it in one at most:
+  // moved into the increment's lane through graph.batch with the increment's own edit.
   deliver(story: StoryOnPage): Answer {
-    return this.map.edited(story.id, delivered(story.reference, this.id), () => this.map.answerTo(this.tools().addStory(story.reference)))
+    return this.map.moved(story.id, delivered(story.reference, this.id), [named => this.tools(named(this.reference).read_path).edits.addStory(named(story.reference))])
   }
 
   stopDelivering(story: StoryOnPage): Answer {
-    return this.map.edited(story.id, delivered(story.reference, null), () => this.map.answerTo(this.tools().removeStory(story.reference)))
+    return this.map.moved(story.id, delivered(story.reference, null), [named => this.tools(named(this.reference).read_path).edits.removeStory(named(story.reference))])
   }
 
   protected tools(path = this.sentNode.read_path): IncrementClientGenerated {

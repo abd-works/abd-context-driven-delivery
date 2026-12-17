@@ -13,12 +13,17 @@ import type { NodeEntry } from '@cdd/harness/graph/node-view'
 
 import { StoryMapApi } from './story-map-api'
 import { BEING_NAMED, EpicOnPage, IncrementOnPage, shownAdding, type Adding, type Answer, type NodeReference, type StoryNodeOnPage, type StoryOnPage } from './story-map-nodes'
-import { added as addedTo, delivered, enteredOn, movedBefore, type ShownEdit } from './story-map-shown-edits'
+import { added as addedTo, delivered, enteredOn, movedBefore, repathed, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 
 // An edit the server refused: its drawing is taken back and the page says why it was not saved.
 class NotSaved extends Error {}
+
+// A move the graph refused in its answer to graph.batch, which no refused call told the page of: thrown past the shared
+// sending, which takes its drawing back, so the page shows why with Retry, which moves the node again, as it shows a
+// refused call of the story map's tools.
+export class MoveRefused extends Error {}
 
 // A node added whose move into place, before the node it was added ahead of or into the increment it was added in, was
 // refused: the file holds it last under its parent, where the page shows it, and placedAgain sends only that move
@@ -56,9 +61,20 @@ function madeBy(answer: BatchAnsweredData): NodeReference | null {
   return made ? { file: made.entry.node.file_named_by_tools, read_path: made.entry.node.path } : null
 }
 
+// The node the first edit of answer changed, named as its tools name it where the graph holds it now, as a move to
+// another parent leaves it; none when it changed none, as a move beside its siblings answers.
+function changedBy(answer: BatchAnsweredData): NodeReference | null {
+  const changed = answer.edits[0]?.changed[0]
+  return changed ? { file: changed.entry.node.file_named_by_tools, read_path: changed.entry.node.path } : null
+}
+
+// One batch of a move: the edit a node's own tools move it with, given how each node it names is named by its tools now
+// (StoryMapClient.moved).
+export type Moving = (named: (node: NodeReference) => NodeReference) => BatchEdit
+
 // The story map the Story UI shows: the one the Python story model holds in its file, which every edit changes through
-// that node's own tool: an add through graph.batch, drawn from the node its answer made, and every other edit through
-// the tool's own route, which answers the map again. The map holds its nodes, made once from each answer, each knowing its kind
+// that node's own tool: an add or a move through graph.batch, drawn from the node its answer made or changed, and every
+// other edit through the tool's own route, which answers the map again. The map holds its nodes, made once from each answer, each knowing its kind
 // and its own edits (story-map-nodes.ts); what only the page knows is here: the part of the map a ticket's scope shows,
 // and how a drag the views report as a new order becomes one move before a sibling.
 export class StoryMapClient extends StoryMapClientGenerated {
@@ -79,10 +95,11 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // meeting another's change.
   private sending: Promise<unknown> = Promise.resolve()
   private addedSoFar = 0
-  // The node graph.batch's answer made for each node added, by the path the page showed it with while its add saved:
-  // null once the add was refused, with why in notAddedBecause. An edit made on a node still being added is sent after
-  // the add, as every edit is sent after the ones before it, so it goes out under the path the answer gave, and is
-  // drawn on it.
+  // The node graph.batch's answer made for each node added, by the path the page showed it with while its add saved,
+  // and the node its answer changed for each node moved to another parent, by the path it had before: null once an add
+  // was refused, with why in notAddedBecause. An edit made on a node still being added or moved is sent after the add or
+  // move, as every edit is sent after the ones before it, so it goes out under the path the answer gave, and is drawn
+  // on it.
   private readonly madeAs = new Map<string, NodeReference | null>()
   private readonly notAddedBecause = new Map<string, string>()
   // The new node the person is naming, shown where its add puts it with nothing sent yet: the edit that places it, and
@@ -185,13 +202,55 @@ export class StoryMapClient extends StoryMapClientGenerated {
   }
 
   // edits sent through graph.batch, made in order, as every view of the knowledge graph sends a node's edits: the
-  // graph's answer, or NotSaved naming why the first edit it refused was not made.
-  private async batched(edits: BatchEdit[]): Promise<BatchAnsweredData> {
+  // graph's answer, or NotSaved naming why the call was refused, else the failure refused makes of why the first edit
+  // it refused was not made. A file the answer names as waiting, as one changed by hand is, holds none of the edits yet:
+  // the map is read again, so its format's badge says so.
+  private async batched(edits: BatchEdit[], refused: (why: string) => Error = why => new NotSaved(why)): Promise<BatchAnsweredData> {
     const answer = await new GraphClientGenerated(this.api).batch(edits)
     if (!answer) throw new NotSaved(this.whyRefused)
     const failed = answer.edits.find(each => each.failure)
-    if (failed) throw new NotSaved(failed.refusal || failed.failure)
+    if (failed) throw refused(failed.refusal || failed.failure)
+    if (answer.files_waiting.length) await this.readAgain()
     return answer
+  }
+
+  // A node moved, the node shown at path: drawn as shown at once, each of batches sent through graph.batch in turn once
+  // the edits made before it have answered, and kept drawn once they answer, since graph.batch answers no map. A move to
+  // another parent gives the node another path, which the answer to the first batch names: the node, and every node
+  // under it, is drawn there, and every edit made on it from then on, those waiting to be sent among them, names it
+  // there; so a move last in a list, made as a move before the last node and that node's move back before it, sends
+  // the second once the first answered, naming the node where the first put it. A node whose add was refused moves
+  // nowhere, saying why; a move the graph refused is thrown as MoveRefused.
+  moved(path: string, shown: ShownEdit, batches: [Moving, ...Moving[]]): Answer {
+    return this.sentAfterTheOthers(path, shown, () => this.movesSent(path, batches), now => (now ? (map, saved) => shown(repathed(now.from, now.to)(map, saved), saved) : shown))
+  }
+
+  // The batches of a move sent in turn: the path the node had and the one the first batch's answer gave it, when it
+  // gave it another.
+  private async movesSent(path: string, [first, ...after]: Moving[]): Promise<{ from: string; to: string } | null> {
+    const from = this.saved(path)
+    const refused = (why: string) => new MoveRefused(why)
+    const to = changedBy(await this.batched([first!(this.namedNow)], refused))
+    if (to) this.movedTo(path, to)
+    for (const each of after) await this.batched([each(this.namedNow)], refused)
+    return to && to.read_path !== from ? { from, to: to.read_path } : null
+  }
+
+  // node as its tools name it now: at the path graph.batch's answer gave it, when it was added or moved since the map
+  // was read; refused, naming why, when its add was refused.
+  private readonly namedNow = (node: NodeReference): NodeReference => {
+    const made = this.madeAs.get(node.read_path)
+    if (made === null) throw new NotSaved(`It was not added: ${this.notAddedBecause.get(node.read_path)}`)
+    return made ?? node
+  }
+
+  // The node shown at path moved to to: every edit made on it from now on names it there.
+  private movedTo(path: string, to: NodeReference): void {
+    const from = this.saved(path)
+    if (from === to.read_path) return
+    for (const [shown, made] of this.madeAs) if (made?.read_path === from) this.madeAs.set(shown, to)
+    if (!this.madeAs.has(path)) this.madeAs.set(path, to)
+    this.madeAs.delete(to.read_path)
   }
 
   // The shared sending, made on the first edit over the map shown then.

@@ -98,6 +98,18 @@ function moved(path: string, place: (list: MapNode[], node: MapNode) => MapNode[
   }
 }
 
+// The node at from, and every node under it, named at to, where a move to another parent put it, as the graph's answer
+// to the move names it (changed), and each increment delivering it naming it there too; a map holding nothing at from,
+// as one read after the move does, is drawn as it is.
+export function repathed(from: string, to: string): ShownEdit {
+  const moved = (path: string) => (path === from ? to : path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : path)
+  return map => {
+    if (from === to || !found(map, from)) return map
+    const named = eachList(map, list => list.map(each => (moved(each.read_path) === each.read_path ? each : { ...each, read_path: moved(each.read_path), path: moved(each.read_path) })))
+    return { ...named, increments: named.increments.map(increment => ({ ...increment, stories: increment.stories.map(story => ({ ...story, read_path: moved(story.read_path) })) })) }
+  }
+}
+
 // node put under the node carrying parent, the map's top for null, in the list of its kind (key, for a list its kind
 // does not name, such as the And steps chained onto a step), before the node carrying before, else last; once only, so a
 // map that holds a node at its path already, as a read after its add answered does, is drawn as it is.
