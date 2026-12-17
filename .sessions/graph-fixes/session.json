@@ -63,8 +63,9 @@
     }
   },
   "guidance": {
-    "version": 99,
+    "version": 100,
     "stages": [
+      "specification",
       "hardening"
     ],
     "chips": {
