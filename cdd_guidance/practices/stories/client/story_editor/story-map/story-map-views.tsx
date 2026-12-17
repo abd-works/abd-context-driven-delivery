@@ -13,6 +13,7 @@ import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-vi
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { AddedButNotPlaced, StoryMapClient } from './story-map-client';
 import { EnteredEdits } from './story-map-entered-edits';
+import { isNewEntry, ShownInput, ShownTextArea, useShownIn } from './story-map-fields';
 import { WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
@@ -1626,48 +1627,12 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
 }
 
 // A name typed into a lane's or an increment's field, made one line, sent as the node's rename when it changed. Every
-// node on the map has a name, so a name cleared to nothing sends nothing and the field shows the name the map holds
-// again, rather than a nameless node the map file does not have.
+// node on the map has a name, so a name cleared to nothing sends nothing and the field shows what it showed before, the
+// words of a refused rename included, as Escape puts back, rather than a nameless node the map file does not have.
 function sendTypedName(field: HTMLInputElement | HTMLTextAreaElement, node: StoryNodeOnPage, edited: NodeEdited): void {
   const name = field.value.replace(/\s*\n\s*/g, ' ').trim();
-  if (!name) { field.value = node.name; return; }
+  if (!name) { field.value = node.typed('name') ?? node.name; return; }
   if (isNewEntry(name, node.name, node.typed('name'))) void edited.sent({ operation: 'rename', values: { name } }, () => node.saved((tools) => tools.rename(name)), false);
-}
-
-// Whether what a person left in a field is an edit to send: it differs from what the map holds and from what they typed
-// there in an edit that was refused, which the field shows until it saves and only Retry sends again, so leaving a
-// refused field untouched sends nothing. Escape in a field puts back what it showed (typed ?? held), the refused words
-// included, since it takes back only what is being typed now.
-const isNewEntry = (entered: string, held: string, refused: string | undefined): boolean => entered !== held && entered !== refused;
-
-// A text field the browser keeps what is typed into, showing shown, and shown anew whenever shown changes unless the
-// person is in it. A field keyed by what it shows was made anew at each change, the person's own entry drawn on the map
-// included, so the field they had just entered words in lost its focus and caret (card 023f562ce304).
-// A content-editable field holds its words as its text rather than a value, set the same way and drawn first from shown.
-type HoldsWords = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
-const wordsIn = (field: HoldsWords): string => ('value' in field ? field.value : field.textContent ?? '');
-const putWords = (field: HoldsWords, words: string) => { if ('value' in field) field.value = words; else field.textContent = words; };
-
-function useShownIn(shown: string): (field: HoldsWords | null) => void {
-  const held = useRef<HoldsWords | null>(null);
-  useEffect(() => {
-    const field = held.current;
-    if (field && field !== document.activeElement && wordsIn(field) !== shown) putWords(field, shown);
-  }, [shown]);
-  return useCallback((field: HoldsWords | null) => {
-    if (field && !held.current && !('value' in field)) field.textContent = shown;
-    held.current = field;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- shown is drawn once here; the effect draws it anew
-}
-
-type ShownFieldProps<Field> = { shown: string } & Omit<Field, 'defaultValue' | 'value' | 'ref'>;
-
-function ShownInput({ shown, ...props }: ShownFieldProps<React.InputHTMLAttributes<HTMLInputElement>>) {
-  return <input ref={useShownIn(shown)} defaultValue={shown} {...props} />;
-}
-
-function ShownTextArea({ shown, ...props }: ShownFieldProps<React.TextareaHTMLAttributes<HTMLTextAreaElement>>) {
-  return <textarea ref={useShownIn(shown)} defaultValue={shown} {...props} />;
 }
 
 // An epic's or a sub-epic's name, edited in place in its lane and saved on Enter or Tab or when the person leaves it,
@@ -1862,7 +1827,7 @@ function StoryNameEditor({ story, edited }: { story: StoryOnPage; edited: NodeEd
   // A content-editable field draws its text only when the story's name changes, so a cleared name is put back by hand.
   const saveName = (field: HTMLElement) => {
     const name = plainName(field.textContent || '');
-    if (!name) field.textContent = story.name;
+    if (!name) field.textContent = story.typed('name') ?? story.name;
     else if (isNewEntry(name, story.name, story.typed('name'))) void edited.sent({ operation: 'rename', values: { name } }, () => story.saved((tools) => tools.rename(name)), false);
   };
   return (
@@ -2086,7 +2051,7 @@ function ScenarioHeaderControls({ scenario }: { scenario: ScenarioOnPage }) {
     <StoriesNodeViewGenerated node={scenario} kind="scenario">{(edited) => {
       const save = (field: HTMLInputElement) => {
         const name = field.value.trim();
-        if (!name) field.value = scenario.name;
+        if (!name) field.value = scenario.typed('name') ?? scenario.name;
         else if (isNewEntry(name, scenario.name, scenario.typed('name'))) void edited.sent({ operation: 'rename', values: { name } }, () => scenario.saved((tools) => tools.rename(name)), false);
       };
       return (<>

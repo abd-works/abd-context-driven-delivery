@@ -746,6 +746,20 @@ describe('a card or lane edit the story map tools refuse', () => {
     })
   }
 
+  // From the card c64cc3923513 interruption: a name cleared to nothing sends nothing and the field shows what it showed
+  // before, the refused words included, as Escape puts back, not the name the map holds.
+  for (const { field, tool, typed, entered, element, shows } of fields.filter(each => each.field.endsWith('name'))) {
+    it(`should show what the person typed once ${field} refused is cleared and left`, async () => {
+      await openedRefusingOnce(tool)
+      entered(typed)
+      await screen.findByRole('button', { name: 'Retry' })
+      const cleared = element()
+      retyped(cleared, '')
+      fireEvent.blur(cleared)
+      expect(shows()).toBe(typed)
+    })
+  }
+
   // Card 023f562ce304: each field of a node keeps its own refused words, so a second refused field on the same story does
   // not take away what the person typed in the first.
   it("should keep what the person typed in both of a story's fields when both edits are refused", async () => {
@@ -1206,6 +1220,47 @@ describe('A read begun before an edit and answered after it leaves the edit show
     await later(100)
     // The lane's drop place is named from the map drawn, not from the name field, which keeps what was typed.
     expect([reads, screen.queryAllByLabelText(`Drop inside ${SUB_EPIC_NAME}`).length, screen.queryAllByLabelText(`Drop inside ${RENAMED}`).length]).toEqual([2, 0, 1])
+  })
+})
+
+// From the card c64cc3923513 interruption: a field the person is in keeps what it shows while the map changes under it,
+// and shows the map's change once they leave it untouched, sending nothing, rather than sending back what it showed.
+describe('a field the map renames while the person is in it', () => {
+  const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
+  const RENAMED = 'Open Editor Apps From Chat Bar'
+  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const json = (answer: unknown) => new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+  const renamedIn = (map: StoryMapData): StoryMapData => JSON.parse(JSON.stringify(map).replace(`"${SUB_EPIC_NAME}"`, `"${RENAMED}"`))
+
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+
+  const leftUntouched = async () => {
+    let reads = 0
+    const posted: string[] = []
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path.endsWith('/cdd/progress')) return json([])
+      if (path.endsWith('/show')) return json(++reads === 1 ? CHECKOUT_FLOW : renamedIn(CHECKOUT_FLOW))
+      posted.push(path)
+      return json(CHECKOUT_FLOW)
+    })
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    const field = (await screen.findAllByDisplayValue(SUB_EPIC_NAME))[0]! as HTMLTextAreaElement
+    field.focus()
+    await later(2_100)
+    fireEvent.blur(field)
+    field.blur()
+    return { field, posted }
+  }
+
+  it('should show the name the map holds now once the person leaves the field untouched', async () => {
+    const { field } = await leftUntouched()
+    expect(field.value).toBe(RENAMED)
+  })
+
+  it('should send nothing when the person leaves the field untouched', async () => {
+    const { posted } = await leftUntouched()
+    await later(100)
+    expect(posted).toEqual([])
   })
 })
 
