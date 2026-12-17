@@ -21,6 +21,9 @@ from harness.agent_tools.agent_tools import agent_tool, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import noCatalog
 from harness.chat.chat import CHATS_FOLDER, Chat, ChatNotConnectedError
+from harness.evals.traces.queue_event import DONE, INTERRUPTED, REOPENED, SENT_BACK as SENT_BACK_EVENT, QueueEvent
+from harness.evals.traces.run_log import RunLog
+from harness.evals.traces.transcript import QUEUE_OUTCOMES, Transcripts
 from harness.installation.data_class import data_field, data_of, identity, language_adapter
 from harness.installation.files import command
 from harness.installation.json_file import JsonFile, JsonFileUnreadable, KeptJsonFile
@@ -99,6 +102,8 @@ STEP_MARKS = {"done": "✓", "in_progress": "→", "pending": "·"}
 MOST_ROBOTS_AT_ONCE = 6
 # The bot a card is given to when the lead keeps it for itself: a small card a robot would cost more to start than to do.
 LEAD_ROBOT = "lead"
+# Who a queue event names when the person made the change: their message filed on a card, or their answer.
+PERSON = "person"
 # The tiers of the test suite a full run takes whole, in the order the lead runs them (scripts/test.ps1 -Suite).
 FULL_RUN_TIERS = ("unit", "heavy", "e2e")
 # The key under which the queue's file keeps whether the person switched the queue on for the chat.
@@ -1159,13 +1164,16 @@ class Item:
         """Mark this item done once its work is done: it stays in its place, drawn dim, so the person sees it finish, and the next item not done is the next to do. An agent working through the queue does each item in order, first to last, and calls this as it finishes each one. In a session, the whole queue is then saved in the session's work folder as latest-prompt-queue.json, so a new chat on the session starts from it with queue.load_from_file, without a handoff. Answers only that it worked."""
         answer = self._held_queue.change(self._id, Item._mark_done)
         self._held_queue.keep_latest()
+        self._held_queue.happened(QueueEvent.now(self._id, DONE, self._robot or LEAD_ROBOT))
         return answer
 
     @mcp
     @agent_tool
     def reopen(self) -> dict:
         """Open this done item again so it runs again: it is no longer done, and its steps are not started. Answers only that it worked."""
-        return self._held_queue.change(self._id, Item._reopen)
+        answer = self._held_queue.change(self._id, Item._reopen)
+        self._held_queue.happened(QueueEvent.now(self._id, REOPENED, LEAD_ROBOT))
+        return answer
 
     @mcp
     @agent_tool
@@ -1243,7 +1251,10 @@ class Item:
     @agent_tool
     def add_interruption(self, text: str, title: str) -> dict:
         """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], with title, a real title you write, a short statement of what it asks in plain words (a message given none is refused), and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
-        return self._held_queue.change(self._id, lambda found: found._interrupt(text, title))
+        answer = self._held_queue.change(self._id, lambda found: found._interrupt(text, title))
+        if persons_words(text).strip():
+            self._held_queue.happened(QueueEvent.now(self._id, INTERRUPTED, PERSON, persons_words(text)))
+        return answer
 
     @mcp
     @agent_tool
@@ -1705,9 +1716,9 @@ class Bot:
 
     @mcp
     @agent_tool
-    def record_run(self, card: str, tokens: int, seconds: int) -> dict:
-        """Keep one run of this bot's sub-agent, which the queue mod sends each time that sub-agent ends a turn: card, the id of the card it was handed, the tokens it has used and the seconds it has run. Its outcome is read from the card as it stands: done, waiting on the person, waiting on another chat, or stopped with the card not done; a card that went with the chat's handoff is kept as handed off, not refused. Answers only that it worked."""
-        return self._queue.keep_robot_run(self._name, card, tokens, seconds)
+    def record_run(self, card: str, tokens: int, seconds: int, agent: str = "") -> dict:
+        """Keep one run of this bot's sub-agent, which the queue mod sends each time that sub-agent ends a turn: card, the id of the card it was handed, the tokens it has used, the seconds it has run, and agent, the sub-agent's id. Its outcome is read from the card as it stands: done, waiting on the person, waiting on another chat, or stopped with the card not done; a card that went with the chat's handoff is kept as handed off, not refused. In a session, the run is also recorded in the session's queue archive (runs.jsonl), read from the sub-agent's transcript with its digest and why it stopped. Answers only that it worked."""
+        return self._queue.keep_robot_run(self._name, card, tokens, seconds, agent)
 
     @mcp
     @agent_tool
@@ -1934,10 +1945,12 @@ class Queue:
     lane's cdd server and the dev lane's among them, so each change holds the queue's file from its read to its write and
     no caller's change is lost. Only show answers the whole queue; every other tool answers only that it worked."""
 
-    def __init__(self, chat: str, file: Path, archive: Path | None = None, handed_off_with: str = "") -> None:
+    def __init__(self, chat: str, file: Path, archive: Path | None = None, handed_off_with: str = "", transcripts: Transcripts | None = None) -> None:
         """handed_off_with names the handoff whose kept queue file is file, when this is the queue a handoff of chat
-        kept beside it rather than the chat's own: a change made to it answers that its card went with that handoff."""
+        kept beside it rather than the chat's own: a change made to it answers that its card went with that handoff.
+        transcripts: where Claude Code keeps the chat's transcripts, which each run recorded is read from."""
         self._chat = chat
+        self._transcripts = transcripts or Transcripts.of_claude()
         self._folder = file.parent
         self._file = KeptJsonFile(file, QueueFileUnreadable)
         self._archive_folder = archive or file.parent / ARCHIVE_FOLDER
@@ -2133,14 +2146,49 @@ class Queue:
             return None
         return Queue(self._chat, kept, self._archive_folder, handed_off["handoff"])
 
-    def keep_robot_run(self, robot: str, card: str, tokens: int, seconds: int) -> dict:
+    def keep_robot_run(self, robot: str, card: str, tokens: int, seconds: int, agent: str = "") -> dict:
         """One line beside the queue for a run of robot on the card whose id is card, with its outcome; a card that went
-        with a handoff ended handed off. Answers only that it worked."""
-        run = {"robot": robot, "card": card, "tokens": tokens, "seconds": seconds, "outcome": self._run_outcome(card), "at": datetime.now(timezone.utc).isoformat()}
+        with a handoff ended handed off. In a session, the run read from the transcript of robot's sub-agent agent is
+        recorded in the session's run log too. Answers only that it worked."""
+        outcome = self._run_outcome(card)
+        run = {"robot": robot, "card": card, "tokens": tokens, "seconds": seconds, "outcome": outcome, "at": datetime.now(timezone.utc).isoformat()}
         self._folder.mkdir(parents=True, exist_ok=True)
         with (self._folder / ROBOT_RUNS_FILE).open("a", encoding="utf-8") as runs:
             runs.write(json.dumps(run) + "\n")
+        self._record_robot_run(robot, card, agent, QUEUE_OUTCOMES[outcome])
         return _ok()
+
+    @mcp
+    @agent_tool
+    def record_lead_run(self) -> dict:
+        """Record the lead's turn that just ended as a run, which the queue mod sends each time this chat ends a turn: read from the chat's transcript, from the message that started the turn, it is kept in the session's queue archive (runs.jsonl) with its digest and why it stopped, when the turn's queue calls named a card. A turn that named no card, or a chat in no session, records nothing. Answers only that it worked."""
+        log = self._run_log
+        transcript = self._transcripts.of_lead(self._chat) if log is not None else None
+        run = transcript.last_run if transcript is not None else None
+        if log is not None and run is not None and run.cards_called:
+            log.recorded(run.record(LEAD_ROBOT, sorted(run.cards_called), log.session, log.commits_since(run.started), run.why_stopped("lead", "", "")))
+        return _ok()
+
+    def happened(self, event: QueueEvent) -> None:
+        """Keep event in the session's run log; a chat in no session keeps none, since nothing of CDD's is written
+        under Claude Code's folder."""
+        if self._run_log is not None:
+            self._run_log.happened(event)
+
+    @property
+    def _run_log(self) -> RunLog | None:
+        """The run log beside the session's card archives; none for a chat in no session or a handoff's kept queue."""
+        return RunLog(self._archive_folder) if self._session_folder is not None else None
+
+    def _record_robot_run(self, robot: str, card: str, agent: str, outcome: str) -> None:
+        """Record the last run of robot's sub-agent agent on card, from its transcript, stopped as outcome says."""
+        log = self._run_log
+        transcript = self._transcripts.of_robot(self._chat, agent) if log is not None else None
+        run = transcript.last_run if transcript is not None else None
+        if log is None or run is None:
+            return
+        cards = sorted({card, *run.cards_called})
+        log.recorded(run.record(robot, cards, log.session, log.commits_since(run.started), run.why_stopped(run.kind_for(robot), outcome, "queue")))
 
     @mcp
     @agent_tool
@@ -2578,6 +2626,8 @@ class Queue:
             outcome = found._answer(step, answer, on, opened.id if opened else "")
             place = held.index(found) + 1
             self._keep([*held[:place], *([opened] if opened else []), *held[place:]])
+        if outcome == SENT_BACK:
+            self.happened(QueueEvent.now(item, SENT_BACK_EVENT, PERSON, answer.words))
         return _ok(outcome=outcome, **({"id": opened.id} if opened else {}), **({"choice": choice} if choice else {}))
 
     def split_item(self, item: str) -> dict:

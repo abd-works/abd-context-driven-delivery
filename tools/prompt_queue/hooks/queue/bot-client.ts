@@ -46,9 +46,10 @@ export async function botRemove($: EngineInterface, bot: string): Promise<Answer
   return changeTool($, 'bot.remove', { bot })
 }
 
-/** Keep one run of the bot's sub-agent on card: the tokens it has used and the seconds it has run. */
-export async function botRecordRun($: EngineInterface, bot: string, card: string, tokens: number, seconds: number): Promise<Answered> {
-  return changeTool($, 'bot.record_run', { bot, card, tokens, seconds })
+/** Keep one run of the bot's sub-agent agent on card: the tokens it has used and the seconds it has run. The cdd server
+ * reads the run from that sub-agent's transcript into the session's run log. */
+export async function botRecordRun($: EngineInterface, bot: string, card: string, tokens: number, seconds: number, agent: string): Promise<Answered> {
+  return changeTool($, 'bot.record_run', { bot, card, tokens, seconds, agent })
 }
 
 /** The person's pause on the bot's line: it is handed no card and checked on by nobody until the person starts it. */

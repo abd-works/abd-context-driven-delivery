@@ -288,6 +288,9 @@ function promptQueueTools(prompts: Prompt[]) {
       paused.splice(0, paused.length, ...paused.filter(bot => bot !== args.bot))
       return ok
     },
+    // As Bot.record_run and Queue.record_lead_run: the run is kept in the session's run log, read from its transcript.
+    'bot.record_run': () => ok,
+    'queue.record_lead_run': () => ok,
     // As Bot.accept_reviews: every review waiting on this bot's cards is approved; other robots' reviews stay.
     'bot.accept_reviews': args => acceptReviews(prompt => prompt.robot?.toLowerCase() === String(args.bot).toLowerCase()),
     // As Queue.accept_reviews: every review waiting on the queue is approved.
@@ -5514,7 +5517,18 @@ test("a robot's sub-agent ending a turn keeps its run on the cdd server: the rob
   const { seeded } = await robotStopped($, on)
 
   const run = seeded.calls.find(call => call.tool === 'bot.record_run')?.args
-  expect([run?.bot, run?.card, run?.tokens, Math.round(Number(run?.seconds) / 10) * 10]).toEqual(['Sparky', 'a', 42_000, 300])
+  expect([run?.bot, run?.card, run?.tokens, Math.round(Number(run?.seconds) / 10) * 10, run?.agent]).toEqual(['Sparky', 'a', 42_000, 300, 's1'])
+})
+
+// Card 5ad6250e5a80: every lead turn's end asks the cdd server to record it, which keeps it when its queue calls named a card.
+test("the lead's turn ending asks the cdd server to record it as a lead run", async ($, on) => {
+  const seeded = seedQueue(on, false)
+  on('turn.complete', () => ({ text: 'Done.' }))
+
+  await $.turn.complete(FINISHED_TURN)
+  await unawaitedWorkSettled()
+
+  expect(seeded.calls.filter(call => call.tool === 'queue.record_lead_run').length).toEqual(1)
 })
 
 test("a sub-agent that is no robot's keeps no run", async ($, on) => {

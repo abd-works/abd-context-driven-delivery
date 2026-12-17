@@ -12,7 +12,7 @@ import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerHandled, type AnswerOutcome } from './item-client'
 import { itemStepBack, itemStepDone, itemStepEdit, itemStepMove, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { askOverConversation } from './ask-over-conversation'
-import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard, type ReviewsAccepted } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueRecordLeadRun, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard, type ReviewsAccepted } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -1201,6 +1201,7 @@ export async function startTurn($: EngineInterface): Promise<void> {
  * playing, the agent is asked to take the next prompt, unless the turn was stopped or failed. */
 export async function finishTurn($: EngineInterface, isAnswered: boolean): Promise<void> {
   await update($, isTurnRunning, () => false)
+  await queueRecordLeadRun($).catch(thrown => showCallFailure($, thrown))
   if (await refreshQueue($)) {
     await stopHandedOffRobots($)
   }
@@ -1380,7 +1381,7 @@ async function recordRobotRun($: EngineInterface, agentId: string): Promise<void
     return
   }
   await askRobotHandOff($, robot, card, agentId, agent.tokenCount, agent.contextWindowSize)
-  await botRecordRun($, robot, card, agent.tokenCount, Math.round((Date.now() - agent.startTime) / 1000))
+  await botRecordRun($, robot, card, agent.tokenCount, Math.round((Date.now() - agent.startTime) / 1000), agentId)
 }
 
 /** A robot past half its context window: the lead is asked to have it write a mini handoff of its card and end, and to

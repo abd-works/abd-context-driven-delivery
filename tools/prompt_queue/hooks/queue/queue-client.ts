@@ -108,6 +108,11 @@ export async function queueNewItem($: EngineInterface, text: string, steps: stri
   return changeTool($, 'queue.new_item', steps.length ? { text, title, steps } : { text, title })
 }
 
+/** Record the turn this chat just ended as a lead run in its session's run log, when the turn's queue calls named a card. */
+export async function queueRecordLeadRun($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.record_lead_run')
+}
+
 export async function queueSwitchOn($: EngineInterface): Promise<Answered> {
   return changeTool($, 'queue.switch_on')
 }
