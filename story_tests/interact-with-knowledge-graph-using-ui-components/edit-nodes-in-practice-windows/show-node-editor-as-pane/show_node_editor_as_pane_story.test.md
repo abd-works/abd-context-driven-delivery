@@ -33,3 +33,11 @@ section: body
 *Given* no node is chosen in any pane of the guidance page  
 *When* the Person turns the Node Editor pane on  
 *Then* the Node Editor says to choose a node in any pane and shows no box
+
+#### Scenario: A read again that fails after a Node Editor edit is told beside Saved
+
+*Given* the Node Editor shows the story Onboard, with no Knowledge Graph tree beside it  
+*When* the Person renames Onboard to Join Up in the Node Editor  
+  *But* the read again of the chosen nodes after the rename fails  
+*Then* the Node Editor says Saved  
+  *And* the page tells that the chosen nodes were not read again, with the reason the read failed
