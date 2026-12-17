@@ -317,3 +317,30 @@ From the review of card f85f9a81dfdc (card c7d58f31ef90, 2026-12-16): the pane k
 *When* the Person opens another session in the guidance panel  
 *Then* the pane shows it waits for the guidance panel's choice of the session opened  
   *And* it says the guidance panel has not answered only once 10 seconds more pass with no answer
+
+#### Scenario: A failure the guidance panel has read past is not said
+
+From the review of card c7d58f31ef90 (card 95738975cad4, 2026-12-16): the failure the pane says beside Retry was cleared only by a good read of what the choice shows, so a failed read of the stages and practices stayed said after that read answered. Each read clears the failure it said once its own answer is used; an answer dropped as older than the choice clears nothing. Page test: this story's `.story.ui.test.tsx`, over the real guidance panel.
+
+*Given* the guidance panel's read of checkout-flow's chosen stages and practices failed, and its read of what they show waits on the cdd server  
+*When* the guidance panel reads the chosen stages and practices again and they answer  
+*Then* once 10 seconds pass with no answer of what they show, the pane says the guidance panel has not answered its choice of stages, practices and formats  
+  *But* it does not say the failure of the read that has answered since
+
+#### Scenario: Retry while the guidance panel reads the sessions asks for them once
+
+From the review of card c7d58f31ef90 (card 95738975cad4, 2026-12-16): Retry with no session open read the sessions again beside the read or the open already under way, so a slow server was asked twice and the second answer could show another session over the one being opened. One read of the sessions at a time: Retry waits on the one under way. Page test: this story's `.story.ui.test.tsx`, over the real guidance panel.
+
+*Given* the guidance page opens on checkout-flow's session, and the guidance panel's read of the sessions has not answered for 10 seconds  
+*When* the Person retries  
+*Then* the guidance panel waits on the read of the sessions under way and asks for the sessions no second time  
+  *And* once the sessions answer, the guidance panel shows checkout-flow's session
+
+#### Scenario: Retry reads the chosen stages and practices again when the guidance panel has none
+
+From the review of card c7d58f31ef90 (card 95738975cad4, 2026-12-16): Retry with no stages and practices read did nothing, yet the pane started its 10 second wait again. Retry now reads them at once, or waits on the read of them under way, so one read runs at a time. Page test: this story's `.story.ui.test.tsx`, over the real guidance panel.
+
+*Given* the guidance panel opened checkout-flow's session, but its read of the chosen stages and practices failed, and the pane says the panel has not answered  
+*When* the Person retries  
+*Then* the guidance panel reads checkout-flow's chosen stages and practices again at once  
+  *And* once they answer, the pane reads checkout-flow's graph for the choice and shows its Stories and Clean Engineering trees

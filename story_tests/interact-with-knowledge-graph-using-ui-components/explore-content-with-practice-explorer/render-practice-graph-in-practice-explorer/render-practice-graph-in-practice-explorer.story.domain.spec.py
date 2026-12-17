@@ -16,6 +16,9 @@ LEFT_OUT = {
     "The File Explorer's graph view shows it waits until its graph is read": "the graph view's waits are the page's; space/guidance_panel/app/shared/files/files-graph.spec.ts runs it",
     "Retry reads again only what the guidance panel is missing": DRAWN_BY_THE_PAGE,
     "A new wait for the guidance panel gets its full 10 seconds": DRAWN_BY_THE_PAGE,
+    "A failure the guidance panel has read past is not said": DRAWN_BY_THE_PAGE,
+    "Retry while the guidance panel reads the sessions asks for them once": DRAWN_BY_THE_PAGE,
+    "Retry reads the chosen stages and practices again when the guidance panel has none": DRAWN_BY_THE_PAGE,
 }
 
 globals().update(replay(load_shared(__file__, "render-practice-graph-in-practice-explorer"), DomainTier(), left_out=LEFT_OUT))

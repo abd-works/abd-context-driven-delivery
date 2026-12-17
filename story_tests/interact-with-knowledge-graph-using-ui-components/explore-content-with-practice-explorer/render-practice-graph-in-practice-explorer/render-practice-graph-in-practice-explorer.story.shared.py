@@ -511,3 +511,60 @@ def _(s):
     @s.and_("it says the guidance panel has not answered only once 10 seconds more pass with no answer")
     def _(world):
         raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "A failure the guidance panel has read past is not said")
+def _(s):
+    @s.given("the guidance panel's read of checkout-flow's chosen stages and practices failed, and its read of what they show waits on the cdd server")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the guidance panel reads the chosen stages and practices again and they answer")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("once 10 seconds pass with no answer of what they show, the pane says the guidance panel has not answered its choice of stages, practices and formats")
+    def _(world):
+        raise NotImplementedError
+
+    @s.but_("it does not say the failure of the read that has answered since")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "Retry while the guidance panel reads the sessions asks for them once")
+def _(s):
+    @s.given("the guidance page opens on checkout-flow's session, and the guidance panel's read of the sessions has not answered for 10 seconds")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person retries")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the guidance panel waits on the read of the sessions under way and asks for the sessions no second time")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("once the sessions answer, the guidance panel shows checkout-flow's session")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "Retry reads the chosen stages and practices again when the guidance panel has none")
+def _(s):
+    @s.given("the guidance panel opened checkout-flow's session, but its read of the chosen stages and practices failed, and the pane says the panel has not answered")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person retries")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the guidance panel reads checkout-flow's chosen stages and practices again at once")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("once they answer, the pane reads checkout-flow's graph for the choice and shows its Stories and Clean Engineering trees")
+    def _(world):
+        raise NotImplementedError
