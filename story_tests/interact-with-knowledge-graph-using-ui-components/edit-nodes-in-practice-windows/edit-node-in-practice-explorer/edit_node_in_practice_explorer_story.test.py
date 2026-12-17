@@ -17,7 +17,12 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.refused_writes_spec_support import writes_refused
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
+from harness.installation.ide_layout import IdeLayout
+from harness.installation.install_target import InstallTarget
+from harness.installation.language_adapter import LanguageAdapters
+from harness.installation.repository_toolsets import RepositoryToolsets
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from story_test import and_, background, but_, given, scenario, story, then, when
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue, whose steps the board reads
@@ -36,6 +41,7 @@ CHAT = "knowledge-graph-chat"
 # a session's ticket stands in, the stage its guidance selection shows before anyone chooses one, and DDD's, whose
 # domain model of the shop holds the aggregate Cart.
 _DDD = "cdd_guidance.practices.ddd.model"
+_REPO = next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests").parent
 SERVED_BESIDE = ("space.session.session:Session", "space.kanban.ticket:Ticket", f"{_DDD}.building_blocks:DomainClass", f"{_DDD}.nodes:Aggregate", f"{_DDD}.nodes:BoundedContext")
 # The class Cart of the shop's domain model, the only root of its aggregate, which holds CartLine too.
 CART = "ordering/cart/cart"
@@ -48,6 +54,42 @@ SHOWN_WITHIN_SECONDS = 1.0
 STORY_TEST_LANGUAGES = ("python", "typescript", "javascript")
 # The steps of the scenario Add one book as the tree draws them, each after its keyword.
 ONE_BOOK_STEPS = ["given the **Customer** has an empty Cart", "when the Customer adds Tiny Tales", "then the Cart total is 5"]
+
+
+# Each row of the outline A node of any practice is renamed in the Node Editor through its practice's client: the folder
+# the installer writes its node type's adapters to, the file's name, the generated classes' prefix and its tools' name.
+PRACTICE_NODES = {
+    "screen": ("practices/ux/model", "screen", "Screen", "screen"),
+    "aggregate": ("practices/ddd/model", "aggregate", "Aggregate", "aggregate"),
+    "class": ("practices/clean_engineering/model", "ooad-class", "OoadClass", "ooad-class"),
+    "context": ("practices/bdd/model", "context", "Context", "context"),
+    "background": ("practices/stories/model", "background", "Background", "background"),
+}
+# Those node types' toolsets, with the toolsets whose data theirs names.
+_PRACTICE_NODE_TOOLSETS = (
+    "cdd_guidance.practices.ux.model.nodes:Screen",
+    f"{_DDD}.nodes:Aggregate",
+    "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
+    "cdd_guidance.practices.bdd.model.nodes:Context",
+    "cdd_guidance.practices.stories.model.story_map:Background",
+    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.graph.graph:Graph",
+)
+
+
+def _practice_node_adapters() -> dict[str, str]:
+    """The TypeScript the installer writes for the practice node types the Knowledge Graph edits, by each file's path
+    under the language adapters' folder, as an install of this repository writes them."""
+    made = SPEC_FOLDERS.since()
+    try:
+        install = Path(SPEC_FOLDERS.made(prefix="practice-node-adapters-"))
+        adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), install), RepositoryToolsets(_REPO))
+        for toolset in _PRACTICE_NODE_TOOLSETS:
+            adapters.record(ToolsetReference.parsed(toolset).made())
+        root = install / "language-adapters/typescript"
+        return {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in adapters.write_all()}
+    finally:
+        made.remove()
 
 
 class _ChatSentTo:
@@ -406,3 +448,20 @@ with story("Edit Node In Practice Explorer"):
         with and_("the Node Editor still edits the class *Cart*"):
             expect(self.page.under("Cart")).to(equal(["Cart", "CartLine"]))
             self.page.leave()
+    with scenario("A node of any practice is renamed in the Node Editor through its practice's client"):
+        # examples: screen, aggregate, class, context, background
+        # outline-examples: {"screen": {"example": "screen", "practice": "UX", "kind": "screen", "node": "Cart", "renamed": "Shopping Cart", "tool": "screen"}, "aggregate": {"example": "aggregate", "practice": "DDD", "kind": "aggregate", "node": "Cart", "renamed": "Basket", "tool": "aggregate"}, "class": {"example": "class", "practice": "Clean Engineering", "kind": "class", "node": "Shelf", "renamed": "Bookshelf", "tool": "ooad-class"}, "context": {"example": "context", "practice": "BDD", "kind": "context", "node": "with an empty cart", "renamed": "with no books in the cart", "tool": "context"}, "background": {"example": "background", "practice": "Stories", "kind": "background", "node": "A full cart", "renamed": "A cart of two books", "tool": "background"}}
+        with given("the Knowledge Graph Explorer shows the <kind> *<node>* of the <practice> practice"):
+            # The Knowledge Graph registers each practice's node types with their generated client and view
+            # (practice-node-views.ts, proven drawn and renamed in node-graph-view.test.tsx); here the installer writes them.
+            self.written = _practice_node_adapters()
+        with when("the Person opens *<node>* in the Node Editor and renames it to *<renamed>*"):
+            # client = XClientGenerated.named(api, node.file_named_by_tools, node.path); client.rename(renamed)
+            self.clients = {row: self.written[f"{folder}/{slug}.ts"] for row, (folder, slug, _, _) in PRACTICE_NODES.items()}
+            self.views = {row: self.written[f"{folder}/{slug}-views.tsx"] for row, (folder, slug, _, _) in PRACTICE_NODES.items()}
+        with then("the Node Editor draws *<node>* with the <practice> practice's generated view and renames it through its generated client, which calls <tool>.rename"):
+            for row, (_, slug, kind, tool) in PRACTICE_NODES.items():
+                expect(self.clients[row]).to(contain(f"static named(api: CddApi, file: string, readPath: string): {kind}ClientGenerated {{"))
+                expect(self.clients[row]).to(contain("rename(name: string): Promise<"))
+                expect(self.clients[row]).to(contain(f"('{tool}.rename', {{ file: this.#file, read_path: this.#readPath, name }})"))
+                expect(self.views[row]).to(contain(f"export function {kind}ViewGenerated("))
