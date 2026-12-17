@@ -4,6 +4,7 @@ from the schema's ``written:`` block as every practice's are."""
 
 from __future__ import annotations
 
+from harness.graph.declared_tools import Needed
 from harness.graph.persistent_node import PersistentNode
 
 
@@ -13,7 +14,7 @@ class Shelf(PersistentNode):
 
     _semantic_type_name = "Shelf"
     editable_fields = {"width": int, "label": str}
-    child_kinds = {"Drawer": {}, "PriceTag": {"currency": str, "amounts": dict}}
+    child_kinds = {"Drawer": {}, "PriceTag": {"currency": str, "amounts": dict}, "Bookend": {"weight": Needed(int)}}
     movable_under = ("Bookcase",)
     ordered_under = ("Bookcase",)
     tool_details = {"edit_field": "The label is what a customer reads."}

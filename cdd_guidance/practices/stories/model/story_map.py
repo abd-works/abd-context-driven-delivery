@@ -23,6 +23,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
+from harness.graph.declared_tools import Needed
 from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.field_text import FieldText
@@ -2931,7 +2932,7 @@ class Scenario(Grounded):
         "specifiedBy": "a spec's observation writes the link to the scenario it specifies, in the spec's file: observation.link changes it",
     }
     editable_fields = {"note": str}
-    child_kinds = {"Background": {"givens": list}}
+    child_kinds = {"Background": {"givens": Needed(list)}}
     # Its move_under is its own, written by hand, so no tool is made for it (*DeclaredTools*).
     movable_under = ("Story",)
     tool_details = {
@@ -3678,7 +3679,7 @@ class Story(Grounded):
     facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
     editable_fields = {"notes": str, "front_matter": str, "domain_terms": list, "evidence": list}
     # new_scenario and move_under are its own, written by hand, so no tool is made for them (*DeclaredTools*).
-    child_kinds = {"Scenario": {}, "Background": {"givens": list}}
+    child_kinds = {"Scenario": {}, "Background": {"givens": Needed(list)}}
     movable_under = ("Epic", "SubEpic")
     tool_details = {
         "edit_field": "Each is written in the scenarios file that holds the story: notes are what it says under the story's heading, "

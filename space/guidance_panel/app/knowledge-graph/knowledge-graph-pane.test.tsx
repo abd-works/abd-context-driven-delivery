@@ -2049,11 +2049,12 @@ describe('the + on an entry of the tree', () => {
     expect([offered(), plus.getAttribute('aria-expanded')]).toEqual([['Sub-epic', 'Story'], 'true']);
   });
 
-  it('should offer on a story what its Python class declares it adds, a scenario and a background', async () => {
+  // A background's add needs its givens, which the + does not ask for, so only the scenario is offered (card 3671468d4620).
+  it('should offer on a story what its Python class declares a name alone adds, a scenario', async () => {
     const { user } = await openOnPlus();
     await expand(user, 'Onboard');
     await user.click(screen.getByRole('button', { name: 'Add to Create Account' }));
-    expect(screen.getAllByRole('button', { name: /^Add .+ to Create Account$/ }).map((choice) => choice.textContent)).toEqual(['Scenario', 'Background']);
+    expect(screen.getAllByRole('button', { name: /^Add .+ to Create Account$/ }).map((choice) => choice.textContent)).toEqual(['Scenario']);
   });
 
   it('should close when the mouse leaves it', async () => {

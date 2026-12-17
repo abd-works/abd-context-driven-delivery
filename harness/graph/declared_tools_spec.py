@@ -35,7 +35,7 @@ _UX_KINDS = (Screen, Control, Interaction, Transition, NavComponent)
 def _every_kind(kind: type) -> list[type]:
     """kind and every class of it."""
     return [kind, *(each for sub in kind.__subclasses__() for each in _every_kind(sub))]
-_DECLARED = {"edit_field", "link", "unlink", "relink", "move_under", "move_before", "remove", "new_drawer", "new_price_tag"}
+_DECLARED = {"edit_field", "link", "unlink", "relink", "move_under", "move_before", "remove", "new_drawer", "new_price_tag", "new_bookend"}
 
 
 class _PlainShelf(Shelf):
@@ -85,6 +85,16 @@ with description("a kind of persistent node that declares what is edited of it")
 
         with it("should add it last, with no field, when only its name is given"):
             expect(asked_by(Shelf, "new_price_tag", "Spring")).to(equal(("PriceTag", "Spring", "", {})))
+
+    with context("whose new child cannot go without a field, as a background without its givens"):
+        with before.all:
+            self.needed = ParameterSchema(Shelf.new_bookend).json_schema
+
+        with it("should need that field beside its name, so no call, schema or page adds it by its name alone"):
+            expect(self.needed["required"]).to(equal(["name", "weight"]))
+
+        with it("should add it with that field"):
+            expect(asked_by(Shelf, "new_bookend", "Left", 2)).to(equal(("Bookend", "Left", "", {"weight": 2})))
 
     with it("should move under the node at the path given"):
         expect(asked_by(Shelf, "move_under", "bookcase/poetry", before="bookcase/poetry/shelf-2")).to(equal(("the node at bookcase/poetry", "bookcase/poetry/shelf-2")))

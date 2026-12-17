@@ -23,6 +23,16 @@ _RELATIONS = "declared_relations"
 _LINK_NAMED = "by its path, or by a markdown link to it, ``[Its name](#its/path)``"
 
 
+class Needed:
+    """A field of a child kind its add cannot go without, declared in ``child_kinds`` as ``{"givens": Needed(list)}``,
+    such as a background's givens: the child's ``new_<type>`` tool takes it with no default, so a call, the schema an
+    agent reads and a page that would add the child by its name alone are each told it is needed before anything is
+    written."""
+
+    def __init__(self, held: type) -> None:
+        self.held = held
+
+
 class DeclaredTools:
     """*DeclaredTools* are the tools a kind of node, a class of persistent node, declares: ``edit_field`` for its
     ``editable_fields``, ``link``, ``unlink`` and ``relink`` for the links the ``written:`` blocks of its types in its
@@ -154,15 +164,17 @@ class DeclaredTools:
             return parent.added(child, name, before, {field: value for field, value in asked.items() if value not in ("", None)})
 
         new_child.__name__ = f"new_{Name(child).snake}"
+        needed = {field: held.held for field, held in fields.items() if isinstance(held, Needed)}
+        optional = {field: held for field, held in fields.items() if not isinstance(held, Needed)}
         # A field that holds no text is left out by naming none, since an empty list or number may be a value given.
-        taken = {field: held if held is str else held | None for field, held in fields.items()}
-        with_fields = f", with its {_listed(fields, 'and')} when given" if fields else ""
+        taken = {**needed, **{field: held if held is str else held | None for field, held in optional.items()}}
+        with_fields = "".join((f", with its {_listed(needed, 'and')}" if needed else "", f", with its {_listed(optional, 'and')} when given" if optional else ""))
         return self._tool(new_child, {"name": str, **taken, "before": str},
                           f"Add {_with_article(called)} called name to this {self._called}{with_fields}: just before the node this {self._called} holds at "
                           "the path before, or last when before is empty, in each format that writes it and on the knowledge graph; answer "
                           f"the {self._called} (``PersistentNode.added``). A name it already holds, or a before it does not hold, is refused "
                           "before any line is written (*NodeAddRefused*).",
-                          defaults={"before": "", **{field: "" if held is str else None for field, held in fields.items()}})
+                          defaults={"before": "", **{field: "" if held is str else None for field, held in optional.items()}})
 
     def _tool(self, tool: Callable[..., Any], takes: dict[str, Any], described: str, defaults: Mapping[str, Any] | None = None) -> Callable[..., Any]:
         """tool as the kind's own operation: described, with what the kind says of it besides, and taking takes, each

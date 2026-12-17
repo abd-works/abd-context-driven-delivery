@@ -707,12 +707,14 @@ with description("a language adapter"):
             _install(out, [
                 "cdd_guidance.practices.stories.model.story_map:StoryMap",
                 "cdd_guidance.practices.stories.model.story_map:Epic",
+                "cdd_guidance.practices.stories.model.story_map:Story",
                 "cdd_guidance.practices.ux.model.nodes:Region",
                 "harness.graph.graph:Graph",
                 "space.session.practices.practice_session_output:FidelitySessionOutput",
             ])
             self.epic = (out / _ADAPTERS / "practices/stories/model/epic-views.tsx").read_text(encoding="utf-8")
             self.story_map = (out / _ADAPTERS / "practices/stories/model/story-map-views.tsx").read_text(encoding="utf-8")
+            self.story = (out / _ADAPTERS / "practices/stories/model/story-views.tsx").read_text(encoding="utf-8")
             self.region = (out / _ADAPTERS / "practices/ux/model/region-views.tsx").read_text(encoding="utf-8")
             self.stories = (out / _ADAPTERS / "practices/stories/stories-node-kinds.tsx").read_text(encoding="utf-8")
             self.graph_folder = out / _ADAPTERS / "harness/graph"
@@ -732,6 +734,13 @@ with description("a language adapter"):
 
             with it("should build each child it adds as the edit graph.batch is sent, by what a person calls the child"):
                 expect(self.epic).to(contain("{ label: 'Sub-epic', edit: (place, name) => new EpicEdits(place.file, place.read_path).newEpic(name) }"))
+
+            with it("should offer each child its name alone adds, as a story's scenario"):
+                expect(self.story).to(contain("{ label: 'Scenario', edit: (place, name) => new StoryEdits(place.file, place.read_path).newScenario(name) }"))
+
+            with it("should offer no child whose add needs more than its name, as a story's background needs its givens"):
+                offered = next(line for line in self.story.splitlines() if line.startswith("  childKinds: "))
+                expect(offered).not_to(contain("label: 'Background'"))
 
             with it("should name a node its tools find by its file alone by that file, as a story map's"):
                 expect(self.story_map).to(contain("{ label: 'Epic', edit: (place, name) => new StoryMapEdits(place.file).newEpic(name) }"))
@@ -789,7 +798,7 @@ with description("a language adapter"):
 
         with description("each practice's kinds"):
             with it("should list the kind of each node class of the practice"):
-                expect(self.stories).to(contain("export const STORIES_NODE_KINDS: NodeKind[] = [epicKind, storyMapKind]"))
+                expect(self.stories).to(contain("export const STORIES_NODE_KINDS: NodeKind[] = [epicKind, storyKind, storyMapKind]"))
 
     with description("a published schema"):
         with it("should keep only what checking a sent value needs"):
