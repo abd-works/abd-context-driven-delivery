@@ -93,17 +93,14 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
         if log.is_making:
             return edit(read, *arguments, **named)
         with read.persisted_on.reads.unchanging([read.practice_key]):
-            node = read.again()
-            bound = inspect.signature(edit).bind(node, *arguments, **named)
-            if edit.__name__ == _RENAME:
-                NodeRename(node, bound.arguments["name"]).checked()
-            handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
-            moved_to = node.path_moved_to(edit.__name__, handed)
-            if moved_to is not None:
-                NodeMovedOnto(node, _place_said(edit.__name__, handed), moved_to).checked()
-            # The edit's own defaults beside what it was handed, as the edit itself is called with them.
-            node.refused_before_logging(edit.__name__, {**_defaults_of(edit), **handed})
-            said = {name: _said(value) for name, value in handed.items()}
+            try:
+                node, handed, said = _checked_before_logging(read, edit, arguments, named)
+            except FileChangedOutside as refused:
+                # A check reading lines from a file changed by hand reads the hand edit in first, as the edit's own write
+                # does (``_after_hand_edit``), then checks the node the graph holds then; one it cannot read in is left
+                # to the edit, whose write tells the hand edit and keeps the change waiting.
+                checking = read.hand_edit_read_in(refused)
+                node, handed, said = _checked_before_logging(read, edit, arguments, named, checking=checking)
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
             renumbered = _renumbering(node, edit.__name__, handed)
             # One edit in the change log with the links of markdown documents to each heading it rewords (*HeadingLinks*).
@@ -125,6 +122,28 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
         return answer
 
     return logged
+
+
+def _checked_before_logging(read: PersistentNode, edit: Callable[..., Answer], arguments: tuple[Any, ...], named: dict[str, Any], checking: bool = True) -> tuple[PersistentNode, dict[str, Any], dict[str, str]]:
+    """The node edit is made on, as the graph holds read now, what it is handed, each node as the graph holds it, and
+    what the change log keeps of that, once checked: a rename to a name another child of its parent has
+    (*NodeRename*), a move onto a path another node stands at (*NodeMovedOnto*), and what its kind tells it refuses
+    (``refused_before_logging``), each refused before anything is kept. Its kind's check is left to the edit when
+    checking is false or an earlier change of its file waits in the log, since the lines it would read are not those
+    the edit is made on."""
+    node = read.again()
+    bound = inspect.signature(edit).bind(node, *arguments, **named)
+    if edit.__name__ == _RENAME:
+        NodeRename(node, bound.arguments["name"]).checked()
+    handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
+    moved_to = node.path_moved_to(edit.__name__, handed)
+    if moved_to is not None:
+        NodeMovedOnto(node, _place_said(edit.__name__, handed), moved_to).checked()
+    said = {name: _said(value) for name, value in handed.items()}
+    if checking and node.checks_before_logging and not node.waits_behind_earlier(node.change(edit.__name__, said)):
+        # The edit's own defaults beside what it was handed, as the edit itself is called with them.
+        node.refused_before_logging(edit.__name__, {**_defaults_of(edit), **handed})
+    return node, handed, said
 
 
 def _defaults_of(edit: Callable[..., Answer]) -> dict[str, Any]:
@@ -790,6 +809,27 @@ class PersistentNode(ModelNode):
         if not under:
             raise NodeNotMovable(self, _place_said(edit, arguments), "it names no parent, so the path it would take cannot be told")
         return f"{under}/{self.change_path.rpartition('/')[2]}"
+
+    @property
+    def checks_before_logging(self) -> bool:
+        """Whether this node's kind tells any edit it refuses before it is logged (``refused_before_logging``)."""
+        return type(self).refused_before_logging is not PersistentNode.refused_before_logging
+
+    def waits_behind_earlier(self, change: NodeChange) -> bool:
+        """Whether change, not yet kept in the log, would wait behind an earlier change of its file that the format of
+        the node's own file has not written (``_behind_in``)."""
+        log = self.persisted_on.changes
+        return self._behind_in(self.fidelity_formats_on(self.lines_format), replace(change, position=log.last_position + 1))
+
+    def hand_edit_read_in(self, refused: FileChangedOutside) -> bool:
+        """Read the file refused names, changed by hand, into the graph again, taking the hand edit, as ``graph.synch``
+        would; whether it was read. Not while no call is being answered, or while the graph replays its log as it loads
+        (``Graph.replaying_log``), whose call asked for no edit and would wait on the read."""
+        graph = self.persisted_on
+        if CALLS_BEING_ANSWERED.current is None or graph.replaying_log:
+            return False
+        graph.reads.refresh([str(refused.path)], checks=False)
+        return True
 
     def refused_before_logging(self, edit: str, arguments: Mapping[str, Any]) -> None:
         """Refuse edit, called with arguments, before ``persisted`` keeps it in the change log, when this node's kind
@@ -2276,13 +2316,10 @@ class PersistentNode(ModelNode):
         or when no call is being answered to find the node for, or the graph is replaying its log as it loads
         (``Graph.replaying_log``), whose call asked for no edit and would wait on the read, so the hand edit is told and
         the edit waits."""
-        call = CALLS_BEING_ANSWERED.current
-        graph = self.persisted_on
-        if call is None or graph.replaying_log:
+        if not self.hand_edit_read_in(refused):
             return None
-        graph.reads.refresh([str(refused.path)], checks=False)
         try:
-            node = graph.node_changed_by(change, call)
+            node = self.persisted_on.node_changed_by(change, CALLS_BEING_ANSWERED.current)
         except LookupError:
             return None
         return node if change.node_name in ("", node.name) else None

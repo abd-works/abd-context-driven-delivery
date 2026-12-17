@@ -253,7 +253,10 @@ def _edited_node(base: type, made) -> object:
         outcome.setdefault("finished", []).append(change.operation)
 
     def refused_before_logging(self, edit: str, arguments) -> None:
-        # A kind that tells from its file's lines that the edit would refuse it, as a class a concept of a name it has.
+        # A kind that tells from its file's lines that the edit would refuse it, as a class a concept of a name it has;
+        # its lines read from a file changed by hand since the graph read it are refused as the write refuses them.
+        if outcome.get("checked") is FileChangedOutside:
+            raise FileChangedOutside(Path("cart.md"), ["# Cart\n"], ["# Cart by hand\n"])
         if outcome.get("refused_before_logging"):
             raise ValueError(f"{edit} to {arguments['name']} is refused before it is logged")
 
@@ -723,6 +726,51 @@ with shared_context("a persistent node of a practice"):
 
         with it("should leave its name as it was"):
             expect(self.node.name).to(equal(self.first_name))
+
+    # Card 8e895d62f399: the check read the file as it is now, before an earlier change of it still waiting was written,
+    # so it judged text the edit would never be made on.
+    with context("that is renamed with a name its kind refuses, behind an earlier change of its file still waiting"):
+        with before.each:
+            _names_a_practice(self.node)
+            self.outcome["written"] = FileChangedOutside
+            _failure(lambda: self.node.rename("Basket"))
+            self.outcome["written"], self.outcome["refused_before_logging"] = True, True
+            self.renaming = _failure(lambda: self.node.rename("Trolley"))
+
+        with it("should not judge it on the text the waiting change has not written, answering the chat that it waits"):
+            expect(lambda: _again(self.renaming)).to(raise_error(EditWaitsInChangeLog, contain("waits behind it")))
+
+        with it("should keep it in the log behind the waiting change, for a synch to make and judge"):
+            expect(self.graph.changes.behind(MARKDOWN)).to(equal(2))
+
+    # Card 8e895d62f399: a check whose lines came from a file changed by hand failed the edit with the write's bare
+    # refusal, outside the hand-edit handling every edit has.
+    with context("that is renamed from a chat in a file changed by hand, which its kind's check reads"):
+        with before.each:
+            self.outcome["checked"] = FileChangedOutside
+            self.graph.reads.on_refresh = lambda: self.outcome.__setitem__("checked", None)
+            self.renaming = _failure(lambda: _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True))
+
+        with it("should read the file changed by hand into the graph again"):
+            expect(self.graph.reads.refreshed).to(equal([["cart.md"]]))
+
+        with it("should answer the chat without refusing"):
+            expect(self.renaming).to(equal(None))
+
+        with it("should make the rename on the node the graph holds then, taking the hand edit"):
+            expect(self.graph.held.name).to(equal("Basket"))
+
+    with context("that is renamed in a file changed by hand, which its kind's check reads, with no call to read it again for"):
+        with before.each:
+            self.outcome["checked"] = FileChangedOutside
+            self.outcome["written"] = FileChangedOutside
+            self.renaming = _failure(lambda: self.node.rename("Basket"))
+
+        with it("should tell the hand edit, as the edit's write tells it"):
+            expect([type(each).__name__ for each in self.graph.failures_told.told]).to(equal(["HandEdit"]))
+
+        with it("should keep the change in the log for a synch"):
+            expect(self.graph.changes.behind(MARKDOWN)).to(equal(1))
 
     with context("whose format active for it cannot write one node's lines"):
         with before.each:

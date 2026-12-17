@@ -540,10 +540,12 @@ with description("a concept edit its class cannot take, made by its tool as a ch
             "a concept called by a name the class has": dict(tool="ooad-class.rename_concept", concept=f"{_TRAY}/emptying", name="Holding the Lines"),
             "a concept added to a class with none, naming none for its other members": dict(tool="ooad-class.new_concept", name="Counting", members=[f"{_DESK}/count"]),
             "a member grouped under a concept the class has not": dict(tool="ooad-class.group_member", concept="Counting", member=f"{_TRAY}/empty"),
+            "an invariant an operation does not keep": dict(tool="ooad-class.edit_invariant", path=_DESK, member=f"{_DESK}/take", invariant="once a day", text="twice a day"),
+            "a relationship of a property that has none": dict(tool="ooad-class.edit_relationship", path=_DESK, member=f"{_DESK}/taken", kind="aggregation"),
         }
         self.refused, self.positions = {}, {}
         for case, arguments in edits.items():
-            tool, path = arguments.pop("tool"), _DESK if "members" in arguments else _TRAY
+            tool, path = arguments.pop("tool"), arguments.pop("path", _DESK if "members" in arguments else _TRAY)
             before = project.graph.changes.last_position
             try:
                 project.call(tool, file=DESK_CARD, read_path=path, **arguments)
@@ -557,3 +559,28 @@ with description("a concept edit its class cannot take, made by its tool as a ch
 
     with it("should give the change log no change"):
         expect(self.positions).to(equal({case: 0 for case in self.positions}))
+
+
+# Card 8e895d62f399: the check made before an edit is logged read the class's lines from a file changed by hand since
+# the graph read it, and failed the edit with the write's bare refusal, where the edit's own write reads the hand edit in.
+with description("a concept, an invariant and a relationship edit of a class whose card was changed by hand, made by its tool as a chat makes it"):
+    with before.all:
+        self.project = EditedProject(FILES)
+        by_hand = FILES[DESK_CARD].replace("Where the lines wait.", "Where the lines wait, as a person wrote it.")
+        (self.project.root / DESK_CARD).write_text(by_hand, encoding="utf-8", newline="\n")
+        edits = {
+            "a concept renamed": dict(tool="ooad-class.rename_concept", read_path=_TRAY, concept=f"{_TRAY}/emptying", name="Clearing the Tray"),
+            "an invariant added": dict(tool="ooad-class.new_invariant", read_path=_DESK, member=f"{_DESK}/take", text="the till is open"),
+            "a relationship added": dict(tool="ooad-class.new_relationship", read_path=_DESK, member=f"{_DESK}/lines", kind="composition", cardinality="1..*"),
+        }
+        self.refused = {case: self.project.refusal(arguments.pop("tool"), file=DESK_CARD, **arguments) for case, arguments in edits.items()}
+        self.card = self.project.texts[DESK_CARD]
+
+    with it("should make each, refusing none"):
+        expect(self.refused).to(equal({case: "" for case in self.refused}))
+
+    with it("should keep the hand edit"):
+        expect(self.card).to(contain("Where the lines wait, as a person wrote it."))
+
+    with it("should write each edit on top of it"):
+        expect([text in self.card for text in ("// Clearing the Tray", "the till is open", "1..*")]).to(equal([True, True, True]))

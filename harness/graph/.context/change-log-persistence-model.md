@@ -100,6 +100,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + path_held: str
 + child_labels: Mapping[str, str]
 + child_added_by: Mapping[str, AddedBy]
++ checks_before_logging: bool
 + field_edited(field: str, text: str): PersistentNode
 + linked(relation: str, target: str): PersistentNode
 	// target is the other node's path, or a markdown link to it; a link the node has already changes nothing
@@ -126,6 +127,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + {static} loaded_types(): tuple[str, ...]
 + refused_before_logging(edit: str, arguments: Mapping[str, Any]): None
 	// called by persisted after the rename and move checks, before the change log keeps the edit; a kind that can tell from its file's lines that the edit refuses itself refuses it here, so a refused edit never waits in the log behind an earlier change
++ hand_edit_read_in(refused: FileChangedOutside): bool
++ waits_behind_earlier(change: NodeChange): bool
 
 // Keeping the Change
 + persist(change: NodeChange): PersistentNode
