@@ -23,9 +23,11 @@ import { RenderedPageView, RenderedToggleView } from './file-view'
 import { OpenFilesBarView, wrapFailed } from './open-files-bars'
 import { useSourceComments } from './source-comments'
 
-// The nodes chosen, one part each in the order they were chosen: the node's file, its rules, and its own lines.
+// The nodes chosen, one part each in the order they were chosen: the node's file, its rules, and its own lines, each edit
+// sent and not answered yet drawn on them, such as a rename made in the Node Editor (ChosenNodes.shown).
 export function ChosenNodesView({ page }: { page: FilesPage }) {
-  const { nodes } = useFilesState(page)
+  useFilesState(page)
+  const nodes = page.nodes.shown
   const isSeveral = nodes.length > 1
   return (
     <section className="open-file" aria-label="Chosen nodes">
