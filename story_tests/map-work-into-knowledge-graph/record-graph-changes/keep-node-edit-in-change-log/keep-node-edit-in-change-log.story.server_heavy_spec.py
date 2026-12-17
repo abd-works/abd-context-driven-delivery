@@ -37,6 +37,7 @@ from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 from harness.agent_tools.agent_tools import ToolsetReference  # noqa: E402
 from harness.agent_tools.tool_call import ToolCall, ToolRequest  # noqa: E402
+from harness.annotations.name import Name  # noqa: E402
 from harness.graph.change_log import FidelityFormat  # noqa: E402
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS  # noqa: E402
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
@@ -60,6 +61,9 @@ from written_targets import WrittenTargets  # noqa: E402
 _STORY = "map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log"
 _TARGETS = WrittenTargets(f"story_tests/{_STORY}/keep_node_edit_in_change_log_story.test.md")
 _SINGLE_EDIT = f"{_STORY}/a-single-node-edit-answers-the-person-before-its-drawings-are-drawn"
+_EDIT_AFTER_EDIT = f"{_STORY}/a-node-edit-made-just-after-another-is-answered-without-waiting-for-the-drawings-of-the-one-before"
+# What the first of two renames in a row adds to the story's name; the second takes it back off.
+_NAMED_AGAIN = " Named Again"
 _SESSION = "size"
 _STORY_MAP = ".context/story-map.md"
 # The story map's drawings, written after a Story editor edit is answered.
@@ -182,6 +186,26 @@ class _SizedProject:
         caught_up = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
         return _EditedFromView(_Renamed(took, json.dumps(answered), self.logged_since(before)), behind, caught_up)
 
+    def renamed_and_named_back(self, story: dict[str, Any]) -> "_NamedBack":
+        """story renamed from the Story editor, then named back at once while the story map's drawings of the first
+        rename are still to be drawn: the test holds the change log's turn over both answers, as the drawings' writes
+        wait for it, then lets them write. How long the second answer took, how many changes each drawing had still to
+        write when it answered, and each drawing's text once the writes after the answers were made."""
+        log = ToolCall({}, self.root).session.graph.changes
+        renamed = f"{story['name']}{_NAMED_AGAIN}"
+        with log.taking_turns:
+            self._answered_for_the_story_editor("story.rename", file=story["file"], read_path=story["read_path"], name=renamed)
+            started = time.perf_counter()
+            answered = self._answered_for_the_story_editor("story.rename", file=story["file"], read_path=f"{story['read_path'].rpartition('/')[0]}/{Name(renamed).kebab}", name=story["name"])
+            took = time.perf_counter() - started
+            behind = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
+        WRITES_AFTER_ANSWER.of(log).write_waiting()
+        drawn = {Format.from_extension(Path(drawing).suffix).name: (self.root / drawing).read_text(encoding="utf-8") for drawing in _drawings_beside(_STORY_MAP)}
+        return _NamedBack(took, json.dumps(answered), behind, drawn)
+
+    def _answered_for_the_story_editor(self, tool: str, **arguments: str) -> Any:
+        return self._host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True, from_a_view=True)), None)
+
     def first_story(self) -> dict[str, Any]:
         """The first story the Story editor shows on the story map."""
         return _first(self._host.answer_for_chat(ToolCall({"file": _STORY_MAP}, self.root, ToolRequest(tool="story-map.show", mcp_host=self._host)), None), "Story")
@@ -218,6 +242,18 @@ class _EditedFromView:
         self.answered = answered
         self.behind = behind
         self.caught_up = caught_up
+
+
+class _NamedBack:
+    """A story renamed and named back at once from the Story editor: the seconds the second answer took, that answer as
+    its JSON, how many changes each story map drawing had still to write when it answered (behind), and the text of
+    each drawing, by its format, once the writes after both answers were made (drawn)."""
+
+    def __init__(self, seconds: float, answer: str, behind: dict[str, int], drawn: dict[str, str]) -> None:
+        self.seconds = seconds
+        self.answer = answer
+        self.behind = behind
+        self.drawn = drawn
 
 
 class _Renamed:
@@ -287,6 +323,17 @@ def _after_restart() -> dict[str, float]:
 def _story_renamed() -> _EditedFromView:
     story = _project().first_story()
     return _project().edited_from_the_story_editor("story.rename", file=story["file"], read_path=story["read_path"], name=f"{story['name']} Renamed")
+
+
+@functools.cache
+def _edit_after_edit_limit() -> float:
+    """What the person waits for the second of two edits in a row, in seconds: the limit its scenario writes."""
+    return _TARGETS.of(_EDIT_AFTER_EDIT).limit
+
+
+@functools.cache
+def _named_back() -> _NamedBack:
+    return _project().renamed_and_named_back(_project().first_story())
 
 
 @functools.cache
@@ -487,6 +534,19 @@ with description("a single node edit, made from the Story editor on a project th
 
         with it("writes the edit in the change log"):
             expect(len(_step_edited().answered.logged)).to(equal(1))
+
+    with context("a story renamed, then named back at once while the drawings of the first rename are still to be drawn"):
+        with it("answers the second rename within its limit"):
+            expect(_named_back().seconds).to(be_below(_edit_after_edit_limit()))
+
+        with it("shows the story under its first name"):
+            expect(_named_back().answer).not_to(contain(_NAMED_AGAIN))
+
+        with it("answers before the story map's drawings hold either rename"):
+            expect(_named_back().behind).to(equal({"drawio": 2, "claude_artifact": 2}))
+
+        with it("draws both renames after the second answer, in the order they were made, so each drawing shows the first name"):
+            expect([text for text in _named_back().drawn.values() if _NAMED_AGAIN in text]).to(equal([]))
 
 with description("the first node edits after the cdd server restarts, on a project the size of this repository's story map with every format active") as self:
     with it("answers the first, a class renamed, within a second"):
