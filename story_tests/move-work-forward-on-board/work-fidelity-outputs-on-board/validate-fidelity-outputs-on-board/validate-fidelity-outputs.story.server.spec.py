@@ -10,7 +10,7 @@ LEFT_OUT = {
 # The domain tier proves every scenario's behaviour; this tier proves the cdd tools reach it, so it replays only
 # the fewest scenarios that between them call each tool these scenarios use once.
 WIRING = [
-    'Save the report and the graph it checked',
+    "save-validation-report/save-the-report-and-the-graph-it-checked",
 ]
 
 globals().update(replay(load_shared(__file__, "validate-fidelity-outputs"), ServerTier(), LEFT_OUT, only=WIRING))
