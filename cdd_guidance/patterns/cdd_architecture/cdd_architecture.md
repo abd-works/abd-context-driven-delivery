@@ -454,11 +454,11 @@ The Python domain keeps its own Mamba specs, and `{object}.{operation}` keeps it
 ## Shared rules
 
 ```yaml
-alwaysApply: false
+alwaysApply: true
 globs: "cdd_guidance/practices/**,cdd_guidance/patterns/**,space/**/*.py,**/*-routes.ts,**/*-node.ts,**/*-client.tsx,**/*-view.tsx,**/*-tools.ts,**/*-adapter.ts,**/cdd-connection*.ts,**/.context/*-model.md,**/.context/*-model.drawio"
 ```
 
-Whenever you create, alter, or delete a practice, the code that loads, saves, or renders a practice's model, a view that shows one, a model of an application's views, or code outside Python that reaches the CDD domain and the MCP tools it calls. Follow these rules.
+Whenever you write or change any code or any test, in any language: a practice, the code that loads, saves, or renders a practice's model, a view that shows one, a model of an application's views, code outside Python that reaches the CDD domain and the MCP tools it calls, and the tests of each. Follow these rules.
 
 If this change will not stay here, follow `practices/clean-engineering/clean-engineering-code.mdc`. The `practices/ddd/ddd-tactics.mdc` rules apply to the Python domain classes.
 
