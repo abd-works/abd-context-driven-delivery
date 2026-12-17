@@ -180,7 +180,7 @@ session=.sessions/checkout-flow/session.json
 Requested 2026-12-02, the person: "toggle the chat send mode like we have in board, e.g. send to chat box so user can edit message, or send directly to chat".
 
 *Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) was opened from *checkout-chat*, which has checked in
-*And* the Person turned Send fixes directly on, in the Files app's head or the CDD Kanban's, which is one setting for the repository
+*And* the Person turned Send directly on in the guidance panel, which is one setting for the repository
 *And* checkout-flow's file comments hold *order.py:L12-L14*, not sent
 *When* the Person sends that comment to the chat
 *Then* the *checkout-chat* queue holds a command reading the comment's lines and words, sent to run without editing, not a fill

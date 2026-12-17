@@ -82,9 +82,9 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 #### Scenario: Hold the chat chosen in every open window
 
-*Given* the guidance panel and the CDD Kanban are open, with *checkout-chat* chosen for messages  
-*When* the **Person** chooses *billing-chat* for messages in the guidance panel  
-*Then* within a second, with no press on the CDD Kanban, its chat picker shows *billing-chat*
+*Given* two guidance pages are open on the repo abd-cdd, with *checkout-chat* chosen for messages  
+*When* the **Person** chooses *billing-chat* for messages in the first page's guidance panel  
+*Then* within a second, with no press on the second page, its guidance panel's chat picker shows *billing-chat*
 
 #### Scenario: Mark a chat that is running a turn
 
@@ -155,13 +155,12 @@ Intended (the person, 2026-12-10, "Send directly impacts comments on content, ru
 | File Explorer's rules | the fix of the violation *verb-noun-format* on *Place Order* |
 | guidance panel's error list | the heal of the error *The Story UI did not open* |
 | design canvas | the answer to the comment *Show the empty cart* on the screen *Cart* |
-| CDD Kanban | the next step *Generate stories-scenarios* of the ticket checkout-flow |
 
 #### Scenario: Turn the switch once for every window
 
-*Given* the guidance panel, the CDD Kanban and the Content Viewer are open, with Send directly off  
+*Given* the guidance panel and the Content Viewer are open, and a second guidance page is open on the same repo, with Send directly off  
 *When* the **Person** turns Send directly on in the guidance panel  
-*Then* the CDD Kanban's *Send fixes directly* switch shows on  
+*Then* the second guidance page's Send directly switch shows on  
   *And* a comment sent from the Content Viewer goes straight to the chat chosen  
 *When* the **Person** reloads the guidance page  
 *Then* the guidance panel's Send directly switch shows on

@@ -87,7 +87,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 | --- | --- | --- | --- |
 | the Knowledge Graph app | the Content Viewer | the class GuidancePanel | `space/guidance_panel/.context/guidance-panel-model.md` at the heading GuidancePanel |
 | the File Explorer | the Content Viewer | the file `.context/story-map.md` | `.context/story-map.md` from its title, Story Map — Context-Driven Delivery Framework |
-| the Story Explorer | the mockup | the scenario Turn a pane on from the panel | the guidance page as that scenario starts: the board, the Story UI and the Knowledge Graph app on, the File Explorer off |
+| the Story Explorer | the mockup | the scenario Turn a pane on from the panel | the guidance page as that scenario starts: the Story UI and the Knowledge Graph app on, the File Explorer, the Content Viewer and the Node Editor off |
 | the Story UI | the mockup | the story Toggle Formats | the guidance panel with its format filter, the screen that shows Toggle Formats |
 | the Story Explorer | the Content Viewer | the step "the session's selection holds the story Toggle Formats" | `space/session/.context/session-model.md` at the heading Session, the class the step names |
 | the Knowledge Graph app | the Story UI | the story Toggle Formats | the epic Filter All UIs By Format at Toggle Formats, beside Keep Chosen Formats Across Actions |
@@ -208,14 +208,14 @@ Intended: today a selection made in a child is followed by no other window; only
 
 *Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
-*And* the board [pane](../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the File Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Story UI is on
 *And* the Knowledge Graph app is on, showing the story Toggle Formats
 *And* the Knowledge Graph app is the parent
-*And* the board is not synchronized
+*And* the File Explorer is not synchronized
 *And* the Story UI is not synchronized
 *When* the Person makes every [pane](../../../harness/panes/.context/panes-model.md#pane) follow the parent with Sync all in the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
-*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the board and the Story UI as following the Knowledge Graph app
+*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story UI and the File Explorer as following the Knowledge Graph app
 *And* the Story UI shows Toggle Formats, the story the parent has selected
 *And* the sync row still marks the Knowledge Graph app as the parent
 
@@ -224,12 +224,12 @@ Intended: today a selection made in a child is followed by no other window; only
 
 *Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
-*And* the board [pane](../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the File Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Story UI is on
 *And* the Knowledge Graph app is on
 *And* no pane is the parent
 *When* the Person opens the [guidance page](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
-*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) offers to make the board, the Story UI or the Knowledge Graph app the parent
+*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) offers to make the Story UI, the Knowledge Graph app or the File Explorer the parent
 *But* the sync row holds no Sync all
 
 

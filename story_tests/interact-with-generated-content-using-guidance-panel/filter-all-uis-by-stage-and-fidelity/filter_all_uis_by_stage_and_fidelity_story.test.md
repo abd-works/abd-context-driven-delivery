@@ -77,7 +77,7 @@ Intended: the guidance selection derives its fidelities from the stages and prac
 
 Intended (the person, 2026-12-10, "huge miss: the toggles need to filter all UIs"): today the chat bar and the Files app filter, each on its own; the panel's choice notifies every pane, which reads the selection again from CDD (Show Only Chosen Stages And Fidelities In Every Open UI).
 
-*Given* the File Explorer, the Knowledge Graph app, the CDD Kanban, the Story Explorer and the Content Viewer are open under the guidance panel  
+*Given* the File Explorer, the Knowledge Graph app, the Story UI, the Story Explorer and the Content Viewer are open under the guidance panel  
   *And* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stages Discovery and Specification chosen  
 *When* the **Person** turns the stage Specification off in the guidance panel  
 *Then* within a second the {pane} shows {what it shows}  
@@ -89,13 +89,13 @@ Intended (the person, 2026-12-10, "huge miss: the toggles need to filter all UIs
 | --- | --- | --- |
 | File Explorer | the story map's files, *.context/story-map.md* and *.context/thin-slice.md* | the scenario files and the domain model files |
 | Knowledge Graph app | the epics, sub-epics, stories and increments | the scenarios, steps and domain classes |
-| CDD Kanban | the tickets in Discovery and Specification, each with its story map tile | the tickets in Implementation, and the tiles of other fidelities |
+| Story UI | the epics, sub-epics and stories of the story map | the scenarios and steps under the stories |
 | Story Explorer | the stories, each as its story map card | the scenarios and steps under them |
 | Content Viewer | the rules of the story map as callouts beside *.context/story-map.md* | the callouts of other fidelities' rules |
 
 #### Scenario: A stage turned off leaves every open pane
 
-*Given* the File Explorer, the Knowledge Graph app and the CDD Kanban are open under the guidance panel  
+*Given* the File Explorer, the Knowledge Graph app and the Story UI are open under the guidance panel  
   *And* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stages Discovery and Specification chosen  
 *When* the **Person** turns Specification off in the guidance panel  
-*Then* within a second none of the three panes shows a file, node or tile of a Specification fidelity
+*Then* within a second none of the three panes shows a file, node or scenario of a Specification fidelity

@@ -41,7 +41,7 @@ Requested 2026-11-20, the person: "error in display or rendering / generation ac
 
 #### Scenario: Send the fix straight to the chat while fixes send directly
 
-*Given* the Person turned Send fixes directly on, in the Files app's head or the CDD Kanban's
+*Given* the Person turned Send directly on in the guidance panel
 *And* the error list the guidance panel's error icon opens shows that `.context/story-map.md` has a link that leads nowhere
 *When* the Person asks for the failure to be fixed
 *Then* the chat lens-chat is sent the fix command with those causes, to run without editing

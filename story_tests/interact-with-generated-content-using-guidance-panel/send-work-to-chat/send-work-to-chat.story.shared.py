@@ -130,25 +130,24 @@ def _(s):
 
 @shared_stories.scenario("Choose Chat For Messages", "Hold the chat chosen in every open window")
 def _(s):
-    @s.given("the guidance panel and the CDD Kanban are open, with checkout-chat chosen for messages")
+    @s.given("two guidance pages are open on the repo abd-cdd, with *checkout-chat* chosen for messages")
     def _(world):
         seed_two_chats(world)
         world.panel = world.FixSending.load()
         world.panel.choose_chat(chat=CHECKOUT_CHAT)
-        # The CDD Kanban holds its own FixSending, read as it opened, before the panel's choice.
-        world.kanban = world.FixSending.load()
-        world.kanban_before = world.kanban.show().chat.id
+        # The second page holds its own FixSending, read as it opened, before the first page's choice.
+        world.second_page = world.FixSending.load()
+        world.second_page_before = world.second_page.show().chat.id
 
-    @s.when("the Person chooses billing-chat for messages in the guidance panel")
+    @s.when("the Person chooses *billing-chat* for messages in the first page's guidance panel")
     def _(world):
         world.panel.choose_chat(chat=BILLING_CHAT)
 
     @s.then("within a second, with no press on the CDD Kanban, its chat picker shows billing-chat")
     def _(world):
-        # The Kanban's FixSending, loaded before the choice, answers the panel's choice on its next show: it keeps no
-        # copy of the board's file. The page shows that show within a second by the CDD Kanban's own spec
-        # (space/kanban/app/src/kanban/chat/fix-sending-choice.spec.ts).
-        expect([world.kanban_before, world.kanban.show().chat.id]).to(equal([CHECKOUT_CHAT, BILLING_CHAT]))
+        # The second page's FixSending, loaded before the choice, answers the first page's choice on its next show: it
+        # keeps no copy of the repository's fix-sending file.
+        expect([world.second_page_before, world.second_page.show().chat.id]).to(equal([CHECKOUT_CHAT, BILLING_CHAT]))
 
 
 @shared_stories.scenario("Choose Chat For Messages", "Mark a chat that is running a turn")
@@ -220,7 +219,7 @@ def _(s):
 
 @shared_stories.scenario("Send To Chat Directly Or To Prompt First", "Turn the switch once for every window")
 def _(s):
-    @s.given("the guidance panel, the CDD Kanban and the Content Viewer are open, with Send directly off")
+    @s.given("the guidance panel and the Content Viewer are open, and a second guidance page is open on the same repo, with Send directly off")
     def _(world):
         seed_two_chats(world)
         world.FixSending.load().open_from(chat=CHECKOUT_CHAT)
@@ -229,7 +228,7 @@ def _(s):
     def _(world):
         world.FixSending.load().send_directly(is_on=True)
 
-    @s.then("the CDD Kanban's Send fixes directly switch shows on")
+    @s.then("the second guidance page's Send directly switch shows on")
     def _(world):
         expect(world.FixSending.load().sends_directly).to(be_true)
 

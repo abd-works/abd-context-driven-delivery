@@ -10,7 +10,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterAll, describe, expect, it } from 'vitest'
 
 import type { GuidancePanel } from '../../../../../space/guidance_panel/app/guidance-panel'
-import { BOARD, FILE_EXPLORER, GRAPH_FIXES, KNOWLEDGE_GRAPH, PanesServer, STORY_UI, openPage, pane, sharesShown, titlesShown } from '../../guidance-page-panes'
+import { BOARD, CONTENT_VIEWER, FILE_EXPLORER, GRAPH_FIXES, KNOWLEDGE_GRAPH, NODE_EDITOR, PanesServer, STORY_UI, openPage, pane, sharesShown, titlesShown } from '../../guidance-page-panes'
 
 // The switch of the pane titled title in the guidance panel's pane bar.
 const switchOf = (title: string): HTMLElement => within(screen.getByRole('group', { name: 'Panes' })).getByRole('button', { name: title })
@@ -28,7 +28,7 @@ async function openOn(server: PanesServer): Promise<GuidancePanel> {
 // from the describes and each step from its it.
 describe('Toggle Pane On Or Off', () => {
   describe('Turn a pane on from the panel', () => {
-    const server = new PanesServer([pane(BOARD, 'CDD Kanban', true), pane(STORY_UI, 'Story UI', true), pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', true), pane(FILE_EXPLORER, 'File Explorer', false)])
+    const server = new PanesServer([pane(STORY_UI, 'Story UI', true), pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', true), pane(FILE_EXPLORER, 'File Explorer', false), pane(CONTENT_VIEWER, 'Content Viewer', false), pane(NODE_EDITOR, 'Node Editor', false)])
     afterAll(cleanup)
 
     it('Given the guidance panel is open on the repo abd-cdd', async () => {
@@ -39,8 +39,8 @@ describe('Toggle Pane On Or Off', () => {
       expect(server.project).toBe(GRAPH_FIXES.root)
     })
 
-    it('And the board pane is on', async () => {
-      await waitFor(() => expect(isPressed('CDD Kanban')).toBe('true'))
+    it('And the Content Viewer and the Node Editor panes are off', async () => {
+      await waitFor(() => expect([isPressed('Content Viewer'), isPressed('Node Editor')]).toEqual(['false', 'false']))
     })
 
     it('And the Story UI is on', () => {
@@ -52,7 +52,7 @@ describe('Toggle Pane On Or Off', () => {
     })
 
     it('And the File Explorer is off', () => {
-      expect([isPressed('File Explorer'), titlesShown()]).toEqual(['false', ['CDD Kanban', 'Story UI', 'Knowledge Graph']])
+      expect([isPressed('File Explorer'), titlesShown()]).toEqual(['false', ['Story UI', 'Knowledge Graph']])
     })
 
     it('When the Person turns the File Explorer pane on in the guidance panel', () => {
@@ -60,8 +60,8 @@ describe('Toggle Pane On Or Off', () => {
     })
 
     it('Then the File Explorer shows at the end of the row, after the Knowledge Graph app, the four panes each taking an equal share of the row', async () => {
-      await waitFor(() => expect(titlesShown()).toEqual(['CDD Kanban', 'Story UI', 'Knowledge Graph', 'File Explorer']))
-      expect(sharesShown()).toEqual([0.25, 0.25, 0.25, 0.25])
+      await waitFor(() => expect(titlesShown()).toEqual(['Story UI', 'Knowledge Graph', 'File Explorer']))
+      expect(sharesShown()).toEqual([0.333, 0.333, 0.333])
     })
 
     it('And the pane layout keeps the File Explorer on, so it is on when the guidance page opens next time', () => {
@@ -70,7 +70,7 @@ describe('Toggle Pane On Or Off', () => {
   })
 
   describe('Turn a pane off from its title', () => {
-    const server = new PanesServer([pane(BOARD, 'CDD Kanban', true, true, 0.4), pane(STORY_UI, 'Story UI', true, true, 0.3), pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', true, true, 0.3)])
+    const server = new PanesServer([pane(STORY_UI, 'Story UI', true, true, 0.4), pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', true, true, 0.3), pane(FILE_EXPLORER, 'File Explorer', true, true, 0.3)])
     afterAll(cleanup)
 
     it('Given the guidance panel is open on the repo abd-cdd', async () => {
@@ -81,16 +81,16 @@ describe('Toggle Pane On Or Off', () => {
       expect(server.project).toBe(GRAPH_FIXES.root)
     })
 
-    it('And the board pane is on, first', async () => {
-      await waitFor(() => expect(titlesShown()[0]).toBe('CDD Kanban'))
+    it('And the Story UI pane is on, first', async () => {
+      await waitFor(() => expect(titlesShown()[0]).toBe('Story UI'))
     })
 
-    it('And the Story UI is on, second', () => {
-      expect(titlesShown()[1]).toBe('Story UI')
+    it('And the Knowledge Graph app is on, second', () => {
+      expect(titlesShown()[1]).toBe('Knowledge Graph')
     })
 
-    it('And the Knowledge Graph app is on, third', () => {
-      expect(titlesShown()[2]).toBe('Knowledge Graph')
+    it('And the File Explorer is on, third', () => {
+      expect(titlesShown()[2]).toBe('File Explorer')
     })
 
     it('When the Person turns the Story UI pane off from its own title', () => {
@@ -98,13 +98,13 @@ describe('Toggle Pane On Or Off', () => {
     })
 
     it('Then the Story UI leaves the row, and its switch in the guidance panel shows it off', async () => {
-      await waitFor(() => expect(titlesShown()).toEqual(['CDD Kanban', 'Knowledge Graph']))
+      await waitFor(() => expect(titlesShown()).toEqual(['Knowledge Graph', 'File Explorer']))
       expect([isPressed('Story UI'), server.turnedOn(STORY_UI)]).toEqual(['false', [false]])
     })
 
     // Each pane's share is its width as the pane layout answers it (PaneLayout.width_of), drawn as its flex grow (PaneView).
     it('And the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion', () => {
-      expect(sharesShown()).toEqual([0.571, 0.429])
+      expect(sharesShown()).toEqual([0.5, 0.5])
     })
   })
 

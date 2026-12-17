@@ -45,6 +45,8 @@ export const BOARD = 'kanban'
 export const STORY_UI = 'story-ui'
 export const KNOWLEDGE_GRAPH = 'knowledge-graph'
 export const FILE_EXPLORER = 'file-explorer'
+export const CONTENT_VIEWER = 'content-viewer'
+export const NODE_EDITOR = 'node-editor'
 
 // A CDD server holding the repo's pane layout: it answers the layout, keeps a pane turned on or off, and fails a route
 // told to fail as the server's error answer does. The session's stages are never answered, so the panel waits on them

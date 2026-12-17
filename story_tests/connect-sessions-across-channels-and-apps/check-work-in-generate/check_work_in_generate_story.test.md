@@ -51,7 +51,7 @@ section: body
   *But* nobody has run validate since  
 *When* a chat opens the session checkout-flow  
 *Then* the session's graph is read from the saved graph, with only `.context/story-map.md` read again  
-  *And* the board's checkout-flow tile counts 4 violations  
+  *And* the guidance panel counts 4 violations for checkout-flow  
   *And* the chat bar counts 2 violations beside Stories, 1 beside UX and 1 beside Clean Engineering
 
 #### Scenario: Opening a session with no saved graph opens it by names, reading nothing whole
@@ -60,14 +60,14 @@ section: body
 *When* a chat opens the session checkout-flow  
 *Then* the session's graph opens by the names its files give, and no file is read whole  
   *And* the session's log holds no line of a whole graph read  
-  *And* the board and the chat bar count the 4 violations of checkout-flow
+  *And* the guidance panel and the chat bar count the 4 violations of checkout-flow
 
 #### Scenario: A file changed after the session opened updates the counts
 
 *Given* the session checkout-flow is open, its graph holding 4 violations  
 *When* `.context/story-map.md` is changed so Ticket Archive is renamed Archive Ticket  
 *Then* the session's graph reads `.context/story-map.md` again and no other file  
-  *And* the chat bar counts 1 violation beside Stories, and the board's checkout-flow tile counts 3
+  *And* the chat bar counts 1 violation beside Stories, and the guidance panel counts 3 for checkout-flow
 
 #### Scenario: A view asked for while the session's graph loads waits for that load
 

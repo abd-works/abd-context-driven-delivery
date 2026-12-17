@@ -58,18 +58,18 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled
-*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
-*And* the Story UI is on
+*And* the Story UI [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Knowledge Graph app is on
-*And* the File Explorer is off
+*And* the File Explorer is on
 *And* the Content Viewer is off
+*And* the Node Editor is off
 *And* the Story Explorer is off
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) spans the full width of the page, above every [pane](../../../../harness/panes/.context/panes-model.md#pane)
 *And* the panel shows the selected repo abd-cdd, its open session graph-fixes and its stage Specification
 *And* it shows Stories and Clean Engineering enabled and on, and UX, DDD and BDD disabled and dimmed, as the session saved them
-*And* it shows the switches of the board, the Story UI and the Knowledge Graph app on, and of the File Explorer, the Content Viewer and the Story Explorer off
-*And* the board, the Story UI and the Knowledge Graph app show below the panel
+*And* it shows the switches of the Story UI, the Knowledge Graph app and the File Explorer on, and of the Content Viewer, the Node Editor and the Story Explorer off
+*And* the Story UI, the Knowledge Graph app and the File Explorer show below the panel
 *But* none of them draws its own top bar, with the session picker and filters each app shows when it is opened on its own
 
 
@@ -93,12 +93,12 @@ Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
-*And* the Story UI is on, second
-*And* the Knowledge Graph app is on, third
+*And* the Story UI [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
+*And* the Knowledge Graph app is on, second
+*And* the File Explorer is on, third
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
-*Then* the board, the Story UI and the Knowledge Graph app show below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) from left to right
-*And* the board takes 0.4 of the row, the Story UI 0.3 and the Knowledge Graph app 0.3
+*Then* the Story UI, the Knowledge Graph app and the File Explorer show below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) from left to right
+*And* the Story UI takes 0.4 of the row, the Knowledge Graph app 0.3 and the File Explorer 0.3
 
 
 #### Scenario: Share the row among the panes still on
@@ -107,11 +107,11 @@ Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, at 0.4 of the row
+*And* the Story UI [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, at 0.4 of the row
 *And* the Knowledge Graph app is on, at 0.3 of the row
-*And* the Story UI is off
+*And* the File Explorer, the Content Viewer and the Node Editor are off
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
-*Then* the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3
+*Then* the Story UI takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3
 
 #### Scenario: Show every pane the page has when nobody chose which are on
 

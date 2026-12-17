@@ -141,7 +141,7 @@ with story("Load Graph And Show Violations When A Session Opens"):
             pending(FOUR_VIOLATIONS_NOT_SEEDED)
         with then("the session's graph is read from the saved graph, with only `.context/story-map.md` read again"):
             pending(FOUR_VIOLATIONS_NOT_SEEDED)
-        with and_("the board's checkout-flow tile counts 4 violations"):
+        with and_("the guidance panel counts 4 violations for checkout-flow"):
             pending(FOUR_VIOLATIONS_NOT_SEEDED)
         with and_("the chat bar counts 2 violations beside Stories, 1 beside UX and 1 beside Clean Engineering"):
             pending(FOUR_VIOLATIONS_NOT_SEEDED)
@@ -159,7 +159,7 @@ with story("Load Graph And Show Violations When A Session Opens"):
             expect(self.session.session_graph.current()).to(be_none)
         with and_("the session's log holds no line of a whole graph read"):
             expect(self.session.log.path.read_text(encoding="utf-8")).not_to(contain(WHOLE_READ_LINE))
-        with and_("the board and the chat bar count the 4 violations of checkout-flow"):
+        with and_("the guidance panel and the chat bar count the 4 violations of checkout-flow"):
             self.home.close()
             pending(FOUR_VIOLATIONS_NOT_SEEDED)
     with scenario("A file changed after the session opened updates the counts"):
@@ -169,7 +169,7 @@ with story("Load Graph And Show Violations When A Session Opens"):
             pending(FOUR_VIOLATIONS_NOT_SEEDED)
         with then("the session's graph reads `.context/story-map.md` again and no other file"):
             pending(FOUR_VIOLATIONS_NOT_SEEDED)
-        with and_("the chat bar counts 1 violation beside Stories, and the board's checkout-flow tile counts 3"):
+        with and_("the chat bar counts 1 violation beside Stories, and the guidance panel counts 3 for checkout-flow"):
             pending(FOUR_VIOLATIONS_NOT_SEEDED)
     with scenario("A view asked for while the session's graph loads waits for that load"):
         with given("a chat opened the session checkout-flow and its ++warm read++ is still under way"):

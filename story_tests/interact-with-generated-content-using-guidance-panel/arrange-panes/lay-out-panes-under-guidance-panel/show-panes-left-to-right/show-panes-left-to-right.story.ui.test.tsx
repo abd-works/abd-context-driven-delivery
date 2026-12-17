@@ -10,7 +10,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import type { GuidancePanel } from '../../../../../space/guidance_panel/app/guidance-panel'
 import type { GraphFailures } from '../../../../../space/guidance_panel/app/knowledge-graph/graph/graph-failures'
-import { BOARD, GRAPH_FIXES, KNOWLEDGE_GRAPH, PanesServer, REPO, STORY_UI, openPage, pane, sharesShown, titlesShown } from '../../guidance-page-panes'
+import { CONTENT_VIEWER, FILE_EXPLORER, GRAPH_FIXES, KNOWLEDGE_GRAPH, NODE_EDITOR, PanesServer, REPO, STORY_UI, openPage, pane, sharesShown, titlesShown } from '../../guidance-page-panes'
 
 // One scenario's steps share the page they draw, each step an it, so the Knowledge Graph reads the story and scenario
 // from the describes and each step from its it.
@@ -28,16 +28,16 @@ describe('Show Panes Left To Right', () => {
       expect(server.sessionOpen).toBe(GRAPH_FIXES)
     })
 
-    it('And the board pane is on, first', () => {
-      server.panes = [pane(BOARD, 'CDD Kanban', true, true, 0.4)]
+    it('And the Story UI pane is on, first', () => {
+      server.panes = [pane(STORY_UI, 'Story UI', true, true, 0.4)]
     })
 
-    it('And the Story UI is on, second', () => {
-      server.panes = [...server.panes, pane(STORY_UI, 'Story UI', true, true, 0.3)]
-    })
-
-    it('And the Knowledge Graph app is on, third', () => {
+    it('And the Knowledge Graph app is on, second', () => {
       server.panes = [...server.panes, pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', true, true, 0.3)]
+    })
+
+    it('And the File Explorer is on, third', () => {
+      server.panes = [...server.panes, pane(FILE_EXPLORER, 'File Explorer', true, true, 0.3)]
     })
 
     it('When the Person opens the guidance page', async () => {
@@ -47,7 +47,7 @@ describe('Show Panes Left To Right', () => {
     })
 
     it('Then the board, the Story UI and the Knowledge Graph app show below the guidance panel from left to right', async () => {
-      await waitFor(() => expect(titlesShown()).toEqual(['CDD Kanban', 'Story UI', 'Knowledge Graph']))
+      await waitFor(() => expect(titlesShown()).toEqual(['Story UI', 'Knowledge Graph', 'File Explorer']))
     })
 
     // Each pane's share is its width as the pane layout answers it (PaneLayout.width_of), drawn as its flex grow (PaneView).
@@ -69,22 +69,22 @@ describe('Show Panes Left To Right', () => {
       expect(server.sessionOpen).toBe(GRAPH_FIXES)
     })
 
-    it('And the board pane is on, at 0.4 of the row', () => {
-      server.panes = [pane(BOARD, 'CDD Kanban', true, true, 0.4)]
+    it('And the Story UI pane is on, at 0.4 of the row', () => {
+      server.panes = [pane(STORY_UI, 'Story UI', true, true, 0.4)]
     })
 
     it('And the Knowledge Graph app is on, at 0.3 of the row', () => {
       server.panes = [...server.panes, pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', true, true, 0.3)]
     })
 
-    it('And the Story UI is off', () => {
-      server.panes = [server.panes[0], pane(STORY_UI, 'Story UI', false, true, 0.3), server.panes[1]]
+    it('And the File Explorer, the Content Viewer and the Node Editor are off', () => {
+      server.panes = [...server.panes, pane(FILE_EXPLORER, 'File Explorer', false, true, 0.3), pane(CONTENT_VIEWER, 'Content Viewer', false), pane(NODE_EDITOR, 'Node Editor', false)]
     })
 
     it('When the Person opens the guidance page', async () => {
       ;({ panel } = openPage(server))
       await panel.open()
-      await waitFor(() => expect(titlesShown()).toEqual(['CDD Kanban', 'Knowledge Graph']))
+      await waitFor(() => expect(titlesShown()).toEqual(['Story UI', 'Knowledge Graph']))
     })
 
     // Fails on today's code, for the reason the scenario before says.
