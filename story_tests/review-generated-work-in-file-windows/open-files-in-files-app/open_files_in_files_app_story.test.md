@@ -144,6 +144,12 @@ Found on 2026-11-19 (exploratory testing, pixel-04): the page said the cdd serve
 *Then* it says the files did not list because that project folder is not there, naming the folder
 *But* the page holds no word of Python or of the cdd server
 
+#### Scenario: Say so when the session answers no list of files
+
+*Given* the Files app lists *order.py* and *story-map.md* for checkout-flow  
+*When* the Person presses This session and the session answers no list of files  
+*Then* the page tells the failure on its error icon, saying the session answered no list of files
+
 ## Story: Open Diagram In Files App
 
 Requested (the person, 2026-11-15): the app's browser pane opens no tab of its own from a page, so a diagram opened in a new tab took the Files app's place there. It opens beside the file list instead.

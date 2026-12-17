@@ -243,9 +243,11 @@ export class FilesPage {
   // The files the session says the page lists, shown in the order it answers them: the files of the fidelities asked
   // for first, among them those not generated yet and a design canvas at its link; then every other file under the
   // session's workpath, each once (session.listed_files). The file bar keeps the session's own work for This session.
+  // An answer of no list fails, so the list shown is never taken for one read again.
   private async showListed(): Promise<void> {
     const listed = await this.session.listedFiles(this.asked)
-    if (listed) this.store.change(() => ({ entries: listed.files, hiddenByFormats: listed.hidden_by_formats }))
+    if (!listed) throw new FilesNotListed()
+    this.store.change(() => ({ entries: listed.files, hiddenByFormats: listed.hidden_by_formats }))
   }
 
   // Every file under the session's workpath, read once as the page opens: what All session files lists, and This session
@@ -549,5 +551,13 @@ export class FilesPage {
     } finally {
       await this.refreshShown()
     }
+  }
+}
+
+// The session answered no list of the files the page lists (session.listed_files).
+class FilesNotListed extends Error {
+  constructor() {
+    super('the session answered no list of files')
+    this.name = 'FilesNotListed'
   }
 }
