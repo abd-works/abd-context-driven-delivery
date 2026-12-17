@@ -485,19 +485,20 @@ class RecordChange:
 
 
 class RecordChanges:
-    """Changes of several session.json files written as one, as a parent dragged with its children asks: each file held, read and changed before any is written, so a file that is busy, unreadable or refuses the change refuses them all; a write that fails puts back each file written before it."""
+    """Changes of several session.json files written as one, as a parent dragged with its children asks: each file held, read and changed before any is written, so a file that is busy, unreadable or refuses the change refuses them all; a write that fails puts back each file written before it, every one tried, and a file that cannot be put back is named beside the write's own failure, never in its place."""
 
     def __init__(self, changes: list[RecordChange]) -> None:
         self._changes = changes
 
     def write(self) -> None:
-        """Hold every file, in the order of their paths so two writers of the same files never wait on each other, make
-        every change, then write each; a write that fails puts back the files written before it and is raised. Each
+        """Hold every file, in the order of their paths as the file system compares them, so two writers of the same
+        files never wait on each other, whatever capitals each names a path in on Windows; make every change, then write
+        each; a write that fails puts back the files written before it and is raised. Each
         record reads its file again afterwards, and only once all are written is each saved on main. It begins a new
         answer, so no read in this process answers what the files held before."""
         try:
             with ExitStack() as holds:
-                for change in sorted(self._changes, key=lambda change: str(change.path)):
+                for change in sorted(self._changes, key=lambda change: os.path.normcase(change.path)):
                     holds.enter_context(change.held())
                 for change in self._changes:
                     change.made()
@@ -515,9 +516,12 @@ class RecordChanges:
             for change in self._changes:
                 change.written()
                 written.append(change)
-        except BaseException:
+        except BaseException as unwritten:
             for change in reversed(written):
-                change.put_back()
+                try:
+                    change.put_back()
+                except OSError as stuck:
+                    unwritten.add_note(f"{change.path} was not put back: {stuck}")
             raise
 
 

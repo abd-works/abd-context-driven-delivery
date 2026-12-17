@@ -573,11 +573,13 @@ The moves a person makes with one ticket, made once with the ticket in `ticket.p
 	// the ticket on a stage: itself, or, out of Complete, reopened on the stage it was closed from
 	-> SessionFolder.reopen
 + move_to(stage: str, done: bool): Ticket | BacklogItem
-	// a parent and each open child behind the stage are written as one (*RecordChanges*): all of them move, or none
+	// a parent and each open child behind the stage are written as one (*RecordChanges*): all of them move, or none;
+	// a closed parent reopened for the move goes back to Complete when the write fails
 	-> StageMarks.placing
 	-> RecordChanges.write
 	-> StageMarks.placed
 	-> TicketMoves.reopened
+	-> SessionFolder.move_to_closed
 	-> Ticket.to_backlog
 + drop_in_stage(stage: str, done: bool, keeps_parent: bool): Ticket
 	-> Board.stage

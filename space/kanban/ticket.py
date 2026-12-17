@@ -1134,15 +1134,26 @@ class TicketMoves:
         the board stays as it was; then the family's session.json files are written as one (*RecordChanges*), so a write
         that fails puts back those written before it and no ticket of the family has moved. Only then are the moves
         logged, and the saves of the family are queued together, committed and pushed as one. leaving, the change that
-        takes a stacked child out of its parent's card, goes in the ticket's own write of its place."""
+        takes a stacked child out of its parent's card, goes in the ticket's own write of its place. A closed ticket is
+        reopened before the write, so its record is written among the open sessions; a write that fails moves its
+        folder back to Complete, so it stays closed and shows in no stage."""
         behind = self._family_behind(StagePlace(stage, done))
         for ticket in [*behind, self._ticket]:
             ticket.marks.refuse_unreadable()
         mark = StageMark.DONE if done else StageMark.IN_PROGRESS
+        was_closed = self._ticket.is_closed
         moved = self.reopened()
         family = [*behind, moved]
         entering = [ticket.column is not stage for ticket in family]
-        RecordChanges([ticket.marks.placing(stage, mark, leaving if ticket is moved else None) for ticket in family]).write()
+        try:
+            RecordChanges([ticket.marks.placing(stage, mark, leaving if ticket is moved else None) for ticket in family]).write()
+        except Exception as unplaced:
+            if was_closed:
+                try:
+                    moved.session.folder.move_to_closed()
+                except OSError as stuck:
+                    unplaced.add_note(f"{moved.name} was reopened and could not be closed again: {stuck}")
+            raise
         for ticket, entered in zip(family, entering):
             ticket.marks.placed(stage, mark, entered)
         return moved
