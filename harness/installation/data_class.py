@@ -283,6 +283,10 @@ class DataClass(Generic[Described]):
             return [self._referenced(item) for item in held]
         return DataClass.of(type(held)).reference(held)
 
+    @property
+    def is_drawn_blank(self) -> bool:
+        raise NotImplementedError
+
 
 # The types data_of sends as they are, matched exactly.
 _PLAIN_TYPES = frozenset({str, int, float, bool, type(None)})

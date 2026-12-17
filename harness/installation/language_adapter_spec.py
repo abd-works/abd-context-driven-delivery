@@ -301,6 +301,24 @@ with description("a language adapter"):
             with it("should type the edits graph.batch is sent as the edits each object's client builds"):
                 expect(self.graph).to(contain("  batch(edits: { tool: string; arguments: Record<string, unknown> }[]): Promise<BatchAnsweredData | null> {"))
 
+            with context("with data a page draws before the server answers, as the tree draws a node being added"):
+                with it("should write a blank of that data, so the page sets only what it knows"):
+                    expect(self.graph).to(contain("export function blankExplorerEntryData(): ExplorerEntryData {\n  return {\n"))
+
+                with it("should write each field empty: a string, a list, a record, a number, a flag, or null where it may be null"):
+                    blank = _between(self.graph, "export function blankExplorerEntryData", "\n}\n")
+                    expect(blank).to(contain("    label: '',\n    children: [],\n"))
+                    expect(blank).to(contain("    rule_texts: {},\n"))
+                    expect(blank).to(contain("    unread_files_naming_it: null,\n    files_changed_since_check: 0,\n"))
+                    expect(blank).to(contain("    is_unread: false,\n"))
+
+                with it("should write a nested shape whole, every field of it empty too"):
+                    blank = _between(self.graph, "export function blankExplorerEntryData", "\n}\n")
+                    expect(blank).to(contain("    node: { node_id: '', name: '', type: '', source: null, type_label: '', practice: '', path: '', file_named_by_tools: '' },\n"))
+
+                with it("should write no blank of data no page draws before it is answered"):
+                    expect(self.graph).not_to(contain("function blankNodeData"))
+
         with context("that has no annotation"):
             with it("should write nothing"):
                 install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))

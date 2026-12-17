@@ -646,6 +646,7 @@ What the annotations on one class declare about its objects' data: the propertie
 + identity: tuple[str, ...]
 + languages: tuple[str, ...]
 + shares_file_views: bool
++ is_drawn_blank: bool
 ----
 + of(data_class: type): DataClass
 + edited_by(operation: Any): tuple[str, ...]
@@ -699,6 +700,10 @@ A file destination whose annotation may name what it installs: `@skill("name")`,
 + Identity(*fields)
 ------
 ----
+
+## BlankData : Annotation
+
+`@blank_data` on a class whose properties are its data: its language adapter also writes `blank{Class}Data()`, the data with every field empty (a string '', a number 0, a flag false, a list [], a record {}, a nullable field null, a nested shape written whole the same way, an optional field left out), so a page that draws an object before the server answers, such as the node a + adds to the Knowledge Graph's tree, spreads that blank and sets only what it knows, and a field added in Python is never missing from what it draws (card 117071af68b1).
 
 ## LanguageAdapter : Annotation
 
