@@ -127,6 +127,49 @@ HELD_AT = {
 }
 
 
+# The shop of the outline An edit answers its node at the path the graph holds it at: a class Ledger in the module shop,
+# its model card beside its code, on the boards project that holds the scenario Open a board.
+_SHOP_CARD, _LEDGER_CODE = "shop/.context/shop-model.md", "shop/ledger.py"
+_SHOP = {
+    "shop/.context/module-context.md": "# shop\n",
+    _SHOP_CARD: "# shop\n\n## Ledger\n\n------\n+ balance: int\n----\n+ record(entry: str): str\n",
+    _LEDGER_CODE: "class Ledger:\n    balance: int\n\n    def record(self, entry: str) -> str:\n        return entry\n",
+}
+_OPEN_A_BOARD = f"{_OPEN_ANY_BOARD}/open-a-board"
+
+
+def paths_in(answered: object) -> list[str]:
+    """The path of each node an answer holds, at any depth, in the order it holds them."""
+    if isinstance(answered, list):
+        return [path for each in answered for path in paths_in(each)]
+    if not isinstance(answered, dict):
+        return []
+    own = [answered["path"]] if isinstance(answered.get("path"), str) and "node_id" in answered else []
+    return own + [path for key, value in answered.items() if key != "path" for path in paths_in(value)]
+
+
+class AnswersSent:
+    """Each row's edit made as a chat makes it, on a project of the boards and the shop, and what the chat was sent."""
+
+    def __init__(self) -> None:
+        self.project = BoardsProject({**BOARD_FILES, **_SHOP}, toolsets=("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",))
+        self.sent: dict[str, dict] = {}
+
+    def made(self) -> None:
+        """Make each row's edit through its tool, keeping what the chat was sent."""
+        edits = {
+            "member added": ("ooad-class.new_member", {"file": _SHOP_CARD, "read_path": "shop/ledger", "declaration": "close(): None"}),
+            "step added": ("scenario.new_step", {"file": SCENARIOS_FILE, "read_path": _OPEN_A_BOARD, "step_type": "When", "text": "the Person presses another board"}),
+        }
+        for example, (tool, arguments) in edits.items():
+            self.project.call_from_chat(tool, **arguments)
+            self.sent[example] = self.project.sent
+
+
+# The path each row's node stands at in the knowledge graph.
+ANSWERED_AT = {"member added": "shop/ledger", "step added": _OPEN_A_BOARD}
+
+
 # The project each row's edit is made on.
 _PROJECT_OF = {"scenario renamed": "boards", "sub-epic moved": "boards", "column renamed": "bookshop", "concept renamed": "classes", "class moved": "classes", "UX map renamed": "maps", "spec renamed": "specs", "spec moved": "moved specs"}
 
@@ -210,3 +253,24 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             self.held.made()
         with then("the Agent receives a refusal naming <held>, before any line is written"):
             expect({example: (HELD_AT[example] in said, self.held.is_as_it_was(example)) for example, said in self.held.refused.items()}).to(equal({example: (True, True) for example in HELD_AT}))
+    with scenario("An edit answers its node at the path the graph holds it at"):
+        # examples: member added, step added
+        # outline-examples: {"member added": {"example": "member added", "edit": "an operation close added to Ledger", "tool": "ooad-class.new_member", "node": "the class Ledger of the module shop", "path": "shop/ledger"}, "step added": {"example": "step added", "edit": "a When step added to Open a board", "tool": "scenario.new_step", "node": "the scenario Open a board of the story Open Any Board", "path": "show-boards/open-boards/open-any-board/open-a-board"}}
+        with given("<node> stands at <path> in the knowledge graph"):
+            self.answers = AnswersSent()
+        with when("the Agent makes <edit> through <tool>"):
+            self.answers.made()
+        with then("the Agent's answer names <node> at <path>, as the next tool names it"):
+            expect({example: sent["path"] for example, sent in self.answers.sent.items()}).to(equal(ANSWERED_AT))
+        with and_("the answer names each node it holds under <node> at the path the graph holds that node at"):
+            expect({example: [path for path in paths_in(sent)[1:] if not path.startswith(f"{ANSWERED_AT[example]}/")] for example, sent in self.answers.sent.items()}).to(equal({example: [] for example in ANSWERED_AT}))
+    with scenario("Each node a batch made is answered at the path the graph holds it at once the batch is done"):
+        with given("the first step of the scenario Open a board stands at show-boards/open-boards/open-any-board/open-a-board/step-1"):
+            self.project = BoardsProject()
+        with when("the Agent chains two And lines onto that step in one graph.batch through step.new_continuation"):
+            chained = [{"tool": "step.new_continuation", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{_OPEN_A_BOARD}/step-1", "keyword": "And", "text": text}} for text in ("the board is new", "the board is empty")]
+            self.made = [[each["entry"]["node"]["path"] for each in edit["made"]] for edit in self.project.call_from_chat("graph.batch", edits=chained)["edits"]]
+        with then("the batch answers the first line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1"):
+            expect(self.made[0]).to(equal([f"{_OPEN_A_BOARD}/step-1/step-1"]))
+        with and_("the batch answers the second line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-2"):
+            expect(self.made[1]).to(equal([f"{_OPEN_A_BOARD}/step-1/step-2"]))

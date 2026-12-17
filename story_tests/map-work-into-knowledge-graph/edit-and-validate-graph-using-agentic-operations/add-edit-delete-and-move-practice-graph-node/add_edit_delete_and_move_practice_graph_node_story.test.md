@@ -82,3 +82,24 @@
 | UX map renamed | a rename to Shipping | ux-map.rename | the UX map ordering | the UX map shipping |
 | spec renamed | a rename to Cart | spec.rename | the spec shelf spec | the spec cart |
 | spec moved | a move to the file shop/ui/basket_spec.py | spec.move_to | the spec shelf spec | the spec basket spec of shop/basket.spec.ts |
+
+#### Scenario Outline: An edit answers its node at the path the graph holds it at
+
+*Given* <node> stands at <path> in the knowledge graph  
+*When* the Agent makes <edit> through <tool>  
+*Then* the Agent's answer names <node> at <path>, as the next tool names it  
+  *And* the answer names each node it holds under <node> at the path the graph holds that node at
+
+##### Examples
+
+| example | edit | tool | node | path |
+| --- | --- | --- | --- | --- |
+| member added | an operation close added to Ledger | ooad-class.new_member | the class Ledger of the module shop | shop/ledger |
+| step added | a When step added to Open a board | scenario.new_step | the scenario Open a board of the story Open Any Board | show-boards/open-boards/open-any-board/open-a-board |
+
+#### Scenario: Each node a batch made is answered at the path the graph holds it at once the batch is done
+
+*Given* the first step of the scenario Open a board stands at show-boards/open-boards/open-any-board/open-a-board/step-1  
+*When* the Agent chains two And lines onto that step in one graph.batch through step.new_continuation  
+*Then* the batch answers the first line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1  
+  *And* the batch answers the second line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-2
