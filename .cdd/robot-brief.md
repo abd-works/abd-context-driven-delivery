@@ -4,7 +4,7 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 
 ## The architecture is mandatory
 
-- **The whole architecture:** `cdd_guidance/patterns/cdd_architecture/cdd_architecture.md` (Components and Edges, One way to load, save, and render, Reaching the domain from outside Python, Shared rules) and its drawing `cdd_architecture.drawio`. See it as nodes with the `cdd_architecture` graph overlay. A change that does not fit it goes to the lead as a design question. It binds every piece of code and every test you write, as its overlay rule `.claude/rules/patterns/cdd-architecture.md`, always on, says: name the components your change touches before you write it.
+- **The whole architecture:** `cdd_guidance/patterns/cdd_architecture/cdd_architecture.md` (Components and Edges, One way to load, save, and render, Reaching the domain from outside Python, Shared rules) and its drawing `cdd_architecture.drawio`. See it as nodes with the `cdd_architecture` graph overlay. A change that does not fit it goes to the lead as a design question. It is chosen as an overlay on this repository's tickets (`ticket.overlay_choices`), so its rules (`.claude/rules/patterns/cdd-architecture.md`) bind every piece of code and every test you write: name the components your change touches before you write it.
 - **A Claude Code mod** (the queue band, the chat bar, the Files app): `cdd_guidance/patterns/cdd_claude_mod/cdd_claude_mod.md`.
 
 ## Read before a change
