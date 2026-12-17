@@ -722,6 +722,13 @@ oldScenario.delete()
 
 *Then* the story holds *Add Two Books* and not *Add One Book*, in every pane and in its scenarios file
 
+#### Scenario: Add Child To offers no child whose add needs more than its name
+
+*Given* the Knowledge Graph shows the story *Add Book To Cart*, whose background can be added only with its givens  
+*When* the Person opens Add Child To on the story's entry in the hierarchy  
+*Then* it offers Scenario, which a name alone adds  
+  *But* not Background, whose add is refused without its givens, which the New background form of the Node Editor asks for
+
 ## Story: Edit A Node's Allowed Properties
 
 #### Scenario: A property the schema allows is saved through the practice's operation
