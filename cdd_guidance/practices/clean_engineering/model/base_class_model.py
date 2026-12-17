@@ -139,11 +139,13 @@ class MemberInherited(ValueError):
 
 
 class MemberNotRenamable(ValueError):
-    """A member was renamed to the name another member of its class has already; nothing is written. It names the line
-    that declares the other, so the caller renames one of them to a name of its own."""
+    """A member was renamed to the name another member of its class has already, or a class it extends or that extends
+    it, holder, has; nothing is written. It names the line that declares the other, so the caller renames one of them to
+    a name of its own."""
 
-    def __init__(self, oclass: "OoadClass", member: str, name: str, at: str) -> None:
-        super().__init__(f"cannot rename {member} of {oclass.name} to {name}: it already holds {name}, at {at}, and a name is held once among a class's members; rename one of them to a name of its own")
+    def __init__(self, oclass: "OoadClass", member: str, name: str, at: str, holder: str = "") -> None:
+        held = f"{holder}, which {oclass.name} extends or is extended by, holds {name} already" if holder else f"it already holds {name}"
+        super().__init__(f"cannot rename {member} of {oclass.name} to {name}: {held}, at {at}, and a name is held once among a class's members; rename one of them to a name of its own")
         self.member = member
         self.name = name
 
@@ -453,6 +455,7 @@ class OoadClass(OoadNode):
         the same name in a class whose base the code does not say. The name another member of the class, or of a class it
         extends or that extends it, has is refused (*MemberNotRenamable*)."""
         held = self._member_at(member)
+        self.member_edits.refused_if_related_changed()
         self.member_edits.refused_if_name_taken(held, name)
         references = self.references
         # Found before any line is written, by the members as the code still names them.
@@ -722,6 +725,7 @@ class OoadClass(OoadNode):
         from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration
 
         held, declared = self._member_at(member), MemberDeclaration.read(declaration, description)
+        self.member_edits.refused_if_related_changed()
         self.member_edits.redeclared(held, declared)
         old, names_left, callers = held.name, None, None
         if declared.name != old and not {old, declared.name} & {self.name, *CONSTRUCTOR_NAMES}:

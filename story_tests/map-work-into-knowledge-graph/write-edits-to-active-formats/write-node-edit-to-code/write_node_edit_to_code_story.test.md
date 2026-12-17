@@ -329,3 +329,19 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
 *Then* the edit is refused, naming *Ledger* as the class *ChangeLog* inherits `flush` from and the line of `harness/graph/change_log.py` that declares it  
 *Then* `harness/graph/change_log.py` holds the hand edit and no `flush` on *ChangeLog*, and the card of *ChangeLog* is as it was
 
+#### Scenario: A member renamed to a name a class it extends was given by hand since the graph read it is refused
+
+*Given* the markdown format is active for the Clean Engineering practice's model, and python for its code, and `harness/graph/change_log.py` declares the class *ChangeLog* extending *Ledger*, declared in the same file, and `harness/graph/.context/change-log-persistence-model.md` holds the card of *ChangeLog* with its operation `append`  
+*Given* someone then wrote the operation `flush(self) -> None` on *Ledger* by hand in `harness/graph/change_log.py`, a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++  
+*When* the **Agent** renames the operation `append` of the class *ChangeLog* to `flush` through its node tool, naming it by its card  
+*Then* the edit is refused, naming *Ledger* as the class that holds `flush` already and the line of `harness/graph/change_log.py` that declares it  
+*Then* `harness/graph/change_log.py` holds the hand edit and *ChangeLog*'s `append` as it was, and the card of *ChangeLog* is as it was
+
+#### Scenario: A member moved to a class given a member of its name by hand since the graph read it is refused
+
+*Given* the markdown format is active for the Clean Engineering practice's model, and python for its code, and `harness/graph/change_log.py` declares the classes *NodeChange* and *ChangeLog*, and `harness/graph/.context/change-log-persistence-model.md` holds the card of each  
+*Given* someone then wrote the operation `append(self) -> None` on *NodeChange* by hand in `harness/graph/change_log.py`, a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++  
+*When* the **Agent** moves the operation `append` of the class *ChangeLog* to the class *NodeChange* through its node tool, naming it by its card  
+*Then* the edit is refused, saying *NodeChange* holds a member of that name already  
+*Then* `harness/graph/change_log.py` holds the hand edit and *ChangeLog*'s `append` as it was, and the card of *ChangeLog* is as it was
+

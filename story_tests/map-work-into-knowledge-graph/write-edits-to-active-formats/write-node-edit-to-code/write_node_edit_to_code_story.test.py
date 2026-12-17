@@ -16,7 +16,8 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: E402,F401 - registers the patterns a graph applies as overlays
-from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberInherited  # noqa: E402
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberInherited, MemberNotRenamable  # noqa: E402
+from cdd_guidance.practices.clean_engineering.model.member_lines import MemberNotMovable  # noqa: E402
 from harness.graph.persistent_node import OwnLinesNotWritten  # noqa: E402
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
@@ -223,6 +224,8 @@ LEDGER = """class Ledger:
 """
 LEDGER_CODE_TEXT = CLASS_CODE_TEXT.replace("class ChangeLog:", f"{LEDGER}\n\nclass ChangeLog(Ledger):")
 LEDGER_FLUSHED_TEXT = LEDGER_CODE_TEXT.replace("        return 0\n", "        return 0\n\n    def flush(self) -> None:\n        pass\n", 1)
+# The change log once someone gave NodeChange an append of its own by hand (card 34030b28e0a1).
+NODE_CHANGE_APPENDED_TEXT = CLASS_CODE_TEXT.replace("        self.position = position\n", "        self.position = position\n\n    def append(self) -> None:\n        pass\n", 1)
 
 ORDER_FACTORY = '''
 
@@ -1019,3 +1022,46 @@ with story("Write Node Edit To Code"):
         with then("harness/graph/change_log.py holds the hand edit and no flush on ChangeLog, and the card of ChangeLog is as it was"):
             files = {file: (self.project.root / file).read_text(encoding="utf-8") for file in (CLASS_CODE, CLASS_MODEL)}
             expect(files).to(equal({CLASS_CODE: LEDGER_FLUSHED_TEXT, CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT}))
+    with scenario("A member renamed to a name a class it extends was given by hand since the graph read it is refused"):
+        with given("the markdown format is active for the Clean Engineering practice's model, and python for its code, and `harness/graph/change_log.py` declares the class *ChangeLog* extending *Ledger*, declared in the same file, and `harness/graph/.context/change-log-persistence-model.md` holds the card of *ChangeLog* with its operation `append`"):
+            self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_CODE: LEDGER_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "python"})
+            # The cdd server's graph reads the files before the hand edit, as it had when the Agent made the call.
+            self.project.call_from_chat("ooad-class.show", file=CLASS_MODEL, read_path="graph/change-log")
+        with given("someone then wrote the operation `flush(self) -> None` on *Ledger* by hand in `harness/graph/change_log.py`, a Hand Edit"):
+            (self.project.root / CLASS_CODE).write_text(LEDGER_FLUSHED_TEXT, encoding="utf-8")
+        with when("the Agent renames the operation `append` of the class *ChangeLog* to `flush` through its node tool, naming it by its card"):
+            # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> OoadClass.rename_member -> MemberEdits.refused_if_bases_changed
+            #   -> FileTexts.refused_if_changed_outside(change_log.py) -> FileChangedOutside -> PersistentNode._after_hand_edit -> GraphReads.refresh
+            #   -> OoadClass.rename_member (again) -> MemberEdits.refused_if_overrides_taken -> MemberNotRenamable
+            try:
+                self.project.answered_while_being_answered("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append", name="flush")
+                self.refused = ""
+            except MemberNotRenamable as refusal:
+                self.refused = str(refusal)
+        with then("the edit is refused, naming *Ledger* as the class that holds `flush` already and the line of `harness/graph/change_log.py` that declares it"):
+            line = LEDGER_FLUSHED_TEXT.splitlines().index("    def flush(self) -> None:") + 1
+            expect(self.refused).to(contain(f"Ledger, which ChangeLog extends or is extended by, holds flush already, at {CLASS_CODE}:{line}"))
+        with then("`harness/graph/change_log.py` holds the hand edit and *ChangeLog*'s `append` as it was, and the card of *ChangeLog* is as it was"):
+            files = {file: (self.project.root / file).read_text(encoding="utf-8") for file in (CLASS_CODE, CLASS_MODEL)}
+            expect(files).to(equal({CLASS_CODE: LEDGER_FLUSHED_TEXT, CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT}))
+    with scenario("A member moved to a class given a member of its name by hand since the graph read it is refused"):
+        with given("the markdown format is active for the Clean Engineering practice's model, and python for its code, and `harness/graph/change_log.py` declares the classes *NodeChange* and *ChangeLog*, and `harness/graph/.context/change-log-persistence-model.md` holds the card of each"):
+            self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "python"})
+            # The cdd server's graph reads the files before the hand edit, as it had when the Agent made the call.
+            self.project.call_from_chat("ooad-class.show", file=CLASS_MODEL, read_path="graph/change-log")
+        with given("someone then wrote the operation `append(self) -> None` on *NodeChange* by hand in `harness/graph/change_log.py`, a Hand Edit"):
+            (self.project.root / CLASS_CODE).write_text(NODE_CHANGE_APPENDED_TEXT, encoding="utf-8")
+        with when("the Agent moves the operation `append` of the class *ChangeLog* to the class *NodeChange* through its node tool, naming it by its card"):
+            # Agent -> ooad-class.move_member_to -> PersistentNode.persist(change) -> OoadClass.move_member_to -> MemberEdits.refused_if_bases_changed
+            #   -> FileTexts.refused_if_changed_outside(change_log.py) -> FileChangedOutside -> PersistentNode._after_hand_edit -> GraphReads.refresh
+            #   -> OoadClass.move_member_to (again) -> MemberEdits.moved_to -> MemberNotMovable
+            try:
+                self.project.answered_while_being_answered("ooad-class.move_member_to", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append", to="graph/node-change")
+                self.refused = ""
+            except MemberNotMovable as refusal:
+                self.refused = str(refusal)
+        with then("the edit is refused, saying *NodeChange* holds a member of that name already"):
+            expect(self.refused).to(contain("graph/node-change already holds a member of that name"))
+        with then("`harness/graph/change_log.py` holds the hand edit and *ChangeLog*'s `append` as it was, and the card of *ChangeLog* is as it was"):
+            files = {file: (self.project.root / file).read_text(encoding="utf-8") for file in (CLASS_CODE, CLASS_MODEL)}
+            expect(files).to(equal({CLASS_CODE: NODE_CHANGE_APPENDED_TEXT, CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT}))

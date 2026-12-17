@@ -285,6 +285,20 @@ with description("the text a graph keeps of a file its nodes are written in"):
             self.texts.write(self.file, ["# Map\n"])
             expect(self.file.read_text(encoding="utf-8")).to(equal("# Map\n"))
 
+    # Card 34030b28e0a1: a member edit asks whether a code file changed by hand before it decides from the graph; a file
+    # with a byte-order mark and CRLF endings, saved again unchanged, must not read as a hand edit.
+    with context("that starts with a byte-order mark and ends its lines with CRLF, saved again unchanged since it was kept"):
+        with before.each:
+            self.file.write_bytes("\ufeffclass Ledger:\r\n    pass\r\n".encode("utf-8"))
+            read_again = [True]
+            self.texts = FileTexts(lambda path: read_again[0])
+            self.texts.of(self.file)
+            read_again[0] = False
+            _touch_later(self.file, "\ufeffclass Ledger:\r\n    pass\r\n")
+
+        with it("should not refuse an edit that decides from what the graph holds of it"):
+            expect(lambda: self.texts.refused_if_changed_outside(self.file)).not_to(raise_error(FileChangedOutside))
+
     with context("that another hand changes and the graph then reads again"):
         with before.each:
             self.texts = FileTexts(lambda path: True)
