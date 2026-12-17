@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeAddView } from '../knowledge-graph/graph/node-add-view';
 import { NameInput, type NodeEditing } from '../knowledge-graph/graph/node-graph-view';
-import { added, childCreations, renamed } from '../knowledge-graph/graph/node-edits';
-import { failures } from '../knowledge-graph/graph/graph-page';
+import { added, childCreations, editFailed, renamed } from '../knowledge-graph/graph/node-edits';
 
 // The node's own values, drawn by its practice's generated whole view over its generated client, holding what the graph
 // answered of the node, so each is saved through the operation that changes it; the whole view shows a box only for a
@@ -42,7 +41,7 @@ function Renaming({ node, editing }: { node: NodeData; editing: NodeEditing }) {
     try {
       await renamed(editing, node, typed);
     } catch (error) {
-      failures.failWith(error, `rename ${node.name}`);
+      editFailed(error, `rename ${node.name}`);
     }
   };
   return (
@@ -66,7 +65,7 @@ function ChildAdding({ node, editing }: { node: NodeData; editing: NodeEditing }
     try {
       await added(editing, node.node_id, creation, name);
     } catch (error) {
-      failures.failWith(error, `add ${label} to ${node.name}`);
+      editFailed(error, `add ${label} to ${node.name}`);
     }
   };
   return (

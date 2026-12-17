@@ -2,6 +2,7 @@ import type { BatchEdit } from '@cdd/cdd-shared';
 import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
 import { GraphClientGenerated } from '@cdd/harness/graph/graph';
 import type { TreeDrawing } from '../../shared/graph/drawn-edits';
+import { failures } from './graph-page';
 import type { TreePlace } from '../../shared/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
 import type { ChildAdding, NodeClient, NodePlace } from './node-graph-views';
@@ -9,6 +10,15 @@ import type { ChildAdding, NodeClient, NodePlace } from './node-graph-views';
 // A refusal the graph wrote for the person, such as a name the map already holds, which the page shows beside the +
 // rather than in the failure pane.
 export class NodeEditRefused extends Error {}
+
+// What an edit that threw tells, once: a refusal written for the person is said by Not saved beside the edits
+// (DrawnEdits), so it goes nowhere else; any other failure goes to the failure pane, which sends it to the chat to fix.
+// Handed to the failure pane as well, a refusal was said twice and sent the chat a failure to fix that was the person's
+// to read (card c2edf049b896, from the review of 087f5bcfa356).
+export function editFailed(failure: unknown, context: string): void {
+  if (failure instanceof NodeEditRefused) return;
+  failures.failWith(failure, context);
+}
 
 // Adds a node of creation's kind called name under the entry of under, through graph.batch, as every + of the tree
 // and the Node Editor adds one: drawn under it at once, last, by its name alone, then, once the graph answers, drawn
