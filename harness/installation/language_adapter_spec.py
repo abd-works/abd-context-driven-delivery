@@ -675,6 +675,64 @@ with description("a language adapter"):
         with it("should keep the state its browser call answers apart from the argument, so the client compiles"):
             expect(self.control).to(contain("const answeredState = await this.api.post<ControlData>(`/control/${encodeURIComponent(this.#file)}/${encodeURIComponent(this.#readPath)}/new-interaction`, { name, when, thens, state })"))
 
+    with description("the installation of a practice's node toolsets"):
+        # Writing a practice's node toolsets takes over a unit example's budget, so they are written once for the file.
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            out = Path(SPEC_FOLDERS.made(prefix="language-adapter-node-kinds-"))
+            _install(out, [
+                "cdd_guidance.practices.stories.model.story_map:StoryMap",
+                "cdd_guidance.practices.stories.model.story_map:Epic",
+                "cdd_guidance.practices.ux.model.nodes:Region",
+                "harness.graph.graph:Graph",
+                "space.session.practices.practice_session_output:FidelitySessionOutput",
+            ])
+            self.epic = (out / _ADAPTERS / "practices/stories/model/epic-views.tsx").read_text(encoding="utf-8")
+            self.story_map = (out / _ADAPTERS / "practices/stories/model/story-map-views.tsx").read_text(encoding="utf-8")
+            self.region = (out / _ADAPTERS / "practices/ux/model/region-views.tsx").read_text(encoding="utf-8")
+            self.stories = (out / _ADAPTERS / "practices/stories/stories-node-kinds.tsx").read_text(encoding="utf-8")
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
+
+        with description("each node class's kind"):
+            with it("should name the tools it is published under"):
+                expect(self.epic).to(contain("export const epicKind: NodeKind = {\n  tools: 'epic',\n"))
+
+            with it("should name every type of graph node its tools take, as an epic takes a sub-epic"):
+                expect(self.epic).to(contain("  nodeTypes: ['Epic', 'SubEpic'],\n"))
+
+            with it("should build each child it adds as the edit graph.batch is sent, by what a person calls the child"):
+                expect(self.epic).to(contain("{ label: 'Sub-epic', edit: (place, name) => new EpicEdits(place.file, place.read_path).newEpic(name) }"))
+
+            with it("should name a node its tools find by its file alone by that file, as a story map's"):
+                expect(self.story_map).to(contain("{ label: 'Epic', edit: (place, name) => new StoryMapEdits(place.file).newEpic(name) }"))
+
+            with it("should name the types it moves under"):
+                expect(self.epic).to(contain("  movableUnder: ['Epic', 'SubEpic'],\n"))
+
+            with it("should send the parent it moves under as its move_under takes it, a place for an epic"):
+                expect(self.epic).to(contain("  moveUnder: (place, parent) => new EpicEdits(place.file, place.read_path).moveUnder(parent),\n"))
+
+            with it("should send the parent it moves under as its move_under takes it, a path for a region"):
+                expect(self.region).to(contain("  moveUnder: (place, parent) => new RegionEdits(place.file, place.read_path).moveUnder(parent.read_path),\n"))
+
+            with it("should name the fields its edit_field writes"):
+                expect(self.epic).to(contain("  editableFields: ['estimate'],\n"))
+
+            with it("should draw the node with its view, leaving out each operation the tree offers beside it"):
+                expect(self.epic).to(contain("operations={offeredBeside('moveBefore', 'moveUnder', 'newEpic', 'newStory', 'remove', 'rename')}"))
+
+        with description("a view of a node holding a list of nodes"):
+            with it("should draw the list by the nodes' names"):
+                expect(self.epic).to(contain('<ReadOnlyField label="Epics" value={epic.epics.map((each) => each.name)} />'))
+
+        with description("each practice's kinds"):
+            with it("should list the kind of each node class of the practice"):
+                expect(self.stories).to(contain("export const STORIES_NODE_KINDS: NodeKind[] = [epicKind, storyMapKind]"))
+
     with description("a published schema"):
         with it("should keep only what checking a sent value needs"):
             expect(PublishedSchema({"type": "string", "title": "Stage", "default": ""}).argument_check).to(equal({"type": "string"}))
