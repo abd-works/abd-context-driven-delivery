@@ -465,11 +465,11 @@ with story("Add Edit Delete And Move Practice Graph Node"):
                 {"tool": "ooad-class.new_parameter", "arguments": {"file": _SHOP_CARD, "read_path": "shop/ledger", "member": "shop/ledger/close", "declaration": "at: int = 0"}},
                 {"tool": "ooad-class.edit_description", "arguments": {"file": _LEDGER_CODE, "read_path": "shop/ledger", "description": "Keeps each entry."}},
             ])
-        with then("the batch answers the parameter at by the id and the path the graph holds it at once the batch is done, though the last edit read shop/ledger.py again"):
+        with then("the batch answers the parameter at by the id the graph holds it at once the batch is done and at shop/ledger/close/at, its operation's path then its name, though the last edit read shop/ledger.py again"):
             answered = [each["entry"]["node"] for each in self.batch["edits"][1]["made"]]
             in_graph = ToolCall({}, self.project.root).session.graph.practices.named("clean_engineering").reading.in_graph
             held = [in_graph.node(node["node_id"]) for node in answered]
-            expect([(node["name"], node["path"]) for node in answered]).to(equal([("at", held[0].path if held[0] is not None else "no node of that id")]))
+            expect([(node["name"], node["path"], held[0].path if held[0] is not None else "no node of that id") for node in answered]).to(equal([("at", "shop/ledger/close/at", "shop/ledger/close/at")]))
     with scenario("A node an edit added that the graph holds at no path is told with its path and file, never answered with an empty id"):
         with given("the first step of the scenario Open a board stands at show-boards/open-boards/open-any-board/open-a-board/step-1"):
             self.project = BoardsProject()

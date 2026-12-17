@@ -279,6 +279,10 @@ with description("Clean Engineering reading code into its graph"):
                 equal(["amount", "note"])
             )
 
+        with it("should hold each parameter at its operation's path, then its own name"):
+            taken = [edge.child for edge in self.fixture.practice.reading.graph.edges.from_parent("hasParameter", self.charge)]
+            expect([parameter.path for parameter in taken]).to(equal([f"{self.charge.path}/amount", f"{self.charge.path}/note"]))
+
         with it("should keep no copy of the parameters as a fact beside the parameter nodes"):
             expect(self.charge.facts).not_to(have_key("parameters"))
 

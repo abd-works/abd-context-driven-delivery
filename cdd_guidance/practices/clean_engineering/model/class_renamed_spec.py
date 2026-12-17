@@ -313,5 +313,5 @@ with description("a class renamed that cards of classes no code declares extend,
     with it("should leave the graph holding what a read of the cards gives"):
         expect(self.held).to(equal(self.read))
 
-    with it("should hold the property and the operation of a class only a card declares under its new name"):
-        expect([path for path, *_ in self.held["carded alone"] if path.startswith(("job/", "task/"))]).to(equal(["task/price", "task/raise"]))
+    with it("should hold the property, the operation and its parameter of a class only a card declares under its new name"):
+        expect([path for path, *_ in self.held["carded alone"] if path.startswith(("job/", "task/"))]).to(equal(["task/price", "task/raise", "task/raise/share"]))

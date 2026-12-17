@@ -165,7 +165,7 @@
 
 *Given* the class Ledger of the module shop stands at shop/ledger, declared in shop/ledger.py with its card in the model of shop  
 *When* the Agent adds the operation close to Ledger, the parameter at to close, then edits Ledger's description in shop/ledger.py, in one graph.batch through ooad-class.new_member, ooad-class.new_parameter and ooad-class.edit_description  
-*Then* the batch answers the parameter at by the id and the path the graph holds it at once the batch is done, though the last edit read shop/ledger.py again
+*Then* the batch answers the parameter at by the id the graph holds it at once the batch is done and at shop/ledger/close/at, its operation's path then its name, though the last edit read shop/ledger.py again
 
 #### Scenario: A node an edit added that the graph holds at no path is told with its path and file, never answered with an empty id
 

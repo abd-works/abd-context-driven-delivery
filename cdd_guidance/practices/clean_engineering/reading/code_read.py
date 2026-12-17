@@ -640,7 +640,9 @@ class ClassNodes:
         for parameter in operation.parameters:
             param_id = f"clean_engineering:Parameter:{relative}:{parameter.name}:{cls.name}.{operation.name}"
             line = parameter.line or start
-            self._graph.edges.relate("hasParameter", node, self._in_graph.add(parameter, param_id, Location(relative, line, line)))
+            # Grouped, as a class's properties are, so the edge places the parameter under its operation and its path
+            # is the operation's, then its name, which two parameters of one name in one file never share.
+            self._graph.edges.group("hasParameter", node, self._in_graph.add(parameter, param_id, Location(relative, line, line)))
         return node
 
     def link_member(self, cls: "Node", member: "Node") -> None:
