@@ -12,10 +12,8 @@ const commentsSaid = (count: number): string => (count === 1 ? '1 comment' : `${
 // receive comments").
 export function SessionCommentsView({ comments }: { comments: SessionComments }) {
   useFileComments(comments.client)
-  // Read once when the panel first shows them, as no pane may be on to read them.
-  useEffect(() => {
-    if (!comments.client.isRead) void comments.read()
-  }, [comments])
+  // Followed while the panel shows them, as no pane may be on to read them; asked for no more once it closes.
+  useEffect(() => comments.follow(), [comments])
   const { notSent, processed } = comments
   return (
     <div className="session-comments" role="group" aria-label="Comments" title="Right-click a node in any pane, or lines in the Content Viewer, to add a comment">

@@ -111,7 +111,7 @@ The Files app's classes, TypeScript in the master app (`space/guidance_panel/app
 
 ## SessionComments
 
-Every comment of the session open in the page, on lines of a file or on a node, held in one FileComments client the FilesPage makes once (`sessionComments`, shared/files/session-comments.ts) and every pane uses: the Content Viewer's FileCommentsActions keep and send through it, a node of any pane is commented on through it (`targetOn`, `composingOn`, kept with FileComments.add_about on the node's path), and the guidance panel counts, sends and clears them all through it (`sendOpen`, `clearProcessed`), so a comment made in one pane shows and goes from every other. `read()` reads them as the page starts and whenever it reads the shown files again. -> FileComments.show, add_about, edit, send, send_open, remove, clear_processed
+Every comment of the session open in the page, on lines of a file or on a node, held in one FileComments client the FilesPage makes once (`sessionComments`, shared/files/session-comments.ts) and every pane uses: the Content Viewer's FileCommentsActions keep and send through it, a node of any pane is commented on through it (`targetOn`, `composingOn`, kept with FileComments.add_about on the node's path), and the guidance panel counts, sends and clears them all through it (`sendOpen`, `clearProcessed`), so a comment made in one pane shows and goes from every other. `follow()` reads them and keeps reading them every two seconds while a comment is with a chat, for as long as something shows them (the guidance panel's SessionCommentsView, a FilesPage started by a pane); the answer it gives stops that follower, and once none is left no ask is made again, even by an ask already on its way when it stopped. `read()` reads them once more, as the page reads the shown files again. A read that fails is said ("The session's comments were not read", counted once in the failures) and asked again while a comment was with a chat, so a comment the chat processes still shows processed once the server answers. `sayTakesNoComment(node)` tells the person why a node with no path takes none. -> FileComments.show, add_about, edit, send, send_open, remove, clear_processed
 
 ## SessionCommentsView
 
@@ -119,7 +119,7 @@ The guidance panel's comments, on its last line after the chat chosen (shared/fi
 
 ## NodeCommentView
 
-A node any pane draws, commented on as the Content Viewer comments on lines (shared/files/node-comment-view.tsx): right-click, Add comment; the comment on it shows as a marker by its state. The page hands every pane the one SessionComments through SessionCommentsContext, so a pane draws a node in it and needs nothing of its own; the Knowledge Graph's tree wraps each node's name in it. A node with no path, such as an area of a tree, takes no comment. -> SessionComments.targetOn, composingOn
+A node any pane draws, commented on as the Content Viewer comments on lines (shared/files/node-comment-view.tsx): right-click, Add comment; the comment on it shows as a marker by its state. The page hands every pane the one SessionComments through SessionCommentsContext, so a pane draws a node in it and needs nothing of its own; the Knowledge Graph's tree wraps each node's name in it. A node with no path, such as an area of a tree, takes no comment: a right-click on it says so, "<name> takes no comment: a comment is kept on a node's path, and the graph gives it none", and offers no menu. -> SessionComments.targetOn, composingOn, sayTakesNoComment
 
 # Collaborators
 

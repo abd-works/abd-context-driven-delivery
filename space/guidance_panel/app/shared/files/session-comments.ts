@@ -14,26 +14,47 @@ import { reasonOf } from './reason'
 export class SessionComments implements CommentHandling {
   readonly client: FileCommentsClientGenerated
   private readAgainTimer: ReturnType<typeof setTimeout> | null = null
+  // Who shows the comments now: the guidance panel, a pane of files. The comments are asked for again only while one does.
+  private followers = 0
+  // Which ask is the latest: an ask answered after a newer one, or after the last follower left, asks nothing more.
+  private asking = 0
 
   constructor(private readonly page: FilesPage) {
     this.client = FileCommentsClientGenerated.named(page.api, page.link.sessionFile)
   }
 
+  // Reads the comments and keeps them read while a comment is with a chat, until the answer this gives is called: then,
+  // once nothing else follows them, they are asked for no more, even by an ask already on its way.
+  follow(): () => void {
+    this.followers += 1
+    void this.read()
+    let isFollowing = true
+    return () => {
+      if (!isFollowing) return
+      isFollowing = false
+      this.followers -= 1
+      if (!this.followers) this.stopReading()
+    }
+  }
+
   // Reads every comment again, as the page starts and whenever it reads the files it shows again, so one another window
-  // made shows; and again every two seconds while a comment is with a chat, so the panel shows it processed once the
-  // chat has worked on it.
+  // made shows; and, while something follows them, again every two seconds while a comment is with a chat, so the panel
+  // shows it processed once the chat has worked on it. A read that fails is said, and asked again while a comment was
+  // with a chat, so the panel still shows it processed once the server answers.
   async read(): Promise<void> {
     this.stopReading()
+    const ask = this.asking
     try {
       await this.client.show()
     } catch (failure) {
       this.page.notices.fail(`The session's comments were not read: ${reasonOf(failure)}`, 'Reading the comments of the session open in the guidance page')
-      return
     }
+    if (ask !== this.asking || !this.followers) return
     if (this.every.some(comment => comment.state === 'sent')) this.readAgainTimer = setTimeout(() => void this.read(), SENT_REFRESH_MILLISECONDS)
   }
 
-  stopReading(): void {
+  private stopReading(): void {
+    this.asking += 1
     if (this.readAgainTimer) clearTimeout(this.readAgainTimer)
     this.readAgainTimer = null
   }
@@ -58,6 +79,11 @@ export class SessionComments implements CommentHandling {
     if (!node.path) return undefined
     const where = node.source?.file ? `, in ${node.source.file}` : ''
     return { anchor: node.path, about: `${node.practice} ${node.type_label} ${node.name}${where}` }
+  }
+
+  // A node with no path is right-clicked: the person is told why it takes no comment.
+  sayTakesNoComment(node: NodeData): void {
+    this.page.notices.toast(`${node.name} takes no comment: a comment is kept on a node's path, and the graph gives it none`)
   }
 
   // What the comment box on subject shows: its heading, and the comment already on it once the comments are read.

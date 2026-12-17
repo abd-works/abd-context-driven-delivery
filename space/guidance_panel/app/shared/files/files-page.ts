@@ -132,7 +132,7 @@ export class FilesPage {
     void this.readPlace()
     void this.foldKeys.read()
     void this.readWorkpathFiles()
-    void this.sessionComments.read()
+    const stopComments = this.sessionComments.follow()
     const stopFollowing = this.follow()
     const stopSyncing = this.followWindows()
     const reread = () => void this.refreshShown()
@@ -143,7 +143,7 @@ export class FilesPage {
       stopSyncing()
       this.stopRefreshing()
       this.nodes.stopRefreshing()
-      this.sessionComments.stopReading()
+      stopComments()
     }
   }
 

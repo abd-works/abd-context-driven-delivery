@@ -15,11 +15,29 @@ export const SessionCommentsContext = createContext<SessionComments | null>(null
 // so the guidance panel counts and sends it with every other pane's.
 export function NodeCommentView({ node, children }: { node: NodeData; children: ReactNode }) {
   const comments = useContext(SessionCommentsContext)
-  if (!comments || !comments.subjectOf(node)) return <>{children}</>
+  if (!comments) return <>{children}</>
+  if (!comments.subjectOf(node)) return <UncommentedNodeView comments={comments} node={node}>{children}</UncommentedNodeView>
   return (
     <CommentedNodeView comments={comments} node={node}>
       {children}
     </CommentedNodeView>
+  )
+}
+
+// A node with no path, such as an area of a tree: a right-click says it takes no comment, where a node with a path
+// offers Add comment.
+function UncommentedNodeView({ comments, node, children }: { comments: SessionComments; node: NodeData; children: ReactNode }) {
+  return (
+    <div
+      className="commentable"
+      onContextMenu={event => {
+        event.preventDefault()
+        event.stopPropagation()
+        comments.sayTakesNoComment(node)
+      }}
+    >
+      {children}
+    </div>
   )
 }
 

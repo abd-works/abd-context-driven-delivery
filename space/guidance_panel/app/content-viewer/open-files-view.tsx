@@ -18,7 +18,7 @@ import { OpenFilesBarView, wrapFailed } from './open-files-bars'
 function DrawioFileView({ page, path }: { page: FilesPage; path: string }) {
   return (
     <section className="open-file open-diagram" aria-label={path}>
-      <div className="comment-toolbar">
+      <div className="file-head-bar">
         <span className="source-path">{path}</span>
         <DrawioTabLinkView page={page} path={path} />
       </div>
@@ -34,7 +34,7 @@ function WhiteboardPointerView({ page, path }: { page: FilesPage; path: string }
   const published = entry ? publishedOf(entry) : null
   return (
     <section className="open-file" aria-label={path}>
-      <div className="comment-toolbar">
+      <div className="file-head-bar">
         <span className="source-path">{path}</span>
         {entry && published?.link ? <BoardLinkView page={page} entry={entry} published={published} /> : null}
       </div>
