@@ -10,7 +10,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 
 from expects import be_below, contain, equal, expect
 
-from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import DRAWIO, EPIC, FILES, MAP, ONE_BOOK, OTHER_STORY, SCENARIOS, SESSION, STORY, TOOLSETS
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import DRAWIO, EPIC, FILES, JAVASCRIPT, MAP, ONE_BOOK, OTHER_STORY, PYTHON, SCENARIOS, SESSION, STORY, TOOLSETS, TYPESCRIPT
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -301,4 +301,24 @@ with story("Edit Node In Practice Explorer"):
             self.seconds = time.perf_counter() - started
         with then("the Knowledge Graph Explorer no longer shows *Add one book* within one second, and *Add Book To Cart* stays open"):
             expect((self.changes["changed"], "Add one book" in self.page.under("Add Book To Cart"), self.seconds < SHOWN_WITHIN_SECONDS)).to(equal(([{"practice": "stories", "path": ONE_BOOK, "path_after": None}], False, True)))
+            self.page.leave()
+    # The page's side, what the answer told drawn under Saved, is proven in knowledge-graph-pane.test.tsx ("should say
+    # beside Saved what a remove left in the code"); here the remove as the tree sends it, through graph.batch, and what
+    # its answer tells (EditAnswered.told) (card 087f5bcfa356).
+    with scenario("A node removed that a story test still holds says why it stays"):
+        with given("the story *Add Book To Cart* holds the scenario *Add one book* in its scenarios file and in its story tests in Python, TypeScript and JavaScript"):
+            self.page = KnowledgeGraphPage()
+            expect(["Add one book" in self.page.text(file) for file in (SCENARIOS, PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([True, True, True, True]))
+        with but_("the session keeps its story tests in Python alone"):
+            self.page.keep_story_tests_in("python")
+        with when("the Person removes *Add one book* from its entry in the Knowledge Graph Explorer"):
+            # scenario = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+            # graph.batch([scenario.remove])
+            #   -> EditAnswered.told(code_left)
+            self.answer = self.page.answered("graph.batch", edits=[{"tool": "scenario.remove", "arguments": {"file": SCENARIOS, "read_path": ONE_BOOK}}])
+        with then("the scenarios file and the Python story test of *Add Book To Cart* no longer hold *Add one book*"):
+            expect(["Add one book" in self.page.text(file) for file in (SCENARIOS, PYTHON)]).to(equal([False, False]))
+        with and_("the Knowledge Graph Explorer says Saved with the TypeScript and JavaScript story tests that still hold *Add one book* under it"):
+            told = "\n".join(self.answer["edits"][0]["told"].get("code_left", []))
+            expect([file in told for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([False, True, True]))
             self.page.leave()

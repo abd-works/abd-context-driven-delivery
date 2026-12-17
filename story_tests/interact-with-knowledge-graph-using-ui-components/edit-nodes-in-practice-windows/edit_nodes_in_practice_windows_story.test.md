@@ -139,6 +139,21 @@ epic.rename("Sell Books Online")
 *When* a chat removes *Add one book* with its node tool  
 *Then* the Knowledge Graph Explorer no longer shows *Add one book* within one second, and *Add Book To Cart* stays open
 
+#### Scenario: A node removed that a story test still holds says why it stays
+
+*Given* the story *Add Book To Cart* holds the scenario *Add one book* in its scenarios file and in its story tests in Python, TypeScript and JavaScript  
+  *But* the session keeps its story tests in Python alone  
+*When* the Person removes *Add one book* from its entry in the Knowledge Graph Explorer
+
+```realization
+scenario = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+graph.batch([scenario.remove])
+  -> EditAnswered.told(code_left)
+```
+
+*Then* the scenarios file and the Python story test of *Add Book To Cart* no longer hold *Add one book*  
+  *And* the Knowledge Graph Explorer says Saved with the TypeScript and JavaScript story tests that still hold *Add one book* under it
+
 ## Story: Edit Stories Graph In Practice Explorer
 
 The Story Explorer's edits of a story's scenarios, steps and examples, each through the Stories node tool for that node.
