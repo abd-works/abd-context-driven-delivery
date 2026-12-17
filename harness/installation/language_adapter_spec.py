@@ -608,7 +608,13 @@ with description("a language adapter"):
 
         with context("for an object its show operation reads"):
             with it("should read a client it was handed unread, before drawing it"):
-                expect(self.views).to(contain("useEffect(() => {\n    if (!note.isRead) void note.show()\n  }, [note])\n  if (!note.isRead) return <p className=\"cdd-view-reading\">Reading the note…</p>"))
+                expect(self.views).to(contain("  const readFailure = useReadFirst(note, () => note.show())\n"))
+
+            with it("should say a read that failed, with the reason the server gave, instead of reading it for ever"):
+                expect(self.views).to(contain("  if (readFailure) return <ReadFailedView what=\"note\" reason={readFailure} />\n  if (!note.isRead) return <p className=\"cdd-view-reading\">Reading the note…</p>"))
+
+            with it("should take the read and the view of its failure from the shared views"):
+                expect(self.views).to(contain("import { EditableField, OperationForm, ReadFailedView, ReadOnlyField, useReadFirst } from '../../../cdd-views'"))
 
             with it("should edit a field an operation answering something else changes, and read the object again once it is saved"):
                 expect(self.views).to(contain('<EditableField label="Folder" kind="text" value={note.folder} onSave={async value => { await note.fileUnder(value as string); return note.show() }} />'))
