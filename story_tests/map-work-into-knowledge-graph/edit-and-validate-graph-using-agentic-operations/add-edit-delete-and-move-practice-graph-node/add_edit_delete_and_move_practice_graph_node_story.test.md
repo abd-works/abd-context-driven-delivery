@@ -133,3 +133,11 @@
 *When* the Agent adds a scenario named Close the board to Open Any Board through story.new_scenario  
 *Then* the Agent receives a refusal saying Open Any Board already holds Close the board  
   *And* the scenarios file holds the heading of Close the board once
+
+#### Scenario: A class added after a card whose class code declares is declared in that code too
+
+*Given* the model card of the module shop holds the class Ledger, which shop/ledger.py declares, its model written in markdown and python  
+*When* the Agent adds the class Receipt after Ledger on that card through ooad-class.new_class_after  
+*Then* the model card holds Receipt's card just after Ledger's  
+  *And* shop/ledger.py declares Receipt just after Ledger, its description as its doc comment  
+  *And* the Agent is answered Receipt at shop/receipt, the one path the graph holds it at

@@ -560,6 +560,22 @@ with description("a class added just after a class card of a module's model mark
             self.project.call("ooad-class.edit_description", file=_MODEL, read_path="tools/bot", description="A robot.")
             expect(self.project.text(_MODEL)).to(contain("## Bot\n\nA robot.\n"))
 
+    # Card 5ccdc8d8fc57: ooad-class.new_class_after LinkedFile after FileText on space/session/files/.context/files-model.md
+    # wrote the card and no class in file_manager.py, which declares FileText, while new_member writes both.
+    with context("that the code declares too, with the code's language active"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"))
+            self.answered = self.project.call("ooad-class.new_class_after", file=_MODEL, read_path=_QUEUE, name="Bot", description="A robot the chat hands cards to.")
+
+        with it("should write the new class's card between that card and the next"):
+            expect(self.project.text(_MODEL)).to(contain("+ show(): Queue\n\n## Bot\n\nA robot the chat hands cards to.\n\n## GivenAnswer\n"))
+
+        with it("should declare the new class just after that class in its code, its description as its doc comment"):
+            expect(self.project.text(_CODE)).to(equal(_FILES[_CODE] + '\n\nclass Bot:\n    """A robot the chat hands cards to."""\n\n    pass\n'))
+
+        with it("should answer the class at the path its code gives it"):
+            expect(self.answered["path"]).to(equal("tools/prompt-queue/bot"))
+
     # Card b79f8c85c203: ooad-class.new_class_after on harness/graph/.context/graph-populate-model.md after FileTexts
     # answered FileTexts, the class it was called on, rather than the class it added.
     with description("by a chat's agent"):

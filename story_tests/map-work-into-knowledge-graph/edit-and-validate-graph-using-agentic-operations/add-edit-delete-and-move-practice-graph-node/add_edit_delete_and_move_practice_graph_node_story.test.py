@@ -358,3 +358,15 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             expect(self.refused).to(contain("Open Any Board already holds a scenario called Close the board"))
         with and_("the scenarios file holds the heading of Close the board once"):
             expect(self.project.text_of(SCENARIOS_FILE).count("#### Scenario: Close the board")).to(equal(1))
+    with scenario("A class added after a card whose class code declares is declared in that code too"):
+        with given("the model card of the module shop holds the class Ledger, which shop/ledger.py declares, its model written in markdown and python"):
+            self.shop = EditedProject(_SHOP)
+        with when("the Agent adds the class Receipt after Ledger on that card through ooad-class.new_class_after"):
+            self.answered = self.shop.call("ooad-class.new_class_after", file=_SHOP_CARD, read_path="shop/ledger", name="Receipt", description="What a sale gives the shopper.")
+        with then("the model card holds Receipt's card just after Ledger's"):
+            expect(self.shop.texts[_SHOP_CARD]).to(equal(f"{_SHOP[_SHOP_CARD]}\n## Receipt\n\nWhat a sale gives the shopper.\n"))
+        with and_("shop/ledger.py declares Receipt just after Ledger, its description as its doc comment"):
+            expect(self.shop.texts[_LEDGER_CODE]).to(equal(f'{_SHOP[_LEDGER_CODE]}\n\nclass Receipt:\n    """What a sale gives the shopper."""\n\n    pass\n'))
+        with and_("the Agent is answered Receipt at shop/receipt, the one path the graph holds it at"):
+            held = [node.path for node in self.shop.graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass") if node.name == "Receipt"]
+            expect((self.answered["path"], held)).to(equal(("shop/receipt", ["shop/receipt"])))
