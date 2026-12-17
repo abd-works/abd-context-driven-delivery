@@ -24,8 +24,8 @@ const ALL_FILES = [...WORKPATH_FILES, fileOf('c/vb/hr/e/story-1.md'), fileOf('sc
 const VIOLATION = { rule: 'verb-noun-format', practice: 'stories', node_id: 'node-1', subject: '', location: '.context/story-map.md', line: 12, end_line: 12, message: 'Name the story with a verb', severity: 'violation', scope: '', source: [] }
 const VIOLATIONS = { path: '.sessions/release-2/validation-reports', rules: [{ fidelity: { slug: 'stories-story-map' }, rule: { slug: 'verb-noun-format' }, count: 1, violations: [{ violation: VIOLATION, fix: '', false: '', comment_subject: { anchor: '', about: '' } }] }] }
 
-// Seed: the nodes the graph reads from each file and folder, as session.file_nodes answers them: the story Pay is in the
-// areas impacted already, and the graph reads nothing from the notes.
+// Seed: the nodes the graph reads from each file and folder, as the session finds them for session.add_file_to_area: the
+// story Pay is in the areas impacted already, and the graph reads nothing from the notes.
 const CART = { practice: 'clean_engineering', path: 'shop/cart', name: 'Cart', kind: 'Class' }
 const ORDER = { practice: 'clean_engineering', path: 'shop/order', name: 'Order', kind: 'Class' }
 const REFUND = { practice: 'clean_engineering', path: 'shop/refund', name: 'Refund', kind: 'Class' }
@@ -60,7 +60,7 @@ class FakeFilesServer implements CddApi {
     this.posts.push({ path, body })
     const refusal = Object.entries(this.refused).find(([ending]) => path.endsWith(ending))
     if (refusal) throw new Error(refusal[1])
-    if (path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
+    if (path.startsWith('/session/') && path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
     if (path.endsWith('/guidance-selection')) return { version: 1, stages: [], practices: [], formats: [], fidelities: ['stories-story-map'] } as Result
     if (path.endsWith('/guidance-selection-after')) return new Promise(() => undefined)
     if (path.endsWith('/fidelity-files')) return { 'stories-story-map': { markdown: [fileOf('.context/story-map.md')] } } as Result
@@ -69,16 +69,21 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/delete-file')) return body.path as Result
     if (path.endsWith('/check-changed-artifact')) return (this.putOff ? { path: body.path, checked: [], put_off: this.putOff } : { path: body.path, checked: String(body.path).startsWith('docs') ? [] : ['stories-story-map'], put_off: '' }) as Result
     if (path.endsWith('/areas')) return structuredClone(this.areas) as Result
-    if (path.endsWith('/file-nodes')) return NODES_READ_FROM[String(body.path)] as Result
-    if (path.endsWith('/add-to-area')) return this.addedToArea(String(body.area), String(body.practice), body.paths as string[]) as Result
+    if (path.endsWith('/add-file-to-area')) return this.addedToArea(String(body.path), String(body.area)) as Result
     if (path.endsWith('/violations-of')) return (String(body.path).startsWith('docs') ? { ...VIOLATIONS, rules: [] } : VIOLATIONS) as Result
     return null
   }
 
-  private addedToArea(area: string, practice: string, paths: string[]): Record<string, Record<string, string[]>> {
+  // What session.add_file_to_area answers: each node path holds added to area once, what it held already, and the words
+  // the session says of it, which the page shows as they are.
+  private addedToArea(path: string, area: string): Record<string, unknown> {
     const held = this.areas[area]!
-    held[practice] = [...new Set([...(held[practice] ?? []), ...paths])]
-    return structuredClone(this.areas)
+    const nodes = NODES_READ_FROM[path] ?? []
+    const already = nodes.filter(node => held[node.practice]?.includes(node.path))
+    const added = nodes.filter(node => !already.includes(node))
+    for (const node of added) held[node.practice] = [...(held[node.practice] ?? []), node.path]
+    const said = nodes.length ? `${added.map(node => node.name).join(', ')} said by the session` : `${path} reads nothing, said by the session`
+    return { path, area, added, already_held: already, said }
   }
 
   posted(ending: string): { path: string; body: Record<string, unknown> }[] {
@@ -197,25 +202,21 @@ describe('Add File Or Folder To Area', () => {
     })
   })
 
-  it('should say which node was added, and to which area', async () => {
-    expect((await added('shop/cart.py', 'areas_impacted')).page.state.toasts).toContain('Cart added to Areas impacted')
+  it('should say what the session says it added', async () => {
+    expect((await added('shop/cart.py', 'areas_impacted')).page.state.toasts).toEqual(['Cart said by the session'])
   })
 
   // Scenario Outline: Add what a file or folder holds
   describe.each([
-    ['a package of two classes', 'shop', { clean_engineering: ['shop'], bdd: ['cart-spec'] }, 'shop and cart_spec added to Primary area of change'],
-    ['a code file of two classes', 'shop/orders.py', { clean_engineering: ['shop/order', 'shop/refund'] }, 'Order and Refund added to Primary area of change'],
-    ['a scenarios file', SCENARIOS_FILE, { stories: [ADD_ONE_BOOK.path] }, 'Add one book added to Primary area of change'],
-    ['the story map', '.context/story-map.md', { stories: ['sell-books'] }, 'Sell Books added to Primary area of change'],
-  ])('with %s', (_what, path, held, said) => {
-    it('should add what the session says it holds, each under its practice, and say so', async () => {
-      const { page, server } = await added(path, 'primary_area_of_change')
-      expect([server.areas.primary_area_of_change, page.state.toasts]).toEqual([held, [said]])
+    ['a package of two classes', 'shop', { clean_engineering: ['shop'], bdd: ['cart-spec'] }],
+    ['a code file of two classes', 'shop/orders.py', { clean_engineering: ['shop/order', 'shop/refund'] }],
+    ['a scenarios file', SCENARIOS_FILE, { stories: [ADD_ONE_BOOK.path] }],
+    ['the story map', '.context/story-map.md', { stories: ['sell-books'] }],
+  ])('with %s', (_what, path, held) => {
+    it('should add it through the session in one call', async () => {
+      const { server } = await added(path, 'primary_area_of_change')
+      expect([server.areas.primary_area_of_change, server.posted('/add-file-to-area').map(post => post.body)]).toEqual([held, [{ path, area: 'primary_area_of_change' }]])
     })
-  })
-
-  it('should name the first three nodes of many and count the rest', async () => {
-    expect((await added('shop/many.py', 'primary_area_of_change')).page.state.toasts).toEqual(['Cart, Order, Refund and 2 more added to Primary area of change'])
   })
 
   // Scenario: Keep what the area already holds once
@@ -230,13 +231,6 @@ describe('Add File Or Folder To Area', () => {
       expect((await addedAgain()).server.areas.areas_impacted).toEqual({ clean_engineering: ['shop/cart', 'shop/refund'] })
     })
 
-    it('should say it is there already', async () => {
-      expect((await addedAgain()).page.state.toasts).toEqual(['Cart is already in Areas impacted'])
-    })
-
-    it('should say which node was added and which was there, of a file of two', async () => {
-      expect((await addedAgain('shop/orders.py')).page.state.toasts).toEqual(['Order added to Areas impacted; Refund is already in it'])
-    })
   })
 
   // Scenario: Add a file the graph has not read yet. That the session reads it first is proved by session_filter_spec.py.
@@ -246,12 +240,12 @@ describe('Add File Or Folder To Area', () => {
 
   // Scenario: Refuse a file the graph reads nothing from
   describe('with a file the graph reads nothing from', () => {
-    it('should say why it was not added', async () => {
-      expect((await added('docs/notes.md', 'areas_depended_on')).page.state.toasts).toEqual(['docs/notes.md was not added to Areas depended on: the knowledge graph reads nothing from it'])
+    it('should say what the session says of it', async () => {
+      expect((await added('docs/notes.md', 'areas_depended_on')).page.state.toasts).toEqual(['docs/notes.md reads nothing, said by the session'])
     })
 
     it('should leave the area as it was', async () => {
-      expect((await added('docs/notes.md', 'areas_depended_on')).server.posted('/add-to-area')).toEqual([])
+      expect((await added('docs/notes.md', 'areas_depended_on')).server.areas.areas_depended_on).toEqual({})
     })
   })
 
@@ -259,7 +253,7 @@ describe('Add File Or Folder To Area', () => {
   describe('with a file deleted since it was listed', () => {
     async function refused() {
       const server = new FakeFilesServer()
-      server.refused['/file-nodes'] = 'nothing at shop/old_cart.py'
+      server.refused['/add-file-to-area'] = 'nothing at shop/old_cart.py'
       return added('shop/old_cart.py', 'areas_impacted', server)
     }
 
@@ -272,16 +266,6 @@ describe('Add File Or Folder To Area', () => {
     it('should leave the area as it was', async () => {
       expect((await refused()).server.areas.areas_impacted).toEqual({ stories: [PAY] })
     })
-  })
-
-  it('should name what was added before the session refused the rest', async () => {
-    const server = new FakeFilesServer()
-    const answer = server.post.bind(server)
-    server.post = async <Result>(path: string, body: Record<string, unknown> = {}) => {
-      if (body.practice === 'bdd') throw new Error('no node of bdd is at cart-spec')
-      return answer<Result>(path, body)
-    }
-    expect((await added('shop', 'areas_impacted', server)).page.state.failures.map(shown => shown.failure)).toEqual(['Only shop of shop was added to Areas impacted: no node of bdd is at cart-spec'])
   })
 
   // The graph view shows only the session's areas once they hold a node (session.graph_trees).

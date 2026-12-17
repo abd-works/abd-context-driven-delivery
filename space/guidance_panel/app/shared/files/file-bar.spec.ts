@@ -32,7 +32,7 @@ class FakeFilesServer implements CddApi {
   constructor(private readonly unchanged: string[] = []) {}
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    if (path.endsWith('/show')) return { practices: {} } as Result
+    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {} } as Result
     const changed = (named: string) => entry(named, !this.unchanged.includes(named))
     if (path.endsWith('/fidelity-files')) return byFidelity(body, { markdown: [changed(STORY_MAP)], python: [changed(ORDER), changed(CART)] }) as Result
     return selected(path) as Result | null
@@ -44,7 +44,7 @@ class FakeFilesServer implements CddApi {
 // generated yet, the session's sketch is every fidelity's, and a note under the root belongs to no fidelity.
 class PlainFolderServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    if (path.endsWith('/show')) return { practices: {}, is_repository: false } as Result
+    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {}, is_repository: false } as Result
     const work = (named: string) => ({ ...entry(named), is_in_changes: true })
     const missing = { ...entry(CART), exists: false }
     if (path.endsWith('/fidelity-files')) return byFidelity(body, { markdown: [work(STORY_MAP)], python: [work(ORDER), missing] }) as Result
@@ -448,7 +448,7 @@ describe('a whiteboard file in the file bar', () => {
 // A server answering files the branch changed in nested folders, src holding a file of its own beside two folders.
 class NestedFilesServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    if (path.endsWith('/show')) return { practices: {} } as Result
+    if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {} } as Result
     if (path.endsWith('/fidelity-files')) return byFidelity(body, { python: [entry('src/main.py', true), entry('src/checkout/order.py', true), entry('src/pay/card.py', true)] }) as Result
     return selected(path) as Result | null
   }
