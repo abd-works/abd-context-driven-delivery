@@ -177,7 +177,7 @@ function PaneOfPanel({ panel }: { panel: GuidancePanel }) {
   return (
     <>
       <FailureIconView failures={failures} />
-      <KnowledgeGraphPane practicesOn={panel.practicesOn} patternsOn={panel.patterns?.on ?? null} nodeFilter={panel.graphFilter} rulesCounted={panel.graphCounted} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} session={files.session} paths={PAGE_FILES} onAskPanelAgain={() => void panel.readMissingChoice()} />
+      <KnowledgeGraphPane practicesOn={panel.selection.practicesOn} patternsOn={panel.patterns.shown?.on ?? null} nodeFilter={panel.selection.graphFilter} rulesCounted={panel.selection.graphCounted} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} session={files.session} paths={PAGE_FILES} onAskPanelAgain={() => void panel.readMissingChoice()} />
     </>
   )
 }

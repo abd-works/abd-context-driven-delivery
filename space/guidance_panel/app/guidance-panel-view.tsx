@@ -27,16 +27,16 @@ export function GuidancePanelView({ panel, rightPanel, comments, look, failures,
     <header className="guidance-panel" aria-label="Guidance panel">
       <div className="guidance-panel-head">
         <SessionsView session={panel.session} names={panel.session ? panel.sessionNames : []} opening={panel.opening} onOpen={(name) => void panel.openNamed(name)} />
-        <GuidanceSelectionView selection={panel.guidance} onToggle={(part, name) => void panel.toggleGuidance(part, name)} onOpenViolations={(practice) => void rightPanel?.openPractice(practice, panel.fidelitiesCountedOf(practice))} />
+        <GuidanceSelectionView selection={panel.selection.guidance} onToggle={(part, name) => void panel.selection.toggle(part, name)} onOpenViolations={(practice) => void rightPanel?.openPractice(practice, panel.selection.fidelitiesCountedOf(practice))} />
         <WordmarkView look={look} />
       </div>
       <div className="guidance-panel-bar">
-        <PaneTogglesView panes={panel.panes ?? []} onTurn={(kind, isOn) => void panel.turnPaneOn(kind, isOn)} />
-        {panel.patterns?.choices ? <PatternTogglesView patterns={panel.patterns.choices} onToggle={(pattern) => void panel.togglePattern(pattern)} onAddFolder={() => void panel.addPatternFolder()} /> : null}
+        <PaneTogglesView panes={panel.panes.shown ?? []} onTurn={(kind, isOn) => void panel.panes.turnOn(kind, isOn)} />
+        {panel.patterns.shown?.choices ? <PatternTogglesView patterns={panel.patterns.shown.choices} onToggle={(pattern) => void panel.patterns.toggle(pattern)} onAddFolder={() => void panel.patterns.addFolder()} /> : null}
       </div>
       <div className="guidance-panel-sending">
         <LookToggleView look={look} />
-        <FixSendingView fixSending={panel.fixSending} onChoose={(chat) => void panel.chooseChat(chat)} onTurn={(isOn) => void panel.sendDirectly(isOn)} />
+        <FixSendingView fixSending={panel.fixSending.client} onChoose={(chat) => void panel.fixSending.choose(chat)} onTurn={(isOn) => void panel.fixSending.sendDirectly(isOn)} />
         {comments ? <SessionCommentsView comments={comments} onShowList={() => rightPanel?.showComments()} /> : null}
         <FailureIconView failures={failures} files={files} />
       </div>

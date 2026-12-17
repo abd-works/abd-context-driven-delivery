@@ -96,14 +96,14 @@ export function openPage(server: PanesServer): { panel: GuidancePanel; failures:
 function GuidancePage({ panel, failures }: { panel: GuidancePanel; failures: GraphFailures }) {
   const [, redraw] = useReducer((drawn: number) => drawn + 1, 0)
   useEffect(() => panel.onChanged(redraw), [panel])
-  const uis: Record<string, ReactNode> | null = panel.session ? Object.fromEntries((panel.panes ?? []).map(({ kind, title }) => [kind, <p key={kind}>{`${title} UI`}</p>])) : null
+  const uis: Record<string, ReactNode> | null = panel.session ? Object.fromEntries((panel.panes.shown ?? []).map(({ kind, title }) => [kind, <p key={kind}>{`${title} UI`}</p>])) : null
   return (
     <>
       <header className="guidance-panel" aria-label="Guidance panel">
-        <PaneTogglesView panes={panel.panes ?? []} onTurn={(kind, isOn) => void panel.turnPaneOn(kind, isOn)} />
+        <PaneTogglesView panes={panel.panes.shown ?? []} onTurn={(kind, isOn) => void panel.panes.turnOn(kind, isOn)} />
         <FailureIconView failures={failures} />
       </header>
-      <PanesView panes={panel.panes} uis={uis} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+      <PanesView panes={panel.panes.shown} uis={uis} onMakeParent={(kind, isParent) => void panel.panes.makeParent(kind, isParent)} onTurnOff={(kind) => void panel.panes.turnOn(kind, false)} />
     </>
   )
 }

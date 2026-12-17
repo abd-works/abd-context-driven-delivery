@@ -72,7 +72,7 @@ function StagesOfPanel({ panel }: { panel: GuidancePanel }) {
   useEffect(() => panel.onChanged(redraw), [panel])
   return (
     <header className="guidance-panel" aria-label="Guidance panel">
-      <GuidanceSelectionView selection={panel.guidance} onToggle={(part, name) => void panel.toggleGuidance(part, name)} onOpenViolations={() => undefined} />
+      <GuidanceSelectionView selection={panel.selection.guidance} onToggle={(part, name) => void panel.selection.toggle(part, name)} onOpenViolations={() => undefined} />
     </header>
   )
 }

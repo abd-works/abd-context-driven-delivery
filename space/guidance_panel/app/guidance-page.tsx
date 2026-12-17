@@ -38,7 +38,7 @@ export function GuidancePage() {
     void panel.open();
     const comeBack = () => void panel.refresh();
     window.addEventListener('focus', comeBack);
-    const stopWatching = panel.watchFixSending();
+    const stopWatching = panel.fixSending.watch();
     return () => {
       window.removeEventListener('focus', comeBack);
       stopWatching();
@@ -55,7 +55,7 @@ export function GuidancePage() {
       <GuidancePanelView panel={panel} rightPanel={rightPanel} comments={shownFiles?.sessionComments ?? null} look={look} failures={failures} files={shownFiles} />
       <div className="guidance-page-body">
         <SessionCommentsContext.Provider value={shownFiles?.sessionComments ?? null}>
-          <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, panel.graphCounted, files, (practice) => void rightPanel?.openPractice(practice, panel.fidelitiesCountedOf(practice))) : null} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+          <PanesView panes={panel.panes.shown} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.selection.practicesOn, panel.patterns.shown?.on ?? null, panel.selection.graphFilter, panel.selection.graphCounted, files, (practice) => void rightPanel?.openPractice(practice, panel.selection.fidelitiesCountedOf(practice))) : null} onMakeParent={(kind, isParent) => void panel.panes.makeParent(kind, isParent)} onTurnOff={(kind) => void panel.panes.turnOn(kind, false)} />
         </SessionCommentsContext.Provider>
         <RightPanelView panel={rightPanel} files={shownFiles} />
         <FailuresPaneView failures={failures} files={shownFiles} />

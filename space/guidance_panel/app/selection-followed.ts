@@ -1,0 +1,138 @@
+import { SessionClientGenerated, type GuidanceSelectionData, type SessionData } from '@cdd/space/session/session';
+import type { SelectionPart } from '@session-practices/guidance-selection-view';
+
+import type { PageApi } from './page-api';
+import type { PanelCalls } from './panel-calls';
+
+// How long the panel waits before it reads the guidance selection again after a read failed, as while the cdd server
+// restarts, so a server that is down is not asked many times a second.
+const RETRY_MILLISECONDS = 1_000;
+
+const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+// The reads of the choice the panes that show the graph wait on, each by what it is, as its failure says it.
+const STAGES_READ = 'Reading the stages and practices';
+const FILTER_READ = 'Reading what the stages, practices and formats show';
+
+/**
+ * The open session's guidance selection as the panel last read it, followed with one waiting read after another, and the graph filter and rule counts it narrows every view of the graph to.
+ */
+export class SelectionFollowed {
+  guidance: GuidanceSelectionData | null = null;
+  // What the selection narrows every view of the graph to (session.graph_filter), as one text, so a pane that reads it
+  // can tell when it changed; null until it is read for the selection drawn.
+  graphFilter: string | null = null;
+  // What the selection whose graph filter is graphFilter counts, each collection of rules by its key with its count, one
+  // to a line: the Knowledge Graph reads its trees again when it changes, so each node's count stands beside the chips,
+  // even while every file shows and a stage pressed leaves the filter as it was (card c77daee41733). Set with
+  // graphFilter, so a press read again changes both at once and the trees are read once; null with it.
+  graphCounted: string | null = null;
+  // The session whose selection is followed; null until one is open.
+  private session: SessionData | null = null;
+  // Counts the sessions followed, so an answer about the session before is dropped.
+  private generation = 0;
+  // The version of the selection whose graph filter was asked for last, so an answer about an older one is dropped.
+  private filterAskedFor = -1;
+  // The read of the graph filter under way, so a Retry waits on it rather than asking again; null while none runs.
+  private filterReading: Promise<void> | null = null;
+  // The read of the stages and practices under way, so a Retry waits on it rather than asking again; null while none runs.
+  private stagesReading: Promise<boolean> | null = null;
+
+  constructor(
+    private readonly api: PageApi,
+    private readonly calls: PanelCalls,
+  ) {}
+
+  // The practices on, as one text, so a pane that reads them can tell when they changed; null until they are read.
+  get practicesOn(): string | null {
+    return this.guidance?.practices.filter((practice) => practice.is_selected).map((practice) => practice.key).join(',') ?? null;
+  }
+
+  // The fidelities of practice whose rules the selection counts, by their names, empty for the practice's shared rules,
+  // as a count of the practice opens its violations (RightPanel.openPractice).
+  fidelitiesCountedOf(practice: string): string[] {
+    return (this.guidance?.rules ?? []).map((rules) => rules.key.split('/')).filter(([key]) => key === practice).map(([, fidelity = '']) => fidelity);
+  }
+
+  // Follows session's guidance selection from its start, in place of the session followed before.
+  follow(session: SessionData): void {
+    this.session = session;
+    this.guidance = null;
+    this.graphFilter = null;
+    this.graphCounted = null;
+    this.stagesReading = null;
+    this.generation += 1;
+    void this.followFrom(this.generation);
+  }
+
+  // A press on a stage, practice, collection or format group. The session decides what it changes: a format group is
+  // chosen alone, in place of the others, while a pane other than the File Explorer is the parent (Session.toggle_guidance,
+  // PaneLayout.chooses_one_format), so a parent chosen in another window or by a chat counts.
+  async toggle(part: SelectionPart, name: string): Promise<void> {
+    const generation = this.generation;
+    await this.calls.attempt(`Changing the ${part} ${name}`, async () => this.accept(await this.sessionClient().toggleGuidance(part, name), generation));
+  }
+
+  // The stages and practices are read when they are missing, at once rather than at the next try, or their read under way
+  // waited on; the graph filter is read when it is missing, or waited on while its read runs.
+  async readMissing(): Promise<void> {
+    if (!this.guidance) return void (await (this.stagesReading ?? this.readStages(this.generation)));
+    if (this.graphFilter !== null) return;
+    await (this.filterReading ?? this.readGraphFilter(this.guidance.version, this.generation));
+  }
+
+  private sessionClient(): SessionClientGenerated {
+    return new SessionClientGenerated(this.api, this.session);
+  }
+
+  // One waiting read after another, so a press made on the chat bar or in another window draws here at once; it stops
+  // when another session is followed. A read a Retry started meanwhile is waited on rather than asked again.
+  private async followFrom(generation: number): Promise<void> {
+    while (generation === this.generation) {
+      const isRead = await (this.stagesReading ?? this.readStages(generation));
+      if (!isRead) await wait(RETRY_MILLISECONDS);
+    }
+  }
+
+  // Reads the open session's stages and practices, waiting for the next change once they are read; kept as the read under
+  // way until it ends (stagesReading).
+  private readStages(generation: number): Promise<boolean> {
+    const reading = this.calls.attempt(STAGES_READ, async () => {
+      const session = this.sessionClient();
+      this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version) : await session.guidanceSelection(), generation);
+    }).finally(() => {
+      if (this.stagesReading === reading) this.stagesReading = null;
+    });
+    this.stagesReading = reading;
+    return reading;
+  }
+
+  // An answer older than the selection drawn is one a press has already moved past.
+  private accept(answer: GuidanceSelectionData | null, generation: number): void {
+    if (!answer || generation !== this.generation || (this.guidance && answer.version <= this.guidance.version)) return;
+    this.guidance = answer;
+    this.calls.changed();
+    void this.readGraphFilter(answer.version, generation);
+  }
+
+  // Reads what the selection of version narrows the graph to; working it out lists the session's files, so it is asked
+  // apart from the selection, whose presses draw at once. The read under way is kept until it ends (filterReading).
+  private readGraphFilter(version: number, generation: number): Promise<void> {
+    this.filterAskedFor = version;
+    const reading = this.readFilterOf(version, generation).finally(() => {
+      if (this.filterReading === reading) this.filterReading = null;
+    });
+    this.filterReading = reading;
+    return reading;
+  }
+
+  // An answer dropped as about an older selection says nothing of the failure of the read of the one drawn.
+  private async readFilterOf(version: number, generation: number): Promise<void> {
+    await this.calls.attempt(FILTER_READ, async () => {
+      const filter = await this.sessionClient().graphFilter();
+      if (generation !== this.generation || version !== this.filterAskedFor) return;
+      this.graphFilter = JSON.stringify(filter ?? null);
+      this.graphCounted = (this.guidance?.rules ?? []).map((rules) => `${rules.key}:${rules.violation_count}`).join('\n');
+    });
+  }
+}

@@ -65,8 +65,9 @@ The page's one way to its server: every call names the checkout the page is open
 The *GuidancePanel* is the view model of the panel's pane. It is made with the generated client of each domain object at the top of the panel, handed in by the page, and keeps them while the page is open. It does no object's work: each operation belongs to the client of the object it changes.
 
 - **Parts.** The GuidancePanel holds the client of each object at the top of the panel; the objects under them, such as the stages, practices, rules and panes, come from those objects' own data.
+- **Opening a session.** The GuidancePanel opens the session and hands it to its parts: [PanelPanes](#panelpanes), [PanelFixSending](#panelfixsending), [PanelPatterns](#panelpatterns) and [SelectionFollowed](#selectionfollowed), each making its calls through the one [PanelCalls](#panelcalls), so every failure reaches the error icon and every view is told once a call ends.
 
-+ GuidancePanel(repos: ReposClientGenerated, sessions: SessionsClientGenerated, session: SessionClientGenerated, guidance: GuidanceSelectionClientGenerated, layout: PaneLayoutClientGenerated, repo: RepoClientGenerated, fixSending: FixSendingClientGenerated, health: ServerHealthClientGenerated, version: CddVersionClientGenerated)
++ GuidancePanel(repos: ReposClientGenerated, sessions: SessionsClientGenerated, session: SessionClientGenerated, repo: RepoClientGenerated, health: ServerHealthClientGenerated, version: CddVersionClientGenerated)
 	// a panel never shows a part whose client it was not handed
 
 // Parts
@@ -74,10 +75,7 @@ The *GuidancePanel* is the view model of the panel's pane. It is made with the g
 + << association >> repos: ReposClientGenerated
 + << association >> sessions: SessionsClientGenerated
 + << association >> session: SessionClientGenerated
-+ << association >> guidance: GuidanceSelectionClientGenerated
-+ << association >> layout: PaneLayoutClientGenerated
 + << association >> repo: RepoClientGenerated
-+ << association >> fixSending: FixSendingClientGenerated
 + << association >> health: ServerHealthClientGenerated
 + << association >> version: CddVersionClientGenerated
 + << composition >> failures: FailureClient[]
@@ -86,6 +84,14 @@ The *GuidancePanel* is the view model of the panel's pane. It is made with the g
 	// shown only when the session works on a branch of its own, never on main
 + choiceFailure: string
 	// why the choice the panes that show the graph wait on is still missing, in the panel's own words: the failure of its last read; the Knowledge Graph says it beside Retry
++ << composition >> panes: PanelPanes
+	// the panes, each on or off and which is the parent
++ << composition >> fixSending: PanelFixSending
+	// where every window's messages go
++ << composition >> patterns: PanelPatterns
+	// the open session's patterns
++ << composition >> selection: SelectionFollowed
+	// the open session's guidance selection, followed, with the graph filter it narrows every view of the graph to
 ----
 + refresh(): void
 	// reads the page's own session again by its name, kept in the page's address, so another page or chat opening a session on the same checkout leaves it as it is
@@ -1122,3 +1128,65 @@ The *CddVersionView* draws the version badge, marked when it stands behind; Upda
 	-> CddVersionViewGenerated.render
 + update(): void
 	-> FixSendingClientGenerated.send
+
+## PanelCalls
+
+How every part of the panel makes a call: each failure told to the panel's error icon, and every view told once the call ends.
+
+------
+----
++ onChanged(listener: () => void): () => void
++ attempt(what: string, work: () => Promise<void>): Promise<boolean>
++ changed(): void
+
+## PanelPanes
+
+The panes as the pane layout holds them, each on or off and which is the parent, turned on and off and made the parent for every checkout of the repository.
+
+------
++ shown: PaneData[] | null
+----
++ read(): Promise<boolean>
++ open(kinds: string[]): Promise<void>
++ turnOn(kind: string, isOn: boolean): Promise<void>
++ makeParent(kind: string, isParent: boolean): Promise<void>
++ isOn(kind: string): boolean
+
+## PanelFixSending
+
+Where every window's messages go, as the panel reads and changes it: the chat chosen and Send directly.
+
+------
++ client: FixSendingClientGenerated
+----
++ read(openedFrom: string): Promise<boolean>
++ watch(interval: number): () => void
++ choose(chat: string): Promise<void>
++ sendDirectly(isOn: boolean): Promise<void>
+
+## PanelPatterns
+
+The open session's patterns as the panel shows them, asked one after another so two presses at once are both kept.
+
+------
++ shown: SessionPatterns | null
+----
++ openFor(session: string): void
++ read(): Promise<void>
++ toggle(pattern: string): Promise<void>
++ addFolder(): Promise<void>
+
+## SelectionFollowed
+
+The open session's guidance selection as the panel last read it, followed with one waiting read after another, and the graph filter and rule counts it narrows every view of the graph to.
+
+------
++ guidance: GuidanceSelectionData | null
++ graphFilter: string | null
++ graphCounted: string | null
++ practicesOn: string | null
+----
++ fidelitiesCountedOf(practice: string): string[]
++ follow(session: SessionData): void
++ toggle(part: SelectionPart, name: string): Promise<void>
++ readMissing(): Promise<void>
