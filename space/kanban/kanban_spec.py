@@ -1252,6 +1252,31 @@ with description("a ticket") as self:
             with it("should write no move into any child's session log"):
                 expect([family_files(self.root, name)[1] for name in self.children]).to(equal([self.before[name][1] for name in self.children]))
 
+        # Card f35388ae2983: a closed parent's folder was moved out of Complete before its place was written, so a write
+        # that failed left it reopened in the stage it was closed from.
+        with context("with a closed parent whose session.json cannot be written once it is reopened"):
+            with before.each:
+                sessions = SessionsFolder()
+                sessions.session("pawplace", title="PawPlace", closed=True)
+                sessions.session("pet-visits", title="Pet visits", scope="feature", parent="pawplace", closed=True)
+                self.root = sessions.root
+                self.board = Board(Sessions.of_project(sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
+                held_open, written = (self.root / "pawplace" / "session.json").resolve(), JsonFile.write
+
+                def write(file, json_object):
+                    if Path(file.path).resolve() == held_open:
+                        raise PermissionError(f"{file.path} is held open by another program")
+                    return written(file, json_object)
+
+                with patch.object(JsonFile, "write", write):
+                    self.refusal = refusal_of(lambda: self.board.placement.ticket("pawplace").move_to("Specification"))
+
+            with it("should refuse the move, saying why the parent's file could not be written"):
+                expect(str(self.refusal)).to(contain("held open by another program"))
+
+            with it("should leave the parent closed, in Complete"):
+                expect(column_of(self.board, "pawplace")).to(equal("Complete"))
+
     # A stacked child is no card of its own in any column, so a drop above or below it orders nothing; the drop once
     # moved the ticket into the other's stage first, and kept that move while answering the refusal.
     with context("that is stacked inside its parent, beside a ticket in another stage"):

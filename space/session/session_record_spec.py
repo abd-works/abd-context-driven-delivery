@@ -1,14 +1,17 @@
 """A session's record: its session.json read into typed fields, an older file upgraded as it is read, and the fields an
 owner outside the session keeps there changed by that owner alone."""
 import json
+import os
 import threading
+from unittest.mock import patch
 
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.installation.json_file import JsonFileUnreadable
+from harness.installation.json_file import JsonFile, JsonFileUnreadable
+from harness.process.file_swap import FileSwap
 from space.session import Sessions
-from space.session.session_record import SessionFieldOwnedError, SessionRecordMissingError
+from space.session.session_record import RecordChanges, SessionFieldOwnedError, SessionRecordMissingError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 # Seed: a session.json as a server before the typed record wrote it: a practice's on-switch and formats under
@@ -242,3 +245,67 @@ with description("a session's record") as self:
         # Main is listed on the board before anything is saved in it, so it has no session.json to read yet.
         with it("should pass main before anything is saved in it"):
             Sessions(self.project.root).named("main").record.refuse_unreadable()
+
+    # Card f35388ae2983: a write of several session.json files that failed put back those written before it one by one
+    # and stopped at the first it could not put back, leaving the earlier ones changed and the write's own failure
+    # hidden behind the put back's.
+    with context("written with the records of other sessions as one"):
+        with before.each:
+            self.records = {name: self._seeded(name) for name in ("a-refund", "B-refund", "c-refund")}
+
+        def _seeded(self, name):
+            folder = self.project.root / ".sessions" / name
+            folder.mkdir(parents=True)
+            (folder / "session.json").write_text(json.dumps({"name": name, "title": name}), encoding="utf-8")
+            return Sessions(self.project.root).named(name).record
+
+        def _changes(self, names):
+            return RecordChanges([self.records[name].change(lambda fields: fields.raw.update(stage="Specification"), "stage") for name in names])
+
+        def _text(self, name):
+            return (self.project.root / ".sessions" / name / "session.json").read_text(encoding="utf-8")
+
+        with context("that one cannot write, after one it then cannot put back"):
+            with before.each:
+                self.before = {name: self._text(name) for name in self.records}
+                unwritable, stuck = (self.project.root / ".sessions" / name / "session.json" for name in ("c-refund", "B-refund"))
+                written, put_back = JsonFile.write, FileSwap.write_bytes
+
+                def write(file, json_object):
+                    if file.path == unwritable:
+                        raise PermissionError(f"{file.path} is held open by another program")
+                    return written(file, json_object)
+
+                def write_bytes(swap, data):
+                    if swap._target == stuck:
+                        raise PermissionError(f"{swap._target} was taken hold of by another program")
+                    return put_back(swap, data)
+
+                with patch.object(JsonFile, "write", write), patch.object(FileSwap, "write_bytes", write_bytes):
+                    try:
+                        self._changes(["a-refund", "B-refund", "c-refund"]).write()
+                    except PermissionError as refused:
+                        self.refusal = refused
+
+            with it("should raise the write's own failure"):
+                expect(str(self.refusal)).to(contain("c-refund"))
+
+            with it("should add a note naming each file it could not put back"):
+                expect(getattr(self.refusal, "__notes__", [])).to(equal([f"{self.project.root / '.sessions' / 'B-refund' / 'session.json'} was not put back: {self.project.root / '.sessions' / 'B-refund' / 'session.json'} was taken hold of by another program"]))
+
+            with it("should still put back every other file written before it"):
+                expect(self._text("a-refund")).to(equal(self.before["a-refund"]))
+
+        # Windows names one file in any capitals, so two writers whose paths differ only in capitals would hold the same
+        # files in two orders and wait on each other.
+        with context("that holds its files before it changes any"):
+            with it("should hold them in the order of their paths as the file system compares them"):
+                held, hold = [], JsonFile.held
+
+                def recorded(file):
+                    held.append(file.path.parent.name)
+                    return hold(file)
+
+                with patch.object(JsonFile, "held", recorded):
+                    self._changes(["B-refund", "a-refund"]).write()
+                expect(held).to(equal(["a-refund", "B-refund"] if os.name == "nt" else ["B-refund", "a-refund"]))
