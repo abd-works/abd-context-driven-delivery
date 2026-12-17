@@ -16,7 +16,7 @@ import types
 from collections.abc import Iterable, Mapping
 from enum import Enum
 from pathlib import Path, PurePosixPath
-from typing import Annotated, Any, Literal, NotRequired, Union, get_args, get_origin, get_type_hints
+from typing import Annotated, Any, Literal, NotRequired, Self, Union, get_args, get_origin, get_type_hints
 
 from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, ClassMember, OnSubject, ToolsetMembers
 from harness.agent_tools.parameter_schema import TypeHint
@@ -55,6 +55,9 @@ _SCHEMA_INPUTS = {"string": "text", "integer": "number", "number": "number", "bo
 _HINT_INPUTS = {str: "text", int: "number", float: "number", bool: "check"}
 # Carried on a reference field's type, which TypeScript writes as the referenced object's identity fields alone.
 _REFERENCE = "reference"
+# The operation that answers an object as Python holds it now, such as a ticket's or a practice node's: a view reads an
+# object it was handed by name alone through it, and reads the object again after an operation that answers another.
+_READ_OPERATION = "show"
 
 
 class MissingIdentityError(ValueError):
@@ -537,6 +540,11 @@ class TypeScriptToolset:
             f"  toJSON(): {self.data_name} {{",
             "    return this.#read()",
             "  }",
+            "",
+            "  // Whether it holds the state Python sent; one built from its name alone holds none until an operation answers.",
+            "  get isRead(): boolean {",
+            "    return this.#state !== null",
+            "  }",
             *getters,
             *self._base_state_changes(),
             "}",
@@ -654,8 +662,11 @@ class TypeScriptToolset:
         return tuple(inspect.signature(load).parameters)
 
     def result_of(self, tool: AgentTool) -> str:
-        """The TypeScript type of what tool answers, typed from its return hint the way a data field is typed."""
-        return self.hint_type(self._return_hint(tool.callable))
+        """The TypeScript type of what tool answers, typed from its return hint the way a data field is typed. An
+        operation a base class declares as answering ``Self``, such as every practice node's ``show``, answers the data
+        of the object it is called on."""
+        hint = self._return_hint(tool.callable)
+        return self.data_name if hint is Self else self.hint_type(hint)
 
     def _return_hint(self, function: ClassMember) -> TypeHint:
         """function's return hint, resolved in its module with the peer toolsets' classes, which a module may import
@@ -684,6 +695,7 @@ class TypeScriptViews:
         self._owner = owner
         self._operations = operations
         self._fields = owner.data_fields()
+        self._reader = next((operation for operation in operations if operation.name == _READ_OPERATION and operation.returns_itself and not operation.properties), None)
         self._edits = {field: edit for field in self._fields if (edit := self._edit_of(field))}
         self._source_files = [field for field, hint in self._fields.items() if _FieldHint(hint).is_source_file]
         # The name the view gives the object it draws, which every field and operation reads through.
@@ -718,12 +730,14 @@ class TypeScriptViews:
 
     def _view(self) -> list[str]:
         owner = self._owner
-        shown = [operation for operation in self._operations if not operation.is_static and operation not in [edit[0] for edit in self._edits.values()]]
+        drawn_elsewhere = [self._reader, *(edit[0] for edit in self._edits.values())]
+        shown = [operation for operation in self._operations if not operation.is_static and operation not in drawn_elsewhere]
         return [
             *self._view_props(shown),
             "// Each field is editable where a domain operation changes it and read-only elsewhere; every other operation is a button or a form.",
             f"export function {owner.name}ViewGenerated({{ client, fields = {{}}, operations = {{}} }}: {owner.name}ViewProps): ReactNode {{",
             f"  const {self._variable} = use{owner.name}(client)",
+            *self._read_first(),
             "  return (",
             f"    <section className=\"cdd-view cdd-{owner.slug}\">",
             "      <div className=\"cdd-fields\">",
@@ -736,6 +750,30 @@ class TypeScriptViews:
             "  )",
             "}",
         ]
+
+    def _read_first(self) -> list[str]:
+        """An object its show operation reads is read before it is drawn, when the view was handed it by name alone."""
+        if self._reader is None:
+            return []
+        variable = self._variable
+        return [
+            "  useEffect(() => {",
+            f"    if (!{variable}.isRead) void {variable}.{self._reader.name}()",
+            f"  }}, [{variable}])",
+            f"  if (!{variable}.isRead) return <p className=\"cdd-view-reading\">Reading the {self._owner.slug.replace('-', ' ')}…</p>",
+        ]
+
+    def _read_again(self, call: str, answers: bool) -> str:
+        """call, then, on an object its show operation reads, the object read again, since call answered something else
+        and the object may have changed: the field saved, or a child added. answers says whether the read keeps call's
+        answer, for a form that shows it."""
+        variable = self._variable
+        if answers:
+            return f"{{ const answer = await {call}; await {variable}.{self._reader.name}(); return answer }}"
+        return f"{{ await {call}; return {variable}.{self._reader.name}() }}"
+
+    def _reads_again_after(self, operation: AdapterMethod) -> bool:
+        return self._reader is not None and not operation.returns_itself
 
     def _view_props(self, shown: list[AdapterMethod]) -> list[str]:
         """The props of the generated view: its client, and the fields and operations a page may draw its own way."""
@@ -789,7 +827,8 @@ class TypeScriptViews:
         variable = self._variable
         operation, argument = self._edits[field]
         sent = ", ".join(self._edit_argument(name, value, argument) for name, value in operation.properties.items())
-        save = f"value => {variable}.{operation.name}({sent})"
+        call = f"{variable}.{operation.name}({sent})"
+        save = f"async value => {self._read_again(call, answers=False)}" if self._reads_again_after(operation) else f"value => {call}"
         return f"<EditableField label=\"{_PythonName(field).label}\" kind=\"{self._hint_input(hint)}\" value={{{variable}.{Name(field).camel}}} onSave={{{save}}} />"
 
     def _edit_argument(self, name: str, schema: Mapping[str, Any], argument: str) -> str:
@@ -799,7 +838,9 @@ class TypeScriptViews:
 
     def _operation(self, operation: AdapterMethod) -> str:
         variable = self._variable
-        form = self._form(operation, f"{self._values(operation)} => {variable}.{operation.name}({self._sent(operation)})")
+        call = f"{variable}.{operation.name}({self._sent(operation)})"
+        run = f"async {self._values(operation)} => {self._read_again(call, answers=True)}" if self._reads_again_after(operation) else f"{self._values(operation)} => {call}"
+        form = self._form(operation, run)
         return f"{{operations.{operation.name} ? operations.{operation.name}({variable}) : {form}}}"
 
     def _form(self, operation: AdapterMethod, run: str) -> str:
@@ -843,9 +884,14 @@ class TypeScriptViews:
         return self._form(operation, f"async {self._values(operation)} => {{ const created = await {call}; if (created) onCreated?.(created); return created }}")
 
     def _edit_of(self, field: str) -> tuple[AdapterMethod, str] | None:
-        """The operation that changes a field, and the argument carrying the new value, when it can be saved alone."""
-        for operation in self._operations:
-            if not operation.returns_itself:
+        """The operation that changes a field, and the argument carrying the new value, when it can be saved alone: one
+        that answers the object first, else, on an object its show operation reads again, one that answers another and
+        says with ``@edits`` that it changes the field. An argument that only shares the field's name says nothing then,
+        since ``new_story(name)`` names the story it makes, not the epic."""
+        for operation in sorted(self._operations, key=lambda each: not each.returns_itself):
+            if operation.is_static or operation is self._reader:
+                continue
+            if not operation.returns_itself and not (self._reader and field in operation.annotated_edits):
                 continue
             argument = self._argument_for(operation, field)
             if argument and all(name == argument or name in self._fields for name in operation.required):

@@ -14,7 +14,7 @@ from collections import ChainMap
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, TypeVar
+from typing import TYPE_CHECKING, Annotated, Any, Self, TypeVar
 
 from harness.agent_tools import agent_tool
 from harness.agent_tools.agent_tools import tool_subject
@@ -54,7 +54,7 @@ from harness.graph.write_failures import CodeFilesInConflict, EditNotSaved, Edit
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import DataField, SourceFile, data_field, data_of, identity
 from harness.markdown.format import Format
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import idempotent, mcp
 from harness.process.whole_path import whole_path, whole_paths_kept
 
 if TYPE_CHECKING:
@@ -627,6 +627,15 @@ class PersistentNode(ModelNode):
         """The node at the change's path in its file, as the session's knowledge graph holds it now, to replay change
         on."""
         return cls.load(change.file, change.node_path, call=call)
+
+    @idempotent
+    @mcp
+    @agent_tool
+    def show(self) -> Self:
+        """Answer this node as the knowledge graph holds it now, with every value its kind sends, such as a story's actor
+        and description; showing it writes nothing. A view handed the node by its file and path alone reads it here
+        before drawing it, and again after an edit that answers another node, such as the story map."""
+        return self
 
     @mcp
     @agent_tool

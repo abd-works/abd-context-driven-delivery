@@ -5,7 +5,7 @@ It lives under `_examples/`, which the install scan skips, so it never reaches a
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Self
 
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, tool_subject
@@ -19,11 +19,12 @@ from harness.mcp.mcp_annotations import mcp
 class Note:
     """Hold one note: a title, its text, and whether it is pinned."""
 
-    def __init__(self, name: str = "note", title: str = "", text: str = "", is_pinned: bool = False) -> None:
+    def __init__(self, name: str = "note", title: str = "", text: str = "", is_pinned: bool = False, folder: str = "") -> None:
         self._name = name
         self._title = title
         self._text = text
         self._is_pinned = is_pinned
+        self._folder = folder
 
     @classmethod
     @tool_subject
@@ -61,6 +62,22 @@ class Note:
 
     @mcp
     @agent_tool
+    def show(self) -> Self:
+        """Answer the note as it is now; the view reads a note it was handed unread through it, and reads the note
+        again after an operation that answers something else."""
+        return self
+
+    @mcp
+    @agent_tool
+    @edits("folder")
+    def file_under(self, folder: str) -> str:
+        """Move the note into folder and answer the folder, not the note; it says it changes folder, so the view edits
+        folder inline and reads the note again once it is saved."""
+        self._folder = folder
+        return folder
+
+    @mcp
+    @agent_tool
     def word_count(self) -> int:
         """Count the note's words; it answers with something other than the note, so the view shows the answer."""
         return len(self._text.split())
@@ -84,6 +101,11 @@ class Note:
     @data_field
     def is_pinned(self) -> bool:
         return self._is_pinned
+
+    @property
+    @data_field
+    def folder(self) -> str:
+        return self._folder
 
     @property
     @data_field

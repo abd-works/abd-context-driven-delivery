@@ -102,13 +102,13 @@ with description("a screen that shows stories"):
                 "(#place-new-order/browse-product-catalog/products-are-listed/step-1)"))
 
         with it("should refuse a step shown on the screen on its own"):
-            expect(lambda: self.screen.show("Step", self.step)).to(raise_error(StepServedAlone))
+            expect(lambda: self.screen.serve("Step", self.step)).to(raise_error(StepServedAlone))
 
         with it("should find the same nodes again from what it writes"):
             copy = Screen("Catalog", 0, graph=self.graph)
             for kind, written in (("Story", self.screen.shows), ("Scenario", self.screen.shows_scenarios)):
                 for link in written:
-                    copy.show(kind, link)
+                    copy.serve(kind, link)
             expect((copy.shows, copy.shows_scenarios)).to(equal((self.screen.shows, self.screen.shows_scenarios)))
 
     with context("with no story map on its graph"):
@@ -180,7 +180,7 @@ with description("a control that serves stories"):
             expect(self.control.shows_scenarios).to(equal([_SCENARIO_LINK]))
 
         with it("should refuse a step it is given on its own"):
-            expect(lambda: self.control.show("Step", _STEP_LINK)).to(raise_error(StepServedAlone, contain(_STEP_LINK)))
+            expect(lambda: self.control.serve("Step", _STEP_LINK)).to(raise_error(StepServedAlone, contain(_STEP_LINK)))
 
         with it("should serve an association it is given twice only once"):
             self.control.show_scenario(_SCENARIO_LINK)
@@ -282,7 +282,7 @@ with description("a screen showing stories read from the story map and a story t
         copy = Screen("Cart", 0, graph=self.graph)
         for kind, written in (("Story", self.screen.shows), ("Scenario", self.screen.shows_scenarios)):
             for link in written:
-                copy.show(kind, link)
+                copy.serve(kind, link)
         expect((copy.shows, copy.shows_scenarios)).to(equal((self.screen.shows, self.screen.shows_scenarios)))
 
 

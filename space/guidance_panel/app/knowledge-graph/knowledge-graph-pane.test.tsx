@@ -392,7 +392,7 @@ const practiceTrees: Record<string, Entry> = { clean_engineering: engineeringTre
 
 const calls: { operation: string; body: Record<string, unknown>; url?: string }[] = [];
 // What one test makes the server answer an operation with, in place of its fixture's answer.
-const answeredInstead = new Map<string, (body: Record<string, unknown>) => unknown>();
+const answeredInstead = new Map<string, (body: Record<string, unknown>, url?: string) => unknown>();
 
 beforeEach(() => {
   hub.sync = 'parent';
@@ -412,7 +412,7 @@ beforeEach(() => {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       calls.push({ operation, body, url: String(url) });
       const instead = answeredInstead.get(operation);
-      const payload = instead ? await instead(body) : await answer(operation, body);
+      const payload = instead ? await instead(body, String(url)) : await answer(operation, body);
       const serialized = JSON.stringify(payload);
       return {
         ok: true,
@@ -1794,6 +1794,17 @@ function answerStoriesToEdit() {
   const epic = placed(sent(storiesTree.children[0] as Entry) as ExplorerEntryData, '');
   answeredInstead.set('graph_trees', () => treesSent([{ ...(sent(storiesTree as Entry) as ExplorerEntryData), children: [epic] }]));
   answeredInstead.set('graph_branch', (body) => branches.get(String(body.node_id)));
+  answeredInstead.set('show', (_body, url) => shownAt(url ?? '', branches));
+}
+
+// What a node's show tool answers (PersistentNode.show): the node at the path its route names, with its description and
+// the nodes under it in the list its kind keeps them in.
+const DESCRIBED = 'Where a new User starts.';
+function shownAt(url: string, branches: Map<string, ExplorerEntryData>) {
+  const path = decodeURIComponent(url.split('/').at(-2) ?? '');
+  const entry = [...branches.values()].find((each) => each.node.path === path)!;
+  const under = entry.children.map((child) => child.node);
+  return { ...entry.node, file: entry.node.file_named_by_tools, read_path: path, description_text: DESCRIBED, epics: under, stories: under, scenarios: under, steps: [], examples: [], ands: [], increments: [], text: entry.node.name, keyword: 'When', story_type: 'user', actor: 'User', acceptance_tests: [], scenarios_files: [] };
 }
 
 // Types name in the Node Editor's Rename field and presses Enter.
@@ -1955,14 +1966,15 @@ describe('a Stories node in the Knowledge Graph', () => {
     expect(screen.getByTestId('node-editor').closest('.explore-knowledge-graph')).toBeNull();
   });
 
-  it.each([['Onboard', []], ['Create Account', ['Onboard']], ['Create account', ['Onboard', 'Create Account']], ['when the User creates their account', ['Onboard', 'Create Account', 'Create account']]])('should show no empty box for what the page cannot read of %s, and say so', async (name, above) => {
+  it.each([['Onboard', []], ['Create Account', ['Onboard']], ['Create account', ['Onboard', 'Create Account']], ['when the User creates their account', ['Onboard', 'Create Account', 'Create account']]])('should show what the graph holds of %s, read from the node, and leave nothing out', async (name, above) => {
     const user = userEvent.setup();
     answerStoriesToEdit();
     await openStories(user);
     for (const entry of above) await expand(user, entry);
     await user.click(screen.getByText(name));
     const editor = await screen.findByTestId('node-editor');
-    expect([editor.querySelectorAll('.cdd-fields input, .cdd-fields textarea, .cdd-fields select').length, editor.querySelector('.node-editor-note')?.textContent]).toEqual([0, "The node's other values, such as its description, cannot be shown or changed here yet."]);
+    await waitFor(() => expect(editor.textContent?.includes(DESCRIBED) || [...editor.querySelectorAll('input')].some((input) => input.value === DESCRIBED)).toBe(true));
+    expect(editor.querySelector('.node-editor-note')).toBeNull();
   });
 
   it.each([['Onboard', []], ['Create Account', ['Onboard']], ['Create account', ['Onboard', 'Create Account']], ['when the User creates their account', ['Onboard', 'Create Account', 'Create account']]])('should offer no Remove for %s, which its tree entry asks about first', async (name, above) => {

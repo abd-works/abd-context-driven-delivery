@@ -735,7 +735,7 @@ properties = story.schema.properties
 
 #### Scenario: The Node Editor shows every value the node holds
 
-*Given* the story *Add Book To Cart*, whose actor is *Customer* and whose description says a customer puts a book in the cart  
+*Given* the story *Add Book To Cart*, whose actor is *Customer* and whose description on the story map says *A Customer puts a book in the cart*  
 *When* the Person opens the story in the Node Editor  
 *Then* the Node Editor shows its actor *Customer* and its description, as the story map holds them
 

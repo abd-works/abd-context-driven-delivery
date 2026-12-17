@@ -32,7 +32,7 @@ from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
-from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, identity, language_adapter
+from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, edits, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
 from harness.process.whole_path import whole_path
 
@@ -653,6 +653,7 @@ class StoryNode(PersistentNode, ABC):
 
     @mcp
     @agent_tool
+    @edits("description_text")
     @persisted
     def edit_description(self, description: str) -> "StoryMap":
         """Change what the story map says about this node under its heading, save the map, and return it: only the
@@ -3980,6 +3981,7 @@ class Story(Grounded):
 
     @mcp
     @agent_tool
+    @edits("actor")
     @persisted
     def change_actor(self, actor: str) -> "StoryMap":
         """Make actor the one this story's heading points from, such as Chat Bar in ``(S) Chat Bar --> Open Board``,

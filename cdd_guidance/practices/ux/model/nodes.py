@@ -325,11 +325,11 @@ class ServesStories(UxNode):
 
     def show_story(self, story: Node | str) -> None:
         """A story this node serves: the Story, or the link a format writes to it, ``[Story](#epic/story)``."""
-        self.show("Story", story)
+        self.serve("Story", story)
 
     def show_scenario(self, scenario: Node | str) -> None:
         """A scenario this node serves: the Scenario, or the link a format writes to it, ``[Story › Scenario](#epic/story/scenario)``."""
-        self.show("Scenario", scenario)
+        self.serve("Scenario", scenario)
 
     def _links_followed(self) -> None:
         """Lead this node to each story and scenario it shows on its graph, as a read of its file does."""
@@ -379,13 +379,13 @@ class ServesStories(UxNode):
             except StoryLinkWithoutTarget as unwritten:
                 self.unwritten_links.append(f"Left out the {link.kind.lower()} link {link.key!r} of {other.name}: {unwritten}")
                 continue
-            self.show(link.kind, shown)
+            self.serve(link.kind, shown)
 
     def serve_as_read(self, kind: str, written: str) -> None:
-        """Serve written, a story or scenario link a file holds, as ``show`` does; a link that names no path is kept as
+        """Serve written, a story or scenario link a file holds, as ``serve`` does; a link that names no path is kept as
         written (``links_without_path``) rather than stopping the read of the whole map."""
         try:
-            self.show(kind, written)
+            self.serve(kind, written)
         except StoryLinkWithoutTarget:
             self.keep_without_path(kind, written)
 
@@ -394,7 +394,7 @@ class ServesStories(UxNode):
         if written not in held:
             held.append(written)
 
-    def show(self, kind: str, shown: Node | str) -> None:
+    def serve(self, kind: str, shown: Node | str) -> None:
         """Serve shown, a story or a scenario (kind): the Stories node, or the link a format writes to it. A step is
         refused: it reaches the UX only in the When→Then pair an interaction carries out."""
         if kind not in SERVED_KINDS:

@@ -416,6 +416,9 @@ with description("a language adapter"):
             with it("should tell whatever is drawing it when it takes on new state"):
                 expect(self.base).to(contain("for (const listener of this.#listeners) listener()"))
 
+            with it("should say whether it holds the state Python sent, so a view of an object it was handed by name alone can read it first"):
+                expect(self.base).to(contain("get isRead(): boolean {\n    return this.#state !== null\n  }"))
+
             with it("should make no call, so nothing reaches a tool through the base itself"):
                 expect("call<" in self.base or "post<" in self.base).to(be_false)
 
@@ -562,7 +565,20 @@ with description("a language adapter"):
 
         with context("for an operation that answers with something other than the object"):
             with it("should show its answer"):
-                expect(self.views).to(contain("showsResult onRun={() => note.wordCount()}"))
+                expect(self.views).to(contain("showsResult onRun={async () => { const answer = await note.wordCount(); await note.show(); return answer }}"))
+
+        with context("for an object its show operation reads"):
+            with it("should read a client it was handed unread, before drawing it"):
+                expect(self.views).to(contain("useEffect(() => {\n    if (!note.isRead) void note.show()\n  }, [note])\n  if (!note.isRead) return <p className=\"cdd-view-reading\">Reading the note…</p>"))
+
+            with it("should edit a field an operation answering something else changes, and read the object again once it is saved"):
+                expect(self.views).to(contain('<EditableField label="Folder" kind="text" value={note.folder} onSave={async value => { await note.fileUnder(value as string); return note.show() }} />'))
+
+            with it("should not draw its show operation again as a button"):
+                expect(self.views).not_to(contain('label="Show"'))
+
+            with it("should take on the state its show operation answers, typed as the object's own data"):
+                expect(self.note).to(contain("  async show(): Promise<this | null> {\n    const state = await this.api.post<NoteData>("))
 
         with context("for an operation that edits a field"):
             with it("should not draw it again as a form"):
