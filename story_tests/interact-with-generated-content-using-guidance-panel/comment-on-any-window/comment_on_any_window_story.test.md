@@ -92,6 +92,13 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
   *And* the Knowledge Graph marks *Add Book To Cart* with *split this by payment*, not sent  
   *And* the guidance panel counts 1 comment not sent
 
+#### Scenario: A node with no path takes no comment
+
+*Given* the Knowledge Graph shows the area *Stories* of checkout-flow, which the graph gives no path  
+*When* the Person right-clicks *Stories*  
+*Then* the page says *Stories takes no comment: a comment is kept on a node's path, and the graph gives it none*  
+*Then* checkout-flow's comments hold no comment
+
 ## Story: Edit And Delete Comment On Node Or Edge
 
 #### Scenario: Open a file comment from its marker
@@ -191,6 +198,27 @@ Requested 2026-12-02, the person: "toggle the chat send mode like we have in boa
 *But* *checkout-chat*'s turn has not ended
 *When* the Person views *order.py*
 *Then* the comment marker beside line 12 shows the comment as sent
+
+#### Scenario: Ask for the comments once while none is sent
+
+*Given* checkout-flow's comments hold *order.py:L12-L14*, not sent, and none sent  
+*When* the guidance panel shows checkout-flow's comments  
+*Then* the page asks the cdd server for checkout-flow's comments once, and not again while none is sent
+
+#### Scenario: Stop asking for the sent comments once the guidance page closes
+
+*Given* checkout-flow's comment *order.py:L12-L14* is sent, as a message to *checkout-chat*  
+*Given* the guidance panel asks for checkout-flow's comments again every 2 seconds while one is sent  
+*When* the Person closes the guidance page while an ask is still on its way  
+*Then* the page asks the cdd server for checkout-flow's comments no more, even after that ask answers
+
+#### Scenario: Say when the sent comments were not read, and ask again
+
+*Given* checkout-flow's comment *order.py:L12-L14* is sent, as a message to *checkout-chat*  
+*Given* the cdd server does not answer the next ask for checkout-flow's comments  
+*When* the guidance panel asks for checkout-flow's comments again  
+*Then* the page says *The session's comments were not read*, with the server's reason  
+*Then* once the chat has processed the comment and the server answers again, the guidance panel shows it processed
 
 ## Story: Show Changed File After Comment
 

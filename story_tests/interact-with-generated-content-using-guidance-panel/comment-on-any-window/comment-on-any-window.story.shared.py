@@ -11,7 +11,9 @@ and the cdd tools spec replay the same steps. A file is named from the project, 
 
 Covered by the guidance page's own specs (`space/guidance_panel/app/shared/files/*.spec.ts`), not here, because only the page shows them: the source
 view drawing Python, a comment marker beside a line, opening a comment from its marker, a toast, the practice toggles,
-and the page showing a file again once its comment is processed. The Thens below check what the session answers for
+the page showing a file again once its comment is processed, a node with no path taking no comment, and how often
+the page asks for the comments while one is sent (Mark Comment Processed's asking scenarios, in the page-tier story
+tests beside each story). The Thens below check what the session answers for
 each: the file's text and language, the comments and their state, and the chat's queue.
 """
 
