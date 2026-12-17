@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
-import { GraphChangesFollowed, entriesToReadAgain, type ChangesShown } from './graph-changes';
+import { GraphChangesFollowed, entriesToReadAgain, practiceRoots, type ChangesShown } from './graph-changes';
 
 // An entry of the stories practice at path, as the explorer sends it, with the entries below it.
 function entry(path: string, children: ExplorerEntryData[] = [], edge: ExplorerEntryData['edge'] = null): ExplorerEntryData {
@@ -57,6 +57,14 @@ describe('the entries an edit of the graph has read again', () => {
   });
 });
 
+// From the review of card ad6c6621f2ec: a change log that cannot say which nodes changed had the trees read whole.
+describe('the roots of the practices the trees show', () => {
+  it('should be the top entry of each practice, never an entry a relationship shows', () => {
+    const trees = new ExplorerTrees([...TREES.entries, { ...entry('checkout'), node: { ...entry('checkout').node, practice: 'ux', node_id: 'ux:' } }, entry('sell-books/check-out', [], { kind: 'uses', display: 'relationship', parent: '', child: '', facts: {} })]);
+    expect(practiceRoots(trees)).toEqual(['id:', 'ux:']);
+  });
+});
+
 // A session whose graph_changes_after answers each answer given in turn, then holds the call open.
 function sessionAnswering(answers: GraphChangesData[], asked: number[]): SessionClientGenerated {
   return {
@@ -71,7 +79,7 @@ function sessionAnswering(answers: GraphChangesData[], asked: number[]): Session
 function shownRecorded(told: string[]): ChangesShown {
   return {
     changedAt: async (nodes) => void told.push(nodes.map((node) => node.path).join(',')),
-    showAgain: async () => void told.push('whole'),
+    rootsChanged: async () => void told.push('roots'),
   };
 }
 
@@ -98,12 +106,22 @@ describe('a Knowledge Graph following the edits of its session\'s graph', () => 
     expect(told).toEqual(['sell-books/fill-cart/add-book/add-one']);
   });
 
-  it('should read the whole trees once the log no longer holds the edits past that position', async () => {
+  // From the review of card ad6c6621f2ec: the whole trees read again closed every open entry.
+  it("should read each practice's root again once the log names no node past that position", async () => {
     const told: string[] = [];
     const followed = new GraphChangesFollowed(sessionAnswering([{ position: 7, changed: [] }, { position: 9, changed: [] }], []), () => shownRecorded(told));
     void followed.follow();
     await settled();
     followed.stop();
-    expect(told).toEqual(['whole']);
+    expect(told).toEqual(['roots']);
+  });
+
+  it("should read each practice's root again once the log went back before that position, as after the cdd server started again", async () => {
+    const told: string[] = [];
+    const followed = new GraphChangesFollowed(sessionAnswering([{ position: 7, changed: [] }, { position: 3, changed: [changed('sell-books', 'sell-books')] }], []), () => shownRecorded(told));
+    void followed.follow();
+    await settled();
+    followed.stop();
+    expect(told).toEqual(['roots']);
   });
 });

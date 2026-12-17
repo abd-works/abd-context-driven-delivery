@@ -20,18 +20,19 @@ const REMOVED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add
 
 // The pane's filter over trees, whose session reads each branch with read, and the whole trees with readTrees; drawn
 // keeps the edits drawn on them.
-function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null): ExplorerFilter {
+function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES): ExplorerFilter {
   const session = { graphBranch: read, graphTrees: readTrees } as unknown as SessionClientGenerated;
   const shown = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map.md'] };
   return new ExplorerFilter({
-    trees: [TREES, () => undefined],
+    trees: [trees, () => undefined],
     saving: [{ state: 'idle' }, () => undefined],
     drawn,
     shown: { current: shown },
     panelFilter: { current: JSON.stringify(shown.filter) },
     source: { current: { session, paths: shown.paths } },
     hasRead: { current: true },
-    branchReadsFailing: new Set(),
+    staleEntries: new Set(),
+    readsUnderWay: new Map(),
     status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,
   });
 }
@@ -110,6 +111,78 @@ describe('a Knowledge Graph reading again an entry the graph no longer holds', (
     const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; });
     await filter.changedAt(STORY_EDITED);
     expect(treesRead).toBe(1);
+  });
+});
+
+// From the review of card ad6c6621f2ec: two entries a chat removed walked up to the entry above them each, and read it
+// twice at once.
+describe('a Knowledge Graph reading again two entries the graph no longer holds', () => {
+  const SIBLINGS = new ExplorerTrees([entry('', [entry('fill-cart', [entry('fill-cart/add-book'), entry('fill-cart/change-quantity')])])]);
+  const BOTH_EDITED: ChangedNodeData[] = ['fill-cart/add-book', 'fill-cart/change-quantity'].map((path) => ({ practice: 'stories', path, path_after: path }));
+
+  it('should read the entry above them once', async () => {
+    const asked: string[] = [];
+    const filter = filterReading(async (nodeId) => {
+      asked.push(nodeId);
+      return nodeId === 'id:fill-cart' ? entry('fill-cart') : null;
+    }, undefined, undefined, SIBLINGS);
+    await filter.changedAt(BOTH_EDITED);
+    expect(asked.filter((nodeId) => nodeId === 'id:fill-cart')).toHaveLength(1);
+  });
+});
+
+// From the review of card ad6c6621f2ec: a change log that went back, or named no node, had the whole trees read again,
+// closing every open entry.
+describe('a Knowledge Graph whose change log cannot say which nodes changed', () => {
+  it("should read each practice's root again, and not the whole trees", async () => {
+    const asked: string[] = [];
+    let treesRead = 0;
+    const filter = filterReading(async (nodeId) => { asked.push(nodeId); return entry(''); }, undefined, async () => { treesRead += 1; return null; });
+    await filter.rootsChanged();
+    expect([asked, treesRead]).toEqual([['id:'], 0]);
+  });
+});
+
+// From the review of card ad6c6621f2ec: a read again that failed was taken as read, so the entry kept what it showed
+// before the edit until some later edit named it.
+describe('a Knowledge Graph whose read again of an entry fails', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const STORY_EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book', path_after: 'sell-books/add-book' }];
+  const EPIC_EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books' }];
+
+  it('should read the entry again at the next edit, though that edit does not name it', async () => {
+    vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
+    const asked: string[] = [];
+    let failing = true;
+    const filter = filterReading(async (nodeId) => {
+      asked.push(nodeId);
+      if (failing) throw new Error('The server answered 500 to /session/graph_branch.');
+      return entry(nodeId.slice('id:'.length));
+    });
+    await filter.changedAt(STORY_EDITED);
+    failing = false;
+    await filter.changedAt(EPIC_EDITED);
+    expect(asked).toEqual(['id:sell-books/add-book', 'id:sell-books', 'id:sell-books/add-book']);
+  });
+
+  it('should not read the whole trees for it', async () => {
+    vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
+    let treesRead = 0;
+    const filter = filterReading(async () => { throw new Error('The server answered 500.'); }, undefined, async () => { treesRead += 1; return null; });
+    await filter.changedAt(STORY_EDITED);
+    expect(treesRead).toBe(0);
+  });
+
+  it('should not read it again at a later edit once its read answered', async () => {
+    vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
+    const asked: string[] = [];
+    const answers = [Promise.reject(new Error('The server answered 500.')), Promise.resolve(entry('sell-books/add-book'))];
+    answers[0].catch(() => undefined);
+    const filter = filterReading((nodeId) => { asked.push(nodeId); return answers.shift() ?? Promise.resolve(entry('sell-books')); });
+    await filter.changedAt(STORY_EDITED);
+    await filter.changedAt(STORY_EDITED);
+    await filter.changedAt(EPIC_EDITED);
+    expect(asked).toEqual(['id:sell-books/add-book', 'id:sell-books/add-book', 'id:sell-books']);
   });
 });
 

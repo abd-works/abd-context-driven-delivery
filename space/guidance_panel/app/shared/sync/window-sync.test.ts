@@ -11,7 +11,7 @@ class FakeHub implements CddApi {
   calls: { path: string; body: Record<string, unknown> }[] = [];
   isRestarting = false;
   version = 4;
-  waiting: { version: number; window: string; kind: string; topic: string; payload: string }[] = [];
+  waiting: { version: number; window: string; kind: string; topic: string; payload: string; tells_windows_changed?: boolean }[] = [];
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.calls.push({ path, body });
@@ -21,9 +21,10 @@ class FakeHub implements CddApi {
     return { ...NO_WINDOWS, version: this.version } as Result;
   }
 
-  // What the hub says when the windows changed since the window joined, or when it holds no such window.
+  // What the hub says when the windows changed since the window joined, or when it holds no such window: a message it
+  // marks as telling so (WindowMessage.tells_windows_changed).
   windowsChanged(version: number): void {
-    this.waiting.push({ version, window: '', kind: '', topic: 'windows', payload: '' });
+    this.waiting.push({ version, window: '', kind: '', topic: 'windows', payload: '', tells_windows_changed: true });
   }
 
   asks(): number {
@@ -118,6 +119,24 @@ describe('a window joining its project', () => {
       hub.windowsChanged(1);
       await vi.advanceTimersByTimeAsync(2 * FOLLOW_EVERY_MILLISECONDS);
       expect([hub.joins(), hub.lastAskedFrom()]).toEqual([2, 1]);
+    });
+
+    // From the review of card ad6c6621f2ec: a cdd server started again numbers from none, and once other windows have
+    // said more than this window had followed, the version it kept was a number of the old server, so it followed what
+    // the new one held from before it joined again.
+    it('should ask on from the version its join again answered, though newer than the one it followed', async () => {
+      hub.version = 9;
+      hub.windowsChanged(9);
+      await vi.advanceTimersByTimeAsync(2 * FOLLOW_EVERY_MILLISECONDS);
+      expect([hub.joins(), hub.lastAskedFrom()]).toEqual([2, 9]);
+    });
+
+    // From the review of card ad6c6621f2ec: the page knew the hub's notice by the word of its topic, written again in
+    // TypeScript; the hub marks the message itself.
+    it('should not join again for a message the hub does not mark as telling the windows changed', async () => {
+      hub.waiting.push({ version: 5, window: 'file-explorer-1', kind: 'file-explorer', topic: 'windows', payload: '{}', tells_windows_changed: false });
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+      expect(hub.joins()).toBe(1);
     });
 
     it('should say a selection a person made', () => {
