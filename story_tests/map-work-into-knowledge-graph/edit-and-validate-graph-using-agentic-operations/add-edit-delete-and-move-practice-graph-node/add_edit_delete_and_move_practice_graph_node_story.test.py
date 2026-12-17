@@ -654,3 +654,15 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             self.shop.call("ooad-class.new_member", file=_SHOP_CARD, read_path="shop/ledger", declaration='Ledger(owner, note = "")')
         with then("shop/ledger.js declares the constructor with note's default as the card writes it"):
             expect(self.shop.texts["shop/ledger.js"]).to(contain('  constructor(owner, note = "") {\n'))
+    with scenario("A sub-epic is added under the epic chosen when another epic holds an empty sub-epic of its name"):
+        with given("the story map holds the epic Sell Books with the sub-epic Fill Cart, and the epic Ship Books below it"):
+            self.project = BoardsProject({MAP_FILE: f"{CHECKOUT}# (E) Ship Books\n"}, shown_first=MAP_FILE)
+        with and_("the Agent added the sub-epic Pack Books under Sell Books through epic.new_epic, holding no story yet"):
+            self.project.call_from_chat("epic.new_epic", file=MAP_FILE, read_path="sell-books", name="Pack Books")
+        with when("the Agent adds the sub-epic Pack Books under Ship Books through epic.new_epic"):
+            self.project.call_from_chat("epic.new_epic", file=MAP_FILE, read_path="ship-books", name="Pack Books")
+        with then("the story map holds a sub-epic Pack Books under Ship Books and one under Sell Books, each at its own path"):
+            held = {epic["name"]: [(sub["name"], sub["read_path"]) for sub in epic["epics"]] for epic in shown(self.project)["epics"]}
+            expect(held).to(equal({"Sell Books": [("Fill Cart", FILL_CART), ("Pack Books", "sell-books/pack-books")], "Ship Books": [("Pack Books", "ship-books/pack-books")]}))
+        with and_("`.context/story-map.md` holds the new Pack Books heading under Ship Books's heading, its other lines as they were"):
+            expect(self.project.text_of(MAP_FILE)).to(equal(f"{CHECKOUT}\n## (E) Pack Books\n# (E) Ship Books\n## (E) Pack Books\n"))

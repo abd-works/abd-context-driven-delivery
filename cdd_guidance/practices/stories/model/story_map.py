@@ -4518,8 +4518,23 @@ class Epic(CodeHeld):
     @property
     def recorded_id(self) -> str:
         """The graph id its node is recorded under: its kind, Epic or SubEpic, the folder it is recorded in, and its
-        name."""
-        return f"stories:{self.recorded_type}:{self._folder_above(self._first_story_file() or file_of(self))}:{self.name}"
+        name. An epic no story file is read for yet, such as a sub-epic just added, is recorded in its map's folder under
+        the path of the epics above it (``_folder_on_map``): by its folder and name alone, an empty sub-epic added under
+        one epic was the node of an empty one of its name under another, so the add was refused and the next one under
+        that epic was written under the other (card d14c73431a2e)."""
+        story_file = self._first_story_file()
+        folder = self._folder_above(story_file) if story_file else self._folder_on_map()
+        return f"stories:{self.recorded_type}:{folder}:{self.name}"
+
+    def _folder_on_map(self) -> str:
+        """The folder an epic no story file is read for is recorded in: its map's, then the kebab path of each epic
+        above it, so it is named by its place on the map, as its path names it."""
+        above: List[str] = []
+        holder = self.parent
+        while isinstance(holder, Epic):
+            above.insert(0, Name(holder.name).kebab)
+            holder = holder.parent
+        return "/".join([self._folder_above(file_of(self)), *above])
 
     def _folder_above(self, story_file: str) -> str:
         """The folder this epic is recorded in: the one story_file sits in, and for a top epic that holds sub-epics the

@@ -193,7 +193,7 @@ with description("a sub-epic a story map writes, holding only a story its story 
 
     with it("should record the sub-epic on the story map's heading"):
         sub_epic = self.practice.reading.in_graph.nodes("SubEpic")[0]
-        expect((sub_epic.node_id, sub_epic.source.file, sub_epic.source.start_line)).to(equal(("stories:SubEpic:.context:Confirm Order", ".context/story-map.md", 3)))
+        expect((sub_epic.node_id, sub_epic.source.file, sub_epic.source.start_line)).to(equal(("stories:SubEpic:.context/check-out:Confirm Order", ".context/story-map.md", 3)))
 
 
 def _imports_of(root: Path, file: str, text: str) -> dict:
@@ -257,3 +257,41 @@ with description("the modules a story test step imports"):
     with context("that the nearest node keeping imported modules is a Clean Engineering module above the story test"):
         with it("should be none, the module's list of import paths read as no names"):
             expect(imported_modules_of(_HeldFacts(imported_modules=["harness/graph", "space/session"]))).to(equal({}))
+
+
+def _epic_holding_empty(name: str, line: int, sub_epic: str) -> Epic:
+    """The epic called name, headed at line of the story map, holding an empty sub-epic called sub_epic on the next
+    heading but one."""
+    epic = Epic(name, 1)
+    epic.source = Source(".context/story-map.md", line, line)
+    held = Epic(sub_epic, 1)
+    held.source = Source(".context/story-map.md", line + 2, line + 2)
+    epic.epics.append(held)
+    return epic
+
+
+# Card d14c73431a2e: an empty sub-epic added under Deliver Work, named as one under Work In Session, was taken for it.
+with description("two epics each holding an empty sub-epic of one name"):
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+        self.tmp = SPEC_FOLDERS.temporary()
+        root = Path(self.tmp.name)
+        (root / ".context").mkdir()
+        (root / ".context" / "story-map.md").write_text("# (E) Work In Session\n\n## (E) Test\n\n# (E) Deliver Work\n\n## (E) Test\n", encoding="utf-8")
+        model = StoryMap()
+        model.epics.extend([_epic_holding_empty("Work In Session", 1, "Test"), _epic_holding_empty("Deliver Work", 5, "Test")])
+        graph = Graph()
+        graph.reads.open(root)
+        self.practice = graph.practices.named("stories")
+        model.record(self.practice)
+
+    with after.each:
+        self.tmp.cleanup()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
+    with it("should record each sub-epic as a node of its own, under its own epic, on its own heading"):
+        in_graph = self.practice.reading.in_graph
+        held = sorted((in_graph.edge_index.direct_parent(node).name, node.source.start_line) for node in in_graph.nodes("SubEpic"))
+        expect(held).to(equal([("Deliver Work", 7), ("Work In Session", 3)]))

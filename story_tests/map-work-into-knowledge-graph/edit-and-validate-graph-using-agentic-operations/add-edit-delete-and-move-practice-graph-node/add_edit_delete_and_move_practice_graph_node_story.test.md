@@ -247,3 +247,11 @@
 *Given* the model card of the module shop holds the class Ledger, whose code in shop/ledger.js declares the fields owner and note  
 *When* the Agent adds the constructor Ledger(owner, note = "") on Ledger's card through ooad-class.new_member  
 *Then* shop/ledger.js declares the constructor with note's default as the card writes it
+
+#### Scenario: A sub-epic is added under the epic chosen when another epic holds an empty sub-epic of its name
+
+*Given* the ++story map++ holds the epic ++Sell Books++ with the sub-epic ++Fill Cart++, and the epic Ship Books below it  
+  *And* the Agent added the sub-epic Pack Books under ++Sell Books++ through epic.new_epic, holding no story yet  
+*When* the Agent adds the sub-epic Pack Books under Ship Books through epic.new_epic  
+*Then* the ++story map++ holds a sub-epic Pack Books under Ship Books and one under ++Sell Books++, each at its own path  
+  *And* `.context/story-map.md` holds the new Pack Books heading under Ship Books's heading, its other lines as they were
