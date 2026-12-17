@@ -141,10 +141,12 @@ export class GuidancePanel {
   }
 
   // Reads the page's own session again by its name when the person comes back to the page, so another page or chat
-  // opening a session on the same checkout leaves this one as it is.
+  // opening a session on the same checkout leaves this one as it is; a graph filter whose read failed is read again, since
+  // the panes that show the graph wait for it (the Knowledge Graph's Retry asks this).
   async refresh(): Promise<void> {
     if (this.opening) return;
-    await Promise.all([this.readOwnSession(), this.openPanes([]), this.readFixSending()]);
+    const filterUnread = this.guidance && this.graphFilter === null ? this.readGraphFilter(this.guidance.version, this.generation) : Promise.resolve();
+    await Promise.all([this.readOwnSession(), this.openPanes([]), this.readFixSending(), filterUnread]);
     await this.readPatterns();
   }
 

@@ -285,10 +285,12 @@ From the review of card 41f445872b18 (2026-12-16): the pane said it waited for t
 
 #### Scenario: Trees read whole again after an edit stay shown while they are read
 
+From the review of card 41f445872b18 (2026-12-16), which feared a whole read after an edit blanked the open tree behind the load view. It does not: the tree stays at the top and the load steps show under it, as the person asked on 2026-12-16 ("can we put the display log below the graph?"), so the load view stays whole rather than shrinking to one line. An entry left open is read again once the trees answer.
+
 *Given* the Knowledge Graph pane shows checkout-flow's Stories and Clean Engineering trees  
 *When* an edit of a node at the top of a practice has the trees read whole again  
 *Then* the Stories and Clean Engineering trees stay shown while they are read  
-  *And* one line above them says the session's graph is being read, with the time it has taken, in place of the whole load view and its log
+  *And* the load steps show under them, with the time the read has taken, until it answers
 
 #### Scenario: The File Explorer's graph view shows it waits until its graph is read
 

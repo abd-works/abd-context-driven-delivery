@@ -5,6 +5,8 @@ export const LOADING_GRAPH = 'Loading the graph…';
 // choice, which the trees hold only what of, then the files the page lists, which the trees hold only the nodes of.
 export const WAITING_FOR_PANEL = "Waiting for the guidance panel's choice of stages, practices and formats…";
 export const WAITING_FOR_FILES = 'Reading the files the session lists…';
+// What the Knowledge Graph says once it has waited too long for the guidance panel's choice (PANEL_WAIT_LIMIT_MS).
+export const PANEL_UNANSWERED = "The guidance panel has not answered its choice of stages, practices and formats, so the graph cannot be read for it; a failure of the panel shows in the Failures pane.";
 
 type QueryStep = {
   index: number;

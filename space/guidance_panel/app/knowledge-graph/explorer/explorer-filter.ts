@@ -86,7 +86,9 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
         this.state.shown.current = wanted && { filter: wanted, paths };
         this.state.drawn.read(new ExplorerTrees(trees), started);
         const waiting = answered?.files_waiting?.length ?? 0;
-        return rebuiltBecause ? `The session's graph was read whole again: ${rebuiltBecause}` : waiting ? `${waiting} files are not read yet` : '';
+        if (rebuiltBecause) return `The session's graph was read whole again: ${rebuiltBecause}`;
+        if (waiting) return `${waiting} files are not read yet`;
+        return wanted && !trees.length ? `The session's graph holds no node of the chosen stages, practices and formats in the ${filesNamed(paths.length)} the page lists.` : '';
       } finally {
         this.state.drawn.abandoned(started);
       }
@@ -100,16 +102,16 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
 
   // What the pane says while it reads the trees: the session's graph, for the files the page lists.
   get readingLabel(): string {
-    const { length } = this.state.source.current.paths;
-    return `Reading the session's graph for ${length} ${length === 1 ? 'file' : 'files'}…`;
+    return `Reading the session's graph for ${filesNamed(this.state.source.current.paths.length)}…`;
   }
 
   // Reads the trees again for a change of the filter or of the graph, showing the pane reads them until they answer
-  // (the person, 2026-12-16: "need some kind of indication when a ui is loading"); a failure is shown in the pane.
+  // (the person, 2026-12-16: "need some kind of indication when a ui is loading"); what the read said, such as that the
+  // graph holds no node for the choice, or its failure is shown in the pane.
   async showAgain(): Promise<void> {
     this.state.status.begin(this.readingLabel);
     try {
-      await this.show();
+      this.state.status.say(await this.show());
     } catch (cause) {
       this.state.status.failed(cause, 'Reading the trees of the Knowledge Graph app');
     } finally {
@@ -167,6 +169,11 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
       this.state.drawn.abandoned(started);
     }
   }
+}
+
+// How many files, in words.
+function filesNamed(count: number): string {
+  return `${count} ${count === 1 ? 'file' : 'files'}`;
 }
 
 // panelFilter is the panel's filter as one text, null until the panel has read it, and source the page's session and the

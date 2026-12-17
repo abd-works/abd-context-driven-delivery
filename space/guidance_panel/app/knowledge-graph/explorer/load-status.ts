@@ -53,13 +53,14 @@ export class LoadStatus {
     return this.state.loadingNow.current;
   }
 
-  // A load or a read of the trees again starts: the pane shows label, and the last error goes.
+  // A load or a read of the trees again starts: the pane shows label, and what the last read said or failed with goes.
   begin(label: string = LOADING_GRAPH): void {
     this.state.reads.current += 1;
     this.state.loadingNow.current = true;
     this.state.loading[1](true);
     this.state.label[1](label);
     this.state.error[1]('');
+    this.state.said[1]('');
   }
 
   say(message: string): void {

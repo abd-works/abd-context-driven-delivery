@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
@@ -10,7 +10,7 @@ import { GraphView } from './graph/GraphView';
 import type { NodeEditing } from './graph/node-graph-view';
 import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
-import { WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';
+import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
 import type { TreeSending } from '../shared/graph/explorer-trees';
 import { SavingView } from '@cdd/harness/graph/node-edits-views';
@@ -27,7 +27,8 @@ import { api, sync } from './graph/graph-page';
 // once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter;
 // its rules and violations show only as the panel's rules are on (rulesShownOf). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesShownOf, nodes, session, paths, isListingFiles = false }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean }) {
+// onAskPanelAgain asks the guidance panel for its choice again, which Retry does once the pane stopped waiting for it.
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths });
@@ -45,7 +46,8 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
   useEffect(() => nodes.sendEditsThrough(sending), [nodes, sending]);
   // What the person enters in the tree goes to the one place the page catches it, as what they enter in a node's view does.
   const caught = useEntriesCaught();
-  const waitingFor = waitOf(practicesOn === null || patternsOn === null || nodeFilter === null, isListingFiles);
+  const panelWait = usePanelWait(practicesOn === null || patternsOn === null || nodeFilter === null, onAskPanelAgain);
+  const waitingFor = waitOf(panelWait.isWaiting, isListingFiles);
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
@@ -55,6 +57,14 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
         <PaneActions>
           <SiteNav canReload={!status.loading} onReload={() => void graph.load()} />
         </PaneActions>
+        {panelWait.isOverdue ? (
+          <p className="load-said" role="status">
+            {PANEL_UNANSWERED}{' '}
+            <button type="button" className="btn-refresh" onClick={panelWait.retry}>
+              Retry
+            </button>
+          </p>
+        ) : null}
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <SavingView saving={filter.saving} />
@@ -74,6 +84,29 @@ function sentAndShown(filter: { current: ExplorerFilter }, nodes: ChosenNodes): 
       return answer;
     },
   };
+}
+
+// How long the pane waits for the guidance panel's choice before it stops showing it waits: about as long as a person
+// keeps their attention on a wait (Work Priority, level 3).
+export const PANEL_WAIT_LIMIT_MS = 10_000;
+
+// The pane's wait for the guidance panel's choice, while isUnanswered: overdue once it has gone on for
+// PANEL_WAIT_LIMIT_MS, so a panel whose read failed or never answers leaves the pane saying so, its error shown and Retry
+// offered, never waiting for good (card f85f9a81dfdc). Retry asks the panel again and waits for it again.
+function usePanelWait(isUnanswered: boolean, askAgain: () => void): { isWaiting: boolean; isOverdue: boolean; retry: () => void } {
+  const [round, setRound] = useState(0);
+  const [overdueRound, setOverdueRound] = useState(-1);
+  useEffect(() => {
+    if (!isUnanswered) return;
+    const timer = setTimeout(() => setOverdueRound(round), PANEL_WAIT_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [isUnanswered, round]);
+  const isOverdue = isUnanswered && overdueRound === round;
+  const retry = () => {
+    askAgain();
+    setRound((count) => count + 1);
+  };
+  return { isWaiting: isUnanswered && !isOverdue, isOverdue, retry };
 }
 
 // What the pane waits on before it can read its trees, said while it waits; empty once it waits on nothing but the read

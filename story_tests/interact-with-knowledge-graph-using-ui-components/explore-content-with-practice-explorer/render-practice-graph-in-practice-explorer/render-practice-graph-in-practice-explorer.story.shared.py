@@ -447,7 +447,7 @@ def _(s):
     def _(world):
         raise NotImplementedError
 
-    @s.and_("one line above them says the session's graph is being read, with the time it has taken, in place of the whole load view and its log")
+    @s.and_("the load steps show under them, with the time the read has taken, until it answers")
     def _(world):
         raise NotImplementedError
 

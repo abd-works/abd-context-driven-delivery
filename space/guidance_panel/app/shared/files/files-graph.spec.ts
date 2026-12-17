@@ -121,6 +121,18 @@ class FakeFilesServer implements CddApi {
 
   private workpathFilesHeld: Promise<void> | null = null
 
+  // Holds the fidelities' files back until the answer it returns is called, as a long listing of the session's files does.
+  holdFidelityFiles(): () => void {
+    let release: () => void = () => {}
+    this.fidelityFilesHeld = new Promise(resolve => (release = resolve))
+    return () => {
+      this.fidelityFilesHeld = null
+      release()
+    }
+  }
+
+  private fidelityFilesHeld: Promise<void> | null = null
+
   // Holds graph.source for the node with nodeId back until the answer it returns is called, as a slow call does.
   holdSource(nodeId: string): () => void {
     let release: () => void = () => {}
@@ -141,6 +153,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
+    if (path.endsWith('/fidelity-files')) await this.fidelityFilesHeld
     if (path.endsWith('/fidelity-files')) return {} as Result
     if (path.endsWith('/files-under-workpath')) await this.workpathFilesHeld
     if (path.endsWith('/files-under-workpath')) return this.workpathFiles() as Result
@@ -660,6 +673,37 @@ describe('Show Graph Load Steps', () => {
       await settled()
       stop()
       expect([reading, page.state.graph.isReading]).toEqual([{ isReading: true, log: ['load: 1/2 stories'] }, false])
+    })
+  })
+
+  // Render Practice Graph In Practice Explorer, 'The File Explorer's graph view shows it waits until its graph is read'
+  // (card f85f9a81dfdc): every text the view drew, from the files still listed to the trees shown, never says the graph
+  // holds no node while the files are listed or the graph is read.
+  describe("with the graph view shown while the page still lists checkout-flow's files", () => {
+    it('should say it reads the files, then the graph, until the trees show, and never that the graph holds no node', async () => {
+      const server = new FakeFilesServer()
+      const releaseFiles = server.holdFidelityFiles()
+      server.holdTrees()
+      const page = pageOf(server, 'checkout-flow', LINK)
+      page.fileBar.show('graph')
+      const view = render(createElement(FilesGraphView, { page }))
+      const drawn: string[] = []
+      const observer = new MutationObserver(() => drawn.push(view.container.textContent ?? ''))
+      observer.observe(view.container, { childList: true, subtree: true, characterData: true })
+      drawn.push(view.container.textContent ?? '')
+      const stop = openedInPanel(page)
+      await settled()
+      releaseFiles()
+      await settled()
+      server.releaseTrees()
+      await settled()
+      await settled()
+      observer.disconnect()
+      view.unmount()
+      stop()
+      const said = drawn.map(text => (text.includes('Reading the files the session lists') ? 'files' : text.includes("Reading the session's graph") ? 'graph' : text.includes('holds no node') ? 'no node' : text.includes('Clean Engineering') ? 'trees' : 'other'))
+      const steps = said.filter((each, index) => each !== said[index - 1])
+      expect(steps).toEqual(['files', 'graph', 'trees'])
     })
   })
 
