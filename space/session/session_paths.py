@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.guidance.documents import load_document
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from space.session.session import Session
@@ -21,6 +23,12 @@ class SessionPaths:
         self._session = session
         # Each path text this session has resolved, with the folder it resolved to.
         self._resolved_paths: dict[str, Path] = {}
+        # Each path text a page listed, by the project's root, with the whole path it names (``listed``).
+        self._listed: dict[str, dict[str, Path]] = {}
+        # Each path text a page listed, by the project's root, with its name from the root, None outside it (``in_project``).
+        self._in_project: dict[str, dict[str, str | None]] = {}
+        # Each path text a page listed, by the project's root and the folder it is named from, with its name from there.
+        self._named_from: dict[tuple[str, str], dict[str, str]] = {}
         # The answer the session is giving, and whether each path asked in it is a file.
         self._files_seen: tuple[int, dict[Path, bool]] | None = None
 
@@ -109,8 +117,47 @@ class SessionPaths:
         clone, where the board is, so a file of a worktree keeps its whole path there."""
         return self._session.checkout.repo.path_from_top(path)
 
+    def listed(self, paths: list[str]) -> list[Path]:
+        """Each of paths, files a page lists, as path_named names them, each text looked up on the disk once for the
+        session (``whole_path``, which follows a save that puts a new file in its place): the Knowledge Graph app sends
+        every file it lists with each node it opens and each tree it reads, and looking up 9,052 of them with every call
+        took most of a branch read's 5.5-9.9 s (card 789435d8660d)."""
+        root = self._session.checkout.root
+        held = self._listed.setdefault(str(root), {})
+        for text in paths:
+            if text not in held:
+                path = Path(text)
+                held[text] = whole_path(path if path.is_absolute() else root / path)
+        return [held[text] for text in paths]
+
     def in_project(self, paths: list[str]) -> list[str]:
         """paths, named from the project, as the graph view's graph names its files, which it reads from the project's
-        top; any outside the project left out."""
-        project = self._session.checkout.root.resolve()
-        return [found.relative_to(project).as_posix() for found in self.paths_named(paths) if found.is_relative_to(project)]
+        top; any outside the project left out. Each is named from the top once for the session, by the text of the path
+        it names, as the system compares paths (``os.path.normcase``): pathlib's is_relative_to and relative_to over
+        every folder above each listed file took most of a branch read once they were looked up (card 789435d8660d)."""
+        root = str(self._session.checkout.root)
+        held = self._in_project.setdefault(root, {})
+        missing = [text for text in dict.fromkeys(paths) if text not in held]
+        if missing:
+            top = os.path.normcase(str(whole_path(root))).rstrip("\\/")
+            held.update((text, self._from_top(str(found), top)) for text, found in zip(missing, self.listed(missing)))
+        return [name for name in (held[text] for text in paths) if name is not None]
+
+    def named_from(self, folder: str, paths: list[str]) -> list[str]:
+        """Each of paths, files a page lists (``listed``), named from folder with forward slashes, as a graph names its
+        files from its folder, one above it with ``..``; each named once for the session and folder."""
+        held = self._named_from.setdefault((str(self._session.checkout.root), folder), {})
+        missing = [text for text in dict.fromkeys(paths) if text not in held]
+        if missing:
+            held.update((text, Path(os.path.relpath(found, folder)).as_posix()) for text, found in zip(missing, self.listed(missing)))
+        return [held[text] for text in paths]
+
+    def _from_top(self, text: str, top: str) -> str | None:
+        """text, a whole path, named from top, the project's top folder as ``os.path.normcase`` names it, with forward
+        slashes: "." for top itself, None for a path outside it."""
+        compared = os.path.normcase(text)
+        if compared == top:
+            return "."
+        if not compared.startswith(top) or compared[len(top)] not in "\\/":
+            return None
+        return text[len(top) + 1:].replace("\\", "/")

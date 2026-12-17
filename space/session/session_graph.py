@@ -503,7 +503,7 @@ class SessionGraph(WriteFailuresTold):
         if not listed or not practices:
             return None
         folder = graph.folder
-        paths = [Path(os.path.relpath(named, folder)).as_posix() for named in self._session.paths.paths_named(listed)]
+        paths = self._session.paths.named_from(folder, listed)
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
         guidance = self._session.guidance
         is_narrowed = guidance.files_shown != ALL_FILES

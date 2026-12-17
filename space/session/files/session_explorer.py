@@ -52,7 +52,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ExplorerTrees([])
-        named = self.graph.reads.read_for_trees(self.paths.paths_named(paths))
+        named = self.graph.reads.read_for_trees(self.paths.listed(paths))
         rebuilt = self.session_graph.current(call, named)
         waiting = set(self.graph.reads.waiting_among(named))
         return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, named) if file in waiting]).totalled(self._violation_totals())
@@ -101,7 +101,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ""
-        self.session_graph.current(call, self.paths.paths_named(paths))
+        self.session_graph.current(call, self.paths.listed(paths))
         chosen: FilterRequest = {**viewed, "rules": [rule]} if rule else viewed
         return self.graph.fix_prompt(chosen, node_id)
 
@@ -114,7 +114,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), every_type=True)
         if viewed is None:
             return []
-        self.session_graph.current(None, self.paths.paths_named(paths))
+        self.session_graph.current(None, self.paths.listed(paths))
         spans = NodeSpans(self.graph, viewed, self.work_root).collect(node_id).spans
         return [self.file(self.paths.from_project(path)).range(start, end) for path, (start, end) in spans.items()]
 

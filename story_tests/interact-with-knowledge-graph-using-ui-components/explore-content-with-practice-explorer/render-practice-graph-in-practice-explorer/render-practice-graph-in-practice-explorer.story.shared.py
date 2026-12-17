@@ -37,9 +37,12 @@ practice trees of the files listed, and the lines a selected node covers in each
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect, contain
+from harness.process import whole_path as whole_path_module
 from space.kanban.story_test import SharedStories
 from harness.graph.spec_support import node_sent
 from space.kanban.graph_view_examples import (
@@ -641,3 +644,53 @@ def _(s):
     @s.and_("the ticket code and the board code are still not read")
     def _(world):
         expect(unread_of(world, [TICKET_CODE, BOARD_CODE])).to(equal([TICKET_CODE, BOARD_CODE]))
+
+
+# The notes a large project lists beside checkout-flow's files, none of them on the disk: the Knowledge Graph app sends
+# every file the page lists with each node it opens, 9,052 of them on this repository (card 789435d8660d).
+MANY_NOTES = 3000
+LISTED_MANY = [*LISTED, *(f"notes/note-{number}.md" for number in range(MANY_NOTES))]
+# The most a person waits for a node to open once the page has opened it before.
+NODE_OPENS_SECONDS = 1.0
+
+
+def looked_up_on_disk(world, call):
+    """call's answer, noting in world.looked_up each path the session asked the disk for while it ran (``whole_path``,
+    ``Path.resolve``): the lookup that took most of every branch read of the Knowledge Graph app."""
+    asked_of_disk, resolve = whole_path_module._asked_of_disk, Path.resolve
+    world.looked_up = []
+
+    def asked(path):
+        world.looked_up.append(Path(path))
+        return asked_of_disk(path)
+
+    def resolved(path, strict=False):
+        world.looked_up.append(path)
+        return resolve(path, strict)
+
+    with patch.object(whole_path_module, "_asked_of_disk", asked), patch.object(Path, "resolve", resolved):
+        return call()
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "A node opens at once with every file of a large project listed")
+def _(s):
+    @s.given("the session lists every file of a project of thousands of files, and the Knowledge Graph app has opened Ticket once")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+        world.ticket_id = node_id_of(world, "Ticket", LISTED)
+        session_of(world).graph_branch(node_id=world.ticket_id, paths=LISTED_MANY)
+
+    @s.when("an edit of the graph reads Ticket's entry again")
+    def _(world):
+        started = time.perf_counter()
+        world.ticket = world.data_of(looked_up_on_disk(world, lambda: session_of(world).graph_branch(node_id=world.ticket_id, paths=LISTED_MANY)))
+        world.seconds = time.perf_counter() - started
+
+    @s.then("Ticket shows its operations within 1 second on dataset every-file-of-this-repository")
+    def _(world):
+        operations = [node_sent(child)["name"] for child in world.ticket["children"] if not child["edge"]]
+        expect((operations, world.seconds < NODE_OPENS_SECONDS)).to(equal((["activate", "close", "delete"], True)))
+
+    @s.and_("none of the listed files is looked up on the disk again")
+    def _(world):
+        expect([path.name for path in world.looked_up if path.name.startswith("note-")]).to(equal([]))

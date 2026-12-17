@@ -3,6 +3,7 @@ in a worker process: what session.graph_trees answers the Files app's graph view
 turned off, and how soon it answers the trees of every file a large project lists once its graph is held. The same
 operations in process are in session_graph_spec.py."""
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -88,6 +89,11 @@ CLASSES_IN_A_FILE = 10
 # The most a person waits for the graph view of every file listed once the session's graph holds the whole working copy:
 # switching to the graph view reads nothing again, so it answers from the graph as held.
 TREES_ON_A_HELD_GRAPH_SECONDS = 1.0
+# The most a person waits for a node to open, or an edit to read its entry again, once the page has opened it before
+# (Render Practice Graph In Practice Explorer, 'A node opens at once with every file of a large project listed'). The
+# Knowledge Graph app sends every file it lists with each node it opens: on this repository a branch read took 5.5-9.9 s
+# with its 9,052 files listed, and 0.56 s with one (card 789435d8660d).
+NODE_OPENS_SECONDS = 1.0
 
 
 def _code_of(number: int) -> str:
@@ -134,3 +140,16 @@ with description("the graph view of a large project's files, read for a chat's p
 
         with it("should answer the trees of every file listed within the time a person waits"):
             expect(self.seconds).to(be_below(TREES_ON_A_HELD_GRAPH_SECONDS))
+
+        with context("that a page opened a node once, listing every file of this repository beside the project's own"):
+            with before.all:
+                every_file = subprocess.run(["git", "-C", str(_REPO_ROOT), "ls-files"], capture_output=True, text=True, check=True).stdout.split()
+                listed = [*self.listed, *every_file]
+                node_id = self.trees[0].node.node_id
+                self.session.graph_branch(node_id, listed)
+                started = time.perf_counter()
+                self.session.graph_branch(node_id, listed)
+                self.branch_seconds = time.perf_counter() - started
+
+            with it("should open it again within the time a person waits"):
+                expect(self.branch_seconds).to(be_below(NODE_OPENS_SECONDS))

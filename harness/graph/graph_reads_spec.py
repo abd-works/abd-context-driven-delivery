@@ -29,6 +29,7 @@ from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.kanban.graph_view_examples import SCENARIOS, SCENARIOS_TEXT, STORY_MAP, STORY_MAP_TEXT
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
@@ -1418,3 +1419,31 @@ with description("the files a graph's last refresh read, as the steps of an afte
 
         with it("should not hold the files"):
             expect(self.refreshed.hold(self.files, 6, checks=False)).to(equal(False))
+
+
+# Card 789435d8660d, from the review of c5129c25659d: the trees alone leave out a file read only once its node opens,
+# such as a story's scenarios (GraphReads.read_for_trees). 5650e92cb had put that filter on waiting_among, which the read
+# of every file shares, and on what the Files app reads of a file opened for itself, so those stopped reading
+# scenarios files; these examples keep it off them.
+with description("the files a page lists, read for the trees and read for themselves") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="trees-read-"))
+        for file, text in ((STORY_MAP, STORY_MAP_TEXT), (SCENARIOS, SCENARIOS_TEXT)):
+            (self.folder / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.folder / file).write_text(text, encoding="utf-8")
+        self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+        self.graph.load_json(self.folder)
+        self.listed = [self.folder / STORY_MAP, self.folder / SCENARIOS]
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should leave a story's scenarios out of what the trees read"):
+        expect([file.name for file in self.graph.reads.read_for_trees(self.listed)]).to(equal(["story-map.md"]))
+
+    with it("should still name a story's scenarios among the files a read of every file waits on"):
+        expect([file.name for file in self.graph.reads.waiting_among(self.listed)]).to(equal(["remove_tickets_story.test.md"]))
+
+    with it("should read a story's scenarios that the Files app opens for themselves"):
+        self.graph.reads.open_files([self.folder / SCENARIOS])
+        expect(self.graph.reads.has_read(self.folder / SCENARIOS)).to(be(True))

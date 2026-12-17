@@ -356,3 +356,12 @@ From the review of card c7d58f31ef90 (card 95738975cad4, 2026-12-16): Retry with
 *When* the Person opens ++Delete Ticket++  
 *Then* Delete Ticket shows its scenario a ticket is deleted, read from its scenarios file  
   *And* the ticket code and the board code are still not read
+
+#### Scenario: A node opens at once with every file of a large project listed
+
+*Given* the session lists every file of a project of thousands of files, and the Knowledge Graph app has opened Ticket once  
+*When* an edit of the graph reads Ticket's entry again  
+*Then* Ticket shows its operations within 1 second on dataset every-file-of-this-repository  
+  *And* none of the listed files is looked up on the disk again
+
+From card 789435d8660d (2026-12-17): the Knowledge Graph app sends every file the page lists with each node it opens, and again for each entry an edit reads again. On this repository (9,052 files listed) session.graph_branch took 5.5-9.9 s where the same branch with one file listed took 0.56 s, and the server log counted 139 calls of 10 s or more, every robot's edits waiting behind them. A py-spy profile put 78% of the time in looking up each listed file on the disk (Path.resolve), twice a call. 10 seconds is about as long as a person keeps their attention on a wait (Work Priority, level 3). Heavy test: session_graph_heavy_spec.py.
