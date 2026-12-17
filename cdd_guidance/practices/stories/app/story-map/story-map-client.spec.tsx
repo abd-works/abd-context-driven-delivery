@@ -661,24 +661,34 @@ describe('a card or lane edit the story map tools refuse', () => {
     else fireEvent.blur(field)
   }
   // Each field a card, a lane or an increment edits: the route its tool is reached at, how the person enters typed in it,
-  // and what the field shows now.
-  const fields: { field: string; tool: string; typed: string; was: string; entered: (typed: string) => void; shows: () => string }[] = [
-    { field: "a story's actor", tool: '/change-actor', typed: 'Clerk', was: '', entered: typed => typedInto(screen.getByRole('textbox', { name: `Actor of ${STORY_NAME}` }), typed), shows: () => (screen.getByRole('textbox', { name: `Actor of ${STORY_NAME}` }) as HTMLInputElement).value },
-    { field: "a story's name", tool: '/rename', typed: 'Open Story UI Beside The Chat', was: STORY_NAME, entered: typed => { const field = storyNameField(); field.textContent = typed; fireEvent.blur(field) }, shows: () => storyNameField().textContent ?? '' },
-    { field: "a scenario's name", tool: '/rename', typed: 'A press opens the board', was: 'A press opens the editor', entered: typed => typedInto(screen.getByDisplayValue('A press opens the editor'), typed), shows: () => (document.querySelector('.scenario-name-input') as HTMLInputElement).value },
-    { field: "a step's text", tool: '/rename', typed: 'the board is open', was: 'the chat bar is open', entered: typed => typedInto(screen.getByDisplayValue('the chat bar is open'), typed), shows: () => (document.querySelector('.step-text-input') as HTMLInputElement).value },
-    { field: "a story's description", tool: '/edit-description', typed: 'Requested: the editor opens beside the chat.', was: '', entered: typed => typedInto(screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }), typed), shows: () => (screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }) as HTMLTextAreaElement).value },
-    { field: "an example's cell", tool: '/edit-field', typed: 'not running', was: 'running', entered: typed => typedInto(screen.getByRole('textbox', { name: 'status of Story UI editor' }), typed), shows: () => (screen.getByRole('textbox', { name: 'status of Story UI editor' }) as HTMLInputElement).value },
-    { field: "a sub-epic's lane name", tool: '/rename', typed: 'Open Editor Apps From Chat Bar', was: SUB_EPIC_NAME, entered: typed => typedInto([...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].find(each => each.value === SUB_EPIC_NAME)!, typed), shows: () => [...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].map(each => each.value).find(value => value !== 'Move Work Forward From Chat Bar') ?? '' },
+  // the field itself, and what it shows now.
+  const actorField = () => screen.getByRole('textbox', { name: `Actor of ${STORY_NAME}` }) as HTMLInputElement
+  const laneField = () => [...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].find(each => each.value !== 'Move Work Forward From Chat Bar')!
+  const fields: { field: string; tool: string; typed: string; was: string; entered: (typed: string) => void; element: () => HTMLElement; shows: () => string }[] = [
+    { field: "a story's actor", tool: '/change-actor', typed: 'Clerk', was: '', entered: typed => typedInto(actorField(), typed), element: actorField, shows: () => actorField().value },
+    { field: "a story's name", tool: '/rename', typed: 'Open Story UI Beside The Chat', was: STORY_NAME, entered: typed => { const field = storyNameField(); field.textContent = typed; fireEvent.blur(field) }, element: storyNameField, shows: () => storyNameField().textContent ?? '' },
+    { field: "a scenario's name", tool: '/rename', typed: 'A press opens the board', was: 'A press opens the editor', entered: typed => typedInto(screen.getByDisplayValue('A press opens the editor'), typed), element: () => document.querySelector('.scenario-name-input') as HTMLInputElement, shows: () => (document.querySelector('.scenario-name-input') as HTMLInputElement).value },
+    { field: "a step's text", tool: '/rename', typed: 'the board is open', was: 'the chat bar is open', entered: typed => typedInto(screen.getByDisplayValue('the chat bar is open'), typed), element: () => document.querySelector('.step-text-input') as HTMLInputElement, shows: () => (document.querySelector('.step-text-input') as HTMLInputElement).value },
+    { field: "a story's description", tool: '/edit-description', typed: 'Requested: the editor opens beside the chat.', was: '', entered: typed => typedInto(screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }), typed), element: () => screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }), shows: () => (screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }) as HTMLTextAreaElement).value },
+    { field: "an example's cell", tool: '/edit-field', typed: 'not running', was: 'running', entered: typed => typedInto(screen.getByRole('textbox', { name: 'status of Story UI editor' }), typed), element: () => screen.getByRole('textbox', { name: 'status of Story UI editor' }), shows: () => (screen.getByRole('textbox', { name: 'status of Story UI editor' }) as HTMLInputElement).value },
+    { field: "a sub-epic's lane name", tool: '/rename', typed: 'Open Editor Apps From Chat Bar', was: SUB_EPIC_NAME, entered: typed => typedInto(laneField(), typed), element: laneField, shows: () => laneField().value },
   ]
-  // The page opened on the map with its story open, the board's server refusing the first call to tool, then answering it.
-  const openedRefusingOnce = async (tool: string, posted: Posted[] = []) => {
-    let refusals = 1
+  // Words typed over what a field shows, without leaving it: a content-editable field's text, else its value.
+  const retyped = (field: HTMLElement, typed: string) => {
+    if (field.isContentEditable) field.textContent = typed
+    else fireEvent.change(field, { target: { value: typed } })
+  }
+  // The page opened on the map with its story open, the board's server refusing the first call to each of tools, then
+  // answering it.
+  const openedRefusingOnce = async (tools: string | string[], posted: Posted[] = []) => {
+    const refusals = new Map([tools].flat().map(tool => [tool, 1]))
     const show = serverAnswering({ '/show': WITH_EXAMPLES }, posted)
     vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-      if (!path.endsWith(tool)) return show(path, init)
+      const tool = [...refusals.keys()].find(each => path.endsWith(each))
+      if (!tool) return show(path, init)
       posted.push({ path, body: JSON.parse(String(init.body)) })
-      const refused = refusals-- > 0
+      const refused = refusals.get(tool)! > 0
+      refusals.set(tool, refusals.get(tool)! - 1)
       return new Response(JSON.stringify(refused ? REFUSED : WITH_EXAMPLES), { status: refused ? 500 : 200, headers: { 'content-type': 'application/json' } })
     })
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
@@ -709,8 +719,65 @@ describe('a card or lane edit the story map tools refuse', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
         await waitFor(() => expect(posted.filter(each => each.path.endsWith(tool)).length).toBe(2))
       })
+
+      // Card 023f562ce304: only Retry sends a refused edit again; leaving the field it shows in untouched does not.
+      it('should send nothing again when the person leaves the refused field untouched', async () => {
+        const posted = await openedRefusingOnce(tool)
+        entered(typed)
+        await screen.findByRole('button', { name: 'Retry' })
+        fireEvent.focus(element())
+        fireEvent.blur(element())
+        await new Promise(resolve => setTimeout(resolve, 20))
+        expect(posted.filter(each => each.path.endsWith(tool)).length).toBe(1)
+      })
+
+      // Escape takes back what is being typed now, so a refused field shows again what the person typed before.
+      it('should put back what the person typed on Escape in the refused field', async () => {
+        await openedRefusingOnce(tool)
+        entered(typed)
+        await screen.findByRole('button', { name: 'Retry' })
+        retyped(element(), 'half typed')
+        fireEvent.keyDown(element(), { key: 'Escape' })
+        expect(shows()).toBe(typed)
+      })
     })
   }
+
+  // Card 023f562ce304: each field of a node keeps its own refused words, so a second refused field on the same story does
+  // not take away what the person typed in the first.
+  it("should keep what the person typed in both of a story's fields when both edits are refused", async () => {
+    const posted = await openedRefusingOnce(['/change-actor', '/rename'])
+    typedInto(actorField(), 'Clerk')
+    await screen.findByRole('button', { name: 'Retry' })
+    const name = storyNameField()
+    name.textContent = 'Open Story UI Beside The Chat'
+    fireEvent.blur(name)
+    await waitFor(() => expect(posted.filter(each => each.path.endsWith('/rename')).length).toBe(1))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect([actorField().value, storyNameField().textContent]).toEqual(['Clerk', 'Open Story UI Beside The Chat'])
+  })
+
+  // The field the person is in when the refusal arrives stays the one they type in, so the next key goes where they were.
+  it('should keep the focus in the field the person entered a refused edit from', async () => {
+    await openedRefusingOnce('/change-actor')
+    actorField().focus()
+    typedInto(actorField(), 'Clerk', 'Enter')
+    await screen.findByRole('button', { name: 'Retry' })
+    expect(document.activeElement).toBe(actorField())
+  })
+
+  it('should keep the focus in a field the person moved to before the refusal of another field of the same story arrived', async () => {
+    const answers = savingUntilAnswered(null)
+    vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/change-actor') ? answers.send() : serverAnswering({ '/show': WITH_EXAMPLES, '/rename': WITH_EXAMPLES })(path, init)))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    fireEvent.click((await screen.findAllByText(STORY_NAME))[0]!.closest('.story-card-header')!)
+    typedInto(actorField(), 'Clerk')
+    const description = screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` })
+    description.focus()
+    answers.answerNow()
+    await screen.findByRole('button', { name: 'Retry' })
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }))
+  })
 
   describe("in an increment's name", () => {
     const incrementName = () => screen.getByRole('textbox', { name: /^Increment name for / }) as HTMLInputElement
@@ -996,6 +1063,15 @@ describe('A story added in an increment lane whose move is refused stays shown w
   it('should read the map again once the move is refused', async () => {
     const posted: Posted[] = []
     await addedInTheIncrement(refusingTheMove(posted))
+    expect(posted.map(each => each.path.split('/').at(-1))).toEqual(['batch', 'batch', 'show'])
+  })
+
+  // Card 023f562ce304: whatever stops the move, the file still holds the story where the add put it, so the page reads it.
+  it('should read the map again once the move fails for any other cause', async () => {
+    const posted: Posted[] = []
+    let batches = 0
+    const answering = (sent: { edits: BatchEdit[] }) => (batches++ === 0 ? batchAnswered(sent.edits, { 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }) : {})
+    await addedInTheIncrement(new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/show': ADDED_LAST, '/graph/batch': answering }, posted)), CHECKOUT_FLOW))
     expect(posted.map(each => each.path.split('/').at(-1))).toEqual(['batch', 'batch', 'show'])
   })
 
