@@ -171,3 +171,10 @@ story.persist(change)
 *When* the **Person** names story *Add Book* back at once from the Story editor  
 *Then* the Story editor shows story *Add Book* under its first name (target: speed at most 1 s on dataset cdd-stories-every-practice)  
   *And* the drawings of both renames are drawn after the second answer, in the order the renames were made
+
+#### Scenario: An edit of a file changed by hand on other lines keeps the hand edit and is written on top of it
+
+*Given* someone wrote a method body by hand in a class's code, and a step body in a story test, after the graph read them  
+*When* the Agent adds a member to the class through ooad-class.new_member, named by its card and by its code, and a step to the scenario through scenario.new_step, without a graph.synch first  
+*Then* each edit is answered, refusing nothing and telling the chat no hand edit  
+  *And* the class's code and the story test hold what was written by hand and what each edit wrote

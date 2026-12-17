@@ -10,8 +10,9 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import projects_closed
-from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, FILES as DESK_FILES
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
+from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES as BOARD_FILES, MAP_FILE, SCENARIOS_FILE, BoardsProject
 from harness.graph.two_module_shop_spec_support import CART, CART_CARD, ShopOfTwoModules
 from harness.graph.waiting_shop_spec_support import CALLER, CARD, FILES, TASK, Shop
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -160,3 +161,49 @@ with description("a code file a person wrote in before an edit refused once it h
     with after.all:
         projects_closed()
         OPEN_PROJECTS.close_all()
+
+
+# Card 77e642189849 (issue 278): a robot wrote a body by hand in a class's code, or a step body in a story test, then
+# called a node tool on the same file without graph.synch first, and the chat bar showed a failure for each such edit,
+# though the hand edit and the edit touch different lines.
+_OWN_TEST = "story_tests/show-boards/open-boards/open-any-board/open_any_board_story.test.py"
+_OWN_TEST_TEXT = (
+    'from story_test import given, scenario, story, then, when\n\n# Story: Open Any Board\nwith story("Open Any Board"):\n'
+    '    with scenario("Open a board"):\n        with given("the session holds a board"):\n            pass\n'
+    '        with when("the Person presses the board"):\n            pass\n        with then("the board opens"):\n            pass\n'
+)
+
+with description("a file a person wrote in on other lines than a node tool's edit, which no synch read first"):
+    with context("of a class's code, given a member named by its card and one named by its code"):
+        with before.all:
+            self.project = EditedProject(DESK_FILES)
+            _saved_a_minute_ago(self.project.root / DESK, DESK_FILES[DESK].replace("        self.lines = []\n", "        self.lines = []  # emptied by hand\n"))
+            self.refused = [self.project.refusal("ooad-class.new_member", file=file, read_path="desk/tray", declaration=declaration) for file, declaration in ((DESK_CARD, "close(): None"), (DESK, "open(): None"))]
+            self.told = [self.project.graph.changes.failure_of(format) for format in ("markdown", "python")]
+            self.code = self.project.texts[DESK]
+
+        with it("should answer each edit, refusing nothing"):
+            expect(self.refused).to(equal(["", ""]))
+
+        with it("should leave no failure waiting in the change log for the card or the code"):
+            expect(self.told).to(equal(["", ""]))
+
+        with it("should hold what the person wrote and each member added"):
+            expect(["emptied by hand" in self.code, "def close(self)" in self.code, "def open(self)" in self.code]).to(equal([True, True, True]))
+
+    with context("of a story test, given a step of its scenario"):
+        with before.all:
+            self.project = BoardsProject({MAP_FILE: BOARD_FILES[MAP_FILE], SCENARIOS_FILE: BOARD_FILES[SCENARIOS_FILE], _OWN_TEST: _OWN_TEST_TEXT})
+            _saved_a_minute_ago(self.project.root / _OWN_TEST, _OWN_TEST_TEXT.replace('presses the board"):\n            pass\n', 'presses the board"):\n            self.pressed = True\n'))
+            try:
+                self.project.call_from_chat("scenario.new_step", file=SCENARIOS_FILE, read_path="show-boards/open-boards/open-any-board/open-a-board", step_type="Then", text="the board shows its tickets")
+                self.refused = ""
+            except Exception as refusal:  # noqa: BLE001 - the spec asks that nothing was refused
+                self.refused = f"{type(refusal).__name__}: {refusal}"
+            self.test = (self.project.root / _OWN_TEST).read_text(encoding="utf-8")
+
+        with it("should answer the edit, refusing nothing"):
+            expect(self.refused).to(equal(""))
+
+        with it("should hold what the person wrote and the step added"):
+            expect(["self.pressed = True" in self.test, "the board shows its tickets" in self.test]).to(equal([True, True]))
