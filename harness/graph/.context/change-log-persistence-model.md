@@ -113,6 +113,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + added(kind: str, name: str, before: str, fields: Mapping[str, Any]): PersistentNode
 + child_written(add: NodeAdd): Node
 + for_chat(call: ToolCall): object
++ path_moved_to(edit: str, arguments: Mapping[str, Any]): str
 
 // Keeping the Change
 + persist(change: NodeChange): PersistentNode
@@ -273,6 +274,14 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 ## NodeRename
 
 *NodeRename* is one node called by a new name. It refuses a rename to a name another child of the node's parent already has (*NodeNotRenamable*), naming that child, before anything is logged or written, as the persisted decorator checks every rename tool, whichever kind of node writes it. A part of a model no practice holds, such as a story of a story map shown, is checked against the node the graph holds at the path the new name gives it. The same name under another parent, and a node its place names, such as a step, are allowed.
+
+## NodeMovedOnto
+
+*NodeMovedOnto* is one node a move gives a path, the path its move tool would leave it at (`PersistentNode.path_moved_to`). The persisted decorator checks it for every move tool, whichever kind of node writes it, before anything is logged or written, as it checks *NodeRename* for every rename: a move to a path another node of the practice already stands at is refused (*NodeNotMovable*), naming that node, such as a sub-epic moved under an epic holding a story of its name, or a class moved to a module another file of which declares a class of its name. A move that leaves the node at the path it has, such as a class moved to a file of its own in its module, is allowed.
+
+------
+----
++ checked(): NodeMovedOnto
 
 ## DeclaredTools
 

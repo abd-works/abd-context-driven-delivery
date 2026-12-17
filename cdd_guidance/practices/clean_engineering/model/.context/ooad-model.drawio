@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<mxfile cddDrawn="76c18434692dfca8fbfc64ebb9f5a8e8" host="CleanEngineering.diagram.drawio">
+<mxfile cddDrawn="f7e4e90af94281566e4be0177e98748b" host="CleanEngineering.diagram.drawio">
   <diagram name="CleanEngineering Model" id="CleanEngineering-model">
     <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="9160" pageHeight="7394" math="0" shadow="0">
       <root>
@@ -45,9 +45,9 @@
             <mxGeometry x="2840" y="1310" width="260" height="94" as="geometry" />
           </mxCell>
         </UserObject>
-        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ClassMove&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ target: str&lt;br/&gt;+ changes_nothing: bool&lt;br/&gt;+ files: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ checked(): ClassMove&lt;br/&gt;+ made(): Node | None&lt;br/&gt;+ goes_to(file: str, to: str, name: str): bool&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#classmove" id="practices-clean-engineering-model--classmove">
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ClassMove&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ target: str&lt;br/&gt;+ changes_nothing: bool&lt;br/&gt;+ files: list[str]&lt;br/&gt;+ path_given: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ checked(): ClassMove&lt;br/&gt;+ made(): Node | None&lt;br/&gt;+ goes_to(file: str, to: str, name: str): bool&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#classmove" id="practices-clean-engineering-model--classmove">
           <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=practices/clean_engineering/model;" vertex="1" parent="1">
-            <mxGeometry x="60" y="3906" width="280" height="142" as="geometry" />
+            <mxGeometry x="60" y="3906" width="280" height="158" as="geometry" />
           </mxCell>
         </UserObject>
         <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;MemberAlreadyHeld&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="ooad-model.md#memberalreadyheld" id="practices-clean-engineering-model--memberalreadyheld">

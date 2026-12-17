@@ -211,6 +211,7 @@ A class moved to another code file (`ooad-class.move_to`): its declaration with 
 + target: str
 + changes_nothing: bool
 + files: list[str]
++ path_given: str
 ----
 + checked(): ClassMove
 + made(): Node | None
