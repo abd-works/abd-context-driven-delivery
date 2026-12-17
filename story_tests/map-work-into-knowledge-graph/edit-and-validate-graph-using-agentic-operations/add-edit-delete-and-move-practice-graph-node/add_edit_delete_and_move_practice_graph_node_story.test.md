@@ -179,3 +179,10 @@
 *When* the Agent, in one graph.batch, renames that step through step.rename, chains an And line onto it through step.new_continuation, which the graph holds at no path under the step, then renames a step no scenario holds  
 *Then* the batch answers the rename and the And line by the change-log positions they were kept at, and the third edit by its failure  
   *And* its answer tells that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards
+
+#### Scenario: A scenario moved to another story whose story test already holds it there waits for nothing
+
+*Given* the Agent moved the scenario Open a board of the story Open Any Board under the story Close Any Board through scenario.move_under, and the shared story test of Open Boards waits for that move  
+  *And* someone moved it there by hand, so the shared story test names Close Any Board in the call that declares Open a board  
+*When* the Agent synchs the formats through graph.synch  
+*Then* the shared story test waits for nothing, as the hand left it, and no format is told it could not write the move

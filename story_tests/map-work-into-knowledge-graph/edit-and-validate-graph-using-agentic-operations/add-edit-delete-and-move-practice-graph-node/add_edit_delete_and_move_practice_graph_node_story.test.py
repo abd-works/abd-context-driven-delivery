@@ -20,7 +20,7 @@ from cdd_guidance.practices.bdd.model.bdd_model import BddModel  # noqa: E402
 from cdd_guidance.practices.bdd.model.specs_on_graph import SpecsOnGraph  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK_CARD, FILES as CLASS_FILES, LEDGER  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject  # noqa: E402
-from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES as BOARD_FILES, MAP_FILE, SCENARIOS_FILE, BoardsProject  # noqa: E402
+from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES as BOARD_FILES, MAP_FILE, SCENARIO as OPEN_A_BOARD, SCENARIOS_FILE, SHARED_FILE, TWO_STORIES, BoardsProject  # noqa: E402
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import COPIES, FILES as BOOKSHOP_FILES, SCENARIOS as BOOKSHOP_SCENARIOS, Shop  # noqa: E402
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
@@ -498,3 +498,14 @@ with story("Add Edit Delete And Move Practice Graph Node"):
         with and_("its answer tells that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards"):
             told = self.sent["answer"]["told"]["not_held"][0]
             expect((told.startswith(f"Change {self.sent['edits'][1]['position']} is kept."), f"holds no node at {_OPEN_A_BOARD}/step-1/step-1 in {SCENARIOS_FILE}" in told)).to(equal((True, True)))
+    with scenario("A scenario moved to another story whose story test already holds it there waits for nothing"):
+        with given("the Agent moved the scenario Open a board of the story Open Any Board under the story Close Any Board through scenario.move_under, and the shared story test of Open Boards waits for that move"):
+            moved = ("scenario.move_under", {"file": SCENARIOS_FILE, "read_path": OPEN_A_BOARD, "parent": {"file": MAP_FILE, "read_path": "show-boards/open-boards/close-any-board"}})
+            self.project = BoardsProject(TWO_STORIES).started_again_after([moved])
+        with and_("someone moved it there by hand, so the shared story test names Close Any Board in the call that declares Open a board"):
+            self.by_hand = self.project.shared.replace('scenario("Open Any Board", "Open a board")', 'scenario("Close Any Board", "Open a board")')
+            (self.project.root / SHARED_FILE).write_text(self.by_hand, encoding="utf-8")
+        with when("the Agent synchs the formats through graph.synch"):
+            self.waiting = self.project.synch()
+        with then("the shared story test waits for nothing, as the hand left it, and no format is told it could not write the move"):
+            expect((self.waiting, self.project.shared == self.by_hand)).to(equal(([], True)))
