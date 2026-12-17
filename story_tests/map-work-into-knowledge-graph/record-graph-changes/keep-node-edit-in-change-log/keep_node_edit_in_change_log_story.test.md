@@ -120,3 +120,17 @@ story.persist(change)
 *Given* a project the size of this repository holds a story map changed by hand, and one edit of a story on it waits to be written  
 *When* the **Agent** synchs the story map  
 *Then* the story map holds the waiting edit and the change made by hand (target: speed at most 2 s on dataset cdd-story-map)
+
+#### Scenario: A discard in one format lets a hand-changed file that holds the edit stop waiting
+
+*Given* the Change Log holds an edit that waits for a code file someone changed by hand where the edit wrote, writing the edit's words there too  
+*When* the Agent discards the edit in that code file's format alone  
+*Then* the code file stops waiting, as the hand left it, and the answer names it  
+  *And* the answer names the other code files that waited with it, which the next synch writes
+
+#### Scenario: A discard in one format refuses a hand-changed file that lacks the edit
+
+*Given* the Change Log holds an edit that waits for a code file someone changed by hand where the edit wrote, without the edit's words, or took away  
+*When* the Agent discards the edit in that code file's format alone  
+*Then* the discard is refused, naming the code file and telling the Agent to put the edit's words there or discard the edit in every format  
+  *And* the code file still waits for the edit, so no edit is lost without a word
