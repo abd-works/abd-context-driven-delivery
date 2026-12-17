@@ -390,10 +390,10 @@ class FidelitySessionOutput:
         return self.fields.drawn_from
 
     def record_drawn_from(self, group: str) -> None:
-        """Keep in session.json that this fidelity's formats were drawn from group, the master now; nothing is written
-        when it is kept already."""
-        if group and group != self.drawn_from:
-            self._change(lambda fields: setattr(fields, "drawn_from", group), f"drawn from {group}")
+        """Keep in session.json that this fidelity's formats were drawn from group, the master now, or, with no group,
+        that they were drawn from none; nothing is written when it is kept already."""
+        if group != self.drawn_from:
+            self._change(lambda fields: setattr(fields, "drawn_from", group), f"drawn from {group or 'no master'}")
 
     def _change(self, change: Callable[[FidelityFields], object], said: str) -> None:
         self._practice.change(lambda fields: change(fields.fidelity(self._fidelity.name)), f"{self._fidelity.name} {said}")
@@ -407,6 +407,22 @@ class FidelitySessionOutput:
     def roots(self) -> list[Path]:
         """The folders this fidelity writes under: its practice's output root."""
         return [self._practice.output_root]
+
+    @property
+    def compared_formats(self) -> list[str]:
+        """The chosen formats a render saves, which format alignment compares: those of the group the session's
+        guidance selection leads this fidelity from first (``GuidanceSelection.leading_group``), then the rest as
+        chosen."""
+        chosen = self.chosen_formats
+        leading = self._session.guidance.leading_group(self._fidelity, [Format(name).group for name in chosen])
+        return sorted((name for name in chosen if Format(name).is_saved_by_render), key=lambda name: Format(name).group != leading)
+
+    @property
+    def is_compared(self) -> bool:
+        """Whether format alignment compares this fidelity's formats: in at least one document, a file of one group a
+        render saves is there beside a file of the other. Only then are its formats drawn from a master, so Align and
+        the guidance selection both keep a master by this one answer."""
+        return any(len({Format(name).group for name, file in files.items() if file.is_file()}) > 1 for files in self.written.documents())
 
 
 class WrittenFiles:
@@ -731,6 +747,31 @@ class WrittenFiles:
         declared = PurePosixPath(name)
         placed = practice.placed_under(declared, root) if practice is not None else root / declared
         return f"{placed.as_posix()}{folder_mark}" if placed is not None else ""
+
+    def documents(self) -> list[dict[str, Path]]:
+        """Each document of the fidelity as the file every format alignment compares writes it to, by format, the
+        leading format first: the files the fidelity declares beside one another (``saved_beside``), found from each
+        file that is there. A document with a file of one format alone is left out, as is every document while fewer
+        than two such formats are chosen."""
+        formats = self._output.compared_formats
+        if len(formats) < 2:
+            return []
+        leading, listed = formats[0], self.files()
+        there = [(name, self._session.paths.path_named(entry.path)) for name in formats for entry in listed.get(name, []) if entry.exists]
+        leads = [file if name == leading else self._beside(file, leading) for name, file in there]
+        documents = {lead: {leading: lead, **self._others_beside(lead, formats[1:])} for lead in dict.fromkeys(leads) if lead is not None}
+        return [files for files in documents.values() if len(files) > 1]
+
+    def _others_beside(self, lead: Path, formats: list[str]) -> dict[str, Path]:
+        placed = ((name, self._beside(lead, name)) for name in formats)
+        return {name: file for name, file in placed if file is not None}
+
+    def _beside(self, file: Path, format: str) -> Path | None:
+        """The file the fidelity writes format to for the document file is of, as a render of file places it: where
+        the fidelity declares it, else beside file under the name the fidelity writes format to; none when it names
+        none."""
+        named = self._fidelity.declared.file_name_beside(file.as_posix(), format)
+        return self.saved_beside(file, format) or (file.parent / named if named else None)
 
 
 # Whether paths on this system name one file whatever their case, as Windows' do: pathlib compares them so.

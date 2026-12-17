@@ -59,6 +59,8 @@ Where one fidelity writes in one session: its output paths by format, the files 
 + << composition >> validation_reports: ValidationReports
 + << composition >> written: WrittenFiles
 + drawn_from: str
++ compared_formats: list[str]
++ is_compared: bool
 ----
 + load(session: str, practice: str, fidelity: str, call: ToolCall): FidelitySessionOutput
 + choose_format(format: str, is_chosen: bool): FidelitySessionOutput
@@ -173,6 +175,7 @@ The files one fidelity writes in a session (`session_output.written`): where it 
 + has_output(): bool
 + has_named_output(): bool
 + has_found_output(): bool
++ documents(): list[dict[str, Path]]
 ---<<matches declared paths with>>--> DeclaredFile
 ---<<lists the declared files as>>--> FileEntry
 

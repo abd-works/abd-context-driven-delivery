@@ -118,5 +118,6 @@ The settings at the top of a file: a YAML block between `---` lines, or, in a co
 + is_templated: bool
 + template_folder: str
 + template_extension: str
++ is_saved_by_render: bool
 ----
 + from_extension(extension: str): Format

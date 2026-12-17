@@ -42,7 +42,6 @@ from typing import TYPE_CHECKING, Iterable
 
 from cdd_guidance.actions.render.render import Render
 from cdd_guidance.actions.render.render_result import RenderResult
-from cdd_guidance.actions.render.rendered_file import SAVED_GROUPS
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
@@ -319,11 +318,24 @@ class RendersDone:
         """The slugs of the fidelities now drawn from their master: those a render drew, and those the diagnosis after
         compared and finds in step; never one a render failed for or whose formats are left in conflict. A fidelity in
         step is kept too, so a master made later is seen as changed and drawn from. One whose formats were compared
-        nowhere, such as one written in a single format, has nothing drawn from its master, so a format made the master
-        later is compared with it and a difference reported, never drawn over it."""
+        nowhere, such as one written in a single format or one a render drew only code for, has nothing drawn from its
+        master, so a format made the master later is compared with it and a difference reported, never drawn over it."""
+        compared = set(after.compared)
         conflicted = {gap.fidelity for gap in after.gaps if gap.kind == FORMATS_CONFLICT}
-        in_step = set(after.compared) - {gap.fidelity for gap in after.gaps}
-        return (self._rendered | in_step) - self._failed - conflicted
+        in_step = compared - {gap.fidelity for gap in after.gaps}
+        return ((self._rendered & compared) | in_step) - self._failed - conflicted
+
+    def keep_masters(self, after: AlignmentDiagnosis, alignments: list[_FidelityAlignment]) -> None:
+        """Keep, for each of alignments drawn from its master now (``drawn``), that master, and let go of the master
+        kept for each whose formats the diagnosis after compared nowhere, as a session an older CDD saved can keep one:
+        nothing of such a fidelity was drawn from any master, so a format made the master later is compared with what
+        it holds, never drawn over it."""
+        drawn = self.drawn(after)
+        for alignment in alignments:
+            if alignment.slug in drawn:
+                alignment.drawn()
+            elif alignment.slug not in after.compared:
+                alignment.compared_nowhere()
 
 
 class LeadingNote:
@@ -431,43 +443,14 @@ class _FidelityAlignment:
     def gaps(self) -> list[AlignmentGap]:
         """Every gap between this fidelity's chosen formats: for each document, a format whose file is missing, then
         each file that lacks what another holds; then a chosen code format with no file at all."""
-        found = [gap for files in self._documents() for gap in self._document_gaps(files)]
+        found = [gap for files in self._output.written.documents() for gap in self._document_gaps(files)]
         return found + self._code_formats_missing()
 
     @property
     def is_compared(self) -> bool:
-        """Whether a diagnosis compares this fidelity's formats: in at least one document, a file of one format group
-        is there beside a file of another. Only then are its formats drawn from a master."""
-        return any(len({Format(name).group for name, file in files.items() if file.is_file()}) > 1 for files in self._documents())
-
-    @property
-    def _compared_formats(self) -> list[str]:
-        """The chosen formats a render saves, the leading format first, then the rest as chosen."""
-        return self._led([name for name in self._output.chosen_formats if Format(name).group in SAVED_GROUPS])
-
-    def _documents(self) -> list[dict[str, Path]]:
-        """Each document of the fidelity as the file every compared format writes it to, by format: the files the
-        fidelity declares beside one another (``WrittenFiles.saved_beside``), found from each file that is there."""
-        formats = self._compared_formats
-        if len(formats) < 2:
-            return []
-        leading, listed = formats[0], self._output.written.files()
-        there = [(name, self._session.paths.path_named(entry.path)) for name in formats for entry in listed.get(name, []) if entry.exists]
-        leads = [file if name == leading else self._beside(file, leading) for name, file in there]
-        documents = {lead: {leading: lead, **self._others_beside(lead, formats[1:])} for lead in dict.fromkeys(leads) if lead is not None}
-        return [files for files in documents.values() if len(files) > 1]
-
-    def _others_beside(self, lead: Path, formats: list[str]) -> dict[str, Path]:
-        placed = ((name, self._beside(lead, name)) for name in formats)
-        return {name: file for name, file in placed if file is not None}
-
-    def _beside(self, file: Path, format: str) -> Path | None:
-        """The file the fidelity writes format to for the document file is of, as a render of file places it: where
-        the fidelity declares it, else beside file under the name the fidelity writes format to; none when it names
-        none."""
-        declared = self._fidelity.declared
-        named = declared.file_name_beside(file.as_posix(), format)
-        return self._output.written.saved_beside(file, format) or (file.parent / named if named else None)
+        """Whether a diagnosis compares this fidelity's formats, as the fidelity answers it
+        (``FidelitySessionOutput.is_compared``). Only then are its formats drawn from a master."""
+        return self._output.is_compared
 
     def _document_gaps(self, files: dict[str, Path]) -> list[AlignmentGap]:
         there = {name: file for name, file in files.items() if file.is_file()}
@@ -584,7 +567,7 @@ class _FidelityAlignment:
         if not there:
             return []
         paths = self._output.written.output_paths()
-        unsaved = [name for name in chosen if Format(name).group not in SAVED_GROUPS and not any(path.endswith("/") for path in paths.get(name, []))]
+        unsaved = [name for name in chosen if not Format(name).is_saved_by_render and not any(path.endswith("/") for path in paths.get(name, []))]
         return [self._code_missing(name, paths.get(name, []), there[0]) for name in unsaved if not any(entry.exists for entry in listed.get(name, []))]
 
     def _code_missing(self, format: str, declared: list[str], source: str) -> AlignmentGap:
@@ -610,6 +593,10 @@ class _FidelityAlignment:
     @property
     def _leading_group(self) -> str:
         return self._session.guidance.leading_group(self._fidelity, [Format(name).group for name in self._output.chosen_formats])
+
+    def compared_nowhere(self) -> None:
+        """Let go of the master this fidelity's formats were kept as drawn from, since none of them was compared."""
+        self._output.record_drawn_from("")
 
 
 class SessionAlignment:
@@ -642,16 +629,15 @@ class SessionAlignment:
         """Render each file a diagnosis says a render closes, from the source the gap names, then diagnose again. Each
         failure is answered as data and the next gap is still worked. Each fidelity a render drew, or whose formats it
         compared and found in step, with no render failed and no conflict left, keeps the master its formats are now
-        drawn from, so a master made since is drawn from the next time; the person is told once of the stages drawn from another format than the markdown."""
+        drawn from, so a master made since is drawn from the next time, and each whose formats it compared nowhere lets
+        go of the master it kept (``RendersDone.keep_masters``); the person is told once of the stages drawn from
+        another format than the markdown."""
         renders = RendersDone()
         for gap in (gap for gap in self.diagnose().gaps if gap.is_alignable):
             renders.took(gap, self._rendered(gap, Render(self._session, self._call)))
         after = self.diagnose()
-        drawn = renders.drawn(after)
         alignments = [_FidelityAlignment(fidelity, self._session, None) for fidelity in self._session.guidance.covered]
-        for alignment in alignments:
-            if alignment.slug in drawn:
-                alignment.drawn()
+        renders.keep_masters(after, alignments)
         leading = LeadingNote(self._leads(alignments), self._session.guidance.leading_told)
         note = self._session.guidance.told_once(leading.text, leading.told)
         return AlignmentResult(renders.aligned, renders.failures, after, note)

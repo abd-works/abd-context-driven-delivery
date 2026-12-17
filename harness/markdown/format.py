@@ -38,6 +38,8 @@ class Format(str):
     # The groups a fidelity writes in every format of at once: a diagram is drawn in each tool the project names, so a
     # person picks the diagram, never one of them. In any other group a person picks one of its formats.
     WRITTEN_TOGETHER = frozenset({"diagram"})
+    # The groups of formats a render saves itself, and format alignment compares: a diagram and markdown.
+    SAVED_GROUPS = frozenset({"diagram", "markdown"})
     # The format a page a person opens in a browser is written in, such as a UX mockup's screen.
     _PAGE = "html"
     # The order a fidelity's files are shown in, by group: prose first, then the code, then the diagrams drawn from them.
@@ -144,6 +146,12 @@ class Format(str):
         so a file rendered from it can take the same name: ``orders-sketch.md`` is ``orders`` as a sketch."""
         ending = self._FILE_NAME_ENDINGS.get(self.name, "")
         return file.stem[: -len(ending)] if self.names(file) else file.stem
+
+    @property
+    def is_saved_by_render(self) -> bool:
+        """Whether a render saves a file in this format itself, as it does a diagram and markdown. A render to code
+        answers with the code, since only the agent knows the module it goes in."""
+        return self.group in self.SAVED_GROUPS
 
 
 # The folder names a practice's templates are kept under, one for each templated format: `md`, `py`, ...

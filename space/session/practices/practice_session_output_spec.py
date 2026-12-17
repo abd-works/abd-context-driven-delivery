@@ -66,6 +66,51 @@ with description("where a practice writes in a session") as self:
 
 # Exploratory testing, widget-13 and widget-17: every format of a fidelity could be left out, and generate then wrote in
 # none; and a format could be chosen for a fidelity of a practice turned off, which every action refuses to work on.
+def _story_map_with(refund: RefundOrderSession, chosen: list[str], written: list[str]):
+    """refund's story map with only the formats chosen chosen, and a file there only for each format of written, where
+    the fidelity declares it."""
+    story_map = refund.output("stories", "story_map")
+    for format in chosen:
+        story_map.choose_format(format, True)
+    for format in [name for name in story_map.chosen_formats if name not in chosen]:
+        story_map.choose_format(format, False)
+    for format in ("markdown", "drawio", "claude_artifact"):
+        file = refund.repo / story_map.written.output_paths()[format][0]
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("# Story map\n" if format == "markdown" else "<mxfile/>", encoding="utf-8") if format in written else file.unlink(missing_ok=True)
+    return story_map
+
+
+# Card a4bd331c1230: Align and the guidance selection each decided with a test of their own whether a fidelity's
+# formats are compared, so a master could be kept for a fidelity Align never compared, and the markdown made the master
+# later drew over what the drawing held alone. Both now ask the fidelity: a file of one of the groups a render saves,
+# the diagrams and the documents, there beside a file of the other, in one document.
+with description("a fidelity's formats as format alignment compares them") as self:
+    # One session for every example, each choosing its formats and writing its files again: a session costs about
+    # 100 ms to open.
+    with before.all:
+        self.refund = RefundOrderSession()
+
+    with after.all:
+        self.refund.close()
+
+    with context("with the drawing chosen alone, written"):
+        with it("should compare nothing"):
+            expect(_story_map_with(self.refund, ["drawio"], ["drawio"]).is_compared).to(equal(False))
+
+    with context("with the markdown and the drawing chosen, both written"):
+        with it("should compare them"):
+            expect(_story_map_with(self.refund, ["markdown", "drawio"], ["markdown", "drawio"]).is_compared).to(equal(True))
+
+    with context("with the markdown and the drawing chosen, only the drawing written"):
+        with it("should compare nothing"):
+            expect(_story_map_with(self.refund, ["markdown", "drawio"], ["drawio"]).is_compared).to(equal(False))
+
+    with context("with the drawing and the whiteboard chosen, both written, which are of the one diagram group"):
+        with it("should compare no file of one group with a file of another"):
+            expect(_story_map_with(self.refund, ["drawio", "claude_artifact"], ["drawio", "claude_artifact"]).is_compared).to(equal(False))
+
+
 with description("a fidelity's chosen formats in a session") as self:
     # A session costs about 100 ms to open, so the contexts whose examples only read it share one, and each context whose
     # example changes a choice opens its own.

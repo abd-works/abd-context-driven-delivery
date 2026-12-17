@@ -22,9 +22,6 @@ if TYPE_CHECKING:
 
 # The format a Claude Whiteboard board's file is written in, which goes on its board in Claude once written.
 CLAUDE_ARTIFACT = "claude_artifact"
-# The groups of formats a render saves itself: a diagram, such as a draw.io file or a whiteboard, and markdown. Code goes into the module it
-# belongs to, which only the agent knows, so a render to code answers with the code.
-SAVED_GROUPS = ("diagram", "markdown")
 # The group of formats whose documents are cut at their headings, one file for each section.
 _MARKDOWN_GROUP = "markdown"
 # The format a sketch is written in: a sketch is no file its fidelity declares, yet it renders to the fidelity's own file.
@@ -146,7 +143,7 @@ class RenderedFile:
         source, under the name placement gives it (``RenderPlacement.name_beside``). None for a format a render does
         not save, for a source that is data rather than a document, such as a saved graph, or when no name can be
         given to it without writing over a source. An empty source file raises *NothingToRender*."""
-        if format.group not in SAVED_GROUPS or not sources:
+        if not format.is_saved_by_render or not sources:
             return None
         first = sources[0]
         empty = next((file for file in sources if file.is_file() and not file.read_text(encoding="utf-8", errors="replace").strip()), None)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from cdd_guidance.actions.render.canvas_comment import STORY_MAP, CanvasComment, CanvasCommentNeedsAnchor, canvas_published_at
 from cdd_guidance.actions.render.rendered_canvas import RenderedCanvas
 from cdd_guidance.actions.render.rendered_code import RenderedCode, RenderHasNoDeclaredPlace
-from cdd_guidance.actions.render.rendered_file import CLAUDE_ARTIFACT, SAVED_GROUPS, RenderedFile, RenderedSections
+from cdd_guidance.actions.render.rendered_file import CLAUDE_ARTIFACT, RenderedFile, RenderedSections
 from cdd_guidance.actions.render.render_order import WorkerRender
 from cdd_guidance.actions.render.render_result import AnsweredContent, RenderResult, SavedCode, SavedFile
 from cdd_guidance.actions.render.source_files import SourceFiles
@@ -156,7 +156,7 @@ class Render(GuidanceAction):
         """Refuse, before anything is saved, a render that saves work at a fidelity in a format the fidelity declares
         no file for (*FormatNotDeclared*): each fidelity saves under its own name, and one with none would take
         another's. Guidance that is no fidelity, and a format no render saves, such as a sketch, are let through."""
-        if not isinstance(worked, FidelityGuidance) or not (format.is_code or format.group in SAVED_GROUPS):
+        if not isinstance(worked, FidelityGuidance) or not (format.is_code or format.is_saved_by_render):
             return
         if not worked.declared.placement.paths_in(format):
             raise FormatNotDeclared(worked.slug, format.name, sorted(label for label in worked.declared.outputs if Format(label).is_offered))
@@ -182,7 +182,7 @@ class Render(GuidanceAction):
         if self._draws_design_canvas(worked, Format(format)):
             return RenderedCanvas.of(worked, format).save(self._drawn(RenderRequest.from_files(worked, format, paths, source)))
         saved = RenderedFile.from_sources(sources, Format(source), Format(format), self._placement_of(worked), written)
-        if saved is None and (Format(format).is_code or Format(format).group in SAVED_GROUPS):
+        if saved is None and (Format(format).is_code or Format(format).is_saved_by_render):
             return self._saved_by_declared_paths(worked, Format(format), read, paths, source)
         if saved is None:
             return AnsweredContent(worked.render_files(format, paths, source))

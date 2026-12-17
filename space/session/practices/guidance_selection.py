@@ -559,8 +559,7 @@ class GuidanceSelection:
                 fields.guidance.stages = [stage for stage in STAGES.names if stage in stages]
             if formats is not None:
                 fields.guidance.chips = {**fields.guidance.chips, **{label: label in formats for label in groups}}
-                if master is not None:
-                    self._keep_drawn_from(fields)
+                self._keep_drawn_from(fields, master is not None)
                 self._keep_master(fields, formats, master)
             try:
                 chosen_formats = self._format_fields(groups, formats or [])
@@ -575,15 +574,22 @@ class GuidanceSelection:
             self._session.log.by(None).failure(failure, tool="session.toggle_guidance formats")
         self.changed()
 
-    def _keep_drawn_from(self, fields) -> None:
-        """Keep, for each fidelity covered that kept none, the master it is drawn from before another is made the master,
-        so its formats are drawn from the new master at the next alignment. A fidelity whose chosen formats hold fewer
-        than two of the groups Align compares, the drawings and the documents, had nothing drawn from any master, so it
-        keeps none: a format made the master later is compared with what it holds, never drawn over it."""
+    def _keep_drawn_from(self, fields, is_master_made: bool) -> None:
+        """Keep, for each fidelity covered whose formats format alignment compares (``FidelitySessionOutput.is_compared``,
+        the one test Align keeps a master by), the master it is drawn from before another is made the master, so its
+        formats are drawn from the new master at the next alignment; and let go of a master kept for a fidelity whose
+        formats are compared nowhere, as a session an older CDD saved can keep one: nothing of it was drawn from any
+        master, so a format chosen or made the master later is compared with what it holds, never drawn over it. Both
+        are decided before this press changes any fidelity's formats."""
         for fidelity in self.covered:
             kept = fields.practice(fidelity.practice_guidance.key).fidelity(fidelity.name)
-            groups = [Format(name).group for name in fidelity.session_output.chosen_formats]
-            if not kept.drawn_from and len({group for group in groups if group != "code"}) > 1:
+            if not (kept.drawn_from or is_master_made):
+                continue
+            if not fidelity.session_output.is_compared:
+                if kept.drawn_from:
+                    kept.drawn_from = ""
+            elif is_master_made and not kept.drawn_from:
+                groups = [Format(name).group for name in fidelity.session_output.chosen_formats]
                 kept.drawn_from = self.leading_group(fidelity, groups)
 
     def _keep_master(self, fields, formats: list[str], master: str | None) -> None:

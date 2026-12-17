@@ -16,7 +16,8 @@ OFFERED = ["diagram", "markdown", "code"]
 
 class _Fidelity:
     """One fidelity writing a drawing, prose and code, as a session's practice keeps it: the formats it offers and the
-    ones chosen for it, each group's formats followed as a chip is pressed."""
+    ones chosen for it, each group's formats followed as a chip is pressed, and whether format alignment compares its
+    formats, which it does unless told."""
 
     def __init__(self, stage: str = "discovery", practice: str = "stories") -> None:
         self.name = "story_map"
@@ -24,7 +25,7 @@ class _Fidelity:
         self.practice_guidance = SimpleNamespace(key=practice)
         self.session_output = SimpleNamespace(
             offered_formats=["drawio", "markdown", "python"], chosen_formats=["drawio", "markdown", "python"],
-            formats=SimpleNamespace(wanted_from=lambda in_group: list(in_group)),
+            formats=SimpleNamespace(wanted_from=lambda in_group: list(in_group)), is_compared=True,
         )
 
 
@@ -154,14 +155,33 @@ with description("the master format of a session's guidance selection") as self:
             selection.toggle("master", "markdown")
             expect(selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal("diagram"))
 
-    # Card 553590a9e6eb: a fidelity written in one of the formats Align compares had nothing drawn from any master, yet
-    # kept one, so the markdown made the master later was drawn over the drawing's content instead of compared with it.
-    with context("with the markdown made the master of a Discovery fidelity written in the diagram and code alone"):
+    # Cards 553590a9e6eb and a4bd331c1230: a fidelity whose formats Align compared nowhere had nothing drawn from any
+    # master, yet kept one, so the markdown made the master later was drawn over the drawing's content instead of
+    # compared with it. Whether they are compared is Align's own test, asked of the fidelity: a markdown chosen but not
+    # written is compared with nothing.
+    with context("with the markdown made the master of a Discovery fidelity whose formats Align compares nowhere"):
         with it("should keep no master it was drawn from"):
             selection = _selection("diagram", "markdown", "code")
-            selection.fidelity.session_output.chosen_formats = ["drawio", "python"]
+            selection.fidelity.session_output.is_compared = False
             selection.toggle("master", "markdown")
             expect(selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal(""))
+
+    # Card a4bd331c1230: a session saved by an older CDD can keep a master for a fidelity whose formats were compared
+    # nowhere; once a second format is chosen and made the master, Align would draw over what the first held alone.
+    with context("with a format pressed in a session that kept a master for a fidelity whose formats Align compares nowhere"):
+        with it("should let go of the master kept"):
+            selection = _selection("diagram", "code")
+            selection.fidelity.session_output.is_compared = False
+            selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from = "diagram"
+            selection.toggle("format", "markdown")
+            expect(selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal(""))
+
+    with context("with a format pressed in a session that kept a master for a fidelity whose formats Align compares"):
+        with it("should keep it"):
+            selection = _selection("diagram", "markdown", "code")
+            selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from = "diagram"
+            selection.toggle("format", "code")
+            expect(selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal("diagram"))
 
     with context("with the markdown made the master of a fidelity that kept the code as the master it was drawn from"):
         with it("should keep the code"):
