@@ -134,6 +134,17 @@ class ClassMove:
             return PurePosixPath(self._to).as_posix()
         return (PurePosixPath(self._to) / f"{Name(self._class.name).snake}{PurePosixPath(self._place.file).suffix}").as_posix()
 
+    @property
+    def path_given(self) -> str:
+        """The path the move gives the class on the knowledge graph: its own last level under the module of the classes
+        the graph holds in the folder it goes to, since a class's path names its module and not its file; empty when no
+        code declares it, or the graph holds no class in that folder to tell the module by."""
+        if self._place is None:
+            return ""
+        folder = PurePosixPath(self.target).parent
+        held = next((node for node in self._in_graph.nodes() if self._class.loads_type(node.type) and node.source is not None and PurePosixPath(node.source.file).parent == folder and "/" in node.path), None)
+        return f"{held.path.rpartition('/')[0]}/{self._node.path.rpartition('/')[2]}" if held is not None else ""
+
     @staticmethod
     def goes_to(file: str, to: str, name: str) -> bool:
         """Whether file, by its path from the project, is where a move of the class called name to to puts it: to

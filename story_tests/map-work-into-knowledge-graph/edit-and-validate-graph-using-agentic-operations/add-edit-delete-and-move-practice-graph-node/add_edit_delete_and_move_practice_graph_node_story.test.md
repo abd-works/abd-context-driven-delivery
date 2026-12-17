@@ -63,3 +63,21 @@
 *When* the Agent adds a second story named Add Book To Cart under ++Fill Cart++ through epic.new_story  
 *Then* the Agent receives a refusal saying ++Fill Cart++ already holds Add Book To Cart  
   *And* `.context/story-map.md` holds the same lines it held before
+
+#### Scenario Outline: A node given the path another node holds is refused
+
+*Given* <held> stands at the path <edit> would give <node>  
+*When* the Agent makes <edit> through <tool>  
+*Then* the Agent receives a refusal naming <held>, before any line is written
+
+##### Examples
+
+| example | edit | tool | node | held |
+| --- | --- | --- | --- | --- |
+| scenario renamed | a rename to Open a board | scenario.rename | the scenario Shut a board | the scenario Open a board of the same story |
+| sub-epic moved | a move under the epic Show Boards | epic.move_under | the sub-epic Keep Boards > List Boards | the story Show Boards > List Boards |
+| column renamed | a rename to total | scenario.rename_column | the column copies of an Examples table | the column total of the same table |
+| concept renamed | a rename to Holding the Lines | ooad-class.rename_concept | the concept Emptying of the class Tray | the concept Holding the Lines of the same class |
+| class moved | a move to the module desk | ooad-class.move_to | the class shop > Shelf | the class desk > Shelf another file of desk declares |
+| UX map renamed | a rename to Shipping | ux-map.rename | the UX map ordering | the UX map shipping |
+| spec renamed | a rename to Cart | spec.rename | the spec shelf spec | the spec cart |

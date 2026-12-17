@@ -6,7 +6,7 @@ import json
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterable, Iterator, List, Optional, Sequence
+from typing import Any, Iterable, Iterator, List, Mapping, Optional, Sequence
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -1783,6 +1783,13 @@ class OoadClass(OoadNode):
             raise OwnLinesNotWritten(self, "move_to")
         self._added = moved
         return type(self).from_graph_node(moved, moved.practice)
+
+    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str:
+        """The path its ``move_to`` gives it, under the module of the folder it goes to (*ClassMove* ``path_given``),
+        for ``persisted`` to refuse when another class stands there; as any node's for every other edit."""
+        if edit != "move_to":
+            return super().path_moved_to(edit, arguments)
+        return ClassMove(self, str(arguments["to"])).path_given
 
     @classmethod
     def part_left_by(cls, change: NodeChange) -> str:

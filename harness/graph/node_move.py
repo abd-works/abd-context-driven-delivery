@@ -13,13 +13,13 @@ if TYPE_CHECKING:
 
 class NodeNotMovable(ValueError):
     """A node is moved where its graph cannot hold it: under a parent its practice's schema puts no node of its kind
-    under, under itself, into another file, before a node the parent does not hold, or beside a node of its name; the
-    refusal says which, and where it can go."""
+    under, under itself, into another file, before a node the parent does not hold, or to a path another node stands
+    at; the refusal says which, and where it can go. place says where it was moved, such as ``under catalogue``."""
 
-    def __init__(self, node: PersistentNode, parent: PersistentNode, why: str) -> None:
-        super().__init__(f"cannot move {type(node).__name__} {node.name!r} under {parent.graph_path}: {why}")
+    def __init__(self, node: PersistentNode, place: str, why: str) -> None:
+        super().__init__(f"cannot move {type(node).__name__} {node.name!r} {place}: {why}")
         self.node = node
-        self.parent = parent
+        self.place = place
 
 
 class NodeMove:
@@ -58,7 +58,7 @@ class NodeMove:
         """This move, refused when the graph cannot hold it (*NodeNotMovable*)."""
         why = self._refused_for_parent() or self._refused_for_place()
         if why:
-            raise NodeNotMovable(self._moved, self._parent, why)
+            raise NodeNotMovable(self._moved, f"under {self._parent.graph_path}", why)
         return self
 
     @property
@@ -110,3 +110,35 @@ class NodeMove:
 
     def _is_written_in(self, node: Node, file: str) -> bool:
         return node.place_in(file) is not None
+
+
+class NodeMovedOnto:
+    """*NodeMovedOnto* is one node a move gives path, the path its move tool would leave it at
+    (``PersistentNode.path_moved_to``), checked before the move is logged or any line is written (``persisted``), so one
+    check holds every kind's move to the rule a rename holds (*NodeRename*): a path holds one node. A move is refused
+    when another node of the practice already stands at path (*NodeNotMovable*), whatever kind it is, as a sub-epic
+    moved under an epic holding a story of its name, or a class moved to a module another file of which declares a
+    class of its name. A move that leaves the node at the path it has, as a class moved to a file of its own in its
+    module, is not refused (card 4f2106e4bc60)."""
+
+    def __init__(self, node: PersistentNode, place: str, path: str) -> None:
+        self._moved = node
+        self._place = place
+        self._path = path
+
+    def checked(self) -> NodeMovedOnto:
+        """This move, refused when another node stands at its path (*NodeNotMovable*)."""
+        taken = self._taken()
+        if taken is not None:
+            raise NodeNotMovable(self._moved, self._place, f"it already holds {taken.path}; rename one of them first")
+        return self
+
+    def _taken(self) -> Node | None:
+        """The node the practice's graph holds at the path, other than the one moved; none when the move leaves the node
+        at its path, or its model names no practice whose nodes the graph holds."""
+        moved = self._moved
+        if self._path == moved.change_path or moved.practice_class is None:
+            return None
+        in_graph = moved.persisted_on.practices.of(moved.practice_kind).reading.in_graph
+        own = {id(each) for each in in_graph.nodes_at_path(moved.change_path)}
+        return next((each for each in in_graph.nodes_at_path(self._path) if id(each) not in own and each is not moved._graph_node), None)

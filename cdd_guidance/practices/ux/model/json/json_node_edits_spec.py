@@ -5,7 +5,7 @@ fresh read of the file holds."""
 import json
 from pathlib import Path
 
-from expects import be_below, be_none, be_true, equal, expect, raise_error
+from expects import be_below, be_none, be_true, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -387,3 +387,26 @@ def _regions_before_interactions() -> str:
     catalog["regions"] = []
     cart["regions"] = [{"type": "Region", "name": "Summary", "area": "", "controls": []}]
     return JsonUxMap().parse(json.dumps(document)).save()
+
+
+# Card 4f2106e4bc60: a UX map hangs under the practice's root beside every other map, so a rename to another map's name
+# would put two maps at one path.
+_SHIPPING_FILE = "shipping/ux.json"
+_SHIPPING = _MAP.replace('"name": "ordering"', '"name": "shipping"', 1)
+
+with description("a UX map renamed to the name of another UX map"):
+    with before.all:
+        self.fixture = RuleFixture(Ux, {_MAP_FILE: _MAP, _SHIPPING_FILE: _SHIPPING})
+        ordering = next(node for node in self.fixture.practice.reading.in_graph.nodes() if node.type == "UxMap" and node.name == "ordering")
+        try:
+            ordering.rename("Shipping")
+            self.refused = ""
+        except Exception as refused:  # noqa: BLE001 - the example reads what the refusal says
+            self.refused = str(refused)
+
+    with it("should be refused, naming the map already there"):
+        expect(self.refused).to(contain("already holds shipping"))
+
+    with it("should leave both maps as they were"):
+        texts = [(self.fixture.root / file).read_text(encoding="utf-8") for file in (_MAP_FILE, _SHIPPING_FILE)]
+        expect(texts).to(equal([_MAP, _SHIPPING]))

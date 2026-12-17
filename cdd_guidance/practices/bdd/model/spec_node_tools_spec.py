@@ -426,3 +426,30 @@ with description("the specs of a shop, edited by BDD's node tools"):
 
         with it("should hold on the graph what a fresh read of the files gives"):
             expect(self.shop.behind).to(equal([]))
+
+
+def _texts(shop: SpecsOnGraph) -> dict[str, str]:
+    """The text of each file the shop has now, by its path."""
+    return {file: shop.text_of(file) for file in shop.files if (shop.root / file).is_file()}
+
+
+# Card 4f2106e4bc60: a spec hangs under the practice's root beside every other spec, so a rename to another spec's name
+# would put two specs at one path.
+with description("a spec renamed to the name of another spec"):
+    with before.all:
+        self.shop = SpecsOnGraph()
+        self.files = _texts(self.shop)
+        try:
+            self.shop.standing(BddModel, "shelf-spec").rename("Cart")
+            self.refused = ""
+        except Exception as refused:  # noqa: BLE001 - the example reads what the refusal says
+            self.refused = str(refused)
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should be refused, naming the spec already there"):
+        expect(self.refused).to(contain("already holds cart"))
+
+    with it("should leave every file as it was"):
+        expect(_texts(self.shop)).to(equal(self.files))

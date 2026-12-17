@@ -4,7 +4,7 @@ imports it from there, its card goes to the model document of its new folder, an
 read of the files then gives (card fd950eebb615)."""
 
 from mamba import after, before, context, description, it
-from expects import equal, expect
+from expects import contain, equal, expect
 
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, ShopOnGraph, refusal_of, refused_with
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
@@ -117,6 +117,24 @@ with description("a class moved to another file"):
 
         with it("should be refused by name, with every file as it was"):
             expect(list(self.refused.values())).to(equal([("ClassNotMovable", True)] * 5))
+
+    # Card 4f2106e4bc60: the knowledge graph names a class by its module and its name, so a class moved to a module
+    # another file of which declares a class of its name would stand at that class's path.
+    with context("to a module another file of which declares a class of its name"):
+        with before.all:
+            project = EditedProject({**_FILES, "desk/rack.py": "class Shelf:\n    pass\n"})
+            was = project.texts
+            self.refused = project.refusal("ooad-class.move_to", file=LEDGER, read_path=_SHELF, to="desk")
+            self.is_as_it_was = project.texts == was
+
+        with after.all:
+            projects_closed()
+
+        with it("should be refused, naming the class already there"):
+            expect(self.refused).to(contain("NodeNotMovable", "already holds desk/shelf"))
+
+        with it("should leave every file as it was"):
+            expect(self.is_as_it_was).to(equal(True))
 
     with context("checked and not made yet"):
         with before.all:

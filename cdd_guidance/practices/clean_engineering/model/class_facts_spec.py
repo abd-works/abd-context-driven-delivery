@@ -515,3 +515,16 @@ with description("an edit of a member a class cannot take"):
         held, renamed = ("MemberAlreadyHeld", True), ("MemberNotRenamable", True)
         no_rule = ("ClassPartNotEditable", True)
         expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, no_rule, no_rule, ("SeveralLinksHeld", True), ("LinkNotHeld", True), no_rule, moved]))
+
+
+# Card 4f2106e4bc60: a concept called by the name another concept of its class has would leave the class two concepts at
+# one path, so the rename is refused, naming the concept already there.
+with description("a concept renamed to the name of another concept of its class"):
+    with before.all:
+        self.refused, self.is_as_it_was = refused_with("rename_concept", _TRAY, DESK_CARD, concept=f"{_TRAY}/emptying", name="Holding the Lines")
+
+    with it("should be refused, naming the concept already there"):
+        expect(str(self.refused)).to(contain("already has the concept 'Holding the Lines'"))
+
+    with it("should leave every file as it was"):
+        expect(self.is_as_it_was).to(equal(True))

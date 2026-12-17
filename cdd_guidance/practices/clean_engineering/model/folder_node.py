@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Mapping
 
 from harness.agent_tools import agent_tool
 from harness.annotations.annotation import hosted_only
@@ -141,6 +141,11 @@ class FolderNode(OoadNode):
         where a folder of its name is, when an import cannot follow, and when a file of it changed on disk since it was
         read. A write that fails puts back what was moved."""
         return self._moved(self._folder_under(parent))
+
+    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str:
+        """None: its move names a folder by its path from the project, which gives a module no path on the graph before
+        it is read there, and *ModuleMove* refuses a folder of its name where it goes."""
+        return ""
 
     def _moved(self, to: str) -> FolderNode:
         """The module or package once its folder is to, with each line that still names it where it was kept for the answer."""

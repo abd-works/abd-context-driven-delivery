@@ -106,6 +106,17 @@ with description("the columns of a Scenario Outline's Examples table") as self:
             line = FILES[PYTHON].splitlines().index("            cart.add(tiny_tales(), copies)") + 1
             expect(self.edited.answer["code_left"]).to(contain(f"{PYTHON}\n{line}: cart.add(tiny_tales(), copies)", TYPESCRIPT, JAVASCRIPT))
 
+    # Card 4f2106e4bc60: a table with two columns of one name gives each example two cells under one name.
+    with context("with one called by the name another column of the table has"):
+        with before.all:
+            self.edited = Edited("scenario.rename_column", column="copies", name="total")
+
+        with it("should be refused, naming the column already there"):
+            expect(self.edited.refused).to(contain("has a column total already"))
+
+        with it("should leave every file as it was"):
+            expect(self.edited.changed).to(be_empty)
+
     with context("with one moved before another"):
         with before.all:
             self.edited = Edited("scenario.move_column", column="total", before="copies")

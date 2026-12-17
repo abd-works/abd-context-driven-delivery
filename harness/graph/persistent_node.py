@@ -42,7 +42,7 @@ from harness.graph.links_to_moved import LinksToMoved, LinksToRenumbered
 from harness.graph.links_to_removed import LinksToRemoved
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd
-from harness.graph.node_move import NodeMove
+from harness.graph.node_move import NodeMove, NodeMovedOnto
 from harness.graph.node_rename import NodeRename
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.writes_put_off import WRITES_PUT_OFF
@@ -83,7 +83,8 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
     arguments it was called with, each node handed to it named by its path, then made (``PersistentNode.persist``) on
     the node as the graph holds it now (``again``), while no other edit of the graph is made and no read of files
     changes it (``GraphReads.unchanging``). A rename to a name another child of the node's parent has is refused before
-    it is logged (*NodeRename*), whichever kind's rename it is."""
+    it is logged (*NodeRename*), whichever kind's rename it is, and so is a move to a path another node stands at
+    (*NodeMovedOnto*), whichever kind's move it is, each kind saying the path its move gives (``path_moved_to``)."""
 
     @functools.wraps(edit)
     def logged(read: PersistentNode, *arguments: Any, **named: Any) -> Answer:
@@ -96,6 +97,9 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             if edit.__name__ == _RENAME:
                 NodeRename(node, bound.arguments["name"]).checked()
             handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
+            moved_to = node.path_moved_to(edit.__name__, handed)
+            if moved_to:
+                NodeMovedOnto(node, _place_said(edit.__name__, handed), moved_to).checked()
             said = {name: _said(value) for name, value in handed.items()}
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
             renumbered = _renumbering(node, edit.__name__, handed)
@@ -172,6 +176,14 @@ def _noted(made: Callable[[], Answer], taken: list[bool]) -> Answer:
     answer = made()
     taken.append(True)
     return answer
+
+
+def _place_said(edit: str, handed: Mapping[str, Any]) -> str:
+    """Where edit, a move, takes a node, as its refusal says it: under the parent it names, or to the file or folder."""
+    parent = handed.get("parent")
+    if isinstance(parent, PersistentNode):
+        return f"under {parent.graph_path}"
+    return f"under {parent}" if edit == _MOVE_UNDER else f"to {handed.get('to', '')}"
 
 
 def _said(value: Any) -> str:
@@ -663,6 +675,19 @@ class PersistentNode(ModelNode):
             raise OwnLinesNotWritten(self, _MOVE_UNDER)
         MovedInGraph(node.practice.reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
         return self
+
+    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str:
+        """The path edit, called with arguments, gives this node when it is a move: under the parent ``move_under``
+        names, by its node or its path, its own last level kept; empty for any other edit, and for a kind whose path
+        its place gives (``path_names_it``). A kind whose move goes elsewhere, such as a class moved to another file,
+        or whose parent is named otherwise, such as a folder by its path from the project, says its own; empty where it
+        cannot tell before the move is made. ``persisted`` refuses the move when another node stands there
+        (*NodeMovedOnto*)."""
+        if edit != _MOVE_UNDER or not type(self).path_names_it:
+            return ""
+        parent = arguments.get("parent")
+        under = parent.change_path if isinstance(parent, PersistentNode) else parent if isinstance(parent, str) else ""
+        return f"{under}/{self.change_path.rpartition('/')[2]}" if under else ""
 
     def parent_at(self, path: str) -> PersistentNode:
         """The node at path in its file its ``move_under`` tool moves it under; a path no node of its file is at is

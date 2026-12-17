@@ -15,11 +15,11 @@ STORY = "show-boards/open-boards/open-any-board"
 # graph hangs them under no parent, so each one's path is its name alone.
 UNMAPPED = "\n## Story: Pin Board\n\n#### Scenario: Pin a board\n\n*When* the Person pins the board\n" \
     "\n## Story: Star Board\n\n#### Scenario: Star a board\n\n*When* the Person stars the board\n"
-# Two increments, a story beside the sub-epic Open Boards, a second scenario of Open Any Board beside Open a board, and two
+# Two increments, a story beside the sub-epic Open Boards, a second epic holding a sub-epic of that story's name, List Boards, a second scenario of Open Any Board beside Open a board, and two
 # stories the map does not hold.
 SLICED = {
     **FILES,
-    MAP_FILE: f"{FILES[MAP_FILE]}## (S) Person --> List Boards\n",
+    MAP_FILE: f"{FILES[MAP_FILE]}## (S) Person --> List Boards\n# (E) Keep Boards\n## (E) List Boards\n### (S) Person --> Keep A Board\n",
     THIN_SLICE: (
         "# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Stories in this increment:**\n\n- *Open Any Board*\n\n"
         "### Increment 2: Later\n\n**Stories in this increment:**\n\n"
@@ -88,6 +88,13 @@ with description("a story map node given a name a node beside it already has") a
 
         with it("should be refused, naming the story already there"):
             expect(self.refused).to(contain("already holds pin-board"))
+
+    with context("that is a sub-epic moved under an epic holding a story of its name"):
+        with before.all:
+            self.refused = _refusal(self.project, "epic.move_under", file=MAP_FILE, read_path="keep-boards/list-boards", parent="show-boards")
+
+        with it("should be refused, naming the story already there"):
+            expect(self.refused).to(contain("already holds show-boards/list-boards"))
 
     with context("once every such edit is refused"):
         with it("should leave every file as it was"):
