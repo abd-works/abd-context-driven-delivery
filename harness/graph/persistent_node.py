@@ -97,10 +97,10 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
                 node, handed, said = _checked_before_logging(read, edit, arguments, named)
             except FileChangedOutside as refused:
                 # A check reading lines from a file changed by hand reads the hand edit in first, as the edit's own write
-                # does (``_after_hand_edit``), then checks the node the graph holds then; one it cannot read in is left
-                # to the edit, whose write tells the hand edit and keeps the change waiting.
-                checking = read.hand_edit_read_in(refused)
-                node, handed, said = _checked_before_logging(read, edit, arguments, named, checking=checking)
+                # does (``_after_hand_edit``), then checks the node the graph holds then; one it cannot read in, or that
+                # is changed by hand again while it is read, is left to the edit, whose write tells the hand edit and
+                # keeps the change waiting.
+                node, handed, said = _checked_after_hand_edit(read, edit, arguments, named, refused)
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
             renumbered = _renumbering(node, edit.__name__, handed)
             # One edit in the change log with the links of markdown documents to each heading it rewords (*HeadingLinks*).
@@ -144,6 +144,18 @@ def _checked_before_logging(read: PersistentNode, edit: Callable[..., Answer], a
         # The edit's own defaults beside what it was handed, as the edit itself is called with them.
         node.refused_before_logging(edit.__name__, {**_defaults_of(edit), **handed})
     return node, handed, said
+
+
+def _checked_after_hand_edit(read: PersistentNode, edit: Callable[..., Answer], arguments: tuple[Any, ...], named: dict[str, Any], refused: FileChangedOutside) -> tuple[PersistentNode, dict[str, Any], dict[str, str]]:
+    """What ``_checked_before_logging`` answers once the file refused names, changed by hand, is read in: its kind's
+    check made again on the node the graph holds then, else left to the edit when the file could not be read in or a
+    file is found changed by hand again, as one edited while it was read, whose bare refusal would reach the chat."""
+    if read.hand_edit_read_in(refused):
+        try:
+            return _checked_before_logging(read, edit, arguments, named)
+        except FileChangedOutside:
+            pass
+    return _checked_before_logging(read, edit, arguments, named, checking=False)
 
 
 def _defaults_of(edit: Callable[..., Answer]) -> dict[str, Any]:

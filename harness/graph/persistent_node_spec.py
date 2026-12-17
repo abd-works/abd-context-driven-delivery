@@ -760,6 +760,31 @@ with shared_context("a persistent node of a practice"):
         with it("should make the rename on the node the graph holds then, taking the hand edit"):
             expect(self.graph.held.name).to(equal("Basket"))
 
+    # From the review of 8e895d62f399: the check made again on the node read in could meet a file changed by hand once
+    # more, as one edited again while it was read, and its bare refusal reached the chat.
+    with context("that is renamed from a chat in a file changed by hand, which its kind's check reads, changed by hand again while it is read"):
+        with before.each:
+            self.outcome["checked"] = FileChangedOutside
+            self.renaming = _failure(lambda: _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True))
+
+        with it("should answer the chat without the check's refusal, leaving the check to the edit"):
+            expect(self.renaming).to(equal(None))
+
+        with it("should make the rename"):
+            expect(self.graph.held.name).to(equal("Basket"))
+
+    with context("that is renamed from a chat in a file changed by hand, which its kind's check reads, while the graph replays its log"):
+        with before.each:
+            self.outcome["checked"] = FileChangedOutside
+            self.graph.replaying_log = True
+            self.renaming = _failure(lambda: _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True))
+
+        with it("should not read the file again"):
+            expect(self.graph.reads.refreshed).to(equal([]))
+
+        with it("should leave the check to the edit, answering without its refusal"):
+            expect(self.renaming).to(equal(None))
+
     with context("that is renamed in a file changed by hand, which its kind's check reads, with no call to read it again for"):
         with before.each:
             self.outcome["checked"] = FileChangedOutside
