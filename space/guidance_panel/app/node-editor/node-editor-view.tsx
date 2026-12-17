@@ -4,6 +4,7 @@ import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
 import { NodeAddView } from '../knowledge-graph/graph/node-add-view';
 import { NameInput, type NodeEditing } from '../knowledge-graph/graph/node-graph-view';
 import { added, childAddings, editFailed, renamed } from '../knowledge-graph/graph/node-edits';
+import { NodeCommentView } from '../shared/files/node-comment-view';
 
 // The node's own values, drawn by its practice's generated whole view over its generated client, holding what the graph
 // answered of the node, so each is saved through the operation that changes it, sent through the Node Editor's sending
@@ -17,7 +18,9 @@ export function NodeEditorView({ node, editing }: { node: NodeData; editing: Nod
   const whole = useMemo(() => (views ? views.whole(editing.api, node) : null), [node, views, editing.api]);
   return (
     <div className="node-editor-view" key={node.node_id}>
-      <h2 className="node-editor-name">Edit {node.name}</h2>
+      <NodeCommentView node={node}>
+        <h2 className="node-editor-name">Edit {node.name}</h2>
+      </NodeCommentView>
       {views ? (
         <>
           <EditsSentThrough sending={editing.sending}>{whole}</EditsSentThrough>

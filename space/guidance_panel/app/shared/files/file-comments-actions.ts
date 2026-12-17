@@ -1,4 +1,4 @@
-import { FileCommentsClientGenerated, type FileCommentData } from '@cdd/space/session/files/file-comments'
+import type { FileCommentData, FileCommentsClientGenerated } from '@cdd/space/session/files/file-comments'
 import { NOT_SENT, SENT_TO_CHAT, type FixOne, type FixOutcome, type FixRule } from '../source/violation-prompt'
 import type { CommentComposing, CommentHandling } from '@comment-box/comment-box-view'
 
@@ -8,18 +8,20 @@ import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'
 export type CommentLines = { start: number; end: number }
 
 
-// What a person does with comments on a file the page shows, the open file or the one a link opened beside it, each one file-comments operation on the session's comments,
-// after which the open file is read again, so its markers show the state Python answered. Sending goes to the chat
-// that opened the page; a chat that cannot take it leaves the comment not sent, and the toast says why.
+// What a person does with comments on lines of a file the page shows, the open file or the one a link opened beside it,
+// each one file-comments operation on the session's one comments client (SessionComments), after which the open file is
+// read again, so its markers show the state Python answered, and the guidance panel counts them with every other pane's.
+// Sending goes to the chat the guidance panel chose; a chat that cannot take it leaves the comment not sent, and the
+// toast says why. Send all and Clear processed are the guidance panel's (SessionCommentsView).
 export class FileCommentsActions implements CommentHandling {
-  private readonly comments: FileCommentsClientGenerated
-
   // shownPath answers the path of the file these comments are on, as the page shows it now.
   constructor(
     private readonly page: FilesPage,
     private readonly shownPath: () => string,
-  ) {
-    this.comments = FileCommentsClientGenerated.named(page.api, page.link.sessionFile)
+  ) {}
+
+  private get comments(): FileCommentsClientGenerated {
+    return this.page.sessionComments.client
   }
 
   private get path(): string {
@@ -79,37 +81,21 @@ export class FileCommentsActions implements CommentHandling {
     await this.page.attempt(`The comment on ${path} was not kept`, () => this.comments.add(path, lines.start, lines.end, text.trim()))
   }
 
-  async edit(anchor: string, text: string): Promise<boolean> {
-    if (!text.trim()) return false
-    return this.page.attempt(`The comment ${anchor} was not saved`, () => this.comments.edit(anchor, text.trim()))
+  edit(anchor: string, text: string): Promise<boolean> {
+    return this.page.sessionComments.edit(anchor, text)
   }
 
-  async editAndSend(anchor: string, text: string): Promise<void> {
-    if (await this.edit(anchor, text)) await this.send(anchor)
+  editAndSend(anchor: string, text: string): Promise<void> {
+    return this.page.sessionComments.editAndSend(anchor, text)
   }
 
-  async remove(anchor: string): Promise<void> {
-    await this.page.attempt(`The comment ${anchor} was not deleted`, () => this.comments.remove(anchor))
+  remove(anchor: string): Promise<void> {
+    return this.page.sessionComments.remove(anchor)
   }
 
   // Answers whether the chat has the comment.
-  async send(anchor: string): Promise<boolean> {
-    const chat = chosenChatOf(this.page.fixSending)
-    if (!chat) {
-      this.page.notices.fail(NO_CHAT_CHOSEN, 'Sending a comment from the Files app')
-      return false
-    }
-    return this.page.attempt(`The comment ${anchor} was not sent`, () => this.comments.send(anchor, chat))
-  }
-
-  async sendOpen(): Promise<void> {
-    const chat = chosenChatOf(this.page.fixSending)
-    if (!chat) return this.page.notices.fail(NO_CHAT_CHOSEN, 'Sending a comment from the Files app')
-    await this.page.attempt('The open comments were not sent', () => this.comments.sendOpen(chat))
-  }
-
-  async clearProcessed(): Promise<void> {
-    await this.page.attempt('The processed comments were not cleared', () => this.comments.clearProcessed())
+  send(anchor: string): Promise<boolean> {
+    return this.page.sessionComments.send(anchor)
   }
 }
 

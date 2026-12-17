@@ -1,0 +1,31 @@
+import { useEffect } from 'react'
+
+import { useFileComments } from '@cdd/space/session/files/file-comments-views'
+
+import type { SessionComments } from './session-comments'
+
+const commentsSaid = (count: number): string => (count === 1 ? '1 comment' : `${count} comments`)
+
+// The guidance panel's comments, after the chat chosen on its last line: how many of the session's comments, made in any
+// pane, are not sent; Send all, which sends them to that chat in one message; and Clear processed, with how many the chat
+// has worked on. One place for the whole page, so no pane draws them again (the person, 2026-12-16: "ANY panel can
+// receive comments").
+export function SessionCommentsView({ comments }: { comments: SessionComments }) {
+  useFileComments(comments.client)
+  // Read once when the panel first shows them, as no pane may be on to read them.
+  useEffect(() => {
+    if (!comments.client.isRead) void comments.read()
+  }, [comments])
+  const { notSent, processed } = comments
+  return (
+    <div className="session-comments" role="group" aria-label="Comments" title="Right-click a node in any pane, or lines in the Content Viewer, to add a comment">
+      <span className={notSent ? 'session-comments-count has-open' : 'session-comments-count'}>✎ {notSent ? `${commentsSaid(notSent)} not sent` : 'No comments not sent'}</span>
+      <button type="button" disabled={!notSent} title="Send every comment not sent, from every pane, to the chosen chat in one message" onClick={() => void comments.sendOpen()}>
+        Send all
+      </button>
+      <button type="button" disabled={!processed} title="Delete the comments the chat has worked on" onClick={() => void comments.clearProcessed()}>
+        Clear processed{processed ? ` (${processed})` : ''}
+      </button>
+    </div>
+  )
+}

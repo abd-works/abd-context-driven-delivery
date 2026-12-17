@@ -14,6 +14,7 @@ import { FileBar, publishedOf } from './file-bar'
 import { FileBrowser } from './file-browser'
 import { FileCallouts } from './file-callouts'
 import { FileCommentsActions } from './file-comments-actions'
+import { SessionComments } from './session-comments'
 import { FileMembers } from './file-members'
 import { FileMenu } from './file-menu'
 import { SessionAreas } from './session-areas'
@@ -45,6 +46,8 @@ export class FilesPage {
   readonly session: SessionClientGenerated
   // The ticket whose session the page shows, which lists its files and the violations its reports find.
   readonly ticket: TicketClientGenerated
+  // Every comment of the session, on lines and on nodes, in the one client every pane and the guidance panel use.
+  readonly sessionComments: SessionComments
   readonly comments: FileCommentsActions
   // The comments on the file a link opened beside the open file, kept on that file's lines.
   readonly linkedComments: FileCommentsActions
@@ -97,6 +100,7 @@ export class FilesPage {
     this.frames = new PageFrames(api, link.sessionFile)
     this.chatContext = new ChatContext(this.session, fixSending, this.notices)
     this.menu = new FileMenu(this, new FileBrowser(this.session, this.notices))
+    this.sessionComments = new SessionComments(this)
     this.comments = new FileCommentsActions(this, () => this.state.file?.path ?? '')
     this.linkedComments = new FileCommentsActions(this, () => this.state.linked?.file?.path ?? '')
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
@@ -128,6 +132,7 @@ export class FilesPage {
     void this.readPlace()
     void this.foldKeys.read()
     void this.readWorkpathFiles()
+    void this.sessionComments.read()
     const stopFollowing = this.follow()
     const stopSyncing = this.followWindows()
     const reread = () => void this.refreshShown()
@@ -138,6 +143,7 @@ export class FilesPage {
       stopSyncing()
       this.stopRefreshing()
       this.nodes.stopRefreshing()
+      this.sessionComments.stopReading()
     }
   }
 
@@ -482,9 +488,10 @@ export class FilesPage {
     await this.refreshOpen()
   }
 
-  // The open file, the nodes chosen and the file a link opened beside them, read again through the session.
+  // The open file, the nodes chosen, the file a link opened beside them and the session's comments, read again through
+  // the session.
   private async refreshShown(): Promise<void> {
-    await Promise.all([this.refreshOpen(), this.nodes.readAgain(), this.linkedFile.readAgain()])
+    await Promise.all([this.refreshOpen(), this.nodes.readAgain(), this.linkedFile.readAgain(), this.sessionComments.read()])
   }
 
   // The open file read again through the session: its text, comments, folds, violations and the chat's changes.

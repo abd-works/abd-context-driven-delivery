@@ -11,7 +11,7 @@ import type { SourceCallout } from '../shared/source/source-callouts'
 import { ChosenNodesView } from './chosen-nodes-view'
 import { SCROLLING_PANE } from './file-source-view'
 import { FileView } from './file-view'
-import { CommentToolbarView, OpenFilesBarView, PaneCommentsView, wrapFailed } from './open-files-bars'
+import { OpenFilesBarView, wrapFailed } from './open-files-bars'
 
 // A .drawio file in the draw.io editor, beside the file list: the Files server's draw.io page starts the viewer on it,
 // or says in the frame why it did not, as it tells the chat.
@@ -59,7 +59,6 @@ function OpenFileView({ page }: { page: FilesPage }) {
   const isOneOfSeveral = state.moreFiles.length > 0
   return (
     <section className="open-file" aria-label={state.file.path}>
-      <PaneCommentsView page={page} comments={state.file.comments} />
       {state.isReadingFolds ? <p className="files-note reading-folds">Reading the folds of {state.file.path} from the session's graph…</p> : null}
       {isOneOfSeveral ? <OpenFilesBarView page={page} /> : null}
       {isOneOfSeveral ? <OpenFileHeadView page={page} path={state.file.path} /> : null}
@@ -122,7 +121,6 @@ function LinkedFileView({ page }: { page: FilesPage }) {
   const openAround = linked.file.rendered_form ? [] : linked.lines
   return (
     <section className="open-file linked-file" aria-label={linked.path}>
-      <CommentToolbarView page={page} comments={linked.file.comments} />
       <FileView key={`${linked.path}#${linked.anchor}`} file={linked.file} callouts={page.callouts} frames={page.frames} actions={page.linkedComments} onAddToContext={addLines} openAround={openAround} anchor={linked.anchor} onGoToFile={goToFile} members={page.members.of(linked.path)} keys={page.foldKeys} fail={wrapFailed(page)} />
     </section>
   )

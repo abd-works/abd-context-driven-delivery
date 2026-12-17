@@ -15,6 +15,7 @@ import { PaneErrorBoundary } from './pane-error-boundary';
 import { RightPanel } from './right-panel';
 import { RightPanelView } from './right-panel-view';
 import { useSessionFiles } from './session-files';
+import { SessionCommentsContext } from './shared/files/node-comment-view';
 import { ToastsView } from './shared/files/toasts-view';
 import type { FilesPage } from './shared/files/files-page';
 import { useFilesState } from './shared/files/use-files-state';
@@ -26,7 +27,8 @@ const stackOf = (reason: unknown): string => (reason instanceof Error ? (reason.
 const UNCAUGHT = 'An uncaught failure in the guidance page';
 
 // The page of the master app: the guidance panel across the top, the panes that are on below it, each UI drawn from
-// its own folder here, and the right panel beside them while it shows a report. It lives in a component module, not in main.tsx, so a change to the panel or the api is swapped
+// its own folder here, and the right panel beside them while it shows a report. Every pane is handed the session's one
+// comments (SessionCommentsContext), so a node any pane draws takes a comment, and the panel sends and clears them all. It lives in a component module, not in main.tsx, so a change to the panel or the api is swapped
 // in here while the page runs; main.tsx run a second time would make a second React root on the same element, and the two
 // remove each other's nodes.
 export function GuidancePage() {
@@ -50,9 +52,11 @@ export function GuidancePage() {
   const rightPanel = useMemo(() => (shownFiles ? new RightPanel(shownFiles) : null), [shownFiles]);
   return (
     <div className="guidance-page">
-      <GuidancePanelView panel={panel} rightPanel={rightPanel} look={look} />
+      <GuidancePanelView panel={panel} rightPanel={rightPanel} comments={shownFiles?.sessionComments ?? null} look={look} />
       <div className="guidance-page-body">
-        <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+        <SessionCommentsContext.Provider value={shownFiles?.sessionComments ?? null}>
+          <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+        </SessionCommentsContext.Provider>
         <RightPanelView panel={rightPanel} files={shownFiles} />
         <FailuresPaneView failures={failures} files={shownFiles} />
       </div>
@@ -81,7 +85,7 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
 // are the page's, and it shows the rules the guidance panel has on, as the File Explorer's graph list does.
 function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, files }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; files: FilesPage }) {
   useFilesState(files);
-  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} />;
+  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} onAskPanelAgain={() => void panel.refresh()} />;
 }
 
 // A failure nothing caught is shown on the page and sent to the chat that opened it.

@@ -17,17 +17,15 @@ import type { SourceCallout } from '../shared/source/source-callouts'
 import type { RenderedForm } from './file-rendering'
 import { WrapToggleView, useWrap } from './file-source-view'
 import { RenderedPageView, RenderedToggleView } from './file-view'
-import { OpenFilesBarView, PaneCommentsView, wrapFailed } from './open-files-bars'
+import { OpenFilesBarView, wrapFailed } from './open-files-bars'
 import { useSourceComments } from './source-comments'
 
 // The nodes chosen, one part each in the order they were chosen: the node's file, its rules, and its own lines.
 export function ChosenNodesView({ page }: { page: FilesPage }) {
   const { nodes } = useFilesState(page)
-  const files = new Map(nodes.flatMap(({ file }) => (file ? [[file.path, file]] : [])))
   const isSeveral = nodes.length > 1
   return (
     <section className="open-file" aria-label="Chosen nodes">
-      <PaneCommentsView page={page} comments={[...files.values()].flatMap(file => file.comments)} />
       {isSeveral ? <OpenFilesBarView page={page} /> : null}
       {nodes.map(node => (
         <NodePartView key={partKeyOf(node)} page={page} node={node} isOneOfSeveral={isSeveral} />

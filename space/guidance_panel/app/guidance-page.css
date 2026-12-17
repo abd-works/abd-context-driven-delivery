@@ -78,6 +78,13 @@
 .guidance-panel .fix-sending-view { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
 .guidance-panel .chat-picker { max-width: 220px; min-width: 0; padding: 1px var(--space-xs); background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font: 11px var(--mono); }
 .guidance-panel .chat-missing { min-width: 0; color: var(--progress); font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The comments of every pane, after the chat chosen: the count in the warning colour while any is not sent, as the
+   comment box marks a comment not sent, muted while none is; Send all and Clear processed as the panel's other small buttons. */
+.guidance-panel .session-comments { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
+.guidance-panel .session-comments-count { white-space: nowrap; color: var(--muted); font: 11px var(--mono); }
+.guidance-panel .session-comments-count.has-open { color: var(--warning); font-weight: 600; }
+.guidance-panel .session-comments button { padding: 1px var(--space-xs); white-space: nowrap; color: var(--text); font-weight: 600; }
+.guidance-panel .session-comments button:disabled { color: var(--muted); font-weight: 400; }
 
 .guidance-panel-bar { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--border-sub); }
 .pane-toggles { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 var(--space-xs); }
@@ -116,10 +123,14 @@
    the sync toggle and the comment buttons are. */
 .pane-actions button, .pane-sync button { font: inherit; font-size: var(--text-xs); line-height: 1.4; padding: 0 var(--space-xs); border-radius: var(--radius-sm); letter-spacing: normal; text-transform: none; }
 .pane-actions .btn-refresh { background: transparent; color: var(--text); }
-.pane-actions .comment-toolbar { margin: 0; }
 /* On a line of its own the close button keeps the right edge, where it is on one line. */
 .pane-off { flex: none; margin-left: auto; font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 0 var(--space-2xs); }
 .pane-off:hover { color: var(--text); }
 .pane-ui { min-height: 0; min-width: 0; overflow: hidden; }
 .guidance-panel-sending .theme-toggle { margin-left: auto; padding: 1px var(--space-2xs); border-color: transparent; border-radius: 0; background: transparent; color: var(--muted); }
 .guidance-panel-sending .theme-toggle:hover { color: var(--text); }
+
+/* A node any pane draws takes comments as lines in the Content Viewer do (NodeCommentView): in a tree its name stays on
+   its line with its marker just after it, and the comment box opens under the row. */
+.tree-row > .commentable { display: inline-flex; flex-wrap: wrap; align-items: center; min-width: 0; padding-right: 14px; }
+.tree-row > .commentable > .comment-place { flex-basis: 100%; }

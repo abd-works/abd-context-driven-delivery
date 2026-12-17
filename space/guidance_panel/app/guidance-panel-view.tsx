@@ -8,15 +8,18 @@ import type { RightPanel } from './right-panel';
 import { LookToggleView } from './look-toggle-view';
 import type { PageLook } from './shared/page-look';
 import { PatternTogglesView } from './pattern-toggles-view';
+import type { SessionComments } from './shared/files/session-comments';
+import { SessionCommentsView } from './shared/files/session-comments-view';
 import { WordmarkView } from './wordmark-view';
 
 // The guidance panel, across the top of the page: the repository and its open session, the abd.works wordmark titled
 // CDD Interface at the top right, the stages, practices and
 // formats the session works on, the one theme toggle for every pane, which files every pane shows and which rules, each collection's count opening its
 // violations in the right panel, a switch for each pane, and on its last line where every window's messages go: Send
-// directly and the chat chosen for them. Each part is drawn by its own object's view; the right panel is null while no
-// session is open.
-export function GuidancePanelView({ panel, rightPanel, look }: { panel: GuidancePanel; rightPanel: RightPanel | null; look: PageLook }) {
+// directly and the chat chosen for them, then the comments of every pane, how many are not sent, Send all and Clear
+// processed. Each part is drawn by its own object's view; the right panel and the comments are null while no session is
+// open.
+export function GuidancePanelView({ panel, rightPanel, comments, look }: { panel: GuidancePanel; rightPanel: RightPanel | null; comments: SessionComments | null; look: PageLook }) {
   return (
     <header className="guidance-panel" aria-label="Guidance panel">
       <div className="guidance-panel-head">
@@ -31,6 +34,7 @@ export function GuidancePanelView({ panel, rightPanel, look }: { panel: Guidance
       <div className="guidance-panel-sending">
         <LookToggleView look={look} />
         <FixSendingView fixSending={panel.fixSending} onChoose={(chat) => void panel.chooseChat(chat)} onTurn={(isOn) => void panel.sendDirectly(isOn)} />
+        {comments ? <SessionCommentsView comments={comments} /> : null}
       </div>
     </header>
   );

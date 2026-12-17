@@ -16,7 +16,6 @@
 .files-ui .open-diagram { display: flex; flex-direction: column; height: calc(100vh - 7rem); }
 .files-ui .drawio-frame { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
 .files-ui .comment-toolbar { display: flex; gap: var(--space-xs); align-items: center; margin-bottom: var(--space-xs); }
-.files-ui .files-hint { color: var(--muted); font-size: var(--text-xs); }
 .files-ui .file-source { position: relative; min-width: 0; }
 .files-ui .file-source-bar { display: flex; justify-content: flex-end; gap: var(--space-xs); margin-bottom: var(--space-2xs); }
 .files-ui .file-render-toggle { display: inline-flex; margin-right: auto; }

@@ -7,6 +7,7 @@ import { labelOf, rowsBelow } from '../shared/graph/explorer-trees'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
 import { WAITING_FOR_FILES } from '../shared/graph/query-progress'
 import { KindMark } from '../shared/labels/kind-mark'
+import { NodeCommentView } from '../shared/files/node-comment-view'
 import { ViolationCount, violationsSaid } from '@guidance-app/violation-count'
 import { FixButton } from '../shared/source/FixButton'
 
@@ -33,11 +34,13 @@ function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: Explo
       ) : (
         <span className="tree-twist-spacer" />
       )}
-      <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
-        <KindMark label={entry.node.type_label} />
-        <span className="node-name">{labelOf(entry)}</span>
-        {entry.violation_total ? <ViolationCount count={entry.violation_total} title={`${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`} /> : null}
-      </button>
+      <NodeCommentView node={entry.node}>
+        <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
+          <KindMark label={entry.node.type_label} />
+          <span className="node-name">{labelOf(entry)}</span>
+          {entry.violation_total ? <ViolationCount count={entry.violation_total} title={`${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`} /> : null}
+        </button>
+      </NodeCommentView>
       <button type="button" className="node-edit" title={`Edit ${labelOf(entry)} in the Node Editor`} aria-label={`Edit ${labelOf(entry)}`} onClick={() => void page.graph.edit(entry)}>
         Edit
       </button>

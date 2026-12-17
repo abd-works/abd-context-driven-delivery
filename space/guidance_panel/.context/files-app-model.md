@@ -98,8 +98,8 @@ The Files app's classes, TypeScript in the master app (`space/guidance_panel/app
 
 ## FileCommentsActions (shared/files/file-comments-actions.ts)
 
-- The comment operations a person presses on the open file: add, add and send, edit, edit and send, send, send all open, remove, clear processed, each through `FilesPage.attempt`.
-  - -> FileComments.add, edit, send, send_open, remove, clear_processed
+- The comment operations a person presses on lines of the open file: add, add and send, edit, edit and send, send and remove, each through `FilesPage.attempt` on the page's one *SessionComments* client, so the guidance panel and every pane show them at once. Send all and Clear processed are the guidance panel's (*SessionCommentsView*).
+  - -> FileComments.add, edit, send, remove
 
 ## FileExplorerPane (file-explorer/file-explorer-pane.tsx)
 
@@ -107,7 +107,19 @@ The Files app's classes, TypeScript in the master app (`space/guidance_panel/app
 
 ## ContentViewerPane (content-viewer/content-viewer-pane.tsx)
 
-- Drawn with the *FileExplorerPane* as one page, in the same look: the open file with Send all open comments and Clear processed above it.
+- Drawn with the *FileExplorerPane* as one page, in the same look: the open file, its comments on lines and its Add to context. Send all and Clear processed are the guidance panel's, for every pane (*SessionCommentsView*).
+
+## SessionComments
+
+Every comment of the session open in the page, on lines of a file or on a node, held in one FileComments client the FilesPage makes once (`sessionComments`, shared/files/session-comments.ts) and every pane uses: the Content Viewer's FileCommentsActions keep and send through it, a node of any pane is commented on through it (`targetOn`, `composingOn`, kept with FileComments.add_about on the node's path), and the guidance panel counts, sends and clears them all through it (`sendOpen`, `clearProcessed`), so a comment made in one pane shows and goes from every other. `read()` reads them as the page starts and whenever it reads the shown files again. -> FileComments.show, add_about, edit, send, send_open, remove, clear_processed
+
+## SessionCommentsView
+
+The guidance panel's comments, on its last line after the chat chosen (shared/files/session-comments-view.tsx): how many of the session's comments are not sent, Send all, which sends every comment not sent from every pane to the chosen chat in one message, and Clear processed with its count, for the whole panel; no pane draws them again. -> SessionComments.sendOpen, clearProcessed
+
+## NodeCommentView
+
+A node any pane draws, commented on as the Content Viewer comments on lines (shared/files/node-comment-view.tsx): right-click, Add comment; the comment on it shows as a marker by its state. The page hands every pane the one SessionComments through SessionCommentsContext, so a pane draws a node in it and needs nothing of its own; the Knowledge Graph's tree wraps each node's name in it. A node with no path, such as an area of a tree, takes no comment. -> SessionComments.targetOn, composingOn
 
 # Collaborators
 
