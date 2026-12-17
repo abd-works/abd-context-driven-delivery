@@ -236,6 +236,20 @@ describe('Show Node Editor As Pane', () => {
       expect(page.nodes.saving).toEqual({ state: 'saved' })
     })
 
+    // From the review of e2baba0d1aa1: the read again of the chosen nodes ran inside the save, so a slow read held Saved
+    // back and a failed one said the saved edit was not saved.
+    it('should say Saved once the edit answers while the chosen nodes are still read again', async () => {
+      vi.spyOn(page.nodes, 'readAgain').mockReturnValue(new Promise(() => {}))
+      void page.nodes.sending.sent(trees => trees, async () => 'answered')
+      await waitFor(() => expect(page.nodes.saving).toEqual({ state: 'saved' }))
+    })
+
+    it('should say Saved when the edit answered and only the read again failed', async () => {
+      vi.spyOn(page.nodes, 'readAgain').mockRejectedValue(new Error('the graph did not answer'))
+      await page.nodes.sending.sent(trees => trees, async () => 'answered')
+      expect(page.nodes.saving).toEqual({ state: 'saved' })
+    })
+
     it('should say why an edit was not saved', async () => {
       await page.nodes.sending.sent(trees => trees, async () => { throw new Error('the rename was refused') }).catch(() => undefined)
       expect(page.nodes.saving).toEqual({ state: 'failed', reason: 'the rename was refused' })

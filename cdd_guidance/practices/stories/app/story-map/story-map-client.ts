@@ -3,16 +3,21 @@ import { EpicClientGenerated } from '@cdd/practices/stories/model/epic'
 import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
-import { DRAWS_NOTHING, DrawnEdits, type Saving } from '@graph-shared/drawn-edits'
+import { DRAWS_NOTHING, DrawnEdits, type ReadStarted, type Saving } from '@graph-shared/drawn-edits'
 
 import { StoryMapApi } from './story-map-api'
 import { BEING_NAMED, EpicOnPage, IncrementOnPage, addedBefore, addedIn, shownAdding, type Adding, type Answer, type StoryNodeOnPage, type StoryOnPage } from './story-map-nodes'
-import { added as addedTo, delivered, type ShownEdit } from './story-map-shown-edits'
+import { added as addedTo, delivered, movedBefore, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 
 // An edit the server refused: its drawing is taken back and the page says why it was not saved.
 class NotSaved extends Error {}
+
+// What an edit does as its save answers: drawing is what it draws from its save's first answer on, before that map is
+// drawn, the edit as made by default, which draws the same on a map that holds it already; settled is told the last
+// answer before the map answered is drawn.
+type EditAnswered = { drawing?: (answered: StoryMapData) => ShownEdit; settled?: (answered: StoryMapClient | null) => void }
 
 // The story map the Story UI shows: the one the Python story model holds in its file, which every edit changes through
 // that node's own tool and answers again. The map holds its nodes, made once from each answer, each knowing its kind
@@ -25,8 +30,12 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // edit, so an edit shows the moment it is made and stays shown whatever the page reads meanwhile.
   private drawn: DrawnEdits<StoryMapData> | null = null
   private drawnMap: StoryMapData | null = null
-  // The map last answered or read since the shared sending was made, which drawnOn gives the base to keep.
+  // The map last answered or read since the shared sending was made, which drawnOn gives the base to keep, and the
+  // number of the read it came from: a read started before it is dropped, as the shared sending drops it.
   private answered: StoryMapData | null = null
+  private readShown = 0
+  // Told the first map the save running now answers, before it is drawn: saves run one at a time (sending).
+  private answering: ((answered: StoryMapData) => void) | null = null
   // The path of the node each edit still saving was made on, once for each such edit.
   private readonly savingPaths: string[] = []
   // The saves sent so far, one after another: an edit made while others still save goes to the server once they have
@@ -66,16 +75,31 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // the map the page draws at once, kept shown while save waits for the edits made before it and runs, and drawn as
   // nothing once save answers, since the map it answers holds the edit and an added node would otherwise show twice. A
   // refused save answers null: its drawing is taken back, the page says why it was not saved, and the failure is shown
-  // by the page (useStoryMapEdit). settled is told the answer before the map answered is drawn.
-  async edited(path: string, shown: ShownEdit, save: () => Answer, settled: (answered: StoryMapClient | null) => void = () => {}): Answer {
+  // by the page (useStoryMapEdit). An edit whose drawing would draw it again on a map that holds it, as an add's does,
+  // says what it draws once its save answers (EditAnswered).
+  async edited(path: string, shown: ShownEdit, save: () => Answer, { drawing: answeredDrawing, settled = () => {} }: EditAnswered = {}): Answer {
     this.savingPaths.push(path)
-    const sent = this.sending.then(save)
+    let drawing = shown
+    const sent = this.sending.then(() => this.savedAnswering(save, answered => { if (answeredDrawing) drawing = answeredDrawing(answered) }))
     this.sending = sent.catch(() => null)
     try {
-      return await this.drawnEdits.sent(map => shown(map, this.saved), () => this.settledOn(path, sent, settled), () => DRAWS_NOTHING)
+      return await this.drawnEdits.sent(map => drawing(map, this.saved), () => this.settledOn(path, sent, settled), () => DRAWS_NOTHING)
     } catch (failure) {
       if (failure instanceof NotSaved) return null
       throw failure
+    }
+  }
+
+  // save run, the first map it answers told to answered before it is drawn.
+  private async savedAnswering(save: () => Answer, answered: (state: StoryMapData) => void): Answer {
+    this.answering = state => {
+      this.answering = null
+      answered(state)
+    }
+    try {
+      return await save()
+    } finally {
+      this.answering = null
     }
   }
 
@@ -108,11 +132,26 @@ export class StoryMapClient extends StoryMapClientGenerated {
     super.changed(this.answered ?? this.toJSON())
   }
 
-  // A map answered or read, taken on: the edits no answer holds yet are drawn on it, and the views told once.
+  // A map answered, taken on: the edits no answer holds yet are drawn on it, and the views told once. The save running
+  // now is told its first answer first, so an add draws only where it placed its node on a map that holds it.
   protected override changed(state: StoryMapData): this {
     if (!this.drawn) return super.changed(state)
+    this.answering?.(state)
+    return this.readAt(state, this.drawn.reading())
+  }
+
+  // A read of the map starting now, numbered by the shared sending: taken on with that number (takeOn), its answer is
+  // dropped once an edit answered after it started, as it is older than that edit's answer and would take the edit
+  // away until the next read.
+  readStarting(): ReadStarted {
+    return this.drawnEdits.reading()
+  }
+
+  private readAt(state: StoryMapData, started: ReadStarted): this {
+    if (started.number < this.readShown) return this
+    this.readShown = started.number
     this.answered = state
-    this.drawn.read(state, this.drawn.reading())
+    this.drawnEdits.read(state, started)
     return this
   }
 
@@ -140,11 +179,26 @@ export class StoryMapClient extends StoryMapClientGenerated {
     let identified: (saved: string | null) => void = () => {}
     this.addedAs.set(shown.read_path, new Promise(resolve => { identified = resolve }))
     const placed = this.shownAdded(shown, shownBefore.file)
-    return this.edited(shown.read_path, placed, () => this.afterAdded(shown.parent ?? '', save), answered => {
-      const saved = answered ? addedIn(answered.toJSON(), { ...shown, parent: shown.parent && this.saved(shown.parent) }, shownBefore) : null
-      if (saved) this.savedAs.set(shown.read_path, saved)
-      identified(saved)
+    const savedIn = (answered: StoryMapData) => addedIn(answered, { ...shown, parent: shown.parent && this.saved(shown.parent) }, shownBefore)
+    return this.edited(shown.read_path, placed, () => this.afterAdded(shown.parent ?? '', save), {
+      drawing: answered => this.placedOnly(shown, savedIn(answered), shownBefore.file),
+      settled: answered => {
+        const saved = answered ? savedIn(answered.toJSON()) : null
+        if (saved) this.savedAs.set(shown.read_path, saved)
+        identified(saved)
+      },
     })
+  }
+
+  // A node added, as the page shows it once its add answered a map holding it at saved: only moved before the node
+  // it was added before and given to the increment it was added in, while those saves answer, since drawing the add
+  // again would show the node twice; nothing when the answer holds no new node.
+  private placedOnly(shown: Adding, saved: string | null, file: string): ShownEdit {
+    if (!saved) return DRAWS_NOTHING
+    const placed: ShownEdit = shown.before ? movedBefore(saved, shown.before) : DRAWS_NOTHING
+    if (!shown.increment) return placed
+    const inIncrement = delivered({ file, read_path: saved }, shown.increment)
+    return (map, savedAs) => inIncrement(placed(map, savedAs), savedAs)
   }
 
   // An add pressed on the page: the new node is shown at once where add puts it, under the path BEING_NAMED, its name
@@ -198,12 +252,13 @@ export class StoryMapClient extends StoryMapClientGenerated {
     return state ? new StoryMapClient(api, state) : null
   }
 
-  // The map another client of the same file read, taken on here, so the views holding this client draw it. A read the
-  // same as the map shown is not drawn again: the page reads every two seconds, and drawing a large map again each time
-  // keeps the page too busy to follow what the person types.
-  takeOn(read: StoryMapClientGenerated): this {
+  // The map another client of the same file read, taken on here, so the views holding this client draw it: started is
+  // the number the read was given when it started (readStarting), so a read answered after an edit it started before
+  // is dropped. A read the same as the map shown is not drawn again: the page reads every two seconds, and drawing a
+  // large map again each time keeps the page too busy to follow what the person types.
+  takeOn(read: StoryMapClientGenerated, started: ReadStarted = this.readStarting()): this {
     const state = read.toJSON()
-    return JSON.stringify(state) === JSON.stringify(this.toJSON()) ? this : this.changed(state)
+    return JSON.stringify(state) === JSON.stringify(this.toJSON()) ? this : this.readAt(state, started)
   }
 
   // The answer an edit gives is the whole map as its file now holds it; a failed edit keeps the map as it was.

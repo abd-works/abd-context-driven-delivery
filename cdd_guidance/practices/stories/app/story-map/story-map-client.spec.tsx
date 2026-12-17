@@ -524,6 +524,56 @@ describe('the saying of an edit in the Story UI', () => {
   })
 })
 
+// From the review of e2baba0d1aa1: the map read every two seconds was numbered when it answered, so a read begun before
+// an edit and answered after it drew the map without the edit for up to two seconds; and an added node was drawn again
+// on the map its add answered, which holds it, so it showed twice until the add's drawing was taken off.
+describe('a story map read and edited at once', () => {
+  const RENAMED = 'Trace Story Across Artifacts'
+  const json = (answer: unknown) => new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+  const renamedIn = (map: StoryMapData): StoryMapData => JSON.parse(JSON.stringify(map).replace('"Trace Story Through Artifacts"', `"${RENAMED}"`))
+  const WITH_EPIC: StoryMapData = { ...CHECKOUT_FLOW, epics: [...CHECKOUT_FLOW.epics, { ...node('ep-epic02', 'Trace Work', 'Epic'), stories: [], epics: [] }] }
+  const EPIC_FIRST: StoryMapData = { ...WITH_EPIC, epics: [...WITH_EPIC.epics].reverse() }
+  const epicNames = (client: StoryMapClient) => client.epicsOnPage.map(each => each.name)
+
+  it('should keep a rename drawn when a read begun before it answers after it', async () => {
+    let answerRead: () => void = () => {}
+    const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
+    const api = new StoryMapApi(() => {}, async (path: string) => (path.endsWith('/show') ? readAnswered.then(() => json(CHECKOUT_FLOW)) : json(renamedIn(CHECKOUT_FLOW))))
+    const client = new StoryMapClient(api, CHECKOUT_FLOW)
+    const started = client.readStarting()
+    const read = new StoryMapClient(api, null, FILE).show()
+    await storyNamed(client, 'Trace Story Through Artifacts').rename(RENAMED)
+    answerRead()
+    client.takeOn((await read)!, started)
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain(RENAMED)
+  })
+
+  it('should draw a read begun after the edit answered', async () => {
+    const api = new StoryMapApi(() => {}, async (path: string) => json(path.endsWith('/show') ? CHECKOUT_FLOW : renamedIn(CHECKOUT_FLOW)))
+    const client = new StoryMapClient(api, CHECKOUT_FLOW)
+    await storyNamed(client, 'Trace Story Through Artifacts').rename(RENAMED)
+    const started = client.readStarting()
+    client.takeOn((await new StoryMapClient(api, null, FILE).show())!, started)
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain('Trace Story Through Artifacts')
+  })
+
+  it('should never show an added epic twice while its add answers', async () => {
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-epic': WITH_EPIC })), CHECKOUT_FLOW)
+    const shown: number[] = []
+    client.onChanged(() => shown.push(epicNames(client).filter(name => name === 'Trace Work').length))
+    await client.addEpic('Trace Work')
+    expect(Math.max(...shown)).toBe(1)
+  })
+
+  it('should keep an epic added before another in its place while its move saves', async () => {
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-epic': WITH_EPIC, '/move-before': EPIC_FIRST })), CHECKOUT_FLOW)
+    const orders = new Set<string>()
+    client.onChanged(() => orders.add(epicNames(client).join(' | ')))
+    await client.addEpic('Trace Work', client.epicsOnPage[0])
+    expect([...orders]).toEqual(['Trace Work | Move Work Forward From Chat Bar'])
+  })
+})
+
 // Each format the fidelity offers shows one badge, coloured by where it stands against the session graph's change log;
 // clicking a format that is off, behind or failed activates it, which writes every change it is missing.
 describe("a story map's format badges", () => {
@@ -574,6 +624,11 @@ describe("a story map's format badges", () => {
     await screen.findAllByText('Move Work Forward From Chat Bar')
     fireEvent.click(within(screen.getByRole('group', { name: 'Formats saved' })).getByRole('button', { name: /^markdown/ }))
     expect(await screen.findByText(/waits in the change log/)).toBeTruthy()
+  })
+
+  it('should say edits wait in the change log while an active format failed, before any edit is sent', async () => {
+    await badgesOf(standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations' }, {}))
+    expect(screen.getByText(/waits in the change log/)).toBeTruthy()
   })
 
   it('should say saved once a red badge clicked is answered caught up', async () => {

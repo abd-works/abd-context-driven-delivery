@@ -66,14 +66,17 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
       if (failed) failedWith(null);
       serverAnswered.current();
     };
+    // Each read is numbered as it starts and read by a client of its own, so one begun before an edit and answered
+    // after it is dropped rather than drawn over the edit's answer (StoryMapClient.takeOn).
     const readOnce = async () => {
       refusal.current = null;
-      const next = file ? await (held ?? new StoryMapClient(api, null, file)).show() : await StoryMapClient.inOpenSession(api);
+      const started = held?.readStarting();
+      const next = file ? await new StoryMapClient(api, null, file).show() : await StoryMapClient.inOpenSession(api);
       if (stopped) return;
       setCatchingUp(api.catchingUp);
       if (!next) return void (refusal.current && failedWith(refusal.current));
       answered();
-      if (held && held.file === next.file) return void (next !== held && held.takeOn(next));
+      if (held && held.file === next.file) return void held.takeOn(next, started);
       held = next;
       setClient(next);
     };
@@ -2417,14 +2420,16 @@ function CatchingUpView({ said }: { said: string }) {
   return <div className="catching-up" role="status" aria-label="The story map is catching up"><span className="status-dot pending" />{said}</div>;
 }
 
-// What the page says of the edits sent, as every node view says it (SavingView), except that an edit a format active
-// for the map could not write, as on a file changed by hand, waits in the change log: Python tells the chat and answers
-// the map with that format's badge red, so the page says the edit waits there, never that it is saved.
+// What the page says of the edits sent, as every node view says it (SavingView), and, while a format active for the
+// map could not write, as on a file changed by hand, that the edits wait in the change log, whether the page has sent an
+// edit since it opened or one is saving or was refused: Python tells the chat and answers the map with that format's
+// badge red, so the page says the edits wait there, and never that they are saved.
 function MapSavingView({ map }: { map: StoryMapClient }) {
-  const waits = map.saving.state === 'saved' && map.formatStates.some(state => state.active && state.failure);
+  const waits = map.formatStates.some(state => state.active && state.failure);
   return (
     <div className="status-rail">
-      {waits ? <p className="edit-saving is-saving" role="status" data-testid="edit-saving">waits in the change log: click its format's badge to write it</p> : <SavingView saving={map.saving} />}
+      {!(waits && map.saving.state === 'saved') && <SavingView saving={map.saving} />}
+      {waits && <p className="edit-saving is-saving" role="status" data-testid="edit-waits">waits in the change log: click its format's badge to write it</p>}
     </div>
   );
 }

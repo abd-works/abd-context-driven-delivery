@@ -91,9 +91,14 @@ export class ChosenNodes {
 
   // How the Node Editor sends an edit: through the Knowledge Graph's, while its pane shows a tree to draw the edit on at
   // once and to say Saving and Saved over, else through its own, which draws nothing and says Saving and Saved in the
-  // Node Editor, the chosen nodes read again once the edit answers.
+  // Node Editor, the chosen nodes read again once the edit answers. Saved is said as the edit answers, so a read again
+  // that is slow or fails never holds it back or turns it into a failure: that read tells its own failure.
   get sending(): EditSending {
-    return this.treeSending ?? { sent: (_drawing, send) => this.ownSending.sent(DRAWS_NOTHING, async () => { const answer = await send(); await this.readAgain(); return answer }) }
+    return this.treeSending ?? { sent: async (_drawing, send) => {
+      const answer = await this.ownSending.sent(DRAWS_NOTHING, send)
+      await this.readAgain().catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit in the Node Editor', { kind: 'file_display' }))
+      return answer
+    } }
   }
 
   // What the Node Editor says of its edits: nothing while a tree sends them, which says it in its own pane.
