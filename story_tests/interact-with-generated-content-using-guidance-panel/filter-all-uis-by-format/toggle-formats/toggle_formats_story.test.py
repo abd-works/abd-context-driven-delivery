@@ -91,3 +91,16 @@ with story("Toggle Formats"):
             self.page.press("master", "markdown")
         with then("the markdown chip shows Master and the diagram chip shows On"):
             expect(format_states(self.page.guidance())).to(equal({"diagram": "On", "markdown": "Master"}))
+    with scenario("Set off the master that a chosen stage does not offer"):
+        with given("checkout-flow's session works on Stories in Discovery and Implementation, with the markdown and code chips chosen and code made the master, which Discovery's story map does not offer"):
+            # card 7dc6d5102729: the story map offers no code, so code leads Implementation alone
+            self.page = open_panel()
+            self.page.press("stage", "implementation")
+            self.page.press("master", "code")
+        with and_("the code chip shows Master"):
+            expect(format_states(self.page.guidance())["code"]).to(equal("Master"))
+        with when("the Person presses the code chip on the guidance panel"):
+            # the page sends part format for a chip that shows Master, and part master for any other that is on
+            self.page.press("format" if format_states(self.page.guidance())["code"] == "Master" else "master", "code")
+        with then("the code chip shows Off"):
+            expect(format_states(self.page.guidance())["code"]).to(equal("Off"))
