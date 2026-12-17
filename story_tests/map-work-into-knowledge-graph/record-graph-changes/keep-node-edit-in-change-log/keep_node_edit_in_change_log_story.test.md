@@ -155,7 +155,7 @@ story.persist(change)
 
 #### Scenario: An edit whose line was commented out or changed in its punctuation still waits for it
 
-*Given* someone changed a code file by hand where an edit writes, leaving the edit's new line only in a comment, or with its signs or brackets changed, such as x = 1 for x = -1  
+*Given* someone changed a code file by hand where an edit writes, leaving the edit's new line only in a comment, after a call as in foo()  # x = 1, inside a longer line, such as return x + 1 for return x, or with its signs or brackets changed, such as x = 1 for x = -1 or abc for a*b*c  
 *When* the Agent makes the edit through its node tool  
 *Then* the code file waits for the edit, and the chat is told the file lacks it
 
