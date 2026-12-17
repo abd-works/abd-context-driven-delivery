@@ -21,7 +21,7 @@ from space.repo.cdd_written import VALIDATION_REPORTS_FOLDER
 from space.repo.repo import Repo
 from space.session.chat_injections import ChatInjections
 from space.session.decision_records import FORMAT_FILE, DecisionRecords
-from space.session.files.file_manager import FileEntry, FileText
+from space.session.files.file_manager import FileEntry, FileText, FolderEntry, LinkedFile
 from space.session.files.file_view_filter import FileViewFilter
 from space.session.files.session_explorer import SessionExplorer
 from space.session.files.session_file import RuleReads, SessionFile
@@ -44,8 +44,6 @@ from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.validation.changed_artifact import ChangedArtifact, PutOffChecks
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
-from space.session.files.file_manager import FolderEntry
-from space.session.files.file_manager import LinkedFile
 
 if TYPE_CHECKING:
     # Named only for typing: a toolset the module holds at run time would be published again as this toolset's tools.
@@ -75,9 +73,12 @@ class MainStaysOpenError(ValueError):
 
 
 class NoSessionWorksInError(PermissionError):
-    """A project folder holding no .sessions folder and no clone, so no session works there and none of its files is served. It names the folder."""
+    """A project folder holding no .sessions folder and no clone, so no session works there and none of its files is
+    served. It names the folder."""
 
-    pass
+    def __init__(self, folder: str) -> None:
+        super().__init__(f"no session works in {folder}: it holds no .sessions folder and is no clone, so none of its files is served")
+        self.folder = folder
 
 
 class NotAPatternError(ValueError):
@@ -175,17 +176,38 @@ class SessionFileTools:
         added_to.mailbox.put("fill", text)
         return added_to
 
+    @mcp
+    @agent_tool
+    @noSessionLog
     def reveal_file(self, path: str) -> FolderEntry:
-        raise NotImplementedError
+        """Show path, a file or folder named from the project or absolute, in the system's file browser on the machine the cdd server runs on, which is the person's own, as the Files app's file menu asks: Windows Explorer with the file selected, Finder revealing it on a Mac, else its folder in the desktop's file manager. Answer it as its folder lists it. A path outside the session's roots is refused (PathOutsideRootsError) and starts no browser, as is one inside a .git folder; a path that names nothing raises FileNotThere."""
+        return self.session_files.file_manager.reveal(path)
 
+    @idempotent
+    @mcp
+    @agent_tool
+    @noSessionLog
     def diagram_link(self, diagram: str, link: str) -> LinkedFile:
-        raise NotImplementedError
+        """The file a link in diagram, a .drawio file named from the project, names, read beside the diagram as the story map's drawing writes it, such as ../story_tests/a/b_story.test.md or story-map.md#e-register: its path from the project, the heading its anchor names, and whether it is there to open, as the draw.io viewer asks when the person presses the link. A link to a file outside the session's roots is refused (PathOutsideRootsError), so nothing of that file is shown."""
+        return self.session_files.file_manager.linked_file(diagram, link)
 
+    @idempotent
+    @mcp
+    @agent_tool
+    @noSessionLog
     def page_files_folder(self) -> str:
-        raise NotImplementedError
+        """The folder an HTML page shown in the Files app finds its own scripts, styles and images in: the top folder of the session's project. A folder no session works in, one holding no .sessions folder and no clone, is refused (NoSessionWorksInError), so the Files server serves none of its files."""
+        root = self.checkout.root
+        if not self.repo.is_clone and not (root / SESSIONS_FOLDER).is_dir():
+            raise NoSessionWorksInError(str(root))
+        return str(root)
 
+    @mcp
+    @agent_tool
+    @noSessionLog
     def choose_folder(self, title: str) -> str:
-        raise NotImplementedError
+        """Open the system's folder chooser on the machine the cdd server runs on, which is the person's own, headed title, as a Browse button asks, and answer the folder the person chose; empty when they cancel."""
+        return self.session_files.file_manager.choose_folder(title)
 
 
 @hosted_only

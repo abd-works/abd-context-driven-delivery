@@ -102,7 +102,7 @@ async function answer(route: CddRoute, request: Request, response: Response): Pr
 // A folder dialog opens on this machine, which only the explorer's server can do; it is not a graph operation.
 function chooseFolder(title: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(python, [path.join(here, 'choose_folder.py'), title], (failure, stdout) => (failure ? reject(failure) : resolve(stdout.trim())));
+    execFile(python, [path.join(here, '..', '..', 'session', 'files', 'choose_folder.py'), title], (failure, stdout) => (failure ? reject(failure) : resolve(stdout.trim())));
   });
 }
 

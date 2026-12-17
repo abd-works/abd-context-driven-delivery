@@ -49,7 +49,7 @@ One node an edit changed: its practice, the path it had before the edit, and the
 
 List and read the files under a session's roots, the folders its practices work in, named from its workpath. Moved here from tools/file_manager.
 
-+ FileManager(workpath: Path | str, roots: tuple[Path, ...])
++ FileManager(workpath: Path | str, roots: tuple[Path, ...], record: OwnRecord | None = None, listing: WorkingCopyFiles = WORKING_COPY_FILES, browser: SystemFileBrowser | None = None)
 ------
 + workpath: Path
 + roots: tuple[Path, ...]
@@ -66,6 +66,7 @@ List and read the files under a session's roots, the folders its practices work 
 	// the path with its folders read through any link but not its last part, so a link names itself, as a delete needs; refused as read refuses
 + reveal(path: str): FolderEntry
 + linked_file(diagram: str, link: str): LinkedFile
++ choose_folder(title: str): str
 ---<<creates>>--> Folder
 ---<<creates>>--> FileText
 ---<<raises>>--> PathOutsideRootsError
@@ -111,6 +112,7 @@ The text of one file, with its path from the workpath; no text for a file that i
 
 The file a link in a diagram names, read beside the diagram: its path from the workpath, the heading its anchor names, and whether it is there to open.
 
++ LinkedFile(path: str, anchor: str, exists: bool)
 ------
 + path: str
 + anchor: str

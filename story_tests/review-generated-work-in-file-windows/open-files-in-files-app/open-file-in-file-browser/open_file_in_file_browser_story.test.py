@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from expects import be_none, contain, equal, expect
 
-from space.kanban.board_tools_examples import ProjectTools
+from space.kanban.board_tools_examples import ProjectTools, session_file_of
 from story_test import and_, given, scenario, story, then, when
 
 # Epic: Open Files In Files App
@@ -19,10 +19,11 @@ from story_test import and_, given, scenario, story, then, when
 
 
 def revealed(project: ProjectTools, path: str) -> tuple[object, list[list[str]]]:
-    """What session.reveal_file answers for path, or its refusal, with each command the session started."""
+    """What session.reveal_file of the files session answers for path, or its refusal, with each command it started."""
+    project.ticket("files")
     with patch.object(subprocess, "Popen") as started:
         try:
-            answer = project.call("session.reveal_file", path=path)
+            answer = project.call("session.reveal_file", session=session_file_of("files"), path=path)
         except Exception as refused:  # noqa: BLE001 - the step reads what the refusal says
             answer = refused
     return answer, [list(call.args[0]) for call in started.call_args_list]

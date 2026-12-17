@@ -2,8 +2,10 @@
 
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
@@ -16,7 +18,7 @@ from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.context_config import ContextConfig
 from space.session import Session, Sessions
-from space.session.files.file_manager import FileManager, PathOutsideRootsError
+from space.session.files.file_manager import FileManager, FileNotThere, PathOutsideRootsError, SystemFileBrowser
 from space.session.files.working_copy_files import WorkingCopyFiles
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
@@ -236,3 +238,84 @@ with description("a session's file manager"):
 
         with it("should say code, plain text and a draw.io file render in no form, showing only as source"):
             expect(self.form_of("src/order.ts", "notes/plain.txt", ".context/story-map.drawio")).to(equal(["", "", ""]))
+
+    # A press on a link in a diagram the draw.io viewer shows names a file beside the diagram, as the story map's drawing
+    # writes it; the session answers which file, so the page opens only files the session works on.
+    with context("that is asked for the file a link in a diagram names"):
+
+        with before.each:
+            (self.workpath / ".context").mkdir()
+            (self.workpath / ".context" / "story-map.drawio").write_text("<mxfile/>", encoding="utf-8")
+            (self.workpath / ".context" / "story-map.md").write_text("# Story Map\n", encoding="utf-8")
+
+        with context("that names a file beside the diagram, climbing out of its folder"):
+
+            with it("should name the file from the workpath"):
+                expect(self.files.linked_file(".context/story-map.drawio", "../src/order.ts").path).to(equal("src/order.ts"))
+
+            with it("should say the file is there"):
+                expect(self.files.linked_file(".context/story-map.drawio", "../src/order.ts").exists).to(equal(True))
+
+        with context("that names a heading of a file beside the diagram"):
+
+            with it("should give the heading its anchor names, written plainly"):
+                expect(self.files.linked_file(".context/story-map.drawio", "story-map.md#e-register%20pet").anchor).to(equal("e-register pet"))
+
+        with context("that names a file that is not there"):
+
+            with it("should say the file is not there"):
+                expect(self.files.linked_file(".context/story-map.drawio", "gone.md").exists).to(equal(False))
+
+        with context("that names a file outside every root"):
+
+            with it("should be refused, naming the link"):
+                expect(lambda: self.files.linked_file(".context/story-map.drawio", "../../secrets.txt")).to(raise_error(PathOutsideRootsError, "../../secrets.txt is outside the session's roots"))
+
+    with context("that is asked to show a path in the system's file browser"):
+
+        with context("that names nothing"):
+
+            with it("should raise that the path is not there, and start no browser"):
+                with patch.object(subprocess, "Popen") as started:
+                    expect(lambda: self.files.reveal("src/gone.ts")).to(raise_error(FileNotThere))
+                expect(started.call_args_list).to(equal([]))
+
+        with context("that names a file"):
+
+            with it("should answer the file as its folder lists it"):
+                with patch.object(subprocess, "Popen"):
+                    expect((self.files.reveal("src/order.ts").path, self.files.reveal("src/order.ts").is_folder)).to(equal(("src/order.ts", False)))
+
+
+with description("the system's file browser"):
+
+    with before.each:
+        self.started_with = lambda platform, path, is_folder: _started(SystemFileBrowser(platform), Path(path), is_folder)
+
+    with context("on Windows"):
+
+        with it("should open Explorer with the file selected"):
+            expect(self.started_with("win32", "C:/project/story-map.md", False)).to(equal(["explorer.exe", f"/select,{Path('C:/project/story-map.md')}"]))
+
+        with it("should open Explorer on a folder"):
+            expect(self.started_with("win32", "C:/project/.context", True)).to(equal(["explorer.exe", str(Path("C:/project/.context"))]))
+
+    with context("on a Mac"):
+
+        with it("should reveal the file in Finder"):
+            expect(self.started_with("darwin", "/project/story-map.md", False)).to(equal(["open", "-R", str(Path("/project/story-map.md"))]))
+
+        with it("should open a folder in Finder"):
+            expect(self.started_with("darwin", "/project/.context", True)).to(equal(["open", str(Path("/project/.context"))]))
+
+    with context("on Linux"):
+
+        with it("should open the file's folder in the desktop's file manager"):
+            expect(self.started_with("linux", "/project/story-map.md", False)).to(equal(["xdg-open", str(Path("/project"))]))
+
+
+def _started(browser: SystemFileBrowser, path: Path, is_folder: bool) -> list[str]:
+    """The command browser starts to show path, the program faked where it is started."""
+    with patch.object(subprocess, "Popen") as started:
+        browser.show(path, is_folder)
+    return list(started.call_args.args[0])

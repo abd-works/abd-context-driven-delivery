@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from expects import contain, equal, expect
 
-from space.kanban.board_tools_examples import ProjectTools
+from space.kanban.board_tools_examples import ProjectTools, session_file_of
 from story_test import and_, given, scenario, story, then, when
 
 # Epic: Open Files In Files App
@@ -18,9 +18,10 @@ OUTSIDE_LINK = "../../Windows/win.ini"
 
 
 def linked(project: ProjectTools, link: str) -> object:
-    """What session.diagram_link answers for link in the story map's diagram, or its refusal."""
+    """What session.diagram_link of the files session answers for link in the story map's diagram, or its refusal."""
+    project.ticket("files")
     try:
-        return project.call("session.diagram_link", diagram=DIAGRAM, link=link)
+        return project.call("session.diagram_link", session=session_file_of("files"), diagram=DIAGRAM, link=link)
     except Exception as refused:  # noqa: BLE001 - the step reads what the refusal says
         return refused
 

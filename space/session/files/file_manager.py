@@ -9,8 +9,11 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Annotated, NamedTuple, Protocol
+from urllib.parse import unquote
 
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
@@ -364,13 +367,15 @@ class FileManager:
 
     # The session owns its file manager in memory; it keeps the roots it reads and the listing it searches.
 
-    def __init__(self, workpath: Path | str, roots: tuple[Path, ...], record: OwnRecord | None = None, listing: WorkingCopyFiles = WORKING_COPY_FILES) -> None:
+    def __init__(self, workpath: Path | str, roots: tuple[Path, ...], record: OwnRecord | None = None, listing: WorkingCopyFiles = WORKING_COPY_FILES, browser: SystemFileBrowser | None = None) -> None:
         self._workpath = Path(workpath).resolve()
         self._roots = tuple(Path(root).resolve() for root in roots)
         # The record of the session it reads for, whose session.json it reads and never saves; none for a project's files.
         self._record = record
         # The files of the working copies it searches, listed once and shared by every file manager of the server.
         self._listing = listing
+        # The machine's own file browser and folder chooser, which a page asks for through the session's tools.
+        self._browser = browser or SystemFileBrowser()
 
     @classmethod
     @tool_subject
@@ -500,39 +505,87 @@ class FileManager:
         self._listing.changed()
 
     def reveal(self, path: str) -> FolderEntry:
-        raise NotImplementedError
+        """Show path, a file or folder inside the session's roots named from its workpath or absolute, in the system's
+        file browser, and answer it as its folder lists it. A path outside every root is refused as a read refuses it,
+        and one that names nothing raises FileNotThere."""
+        target = self._inside(path)
+        if not long_path(target).exists():
+            raise FileNotThere(path)
+        self._browser.show(target, long_path(target).is_dir())
+        return self._entry(target)
 
     def linked_file(self, diagram: str, link: str) -> LinkedFile:
-        raise NotImplementedError
+        """The file link names, read beside diagram as the story map's drawing writes it (`../story-map.md#e-register`),
+        with the heading its anchor names. A diagram or a link outside every root is refused (PathOutsideRootsError), so
+        a page never shows a file the session does not work on."""
+        linked, _, anchor = link.partition("#")
+        beside = self._inside(diagram).parent
+        target = self._within_roots(link, (beside / unquote(linked)).resolve())
+        return LinkedFile(self._relative(target), unquote(anchor), long_path(target).is_file())
+
+    def choose_folder(self, title: str) -> str:
+        """The folder a person chooses in the system's folder chooser, asked with title; empty when they cancel."""
+        return self._browser.choose_folder(title)
 
 
 class LinkedFile:
-    """The file a diagram's link names, found inside the session's folders: its path from the project's top, the anchor after the link's #, and whether the file is there."""
+    """The file a diagram's link names, found inside the session's folders: its path from the workpath, the heading its
+    anchor names, and whether the file is there to open."""
+
+    def __init__(self, path: str, anchor: str, exists: bool) -> None:
+        self._path = path
+        self._anchor = anchor
+        self._exists = exists
 
     @property
+    @data_field
     def path(self) -> str:
-        raise NotImplementedError
+        return self._path
 
     @property
+    @data_field
     def anchor(self) -> str:
-        raise NotImplementedError
+        return self._anchor
 
     @property
+    @data_field
     def exists(self) -> bool:
-        raise NotImplementedError
+        return self._exists
 
 
 class FileNotThere(FileNotFoundError):
-    """A path inside the session's roots that names no file or folder, so there is nothing to show in the system's file browser."""
+    """A path inside the session's roots that names no file or folder, so there is nothing to show in the system's file
+    browser. It names the path."""
 
-    pass
+    def __init__(self, path: str) -> None:
+        super().__init__(f"{path} is not there")
+        self.path = path
+
+
+# The program that opens the folder chooser, beside this file; it reads no graph and calls no tool.
+_FOLDER_CHOOSER = Path(__file__).with_name("choose_folder.py")
 
 
 class SystemFileBrowser:
-    """The system's file browser and folder chooser on the machine the cdd server runs on, which is the person's own: Windows Explorer with a file selected, Finder revealing it on a Mac, and elsewhere its folder in the desktop's file manager."""
+    """The system's file browser and folder chooser on the machine the cdd server runs on, which is the person's own:
+    Windows Explorer with a file selected, Finder revealing it on a Mac, and elsewhere its folder in the desktop's file
+    manager."""
+
+    def __init__(self, platform: str = sys.platform) -> None:
+        self._platform = platform
 
     def show(self, path: Path, is_folder: bool) -> None:
-        raise NotImplementedError
+        """Start the file browser on path, which outlives the cdd server."""
+        subprocess.Popen(self._command_for(path, is_folder), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603 - a fixed program on a path inside the session's roots
+
+    def _command_for(self, path: Path, is_folder: bool) -> list[str]:
+        if self._platform == "win32":
+            return ["explorer.exe", str(path)] if is_folder else ["explorer.exe", f"/select,{path}"]
+        if self._platform == "darwin":
+            return ["open", str(path)] if is_folder else ["open", "-R", str(path)]
+        return ["xdg-open", str(path if is_folder else path.parent)]
 
     def choose_folder(self, title: str) -> str:
-        raise NotImplementedError
+        """The folder a person chooses in the folder chooser, asked with title; empty when they cancel."""
+        chosen = subprocess.run([sys.executable, str(_FOLDER_CHOOSER), title], capture_output=True, text=True, check=True)  # noqa: S603 - this install's own program
+        return chosen.stdout.strip()

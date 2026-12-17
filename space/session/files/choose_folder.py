@@ -1,6 +1,6 @@
 """Open a folder dialog on this machine and print the folder a person chose, or nothing when they cancel.
 
-The explorer's server runs this for its Browse buttons; it reads no graph and calls no tool."""
+SystemFileBrowser.choose_folder runs this for the session tool session.choose_folder; it reads no graph and calls no tool."""
 
 import sys
 import tkinter
