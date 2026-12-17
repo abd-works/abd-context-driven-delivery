@@ -54,12 +54,22 @@ export function useReadFirst(object: { isRead: boolean }, read: () => Promise<un
   return failure
 }
 
-// What a view shows in place of an object whose read failed: what it is and the reason the server gave.
-export function ReadFailedView({ what, reason }: { what: string; reason: string }): ReactNode {
-  return (
+// What a view shows in place of an object whose read failed: what it is and the reason the server gave, and Try again
+// where the view can read it once more.
+export function ReadFailedView({ what, reason, tryAgain }: { what: string; reason: string; tryAgain?: () => void }): ReactNode {
+  const said = (
     <p className="cdd-refusal" role="alert">
       Could not read the {what}: {reason}
     </p>
+  )
+  if (!tryAgain) return said
+  return (
+    <div className="cdd-read-failed">
+      {said}
+      <button type="button" onClick={tryAgain}>
+        Try again
+      </button>
+    </div>
   )
 }
 

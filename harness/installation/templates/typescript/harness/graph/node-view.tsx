@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 
-import { ReadFailedView, useReadFirst } from '../../cdd-views'
+import { ReadFailedView } from '../../cdd-views'
 import { useEditSending, type EditOptions } from './node-edits-views'
 
 // What the person entered in a node's view: a value typed into one of its fields, or the values of an operation run.
@@ -38,14 +38,33 @@ export type NodeViewProps = PracticeNodeViewProps & { practice: string }
 const READ_ALREADY = { isRead: true }
 const READS_NOTHING = async (): Promise<void> => undefined
 
+// A node's read, begun before the view draws the node and told when it fails, with the reason the server gave, never
+// left reading for ever. readAgain reads it once more, such as after a cdd server restart failed the first read. Only
+// the read of the node the view draws now is told: a failure answered late, after the view was handed another node or
+// read again, is let go, so it never covers what the later read answered.
+function useNodeRead(node: { isRead: boolean }, read: () => Promise<unknown>): { failure: string; readAgain: () => void } {
+  const [failure, setFailure] = useState('')
+  const [tries, setTries] = useState(0)
+  useEffect(() => {
+    let isCurrent = true
+    setFailure('')
+    if (!node.isRead) read().catch((error: unknown) => isCurrent && setFailure(error instanceof Error ? error.message : String(error)))
+    return () => {
+      isCurrent = false
+    }
+  }, [node, tries])
+  return { failure, readAgain: () => setTries(count => count + 1) }
+}
+
 // The base node view every node of the knowledge graph is drawn on, through its practice's generated base view: it reads
-// the node first and says why a read failed, sends each edit the person makes, drawn at once and said Saving and Saved,
-// reads the node back once it is answered, and gives what the person entered to the one place a page catches it.
+// the node first and says why a read failed, with Try again to read it once more, sends each edit the person makes,
+// drawn at once and said Saving and Saved, reads the node back once it is answered, and gives what the person entered to
+// the one place a page catches it.
 export function NodeView({ node, kind, practice, read, editOptions, children }: NodeViewProps): ReactNode {
   const sending = useEditSending(editOptions)
   const caught = useContext(Caught)
-  const readFailure = useReadFirst(read ? node : READ_ALREADY, read ?? READS_NOTHING)
-  if (readFailure) return <ReadFailedView what={kind.replace(/-/g, ' ')} reason={readFailure} />
+  const { failure, readAgain } = useNodeRead(read ? node : READ_ALREADY, read ?? READS_NOTHING)
+  if (failure) return <ReadFailedView what={kind.replace(/-/g, ' ')} reason={failure} tryAgain={readAgain} />
   if (!node.isRead) return <p className="cdd-view-reading">Reading the {kind.replace(/-/g, ' ')}…</p>
   const edited: NodeEdited = {
     sent: (entry, send, readsAgain = true) => {

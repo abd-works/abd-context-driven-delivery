@@ -260,7 +260,7 @@ body {
 
 /* What the pane says of the edits sent, at the right of the line the load's words take: Saving, Saved, or the failure. */
 .edit-saving { grid-row: 4; justify-self: end; margin: 0; padding: var(--space-xs) var(--space-lg) 0; font-size: var(--text-xs); color: var(--muted); }
-.edit-saving.is-failed { color: var(--error); }
+.edit-saving.is-failed, .cdd-refusal { color: var(--error); }
 /* What the answers of the edits said beside Saved, under it, a line of the answer to each line of the note (SavingView). */
 .edit-saving-note { display: block; white-space: pre-line; }
 

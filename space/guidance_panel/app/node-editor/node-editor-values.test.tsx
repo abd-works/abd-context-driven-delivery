@@ -65,22 +65,23 @@ describe('The Node Editor showing a story', () => {
 
 // Card 738d424bad28, Edit A Node's Allowed Properties: every story kind's editor is its generated whole view, which reads
 // the node before drawing it and reads it again after an edit that answers the story map rather than the node.
-function practiceServer(tools: string, file: string, path: string, posted: string[]): CddApi {
+function practiceServer(tools: string, file: string, path: string, posted: string[], sent: Record<string, unknown>[] = []): CddApi {
   const at = (how: string) => `/${tools}/${encodeURIComponent(file)}/${encodeURIComponent(path)}/${how}`;
   let description = 'As it was written';
   return {
     post: async <Result,>(route: string, body: Record<string, unknown>) => {
       posted.push(route.slice(at('').length));
+      sent.push(body);
       if (route === at('edit-description')) description = String(body.description);
-      const node = { node_id: path, name: path.split('/').pop(), type: tools, source: null, type_label: tools, practice: 'stories', path, file_named_by_tools: file, file, read_path: path, description_text: description, epics: [], stories: [], steps: [], examples: [], ands: [] };
+      const node = { node_id: path, name: path.split('/').pop(), type: tools, source: null, type_label: tools, practice: 'stories', path, file_named_by_tools: file, file, read_path: path, description_text: description, epics: [], stories: [], scenarios: [], acceptance_tests: [], scenarios_files: [], steps: [], examples: [], ands: [] };
       return (route === at('show') ? node : { file }) as Result;
     },
   };
 }
 
-function kindEditor(type: string, tools: string, file: string, path: string, posted: string[]) {
+function kindEditor(type: string, tools: string, file: string, path: string, posted: string[], sent: Record<string, unknown>[] = []) {
   const node = { node_id: path, name: path.split('/').pop(), type, type_label: type, practice: 'stories', source: { file, start_line: 1, end_line: 1 }, path, file_named_by_tools: file } as NodeData;
-  return render(<>{new NodeGraphViews().registered(STORIES_NODE_KINDS).ofType(type)!.whole(practiceServer(tools, file, path, posted), node)}</>);
+  return render(<>{new NodeGraphViews().registered(STORIES_NODE_KINDS).ofType(type)!.whole(practiceServer(tools, file, path, posted, sent), node)}</>);
 }
 
 const SCENARIOS = 'story_tests/sell-books/fill-cart/add-book-to-cart/add_book_to_cart_story.test.md';
@@ -116,6 +117,29 @@ describe("The Node Editor showing each story kind's node", () => {
       await expect.poll(() => posted).toEqual(['show', tool, 'show']);
     });
   });
+
+  // Card 13c17fe549d7, from the review of 3671468d4620: a background's givens are Needed, so its add takes them.
+  describe('a story whose New background form is run', () => {
+    const backgroundForm = async () => (await screen.findByRole('button', { name: 'New background' })).closest('form')!;
+    const argument = (form: HTMLElement, label: string) => [...form.querySelectorAll('label')].find(each => each.textContent!.startsWith(label))!;
+
+    it('should show the givens as required', async () => {
+      kindEditor('Story', 'story', MAP, STORY, []);
+      expect(argument(await backgroundForm(), 'Givens').textContent).toBe('Givens *');
+    });
+
+    it('should send the name and each given, one a line', async () => {
+      const posted: string[] = [];
+      const sent: Record<string, unknown>[] = [];
+      kindEditor('Story', 'story', MAP, STORY, posted, sent);
+      const form = await backgroundForm();
+      fireEvent.change(argument(form, 'Name').querySelector('input')!, { target: { value: 'A cart' } });
+      fireEvent.change(argument(form, 'Givens').querySelector('textarea')!, { target: { value: 'a cart\nholding one book' } });
+      fireEvent.submit(form);
+      await expect.poll(() => posted).toEqual(['show', 'new-background', 'show']);
+      expect(sent[1]).toMatchObject({ name: 'A cart', givens: ['a cart', 'holding one book'] });
+    });
+  });
 });
 
 describe('The Node Editor showing a story whose read fails', () => {
@@ -125,5 +149,31 @@ describe('The Node Editor showing a story whose read fails', () => {
     const failing: CddApi = { post: async () => Promise.reject(new Error('the cdd server is not running')) };
     render(<>{new NodeGraphViews().registered(STORIES_NODE_KINDS).ofType('Story')!.whole(failing, NODE)}</>);
     expect((await screen.findByRole('alert')).textContent).toBe('Could not read the story: the cdd server is not running');
+  });
+
+  // Card 13c17fe549d7: after a cdd server restart the read failed and stayed failed until the node was picked again.
+  it('should read the story again when the person tries again, and show it', async () => {
+    let restarting = true;
+    const answering = bookshop([]);
+    const restarted: CddApi = { post: async <Result,>(path: string, body: Record<string, unknown>) => (restarting ? Promise.reject(new Error('the cdd server is restarting')) : answering.post<Result>(path, body)) };
+    render(<>{new NodeGraphViews().registered(STORIES_NODE_KINDS).ofType('Story')!.whole(restarted, NODE)}</>);
+    await screen.findByRole('alert');
+    restarting = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(((await screen.findByDisplayValue('Customer')) as HTMLInputElement).value).toBe('Customer');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('should leave the story shown as the later read answered it when an earlier read fails late', async () => {
+    let failEarlier: (reason: Error) => void = () => undefined;
+    const earlier: CddApi = { post: <Result,>() => new Promise<Result>((_, reject) => (failEarlier = reject)) };
+    const views = new NodeGraphViews().registered(STORIES_NODE_KINDS).ofType('Story')!;
+    const { rerender } = render(<>{views.whole(earlier, NODE)}</>);
+    rerender(<>{views.whole(bookshop([]), NODE)}</>);
+    await screen.findByDisplayValue('Customer');
+    failEarlier(new Error('the cdd server is restarting'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((screen.getByDisplayValue('Customer') as HTMLInputElement).value).toBe('Customer');
   });
 });

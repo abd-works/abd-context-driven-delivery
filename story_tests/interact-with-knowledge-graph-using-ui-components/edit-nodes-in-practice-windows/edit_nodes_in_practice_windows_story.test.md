@@ -774,3 +774,15 @@ properties = story.schema.properties
 *When* the Node Editor reads the story before drawing it  
 *Then* the Node Editor says the story could not be read, with the reason the server gave, instead of reading it for ever  
   *And* the failed read reaches the page as nothing else, so no failure goes unhandled
+
+#### Scenario: A read of the node that failed is tried again
+
+*Given* the Node Editor says the story *Add Book To Cart* could not be read, because the cdd server was restarting  
+*When* the Person tries the read of the story again, once the cdd server answers  
+*Then* the Node Editor shows the story's actor *Customer*, read from the story, and no longer says it could not be read
+
+#### Scenario: A late answer of an earlier read leaves the node shown as it is
+
+*Given* the Node Editor was handed the story *Add Book To Cart*, then handed it again before the first read was answered  
+*When* the second read is answered, and then the first read fails  
+*Then* the Node Editor shows the story as the second read answered it, and says nothing of the first read's failure
