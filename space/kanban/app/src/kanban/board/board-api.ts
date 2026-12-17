@@ -14,7 +14,18 @@ const SHOWN_BODY_CHARACTERS = 200
 // install takes to restart the cdd server and the board's own; still restarting after that, it is said as down.
 const RESTART_WAITS_MILLISECONDS = [1_000, 2_000, 4_000, 8_000, 15_000]
 
-const pause = (milliseconds: number): Promise<void> => new Promise(done => setTimeout(done, milliseconds))
+// The one wait every call of the page that meets a restart shares, so the page's reads call again together when it ends
+// rather than each waiting on its own and piling up.
+let restartWait: Promise<void> | null = null
+const waitForRestart = (milliseconds: number): Promise<void> =>
+  (restartWait ??= new Promise<void>(done => setTimeout(done, milliseconds)).finally(() => {
+    restartWait = null
+  }))
+
+// The operations that only read, which are safe to send again when no server answered: an edit may have been taken
+// before its connection was cut, so it is sent once.
+const READ_OPERATIONS = ['show', 'list', 'messages', 'overview', 'folders', 'help', 'current', 'progress']
+const isRead = (path: string): boolean => READ_OPERATIONS.includes(path.split('/').pop() ?? '')
 
 // What one call met: no server answering at all, or the server's answer as text.
 type Reached = { response: Response; text: string } | null
@@ -36,9 +47,9 @@ export type Failures = {
 }
 
 
-// No server answered, or the cdd server answered that it is restarting, by the kind the board's server names.
-const isRestarting = (reached: Reached): boolean => {
-  if (!reached) return true
+// No server answered, for a read, or the cdd server answered that it is restarting, by the kind the board's server names.
+const isRestarting = (reached: Reached, path: string): boolean => {
+  if (!reached) return isRead(path)
   if (reached.response.status !== NOT_CONNECTED) return false
   try {
     return RESTARTING_KINDS.includes((JSON.parse(reached.text) as { kind?: string }).kind ?? '')
@@ -69,7 +80,8 @@ export class BoardApi implements CddApi {
 
   private async call<T>(path: string, init: RequestInit): Promise<T | null> {
     const slow = !this.saysWhenSlow ? undefined : setTimeout(() => this.waitingOn(path), SLOW_CALL_MILLISECONDS)
-    const reached = await this.reachThroughRestart(path, init).finally(() => clearTimeout(slow))
+    // A call waiting for a restart is not waiting on a busy server, so it says nothing of being slow.
+    const reached = await this.reachThroughRestart(path, init, () => clearTimeout(slow)).finally(() => clearTimeout(slow))
     if (!reached) {
       this.failures.serverDown(BOARD_SERVER_DOWN, this.contextOf(path))
       return null
@@ -84,11 +96,12 @@ export class BoardApi implements CddApi {
 
   // An install restarts the cdd server and the board's own, so a call that finds either restarting waits and calls again
   // quietly, and says nothing unless it is still restarting once the waits are over.
-  private async reachThroughRestart(path: string, init: RequestInit): Promise<Reached> {
+  private async reachThroughRestart(path: string, init: RequestInit, restarting: () => void): Promise<Reached> {
     for (const wait of RESTART_WAITS_MILLISECONDS) {
       const reached = await this.reach(path, init)
-      if (!isRestarting(reached)) return reached
-      await pause(wait)
+      if (!isRestarting(reached, path)) return reached
+      restarting()
+      await waitForRestart(wait)
     }
     return this.reach(path, init)
   }

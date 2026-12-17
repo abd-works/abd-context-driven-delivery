@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express'
 import { describe, expect, it } from 'vitest'
 
-import { CddToolError } from '@cdd/cdd-connection'
+import { CddNotConnectedError, CddToolError } from '@cdd/cdd-connection'
 
 import { answerFailure } from './http-exception'
 
@@ -44,6 +44,16 @@ describe('A failure the board server answers', () => {
 
     it('should say it in the same words, with its kind', () => {
       expect(answered(failure).body).toEqual({ error: failure.message, kind })
+    })
+  })
+
+  // Issue 279 review: while an install has the cdd server fully stopped, the board's server cannot reach it at all; that
+  // is the longest part of a restart, so the page must know it by its kind too.
+  describe('that is the cdd server not connected', () => {
+    const failure = new CddNotConnectedError('the connection closed')
+
+    it('should be answered as the service not available yet, with its kind', () => {
+      expect(answered(failure)).toEqual({ status: 503, body: { error: failure.message, kind: 'CddNotConnected' } })
     })
   })
 

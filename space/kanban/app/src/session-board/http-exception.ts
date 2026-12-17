@@ -4,7 +4,7 @@ import { ZodError } from 'zod'
 import { CddNotConnectedError, CddToolError } from '@cdd/cdd-connection'
 import { CddCallRefused, CddRequestError } from '@cdd/cdd-shared'
 
-import { RESTARTING_KINDS } from './board-server-paths'
+import { CDD_NOT_CONNECTED, RESTARTING_KINDS } from './board-server-paths'
 
 const BAD_REQUEST = 400
 const INTERNAL_ERROR = 500
@@ -26,14 +26,15 @@ export class HttpException extends Error {
 // (RESTARTING_KINDS). Each is answered 503, with its kind, so the page knows it by that kind, rather than showing a failure.
 const NOT_READY_YET = ['StoryMapCatchingUp', ...RESTARTING_KINDS]
 
-const notReadyKindOf = (failure: unknown): string | undefined =>
-  failure instanceof CddToolError ? NOT_READY_YET.find(kind => failure.message.includes(`${kind}: `)) : undefined
+const notReadyKindOf = (failure: unknown): string | undefined => {
+  if (failure instanceof CddNotConnectedError) return CDD_NOT_CONNECTED
+  return failure instanceof CddToolError ? NOT_READY_YET.find(kind => failure.message.includes(`${kind}: `)) : undefined
+}
 
 const statusOf = (failure: unknown): number => {
   if (failure instanceof HttpException) return failure.status
   if (notReadyKindOf(failure)) return SERVICE_UNAVAILABLE
   if (failure instanceof ZodError || failure instanceof CddRequestError || failure instanceof CddCallRefused) return BAD_REQUEST
-  if (failure instanceof CddNotConnectedError) return SERVICE_UNAVAILABLE
   if (failure instanceof CddToolError) return BAD_GATEWAY
   return INTERNAL_ERROR
 }

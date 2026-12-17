@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { BoardApi, type Send } from './board-api'
+import { BOARD_SERVER_DOWN, BoardApi, type Send } from './board-api'
 import { BoardPage } from './board-page'
 import { PageFailures } from './page-failures'
 import { BoardStore } from '../shared/board-store'
@@ -188,7 +188,7 @@ describe('Send A Board Failure To The Chosen Chat', () => {
   // Issue 279: an install restarts the cdd server and the board's own server; the two-second read cut off by the restart
   // (ToolCallStopped), refused while the server stops (ServerStopping), or finding the board's server not yet answering
   // was shown as a failure and told to the chat, though nothing failed. The call waits and calls again quietly.
-  describe.each(['ToolCallStopped', 'ServerStopping'])('with the cdd server restarting (%s), then answering', kind => {
+  describe.each(['ToolCallStopped', 'ServerStopping', 'CddNotConnected'])('with the cdd server restarting (%s), then answering', kind => {
     const restartingFor = (calls: number, posted: Posted[]): Send => {
       let refused = 0
       return async (path, init) => {
@@ -224,6 +224,82 @@ describe('Send A Board Failure To The Chosen Chat', () => {
       const call = new BoardApi(store, new PageFailures(store, send, CHAT), send).post('/fix-sending/show')
       await vi.advanceTimersByTimeAsync(ONE_MINUTE)
       expect([await call, failuresSent(posted), store.state.serverFailure]).toEqual([{ shown: true }, [], null])
+    })
+  })
+
+  // Issue 279 review: the server may have acted on an edit before its connection was cut, so an edit that met no server
+  // is not sent again; an answer of a restart kind says nothing was kept, so an edit that met one is.
+  describe("with an edit that finds the board's own server not answering", () => {
+    it('should send it once and say the server is down', async () => {
+      vi.useFakeTimers()
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      let sent = 0
+      const send: Send = async (path, init) => {
+        if (path === TELL_FAILURE) return serverRefusing(posted)(path, init)
+        if (path.endsWith('/remove')) sent++
+        throw new TypeError('Failed to fetch')
+      }
+      const edit = new BoardApi(store, new PageFailures(store, send, CHAT), send).post('/ticket/checkout-flow/remove')
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
+      expect([await edit, sent, failuresSent(posted).map(told => told.failure)]).toEqual([null, 1, [BOARD_SERVER_DOWN]])
+    })
+  })
+
+  describe('with an edit cut off by the cdd server restarting, then answering', () => {
+    it('should send it again and answer', async () => {
+      vi.useFakeTimers()
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      let cutOff = 1
+      const send: Send = async (path, init) => {
+        if (path === TELL_FAILURE) return serverRefusing(posted)(path, init)
+        if (cutOff-- > 0) return Response.json({ error: 'ToolCallStopped: cut off', kind: 'ToolCallStopped' }, { status: NOT_CONNECTED })
+        return Response.json({ removed: true })
+      }
+      const edit = new BoardApi(store, new PageFailures(store, send, CHAT), send).post('/ticket/checkout-flow/remove')
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
+      expect([await edit, failuresSent(posted)]).toEqual([{ removed: true }, []])
+    })
+  })
+
+  // Issue 279 review: every poll of the page met the restart and waited on its own, so calls piled up through the wait.
+  describe('with two calls that meet the same restart', () => {
+    it('should call again together, at the end of one wait', async () => {
+      vi.useFakeTimers()
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      const send: Send = async (path, init) => {
+        if (path === TELL_FAILURE) return serverRefusing(posted)(path, init)
+        posted.push({ path, body: {} })
+        return Response.json({ error: 'ServerStopping: stopping', kind: 'ServerStopping' }, { status: NOT_CONNECTED })
+      }
+      const api = new BoardApi(store, new PageFailures(store, send, CHAT), send, '', false)
+      const first = api.post('/board/show')
+      await vi.advanceTimersByTimeAsync(900)
+      const second = api.post('/chats/list')
+      await vi.advanceTimersByTimeAsync(100)
+      const calledByTheEndOfTheWait = posted.filter(post => post.path.startsWith('/api/')).length
+      await vi.advanceTimersByTimeAsync(5 * ONE_MINUTE)
+      await Promise.all([first, second])
+      expect(calledByTheEndOfTheWait).toBe(4)
+    })
+  })
+
+  describe('with a call that waits more than eight seconds for the cdd server to restart', () => {
+    it('should not say it is still waiting on a busy server', async () => {
+      vi.useFakeTimers()
+      const store = new BoardStore()
+      let restarting = 4
+      const send: Send = async path => {
+        if (path === TELL_FAILURE) return Response.json({})
+        if (restarting-- > 0) return Response.json({ error: 'ServerStopping: stopping', kind: 'ServerStopping' }, { status: NOT_CONNECTED })
+        return Response.json({ shown: true })
+      }
+      const toasts = vi.spyOn(store, 'toast')
+      const call = new BoardApi(store, new PageFailures(store, send, CHAT), send).post('/fix-sending/show')
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
+      expect([await call, toasts.mock.calls]).toEqual([{ shown: true }, []])
     })
   })
 
