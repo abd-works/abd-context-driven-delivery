@@ -164,7 +164,7 @@ describe('Open Violations Window', () => {
 
     it("Given the right panel lists the story map's violation of epic-has-more-than-one-child on Manage Tickets, and the guidance panel chose a chat for messages", async () => {
       await opened()
-      expect(await screen.findAllByRole('button', { name: /^Fix / })).toHaveLength(2)
+      expect(await screen.findAllByRole('button', { name: /^Fix \.context/ })).toHaveLength(2)
     })
 
     it('When the Person presses Fix on that violation', async () => {

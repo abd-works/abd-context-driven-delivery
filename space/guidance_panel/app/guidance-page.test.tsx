@@ -503,39 +503,24 @@ describe('the guidance panel choosing which rules every pane shows and where fix
     expect(counts).toEqual(['2', '0']);
   });
 
-  // The person, 2026-12-16: "violation counts don't need practice based boxes, stick them on the practice list already there".
-  it("should show each practice's count of violations on its chip in the practice list", async () => {
+  // The person, 2026-12-16: "violation counts don't need practice based boxes, stick them on the practice list already
+  // there"; 2026-12-17: "we dont need a list box for the stages at top ... just total number per fidelity toggled on!".
+  it("should show each chosen fidelity's count of violations on its practice's chip, with no list to open", async () => {
     await openPage();
     const practices = await within(panel()).findByRole('group', { name: 'Practices' });
-    expect([shownCount(within(practices).getByTitle(/^2 violations of the Stories rules/)), shownCount(within(practices).getByTitle(/^0 violations of the Clean Eng rules/))]).toEqual(['2', '0']);
-  });
-
-  // Count Violations, 'A violation of a rule two chosen fidelities carry counts once on its practice' (card 7c79e533c5a7):
-  // Clean Engineering's model and code both carry a rule one violation breaks, so each collection counts it, and the
-  // chip shows the practice's own count the session answers, never the two collections added up.
-  it("should show on a practice's chip the count the session gives it, a violation two of its collections count shown once", async () => {
-    const shared = selection(41, ['stories', 'clean_engineering']);
-    server.selections['graph-fixes'] = {
-      ...shared,
-      practices: shared.practices.map((practice) => (practice.key === 'clean_engineering' ? { ...practice, violation_count: 1 } : practice)),
-      rules: [...shared.rules, { key: 'clean_engineering/model', is_on: false, violation_count: 1, rules: [] }].map((each) => (each.key === 'clean_engineering/code' ? { ...each, violation_count: 1 } : each)),
-    };
-    await openPage();
-    const practices = await within(panel()).findByRole('group', { name: 'Practices' });
-    expect(shownCount(within(practices).getByTitle(/violations of the Clean Eng rules/))).toBe('1');
+    expect([practices.querySelector('details.practice-rules'), shownCount(within(practices).getByTitle(/^2 violations of the stories story map rules/)), shownCount(within(practices).getByTitle(/^0 violations of the clean engineering code rules/))]).toEqual([null, '2', '0']);
   });
 
   // The person, 2026-12-16: "stay consistent with branding guidelines and across interface".
-  it('should draw each practice and collection count in the look every count of violations shares', async () => {
+  it('should draw each collection count in the look every count of violations shares', async () => {
     await openPage();
     const counts = await within(panel()).findAllByTitle(/^\d+ violations of the /);
-    expect(counts.map((count) => count.querySelector('.violation-count')?.className)).toEqual(['violation-count has-violations', 'violation-count has-violations', 'violation-count', 'violation-count']);
+    expect(counts.map((count) => count.querySelector('.violation-count')?.className)).toEqual(['violation-count has-violations', 'violation-count']);
   });
 
   it('should read each count to a screen reader in words, one violation or many', async () => {
     await openPage();
-    const counts = await within(panel()).findAllByTitle(/^\d+ violations of the Stories rules/);
-    expect(counts.map((count) => count.querySelector('.visually-hidden')?.textContent)).toEqual(['2 violations']);
+    expect(await within(panel()).findByRole('button', { name: /^2 violations of the stories story map rules/ })).toBeTruthy();
   });
 
   it('should draw Cross-file as a toggle of its own, apart from the files shown', async () => {

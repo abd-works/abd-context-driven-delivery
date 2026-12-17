@@ -109,6 +109,12 @@ export class GuidancePanel {
     return this.guidance?.practices.filter((practice) => practice.is_selected).map((practice) => practice.key).join(',') ?? null;
   }
 
+  // The fidelities of practice whose rules the selection counts, by their names, empty for the practice's shared rules,
+  // as a count of the practice opens its violations (RightPanel.openPractice).
+  fidelitiesCountedOf(practice: string): string[] {
+    return (this.guidance?.rules ?? []).map((rules) => rules.key.split('/')).filter(([key]) => key === practice).map(([, fidelity = '']) => fidelity);
+  }
+
   onChanged(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => {

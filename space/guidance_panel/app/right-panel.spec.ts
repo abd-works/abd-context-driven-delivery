@@ -103,7 +103,7 @@ describe('the right panel', () => {
       await panel.openReport('stories', 'scenarios');
       answerFirst(STORY_MAP_REPORT);
       await first;
-      expect(panel.report?.fidelity).toBe('scenarios');
+      expect(panel.report?.fidelities).toEqual(['scenarios']);
     });
   });
 });

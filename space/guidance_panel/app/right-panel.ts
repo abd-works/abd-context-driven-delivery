@@ -1,16 +1,20 @@
 import { useSyncExternalStore } from 'react';
+import type { ViolationData } from '@cdd/harness/graph/graph';
 import type { ViolationsReportData } from '@cdd/space/session/session';
 import { reasonOf } from '@cdd/cdd-page-failures';
 
 import type { FilesPage } from './shared/files/files-page';
+import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from './shared/source/violation-prompt';
 
 // The violations report of one practice and fidelity as the right panel shows it: what the session answered for it
 // (Session.open_report: its title, the violations of the rules its count counts in the files the page lists for it,
 // how many files it read and why any was not), or, while the session reads, none yet; and why the report itself was
 // not read, when it was not.
+// A practice's report opened from a count in the Knowledge Graph reads one report for each fidelity the guidance panel
+// counts for it, its shared rules' among them, and shows them as one (fidelities holds each).
 export type ShownReport = {
   practice: string;
-  fidelity: string;
+  fidelities: string[];
   answered: ViolationsReportData | null;
   failure: string;
 };
@@ -53,18 +57,36 @@ export class RightPanel {
   }
 
   // Opens the violations report of practice and fidelity, empty for a practice's shared rules, as the session answers it.
-  async openReport(practice: string, fidelity: string): Promise<void> {
+  openReport(practice: string, fidelity: string): Promise<void> {
+    return this.openPractice(practice, [fidelity]);
+  }
+
+  // Opens the violations of practice over each of fidelities, as a count in the Knowledge Graph opens them: the session's
+  // report of each, shown as one report of the practice, so the panel lists what the practice's count
+  // counts (the person, 2026-12-17: "click from kg should open violation panel!").
+  async openPractice(practice: string, fidelities: string[]): Promise<void> {
     const opening = ++this.opened;
-    this.show({ practice, fidelity, answered: null, failure: '' });
+    this.show({ practice, fidelities, answered: null, failure: '' });
     let answered: ViolationsReportData | null = null;
     let failure = '';
     try {
-      answered = await this.files.session.openReport(practice, fidelity);
-      if (!answered) failure = 'the session answered no report';
+      const reports = await Promise.all(fidelities.map((fidelity) => this.files.session.openReport(practice, fidelity)));
+      if (reports.some((report) => !report)) failure = 'the session answered no report';
+      else answered = joined(practice, reports as ViolationsReportData[]);
     } catch (cause) {
       failure = reasonOf(cause);
     }
-    if (opening === this.opened) this.show({ practice, fidelity, answered, failure });
+    if (opening === this.opened) this.show({ practice, fidelities, answered, failure });
+  }
+
+  // Fix on violations the panel lists: the session's comments comment on the lines each rule breaks in each file and send
+  // them to the chat chosen for messages (SessionComments.fix, FileComments.fix), as the Content Viewer's Fix rule does
+  // and the Kanban board's violations report sends its fixes; Sent to chat once every one reached the chat.
+  async fix(violations: ViolationData[]): Promise<FixOutcome> {
+    const places = [...new Map(violations.map((violation) => [`${violation.location}\n${violation.rule}`, violation])).values()];
+    let isSent = places.length > 0;
+    for (const place of places) isSent = (await this.files.sessionComments.fix(place.location, place.rule)) && isSent;
+    return isSent ? SENT_TO_CHAT : NOT_SENT;
   }
 
   close(): void {
@@ -81,6 +103,21 @@ export class RightPanel {
     this.shownNow = shown;
     this.listeners.forEach((listener) => listener());
   }
+}
+
+// The reports of one practice's fidelities as one: a single report as the session answered it, several under the
+// practice's name, their violations, files and problems together.
+function joined(practice: string, reports: ViolationsReportData[]): ViolationsReportData {
+  if (reports.length === 1) return reports[0];
+  return {
+    practice,
+    fidelity: '',
+    title: practice.replaceAll('_', ' '),
+    violations: reports.flatMap((report) => report.violations),
+    files_listed: reports.reduce((sum, report) => sum + report.files_listed, 0),
+    files_read: reports.reduce((sum, report) => sum + report.files_read, 0),
+    problems: reports.flatMap((report) => report.problems),
+  };
 }
 
 // What the right panel shows, as a view reads it, drawn again whenever it changes.

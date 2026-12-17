@@ -67,11 +67,10 @@ def practice_totals_of(trees: list[dict]) -> dict[str, int]:
     return {tree["node"]["practice"]: tree["violation_total"] for tree in trees}
 
 
-def chip_counts_of(selection: dict) -> dict[str, int]:
-    """The count the guidance panel shows on each practice's chip, by the practice's key, as the session answers it
-    (*PracticeSelection.violation_count*): each violation of the practice's shared rules and of each fidelity's rules it
-    covers, once, however many of those collections carry its rule. A practice whose chosen stages give it no rules shows
-    no count (PracticeRulesView draws none), so it is left out."""
+def practice_counts_of(selection: dict) -> dict[str, int]:
+    """The count the session gives each practice, by the practice's key (*PracticeSelection.violation_count*): each
+    violation of the practice's shared rules and of each fidelity's rules it covers, once, however many of those
+    collections carry its rule. A practice whose chosen stages give it no rules has no count, so it is left out."""
     with_rules = {rules["key"].split("/")[0] for rules in selection["rules"]}
     return {practice["key"]: practice["violation_count"] for practice in selection["practices"] if practice["key"] in with_rules}
 
@@ -190,10 +189,10 @@ def _(s):
         world.trees = world.data_of(session_of(world).graph_trees(paths=LISTED))["trees"]
         world.selection = world.data_of(session_of(world).guidance_selection())
 
-    @s.then("the Stories practice counts 2 violations and Clean Engineering none, the same counts as the guidance panel's Stories and Clean Engineering chips, since the code's rules belong to Implementation, a stage not chosen")
+    @s.then("the Stories practice counts 2 violations and Clean Engineering none, the same counts as the session gives each practice, since the code's rules belong to Implementation, a stage not chosen")
     def _(world):
         expect(practice_totals_of(world.trees)).to(equal({"stories": 2, "clean_engineering": 0}))
-        expect(chip_counts_of(world.selection)).to(equal(practice_totals_of(world.trees)))
+        expect(practice_counts_of(world.selection)).to(equal(practice_totals_of(world.trees)))
 
     @s.and_("the Story Map entry under Stories counts the same 2 as the epics it groups")
     def _(world):
@@ -221,17 +220,17 @@ def _(s):
         world.trees = world.data_of(session.graph_trees(paths=LISTED))["trees"]
         world.selection = world.data_of(session.guidance_selection())
 
-    @s.then("the Knowledge Graph app reads its practice trees again, though every file still shows, and Clean Engineering counts 1, the same count as its chip")
+    @s.then("the Knowledge Graph app reads its practice trees again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice")
     def _(world):
         # The graph filter the Knowledge Graph app reads its trees with is the same before and after, every file showing,
         # so the app reads again on the rules counted, not only on the filter (the page tier proves it reads again).
         expect((world.filter_before, world.filter_after)).to(equal(({}, {})))
         expect((world.totals_before, practice_totals_of(world.trees))).to(equal(({"stories": 2, "clean_engineering": 0}, {"stories": 2, "clean_engineering": 1})))
-        expect(chip_counts_of(world.selection)).to(equal(practice_totals_of(world.trees)))
+        expect(practice_counts_of(world.selection)).to(equal(practice_totals_of(world.trees)))
 
-    @s.and_("the practices count the 3 violations between them, each on the one practice whose node holds it, as the chips add up to")
+    @s.and_("the practices count the 3 violations between them, each on the one practice whose node holds it, as the session's counts of the practices add up to")
     def _(world):
-        expect((sum(practice_totals_of(world.trees).values()), sum(chip_counts_of(world.selection).values()))).to(equal((3, 3)))
+        expect((sum(practice_totals_of(world.trees).values()), sum(practice_counts_of(world.selection).values()))).to(equal((3, 3)))
 
 
 @shared_stories.scenario("Count Violations", "A violation of a rule two chosen fidelities carry counts once on its practice")
@@ -256,12 +255,12 @@ def _(s):
         counted = {rules.key: [violation.rule for violation in rules.violations_counted] for rules in session_of(world).guidance.rules}
         expect((counted["clean_engineering/model"].count(SHARED_RULE), counted["clean_engineering/code"].count(SHARED_RULE))).to(equal((1, 1)))
 
-    @s.and_("the Clean Engineering practice counts it once, the same count as its chip in the guidance panel")
+    @s.and_("the Clean Engineering practice counts it once, the same count as the session gives the practice")
     def _(world):
         # The model's rules count other violations of the seeded code too; the practice counts each of them once.
         rules = [rules for rules in session_of(world).guidance.rules if rules.key.split("/")[0] == "clean_engineering"]
         distinct = {violation for collection in rules for violation in collection.violations_counted}
         practice_counted = [violation.rule for violation in session_of(world).guidance.violations_counted if violation.practice == "clean_engineering"]
-        expect((practice_totals_of(world.trees).get("clean_engineering"), chip_counts_of(world.selection).get("clean_engineering"), practice_counted.count(SHARED_RULE))).to(
+        expect((practice_totals_of(world.trees).get("clean_engineering"), practice_counts_of(world.selection).get("clean_engineering"), practice_counted.count(SHARED_RULE))).to(
             equal((len(distinct), len(distinct), 1))
         )

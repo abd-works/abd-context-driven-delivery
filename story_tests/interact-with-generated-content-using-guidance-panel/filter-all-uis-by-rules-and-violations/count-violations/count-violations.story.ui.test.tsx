@@ -99,12 +99,12 @@ describe('Count Violations', () => {
       count(IMPLEMENTATION_COUNTED)
     })
 
-    it('Then the Knowledge Graph app reads its practice trees again, though every file still shows, and Clean Engineering counts 1, the same count as its chip', async () => {
+    it('Then the Knowledge Graph app reads its practice trees again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice', async () => {
       await waitFor(() => expect(totalOn('clean_engineering')).toBe('1'))
       expect(server.reads).toBe(2)
     })
 
-    it('And the practices count the 3 violations between them, each on the one practice whose node holds it, as the chips add up to', () => {
+    it('And the practices count the 3 violations between them, each on the one practice whose node holds it, as the session\'s counts of the practices add up to', () => {
       // The pane draws each total it was sent on its own root, none dropped or added; the domain tier proves the totals.
       expect(Number(totalOn('stories')) + Number(totalOn('clean_engineering'))).toBe(3)
     })

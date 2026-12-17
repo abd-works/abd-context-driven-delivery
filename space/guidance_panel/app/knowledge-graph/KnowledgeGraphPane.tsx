@@ -30,7 +30,8 @@ import { api, sync } from './graph/graph-page';
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
 // onAskPanelAgain asks the guidance panel for what it has not answered, which Retry does once the pane stopped waiting for
 // it; panelFailure is the failure of the panel's last read of its choice, said beside Retry (GuidancePanel.choiceFailure).
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', panelFailure = '', rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; panelFailure?: string; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void }) {
+// onOpenViolations opens a practice's violations in the right panel, as a press on a count in the tree asks.
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', panelFailure = '', rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; panelFailure?: string; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths }, rulesCounted ?? '');
@@ -70,7 +71,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <SavingView saving={filter.saving} />
-        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
+        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
       </div>
     </div>
   );
@@ -124,7 +125,7 @@ function waitOf(isPanelUnanswered: boolean, isListingFiles: boolean): string {
 }
 
 // The tree of the graph, and the load view while the pane waits or reads it.
-function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShownOf, editing }: { status: LoadStatus; waitingFor: string; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; editing: NodeEditing }) {
+function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShownOf, editing, onOpenViolations }: { status: LoadStatus; waitingFor: string; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; editing: NodeEditing; onOpenViolations?: (practice: string) => void }) {
   const { ids, rule } = useChosenNodes(nodes, sync);
   const { trees } = filter;
   // Another window names a node without its rules, and a tree read again may hold others.
@@ -143,6 +144,7 @@ function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShow
         onSelect={(selection, also) => void following.choose(selection, also)}
         onOpenBranch={(nodeId) => filter.openBranch(nodeId)}
         editing={editing}
+        onOpenViolations={onOpenViolations}
       />
     </div>
   );

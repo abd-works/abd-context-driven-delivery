@@ -2,20 +2,23 @@ import type { ViolationData } from '@cdd/harness/graph/graph';
 
 import { useRightPanel, type RightPanel } from './right-panel';
 import { LoadProgressView } from './shared/graph/LoadProgressView';
+import { FixButton } from './shared/source/FixButton';
 import type { FilesPage } from './shared/files/files-page';
 import { SessionCommentsListView } from './shared/files/session-comments-list-view';
 
 // The right panel, the column at the right of the page the whole height under the guidance panel, with its title and
-// ✕, and under them the violations report of its practice and fidelity: each rule broken, and under it each violation
-// with its file and lines, which opens the file at those lines; or the session's comments. It draws nothing while it
-// shows nothing.
+// ✕, and under them the violations report of its practice and fidelity, or of every fidelity of a practice opened from
+// the Knowledge Graph: Fix all, then each rule broken, and under it each violation with its file and lines, which opens
+// the file at those lines, and its Fix, which sends it to the chat as the session's comments go (RightPanel.fix), as the
+// Kanban board's violations report offers Fix all and Fix; or the session's comments. It draws nothing while it shows
+// nothing.
 export function RightPanelView({ panel, files }: { panel: RightPanel | null; files: FilesPage | null }) {
   const shown = useRightPanel(panel);
   if (!panel || !shown) return null;
   if (shown === 'comments') return files ? <SessionCommentsListView comments={files.sessionComments} onClose={() => panel.close()} /> : null;
   const report = shown.answered;
   const violations = report?.violations ?? [];
-  const title = report?.title ?? `${shown.practice.replaceAll('_', ' ')} ${shown.fidelity.replaceAll('_', ' ')}`.trim();
+  const title = report?.title ?? `${shown.practice.replaceAll('_', ' ')} ${shown.fidelities.length === 1 ? shown.fidelities[0].replaceAll('_', ' ') : ''}`.trim();
   const byRule = new Map<string, ViolationData[]>();
   violations.forEach((violation) => byRule.set(violation.rule, [...(byRule.get(violation.rule) ?? []), violation]));
   return (
@@ -40,6 +43,7 @@ export function RightPanelView({ panel, files }: { panel: RightPanel | null; fil
           {problem}
         </p>
       ))}
+      {violations.length ? <FixButton label="Fix all" title="Send every violation listed to the chat chosen for messages, as comments on the lines each rule breaks" testId="right-panel-fix-all" fix={() => panel.fix(violations)} /> : null}
       {[...byRule.entries()].map(([rule, violations]) => (
         <div key={rule} className="violations-rule">
           <h4>{rule}</h4>
@@ -51,6 +55,7 @@ export function RightPanelView({ panel, files }: { panel: RightPanel | null; fil
                   {violation.line ? `:${violation.line}` : ''}
                   {violation.end_line && violation.end_line !== violation.line ? `-${violation.end_line}` : ''} — {violation.message}
                 </button>
+                <FixButton label="Fix" title={`Send ${rule} on ${placeOf(violation)} to the chat chosen for messages, as a comment on its lines`} ariaLabel={`Fix ${placeOf(violation)}`} testId="right-panel-fix" fix={() => panel.fix([violation])} />
               </li>
             ))}
           </ul>
@@ -58,4 +63,9 @@ export function RightPanelView({ panel, files }: { panel: RightPanel | null; fil
       ))}
     </aside>
   );
+}
+
+// Where a violation is, as the panel lists it: its file and first line.
+function placeOf(violation: ViolationData): string {
+  return violation.line ? `${violation.location}:${violation.line}` : violation.location;
 }

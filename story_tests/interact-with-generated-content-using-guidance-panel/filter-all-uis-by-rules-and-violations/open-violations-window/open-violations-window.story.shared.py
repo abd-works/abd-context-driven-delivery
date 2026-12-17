@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from expects import equal, expect
 from space.kanban.story_test import SharedStories
-from space.kanban.graph_view_examples import LISTED, OLD_MAP, STORY_MAP, seed_checkout_flow_with_graph_files, session_of
+from space.kanban.graph_view_examples import LISTED, OLD_MAP, SCENARIOS, SCENARIOS_TEXT, STORY_MAP, seed_checkout_flow_with_graph_files, session_of
+from space.kanban.session_board_examples import CHECKOUT_CHAT
 
 shared_stories = SharedStories("Open Violations Window")
 
@@ -29,6 +30,42 @@ def story_map_rules(world) -> set[str]:
     selection = world.data_of(session_of(world).guidance_selection())
     collection = next(rules for rules in selection["rules"] if rules["key"] == STORY_MAP_RULES)
     return {rule["slug"] for rule in collection["rules"]}, collection["violation_count"]
+
+
+# The files checkout-flow's Stories fidelities are read from: its story map and its scenarios.
+STORIES_LISTED = [STORY_MAP, SCENARIOS]
+# Seed: checkout-flow's scenarios with a When after the Then that no Then answers, the one violation of the scenarios'
+# rules (and-chaining).
+SCENARIOS_ENDING_AT_WHEN = SCENARIOS_TEXT + "*When* the Person restores the ticket's card  \n"
+
+
+def seed_stories_chosen(world) -> None:
+    """Seed: checkout-flow with the Discovery and Specification stages and the Stories practice chosen, its one story map
+    and its scenarios, which end at a When no Then answers, read with their rules, as the Files app reads an open file:
+    the live graph then holds the story map's violations and the scenarios', with no validate run."""
+    seed_checkout_flow_with_graph_files(world)
+    world.project.seed_file(SCENARIOS, SCENARIOS_ENDING_AT_WHEN)
+    # Without the older story map, whose Run Old Layout holds a single child, so the Stories violations are the story
+    # map's 2 and the scenarios' 1.
+    (world.project.root / OLD_MAP).unlink()
+    session = session_of(world)
+    for stage in ("implementation", "hardening"):
+        session.toggle_guidance("stage", stage)
+    session.toggle_guidance("practice", "clean_engineering")
+    session.graph_trees(paths=STORIES_LISTED)
+    for path in STORIES_LISTED:
+        world.data_of(session.file(path=path, rules=True))
+
+
+def collection_counts_of(world) -> dict[str, int]:
+    """Each Stories collection of rules the guidance panel shows on the Stories chip, by its key, with its own count."""
+    selection = world.data_of(session_of(world).guidance_selection())
+    return {rules["key"]: rules["violation_count"] for rules in selection["rules"] if rules["key"].startswith("stories")}
+
+
+def listed_of(reports: list[dict]) -> list[tuple[str, str, int]]:
+    """The violations reports list, each by its rule, file and line, in order."""
+    return sorted((each["rule"], each["location"], each["line"]) for report in reports for each in report["violations"])
 
 
 @shared_stories.scenario("Open Violations Window", "A fidelity's count opens its violations in the right panel")
@@ -65,42 +102,51 @@ def _(s):
 def _(s):
     @s.given("the Person chose the Discovery and Specification stages and the Stories practice, and the live graph holds 2 violations of the story map's rules and 1 of the scenarios' rules")
     def _(world):
-        raise NotImplementedError
+        seed_stories_chosen(world)
 
     @s.when("the guidance panel shows the session")
     def _(world):
-        raise NotImplementedError
+        world.counts = collection_counts_of(world)
 
     @s.then("the Stories chip shows the story map's count of 2 and the scenarios' count of 1 beside it at once, with no list of stages or fidelities to open first")
     def _(world):
-        raise NotImplementedError
+        expect((world.counts.get("stories/story_map"), world.counts.get("stories/scenarios"))).to(equal((2, 1)))
 
 
 @shared_stories.scenario("Open Violations Window", "A count in the Knowledge Graph opens its practice's violations in the right panel")
 def _(s):
     @s.given("the Knowledge Graph app counts 3 violations on Stories, 2 of the story map's rules and 1 of the scenarios'")
     def _(world):
-        raise NotImplementedError
+        seed_stories_chosen(world)
+        trees = world.data_of(session_of(world).graph_trees(paths=STORIES_LISTED))["trees"]
+        world.total = next(tree["violation_total"] for tree in trees if tree["node"]["practice"] == "stories")
 
     @s.when("the Person presses the count on Stories in the Knowledge Graph app")
     def _(world):
-        raise NotImplementedError
+        fidelities = [key.partition("/")[2] for key in collection_counts_of(world)]
+        world.reports = [world.data_of(session_of(world).open_report(practice="stories", fidelity=fidelity)) for fidelity in fidelities]
 
     @s.then("the right panel opens listing the 3 violations of every Stories fidelity the Person chose, each with its rule, file and lines")
     def _(world):
-        raise NotImplementedError
+        listed = listed_of(world.reports)
+        expect((world.total, len(listed), {location for _, location, _ in listed})).to(equal((3, 3, {STORY_MAP, SCENARIOS})))
 
 
 @shared_stories.scenario("Open Violations Window", "Fix on a violation in the right panel sends it to the chat as a comment")
 def _(s):
     @s.given("the right panel lists the story map's violation of epic-has-more-than-one-child on Manage Tickets, and the guidance panel chose a chat for messages")
     def _(world):
-        raise NotImplementedError
+        seed_stories_chosen(world)
+        world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+        report = world.data_of(session_of(world).open_report(practice="stories", fidelity="story_map"))
+        world.violation = min(report["violations"], key=lambda each: each["line"])
 
     @s.when("the Person presses Fix on that violation")
     def _(world):
-        raise NotImplementedError
+        session_of(world).file_comments.fix(path=world.violation["location"], chat=CHECKOUT_CHAT, rule=world.violation["rule"])
 
     @s.then("the fix goes to the chosen chat as the session's comments go, a comment on the story map's lines of that rule sent through file-comments.fix, as the Kanban board's violations report and the Content Viewer's Fix rule send theirs, and the button says Sent to chat")
     def _(world):
-        raise NotImplementedError
+        fills = [message for message in world.data_of(world.Chat.load(CHECKOUT_CHAT).messages()) if message["kind"] == "fill"]
+        states = {comment["state"] for comment in world.data_of(session_of(world).file_comments.on(path=STORY_MAP))}
+        expect((len(fills), states)).to(equal((1, {"sent"})))

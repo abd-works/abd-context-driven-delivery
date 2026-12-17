@@ -24,6 +24,9 @@ type GraphViewProps = {
   // Reads the entries a closed entry left out, the first time a person opens it.
   onOpenBranch: (nodeId: string) => Promise<void>;
   editing: NodeEditing;
+  // Opens the violations of a practice in the right panel, as a press on an entry's count asks; without it a count is
+  // only shown.
+  onOpenViolations?: (practice: string) => void;
 };
 
 // The entries of the tree a person opened, by their key, kept by the tree rather than by each entry: a read that answers
@@ -62,7 +65,7 @@ class OpenEntries {
   }
 }
 
-export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedIds, activeRule, rulesShownOf, onSelect, onOpenBranch, editing }: GraphViewProps) {
+export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedIds, activeRule, rulesShownOf, onSelect, onOpenBranch, editing, onOpenViolations }: GraphViewProps) {
   const opened = new OpenEntries(useState<ReadonlySet<string>>(() => new Set()));
   return (
     <div className="panel" data-testid="practice-graph-tree">
@@ -76,7 +79,7 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
       ) : null}
       <ul className="tree">
         {trees.entries.map((node) => (
-          <TreeNode key={node.node.node_id || node.node.name} node={node} around={aroundOf(trees.entries, node, null)} trees={trees} opened={opened} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
+          <TreeNode key={node.node.node_id || node.node.name} node={node} around={aroundOf(trees.entries, node, null)} trees={trees} opened={opened} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} onOpenViolations={onOpenViolations} />
         ))}
       </ul>
       {/* The load steps under the tree, so the tree stays at the top while the log grows (the person, 2026-12-16:
@@ -95,6 +98,7 @@ type TreeRowProps = {
   onSelect: (selection: GraphSelection, also: boolean) => void;
   onOpenBranch: (nodeId: string) => Promise<void>;
   editing: NodeEditing;
+  onOpenViolations?: (practice: string) => void;
 };
 
 // What a drop after entry needs of the entries beside it: the next of its own type among them, and the parent they are under.
@@ -108,14 +112,24 @@ const DROP_LOOKS: Record<NodeDrop, string> = { before: 'is-drop-before', after: 
 
 // One entry of the tree: its node's row, then, opened, the entries below it and a row for the rules its node runs.
 // The violations of the node and of every node under it, added up (ExplorerEntry.violation_total), so a broken story
-// shows on its epic while the epic is closed; nothing while none is broken.
-function ViolationTotal({ entry }: { entry: ExplorerEntryData }) {
+// shows on its epic while the epic is closed; nothing while none is broken. Where the page opens violations, the count
+// is a button of its own beside the node's, which opens the violations of the node's practice in the right panel (the
+// person, 2026-12-17: "click from kg should open violation panel!").
+function ViolationTotal({ entry, onOpen }: { entry: ExplorerEntryData; onOpen?: (practice: string) => void }) {
   if (!entry.violation_total) return null;
-  return <ViolationCount count={entry.violation_total} title={`${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`} testId="tree-violation-total" />;
+  const said = `${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`;
+  const count = <ViolationCount count={entry.violation_total} title={said} testId="tree-violation-total" />;
+  const practice = entry.node.practice;
+  if (!onOpen || !practice) return count;
+  return (
+    <button type="button" className="tree-violations" aria-label={`${said}: open them in the right panel`} onClick={() => onOpen(practice)}>
+      {count}
+    </button>
+  );
 }
 
 function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: ExplorerEntryData; around?: NodeAround }) {
-  const { trees, opened, selectedIds, rulesShownOf, onSelect, onOpenBranch, editing } = row;
+  const { trees, opened, selectedIds, rulesShownOf, onSelect, onOpenBranch, editing, onOpenViolations } = row;
   const key = entry.node.node_id || entry.node.name;
   const open = opened.isOpen(key);
   // A node an edit gave another id, such as a renamed story, stays open as the person left it, so the branch it had
@@ -156,9 +170,9 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
           >
             <KindMark label={shown.type_label} />
             <span className="node-name">{labelOf(entry)}</span>
-            <ViolationTotal entry={entry} />
           </button>
         </NodeCommentView>
+        <ViolationTotal entry={entry} onOpen={onOpenViolations} />
         <NodeGraphView node={shown} editing={editing} creations={entry.creations} shownUnder={(ids) => opened.opened(ids)} />
       </div>
       {open && opens ? (

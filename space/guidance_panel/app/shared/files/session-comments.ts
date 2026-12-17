@@ -124,6 +124,15 @@ export class SessionComments implements CommentHandling {
     return this.page.attempt(`The comment ${anchor} was not sent`, () => this.client.send(anchor, chat))
   }
 
+  // Fix on the places rule breaks in path, every rule's when rule is empty: Python comments on each place's lines in the
+  // words Fix this one comments with and sends them to the chosen chat in one message (FileComments.fix), as every
+  // pane's Fix rule, Fix all and the right panel's Fix send theirs. Answers whether the chat has them.
+  async fix(path: string, rule: string): Promise<boolean> {
+    const chat = this.chat
+    if (!chat) return false
+    return this.page.attempt(`The fixes on ${path} were not sent`, () => this.client.fix(path, chat, rule, this.page.chosenRules.isCrossFile))
+  }
+
   // Every comment not sent, made in any pane, to the chosen chat in one message.
   async sendOpen(): Promise<void> {
     const chat = this.chat

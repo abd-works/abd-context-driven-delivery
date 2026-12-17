@@ -1,6 +1,6 @@
 import type { RuleData, RulesCollectionData } from '@cdd/space/session/session'
 
-import { ViolationCount } from './violation-count'
+import { ViolationCount, violationsSaid } from './violation-count'
 
 // The practice and the fidelity a collection's key names: `stories/story_map` is the Stories story map's own rules, and
 // `stories` alone the rules the practice's fidelities share, which belong to no fidelity.
@@ -33,7 +33,7 @@ export function RulesCollectionView({ collection, onTurn, onTurnRule, onOpenViol
         <button type="button" className="rules-toggle" aria-pressed={collection.is_on} title={`${label} rules: ${collection.is_on ? 'shown in every pane, press to hide them' : 'hidden, press to show them in every pane'}`} onClick={onTurn}>
           {label}
         </button>
-        <button type="button" className="rules-count" title={`${collection.violation_count} violations of the ${label} rules in the session's live graph: press to open them in the right panel`} onClick={onOpenViolations}>
+        <button type="button" className="rules-count" aria-label={`${violationsSaid(collection.violation_count)} of the ${label} rules: open them in the right panel`} title={`${collection.violation_count} violations of the ${label} rules in the session's live graph: press to open them in the right panel`} onClick={onOpenViolations}>
           <ViolationCount count={collection.violation_count} />
         </button>
       </summary>

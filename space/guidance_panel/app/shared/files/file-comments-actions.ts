@@ -3,7 +3,6 @@ import { NOT_SENT, SENT_TO_CHAT, type FixOne, type FixOutcome, type FixRule } fr
 import type { CommentComposing, CommentHandling } from '@comment-box/comment-box-view'
 
 import type { FilesPage } from './files-page'
-import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'
 
 export type CommentLines = { start: number; end: number }
 
@@ -62,17 +61,12 @@ export class FileCommentsActions implements CommentHandling {
     return this.fixPlaces('')
   }
 
-  // Python comments on each broken place of rule, or of every rule, as the file view reads them, and sends them together.
+  // Python comments on each broken place of rule, or of every rule, as the file view reads them, and sends them together
+  // through the session's comments, as the right panel's Fix does (SessionComments.fix).
   private async fixPlaces(rule: string): Promise<FixOutcome> {
     const path = this.path
-    const chat = chosenChatOf(this.page.fixSending)
     if (!path) return NOT_SENT
-    if (!chat) {
-      this.page.notices.fail(NO_CHAT_CHOSEN, 'Sending fixes from the Files app')
-      return NOT_SENT
-    }
-    const isSent = await this.page.attempt(`The fixes on ${path} were not sent`, () => this.comments.fix(path, chat, rule, this.page.chosenRules.isCrossFile))
-    return isSent ? SENT_TO_CHAT : NOT_SENT
+    return (await this.page.sessionComments.fix(path, rule)) ? SENT_TO_CHAT : NOT_SENT
   }
 
   async add(lines: CommentLines, text: string): Promise<void> {
