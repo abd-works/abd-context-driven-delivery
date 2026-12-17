@@ -1,30 +1,38 @@
 import type { ViolationData } from '@cdd/harness/graph/graph';
 
 import { useRightPanel, type RightPanel } from './right-panel';
+import { LoadProgressView } from './shared/graph/LoadProgressView';
 import type { FilesPage } from './shared/files/files-page';
 
 // The right panel, the column at the right of the page the whole height under the guidance panel, with its title and
 // ✕, and under them the violations report of its practice and fidelity: each rule broken, and under it each violation
 // with its file and lines, which opens the file at those lines. It draws nothing while it shows nothing.
 export function RightPanelView({ panel, files }: { panel: RightPanel | null; files: FilesPage | null }) {
-  const report = useRightPanel(panel);
-  if (!panel || !report) return null;
+  const shown = useRightPanel(panel);
+  if (!panel || !shown) return null;
+  const report = shown.answered;
+  const violations = report?.violations ?? [];
+  const title = report?.title ?? `${shown.practice.replaceAll('_', ' ')} ${shown.fidelity.replaceAll('_', ' ')}`.trim();
   const byRule = new Map<string, ViolationData[]>();
-  report.violations.forEach((violation) => byRule.set(violation.rule, [...(byRule.get(violation.rule) ?? []), violation]));
+  violations.forEach((violation) => byRule.set(violation.rule, [...(byRule.get(violation.rule) ?? []), violation]));
   return (
-    <aside className="right-panel" aria-label={`Violations of the ${report.title} rules`}>
+    <aside className="right-panel" aria-label={`Violations of the ${title} rules`}>
       <header className="right-panel-head">
         <span>
-          <span className={report.violations.length ? 'violation-count has-violations' : 'violation-count'}>{report.violations.length}</span> violations of the {report.title} rules
+          <span className={violations.length ? 'violation-count has-violations' : 'violation-count'}>{violations.length}</span> violations of the {title} rules
         </span>
         <button type="button" aria-label="Close the right panel" title="Close" onClick={() => panel.close()}>
           ✕
         </button>
       </header>
-      <p className="files-note">
-        {report.isReading ? `Reading ${report.filesRead} of ${report.filesListed} files…` : report.filesListed ? `${report.filesListed} files read` : 'The session lists no file of this fidelity.'}
-      </p>
-      {report.problems.map((problem) => (
+      {panel.isReading ? <LoadProgressView loadingLabel={`Reading the files of ${title}…`} loadingLog={[]} /> : null}
+      {shown.failure ? (
+        <p className="files-note" role="alert">
+          The report was not read: {shown.failure}
+        </p>
+      ) : null}
+      {report ? <p className="files-note">{report.files_listed ? `${report.files_read} of ${report.files_listed} files read` : 'The session lists no file of this fidelity.'}</p> : null}
+      {(report?.problems ?? []).map((problem) => (
         <p key={problem} className="files-note" role="alert">
           {problem}
         </p>
