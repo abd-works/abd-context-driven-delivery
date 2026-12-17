@@ -71,6 +71,8 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
     short_name,
     colour: '#888',
     is_selected: on.includes(key),
+    // The practice's own count, as PracticeSelection.violation_count answers it: each violation of its rules once.
+    violation_count: key === 'stories' ? 2 : 0,
   })),
   formats: [],
   fidelities: [],
@@ -503,6 +505,21 @@ describe('the guidance panel choosing which rules every pane shows and where fix
     expect([shownCount(within(practices).getByTitle(/^2 violations of the Stories rules/)), shownCount(within(practices).getByTitle(/^0 violations of the Clean Eng rules/))]).toEqual(['2', '0']);
   });
 
+  // Count Violations, 'A violation of a rule two chosen fidelities carry counts once on its practice' (card 7c79e533c5a7):
+  // Clean Engineering's model and code both carry a rule one violation breaks, so each collection counts it, and the
+  // chip shows the practice's own count the session answers, never the two collections added up.
+  it("should show on a practice's chip the count the session gives it, a violation two of its collections count shown once", async () => {
+    const shared = selection(41, ['stories', 'clean_engineering']);
+    server.selections['graph-fixes'] = {
+      ...shared,
+      practices: shared.practices.map((practice) => (practice.key === 'clean_engineering' ? { ...practice, violation_count: 1 } : practice)),
+      rules: [...shared.rules, { key: 'clean_engineering/model', is_on: false, violation_count: 1, rules: [] }].map((each) => (each.key === 'clean_engineering/code' ? { ...each, violation_count: 1 } : each)),
+    };
+    await openPage();
+    const practices = await within(panel()).findByRole('group', { name: 'Practices' });
+    expect(shownCount(within(practices).getByTitle(/violations of the Clean Eng rules/))).toBe('1');
+  });
+
   // The person, 2026-12-16: "stay consistent with branding guidelines and across interface".
   it('should draw each practice and collection count in the look every count of violations shares', async () => {
     await openPage();
@@ -858,7 +875,8 @@ describe('the guidance page whose Knowledge Graph stops drawing', () => {
 });
 
 // Only the File Explorer takes several formats at once; while another pane is the parent, a format is chosen alone
-// (the person, 2026-12-07, "toggle formats (only multiple allowed for file explorer)").
+// (the person, 2026-12-07, "toggle formats (only multiple allowed for file explorer)"). The session decides that
+// (Session.toggle_guidance, PaneLayout.chooses_one_format, card c4f072ef9c9d): the page sends the press alone.
 describe('the guidance panel choosing formats', () => {
   const formatPresses = () => server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body);
   const pressCode = async () => {
@@ -933,24 +951,13 @@ describe('the guidance panel choosing formats', () => {
   it('should set the master off when pressed', async () => {
     await openPage();
     await userEvent.click(await within(panel()).findByTitle(/^markdown:/));
-    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'markdown', alone: false }]));
+    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'markdown' }]));
   });
 
-  it('should choose a format beside the others while no pane is the parent', async () => {
-    await pressCode();
-    expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: false }]);
-  });
-
-  it('should choose a format beside the others while the File Explorer is the parent', async () => {
-    server.parentKind = 'file-explorer';
-    await pressCode();
-    expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: false }]);
-  });
-
-  it('should choose a format alone while the Knowledge Graph app is the parent', async () => {
+  it('should send a format pressed with no word of whether it is chosen alone, whichever pane is the parent', async () => {
     server.parentKind = 'knowledge-graph';
     await pressCode();
-    expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]);
+    expect(formatPresses()).toEqual([{ part: 'format', name: 'code' }]);
   });
 
   it('should show within a second a format chosen on the chat bar, in the panel and in the File Explorer, with no press on the page', async () => {
@@ -970,21 +977,6 @@ describe('the guidance panel choosing formats', () => {
     expect(Date.now() - pressedAt).toBeLessThan(1_000);
   });
 
-  it('should choose a format alone once the Knowledge Graph pane is turned to Parent', async () => {
-    await openPage();
-    await turnSync('Knowledge Graph', 'Child');
-    await turnSync('Knowledge Graph', 'Parent');
-    await userEvent.click(await within(panel()).findByTitle(/^code:/));
-    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]));
-  });
-
-  it('should choose a format alone once another window made the Knowledge Graph app the parent', async () => {
-    await openPage();
-    await screen.findByRole('region', { name: 'Knowledge Graph' });
-    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
-    await userEvent.click(await within(panel()).findByTitle(/^code:/));
-    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]));
-  });
 });
 
 // Each pane's own actions sit in its header beside its title, the same place in every pane, with one Parent, Child and
