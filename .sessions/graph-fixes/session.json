@@ -63,7 +63,7 @@
     }
   },
   "guidance": {
-    "version": 90,
+    "version": 91,
     "stages": [
       "discovery",
       "specification"
@@ -73,7 +73,7 @@
       "markdown": true,
       "code": false
     },
-    "files_shown": "session",
+    "files_shown": "all",
     "rules_on": [
       "stories/story_map",
       "stories/scenarios",
