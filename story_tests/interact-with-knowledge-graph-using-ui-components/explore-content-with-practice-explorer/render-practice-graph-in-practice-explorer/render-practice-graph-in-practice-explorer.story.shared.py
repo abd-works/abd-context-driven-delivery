@@ -388,6 +388,10 @@ def _(s):
     def _(world):
         raise NotImplementedError
 
+    @s.and_("when the guidance panel's last read failed, it says that failure in the panel's own words")
+    def _(world):
+        raise NotImplementedError
+
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "A read of the trees that ends without trees says what happened")
 def _(s):
@@ -467,5 +471,43 @@ def _(s):
         raise NotImplementedError
 
     @s.but_("it never says the graph holds no node of these files before the read answers")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "Retry reads again only what the guidance panel is missing")
+def _(s):
+    @s.given("the guidance panel has read checkout-flow's chosen stages, practices and formats, but its read of what they show failed, and the pane says the panel has not answered")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person retries twice before the guidance panel answers")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the guidance panel reads again what the chosen stages, practices and formats show, once, and reads nothing else again")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("once that read answers, the pane reads checkout-flow's graph for the choice and shows its Stories and Clean Engineering trees")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "A new wait for the guidance panel gets its full 10 seconds")
+def _(s):
+    @s.given("the pane said the guidance panel had not answered, and the panel has answered checkout-flow's choice since")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person opens another session in the guidance panel")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the pane shows it waits for the guidance panel's choice of the session opened")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("it says the guidance panel has not answered only once 10 seconds more pass with no answer")
     def _(world):
         raise NotImplementedError

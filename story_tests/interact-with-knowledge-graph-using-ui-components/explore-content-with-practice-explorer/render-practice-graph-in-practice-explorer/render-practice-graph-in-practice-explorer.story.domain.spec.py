@@ -9,6 +9,13 @@ DRAWN_BY_THE_PAGE = "what the pane shows while it waits is the page's; render-pr
 LEFT_OUT = {
     "The Knowledge Graph shows what it is reading until its trees show": DRAWN_BY_THE_PAGE,
     "A tree read again for a new choice shows it is reading": DRAWN_BY_THE_PAGE,
+    "The Knowledge Graph stops waiting for a guidance panel that does not answer": DRAWN_BY_THE_PAGE,
+    "A read of the trees that ends without trees says what happened": DRAWN_BY_THE_PAGE,
+    "A read answered after a newer one never shows its trees": DRAWN_BY_THE_PAGE,
+    "Trees read whole again after an edit stay shown while they are read": DRAWN_BY_THE_PAGE,
+    "The File Explorer's graph view shows it waits until its graph is read": "the graph view's waits are the page's; space/guidance_panel/app/shared/files/files-graph.spec.ts runs it",
+    "Retry reads again only what the guidance panel is missing": DRAWN_BY_THE_PAGE,
+    "A new wait for the guidance panel gets its full 10 seconds": DRAWN_BY_THE_PAGE,
 }
 
 globals().update(replay(load_shared(__file__, "render-practice-graph-in-practice-explorer"), DomainTier(), left_out=LEFT_OUT))

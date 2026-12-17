@@ -259,7 +259,8 @@ From the review of card 41f445872b18 (2026-12-16): the pane said it waited for t
 *Given* the guidance page opens on checkout-flow's session, and the guidance panel has not answered its chosen stages, practices and formats  
 *When* 10 seconds pass with no answer from the guidance panel  
 *Then* the pane stops showing it waits, and says the guidance panel has not answered its choice of stages, practices and formats  
-  *And* it offers Retry, which asks the guidance panel for its choice again and shows the pane waits for it again
+  *And* it offers Retry, which asks the guidance panel for its choice again and shows the pane waits for it again  
+  *And* when the guidance panel's last read failed, it says that failure in the panel's own words
 
 #### Scenario Outline: A read of the trees that ends without trees says what happened
 
@@ -298,3 +299,21 @@ From the review of card 41f445872b18 (2026-12-16), which feared a whole read aft
 *When* the files are listed and the graph of them is read  
 *Then* the graph view says it reads the files the session lists, then that it reads the session's graph, until the Stories and Clean Engineering trees show  
   *But* it never says the graph holds no node of these files before the read answers
+
+#### Scenario: Retry reads again only what the guidance panel is missing
+
+From the review of card f85f9a81dfdc (card c7d58f31ef90, 2026-12-16): Retry read the whole session, the panes and where messages go again, and each press started another read of what the choice shows beside the one running. Retry reads again only what the pane still waits on (the session, its chosen stages and practices, its patterns, then what they show), one read at a time: a press while one runs waits on that one. Page test: this story's `.story.ui.test.tsx`, over the real guidance panel.
+
+*Given* the guidance panel has read checkout-flow's chosen stages, practices and formats, but its read of what they show failed, and the pane says the panel has not answered  
+*When* the Person retries twice before the guidance panel answers  
+*Then* the guidance panel reads again what the chosen stages, practices and formats show, once, and reads nothing else again  
+  *And* once that read answers, the pane reads checkout-flow's graph for the choice and shows its Stories and Clean Engineering trees
+
+#### Scenario: A new wait for the guidance panel gets its full 10 seconds
+
+From the review of card f85f9a81dfdc (card c7d58f31ef90, 2026-12-16): the pane kept the mark of a wait that went overdue, so after the panel answered and the person opened another session, the new wait said at once that the panel had not answered. Each wait is timed from its own start. Page test: this story's `.story.ui.test.tsx`, over the real guidance panel.
+
+*Given* the pane said the guidance panel had not answered, and the panel has answered checkout-flow's choice since  
+*When* the Person opens another session in the guidance panel  
+*Then* the pane shows it waits for the guidance panel's choice of the session opened  
+  *And* it says the guidance panel has not answered only once 10 seconds more pass with no answer
