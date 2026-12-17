@@ -760,6 +760,103 @@ describe('A node added in the Story UI editor shows once, where it was added', (
   })
 })
 
+// graph.batch as the board's server answers it, refusing the first edit of tool the first `times` batches that hold
+// one: the batch stops at the refused edit, which is answered by its failure, as the graph answers a failed edit.
+function graphRefusing(made: Record<string, MadeInTreeData>, tool: string, refusal: string, times = 1) {
+  let left = times
+  return (sent: { edits: BatchEdit[] }): BatchAnsweredData => {
+    const answer = batchAnswered(sent.edits, made)
+    const at = answer.edits.findIndex(each => each.tool === tool)
+    if (at < 0 || left-- <= 0) return answer
+    return { ...answer, failed: true, edits: [...answer.edits.slice(0, at), { ...answer.edits[at]!, failure: refusal, refusal, made: [] }] }
+  }
+}
+
+// Edit Descriptions And Increments On Story Map, 'A story added in an increment lane whose move is refused stays shown
+// where the file holds it' (card 79ed59c76e8b): the add saved, so the story is in the file, last under its sub-epic.
+describe('A story added in an increment lane whose move is refused stays shown where the file holds it', () => {
+  const ADDED = 'st-new0001'
+  const NEW_STORY = story(ADDED, 'Open Graph Side Panel From Board')
+  const MOVE_REFUSED = 'StoryNodeNotFound: there is no story named st-trace1 on this story map'
+  // The map as story-map.md holds it once the add saved and its move was refused: the new story last, in no increment.
+  const ADDED_LAST: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [{ ...CHECKOUT_FLOW.epics[0]!.epics[0]!, stories: [...CHECKOUT_FLOW.epics[0]!.epics[0]!.stories, NEW_STORY] }] }] }
+  const refusingTheMove = (posted: Posted[] = []) => new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/show': ADDED_LAST, '/graph/batch': graphRefusing({ 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }, 'story.move_before', MOVE_REFUSED) }, posted)), CHECKOUT_FLOW)
+  const addedInTheIncrement = async (client: StoryMapClient) => {
+    const row = rowsOf(client)[0]!
+    await row.newStory(NEW_STORY.name, row.stories[1], client.incrementsOnPage[0]).catch(() => null)
+  }
+
+  it('should show the story once, last under its sub-epic, where the file holds it', async () => {
+    const client = refusingTheMove()
+    await addedInTheIncrement(client)
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts', NEW_STORY.name])
+  })
+
+  it('should show the story in no increment, since its giving to the increment was not sent', async () => {
+    const client = refusingTheMove()
+    await addedInTheIncrement(client)
+    expect(storyNamed(client, NEW_STORY.name).increment).toBeUndefined()
+  })
+
+  it('should say the story was added at the end and why moving it into place failed', async () => {
+    const client = refusingTheMove()
+    await addedInTheIncrement(client)
+    expect(client.saving).toEqual({ state: 'failed', reason: `Added at the end; moving it into place failed: ${MOVE_REFUSED}` })
+  })
+
+  it('should read the map again once the move is refused', async () => {
+    const posted: Posted[] = []
+    await addedInTheIncrement(refusingTheMove(posted))
+    expect(posted.map(each => each.path.split('/').at(-1))).toEqual(['batch', 'batch', 'show'])
+  })
+
+  it("should name its parent's refusal for a story added under a sub-epic whose add was refused", async () => {
+    const PARENT_REFUSED = 'NodeNameRefused: a sub-epic named New Sub-Epic is under Move Work Forward From Chat Bar already'
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphRefusing({}, 'epic.new_epic', PARENT_REFUSED) })), CHECKOUT_FLOW)
+    const parent = client.epicsOnPage[0]!.newSubEpic('New Sub-Epic')
+    const child = rowsOf(client).at(-1)!.newStory('Read Reviews')
+    await Promise.allSettled([parent, child])
+    expect(client.saving).toEqual({ state: 'failed', reason: `Its parent was not added: ${PARENT_REFUSED}` })
+  })
+
+  it('should send no move for a story added before a story whose own add was refused', async () => {
+    const posted: Posted[] = []
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphRefusing({ 'epic.new_story': madeInTree(ADDED, 'Read Reviews', 'Story') }, 'epic.new_story', 'NodeNameRefused: refused') }, posted)), CHECKOUT_FLOW)
+    const refused = rowsOf(client)[0]!.newStory('Refused Story')
+    const ahead = storyNamed(client, 'Refused Story')
+    const added = rowsOf(client)[0]!.newStory('Read Reviews', ahead)
+    await Promise.allSettled([refused, added])
+    expect(editsSent(posted).map(([tool]) => tool)).toEqual(['epic.new_story', 'epic.new_story'])
+  })
+
+  // On the page: the story is added after the card it was added from, so before Trace Story Through Artifacts.
+  describe('on the page, retried', () => {
+    const opened = async (posted: Posted[]) => {
+      vi.stubGlobal('fetch', serverAnswering({ '/show': ADDED_LAST, '/graph/batch': graphRefusing({ 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }, 'story.move_before', MOVE_REFUSED) }, posted))
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      const card = (await screen.findAllByText('Open Story UI Side Panel From Chat Bar'))[0]!.closest('.story-card') as HTMLElement
+      fireEvent.click(within(card).getByTitle('Add Story'))
+      const field = screen.getByRole('textbox', { name: 'Name of the new story' })
+      fireEvent.change(field, { target: { value: NEW_STORY.name } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+      return screen.findByRole('button', { name: 'Retry' })
+    }
+
+    it('should say on the page that the story was added at the end', async () => {
+      await opened([])
+      expect(screen.getAllByText(new RegExp('Added at the end; moving it into place failed')).length).toBeGreaterThan(0)
+    })
+
+    it('should send only the move from Retry, without adding the story again', async () => {
+      const posted: Posted[] = []
+      const retry = await opened(posted)
+      const before = posted.length
+      fireEvent.click(retry)
+      await waitFor(() => expect(editsSent(posted.slice(before))).toEqual([['story.move_before', { file: FILE, read_path: ADDED, other: { file: FILE, read_path: TRACE_STORY } }]]))
+    })
+  })
+})
+
 // Save Story Map Edit Through Domain, 'A read begun before an edit and answered after it leaves the edit shown' (card
 // 401e539ea0f7): the page's own read every two seconds numbers each read as it starts (useStoryMapReading), so the
 // page, not only a client called by hand, drops a read begun before the rename and answered after it.
