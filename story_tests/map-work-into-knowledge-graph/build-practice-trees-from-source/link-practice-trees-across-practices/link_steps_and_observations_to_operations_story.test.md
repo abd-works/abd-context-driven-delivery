@@ -134,6 +134,12 @@ Observed (`step_call_reach_spec.py`).
 *When* the Knowledge Graph reads the files for Stories and Clean Engineering
 *Then* the When invokes no operation
 
+#### Scenario: Link a step to the class its term names, not the rules written at its heading
+
+*Given* a When links Cart to `domain-model.md#cart-aggregate-root-entity`, whose card writes the rule *a cart holds at most one line for each book*, which the domain model reads at the card's heading line  
+*When* the Knowledge Graph reads the bookshop project for Stories and DDD  
+*Then* the When names the root Cart and none of its rules, and an example that demonstrates Cart demonstrates none of them either
+
 ## Story: Link Examples To Classes And Steps
 
 ### Evidence

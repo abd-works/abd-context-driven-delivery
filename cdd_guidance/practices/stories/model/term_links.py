@@ -339,8 +339,14 @@ class TermLinks:
         """The edges from example to each class a heading of its table links: its group heading or a column header."""
         for heading, written in (example.get_fact("heading_links") or {}).items():
             for link in self.headings.links_in(example, "\n".join(written)):
-                for named in self.headings.nodes_at(link):
+                for named in self._led_to(example, "demonstrates", link):
                     self._demonstrate(example, named, {HEADINGS_FACT: [heading]})
+
+    def _led_to(self, node: "Node", relation: str, link: TermLink) -> list["Node"]:
+        """The nodes read from the heading link names that relation may lead node to, as its schema says: the class a
+        card's heading writes, never a rule or a responsibility its practice reads at the same line."""
+        types = node.schema.linked_types(node.type, relation)
+        return [named for named in self.headings.nodes_at(link) if named.is_one_of(types)]
 
     def _demonstrate(self, example: "Node", named: "Node", facts: EdgeFacts | None = None) -> None:
         self.graph.edges.group("demonstrates", example, named)
@@ -348,7 +354,7 @@ class TermLinks:
 
     def _link_step(self, step: "Node") -> None:
         for link in self.headings.links_of(step):
-            for named in self.headings.nodes_at(link):
+            for named in self._led_to(step, "names", link):
                 self.graph.edges.relate("names", step, named, {NAMED_TERMS: [link.term.strip()]})
                 self.graph.edges.relate("namedBy", named, step)
                 for example in self.examples.at_path(link.example):
