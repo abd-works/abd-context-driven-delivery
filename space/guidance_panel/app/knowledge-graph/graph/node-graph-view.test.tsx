@@ -164,7 +164,7 @@ describe('A tree entry of the Knowledge Graph', () => {
 
   describe('that shows a step, whose client moves it before another', () => {
     it('should be dragged to move its step', () => {
-      expect(nodeDragging(nodeOf('Step', 'sell/checkout/pay/given-a-cart'), EDITING)).toHaveProperty('draggable', true);
+      expect(nodeDragging(nodeOf('Given', 'sell/checkout/pay/given-a-cart'), EDITING)).toHaveProperty('draggable', true);
     });
   });
 

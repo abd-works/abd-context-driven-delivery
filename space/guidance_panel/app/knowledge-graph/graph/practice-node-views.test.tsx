@@ -13,6 +13,8 @@ const PRACTICE_NODES = [
   { row: 'class', type: 'OoadClass', practice: 'clean_engineering', file: 'shop/.context/shop-model.md', path: 'shelf', tools: 'ooad-class', renamed: 'Bookshelf' },
   { row: 'context', type: 'Context', practice: 'bdd', file: 'shop/cart_spec.py', path: 'with-an-empty-cart', tools: 'context', renamed: 'with no books in the cart' },
   { row: 'background', type: 'Background', practice: 'stories', file: 'story_tests/sell/checkout_story.test.md', path: 'a-full-cart', tools: 'background', renamed: 'A cart of two books' },
+  // A step is held as the Given, When or Then it is, never as a plain Step (card 4b1c03dc98d6).
+  { row: 'step', type: 'Then', practice: 'stories', file: 'story_tests/sell/checkout_story.test.md', path: 'add-one-book/step-3', tools: 'step', renamed: 'the cart holds a single book' },
 ];
 
 function nodeOf(node: (typeof PRACTICE_NODES)[number]): NodeData {
@@ -40,7 +42,7 @@ describe('The node views the Knowledge Graph registers', () => {
         fireEvent.keyDown(screen.getByLabelText('Rename'), { key: 'Enter' });
         await new Promise((settled) => setTimeout(settled, 0));
         expect(posted).toEqual([
-          { path: `/${node.tools}/${encodeURIComponent(node.file)}/${node.path}/show`, body: {} },
+          { path: `/${node.tools}/${encodeURIComponent(node.file)}/${encodeURIComponent(node.path)}/show`, body: {} },
           { path: '/graph/batch', body: { edits: [{ tool: `${node.tools}.rename`, arguments: { file: node.file, read_path: node.path, name: node.renamed } }] } },
         ]);
       });

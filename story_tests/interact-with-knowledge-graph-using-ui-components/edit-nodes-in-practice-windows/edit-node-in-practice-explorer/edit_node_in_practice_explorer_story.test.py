@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -57,13 +58,16 @@ ONE_BOOK_STEPS = ["given the **Customer** has an empty Cart", "when the Customer
 
 
 # Each row of the outline A node of any practice is renamed in the Node Editor through its practice's client: the folder
-# the installer writes its node type's adapters to, the file's name, the generated classes' prefix and its tools' name.
+# the installer writes its node type's adapters to, the file's name, the generated classes' prefix, its tools' name, and
+# the type the knowledge graph holds the row's node as, which the generated kind registers the node's view under.
 PRACTICE_NODES = {
-    "screen": ("practices/ux/model", "screen", "Screen", "screen"),
-    "aggregate": ("practices/ddd/model", "aggregate", "Aggregate", "aggregate"),
-    "class": ("practices/clean_engineering/model", "ooad-class", "OoadClass", "ooad-class"),
-    "context": ("practices/bdd/model", "context", "Context", "context"),
-    "background": ("practices/stories/model", "background", "Background", "background"),
+    "screen": ("practices/ux/model", "screen", "Screen", "screen", "Screen"),
+    "aggregate": ("practices/ddd/model", "aggregate", "Aggregate", "aggregate", "Aggregate"),
+    "class": ("practices/clean_engineering/model", "ooad-class", "OoadClass", "ooad-class", "OoadClass"),
+    "context": ("practices/bdd/model", "context", "Context", "context", "Context"),
+    "background": ("practices/stories/model", "background", "Background", "background", "Background"),
+    # A step is held as the Given, When or Then it is, never as a plain Step.
+    "step": ("practices/stories/model", "step", "Step", "step", "Then"),
 }
 # Those node types' toolsets, with the toolsets whose data theirs names.
 _PRACTICE_NODE_TOOLSETS = (
@@ -72,6 +76,7 @@ _PRACTICE_NODE_TOOLSETS = (
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.bdd.model.nodes:Context",
     "cdd_guidance.practices.stories.model.story_map:Background",
+    "cdd_guidance.practices.stories.model.story_map:Step",
     "space.session.practices.practice_session_output:FidelitySessionOutput",
     "harness.graph.graph:Graph",
 )
@@ -457,10 +462,12 @@ with story("Edit Node In Practice Explorer"):
             self.written = _practice_node_adapters()
         with when("the Person opens *<node>* in the Node Editor and renames it to *<renamed>*"):
             # client = XClientGenerated.named(api, node.file_named_by_tools, node.path); client.rename(renamed)
-            self.clients = {row: self.written[f"{folder}/{slug}.ts"] for row, (folder, slug, _, _) in PRACTICE_NODES.items()}
-            self.views = {row: self.written[f"{folder}/{slug}-views.tsx"] for row, (folder, slug, _, _) in PRACTICE_NODES.items()}
+            self.clients = {row: self.written[f"{folder}/{slug}.ts"] for row, (folder, slug, _, _, _) in PRACTICE_NODES.items()}
+            self.views = {row: self.written[f"{folder}/{slug}-views.tsx"] for row, (folder, slug, _, _, _) in PRACTICE_NODES.items()}
         with then("the Node Editor draws *<node>* with the <practice> practice's generated view and renames it through its generated client, which calls <tool>.rename"):
-            for row, (_, slug, kind, tool) in PRACTICE_NODES.items():
+            for row, (_, slug, kind, tool, held_as) in PRACTICE_NODES.items():
+                # NodeGraphViews.of finds the view by the type the graph holds the node as, so the kind registers it.
+                expect(re.search(r"nodeTypes: \[([^\]]*)\]", self.views[row]).group(1)).to(contain(f"'{held_as}'"))
                 expect(self.clients[row]).to(contain(f"static named(api: CddApi, file: string, readPath: string): {kind}ClientGenerated {{"))
                 expect(self.clients[row]).to(contain("rename(name: string): Promise<"))
                 expect(self.clients[row]).to(contain(f"('{tool}.rename', {{ file: this.#file, read_path: this.#readPath, name }})"))

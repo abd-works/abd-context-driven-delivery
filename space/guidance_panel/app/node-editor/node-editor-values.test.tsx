@@ -105,7 +105,7 @@ describe("The Node Editor showing each story kind's node", () => {
   });
 
   describe.each([
-    ['Step', 'step', 'Edit keyword', 'Keyword', 'And', 'sell-books/fill-cart/add-book-to-cart/add-one-book/step-1', 'edit-keyword'],
+    ['Given', 'step', 'Edit keyword', 'Keyword', 'And', 'sell-books/fill-cart/add-book-to-cart/add-one-book/step-1', 'edit-keyword'],
     ['Example', 'example', 'Edit field', 'Field', 'name', 'sell-books/fill-cart/add-book-to-cart/add-one-book/example-1', 'edit-field'],
   ])('a %s whose form is run', (type, tools, label, input, typed, path, tool) => {
     it(`should run ${tool} and show the node read again`, async () => {

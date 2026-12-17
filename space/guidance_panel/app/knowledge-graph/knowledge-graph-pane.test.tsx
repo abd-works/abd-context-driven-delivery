@@ -379,7 +379,7 @@ const storiesTree = {
               name: 'Create account',
               node_id: 'scenario-1',
               path: 'onboard/create-account/create-account',
-              children: [{ type: 'Step', name: 'when the User creates their account', node_id: 'step-1', children: [] }],
+              children: [{ type: 'When', name: 'when the User creates their account', node_id: 'step-1', children: [] }],
             },
           ],
         },
@@ -561,7 +561,7 @@ it('should number a step from its line in the file', async () => {
       source={sourced({
         node_id: 'when-load',
         name: 'when My Paradise loads the customer',
-        type: 'Step',
+        type: 'When',
         file: 'create_customer.story.shared.ts',
         text: "    when('My Paradise loads the customer', async () => {\n      customer = await ctx.customerRepository.load(accountCredentials);\n    });",
         start_line: 93,
@@ -1026,7 +1026,7 @@ describe('a broken rule at two places, on a page that fixes a whole rule', () =>
 it('should show invokes, observes, and demonstrates on a step', async () => {
   const user = userEvent.setup();
   const step = {
-    type: 'Step',
+    type: 'When',
     name: 'when the User enters valid account credentials',
     node_id: 'step-valid',
     children: [
@@ -1219,7 +1219,7 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
         : nodeId === 'scenario-1'
           ? { name: 'Create account', type: 'Scenario', file: 'authenticate_user.story.shared.ts', text: scenarioText }
           : nodeId === 'step-1'
-            ? { name: 'when the User creates their account', type: 'Step', file: 'authenticate_user.story.shared.ts', text: stepText }
+            ? { name: 'when the User creates their account', type: 'When', file: 'authenticate_user.story.shared.ts', text: stepText }
             : { name: 'register', type: 'Operation', file: 'register.ts', text: registerText };
     return {
       node: graphNode({ node_id: String(body.node_id), name: storySource.name, type: storySource.type, file: storySource.file, start_line: 1, end_line: storySource.text.split('\n').length }),
