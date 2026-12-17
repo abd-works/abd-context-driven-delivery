@@ -364,11 +364,13 @@ class NodeNotHeldAtPath(Exception):
         self.file = node.file
         self.held = held
 
-    def answered_at(self, position: int) -> dict[str, object]:
+    def answered_at(self, position: int | None) -> dict[str, object]:
         """The answer a call whose edit was kept at position of the change log is sent in place of the node it could not
         name: the file and the path the node was given, and why, told as an edit tells what it left for the caller
-        (``told``), so the edit reads as made, never as a failed call the agent makes again (card b0935af8c9d9)."""
-        return {"position": position, "file": self.file, "read_path": self.path, "told": {"not_held": [f"Change {position} is kept. {self}"]}}
+        (``told``), so the edit reads as made, never as a failed call the agent makes again (card b0935af8c9d9). An edit
+        whose position is not known is told kept without one, never with another edit's."""
+        kept = f"Change {position} is kept." if position is not None else "The edit is kept."
+        return {"position": position, "file": self.file, "read_path": self.path, "told": {"not_held": [f"{kept} {self}"]}}
 
 
 def _read_off_graph_node(field: property, unread: Callable[[PersistentNode], Any] | None = None) -> property:
@@ -1896,6 +1898,7 @@ class PersistentNode(ModelNode):
                 # A node of a model shown keeps the path it was shown at through its rename or move, which the change gives.
                 path = edited.change_path
                 edited._path_answered = logged.path_after(path) or path if path == logged.node_path else path
+                edited._change_answered = logged.position
                 WRITES_PUT_OFF.made(lambda: self._written_before_the_answer(logged, call))
                 WRITES_AFTER_ANSWER.of(log).add(lambda: self._drawn_unchanging(logged, call))
             elif replaying:
@@ -1962,17 +1965,20 @@ class PersistentNode(ModelNode):
         (``NodeNotHeldAtPath.answered_at``). A view's call is sent the whole model, which it reads back."""
         edited = call.edited if call.edited is not None else self
         answered = edited.as_answered() if isinstance(edited, PersistentNode) else edited
+        if call.edited is None or isinstance(answered, str):
+            return {**data_of(answered), "files_waiting": call.files_not_written} if call.files_not_written else answered
         try:
             # The ids of the node an edit answered, and of those under it, which a node the graph holds at no path cannot
-            # give, are asked before the answer is sent: one node, read twice.
-            if call.edited is not None and not isinstance(answered, str):
-                data_of(answered)
+            # give, are asked before the answer is sent, so the node is read into what is sent once, here.
+            sent = data_of(answered)
         except NodeNotHeldAtPath as not_held:
-            answered = not_held.answered_at(self._logged.position if self._logged is not None else self.persisted_on.changes.last_position)
-        return {**data_of(answered), "files_waiting": call.files_not_written} if call.files_not_written else answered
+            sent = not_held.answered_at(edited._change_answered if isinstance(edited, PersistentNode) else None)
+        return {**sent, "files_waiting": call.files_not_written} if call.files_not_written else sent
 
     # The path the graph held the node at once its edit was made (``persist``); none until an edit answers a call.
     _path_answered: str | None = None
+    # The change-log position of the edit that answers a call with this node (``persist``); none until one does.
+    _change_answered: int | None = None
 
     def as_answered(self) -> object:
         """This node as its edit answers it: standing on the node the graph holds at its path now, when a read of its

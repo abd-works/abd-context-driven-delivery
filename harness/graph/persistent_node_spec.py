@@ -310,8 +310,10 @@ with shared_context("a persistent node of a practice"):
             _renamed_in_a_call(self.node, "Basket", lambda: None, call=self.call)
             self.whole_model = PRACTICE_NODES[self.practice][1](type(self.node))
 
-        with it("should offer the chat the node the call edited in place of the whole model"):
-            expect(self.whole_model.for_chat(self.call)).to(be(self.node))
+        with it("should offer the chat the node the call edited in place of the whole model, read once into what is sent"):
+            from harness.installation.data_class import data_of
+
+            expect(self.whole_model.for_chat(self.call)).to(equal(data_of(self.node)))
 
     with context("that is answered to a chat's call that edited nothing"):
         with it("should offer the chat itself"):

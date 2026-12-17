@@ -5,12 +5,15 @@ the path its rename took away (card 33c0429ed024)."""
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.change_log import ChangeLog
+from harness.graph.graph import PracticeNodes
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -267,3 +270,18 @@ with description("a node a view's batch renamed, answered to the view, as the Kn
 
         with it("should answer no node changed"):
             expect(self.edit["changed"]).to(equal([]))
+
+
+# Review of card b0935af8c9d9: a node the graph holds at no path is answered by the change its edit kept, and fell back
+# to the change log's last position, which names another chat's change once one is kept before the answer is sent.
+with description("an And line chained onto a step, which the graph holds at no path, answered to the chat") as self:
+    with context("another chat's change kept after it before its answer is sent"):
+        with before.all:
+            project = BoardsProject()
+            unheld, reads = f"{STORY}/open-a-board/step-1/step-1", PracticeNodes.nodes_at_path
+            with patch.object(PracticeNodes, "nodes_at_path", lambda nodes, path: [] if path == unheld else reads(nodes, path)), patch.object(ChangeLog, "last_position", property(lambda log: 99)):
+                self.sent = _sent(project, "step.new_continuation", file=SCENARIOS_FILE, read_path=f"{STORY}/open-a-board/step-1", keyword="And", text="the board is new")
+            self.kept = project.changes[-1].position
+
+        with it("should tell the change its own edit kept"):
+            expect(self.sent["told"]["not_held"][0].split(" is kept.")[0]).to(equal(f"Change {self.kept}"))
