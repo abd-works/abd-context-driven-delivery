@@ -678,6 +678,65 @@ with description("a class renamed in the code that declares it, named by that co
             expect(self.project.text(_DIALOG)).to(equal(_DIALOG_TEXT.replace("class RootChoiceClient", "class AreasDialogClient")))
 
 
+# Card 16bdb756ecda (issue #273): ooad-class.set_bases(bases=[]) on BoardClient in board-client.tsx answered the class as
+# made and wrote nothing, change 993 waiting in the log with "typescript cannot write one TypeScriptClass's own lines
+# yet", every later edit of the file behind it: TypeScript's render of the class leaves out a field given a value and a
+# getter's `get`, so it lined up with the file's lines nowhere near the declaration.
+_BOARD = "tools/src/board-client.tsx"
+_BOARD_PATH = "tools/src/board-client"
+_BOARD_TEXT = """import { BoardClientGenerated } from './board'
+
+// One read of the board.
+export class BoardClient extends BoardClientGenerated {
+  private heldColumns: string[] | null = null
+
+  get shownColumns(): string[] {
+    this.heldColumns ??= []
+    return this.heldColumns
+  }
+}
+"""
+_BOARD_ON_TWO_LINES = _BOARD_TEXT.replace("export class BoardClient extends", "export class BoardClient\n  extends")
+
+
+with description("a TypeScript class's bases given in the code that declares it, named by that code"):
+    with context("on a declaration of one line"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "typescript"), files={_BOARD: _BOARD_TEXT})
+            self.project.call("ooad-class.set_bases", file=_BOARD, read_path=_BOARD_PATH, bases=[])
+            self.project.settled()
+
+        with after.all:
+            _projects_closed()
+
+        with it("should write the bases on the declaration line alone, every other line as it was"):
+            expect(self.project.text(_BOARD)).to(equal(_BOARD_TEXT.replace("export class BoardClient extends BoardClientGenerated {", "export class BoardClient {")))
+
+        with it("should leave no change waiting for typescript"):
+            expect(self.project.waiting("typescript")).to(equal([]))
+
+    with context("on a declaration whose bases run onto the next line, which typescript cannot write"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "typescript"), files={_BOARD: _BOARD_ON_TWO_LINES})
+            try:
+                self.project.call("ooad-class.set_bases", file=_BOARD, read_path=_BOARD_PATH, bases=[])
+                self.refused = None
+            except OwnLinesNotWritten as refused:
+                self.refused = refused
+
+        with after.all:
+            _projects_closed()
+
+        with it("should refuse the edit, naming typescript and the file"):
+            expect(str(self.refused)).to(contain(f"typescript cannot write the set_bases of TypeScriptClass BoardClient on its own lines in {_BOARD}"))
+
+        with it("should leave the code as it was"):
+            expect(self.project.text(_BOARD)).to(equal(_BOARD_ON_TWO_LINES))
+
+        with it("should leave no change waiting for typescript"):
+            expect(self.project.waiting("typescript")).to(equal([]))
+
+
 # Card c482c64b2805: ooad-class.new_class_after ModuleCardLines on ooad-model.md, change 3401, which
 # module_card_lines.py declared and the chat's graph, opened by names, had not read, answered the path of a class no
 # code declares, and the next call found no class there.

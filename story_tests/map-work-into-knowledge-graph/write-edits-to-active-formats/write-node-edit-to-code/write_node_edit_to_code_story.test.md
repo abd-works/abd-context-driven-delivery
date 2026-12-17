@@ -307,3 +307,17 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
 | says anew as the basket holds a book | step Then the basket holds one book | it('Then the basket holds a book', () => { in place of its it, its body kept |
 | adds the step Then the basket shows its total to | scenario Order one book | an it called Then the basket shows its total after the scenario's last it, throwing until it is written |
 
+#### Scenario: A class's bases given in its TypeScript code are written on its declaration line alone
+
+*Given* the typescript format is active for the Clean Engineering practice's model, and `space/kanban/app/src/kanban/board/board-client.tsx` declares the class *BoardClient* `extends BoardClientGenerated`, with a field given a value and a getter, which TypeScript's adapter does not render as the file writes them  
+*When* the **Agent** gives the class *BoardClient* no bases through its node tool, naming it by its code  
+*Then* `board-client.tsx` declares `export class BoardClient {`, every other line as it was  
+*Then* the typescript format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++, so no later edit of the file waits behind it
+
+#### Scenario: An edit the code file its tool names cannot take is refused and undone
+
+*Given* the typescript format is active for the Clean Engineering practice's model, and `board-client.tsx` declares the class *BoardClient* with `extends BoardClientGenerated {` on the line after its name  
+*When* the **Agent** gives the class *BoardClient* no bases through its node tool, naming it by its code  
+*Then* the edit is refused, naming typescript, the class and the file, and never answered as made  
+*Then* `board-client.tsx` is as it was, and the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps no change of it waiting
+
