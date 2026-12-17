@@ -585,6 +585,135 @@ describe('an edit made on an epic lane or an increment', () => {
   })
 })
 
+// Edit Story Map In Practice Explorer, the refusals of 'An edit entered on a story card reaches the page's catch as a
+// Stories node' and 'A name or Delete entered on an epic lane or an increment reaches the page's catch as a Stories
+// node' (card 2bbc8c5d7d2c): a refused edit takes its drawing back, but the field keeps what the person typed until Retry
+// saves it or the person dismisses the failure, and Retry sends the same edit again.
+describe('a card or lane edit the story map tools refuse', () => {
+  const STORY_NAME = 'Open Story UI Side Panel From Chat Bar'
+  const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
+  const INCREMENT_NAME = 'Integrate Practice Content Editor Apps'
+  const REFUSED = { error: 'cdd story.rename failed: the markdown does not read it back' }
+  const storyNameField = () => [...document.querySelectorAll<HTMLElement>('.story-name-input')].find(each => each.textContent === STORY_NAME || each.textContent === 'Open Story UI Beside The Chat')!
+  const typedInto = (field: HTMLElement, typed: string, commit: 'blur' | 'Enter' = 'blur') => {
+    fireEvent.change(field, { target: { value: typed } })
+    if (commit === 'Enter') fireEvent.keyDown(field, { key: 'Enter' })
+    else fireEvent.blur(field)
+  }
+  // Each field a card, a lane or an increment edits: the route its tool is reached at, how the person enters typed in it,
+  // and what the field shows now.
+  const fields: { field: string; tool: string; typed: string; was: string; entered: (typed: string) => void; shows: () => string }[] = [
+    { field: "a story's actor", tool: '/change-actor', typed: 'Clerk', was: '', entered: typed => typedInto(screen.getByRole('textbox', { name: `Actor of ${STORY_NAME}` }), typed), shows: () => (screen.getByRole('textbox', { name: `Actor of ${STORY_NAME}` }) as HTMLInputElement).value },
+    { field: "a story's name", tool: '/rename', typed: 'Open Story UI Beside The Chat', was: STORY_NAME, entered: typed => { const field = storyNameField(); field.textContent = typed; fireEvent.blur(field) }, shows: () => storyNameField().textContent ?? '' },
+    { field: "a scenario's name", tool: '/rename', typed: 'A press opens the board', was: 'A press opens the editor', entered: typed => typedInto(screen.getByDisplayValue('A press opens the editor'), typed), shows: () => (document.querySelector('.scenario-name-input') as HTMLInputElement).value },
+    { field: "a step's text", tool: '/rename', typed: 'the board is open', was: 'the chat bar is open', entered: typed => typedInto(screen.getByDisplayValue('the chat bar is open'), typed), shows: () => (document.querySelector('.step-text-input') as HTMLInputElement).value },
+    { field: "a story's description", tool: '/edit-description', typed: 'Requested: the editor opens beside the chat.', was: '', entered: typed => typedInto(screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }), typed), shows: () => (screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }) as HTMLTextAreaElement).value },
+    { field: "an example's cell", tool: '/edit-field', typed: 'not running', was: 'running', entered: typed => typedInto(screen.getByRole('textbox', { name: 'status of Story UI editor' }), typed), shows: () => (screen.getByRole('textbox', { name: 'status of Story UI editor' }) as HTMLInputElement).value },
+    { field: "a sub-epic's lane name", tool: '/rename', typed: 'Open Editor Apps From Chat Bar', was: SUB_EPIC_NAME, entered: typed => typedInto([...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].find(each => each.value === SUB_EPIC_NAME)!, typed), shows: () => [...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].map(each => each.value).find(value => value !== 'Move Work Forward From Chat Bar') ?? '' },
+  ]
+  // The page opened on the map with its story open, the board's server refusing the first call to tool, then answering it.
+  const openedRefusingOnce = async (tool: string, posted: Posted[] = []) => {
+    let refusals = 1
+    const show = serverAnswering({ '/show': WITH_EXAMPLES }, posted)
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      if (!path.endsWith(tool)) return show(path, init)
+      posted.push({ path, body: JSON.parse(String(init.body)) })
+      const refused = refusals-- > 0
+      return new Response(JSON.stringify(refused ? REFUSED : WITH_EXAMPLES), { status: refused ? 500 : 200, headers: { 'content-type': 'application/json' } })
+    })
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    fireEvent.click((await screen.findAllByText(STORY_NAME))[0]!.closest('.story-card-header')!)
+    return posted
+  }
+
+  for (const { field, tool, typed, was, entered, shows } of fields) {
+    describe(`in ${field}`, () => {
+      it('should keep what the person typed in the field once the edit is refused', async () => {
+        await openedRefusingOnce(tool)
+        entered(typed)
+        await screen.findByRole('button', { name: 'Retry' })
+        expect(shows()).toBe(typed)
+      })
+
+      it('should show what the map holds again once the person dismisses the failure', async () => {
+        await openedRefusingOnce(tool)
+        entered(typed)
+        await screen.findByRole('button', { name: 'Retry' })
+        fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+        await waitFor(() => expect(shows()).toBe(was))
+      })
+
+      it('should send the same edit again from Retry', async () => {
+        const posted = await openedRefusingOnce(tool)
+        entered(typed)
+        fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+        await waitFor(() => expect(posted.filter(each => each.path.endsWith(tool)).length).toBe(2))
+      })
+    })
+  }
+
+  describe("in an increment's name", () => {
+    const incrementName = () => screen.getByRole('textbox', { name: /^Increment name for / }) as HTMLInputElement
+
+    it('should keep what the person typed in the field once the rename is refused', async () => {
+      await openedRefusingOnce('/rename')
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      typedInto(incrementName(), 'Open Editor Apps', 'Enter')
+      await screen.findByRole('button', { name: 'Retry' })
+      expect(incrementName().value).toBe('Open Editor Apps')
+    })
+
+    it('should show the new name the moment it is entered, before the rename answers', async () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const reads = serverAnswering({ '/show': CHECKOUT_FLOW })
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/rename') ? server.send() : reads(path, init)))
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText(STORY_NAME)
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      typedInto(incrementName(), 'Open Editor Apps', 'Enter')
+      expect(await screen.findByRole('textbox', { name: 'Increment name for Open Editor Apps' })).toBeTruthy()
+    })
+
+    it('should take the increment off the page the moment its Delete is confirmed, before the removal answers', async () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const reads = serverAnswering({ '/show': CHECKOUT_FLOW })
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/remove') ? server.send() : reads(path, init)))
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText(STORY_NAME)
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      fireEvent.click(screen.getByTitle('Delete Increment'))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete Increment dialog' })).getByRole('button', { name: 'Delete' }))
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: `Increment name for ${INCREMENT_NAME}` })).toBeNull())
+    })
+  })
+
+  it("should send a sub-epic's Delete for the sub-epic, not for the epic above it", async () => {
+    const posted = await openedRefusingOnce('/never-refused')
+    const lane = [...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].find(each => each.value === SUB_EPIC_NAME)!
+    fireEvent.click(within(lane.closest('.sub-epic-lane') as HTMLElement).getByTitle('Delete SubEpic'))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete SubEpic dialog' })).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(posted.map(each => each.path)).toContain(toolPath('epic', SUB_EPIC, 'remove')))
+  })
+
+  it('should show a lane name pasted with a line break as one line', async () => {
+    await openedRefusingOnce('/never-refused')
+    const lane = [...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].find(each => each.value === SUB_EPIC_NAME)!
+    typedInto(lane, 'Open Editor Apps\nFrom Chat Bar')
+    await waitFor(() => expect([...document.querySelectorAll<HTMLTextAreaElement>('textarea.node-label')].map(each => each.value)).toContain('Open Editor Apps From Chat Bar'))
+  })
+
+  it('should keep a name being typed while a read of the map answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_EXAMPLES }))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    fireEvent.click((await screen.findAllByText(STORY_NAME))[0]!.closest('.story-card-header')!)
+    const field = screen.getByDisplayValue('A press opens the editor') as HTMLInputElement
+    fireEvent.change(field, { target: { value: 'A press opens the bo' } })
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_100) })
+    expect((document.querySelector('.scenario-name-input') as HTMLInputElement).value).toBe('A press opens the bo')
+  })
+})
+
 describe('the saying of an edit in the Story UI', () => {
   const RENAMED = 'Trace Story Across Artifacts'
 
