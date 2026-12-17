@@ -23,6 +23,8 @@ const aliases = {
   '@session-practices': resolved('../../session/practices/app'),
   '@stories-client': resolved('../../../cdd_guidance/practices/stories/client'),
   react: resolved('./node_modules/react'),
+  // The story tests of the page's stories sit in story_tests, outside this package, and take its test libraries from here.
+  '@testing-library/react': resolved('./node_modules/@testing-library/react'),
   '@monaco-editor/react': resolved('./node_modules/@monaco-editor/react'),
 };
 
@@ -71,6 +73,9 @@ export default defineConfig({
   // The build the page is served from, which page-api.ts holds each answer's build to (answer-headers.ts).
   define: { __CDD_PAGE_BUILD__: JSON.stringify(SERVER_BUILD) },
   test: {
+    // The page's own specs, and the UI story tests in story_tests that its stories hold (*.story.ui.test.tsx; the Story UI's
+    // *.story.ui.spec.ts there are Playwright's).
+    include: ['**/*.{test,spec}.?(c|m)[jt]s?(x)', '../../../story_tests/**/*.story.ui.test.tsx'],
     environment: 'jsdom',
     // Node 26 makes its own localStorage, empty without a file, which hides jsdom's; the tests use jsdom's.
     poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
@@ -78,6 +83,8 @@ export default defineConfig({
   server: {
     host: '::',
     port: ports.app[0],
+    // The story tests in story_tests are served to the test run from the repository's top.
+    fs: { allow: [resolved('../../..')] },
     proxy: servedByWeb(ports.web[0]),
   },
 });

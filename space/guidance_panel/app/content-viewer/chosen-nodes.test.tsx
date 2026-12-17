@@ -283,15 +283,6 @@ describe('Show Node Editor As Pane', () => {
       expect(page.nodes.saving).toEqual({ state: 'saved' })
     })
 
-    // Show Node Editor As Pane, 'A read again that fails after a Node Editor edit is told beside Saved' (card
-    // 401e539ea0f7, from the review of 9a91d2ce9b18).
-    it('should tell that the chosen nodes were not read again, with the reason, when only the read again failed', async () => {
-      vi.spyOn(page.nodes, 'readAgain').mockRejectedValue(new Error('the graph did not answer'))
-      const told = vi.spyOn(page.notices, 'fail')
-      await page.nodes.sending.sent(trees => trees, async () => 'answered')
-      expect(told.mock.calls.map(([failure]) => failure)).toEqual(['The chosen nodes were not read again: the graph did not answer'])
-    })
-
     it('should say why an edit was not saved', async () => {
       await page.nodes.sending.sent(trees => trees, async () => { throw new Error('the rename was refused') }).catch(() => undefined)
       expect(page.nodes.saving).toEqual({ state: 'failed', reason: 'the rename was refused' })
