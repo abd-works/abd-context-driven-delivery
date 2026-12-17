@@ -112,10 +112,12 @@ export async function pageFilesBaseOf(cdd: CddConnection, session: string, pageF
 
 // The draw.io editor's address for a diagram, path named from the project: the session the request's ticket names, or the
 // one open in the project, reads the diagram first, so one outside its folders or inside .git is refused before the viewer
-// is started, as the viewer itself refuses it.
+// is started, as the viewer itself refuses it. A page that names no project shows the project cdd's connection was made
+// for, the one this server started in, so the viewer is given that project, never left to read path in whichever project
+// it was started from.
 export async function drawioPageOf(cdd: CddConnection, path: string, opening: DrawioOpening, drawio: Pick<DrawioViewer, 'urlOf'>): Promise<string> {
   await (await sessionPressedIn(cdd, opening.ticket ?? '')).readFile(path)
-  return drawio.urlOf(path, opening)
+  return drawio.urlOf(path, { ...opening, project: opening.project || cdd.project })
 }
 
 const isRefusal = (failure: unknown): boolean => [CddCallRefused, ProjectFolderMissingError, LinkedFileNotThere].some(refusal => failure instanceof refusal)
