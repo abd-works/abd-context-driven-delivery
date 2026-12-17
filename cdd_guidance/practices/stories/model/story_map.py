@@ -924,13 +924,29 @@ class StoryNode(PersistentNode, ABC):
         moved, following = (held[0] if held else []), held[1:]
         written = True
         for file in dict.fromkeys(block.file for block in moved):
-            lines = sorted({block.line for block in moved if block.file == file})
-            targets = next((found for found in ([block.line for block in blocks if block.file == file] for blocks in following) if found), [])
+            blocks = [block for block in moved if block.file == file]
+            lines = sorted({block.line for block in blocks})
+            targets = next((found for found in ([block for block in each if block.file == file] for each in following) if found), [])
             if targets:
-                written = (self._just_before_in_code(format, file, lines[-1], min(targets)) or self.parent.parts_moved_in_code(format, file, (lines[0], lines[-1]), min(targets))) and written
+                before = min(block.line for block in targets)
+                written = (
+                    self._just_before_in_code(format, file, lines[-1], before)
+                    or self.parent.parts_moved_in_code(format, file, (lines[0], lines[-1]), before)
+                    or self._own_block_moved_in_code(blocks, targets)
+                ) and written
             else:
                 written = self._last_in_code(format, file, lines[-1]) and written
         return written
+
+    def _own_block_moved_in_code(self, blocks: List["StoryTestBlock"], targets: List["StoryTestBlock"]) -> bool:
+        """Move blocks, the one block a node is written as in a story test, before the first of targets, the blocks of
+        the node it moved before there, where its parent's block takes no move of its parts, as in a shared story file,
+        which writes each scenario as a function of its own and no block of its story (issue 286); whether it was one
+        block to move. A node written as several blocks, a step with steps chained onto it, is not moved here."""
+        if len(blocks) != 1:
+            return False
+        blocks[0].moved_before(min(targets, key=lambda block: block.line))
+        return True
 
     def _just_before_in_code(self, format: str, file: str, line: int, before: int) -> bool:
         """Whether its block, whose last part begins on line in file, a story test of format, stands before the block

@@ -3482,6 +3482,7 @@ with description("a story map edited through its tools") as self:
                 expect(self.project.text(STORY_TEST_FILE)).to(equal(self.held))
 
         # Issue #218: the failed write named the scenarios file, which python never writes, not the story test it failed on.
+        # Issue 286: python then failed every such move; the scenario's own block is moved before its target's instead.
         with context("with a scenario moved before one its story test holds it after, the story's block taking no move"):
             with before.all:
                 self.project = StoryMapProject.fresh()
@@ -3491,8 +3492,11 @@ with description("a story map edited through its tools") as self:
                     self.project.call_from_chat("scenario.move_before", **self.project.named("Press twice keeps it open", FIRST_SCENARIOS_FILE), other=self.project.named("Press closes the editor", FIRST_SCENARIOS_FILE))
                 self.changes = ToolCall({}, self.project.root).session.graph.changes
 
-            with it("should name the story test python could not write"):
-                expect(self.changes.failure_of("python")).to(contain(f"to {STORY_TEST_FILE}: python cannot write one Scenario's own lines yet"))
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should move the scenario's block, with its body, before its target's in the story test"):
+                expect(self.project.text(STORY_TEST_FILE)).to(equal('from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n\n    with scenario("Press twice keeps it open"):\n        pass\n\n    with scenario("Press closes the editor"):\n        pass\n'))
 
         # Card f21325449365: a step is at a path its place gives it (step-1), not its name, so a step renamed, then its
         # scenario renamed, is found again at the scenario's new path and its own step-1 when a format behind writes it.

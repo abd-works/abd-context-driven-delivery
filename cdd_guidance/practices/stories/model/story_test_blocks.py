@@ -70,6 +70,33 @@ class StoryTestBlock(NodeLines):
         """The path of the node on the knowledge graph its block writes."""
         return self._node.path
 
+    def moved_before(self, other: StoryTestBlock) -> None:
+        """Move its block before other's, a block of the same story test, every node of the file moved with its lines,
+        and the blank lines that part one block from the next kept between them: with the blank lines after it, when
+        anything follows it; else, as the last block of the file, alone, then the blank lines that stood above it after
+        it, so the file ends as it did (issue 286)."""
+        start, end = self._span
+        target = other._span[0]
+        lines = self._stripped
+        after = end
+        while after < len(lines) and not lines[after].strip():
+            after += 1
+        if after < len(lines):
+            self._lines_moved(start, after, target)
+            return
+        above = start - 1
+        while above >= 1 and not lines[above - 1].strip():
+            above -= 1
+        self._lines_moved(start, end, target)
+        held = end - start + 1
+        if above + 1 < start and target < start:
+            self._lines_moved(above + 1 + held, end, target + held)
+
+    def _lines_moved(self, start: int, end: int, target: int) -> None:
+        """Lines start to end of its file moved before line target, every node of the file moved with its lines."""
+        place = Location(self.file, start, end)
+        NodeLines(self._node, self._texts, place).move_before(NodeLines(self._node, self._texts, Location(self.file, target, target)))
+
     def location_of(self, start: int, end: int) -> Location:
         """Where lines start to end of its span, counted from its first line, are written in the story test."""
         first, _ = self._span
