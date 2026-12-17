@@ -20,7 +20,7 @@ opened in place in the source view. The Thens below check what the session answe
 from __future__ import annotations
 
 from expects import equal, expect
-from space.kanban.story_test import SharedStories
+from space.kanban.story_test import SharedStories, refusal_of
 from space.kanban.graph_view_examples import TICKET_CODE
 from space.kanban.graph_view_rule_examples import (
     CHECKOUT_FLOW_WITH_DDD,
@@ -72,3 +72,70 @@ def _(s):
     @s.then("the chat bar's LERN chip shows off")
     def _(world):
         expect({chip["pattern"]: chip["is_chosen"] for chip in world.chips}[LERN]).to(equal(False))
+
+
+def lern_folder() -> str:
+    """The folder LERN is kept in, as the folder chooser answers a person who picks it."""
+    from cdd_guidance.patterns import lern_domain_driven
+
+    return str(next(iter(lern_domain_driven.__path__)))
+
+
+def chip_of(chips: list[dict], pattern: str) -> bool:
+    """Whether the chip of pattern shows on, among the overlay choices the session answered."""
+    return {chip["pattern"]: chip["is_chosen"] for chip in chips}[pattern]
+
+
+@shared_stories.scenario("Toggle Practices And Patterns", "A pattern turned on in the guidance panel shows in every pane")
+def _(s):
+    @s.given("the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) is open on checkout-flow's session with no pattern on")
+    def _(world):
+        seed_checkout_flow_with_both_tickets(world)
+
+    @s.when("the Person presses LERN beside the panes' buttons of the guidance panel")
+    def _(world):
+        world.chips = world.data_of(world.Ticket.load(CHECKOUT_FLOW_WITH_DDD.name).toggle_overlay(pattern=LERN))
+
+    @s.then("Ticket in ticket.ts carries LERN's Domain tier rules in the Knowledge Graph app and in the File Explorer's graph")
+    def _(world):
+        expect(rule_slugs_on(world, "Ticket", TICKET_DOMAIN_TIER, LISTED_WITH_DOMAIN_TIER).issuperset(LERN_DOMAIN_TIER_RULES)).to(equal(True))
+
+    @s.then("the chat bar's LERN chip shows on")
+    def _(world):
+        expect(chip_of(world.chips, LERN)).to(equal(True))
+
+
+@shared_stories.scenario("Toggle Practices And Patterns", "A pattern is turned on by its folder")
+def _(s):
+    @s.given("the guidance page is open on checkout-flow's session with no pattern on")
+    def _(world):
+        seed_checkout_flow_with_both_tickets(world)
+
+    @s.when("the Person presses Add folder and picks the folder of LERN")
+    def _(world):
+        world.chips = world.data_of(world.Ticket.load(CHECKOUT_FLOW_WITH_DDD.name).add_overlay_folder(folder=lern_folder()))
+
+    @s.then("LERN shows as on in the guidance panel")
+    def _(world):
+        expect(chip_of(world.chips, LERN)).to(equal(True))
+
+
+@shared_stories.scenario("Toggle Practices And Patterns", "A folder that is no pattern of the project is refused")
+def _(s):
+    @s.given("the guidance page is open on checkout-flow's session with LERN on")
+    def _(world):
+        seed_checkout_flow_with_both_tickets(world)
+        world.Ticket.load(CHECKOUT_FLOW_WITH_DDD.name).choose_overlays(overlays=[LERN])
+
+    @s.when("the Person presses Add folder and picks a folder that is no pattern of the project")
+    def _(world):
+        world.refused = refusal_of(lambda: world.Ticket.load(CHECKOUT_FLOW_WITH_DDD.name).add_overlay_folder(folder="harness/graph"))
+
+    @s.then("the guidance panel says the folder is not a pattern, and names the patterns the session can use")
+    def _(world):
+        said = str(world.refused)
+        expect(("graph is no pattern" in said, LERN in said)).to(equal((True, True)))
+
+    @s.then("LERN stays on")
+    def _(world):
+        expect(chip_of(world.data_of(world.Ticket.load(CHECKOUT_FLOW_WITH_DDD.name).overlay_choices()), LERN)).to(equal(True))
