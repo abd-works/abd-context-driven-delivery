@@ -67,6 +67,7 @@ Where one fidelity writes in one session: its output paths by format, the files 
 + choose_formats(names: list[str], is_chosen: bool): FidelitySessionOutput
 	// refused when leaving names out would leave no format chosen; a practice switched off takes the choice too
 + record_drawn_from(group: str): None
++ follow_in_log(chosen: list[str], left_out: list[str])
 ---<<raises>>--> LastFormatLeftOut
 ---<<holds>>--> WrittenFiles
 
