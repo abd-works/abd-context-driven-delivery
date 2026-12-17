@@ -104,3 +104,14 @@ with description("an edit held against a text somebody else wrote"):
 
         with it("should not be held by a file without the lines beside it"):
             expect(EditHeld("a\nb\n", "a\n\nb\n").is_in("zzz\n")).to(be_false)
+
+    with context("that put in a step whose words carry markdown marks"):
+        with it("should be held by the step written in code without the marks"):
+            expect(EditHeld("a\n", 'a\nwith then("`f.py` holds *Ledger*, **Agent** said"):\n').is_in('a\nwith then("f.py holds Ledger, Agent said"):\n')).to(be_true)
+
+        with it("should not be held by a line that lost a multiplication sign"):
+            expect(EditHeld("a\n", "a\nx = a * b\n").is_in("a\nx = a b\n")).to(be_false)
+
+    with context("that wrote steps in place of a stub body"):
+        with it("should be held by a file with the steps and a stub of another scenario since"):
+            expect(EditHeld('with scenario("A"):\n    pass\nwith scenario("B"):\n    pass\n', 'with scenario("A"):\n    with given("a till"):\n        till.open()\nwith scenario("B"):\n    pass\n').is_in('with scenario("A"):\n    with given("a till"):\n        till.open()\nwith scenario("B"):\n    pass\nwith scenario("C"):\n    pass\n')).to(be_true)

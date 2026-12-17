@@ -13,6 +13,9 @@ from harness.graph.edit_in_log import plain_text
 _WORD = re.compile(r"\w+")
 # A line's words and its signs, each sign one token, so spacing is the hand's own but x = 1 never holds x = -1.
 _TOKEN = re.compile(r"\w+|[^\w\s]")
+# A word or words marked in markdown, `code`, *a term* or **an actor**: the marks are how the scenarios file shows them,
+# which a story test written in code leaves out, so they are no part of what a line says.
+_MARKED = re.compile(r"(\*\*|\*|`)(?=\S)(.+?)(?<=\S)\1")
 # The start of a line that is a comment in the languages CDD writes: Python, TypeScript and JavaScript, SQL, HTML, and the
 # lines inside a block comment.
 _COMMENT = re.compile(r"^(#|//|--|<!--|/\*|\*(\s|/|$))")
@@ -23,12 +26,13 @@ _STUB_BODY = re.compile(r"^(raise NotImplementedError(\(.*\))?|pass|\.\.\.|throw
 class EditHeld:
     """What one edit changed in one file, from before to after (None where the file is not there), held against a text
     somebody else may have written. The text holds the edit when it has every line the edit put in, but a stub body,
-    as many times as the edit left it, and none of the lines it took out more times than the edit left them; and, for
+    as many times as the edit left it, and none of the lines it took out, but a stub body, more times than the edit left
+    them, since a stub is in many places and comes and goes with other work; and, for
     every change, the lines the edit kept beside it, but stubs, which place the change in the file: a hand edit that
     changed those lines conflicts with the edit, and is told as a conflict, whatever words it reuses. A line with words is held by
     a line of the text with its words and signs next to each other in that order, spacing aside, since a person writing
-    the edit's lines by hand writes them their own way, such as a comment after a signature or a body in place of the
-    stub; a line that is a comment holds only a comment, so a line left commented out keeps the file waiting; a line
+    the edit's lines by hand writes them their own way, such as a comment after a signature, a body in place of the
+    stub, or a step without the markdown marks of its words (`code`, *a term*, **an actor**); a line that is a comment holds only a comment, so a line left commented out keeps the file waiting; a line
     with no words, such as a lone brace, is held only whole. An edit that only moved lines, or only put in or took out
     blank lines, is held when the text has the lines around each change in the edit's new order. An edit that put in
     nothing but a stub, or changed nothing, has nothing to prove, so it is never taken as held."""
@@ -38,7 +42,7 @@ class EditHeld:
         was_lines, then_lines = self._lines_in_order(before), self._lines_in_order(after)
         was, self._then = Counter(was_lines), Counter(then_lines)
         self._put_in = [line for line in (self._then - was) if not _STUB_BODY.match(line)]
-        self._taken_out = [line for line in (was - self._then)]
+        self._taken_out = [line for line in (was - self._then) if not _STUB_BODY.match(line)]
         self._kept_beside = self._kept_beside_changes(was_lines, then_lines)
         self._in_new_order = self._around_changes(was_lines, then_lines) or self._around_changes(self._lines_in_order(before, blank=True), self._lines_in_order(after, blank=True))
 
@@ -95,5 +99,5 @@ def _holds(line: str, edited: str) -> bool:
         return line == edited
     if _COMMENT.match(line) and not _COMMENT.match(edited):
         return False
-    tokens, run = _TOKEN.findall(line), _TOKEN.findall(edited)
+    tokens, run = _TOKEN.findall(_MARKED.sub(r"\2", line)), _TOKEN.findall(_MARKED.sub(r"\2", edited))
     return any(tokens[start:start + len(run)] == run for start in range(len(tokens) - len(run) + 1))
