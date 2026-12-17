@@ -66,3 +66,35 @@ section: body
 *Given* the Knowledge Graph app shows checkout-flow's practice trees  
 *When* the Person presses Force reload, and the cdd server reports the step Refreshing 1 files  
 *Then* the Knowledge Graph app shows the practice trees at the top of the pane, where they were, and the log of load steps under them
+
+#### Scenario: Force reload is offered again only once the load ends
+
+*Given* the Knowledge Graph app reads checkout-flow's graph, the cdd server on the step Reading classes  
+*When* the Person wants to force a reload while that load runs  
+*Then* Force reload in the pane's header cannot be pressed while the load runs  
+  *And* Force reload can be pressed again once the practice trees show
+
+#### Scenario: A meter fills as the cdd server counts the steps of the load
+
+*Given* checkout-flow's graph is not loaded yet  
+*When* the Person opens the Knowledge Graph app, and the cdd server reports the step Reading files 3/12  
+*Then* the Knowledge Graph app shows a meter at step 3 of 12 under the step Reading files 3/12
+
+#### Scenario: A load that runs past a minute shows its time in minutes and seconds
+
+*Given* the Knowledge Graph app reads checkout-flow's graph, the cdd server on the step Reading classes  
+*When* the load has run for 65 seconds  
+*Then* the Knowledge Graph app shows Reading classes · 1:05
+
+#### Scenario: One failed read of the load steps is written in the log
+
+*Given* the Knowledge Graph app reads checkout-flow's graph  
+*When* one read of the cdd server's progress fails with the reason Connection refused  
+*Then* the log of load steps holds error: Progress check failed: Connection refused  
+  *And* the guidance panel's error icon tells no failure
+
+#### Scenario: Reads of the load steps that fail for 10 seconds are told on the error icon
+
+*Given* the Knowledge Graph app is open on checkout-flow's session  
+*When* every read of the cdd server's progress fails with the reason Connection refused for 10 seconds  
+*Then* the guidance panel's error icon tells The Graph app did not read the cdd server's progress: Connection refused

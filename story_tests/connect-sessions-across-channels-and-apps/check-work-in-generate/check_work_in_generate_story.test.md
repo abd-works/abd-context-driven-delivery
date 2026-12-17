@@ -82,6 +82,31 @@ section: body
 *When* a chat opens the session checkout-flow and its ++warm read++ fails  
 *Then* the session's log holds the failure and its reason, named as the session graph warm
 
+#### Scenario: Another chat opening the session starts no second warm read
+
+*Given* a chat opened the session checkout-flow and its ++warm read++ is still under way  
+*When* another chat opens the session checkout-flow  
+*Then* the ++warm read++ already under way is the only read of checkout-flow's working copy
+
+#### Scenario: A view waiting for a slow warm read is told what the warm read is doing
+
+*Given* a chat opened the session checkout-flow and its ++warm read++ says it is Reading classes  
+*When* the Story UI asks for the story map of checkout-flow and waits on the ++warm read++ for longer than the few seconds between reports  
+*Then* the Story UI's call is told Waiting for the session's graph read begun as it opened: Reading classes
+
+#### Scenario: A view behind another session's warm read makes its own graph current at once
+
+*Given* the cdd server restores the session main's saved graph in its ++warm read++  
+  *And* checkout-flow's ++warm read++ waits its turn behind main's  
+*When* the Story UI asks for the story map of checkout-flow  
+*Then* checkout-flow's graph is made current for the Story UI at once, without waiting for main's ++warm read++ to end
+
+#### Scenario: A view asked for after the warm read failed makes the graph current itself
+
+*Given* checkout-flow's ++warm read++ failed, its failure written to the session's log  
+*When* the Story UI asks for the story map of checkout-flow  
+*Then* checkout-flow's graph is made current on the Story UI's own call
+
 ## Story: Refresh Graph After Generate
 
 ### Evidence
