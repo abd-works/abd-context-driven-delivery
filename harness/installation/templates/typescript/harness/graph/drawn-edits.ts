@@ -1,12 +1,13 @@
-import type { ExplorerTrees } from './explorer-trees';
+// The base every view that edits a node of the knowledge graph sends its edits through, kept beside the graph's client
+// (graph.ts), as the base node is: drawn at once, sent, then drawn as the graph answered it, with Saving, Saved and why an
+// edit was not saved. A page's own view, such as the Knowledge Graph's trees or the Story UI's map, sets what an edit
+// draws and what its answer says; a generated node view sets neither, draws nothing and still says Saving and Saved
+// (useEditSending, in node-edits-views.tsx).
 
 // What an edit draws on what a view shows the moment it is sent, such as a node added, moved or removed, before the
 // graph answers it; once it answers, what its answer draws is drawn on the read it is shown over, and again on each read
-// that started before the answer. The Knowledge Graph draws on its trees (TreeDrawing), the Story UI on its story map.
+// that started before the answer. The Knowledge Graph draws on its trees, the Story UI on its story map.
 export type Drawing<Shown> = (shown: Shown) => Shown;
-
-// What an edit draws on the Knowledge Graph's trees.
-export type TreeDrawing = Drawing<ExplorerTrees>;
 
 // What the pane says of the edits sent: nothing before the first, Saving while one is unanswered, Saved once all are,
 // with what their answers said beside it (note), such as why a node removed stays, or why the last one failed, until
@@ -18,7 +19,7 @@ export type Saving = { state: 'idle' } | { state: 'saving' } | { state: 'saved';
 export type AnswerSaid<T> = (answer: T) => string;
 
 // How a view sends an edit of the graph: drawn at once, then sent, then drawn as the graph answered it.
-export interface EditSending<Shown = ExplorerTrees> {
+export interface EditSending<Shown> {
   // Draws drawing on what the view shows at once and sends send. Once it answers, draws answered(answer) in its place,
   // when given, says said(answer) beside Saved, when given, and the view reads again; when send fails, takes the
   // drawing back and throws the failure.
@@ -30,10 +31,8 @@ export interface EditSending<Shown = ExplorerTrees> {
 export const DRAWS_NOTHING = <Shown>(shown: Shown): Shown => shown;
 
 // What a read keeps of the drawings on it: the Knowledge Graph's trees keep the first id of each node a rename gave
-// another, so a renamed node the person had open stays open (carryFirstIds); a read of another view keeps nothing.
+// another, so a renamed node the person had open stays open; a read of another view keeps nothing.
 export type CarriedOnRead<Shown> = (read: Shown, drawn: Shown) => Shown;
-
-export const carryFirstIds: CarriedOnRead<ExplorerTrees> = (read, drawn) => read.withFirstIdsOf(drawn);
 
 type Drawn<Shown> = { draw: Drawing<Shown>; answeredAt: number | null };
 
@@ -49,7 +48,7 @@ export type ReadStarted = { number: number; answersBefore: number };
 // on harmlessly. Every edit starts a read of its own, so reads answer out of order: one that started before the read
 // shown now is dropped, since it would draw over the newer trees and take away a node just added or moved (card
 // a3baa9fdbf12).
-export class DrawnEdits<Shown = ExplorerTrees> implements EditSending<Shown> {
+export class DrawnEdits<Shown> implements EditSending<Shown> {
   #read: Shown;
   #drawn: Drawn<Shown>[] = [];
   #answers = 0;

@@ -1,6 +1,0 @@
-/* What the answers of the edits said beside Saved, under it in the look of the edit-saving line it sits in, a line of
-   the answer to each line of the note (SavingView). */
-.edit-saving-note {
-  display: block;
-  white-space: pre-line;
-}

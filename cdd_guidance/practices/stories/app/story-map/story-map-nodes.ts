@@ -10,7 +10,7 @@ import { ScenarioClientGenerated, type ScenarioData } from '@cdd/practices/stori
 import { StepClientGenerated, type StepData } from '@cdd/practices/stories/model/step'
 import { StoryClientGenerated, type StoryData } from '@cdd/practices/stories/model/story'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
-import { DRAWS_NOTHING } from '@graph-shared/drawn-edits'
+import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 
 import type { StoryMapClient } from './story-map-client'
 import { changed, delivered, described, movedAfter, movedBefore, movedUnder, removed, renamed, type ShownEdit } from './story-map-shown-edits'

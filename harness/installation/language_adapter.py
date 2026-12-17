@@ -36,6 +36,14 @@ _SHARED_FILE = "cdd-shared.ts"
 _VIEWS_FILE = "cdd-views.tsx"
 _NODE_KINDS_FILE = "cdd-node-kinds.tsx"
 _FILES_FILE = "cdd-files.tsx"
+# The base every view that edits a node of the knowledge graph sends its edits through, written beside the graph's client
+# in the install, where the base node lives: the sending drawn at once with its Saving and Saved, and the views of it.
+_NODE_EDITS_FOLDER = "harness/graph"
+_DRAWN_EDITS_FILE = f"{_NODE_EDITS_FOLDER}/drawn-edits.ts"
+_NODE_EDITS_VIEWS_FILE = f"{_NODE_EDITS_FOLDER}/node-edits-views.tsx"
+# What a generated node view calls the sending it sends its edits through (useEditSending), and the prop that sets it.
+_VIEW_SENDING = "viewSending"
+_EDIT_OPTIONS = "editOptions"
 # What a page a chat opened does with a failure: shows it and tells that chat, once each, through the chat's client.
 _PAGE_FAILURES_FILE = "cdd-page-failures.ts"
 _FIX_SENDING_CLASS = "FixSending"
@@ -925,16 +933,25 @@ class TypeScriptViews:
             "import { useEffect, useReducer, type ReactNode } from 'react'",
             "",
             f"import type {{ CddApi }} from '{owner.relative(_SHARED_FILE)}'",
-            f"import {{ EditableField, OperationForm, ReadOnlyField }} from '{owner.relative(_VIEWS_FILE.removesuffix('x'))}'",
+            f"import {{ {self._shared_views()} }} from '{owner.relative(_VIEWS_FILE.removesuffix('x'))}'",
             *([f"import {{ SourceField }} from '{owner.relative(_FILES_FILE.removesuffix('x'))}'"] if self._source_files else []),
             *self._kind_imports(),
             f"import {{ {owner.client_name}, {f'{owner.edits_name}, ' if self._kind else ''}type {owner.name}, type {owner.data_name} }} from './{owner.slug}'",
         ]
 
+    def _shared_views(self) -> str:
+        """The parts of the shared views a view draws with; one that reads its object first takes the read and the view
+        of its failure too."""
+        reads = ["ReadFailedView"] if self._reader else []
+        return ", ".join(["EditableField", "OperationForm", *reads, "ReadOnlyField", *(["useReadFirst"] if self._reader else [])])
+
     def _kind_imports(self) -> list[str]:
         if self._kind is None:
             return []
-        return [f"import {{ offeredBeside, type NodeKind }} from '{self._owner.relative(_NODE_KINDS_FILE.removesuffix('x'))}'"]
+        return [
+            f"import {{ offeredBeside, type NodeKind }} from '{self._owner.relative(_NODE_KINDS_FILE.removesuffix('x'))}'",
+            f"import {{ useEditSending, type EditOptions }} from '{self._owner.relative(_NODE_EDITS_VIEWS_FILE.removesuffix('.tsx'))}'",
+        ]
 
     def _hook(self) -> list[str]:
         name = self._owner.name
@@ -953,8 +970,10 @@ class TypeScriptViews:
         return [
             *self._view_props(shown),
             "// Each field is editable where a domain operation changes it and read-only elsewhere; every other operation is a button or a form.",
-            f"export function {owner.name}ViewGenerated({{ client, fields = {{}}, operations = {{}} }}: {owner.name}ViewProps): ReactNode {{",
+            *self._sending_comment(),
+            f"export function {owner.name}ViewGenerated({{ client, fields = {{}}, operations = {{}}{self._sending_prop()} }}: {owner.name}ViewProps): ReactNode {{",
             f"  const {self._variable} = use{owner.name}(client)",
+            *self._sending_made(),
             *self._read_first(),
             "  return (",
             f"    <section className=\"cdd-view cdd-{owner.slug}\">",
@@ -964,21 +983,48 @@ class TypeScriptViews:
             "      <div className=\"cdd-operations\">",
             *[f"        {self._operation(operation)}" for operation in shown],
             "      </div>",
+            *self._saying(),
             "    </section>",
             "  )",
             "}",
         ]
 
+    def _sending_comment(self) -> list[str]:
+        if self._kind is None:
+            return []
+        return ["// A node's view sends each edit through the base node's sending, so it draws and says Saving and Saved as every view does."]
+
+    def _sending_prop(self) -> str:
+        return f", {_EDIT_OPTIONS}" if self._kind else ""
+
+    def _sending_made(self) -> list[str]:
+        """A node's view sends its edits through the base node's sending (useEditSending), before anything is drawn,
+        since a hook is called on every draw."""
+        return [f"  const {_VIEW_SENDING} = useEditSending({_EDIT_OPTIONS})"] if self._kind else []
+
+    def _saying(self) -> list[str]:
+        return [f"      {{{_VIEW_SENDING}.saying}}"] if self._kind else []
+
+    def _handler(self, arguments: str, call: str, reads_again: bool, answers: bool) -> str:
+        """What a field's save or an operation's run does with the values typed: call, then the object read again when
+        reads_again; a node's view sends it through its sending, which draws it and says Saving and Saved."""
+        body = self._read_again(call, answers) if reads_again else call
+        if self._kind is None:
+            return f"async {arguments} => {body}" if reads_again else f"{arguments} => {body}"
+        sent = f"async () => {body}" if reads_again else f"() => {body}"
+        return f"{arguments} => {_VIEW_SENDING}.sent({sent})"
+
     def _read_first(self) -> list[str]:
-        """An object its show operation reads is read before it is drawn, when the view was handed it by name alone."""
+        """An object its show operation reads is read before it is drawn, when the view was handed it by name alone, and a
+        read that fails is drawn with the reason the server gave (useReadFirst, ReadFailedView)."""
         if self._reader is None:
             return []
         variable = self._variable
+        what = self._owner.slug.replace('-', ' ')
         return [
-            "  useEffect(() => {",
-            f"    if (!{variable}.isRead) void {variable}.{self._reader.name}()",
-            f"  }}, [{variable}])",
-            f"  if (!{variable}.isRead) return <p className=\"cdd-view-reading\">Reading the {self._owner.slug.replace('-', ' ')}…</p>",
+            f"  const readFailure = useReadFirst({variable}, () => {variable}.{self._reader.name}())",
+            f"  if (readFailure) return <ReadFailedView what=\"{what}\" reason={{readFailure}} />",
+            f"  if (!{variable}.isRead) return <p className=\"cdd-view-reading\">Reading the {what}…</p>",
         ]
 
     def _read_again(self, call: str, answers: bool) -> str:
@@ -1001,6 +1047,7 @@ class TypeScriptViews:
             f"  client: {owner.client_name}",
             f"  fields?: Partial<Record<{self._union(Name(field).camel for field in self._fields)}, (object: {owner.client_name}) => ReactNode>>",
             f"  operations?: Partial<Record<{self._union(operation.name for operation in shown)}, (object: {owner.client_name}) => ReactNode>>",
+            *([f"  {_EDIT_OPTIONS}?: EditOptions"] if self._kind else []),
             "}",
             "",
         ]
@@ -1062,7 +1109,7 @@ class TypeScriptViews:
         operation, argument = self._edits[field]
         sent = ", ".join(self._edit_argument(name, value, argument) for name, value in operation.properties.items())
         call = f"{variable}.{operation.name}({sent})"
-        save = f"async value => {self._read_again(call, answers=False)}" if self._reads_again_after(operation) else f"value => {call}"
+        save = self._handler("value", call, self._reads_again_after(operation), answers=False)
         return f"<EditableField label=\"{_PythonName(field).label}\" kind=\"{self._hint_input(hint)}\" value={{{variable}.{Name(field).camel}}} onSave={{{save}}} />"
 
     def _edit_argument(self, name: str, schema: Mapping[str, Any], argument: str) -> str:
@@ -1073,7 +1120,7 @@ class TypeScriptViews:
     def _operation(self, operation: AdapterMethod) -> str:
         variable = self._variable
         call = f"{variable}.{operation.name}({self._sent(operation)})"
-        run = f"async {self._values(operation)} => {self._read_again(call, answers=True)}" if self._reads_again_after(operation) else f"{self._values(operation)} => {call}"
+        run = self._handler(self._values(operation), call, self._reads_again_after(operation), answers=True)
         form = self._form(operation, run)
         return f"{{operations.{operation.name} ? operations.{operation.name}({variable}) : {form}}}"
 
@@ -1193,6 +1240,7 @@ class LanguageAdapters(InstallPlace):
                 files[root / _FILES_FILE] = self._file_views(peer)
         if any(peer.node_kind for peer in peers.values()):
             files[root / _NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
+            files.update({root / name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE)})
         files.update({root / path: text for path, text in self._practice_kinds(peers).items()})
         if _FIX_SENDING_CLASS in peers and _FAILURE_FIX_CLASS in peers:
             files[root / _PAGE_FAILURES_FILE] = self._page_failures(peers[_FIX_SENDING_CLASS], peers[_FAILURE_FIX_CLASS])

@@ -6,7 +6,7 @@ import { PaneSync } from '@panes-app/pane-actions';
 import { api } from '../knowledge-graph/graph/graph-page';
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views';
 import { NodeEditorView } from './node-editor-view';
-import { SavingView } from '../shared/graph/SavingView';
+import { SavingView } from '@cdd/harness/graph/node-edits-views';
 import './node-editor.css';
 
 const CHOOSE_ONE = 'Choose a node in any pane, or press Edit on one, to edit it here.';

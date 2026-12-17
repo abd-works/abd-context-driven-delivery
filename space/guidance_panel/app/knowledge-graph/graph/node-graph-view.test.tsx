@@ -8,7 +8,7 @@ import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeE
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import { NodeGraphViews } from './node-graph-views';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
-import { DrawnEdits } from '../../shared/graph/drawn-edits';
+import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 
 // node's entry of the tree, holding children.

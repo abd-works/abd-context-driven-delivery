@@ -3,7 +3,7 @@ import { EpicClientGenerated } from '@cdd/practices/stories/model/epic'
 import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
-import { DRAWS_NOTHING, DrawnEdits, type ReadStarted, type Saving } from '@graph-shared/drawn-edits'
+import { DRAWS_NOTHING, DrawnEdits, type ReadStarted, type Saving } from '@cdd/harness/graph/drawn-edits'
 
 import { StoryMapApi } from './story-map-api'
 import { BEING_NAMED, EpicOnPage, IncrementOnPage, addedBefore, addedIn, shownAdding, type Adding, type Answer, type StoryNodeOnPage, type StoryOnPage } from './story-map-nodes'

@@ -3,8 +3,8 @@ import type { Held } from './held';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
-import { ExplorerTrees } from '../../shared/graph/explorer-trees';
-import { DrawnEdits, carryFirstIds, type AnswerSaid, type EditSending, type Saving, type TreeDrawing } from '../../shared/graph/drawn-edits';
+import { ExplorerTrees, carryFirstIds, type TreeDrawing, type TreeSending } from '../../shared/graph/explorer-trees';
+import { DrawnEdits, type AnswerSaid, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
 import { entriesToReadAgain, type ChangesShown } from './graph-changes';
@@ -28,7 +28,7 @@ interface ExplorerFilterState {
   trees: Held<ExplorerTrees>;
   // What the pane says of the edits sent: Saving, Saved, or why one failed.
   saving: Held<Saving>;
-  drawn: DrawnEdits;
+  drawn: DrawnEdits<ExplorerTrees>;
   // The filter and the files the trees on the page were read with; null with no trees.
   shown: MutableRefObject<ReadWith | null>;
   // The panel's filter as one text.
@@ -45,7 +45,7 @@ interface ExplorerFilterState {
 
 // The trees the pane keeps and the filter they are read with: what the guidance panel has chosen, its only filter (the
 // person, 2026-12-15: "you can kill this we dont need connectors any more").
-export class ExplorerFilter implements EditSending, ChangesShown {
+export class ExplorerFilter implements TreeSending, ChangesShown {
   constructor(private readonly state: ExplorerFilterState) {}
 
   get trees(): ExplorerTrees {
@@ -165,7 +165,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   const saving = useState<Saving>({ state: 'idle' });
   const [, showTrees] = trees;
   const [, showSaving] = saving;
-  const drawn = useRef<DrawnEdits | null>(null);
+  const drawn = useRef<DrawnEdits<ExplorerTrees> | null>(null);
   drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { showTrees(shown); showSaving(said); }, carryFirstIds);
   const filter = new ExplorerFilter({
     trees,

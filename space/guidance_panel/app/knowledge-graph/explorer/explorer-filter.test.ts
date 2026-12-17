@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
-import { ExplorerTrees } from '../../shared/graph/explorer-trees';
-import { DrawnEdits, carryFirstIds } from '../../shared/graph/drawn-edits';
+import { ExplorerTrees, carryFirstIds } from '../../shared/graph/explorer-trees';
+import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { failures } from '../graph/graph-page';
 import { ExplorerFilter } from './explorer-filter';
 import type { LoadStatus } from './load-status';

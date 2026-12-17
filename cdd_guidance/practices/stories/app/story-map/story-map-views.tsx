@@ -6,7 +6,7 @@
 import React, { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
-import { SavingView } from '@graph-shared/SavingView';
+import { SavingView } from '@cdd/harness/graph/node-edits-views';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { StoryMapClient } from './story-map-client';

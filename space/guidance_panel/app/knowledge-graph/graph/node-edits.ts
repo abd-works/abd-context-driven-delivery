@@ -1,9 +1,8 @@
 import type { BatchEdit } from '@cdd/cdd-shared';
 import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
 import { GraphClientGenerated } from '@cdd/harness/graph/graph';
-import type { TreeDrawing } from '../../shared/graph/drawn-edits';
 import { failures } from './graph-page';
-import type { TreePlace } from '../../shared/graph/explorer-trees';
+import type { TreeDrawing, TreePlace } from '../../shared/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
 import type { NodeClient, NodeKind, NodePlace } from '@cdd/cdd-node-kinds';
 import { placeOf } from './node-graph-views';
@@ -17,7 +16,7 @@ export type ChildAdding = { label: string; edit: (name: string) => BatchEdit };
 export class NodeEditRefused extends Error {}
 
 // What an edit that threw tells, once: a refusal written for the person is said by Not saved beside the edits
-// (DrawnEdits), so it goes nowhere else; any other failure goes to the failure pane, which sends it to the chat to fix.
+// (DrawnEdits, the base node's sending), so it goes nowhere else; any other failure goes to the failure pane, which sends it to the chat to fix.
 // Handed to the failure pane as well, a refusal was said twice and sent the chat a failure to fix that was the person's
 // to read (card c2edf049b896, from the review of 087f5bcfa356).
 export function editFailed(failure: unknown, context: string): void {
@@ -51,9 +50,11 @@ export function added(editing: NodeEditing, under: string, adding: ChildAdding, 
 // node. A refusal written for the person is thrown as NodeEditRefused; any other failure by its kind.
 export function renamed(editing: NodeEditing, node: NodeData, name: string): Promise<BatchAnsweredData | null> {
   const edits = editing.views.of(node)?.client(editing.api, node.file_named_by_tools, node.path).edits;
-  if (!edits?.rename) return Promise.resolve(null);
+  // Bound before the send, which TypeScript does not narrow edits in; each generated edit reads its node's place from its edits.
+  const rename = edits?.rename?.bind(edits);
+  if (!rename) return Promise.resolve(null);
   const send = async () => {
-    const answer = await batchSent(editing, edits.rename(name));
+    const answer = await batchSent(editing, rename(name));
     const now = changedOf(answer)[0];
     if (now) editing.changed?.(node.node_id, now.entry.node);
     return answer;
@@ -72,9 +73,11 @@ export function renamed(editing: NodeEditing, node: NodeData, name: string): Pro
 // with or without anything in its answer, removed the node (card d0bd7ea6b8b4).
 export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsweredData | null> {
   const edits = editing.views.of(node)?.client(editing.api, node.file_named_by_tools, node.path).edits;
-  if (!edits?.remove) return Promise.resolve(null);
+  // Bound before the send, which TypeScript does not narrow edits in; each generated edit reads its node's place from its edits.
+  const remove = edits?.remove?.bind(edits);
+  if (!remove) return Promise.resolve(null);
   const send = async () => {
-    const answer = await batchSent(editing, edits.remove());
+    const answer = await batchSent(editing, remove());
     editing.removed?.(node);
     return answer;
   };

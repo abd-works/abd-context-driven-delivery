@@ -3,7 +3,8 @@ import { useSyncExternalStore } from 'react'
 import { GraphClientGenerated, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { RangeData, SessionFileData } from '@cdd/space/session/session'
 
-import { DRAWS_NOTHING, DrawnEdits, type EditSending, type Saving } from '../graph/drawn-edits'
+import { DRAWS_NOTHING, DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits'
+import type { TreeSending } from '../graph/explorer-trees'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
 import type { SyncedSelection, WindowSync } from '../sync/window-sync'
@@ -44,7 +45,7 @@ const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
 export class ChosenNodes {
   private readonly graph: GraphClientGenerated
   private timer: ReturnType<typeof setTimeout> | null = null
-  private treeSending: EditSending | null = null
+  private treeSending: TreeSending | null = null
   // How the Node Editor draws and says its edits with no tree beside it: drawing nothing, it says Saving, Saved or why
   // an edit was not saved, as every node view does.
   private readonly ownSending = new DrawnEdits<null>(null, () => this.store.change(() => ({})))
@@ -96,7 +97,7 @@ export class ChosenNodes {
   // once and to say Saving and Saved over, else through its own, which draws nothing and says Saving and Saved, with what
   // the edit's answer said beside it, in the Node Editor, the chosen nodes read again once the edit answers. Saved is said as the edit answers, so a read again
   // that is slow or fails never holds it back or turns it into a failure: that read tells its own failure.
-  get sending(): EditSending {
+  get sending(): TreeSending {
     return this.treeSending ?? { sent: async (_drawing, send, _answered, said) => {
       const answer = await this.ownSending.sent(DRAWS_NOTHING, send, undefined, said)
       await this.readAgain().catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit in the Node Editor', { kind: 'file_display' }))
@@ -110,7 +111,7 @@ export class ChosenNodes {
   }
 
   // The Knowledge Graph pane sends the Node Editor's edits through sending while it shows; the call answered stops it.
-  sendEditsThrough(sending: EditSending): () => void {
+  sendEditsThrough(sending: TreeSending): () => void {
     this.treeSending = sending
     return () => {
       if (this.treeSending === sending) this.treeSending = null

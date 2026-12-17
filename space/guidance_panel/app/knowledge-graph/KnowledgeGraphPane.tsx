@@ -11,8 +11,8 @@ import type { NodeEditing } from './graph/node-graph-view';
 import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
-import type { EditSending } from '../shared/graph/drawn-edits';
-import { SavingView } from '../shared/graph/SavingView';
+import type { TreeSending } from '../shared/graph/explorer-trees';
+import { SavingView } from '@cdd/harness/graph/node-edits-views';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { PaneActions, PaneSync } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
@@ -61,7 +61,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
 
 // An edit is drawn on the tree at once and as the graph answered it (ExplorerFilter.sent); the lines of the nodes chosen,
 // which the Content Viewer shows and an edit may change, are read again once it answers, never the trees.
-function sentAndShown(filter: { current: ExplorerFilter }, nodes: ChosenNodes): EditSending {
+function sentAndShown(filter: { current: ExplorerFilter }, nodes: ChosenNodes): TreeSending {
   return {
     async sent(drawing, send, answered, said) {
       const answer = await filter.current.sent(drawing, send, answered, said);

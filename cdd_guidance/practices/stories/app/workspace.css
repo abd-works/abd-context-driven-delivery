@@ -913,6 +913,7 @@ body {
    Graph's, red when an edit was not saved. */
 .status-rail .edit-saving { margin: 0; }
 .status-rail .edit-saving.is-failed { color: var(--error); }
+.edit-saving-note { display: block; white-space: pre-line; }
 
 .status-dot {
   width: 6px;

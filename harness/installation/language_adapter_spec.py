@@ -715,6 +715,7 @@ with description("a language adapter"):
             self.story_map = (out / _ADAPTERS / "practices/stories/model/story-map-views.tsx").read_text(encoding="utf-8")
             self.region = (out / _ADAPTERS / "practices/ux/model/region-views.tsx").read_text(encoding="utf-8")
             self.stories = (out / _ADAPTERS / "practices/stories/stories-node-kinds.tsx").read_text(encoding="utf-8")
+            self.graph_folder = out / _ADAPTERS / "harness/graph"
 
         with after.all:
             made = getattr(self, "made_all", None)
@@ -759,6 +760,22 @@ with description("a language adapter"):
 
             with it("should draw a list of nodes sent by their identity by the field that names each in its file, which the data holds"):
                 expect(self.story_map).to(contain('value={storyMap.scope.map((each) => each.read_path)}'))
+
+        with description("the base node's sending"):
+            with it("should be written beside the graph's client, where the base node lives"):
+                expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("drawn-edits.ts", "node-edits-views.tsx", "graph.ts"))
+
+            with it("should be what a node's view sends each field edit through, so it says Saving and Saved with no hand code"):
+                expect(self.epic).to(contain("onSave={value => viewSending.sent(async () => { await epic."))
+
+            with it("should be what a node's view sends each operation through"):
+                expect(self.epic).to(contain("onRun={values => viewSending.sent(async () => { const answer = await epic.newStory("))
+
+            with it("should say Saving and Saved under the node's view, unless a page lent it its own sending"):
+                expect(self.epic).to(contain("      {viewSending.saying}\n    </section>"))
+
+            with it("should let a page set what its answers say beside Saved"):
+                expect(self.epic).to(contain("  editOptions?: EditOptions\n}"))
 
         with description("each practice's kinds"):
             with it("should list the kind of each node class of the practice"):

@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
+import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
 import { NodeAddView } from '../knowledge-graph/graph/node-add-view';
 import { NameInput, type NodeEditing } from '../knowledge-graph/graph/node-graph-view';
 import { added, childAddings, editFailed, renamed } from '../knowledge-graph/graph/node-edits';
 
 // The node's own values, drawn by its practice's generated whole view over its generated client, holding what the graph
-// answered of the node, so each is saved through the operation that changes it; the whole view shows a box only for a
+// answered of the node, so each is saved through the operation that changes it, sent through the Node Editor's sending
+// (EditsSentThrough), so a value saved is said Saving and Saved where every edit of the page is; the whole view shows a box only for a
 // value the page can read or one that can be added. Under it, Add Child To offers the children
 // its kind declares in Python (NodeKind.childKinds), each added by the node's own node tool through graph.batch, and Rename, which renames it by its own node tool through graph.batch, as the
 // ✎ on the node's tree entry, which opens it here, once did in place. It offers no Remove: the tree's ✕ removes a node,
@@ -18,7 +20,7 @@ export function NodeEditorView({ node, editing }: { node: NodeData; editing: Nod
       <h2 className="node-editor-name">Edit {node.name}</h2>
       {views ? (
         <>
-          {whole}
+          <EditsSentThrough sending={editing.sending}>{whole}</EditsSentThrough>
           <Renaming node={node} editing={editing} />
           <ChildAdding node={node} editing={editing} />
         </>

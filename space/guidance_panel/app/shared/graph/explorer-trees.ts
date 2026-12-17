@@ -1,4 +1,15 @@
 import type { ExplorerEntryData, NodeData, RuleOnNodeData } from '@cdd/harness/graph/graph';
+import type { CarriedOnRead, Drawing, EditSending } from '@cdd/harness/graph/drawn-edits';
+
+// What an edit draws on the Knowledge Graph's trees (Drawing, of the base node's sending).
+export type TreeDrawing = Drawing<ExplorerTrees>;
+
+// How the Knowledge Graph's tree, and the Node Editor while the tree shows, send an edit: drawn on the trees at once.
+export type TreeSending = EditSending<ExplorerTrees>;
+
+// What a read of the trees keeps of the drawings on it: the first id of each node a rename gave another, so a renamed
+// node the person had open stays open.
+export const carryFirstIds: CarriedOnRead<ExplorerTrees> = (read, drawn) => read.withFirstIdsOf(drawn);
 
 // What a row shows for entry: the label Python gave it, which tells it apart from the entries beside it.
 export function labelOf(entry: ExplorerEntryData): string {

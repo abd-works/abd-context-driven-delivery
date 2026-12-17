@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared';
 import type { NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
-import type { EditSending } from '../../shared/graph/drawn-edits';
+import type { TreeSending } from '../../shared/graph/explorer-trees';
 import type { TreePlace } from '../../shared/graph/explorer-trees';
 import { NodeAddView } from './node-add-view';
 import type { NodePlace } from '@cdd/cdd-node-kinds';
@@ -13,7 +13,7 @@ import { placeOf, type NodeGraphViews } from './node-graph-views';
 // does: choose the node and turn the Node Editor on; and what is told of a node an edit gave another id, such as a
 // rename, so what holds it takes the node as it is now (ChosenNodes.nodeChanged); and what is told of a node removed, so
 // what holds it lets it go (ChosenNodes.nodeRemoved).
-export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: EditSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void; removed?: (node: NodeData) => void };
+export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: TreeSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void; removed?: (node: NodeData) => void };
 
 const DRAGGED = 'application/x-cdd-node-place';
 
