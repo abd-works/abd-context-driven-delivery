@@ -466,6 +466,21 @@ class FileComments:
     def _file(self) -> JsonFile:
         return JsonFile(Path(self._held_session.work_folder) / COMMENTS_FILE)
 
+    @property
+    @data_field
+    def not_sent_count(self) -> int:
+        """How many comments, on lines of files and on subjects, no chat has been sent yet: what Send all sends."""
+        return self._counted(NOT_SENT)
+
+    @property
+    @data_field
+    def processed_count(self) -> int:
+        """How many comments the chat they were sent to has processed: what Clear processed deletes."""
+        return self._counted(PROCESSED)
+
+    def _counted(self, state: FileCommentState) -> int:
+        return sum(1 for comment in self._every if comment.state == state)
+
 
 # What parts the fixes of two broken places on the same lines in their one comment.
 _BETWEEN_FIXES = "\n\n"

@@ -10,7 +10,7 @@ from mamba import after, before, context, description, it
 import space.session  # noqa: F401 - registers how a call opens the session it names
 from harness.agent_tools.tool_call import ToolCall
 from harness.chat.chat import KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS
-from space.kanban.session_board_examples import CHECKOUT_CHAT, CHECKOUT_FLOW_IN_SRC_CHECKOUT, EMPTY_CART_COMMENT, ORDER_FILE, ORDER_TEXT, seed_checkout_flow, seed_connected_chat, seed_file_comments
+from space.kanban.session_board_examples import CHECKOUT_CHAT, CHECKOUT_FLOW_IN_SRC_CHECKOUT, EMPTY_CART_COMMENT, LINE_30_COMMENT, ORDER_FILE, ORDER_TEXT, seed_checkout_flow, seed_comment_shown_in_chat, seed_connected_chat, seed_file_comments
 from space.kanban.session_board_tiers import DomainTier
 from space.session.files.file_comments import FileCommentNoLongerOnItsLinesError, FileComments
 from space.session.session import SessionNotFoundError
@@ -155,3 +155,23 @@ with description("a file comment the chat refused") as self:
 
         with it("should still read not sent"):
             expect([comment.state for comment in _comments(self.world).comments]).to(equal(["not_sent"]))
+
+
+# The guidance panel shows how many of the session's comments are not sent and how many the chat has processed, as
+# FileComments answers them (card 992fec96083f), so no page counts them by itself.
+with description("the comments of a session counted for the guidance panel") as self:
+    with before.all:
+        self.world = DomainTier().open()
+        seed_comment_shown_in_chat(self.world)
+        seed_file_comments(self.world, LINE_30_COMMENT)
+        self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+        self.counted = _comments(self.world).show()
+
+    with after.all:
+        DomainTier().close(self.world)
+
+    with it("should count the comment not sent yet"):
+        expect(self.counted.not_sent_count).to(equal(1))
+
+    with it("should count the comment the chat has processed"):
+        expect(self.counted.processed_count).to(equal(1))
