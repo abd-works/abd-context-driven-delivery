@@ -280,7 +280,35 @@ class OoadClass(OoadNode):
         heading = self._own_heading_lines("add")
         lines = markdown(name, 1, intent=description.strip()).card_beside(heading.text[0])
         holder = self._graph_node.practice.reading.model_documents.holder_of(self.change_file)
+        if not self._declared_in_code(name):
+            self._declared_in_code_too(name, description)
         return self._joined_with_code(self._taken_in(heading, lambda: heading.put_after(lines), holder))
+
+    def _declared_in_code(self, name: str) -> bool:
+        """Whether code the graph holds declares a class called name, the code under the folder the document describes
+        that declares it read first, for a graph opened by names (*ClassReferences* ``declaring_files_read``)."""
+        node = self._graph_node
+        ClassReferences(node, self._source_root, self.persisted_on).declaring_files_read(PurePosixPath(self.change_file).parent.parent.as_posix(), name)
+        in_graph = node.practice.reading.in_graph
+        return any(each.name == name and Format.from_extension(Path(each.source.file).suffix).is_code for each in in_graph.nodes("OoadClass"))
+
+    def _declared_in_code_too(self, name: str, description: str) -> None:
+        """Declare a class called name just after this class in the code that declares it, in each active code format
+        that does, as ``_declared_after`` declares one, and have the graph take it beside this class, so the card
+        written next is joined to it (``_joined_with_code``): an add on a module's model card left its code without
+        the class, which new_member writes in both (card 5ccdc8d8fc57)."""
+        node = self._graph_node
+        for format, place in node.places.items():
+            writing = {fidelity.name for fidelity in self.fidelities_writing_in(format)} if Format(format).is_code else set()
+            if not any(each.fidelity in writing for each in self.fidelity_formats_on(format)):
+                continue
+            written = self._written_by(format)
+            lines = written.declaration_lines(self.persisted_on.file_texts, None if place.file == node.source.file else place)
+            declared = written.declared_beside(name, description, self._formats_writing(format).adapter_class(format))
+            parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
+            if MovedInGraph(node.practice.reading.in_graph, place.file).added_at(lines.put_after(declared), parent) is None:
+                lines.taken_back()
+                raise OwnLinesNotWritten(self, "add")
 
     def _joined_with_code(self, added: Node) -> Node:
         """The one node the graph holds added by, a class whose card was just written: where code it holds declares a
@@ -288,8 +316,7 @@ class OoadClass(OoadNode):
         (*DescribedClasses*), so the class is not held twice and is answered at the path its code gives it. A graph
         opened by names reads first the code under the folder the document describes that declares it."""
         in_graph = added.practice.reading.in_graph
-        ClassReferences(added, self._source_root, self.persisted_on).declaring_files_read(PurePosixPath(self.change_file).parent.parent.as_posix())
-        if not any(node.name == added.name and Format.from_extension(Path(node.source.file).suffix).is_code for node in in_graph.nodes("OoadClass")):
+        if not self._declared_in_code(added.name):
             return added
         self._read_from_files_again([self.change_file])
         self._added = next(

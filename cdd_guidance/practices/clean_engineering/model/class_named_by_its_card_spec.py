@@ -548,18 +548,6 @@ with description("a class added just after a class card of a module's model mark
         with it("should write it within a second, as one node edit does"):
             expect(self.seconds < 1.0).to(equal(True))
 
-    with description("that the code declares too, named at the path its code gives it"):
-        with before.all:
-            self.project = _ToolsProject()
-            self.project.call("ooad-class.new_class_after", file=_MODEL, read_path=_QUEUE, name="Bot", description="A robot the chat hands cards to.")
-
-        with it("should write the new class's card between that card and the next"):
-            expect(self.project.text(_MODEL)).to(contain("+ show(): Queue\n\n## Bot\n\nA robot the chat hands cards to.\n\n## GivenAnswer\n"))
-
-        with it("should hold the new class in the module the markdown describes, not the code's package"):
-            self.project.call("ooad-class.edit_description", file=_MODEL, read_path="tools/bot", description="A robot.")
-            expect(self.project.text(_MODEL)).to(contain("## Bot\n\nA robot.\n"))
-
     # Card 5ccdc8d8fc57: ooad-class.new_class_after LinkedFile after FileText on space/session/files/.context/files-model.md
     # wrote the card and no class in file_manager.py, which declares FileText, while new_member writes both.
     with context("that the code declares too, with the code's language active"):

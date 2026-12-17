@@ -561,12 +561,11 @@ class ClassReferences:
         name stood only in strings (card 70f94bcaf3b0)."""
         self.read(path for path in self._unread_where(_naming(name)) if not _called(self.imports_in(path), name) and self.names_in(path).names_as_code(name))
 
-    def declaring_files_read(self, folder: str) -> None:
+    def declaring_files_read(self, folder: str, name: str) -> None:
         """Have a graph opened by names read each code file under folder, by its path from the project, whose text
-        declares a class of this one's name and which it has not read, so a card added for that class finds it."""
-        declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(self._node.name)}\b")
+        declares a class called name and which it has not read, so a card added for that class finds it."""
+        declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(name)}\b")
         under = [path for path in GraphSources(self._persisted_on).files if Format.from_extension(path.suffix).is_code and path.is_relative_to(self._root / folder)]
-        name = self._node.name
         self.read(path for path in under if name in (text := self.text_of(path)) and declaring.search(text))
 
     def importing_files(self) -> set[Path]:
