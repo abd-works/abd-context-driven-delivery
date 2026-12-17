@@ -41,7 +41,7 @@ section: body
 |--------|------|
 | `.context/story-map.md`, Load Graph And Show Violations When A Session Opens | Requested (`board-enhancements.md`, "load up from on session open show all violations as a result of graph no need for explicit run"); a file changed afterwards refreshes only that file and updates the counts |
 | commit 6498be9a8 (2026-12-07), `SessionGraph.warm`, `Sessions.warm_open_in`, `OpenSessions._warmed` | Built: a session's graph warms as a chat opens it, held from the saved graph with only the files changed since read again; a view asked for while the warm read runs waits for it instead of starting a second read; a failure of the warm read is written to the session's log |
-| `harness/graph/graph_current_spec.py`, "opened on a folder with nothing saved" | Observed: with no saved graph the whole working copy is read once and saved, saying no graph is saved yet |
+| `harness/graph/page_opened_by_names_spec.py`, "the Graph app's page opened on a project"; `SessionGraph._graph_made` | Observed (2026-12-17): with no saved graph the session's graph opens by the names its files give (`GraphReads.open_names`) and reads no file whole, so a view finds it open at once |
 | `space/kanban/ticket.py` `FidelityProgress.violation_count` | Built (2026-12-16): the counts come from the live graph with no validate run, with the judged findings of the latest report |
 
 #### Scenario: Opening a session shows its graph's violations with no validate run
