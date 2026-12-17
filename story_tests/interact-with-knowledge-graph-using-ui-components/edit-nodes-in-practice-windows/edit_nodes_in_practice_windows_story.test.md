@@ -203,6 +203,7 @@ graph.batch([cart.remove])
 | class | Clean Engineering | class | Shelf | Bookshelf | ooad-class |
 | context | BDD | context | with an empty cart | with no books in the cart | context |
 | background | Stories | background | A full cart | A cart of two books | background |
+| step | Stories | Then step | the cart holds one book | the cart holds a single book | step |
 
 ## Story: Edit Stories Graph In Practice Explorer
 
