@@ -97,6 +97,21 @@ with description("a node an edit changed, answered to the chat") as self:
         with it("should name the scenario by the path its new name gives it"):
             expect(self.sent["read_path"]).to(equal(f"{STORY}/open-one-board"))
 
+    # The step the lines are chained onto is answered as its model shows it, with the lines under it; a line the batch
+    # added there, which no read gave an id or a path, was sent with an empty id and read_path (changes 1545-1549).
+    with context("two And lines chained onto a step in one batch"):
+        with before.all:
+            project = BoardsProject()
+            chained = [{"tool": "step.new_continuation", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{STORY}/open-a-board/step-1", "keyword": "And", "text": text}} for text in ("the board is new", "the board is empty")]
+            self.sent = _sent(project, "graph.batch", edits=chained)
+            self.made = [each["node"] for edit in self.sent["edits"] for each in edit["made"]]
+
+        with it("should name each line under the step by the id the graph holds it by"):
+            expect([each["node_id"] for each in self.sent["answer"]["ands"]]).to(equal([made["node_id"] for made in self.made]))
+
+        with it("should name each line under the step by the path the graph holds it at"):
+            expect([each["read_path"] for each in self.sent["answer"]["ands"]]).to(equal([f"{STORY}/open-a-board/step-1/step-1", f"{STORY}/open-a-board/step-1/step-2"]))
+
 
 with description("a node a view's batch renamed, answered to the view, as the Knowledge Graph's Node Editor renames it") as self:
     with before.all:
@@ -154,6 +169,18 @@ with description("a node a view's batch renamed, answered to the view, as the Kn
 
         with it("should answer the scenario it holds in the file it went into, under the story"):
             expect([(each["under"], each["entry"]["node"]["node_id"].rsplit(":", 1)[-1]) for each in self.edit["made"]]).to(equal([("stories:Story:.context/story-map.md:Close Any Board", "Close a board")]))
+
+    # A later edit of the batch read the moved scenario's step again, and the step's node let go of, with none above it,
+    # was answered at 'step-1' under the scenario (from the review of 223081c30dc0).
+    with context("a story's scenarios moved into another scenarios file, a step of theirs renamed in the same batch"):
+        with before.all:
+            project = BoardsProject({**_CLOSE_FILES, SCENARIOS_FILE: FILES[SCENARIOS_FILE]})
+            moved = {"file": _CLOSE_SCENARIOS, "read_path": _CLOSE_STORY, "into": SCENARIOS_FILE}
+            renamed = {"file": SCENARIOS_FILE, "read_path": f"{_CLOSE_STORY}/close-a-board/step-1", "name": "the Person shuts the board"}
+            self.edit = _viewed(project, [{"tool": "story.move_scenarios_to", "arguments": moved}, {"tool": "step.rename", "arguments": renamed}])["edits"][0]
+
+        with it("should answer each step under the scenario it made at its path under the scenario"):
+            expect([step["node"]["path"] for each in self.edit["made"] for step in each["entry"]["children"]]).to(equal([f"{_CLOSE_STORY}/close-a-board/step-1", f"{_CLOSE_STORY}/close-a-board/step-2"]))
 
     with context("a story renamed that moves its story test with it"):
         with before.all:

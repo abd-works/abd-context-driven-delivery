@@ -152,6 +152,17 @@ _SHOP = {
 }
 _OPEN_A_BOARD = f"{_OPEN_ANY_BOARD}/open-a-board"
 
+# The story Close Any Board beside Open Any Board, its scenario Close a board in a scenarios file of its own in its
+# story's folder, which story.move_scenarios_to moves into the scenarios file of Open Boards.
+_CLOSE_SCENARIOS = "story_tests/show-boards/open-boards/close-any-board/close_any_board_story.test.md"
+_CLOSE_ANY_BOARD = "show-boards/open-boards/close-any-board"
+_CLOSE_A_BOARD = f"{_CLOSE_ANY_BOARD}/close-a-board"
+_CLOSE_FILES = {
+    **BOARD_FILES,
+    MAP_FILE: f"{BOARD_FILES[MAP_FILE]}### (S) Person --> Close Any Board\n",
+    _CLOSE_SCENARIOS: "# Sub-epic: Open Boards\n\n## Story: Close Any Board\n\n#### Scenario: Close a board\n\n*When* the Person closes the board  \n*Then* the list of boards shows\n",
+}
+
 
 def paths_in(answered: object) -> list[str]:
     """The path of each node an answer holds, at any depth, in the order it holds them."""
@@ -308,11 +319,31 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             self.project = BoardsProject()
         with when("the Agent chains two And lines onto that step in one graph.batch through step.new_continuation"):
             chained = [{"tool": "step.new_continuation", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{_OPEN_A_BOARD}/step-1", "keyword": "And", "text": text}} for text in ("the board is new", "the board is empty")]
-            self.made = [[each["entry"]["node"]["path"] for each in edit["made"]] for edit in self.project.call_from_chat("graph.batch", edits=chained)["edits"]]
+            self.batch = self.project.call_from_chat("graph.batch", edits=chained)
+            self.made = [[each["entry"]["node"]["path"] for each in edit["made"]] for edit in self.batch["edits"]]
         with then("the batch answers the first line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1"):
             expect(self.made[0]).to(equal([f"{_OPEN_A_BOARD}/step-1/step-1"]))
         with and_("the batch answers the second line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-2"):
             expect(self.made[1]).to(equal([f"{_OPEN_A_BOARD}/step-1/step-2"]))
+        with and_("the batch's answer, the step the lines were chained onto, names each line under it by the id and the path the graph holds that line at"):
+            held = [(each["entry"]["node"]["node_id"], each["entry"]["node"]["path"]) for edit in self.batch["edits"] for each in edit["made"]]
+            expect([(each["node_id"], each["read_path"]) for each in self.batch["answer"]["ands"]]).to(equal(held))
+    with scenario("Each node under a node a batch made is answered at the path the graph holds it at once the batch is done"):
+        with given("the story Close Any Board holds the scenario Close a board, with the steps the Person closes the board and the list of boards shows, in a scenarios file of its own"):
+            self.project = BoardsProject(_CLOSE_FILES)
+        with when("the Agent moves the scenarios of Close Any Board into the scenarios file of Open Boards and renames the first step of Close a board, in one graph.batch through story.move_scenarios_to and step.rename"):
+            edits = [
+                {"tool": "story.move_scenarios_to", "arguments": {"file": _CLOSE_SCENARIOS, "read_path": _CLOSE_ANY_BOARD, "into": SCENARIOS_FILE}},
+                {"tool": "step.rename", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{_CLOSE_A_BOARD}/step-1", "name": "the Person shuts the board"}},
+            ]
+            call = ToolCall({"edits": edits}, self.project.root, ToolRequest(tool="graph.batch", mcp_host=SimpleNamespace(checkout_toolsets=self.project.server), from_a_view=True))
+            with CALLS_BEING_ANSWERED.answering(call):
+                self.moved = json.loads(json.dumps(self.project.server.answer("graph.batch", call), default=data_of))["edits"][0]["made"]
+            WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
+        with then("the batch answers the scenario it made, Close a board, at show-boards/open-boards/close-any-board/close-a-board"):
+            expect([each["entry"]["node"]["path"] for each in self.moved]).to(equal([_CLOSE_A_BOARD]))
+        with and_("it answers the two steps under Close a board at show-boards/open-boards/close-any-board/close-a-board/step-1 and show-boards/open-boards/close-any-board/close-a-board/step-2, the renamed one among them"):
+            expect([step["node"]["path"] for each in self.moved for step in each["entry"]["children"]]).to(equal([f"{_CLOSE_A_BOARD}/step-1", f"{_CLOSE_A_BOARD}/step-2"]))
     with scenario("A node moved under the top of the map is refused, saying where to drop it"):
         with given("the story map holds the epic Sell Books with the sub-epic Fill Cart"):
             self.project = checkout()

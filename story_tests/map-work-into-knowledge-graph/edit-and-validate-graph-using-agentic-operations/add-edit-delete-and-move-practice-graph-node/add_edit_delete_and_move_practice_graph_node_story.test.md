@@ -102,7 +102,15 @@
 *Given* the first step of the scenario Open a board stands at show-boards/open-boards/open-any-board/open-a-board/step-1  
 *When* the Agent chains two And lines onto that step in one graph.batch through step.new_continuation  
 *Then* the batch answers the first line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1  
-  *And* the batch answers the second line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-2
+  *And* the batch answers the second line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-2  
+  *And* the batch's answer, the step the lines were chained onto, names each line under it by the id and the path the graph holds that line at
+
+#### Scenario: Each node under a node a batch made is answered at the path the graph holds it at once the batch is done
+
+*Given* the story Close Any Board holds the scenario Close a board, with the steps the Person closes the board and the list of boards shows, in a scenarios file of its own  
+*When* the Agent moves the scenarios of Close Any Board into the scenarios file of Open Boards and renames the first step of Close a board, in one graph.batch through story.move_scenarios_to and step.rename  
+*Then* the batch answers the scenario it made, Close a board, at show-boards/open-boards/close-any-board/close-a-board  
+  *And* it answers the two steps under Close a board at show-boards/open-boards/close-any-board/close-a-board/step-1 and show-boards/open-boards/close-any-board/close-a-board/step-2, the renamed one among them
 
 #### Scenario: A node moved under the top of the map is refused, saying where to drop it
 
