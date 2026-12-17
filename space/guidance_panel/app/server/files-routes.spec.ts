@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 
+import type { DrawioOpening } from '../shared/files/files-paths'
 import { LinkedFileNotThere, ProjectFolderMissingError, connectionOf, drawioPageOf, filesRoutes, pageFilesBaseOf, pageLinkedFrom, tellChat } from './files-routes'
 
 // Seed: a folder that is there, and one that is not, such as a ticket's worktree removed while its page stays open.
@@ -179,6 +180,46 @@ describe("a request for the draw.io editor on a diagram", () => {
 
     it('should open the draw.io editor on it', async () => {
       expect(await drawioPageOf(reading().cdd, '.context/story-map.drawio', OPENING, viewer().drawio)).toBe('http://127.0.0.1:8791/edit?f=.context/story-map.drawio')
+    })
+  })
+
+  // Card 62336674eb5e: a Files page opened without ?project= named no project, so the viewer read the path in whichever
+  // project it was started from.
+  describe('from a page that names no project', () => {
+    const SERVER_PROJECT = 'C:/dev/files-server-project'
+    const opened = () => {
+      const openings: DrawioOpening[] = []
+      const { cdd } = cddAnswering({ 'session.read_file': ({ path }) => ({ path, text: '<mxfile/>', version: 'v1', exists: true }) })
+      return { openings, cdd: Object.assign(cdd, { project: SERVER_PROJECT }), drawio: { urlOf: async (_path: string, opening: DrawioOpening = {}) => { openings.push(opening); return '' } } }
+    }
+
+    it('should open the diagram in the project the Files server started in', async () => {
+      const { openings, cdd, drawio } = opened()
+      await drawioPageOf(cdd, '.context/story-map.drawio', { ...OPENING, project: '' }, drawio)
+      expect(openings.map(opening => opening.project)).toEqual([SERVER_PROJECT])
+    })
+  })
+
+  // Card 62336674eb5e: a session that works in the sub-folder src names its files from the project's top, so the diagram is
+  // asked for and opened in the project the page names, by the path the page names.
+  describe('of a session that works in a sub-folder', () => {
+    const IN_SRC = 'src/.context/story-map.drawio'
+    const opened = () => {
+      const openings: { path: string; opening: DrawioOpening }[] = []
+      const { cdd, calls } = cddAnswering({ 'session.read_file': ({ path }) => ({ path, text: '<mxfile/>', version: 'v1', exists: true }) })
+      return { openings, calls, cdd, drawio: { urlOf: async (path: string, opening: DrawioOpening = {}) => { openings.push({ path, opening }); return '' } } }
+    }
+
+    it('should ask the session for the diagram by the path the page names', async () => {
+      const { calls, cdd, drawio } = opened()
+      await drawioPageOf(cdd, IN_SRC, OPENING, drawio)
+      expect(calls.map(call => call.args.path)).toEqual([IN_SRC])
+    })
+
+    it('should open it in the project the page names, by the same path', async () => {
+      const { openings, cdd, drawio } = opened()
+      await drawioPageOf(cdd, IN_SRC, OPENING, drawio)
+      expect(openings.map(each => [each.path, each.opening.project])).toEqual([[IN_SRC, THERE]])
     })
   })
 

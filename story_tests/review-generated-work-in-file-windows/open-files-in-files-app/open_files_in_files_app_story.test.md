@@ -225,7 +225,13 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: 
 *Given* the session works in the sub-folder *src* of the project the Files app is opened on, and the Files app lists *src/.context/story-map.drawio*  
 *When* the Person opens *src/.context/story-map.drawio*  
 *Then* the draw.io editor shows *src/.context/story-map.drawio* from the project's top, the file the session checked, not a *src/src/.context/story-map.drawio* that is not there  
-*Then* the session is asked for the diagram in the project the Files app is opened on, never in *src* as if it were a project of its own
+  *And* the session is asked for *src/.context/story-map.drawio* through the project the Files app is opened on, never through *src* as if it were a project of its own
+
+#### Scenario: Open a diagram from a Files page opened without its project
+
+*Given* the Files app is opened with no project in its address, so it shows the project its Files server started in, and lists *.context/story-map.drawio*  
+*When* the Person opens *.context/story-map.drawio*  
+*Then* the draw.io editor is asked for *.context/story-map.drawio* by its whole path in the project the Files server started in, so a viewer already running from a folder of its own still opens that file
 
 ## Story: Open File In File Browser
 

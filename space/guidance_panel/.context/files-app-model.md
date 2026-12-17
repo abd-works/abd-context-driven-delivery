@@ -9,7 +9,7 @@ The Files app's classes, TypeScript in the master app (`space/guidance_panel/app
 ## FilesLink (shared/files/files-link.ts)
 
 - What the page's File Explorer and Content Viewer are about: the session open in the panel (its name and its `session.json`), and from the page's address the project it is opened on (`?project=`, `project`), the file to open first, the line or heading to open it at, and the chat that opened the page. It names no fidelity and no folder: the guidance panel gives which files to list.
-- A diagram's link names `project`, the one every call of the page names, since the File Explorer names a file from that project's top; never the session's root, which is a sub-folder when the session works in one, so the draw.io viewer opens the file the session checked.
+- A diagram's link names `project`, the one every call of the page names, since the File Explorer names a file from that project's top; never the session's root, which is a sub-folder when the session works in one, so the draw.io viewer opens the file the session checked. On a page opened without `?project=` it names none, and the Files server names the project it started in (`drawioPageOf`), the one the page shows, so the viewer is never left to read the path in whichever project it was started from.
 
 ## FilesPage (shared/files/files-page.ts)
 
