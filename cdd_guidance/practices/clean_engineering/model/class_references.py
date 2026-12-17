@@ -661,6 +661,39 @@ class ClassReferences:
     def code_index(self) -> "CodeIndex | None":
         return self.clean_engineering.reading.code_index if self.clean_engineering is not None else None
 
+    def classes_extended(self, declared: Node) -> list[Node]:
+        """Each class declared extends, at any depth, nearest first, as the graph's edges from its code say; a graph
+        opened by names first reads the files the code of each imports its bases from. The one walk up the classes a
+        member edit asks (card adbdfb982e64)."""
+        found: list["Node"] = []
+        waiting = [declared]
+        while waiting:
+            each = waiting.pop(0)
+            self._bases_read(each)
+            for base in self.extended_by(each):
+                if base is not declared and base not in found:
+                    found.append(base)
+                    waiting.append(base)
+        return found
+
+    def classes_extending(self, declared: Node) -> list[Node]:
+        """Each class that extends declared, at any depth, nearest first, as the graph's edges to it from their code
+        say; a graph opened by names first reads each file that names the class, where a class extending it may be
+        declared. The one walk down the classes a member edit asks (card adbdfb982e64)."""
+        found = [declared]
+        for each in found:
+            if self.is_opened_by_names:
+                self.read(self.files_naming_class(each.name))
+            found += [edge.parent for edge in self.edges_to(each) if edge.kind == "baseClass" and edge.parent not in found]
+        return found[1:]
+
+    def _bases_read(self, declared: "Node") -> None:
+        """Have a graph opened by names read the files the code of declared imports its bases from."""
+        written = {str(base).split("[")[0].split("<")[0].strip().rsplit(".", 1)[-1] for base in declared.get_fact("bases") or []} if declared.has_fact("bases") else set()
+        code = [place.file for format, place in declared.places.items() if Format(format).is_code]
+        if written and code:
+            self.read(path for file in code for path in self.files_followed(self.root / file, written))
+
 
 def _called(references: Iterable, name: str) -> list[ClassReference]:
     """The references, each kept as a pair of the module and the name, that bring in name, or every name by a star."""

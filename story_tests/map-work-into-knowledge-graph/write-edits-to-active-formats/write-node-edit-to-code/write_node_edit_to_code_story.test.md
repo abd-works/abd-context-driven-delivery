@@ -345,3 +345,19 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
 *Then* the edit is refused, saying *NodeChange* holds a member of that name already  
 *Then* `harness/graph/change_log.py` holds the hand edit and *ChangeLog*'s `append` as it was, and the card of *ChangeLog* is as it was
 
+#### Scenario: A member renamed to a name a class two levels below it was given by hand since the graph read it is refused
+
+*Given* the markdown format is active for the Clean Engineering practice's model, and python for its code, and `harness/graph/change_log.py` declares the class *ChangeLog*, *Ledger* extending it and *Journal* extending *Ledger*, and `harness/graph/.context/change-log-persistence-model.md` holds the card of *ChangeLog* with its operation `append`  
+  *And* someone then wrote the operation `flush(self) -> None` on *Journal* by hand in `harness/graph/change_log.py`  
+*When* the **Agent** renames the operation `append` of the class *ChangeLog* to `flush` through its node tool, naming it by its card  
+*Then* the edit is refused, naming *Journal* as a class that extends *ChangeLog* and holds `flush` already, and the line of `harness/graph/change_log.py` that declares it  
+  *And* `harness/graph/change_log.py` holds the hand edit and *ChangeLog*'s `append` as it was, and the card of *ChangeLog* is as it was
+
+#### Scenario: A member moved to a class whose subclass was given a member of its name by hand since the graph read it is refused
+
+*Given* the markdown format is active for the Clean Engineering practice's model, and python for its code, and `harness/graph/change_log.py` declares the classes *NodeChange* and *ChangeLog*, and `harness/graph/.context/change-log-persistence-model.md` holds the card of each  
+  *And* someone then wrote the class *KeptChange* extending *NodeChange*, with the operation `append(self) -> None`, by hand in `harness/graph/change_log.py`  
+*When* the **Agent** moves the operation `append` of the class *ChangeLog* to the class *NodeChange* through its node tool, naming it by its card  
+*Then* the edit is refused, naming *KeptChange* as a class that extends *NodeChange* and holds `append` already  
+  *And* `harness/graph/change_log.py` holds the hand edit and *ChangeLog*'s `append` as it was, and the card of *ChangeLog* is as it was
+

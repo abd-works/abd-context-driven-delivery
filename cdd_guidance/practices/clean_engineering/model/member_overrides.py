@@ -131,14 +131,14 @@ class MemberOverrides:
         """The class that declares member, one of ``members``."""
         return self._index.class_declaring(member)
 
-    def taken(self) -> "tuple[Node, Node, Node] | None":
+    def taken(self) -> "tuple[Node, Node, Node, Node] | None":
         """The first of ``members`` whose class extends, or is extended by, one that declares a member of the name they
-        are renamed to, which would then override or be overridden by it: the member, that class and its member; none
-        when none does."""
+        are renamed to, which would then override or be overridden by it: the member, its class, that other class and
+        its member; none when none does."""
         for member, declaring in zip(self.members, self._classes):
             for related in (*self._extended_by(declaring), *self._extending(declaring)):
                 if (held := self._declared_on(related, self._name)) is not None:
-                    return member, related, held
+                    return member, declaring, related, held
         return None
 
     ## the files read
@@ -240,18 +240,10 @@ class MemberOverrides:
                     self.members.append(held)
 
     def _extended_by(self, declaring: "Node") -> "list[Node]":
-        """Each class declaring extends, at any depth."""
-        found = [declaring]
-        for each in found:
-            found += [base for base in self._references.extended_by(each) if base not in found]
-        return found[1:]
+        return self._references.classes_extended(declaring)
 
     def _extending(self, declaring: "Node") -> "list[Node]":
-        """Each class that extends declaring, at any depth, by its name in code."""
-        found = [declaring]
-        for each in found:
-            found += [edge.parent for edge in self._references.edges_to(each) if edge.kind == "baseClass" and edge.parent not in found]
-        return found[1:]
+        return self._references.classes_extending(declaring)
 
     def _declared_on(self, declaring: "Node", name: str) -> "Node | None":
         """The member called name declaring's own code declares: its property before the operation that reads it."""

@@ -144,7 +144,9 @@ class MemberNotRenamable(ValueError):
     a name of its own."""
 
     def __init__(self, oclass: "OoadClass", member: str, name: str, at: str, holder: str = "") -> None:
-        held = f"{holder}, which {oclass.name} extends or is extended by, holds {name} already" if holder else f"it already holds {name}"
+        """holder, when given, names the related class that holds name and how it is related, such as `Journal, which
+        extends ChangeLog`."""
+        held = f"{holder}, holds {name} already" if holder else f"it already holds {name}"
         super().__init__(f"cannot rename {member} of {oclass.name} to {name}: {held}, at {at}, and a name is held once among a class's members; rename one of them to a name of its own")
         self.member = member
         self.name = name
@@ -725,7 +727,10 @@ class OoadClass(OoadNode):
         from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration
 
         held, declared = self._member_at(member), MemberDeclaration.read(declaration, description)
-        self.member_edits.refused_if_related_changed()
+        if declared.name != held.name:
+            # Only a new name is judged against other classes' members; a description or a signature decides nothing
+            # from them, so their code is not read (card adbdfb982e64).
+            self.member_edits.refused_if_related_changed()
         self.member_edits.redeclared(held, declared)
         old, names_left, callers = held.name, None, None
         if declared.name != old and not {old, declared.name} & {self.name, *CONSTRUCTOR_NAMES}:

@@ -584,3 +584,34 @@ with description("a concept, an invariant and a relationship edit of a class who
 
     with it("should write each edit on top of it"):
         expect([text in self.card for text in ("// Clearing the Tray", "the till is open", "1..*")]).to(equal([True, True, True]))
+
+
+# Card adbdfb982e64: a move into a class checked the classes it extends, not those that extend it, and only those a graph
+# opened by names had read, so a member of the moved one's name on a class in another file was overridden unseen.
+_STACK, _STACK_FILE = "desk/stack", "desk/stack.py"
+_STACKED = {
+    **FILES,
+    _STACK_FILE: '''class Stack:
+    """Lines kept in order."""
+
+
+class Shelf:
+    """Where lines are set down."""
+
+    def hold(self) -> None:
+        pass
+''',
+    DESK: FILES[DESK].replace("from dataclasses import dataclass\n", "from dataclasses import dataclass\n\nfrom desk.stack import Stack\n").replace("class Tray:", "class Tray(Stack):"),
+}
+
+with description("a member moved to a class that a class of another file extends, which holds a member of its name"):
+    with context("in a graph that has read only the file of the class moved to"):
+        with before.all:
+            self.project = EditedProject(_STACKED, is_read=False)
+            self.refused = self.project.refusal("ooad-class.move_member_to", file=_STACK_FILE, read_path="desk/shelf", member="desk/shelf/hold", to=_STACK)
+
+        with it("should refuse the move, naming the class that extends it"):
+            expect(self.refused).to(contain("Tray, which extends Stack, holds a member of that name already"))
+
+        with it("should leave the class moved to as it was"):
+            expect(self.project.texts[_STACK_FILE]).to(equal(_STACKED[_STACK_FILE]))

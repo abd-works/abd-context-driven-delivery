@@ -18,6 +18,12 @@ from harness.graph.waiting_shop_spec_support import CALLER, CARD, FILES, TASK, S
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
+# A class the desk's Tray extends, in a file of its own (card adbdfb982e64).
+_STACK = "desk/stack.py"
+_STACK_TEXT = '''class Stack:
+    """Lines kept in order."""
+'''
+
 _JOB, _DRAWING = "work/job.py", "cart/.context/cart-model.drawio"
 _EMPTY = '<mxfile><diagram id="cart" name="cart"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>'
 _FOLDER = "story_tests/show-boards/open-boards/open-any-board"
@@ -190,6 +196,25 @@ with description("a file a person wrote in on other lines than a node tool's edi
 
         with it("should hold what the person wrote and each member added"):
             expect(["emptied by hand" in self.code, "def close(self)" in self.code, "def open(self)" in self.code]).to(equal([True, True, True]))
+
+    with context("of the code of a class another class extends, given the description of a member of that other class"):
+        with before.all:
+            files = {**DESK_FILES, _STACK: _STACK_TEXT, DESK: DESK_FILES[DESK].replace("from dataclasses import dataclass\n", "from dataclasses import dataclass\n\nfrom desk.stack import Stack\n").replace("class Tray:", "class Tray(Stack):")}
+            self.project = EditedProject(files)
+            self.stack = _STACK_TEXT + "\n    def hold(self) -> None:\n        pass\n"
+            _saved_a_minute_ago(self.project.root / _STACK, self.stack)
+            self.refused = self.project.refusal("ooad-class.edit_member", file=DESK_CARD, read_path="desk/tray", member="desk/tray/empty", declaration="empty(): None", description="Empty the tray at the end of the day.")
+            self.told = [self.project.graph.changes.failure_of(format) for format in ("markdown", "python")]
+
+        with it("should answer the edit, refusing nothing"):
+            expect(self.refused).to(equal(""))
+
+        with it("should leave no failure waiting in the change log for the card or the code"):
+            expect(self.told).to(equal(["", ""]))
+
+        with it("should hold what the person wrote in the other class's code and the description written"):
+            texts = [(self.project.root / file).read_text(encoding="utf-8") for file in (_STACK, DESK)]
+            expect([texts[0] == self.stack, "Empty the tray at the end of the day." in texts[1]]).to(equal([True, True]))
 
     with context("of a story test, given a step of its scenario"):
         with before.all:

@@ -110,17 +110,26 @@ class MemberEdits:
 
     def moved_to(self, member: "Node", path: str) -> None:
         """Refuse a move of member to the class at path when it cannot hold it (*MemberNotMovable*), judged on the code of
-        that class and the classes related to it as their files are now (``refused_if_related_changed``)."""
+        that class and the classes related to it as their files are now (``refused_if_related_changed``): it holds a
+        member of that name, or a class that extends it, at any depth, does, whose member would then override the one
+        moved there (card adbdfb982e64)."""
         target = self._class_node(path)
         if target is None:
             raise MemberNotMovable(member.path, f"no class is at {path!r}")
         self.refused_if_related_changed(target)
         if target is self._node or any(each.local_name == member.local_name for each in self._members_of(target)):
             raise MemberNotMovable(member.path, f"{path} already holds a member of that name")
+        references = self._class.references
+        extending = next((each for each in references.classes_extending(target) if each is not self._node and self._holds_name(each, member)), None)
+        if extending is not None:
+            raise MemberNotMovable(member.path, f"{extending.name}, which extends {target.name}, holds a member of that name already, which would override it")
         declared_in = [format for format in member.places if Format(format).is_code]
         missing = [format for format in declared_in if format not in target.places]
         if missing:
             raise MemberNotMovable(member.path, f"no {missing[0]} declares {path}, so its body would be lost")
+
+    def _holds_name(self, node: "Node", member: "Node") -> bool:
+        return any(each.local_name == member.local_name for each in self._members_of(node))
 
     def _members_of(self, node: "Node") -> list:
         edges = node.practice.reading.in_graph.edge_index.leaving(node)
@@ -165,8 +174,10 @@ class MemberEdits:
         from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotRenamable
 
         if (taken := overrides.taken()) is not None:
-            member, declaring, held = taken
-            raise MemberNotRenamable(self._class, member.name, name, f"{held.source.file}:{held.source.start_line}", declaring.name)
+            member, declaring, related, held = taken
+            extends = related in self._class.references.classes_extending(declaring)
+            relation = f"which extends {declaring.name}" if extends else f"which {declaring.name} extends"
+            raise MemberNotRenamable(self._class, member.name, name, f"{held.source.file}:{held.source.start_line}", f"{related.name}, {relation}")
 
     def refused_if_held(self, read: "OoadClass", declaration: str, members: Optional[MemberLines] = None) -> None:
         """Refuse the member declaration writes when read, the class as the file its tools name it by writes it, holds
@@ -200,7 +211,7 @@ class MemberEdits:
             return
         self.refused_if_related_changed()
         local = Name(member.name).kebab
-        for base in self._extended(self._node):
+        for base in self._class.references.classes_extended(self._node):
             held = next((each for each in self._members_of(base) if each.local_name == local), None)
             if held is not None:
                 raise MemberInherited(self._class, held.name, base.name, f"{held.source.file}:{held.source.start_line}")
@@ -209,48 +220,19 @@ class MemberEdits:
         """Refuse a member edit before it decides from what the graph holds of other classes' code, when a code file of
         a class this one extends or that extends it, at any depth, changed by hand since the graph read it
         (*FileChangedOutside*); with target, the class a member moves to, that class's code and the code of the classes
-        it extends too. The edit then reads that file into the graph and is made again on what it now holds
+        it extends and that extend it, at any depth, too (card adbdfb982e64). The edit then reads that file into the graph and is made again on what it now holds
         (``PersistentNode._after_hand_edit``), so a member given one of them by hand is seen: a rename onto its name, or
         a move into a class given one of the member's name, is refused instead of written over it (card 34030b28e0a1).
         Every member edit that decides from another class's members calls this one check: ``new_member``,
         ``rename_member``, ``edit_member`` and ``move_member_to``. The class's own code file alone is not refused: its
         own write takes a hand edit in (``WritesWaiting.edited_as_read``)."""
-        related = [*self._extended(self._node), *self._extending(self._node)]
+        references = self._class.references
+        related = [*references.classes_extended(self._node), *references.classes_extending(self._node)]
         if target is not None and target is not self._node:
-            related += [target, *self._extended(target)]
+            related += [target, *references.classes_extended(target), *references.classes_extending(target)]
         texts, root = self._class.persisted_on.file_texts, self._class._source_root
         for file in {place.file for each in related for format, place in each.places.items() if Format(format).is_code}:
             texts.refused_if_changed_outside(root / file)
-
-    def _extended(self, node: "Node") -> "list[Node]":
-        """Each class node extends, at any depth, nearest first; a graph opened by names first reads the files that
-        declare them."""
-        references = self._class.references
-        found: list["Node"] = []
-        waiting = [node]
-        while waiting:
-            declared = waiting.pop(0)
-            self._bases_read(references, declared)
-            for base in references.extended_by(declared):
-                if base is not node and base not in found:
-                    found.append(base)
-                    waiting.append(base)
-        return found
-
-    def _extending(self, node: "Node") -> "list[Node]":
-        """Each class that extends node, at any depth, as the graph's edges from its code to node say."""
-        references = self._class.references
-        found = [node]
-        for each in found:
-            found += [edge.parent for edge in references.edges_to(each) if edge.kind == "baseClass" and edge.parent not in found]
-        return found[1:]
-
-    def _bases_read(self, references: Any, declared: "Node") -> None:
-        """Have a graph opened by names read the files the code of declared imports its bases from."""
-        written = {str(base).split("[")[0].split("<")[0].strip().rsplit(".", 1)[-1] for base in declared.get_fact("bases") or []} if declared.has_fact("bases") else set()
-        code = [place.file for format, place in declared.places.items() if Format(format).is_code]
-        if written and code:
-            references.read(path for file in code for path in references.files_followed(references.root / file, written))
 
     ## written in code
 
