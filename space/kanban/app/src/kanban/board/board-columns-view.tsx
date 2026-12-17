@@ -110,7 +110,7 @@ function DropZoneView({ accepts, onDrop, onItemDrop, acceptsItem = () => true, t
     const ticket = page.board.ticketAt(address)
     const found = onItemDrop ? page.board.backlogItems.find(entry => entry.address === address) : undefined
     const item = found && acceptsItem(found) ? found : undefined
-    return { ticket, item, isAccepted: (ticket !== undefined && (ticket.isStacked || accepts(ticket))) || item !== undefined }
+    return { ticket, item, isAccepted: (ticket !== undefined && (ticket.client.isStacked || accepts(ticket))) || item !== undefined }
   }
   const isAccepted = state.dragged !== null && draggedNow().isAccepted
   const draggedOver = (event: DragEvent) => {
@@ -124,7 +124,7 @@ function DropZoneView({ accepts, onDrop, onItemDrop, acceptsItem = () => true, t
     const { ticket, item, isAccepted: wasAccepted } = draggedNow()
     page.store.change({ dragged: null })
     if (item && onItemDrop) void onItemDrop(item)
-    else if (ticket?.isStacked && !takesStacked) void leaveParent(ticket, event)
+    else if (ticket?.client.isStacked && !takesStacked) void leaveParent(ticket, event)
     else if (ticket && wasAccepted) void onDrop(ticket, event)
   }
   const shown = [className, isAccepted ? 'is-drop-zone' : '', isAccepted && isOver ? 'is-drop-over' : ''].filter(Boolean).join(' ')
@@ -155,7 +155,7 @@ function StageListView({ column, done, children }: { column: ColumnClient; done:
 
 // Main, the default session, is no ticket of its own, so the board draws no card for it.
 function TicketListView({ tickets: listed, spot }: { tickets: TicketClient[]; spot: CardSpot }) {
-  const tickets = listed.filter(ticket => !ticket.isMain)
+  const tickets = listed.filter(ticket => !ticket.client.isMain)
   return (
     <>
       {tickets.map(ticket => (
@@ -210,7 +210,7 @@ export function BoardColumnsView() {
 // A ticket can leave its column between reads, by a move made in the chat, so an open card lets go of a ticket that is gone.
 function useKeptSelection(): void {
   const { page, state } = useBoard()
-  const isGone = state.board !== null && state.openCard !== null && !page.board.tickets.some(ticket => ticket.name === state.openCard)
+  const isGone = state.board !== null && state.openCard !== null && !page.board.tickets.some(ticket => ticket.client.name === state.openCard)
   useEffect(() => {
     if (isGone) page.cards.closeCard()
   }, [isGone, page, state.openCard])

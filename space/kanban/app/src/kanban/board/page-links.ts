@@ -43,7 +43,7 @@ export class PageLinks {
   // The ticket a link names, the board read first when it has not been yet.
   private async ticketNamed(name: string): Promise<TicketClient | undefined> {
     if (!this.page.store.state.board) await this.page.reader.refresh()
-    return this.page.board.tickets.find(shown => shown.name === name)
+    return this.page.board.tickets.find(shown => shown.client.name === name)
   }
 
   // The ticket and fidelity a report or help link names, the ticket selected; none, said, when the board has neither.

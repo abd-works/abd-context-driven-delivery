@@ -80,13 +80,13 @@ describe('Display Child Tickets In Parent', () => {
   it("should give a parent its children as the page's tickets", async () => {
     writeChild('confirm-order')
     const { page } = await board.page()
-    expect(ticketOn(page, ACTIVE).childTickets.map(child => [child.name, child.isStacked])).toEqual([['confirm-order', true]])
+    expect(ticketOn(page, ACTIVE).childTickets.map(child => [child.client.name, child.client.isStacked])).toEqual([['confirm-order', true]])
   })
 
   it('should find a child stacked in its parent by its address, though no column shows it', async () => {
     writeChild('confirm-order')
     const { page } = await board.page()
-    expect(page.board.ticketAt('Discovery/confirm-order')?.name).toBe('confirm-order')
+    expect(page.board.ticketAt('Discovery/confirm-order')?.client.name).toBe('confirm-order')
   })
 
   // A parent dropped on a stage moves there with its open children (card 65f1510b86a4), so every stage's list lights
@@ -110,12 +110,12 @@ describe('Display Child Tickets In Parent', () => {
       writeChild('confirm-order')
       const { page, asked } = await board.page()
       await ticketOn(page, ACTIVE).childTickets[0].drops.dropInStage('Specification', false, true)
-      return { child: page.board.tickets.find(ticket => ticket.name === 'confirm-order')!, asked }
+      return { child: page.board.tickets.find(ticket => ticket.client.name === 'confirm-order')!, asked }
     }
 
     it('should land the child in that stage, pulled out of its parent', async () => {
       const { child } = await dropped()
-      expect([child.column.name, child.isPulledOut]).toEqual(['Specification', true])
+      expect([child.client.column.name, child.client.isPulledOut]).toEqual(['Specification', true])
     })
 
     // Python pulls it out and moves it in one call, so a drop it refuses leaves the child in its parent's card.
@@ -190,23 +190,23 @@ describe('Move Ticket', () => {
   it('should close a ticket not opened at once when it is dropped on Complete', async () => {
     const { page } = await board.page()
     await ticketOn(page, OTHER).drops.dropOn('Complete')
-    expect(page.board.tickets.find(ticket => ticket.name === OTHER)?.column.name).toBe('Complete')
+    expect(page.board.tickets.find(ticket => ticket.client.name === OTHER)?.client.column.name).toBe('Complete')
   })
 
   it('should let a card be dropped above a card in any stage and in Complete', async () => {
     const { page } = await board.page()
     const dragged = ticketOn(page, OTHER).drops
-    const closed = page.board.tickets.find(ticket => ticket.isClosed)!
+    const closed = page.board.tickets.find(ticket => ticket.client.isClosed)!
     expect([dragged.canDropAbove(ticketOn(page, 'almost-shipped')), dragged.canDropAbove(closed), dragged.canDropAbove(ticketOn(page, OTHER))]).toEqual([true, true, false])
   })
 
   describe('that a person has dropped above a closed ticket, and was never opened', () => {
     async function dropped() {
       const { page } = await board.page()
-      const closed = page.board.tickets.find(ticket => ticket.isClosed)!
+      const closed = page.board.tickets.find(ticket => ticket.client.isClosed)!
       await ticketOn(page, OTHER).drops.dropAbove(closed)
-      const names = page.board.columnNamed('Complete')!.tickets.map(ticket => ticket.name)
-      return { names, closed: closed.name }
+      const names = page.board.columnNamed('Complete')!.tickets.map(ticket => ticket.client.name)
+      return { names, closed: closed.client.name }
     }
 
     it('should close at once and show just above that ticket in Complete', async () => {
@@ -220,7 +220,7 @@ describe('Move Ticket', () => {
       const { page } = await board.page()
       await ticketOn(page, OTHER).moveBefore('almost-shipped')
       const column = page.board.columnNamed('Hardening')
-      return [...(column?.inProgress ?? []), ...(column?.done ?? [])].map(ticket => ticket.name)
+      return [...(column?.inProgress ?? []), ...(column?.done ?? [])].map(ticket => ticket.client.name)
     }
 
     it("should show just above that ticket in its stage's list", async () => {
@@ -361,7 +361,7 @@ describe('Close Active Session', () => {
 
   it('should leave the ticket in its column', async () => {
     const { page } = await closed()
-    expect(ticketOn(page, ACTIVE).column.name).toBe('Discovery')
+    expect(ticketOn(page, ACTIVE).client.column.name).toBe('Discovery')
   })
 })
 
@@ -481,7 +481,7 @@ describe('Open Ticket Chat', () => {
     it('should open no worktree and no chat on a press', async () => {
       const { page } = await board.page()
       await ticketOn(page, ACTIVE).selection.choose()
-      expect([ticketOn(page, ACTIVE).worktree, board.openedChats()]).toEqual(['', []])
+      expect([ticketOn(page, ACTIVE).client.worktree, board.openedChats()]).toEqual(['', []])
     })
 
     // Reported 2026-12-02: a comment's Send with no chat named the ticket as the chat, and cdd said the chat called
@@ -491,7 +491,7 @@ describe('Open Ticket Chat', () => {
       await board.chat('chat-1').checkIn()
       await page.chat.follow()
       const comments = ticketOn(page, ACTIVE).comments
-      const subject = ticketOn(page, ACTIVE).prompts.comment_subject
+      const subject = ticketOn(page, ACTIVE).client.prompts.comment_subject
       await comments.composingOn(subject).addAndSend('Split out the refunds')
       expect([asked.filter(request => request.path.includes('file-comments') && request.path.endsWith('/send')), page.store.state.toasts.at(-1)?.text]).toEqual([[], 'No chat works on checkout-flow yet: open its chat from its card, or pick one in the chat list.'])
     })
@@ -554,12 +554,12 @@ describe('Open Ticket Chat', () => {
 
     it('should open its worktree', async () => {
       const { page } = await clicked()
-      expect(ticketOn(page, ACTIVE).worktree).not.toBe('')
+      expect(ticketOn(page, ACTIVE).client.worktree).not.toBe('')
     })
 
     it('should open the new chat on that worktree', async () => {
       const { page, opened } = await clicked()
-      expect(new URL(opened[0]!).searchParams.get('folder')).toBe(ticketOn(page, ACTIVE).worktree)
+      expect(new URL(opened[0]!).searchParams.get('folder')).toBe(ticketOn(page, ACTIVE).client.worktree)
     })
   })
 
@@ -567,25 +567,25 @@ describe('Open Ticket Chat', () => {
   describe('with a ticket in Complete', () => {
     it('should open no new chat', async () => {
       const { page } = await board.page()
-      await page.board.tickets.find(ticket => ticket.name === 'shipped-work')!.chatOpening.open()
+      await page.board.tickets.find(ticket => ticket.client.name === 'shipped-work')!.chatOpening.open()
       expect(board.openedChats()).toEqual([])
     })
   })
 
   // Complete holds every ticket ever closed, so the board sends each as a summary without its progress.
   describe('with a ticket in Complete, sent as a summary', () => {
-    const shipped = (page: BoardPage): TicketClient => page.board.columnNamed('Complete')!.tickets.find(ticket => ticket.name === 'shipped-work')!
+    const shipped = (page: BoardPage): TicketClient => page.board.columnNamed('Complete')!.tickets.find(ticket => ticket.client.name === 'shipped-work')!
 
     it('should come without its progress', async () => {
       const { page } = await board.page()
-      expect([shipped(page).isSummary, shipped(page).progress]).toEqual([true, []])
+      expect([shipped(page).client.isSummary, shipped(page).client.progress]).toEqual([true, []])
     })
 
     it('should read its progress once a person opens it, and keep it on every later read of the board', async () => {
       const { page } = await board.page()
       await shipped(page).readProgress()
       await page.reader.refresh()
-      expect(shipped(page).progress.length).toBeGreaterThan(0)
+      expect(shipped(page).client.progress.length).toBeGreaterThan(0)
     })
   })
 })

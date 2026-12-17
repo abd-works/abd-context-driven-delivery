@@ -17,13 +17,13 @@ export class TicketWork {
   ) {}
 
   get violatedSlugs(): string[] {
-    return this.ticket.progress.filter(progress => progress.state === 'violations').map(progress => progress.fidelity.slug)
+    return this.ticket.client.progress.filter(progress => progress.state === 'violations').map(progress => progress.fidelity.slug)
   }
 
   // Its progress on every fidelity the board requires, in stage order, each answering its own tools: made once for the
   // progress it was read with, and again only when one of its own tools has brought the ticket a new reading.
   get fidelityProgress(): FidelityProgressClient[] {
-    const read = this.ticket.progress
+    const read = this.ticket.client.progress
     if (this.heldProgress?.read !== read) this.heldProgress = { read, clients: read.map(progress => new FidelityProgressClient(progress, this.ticket)) }
     return this.heldProgress.clients
   }
@@ -49,17 +49,17 @@ export class TicketWork {
 
   // The progress Run next works on: the one the ticket names as its next, none when it is done in its stage.
   get nextProgress(): FidelityProgressClient | undefined {
-    return this.ticket.next ? this.progressNamed(this.ticket.next.fidelity.slug) : undefined
+    return this.ticket.client.next ? this.progressNamed(this.ticket.client.next.fidelity.slug) : undefined
   }
 
   // Its work in a stage taken together, as Python sends it (StageWork), which a stage head's action bar shows and acts on.
   workIn(stage: ColumnClient): StageWorkData | undefined {
-    return this.ticket.stageWork.find(entry => entry.stage.name === stage.name)
+    return this.ticket.client.stageWork.find(entry => entry.stage.name === stage.name)
   }
 
   // One fidelity's latest report, or with none the violations of every fidelity of the ticket's stage.
   async reportOf(progress: FidelityProgressClient | null): Promise<ReportClient | null> {
-    const report = await (progress ? progress.report() : this.ticket.violations())
+    const report = await (progress ? progress.report() : this.ticket.client.violations())
     return report ? new ReportClient(report, this.ticket, this.page) : null
   }
 }

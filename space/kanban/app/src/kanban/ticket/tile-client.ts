@@ -19,7 +19,7 @@ export const slugsOf = (fidelities: RequiredFidelity[]): string[] => fidelities.
 export type TileSpot = { ticket: TicketClient; stage: ColumnClient; place: string; fidelities: RequiredFidelity[] }
 
 // A bar is found by its ticket's name and its place, because each board read makes new ticket clients.
-export const isAt = (tile: Tile, ticket: TicketClient, place: string): boolean => tile.ticket.name === ticket.name && tile.place === place
+export const isAt = (tile: Tile, ticket: TicketClient, place: string): boolean => tile.ticket.client.name === ticket.client.name && tile.place === place
 
 // What a change makes of one open bar.
 type TileChange = (tile: Tile) => Tile
@@ -45,11 +45,11 @@ export class TileClient {
   async open(spot: TileSpot, isPinned: boolean): Promise<void> {
     const { ticket, stage, place, fidelities } = spot
     const order = ++this.opening
-    this.latestOpening.set(`${ticket.name} ${place}`, order)
+    this.latestOpening.set(`${ticket.client.name} ${place}`, order)
     const shown: Tile = { ticket, place, stage, fidelities, action: DEFAULT_ACTION, isPinned, choices: [] }
     this.store.change(state => ({ tiles: [...this.othersKept(state.tiles, shown), shown] }))
-    const choices = (await ticket.formatChoices(slugsOf(fidelities))) ?? []
-    if (this.latestOpening.get(`${ticket.name} ${place}`) !== order) return
+    const choices = (await ticket.client.formatChoices(slugsOf(fidelities))) ?? []
+    if (this.latestOpening.get(`${ticket.client.name} ${place}`) !== order) return
     this.change(ticket, place, tile => ({ ...tile, choices }))
   }
 
@@ -112,7 +112,7 @@ export class TileClient {
   }
 
   private async reloadChoices(tile: Tile): Promise<void> {
-    const choices = await tile.ticket.formatChoices(slugsOf(tile.fidelities))
+    const choices = await tile.ticket.client.formatChoices(slugsOf(tile.fidelities))
     if (choices) this.change(tile.ticket, tile.place, open => ({ ...open, choices }))
   }
 }

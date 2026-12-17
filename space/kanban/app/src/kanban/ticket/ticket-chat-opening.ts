@@ -10,20 +10,20 @@ export class TicketChatOpening {
   ) {}
 
   get canOpen(): boolean {
-    return !this.ticket.isClosed && !this.ticket.chat.found
+    return !this.ticket.client.isClosed && !this.ticket.chat.found
   }
 
   // A ticket in Complete has closed its work, so it gets no new branch, worktree, or chat.
   async open(): Promise<void> {
     const chat = this.ticket.chat
     if (!this.canOpen || !chat.beginOpening()) return
-    await chat.start(await this.worktreeOpened(), this.ticket.prompts.new_chat)
+    await chat.start(await this.worktreeOpened(), this.ticket.client.prompts.new_chat)
   }
 
   // The ticket's worktree, opened by activating when the ticket has none.
   private async worktreeOpened(): Promise<string> {
-    if (this.ticket.worktree) return this.ticket.worktree
-    const opened = await this.ticket.activate()
+    if (this.ticket.client.worktree) return this.ticket.client.worktree
+    const opened = await this.ticket.client.activate()
     await this.page.reader.refresh()
     return opened?.worktree ?? ''
   }

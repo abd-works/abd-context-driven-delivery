@@ -12,7 +12,7 @@ export class FidelityProgressClient extends FidelityProgressClientGenerated {
     json: FidelityProgressData,
     private readonly holder: TicketClient,
   ) {
-    super(holder.api, json)
+    super(holder.client.api, json)
   }
 
   // Its state in the words and colour the board shows.
@@ -31,6 +31,6 @@ export class FidelityProgressClient extends FidelityProgressClientGenerated {
   }
 
   get isNext(): boolean {
-    return this.holder.next?.fidelity.slug === this.fidelity.slug
+    return this.holder.client.next?.fidelity.slug === this.fidelity.slug
   }
 }

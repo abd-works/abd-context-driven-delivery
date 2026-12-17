@@ -60,7 +60,7 @@ function StageBarsView({ ticket }: { ticket: TicketClient }) {
 function PracticeLabelView({ ticket, practice }: { ticket: TicketClient; practice: PracticeClient }) {
   const { page } = useBoard()
   const isOn = ticket.practices.isOn(practice.key)
-  const label = `${isOn ? 'Disable' : 'Enable'} ${practice.name} for ${ticket.title}`
+  const label = `${isOn ? 'Disable' : 'Enable'} ${practice.name} for ${ticket.client.title}`
   return (
     <div className={isOn ? 'practice-label' : 'practice-label is-off'} style={{ borderLeftColor: practice.color }}>
       <button className="readme-link" onClick={() => void page.panels.openPracticeHelp(practice)}>

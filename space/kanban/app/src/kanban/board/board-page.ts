@@ -1,7 +1,7 @@
 import { chatOfPage, projectOfPage } from '@cdd/cdd-shared'
 import type { BacklogItemData } from '@cdd/space/kanban/backlog-item'
 import type { BoardData } from '@cdd/space/kanban/board'
-import type { TicketData } from '@cdd/space/kanban/ticket'
+import { TicketClientGenerated, type TicketData } from '@cdd/space/kanban/ticket'
 import type { ChatData } from '@cdd/harness/chat/chat'
 
 import { BacklogDraftClient, BacklogItemClient } from '../backlog-item/backlog-item-client'
@@ -100,15 +100,15 @@ export class BoardPage {
     await this.chat.choose(chat)
     const selected = this.board.tickets.find(ticket => ticket.address === this.store.state.selected)
     if (!selected) return
-    this.chat.assignments.assign(selected.name, chat)
-    await selected.assignChat(chat)
+    this.chat.assignments.assign(selected.client.name, chat)
+    await selected.client.assignChat(chat)
     await this.reader.refresh()
   }
 
   // A ticket in Complete comes as a summary without its progress, which it has once a person opened it.
   ticket(json: TicketData): TicketClient {
     const progress = json.is_summary ? this.store.state.openedProgress[json.name] : undefined
-    return new TicketClient(progress ? { ...json, progress } : json, this)
+    return new TicketClient(new TicketClientGenerated(this.api, progress ? { ...json, progress } : json), this)
   }
 
   item(json: BacklogItemData): BacklogItemClient {
@@ -126,7 +126,7 @@ export class BoardPage {
   }
 
   openNewTicket(): Promise<void> {
-    const session = this.board.activeTicket?.session.session_file
+    const session = this.board.activeTicket?.client.session.session_file
     return this.chat.fill(`Open a new ticket with ticket.create${session ? ` session=${session}` : ''}, titled: `)
   }
 

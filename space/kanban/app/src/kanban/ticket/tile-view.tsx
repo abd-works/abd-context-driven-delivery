@@ -45,9 +45,9 @@ function EditorWidgetView({ ticket, progress }: { ticket: TicketClient; progress
   const { page } = useBoard()
   const editor = page.board.fidelityShown(progress.fidelity.slug)?.editor
   if (!editor) return null
-  const hint = ticket.worktree ? `Open the ${editor.label} editor on this ticket's stories` : `Activate this ticket to open it in the ${editor.label} editor`
+  const hint = ticket.client.worktree ? `Open the ${editor.label} editor on this ticket's stories` : `Activate this ticket to open it in the ${editor.label} editor`
   return (
-    <button className="help-link editor-widget" title={hint} aria-label={`Open in ${editor.label}`} disabled={!ticket.worktree} onClick={() => void page.editorApp.openOn(page.editorApp.editorOf(editor), ticket.worktree, ticket.workingChat?.id)}>
+    <button className="help-link editor-widget" title={hint} aria-label={`Open in ${editor.label}`} disabled={!ticket.client.worktree} onClick={() => void page.editorApp.openOn(page.editorApp.editorOf(editor), ticket.client.worktree, ticket.client.workingChat?.id)}>
       ✎
     </button>
   )

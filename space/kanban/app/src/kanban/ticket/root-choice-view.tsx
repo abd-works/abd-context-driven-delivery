@@ -12,7 +12,7 @@ const shownPath = (path: string): string => path || WHOLE_REPOSITORY
 // The folder the ticket's session works in, with what changes it.
 function WorkpathView({ ticket }: { ticket: TicketClient }) {
   const { page } = useBoard()
-  const workpath = ticket.session.workpath
+  const workpath = ticket.client.session.workpath
   return (
     <div className="workpath-line">
       <span className="workpath-label">Works in</span>
@@ -89,7 +89,7 @@ function FolderListView({ browsing }: { browsing: NonNullable<RootChoice['browsi
 }
 
 function headingOf(choice: RootChoice, ticket: TicketClient | undefined): string {
-  const subject = choice.startingItem ? choice.startingItem.title : (ticket?.title ?? '')
+  const subject = choice.startingItem ? choice.startingItem.title : (ticket?.client.title ?? '')
   if (!choice.browsing) return `Areas of ${subject}`
   return `Where ${subject} works`
 }

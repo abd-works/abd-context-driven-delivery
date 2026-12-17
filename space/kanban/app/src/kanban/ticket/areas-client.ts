@@ -33,7 +33,7 @@ export class AreasClient {
 
   // Changes what the dialog shows of ticket's areas, unless it closed or opened on another ticket since the call began.
   private change(ticket: TicketClient, changed: (shown: ShownAreas | null) => ShownAreas | null): void {
-    this.page.store.change(({ rootChoice }) => (rootChoice?.ticket?.name === ticket.name ? { rootChoice: { ...rootChoice, areas: changed(rootChoice.areas) } } : {}))
+    this.page.store.change(({ rootChoice }) => (rootChoice?.ticket?.client.name === ticket.client.name ? { rootChoice: { ...rootChoice, areas: changed(rootChoice.areas) } } : {}))
   }
 
   // The paths come from the session's own file at once; their names come from its graph, which can take a minute to open.

@@ -41,7 +41,7 @@ const storyMapOn = (page: BoardPage): FidelityProgressClient => ticketOn(page).w
 
 // A ticket the page still holds after the board stopped showing it: its tools name a ticket the board does not have.
 const goneTicket = (page: BoardPage, name: string): TicketClient => {
-  const shown = ticketOn(page).toJSON()
+  const shown = ticketOn(page).client.toJSON()
   const progress = shown.progress.map(entry => ({ ...entry, ticket: { name } }))
   return page.ticket({ ...shown, name, progress })
 }

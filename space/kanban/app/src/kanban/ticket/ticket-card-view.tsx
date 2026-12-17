@@ -25,7 +25,7 @@ const LIST_GAP_PX = 8
 // The open card covers the closed one from the same corner and grows across both of its column's lists, stopping at
 // the far list's edge so it never runs past the column. 100% is the closed card inside its borders.
 function openCardPlace(ticket: TicketClient, spot: CardSpot, opensLeft: boolean) {
-  const border = ticket.isActive ? ACTIVE_BORDER_WIDTH : 1
+  const border = ticket.client.isActive ? ACTIVE_BORDER_WIDTH : 1
   const span = spot === 'only' ? `100% + ${2 * border}px` : `200% + ${4 * border + LIST_GAP_PX}px`
   return { width: `calc(${span})`, top: -border, left: opensLeft ? 'auto' : -border, right: opensLeft ? -border : 'auto', opensLeft }
 }
@@ -40,7 +40,7 @@ function SegmentsView({ ticket, stage, onSkill }: { ticket: TicketClient; stage:
         const { key, label, color } = progress.look
         const practice = page.board.practiceNamed(progress.practice.key)
         const skill = page.board.fidelityShown(slug)?.skill ?? slug
-        const isOpen = state.tiles.some(tile => tile.ticket.name === ticket.name && tile.fidelities.length === 1 && tile.fidelities[0]?.slug === slug)
+        const isOpen = state.tiles.some(tile => tile.ticket.client.name === ticket.client.name && tile.fidelities.length === 1 && tile.fidelities[0]?.slug === slug)
         const leave = () => onSkill('')
         const enter = () => onSkill(skill)
         const background = key === 'violations' ? color : practice?.color
@@ -56,9 +56,9 @@ function SegmentsView({ ticket, stage, onSkill }: { ticket: TicketClient; stage:
 
 function CardMarkView({ ticket }: { ticket: TicketClient }) {
   const { page, state } = useBoard()
-  const isOpen = state.openCard === ticket.name
+  const isOpen = state.openCard === ticket.client.name
   return (
-    <button className="expand-mark card-mark" aria-label={`Actions for ${ticket.title}`} aria-expanded={isOpen} onClick={withoutSelecting(() => page.cards.toggle(ticket))}>
+    <button className="expand-mark card-mark" aria-label={`Actions for ${ticket.client.title}`} aria-expanded={isOpen} onClick={withoutSelecting(() => page.cards.toggle(ticket))}>
       {isOpen ? '▴' : '▾'}
     </button>
   )
@@ -68,13 +68,13 @@ function CardMarkView({ ticket }: { ticket: TicketClient }) {
 function ChatOpenerView({ ticket }: { ticket: TicketClient }) {
   if (ticket.chat.isOpening) return <span className="progress-wheel" role="status" title="Opening its chat in the Claude app" aria-label="Opening its chat" />
   if (!ticket.chatOpening.canOpen) return null
-  return <SessionActionView action="chat" label={`Open the chat of ${ticket.title}`} hint="Open its chat: its worktree and a new chat in the Claude app" isOff={false} onPress={() => ticket.chatOpening.open()} />
+  return <SessionActionView action="chat" label={`Open the chat of ${ticket.client.title}`} hint="Open its chat: its worktree and a new chat in the Claude app" isOff={false} onPress={() => ticket.chatOpening.open()} />
 }
 
 function CardTitleLineView({ ticket }: { ticket: TicketClient }) {
   return (
     <div className="ticket-title-line">
-      <div className="ticket-title">{ticket.title}</div>
+      <div className="ticket-title">{ticket.client.title}</div>
       <ChatOpenerView ticket={ticket} />
       <SplitActionView ticket={ticket} />
       <AddChildView ticket={ticket} />
@@ -106,8 +106,8 @@ function CardFaceView({ ticket, stage, isOpen = false }: { ticket: TicketClient;
     <>
       <CardMarkView ticket={ticket} />
       <CardTitleLineView ticket={ticket} />
-      <div className="ticket-meta">{ageOf(state.now, ticket.lastActivity)}</div>
-      {ticket.branchRefused ? <div className="card-branch-refused" role="note">{ticket.branchRefused}</div> : null}
+      <div className="ticket-meta">{ageOf(state.now, ticket.client.lastActivity)}</div>
+      {ticket.client.branchRefused ? <div className="card-branch-refused" role="note">{ticket.client.branchRefused}</div> : null}
       <CardNotesView ticket={ticket} showsText={isOpen} />
       <CardWorkView ticket={ticket} stage={stage} />
       <ChildRowsView ticket={ticket} />
@@ -130,7 +130,7 @@ function SessionActionView({ action, label, hint, isOff, onPress }: { action: st
 // Split and Handoff fill the chat's prompt, so they need a chat that can take a command.
 function useCannotFill(ticket: TicketClient): boolean {
   const { page } = useBoard()
-  return ticket.isClosed || ticket.isLocked || !page.chat.canSend
+  return ticket.client.isClosed || ticket.isLocked || !page.chat.canSend
 }
 
 function SplitActionView({ ticket }: { ticket: TicketClient }) {
@@ -145,10 +145,10 @@ function SessionActionsView({ ticket }: { ticket: TicketClient }) {
     <span className="file-views">
       <SessionActionView action="next" label={ticket.face.runNextLabel} hint={ticket.face.runNextHint} isOff={!ticket.nextStep.canRun} onPress={() => ticket.nextStep.run()} />
       <SessionActionView action="handoff" label="Handoff" hint="Write a handoff for this session" isOff={cannotFill} onPress={() => ticket.chatPrompts.fillHandoff()} />
-      {ticket.isOpen ? (
+      {ticket.client.isOpen ? (
         <SessionActionView action="close" label="Close" hint={ticket.chatPrompts.closeHint} isOff={false} onPress={() => ticket.chatPrompts.startClose()} />
-      ) : ticket.isMain ? null : (
-        <SessionActionView action="activate" label="Activate" hint="Open this ticket in its own worktree" isOff={ticket.isClosed} onPress={() => page.activation.activate(ticket)} />
+      ) : ticket.client.isMain ? null : (
+        <SessionActionView action="activate" label="Activate" hint="Open this ticket in its own worktree" isOff={ticket.client.isClosed} onPress={() => page.activation.activate(ticket)} />
       )}
     </span>
   )
@@ -180,7 +180,7 @@ function useColumnsReachOpenCard(card: RefObject<HTMLDivElement | null>): void {
 function useKeptInView(card: RefObject<HTMLDivElement | null>, ticket: TicketClient): void {
   const { state } = useBoard()
   const openPlaces = state.tiles
-    .filter(tile => tile.ticket.name === ticket.name)
+    .filter(tile => tile.ticket.client.name === ticket.client.name)
     .map(tile => tile.place)
     .join(' ')
   // Braces matter: newer browsers return a promise from scrollIntoView, and React would call it as the effect's cleanup.
@@ -198,7 +198,7 @@ function OpenCardView({ ticket, stage, spot }: { ticket: TicketClient; stage: Co
   useKeptInView(card, ticket)
   useColumnsReachOpenCard(card)
   return (
-    <div ref={card} className={opensLeft ? 'card-open grows-left' : 'card-open'} data-open-card={ticket.name} style={{ ...place, borderColor: borderColorOf(ticket), borderWidth: ticket.isActive ? ACTIVE_BORDER_WIDTH : 1 }}>
+    <div ref={card} className={opensLeft ? 'card-open grows-left' : 'card-open'} data-open-card={ticket.client.name} style={{ ...place, borderColor: borderColorOf(ticket), borderWidth: ticket.client.isActive ? ACTIVE_BORDER_WIDTH : 1 }}>
       <CardFaceView ticket={ticket} stage={stage} isOpen />
       <CardUpkeepView ticket={ticket} />
       {ticket.work.progressIn(stage).map(progress => (
@@ -208,13 +208,13 @@ function OpenCardView({ ticket, stage, spot }: { ticket: TicketClient; stage: Co
   )
 }
 
-const borderColorOf = (ticket: TicketClient, isSelected: boolean = false): string => (ticket.isActive ? 'var(--accent)' : isSelected ? 'var(--text)' : 'var(--border)')
+const borderColorOf = (ticket: TicketClient, isSelected: boolean = false): string => (ticket.client.isActive ? 'var(--accent)' : isSelected ? 'var(--text)' : 'var(--border)')
 
 // A ticket dropped above the card lights its top edge; one it would take as a child lights the whole card.
 const DROP_LOOKS: Record<DropKind, string> = { before: 'is-drop-before', child: 'is-drop-over', item: 'is-drop-over' }
 
 const cardClassOf = (ticket: TicketClient, isDragged: boolean, shownDrop: DropKind | null): string =>
-  ['ticket-card', ticket.children.length ? 'is-parent' : '', ticket.isActive ? 'is-active' : '', isDragged ? 'is-dragged' : '', shownDrop ? DROP_LOOKS[shownDrop] : ''].filter(Boolean).join(' ')
+  ['ticket-card', ticket.client.children.length ? 'is-parent' : '', ticket.client.isActive ? 'is-active' : '', isDragged ? 'is-dragged' : '', shownDrop ? DROP_LOOKS[shownDrop] : ''].filter(Boolean).join(' ')
 
 // Every card drags, locked or not: Active session only keeps commands to the active session's chat, and a move runs
 // nothing in a chat. Chrome starts no drag on a button, and the card's hit button covers the card, so it carries the
@@ -228,12 +228,12 @@ export function TicketCardView({ ticket, spot }: { ticket: TicketClient; spot: C
   const { shownDrop, handlers } = useCardDrag(ticket)
   if (!stage) return null
   return (
-    <div className={cardClassOf(ticket, state.dragged === ticket.address, shownDrop)} data-ticket={ticket.name} draggable {...handlers} onClick={() => page.cards.open(ticket)} style={{ borderColor: borderColorOf(ticket, isSelected), borderWidth: ticket.isActive ? ACTIVE_BORDER_WIDTH : 1 }}>
-      <SubjectCommentView ticket={ticket} subject={ticket.prompts.comment_subject} isShown={isSelected}>
-        <button className="card-hit" aria-label={`Show ${ticket.title}`} draggable />
+    <div className={cardClassOf(ticket, state.dragged === ticket.address, shownDrop)} data-ticket={ticket.client.name} draggable {...handlers} onClick={() => page.cards.open(ticket)} style={{ borderColor: borderColorOf(ticket, isSelected), borderWidth: ticket.client.isActive ? ACTIVE_BORDER_WIDTH : 1 }}>
+      <SubjectCommentView ticket={ticket} subject={ticket.client.prompts.comment_subject} isShown={isSelected}>
+        <button className="card-hit" aria-label={`Show ${ticket.client.title}`} draggable />
         <CardFaceView ticket={ticket} stage={stage} />
       </SubjectCommentView>
-      {state.openCard === ticket.name ? <OpenCardView ticket={ticket} stage={stage} spot={spot} /> : null}
+      {state.openCard === ticket.client.name ? <OpenCardView ticket={ticket} stage={stage} spot={spot} /> : null}
     </div>
   )
 }

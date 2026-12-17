@@ -74,7 +74,7 @@ export class BacklogItemClient extends BacklogItemClientGenerated {
   async openInFiles(): Promise<void> {
     const main = this.page.board.mainTicket
     if (!main) return this.page.failures.fail(`${this.path} did not open: the board has no main session for the guidance page to read it through.`, `Opening ${this.title}'s file in the guidance page`)
-    await this.page.editorApp.openFilesOn(main, { file: this.path })
+    await this.page.editorApp.openFilesOn(main.client, { file: this.path })
   }
 
   // Deleted, the item is no longer selected, and the board is read again to draw the Backlog without it.

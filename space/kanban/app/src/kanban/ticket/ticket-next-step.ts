@@ -14,7 +14,7 @@ export class TicketNextStep {
   }
 
   get canRun(): boolean {
-    if (!this.ticket.next || this.ticket.isLocked) return false
+    if (!this.ticket.client.next || this.ticket.isLocked) return false
     // Opening the report while violations hold the fidelity is done on the board, so it needs no chat.
     return this.ticket.work.nextProgress?.state === 'violations' || this.page.chat.canSend
   }

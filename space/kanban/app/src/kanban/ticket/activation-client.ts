@@ -17,10 +17,10 @@ function closedReport(closing: Closing, droppedWork: string[]): string {
     .filter(step => closing.leaving.includes(step))
     .map(step => LEFT_STEPS[step] ?? step)
   const dropped = droppedWork.length ? `uncommitted work lost in ${droppedWork.join(', ')}` : ''
-  return [left.length ? `${closing.ticket.title}: ${left.join(', ')}` : '', dropped, `Session ${closing.ticket.title} closed`].filter(Boolean).join(' · ')
+  return [left.length ? `${closing.ticket.client.title}: ${left.join(', ')}` : '', dropped, `Session ${closing.ticket.client.title} closed`].filter(Boolean).join(' · ')
 }
 
-export const closingHeading = (closing: Closing): string => `Close session ${closing.ticket.title}`
+export const closingHeading = (closing: Closing): string => `Close session ${closing.ticket.client.title}`
 
 // Whether closing as now chosen loses work nobody committed: the worktree holds some, Python warned of it, and the
 // person chose to delete the worktree or the branch without choosing to commit first.
@@ -44,13 +44,13 @@ export class ActivationClient {
   // there, so the person is left with the ticket's chat either way.
   async activate(ticket: TicketClient): Promise<void> {
     ticket.selection.select()
-    const activated = await ticket.activate()
+    const activated = await ticket.client.activate()
     await this.page.reader.refresh()
     if (!activated) return
     const opened = this.page.ticket(activated.toJSON())
     opened.selection.choose()
     if (!opened.chat.found) return opened.chatOpening.open()
-    this.page.store.toast(`${opened.title} is open in its worktree ${opened.worktree} · its chat is chosen`)
+    this.page.store.toast(`${opened.client.title} is open in its worktree ${opened.client.worktree} · its chat is chosen`)
   }
 
   // Python says what closing the ticket can do with its work now, with those chosen at first. A read that failed
@@ -58,7 +58,7 @@ export class ActivationClient {
   // above names the closed ticket it was dropped above, which closing it puts it above in the same call.
   async startClosing(ticket: TicketClient, above: string | null = null): Promise<void> {
     ticket.selection.select()
-    const choices = await ticket.closeChoices()
+    const choices = await ticket.client.closeChoices()
     this.show({
       ticket,
       above,
@@ -83,7 +83,7 @@ export class ActivationClient {
     if (!closing) return
     this.show(null)
     // Dropped above a closed card, Python closes it and puts it above that card in one call (ticket.move_before).
-    const closed = closing.above ? await closing.ticket.moveBefore(closing.above, closing.leaving) : await closing.ticket.close(closing.leaving)
+    const closed = closing.above ? await closing.ticket.moveBefore(closing.above, closing.leaving) : await closing.ticket.client.close(closing.leaving)
     await this.page.reader.refresh()
     if (!closed) return
     this.page.ticket(closed.toJSON()).selection.select()

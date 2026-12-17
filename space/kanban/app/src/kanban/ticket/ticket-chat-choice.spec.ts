@@ -24,7 +24,7 @@ describe('A ticket a person clicks', () => {
       await chat.checkIn()
       await page.chat.follow()
       await page.reader.refresh()
-      page.cards.open(page.board.tickets.find(ticket => ticket.name === TICKET)!)
+      page.cards.open(page.board.tickets.find(ticket => ticket.client.name === TICKET)!)
       expect(page.store.state.targetChat).toBe('chat-ticket')
     })
   })
@@ -35,7 +35,7 @@ describe('A ticket a person clicks', () => {
       await board.chat('chat-main', 'abd · other words', board.root).checkIn()
       await page.chat.follow()
       await page.reader.refresh()
-      page.cards.open(page.board.tickets.find(ticket => ticket.name === TICKET)!)
+      page.cards.open(page.board.tickets.find(ticket => ticket.client.name === TICKET)!)
       expect(page.store.state.targetChat).toBe('chat-main')
     })
   })
@@ -47,7 +47,7 @@ describe('A ticket a person clicks', () => {
       await board.chat('chat-other').checkIn()
       await page.chat.follow()
       await page.chat.choose('chat-other')
-      page.cards.open(page.board.tickets.find(ticket => ticket.name === TICKET)!)
+      page.cards.open(page.board.tickets.find(ticket => ticket.client.name === TICKET)!)
       expect(page.store.state.targetChat).toBe('chat-other')
     })
   })
@@ -56,7 +56,7 @@ describe('A ticket a person clicks', () => {
 describe('The board', () => {
   it('should count no card for main, the default session', async () => {
     const { page } = await board.page()
-    const holdingMain = page.board.shownColumns.find(column => column.everyTicket.some(ticket => ticket.isMain))!
+    const holdingMain = page.board.shownColumns.find(column => column.everyTicket.some(ticket => ticket.client.isMain))!
     expect(holdingMain.count).toBe(holdingMain.everyTicket.length - 1)
   })
 })

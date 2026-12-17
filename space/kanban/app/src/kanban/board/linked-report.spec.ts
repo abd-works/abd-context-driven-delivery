@@ -24,7 +24,7 @@ describe('Linked Report', () => {
       const { page } = board.unreadPage()
       await page.links.openReport(`?report=${TICKET}&fidelity=${SLUG}`)
       const panel = page.store.state.panels.find(shown => shown.kind === 'report') as ReportPanel
-      expect([panel.ticket.name, panel.progress?.fidelity.slug]).toEqual([TICKET, SLUG])
+      expect([panel.ticket.client.name, panel.progress?.fidelity.slug]).toEqual([TICKET, SLUG])
     })
   })
 

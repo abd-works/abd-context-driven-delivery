@@ -63,7 +63,7 @@ export class SidePanelClient {
   // A ticket let go of takes its report panel with it; each board read makes new ticket clients, so a panel
   // holds the ticket it was opened on under the same name.
   closeTicketPanels(ticket: TicketClient): void {
-    this.store.change(state => ({ panels: state.panels.filter(panel => panel.kind === 'help' || panel.ticket.name !== ticket.name) }))
+    this.store.change(state => ({ panels: state.panels.filter(panel => panel.kind === 'help' || panel.ticket.client.name !== ticket.client.name) }))
   }
 
   // One panel is expanded at a time.

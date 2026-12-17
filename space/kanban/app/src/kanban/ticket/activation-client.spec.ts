@@ -52,7 +52,7 @@ describe('Activate Ticket', () => {
     // With no chat working in its worktree yet, Activate starts one there, so the person is left with the ticket's chat.
     it('should start a new chat on its worktree', async () => {
       const { page, opened } = await activated()
-      expect(opened.map(link => new URL(link).searchParams.get('folder'))).toEqual([ticketOn(page, CHOSEN).worktree])
+      expect(opened.map(link => new URL(link).searchParams.get('folder'))).toEqual([ticketOn(page, CHOSEN).client.worktree])
     })
 
     it("should show the ticket's chat as opening", async () => {
@@ -132,7 +132,7 @@ describe('Close Active Session', () => {
     it('should say the ticket is open', async () => {
       board.openWorktree(CHOSEN)
       const { page } = await board.page()
-      expect(ticketOn(page, CHOSEN).isOpen).toBe(true)
+      expect(ticketOn(page, CHOSEN).client.isOpen).toBe(true)
     })
 
     it('should ask what to do with its work', async () => {
@@ -145,7 +145,7 @@ describe('Close Active Session', () => {
     async function closedAbove() {
       board.openWorktree(ACTIVE)
       const { page, asked } = await board.page()
-      const shipped = page.board.tickets.find(ticket => ticket.name === 'shipped-work')!
+      const shipped = page.board.tickets.find(ticket => ticket.client.name === 'shipped-work')!
       await ticketOn(page, ACTIVE).drops.dropAbove(shipped)
       page.activation.toggleLeaving('handoff')
       const leaving = page.store.state.closing!.leaving

@@ -19,7 +19,7 @@ afterAll(() => board.close())
 // A generated client of a ticket as the board read it, posting through the real routes.
 async function generatedTicket(name: string): Promise<TicketClientGenerated> {
   const { page } = await board.page()
-  return new TicketClientGenerated(board.board.api, ticketOn(page, name).toJSON())
+  return new TicketClientGenerated(board.board.api, ticketOn(page, name).client.toJSON())
 }
 
 const drawn = (client: TicketClientGenerated, fields = {}): string => renderToString(createElement(TicketViewGenerated, { client, fields }))

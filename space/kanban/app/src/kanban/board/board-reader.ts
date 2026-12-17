@@ -82,12 +82,12 @@ export class BoardReader {
 
   private announcementsOf(shown: BoardData): string[] {
     const read = new BoardClient(shown, this.page)
-    const names = read.tickets.map(ticket => ticket.name)
+    const names = read.tickets.map(ticket => ticket.client.name)
     const changes = read.tickets
-      .filter(ticket => names.indexOf(ticket.name) === names.lastIndexOf(ticket.name))
+      .filter(ticket => names.indexOf(ticket.client.name) === names.lastIndexOf(ticket.client.name))
       .flatMap(ticket => {
-        const was = this.lastSeen.get(ticket.name)
-        this.lastSeen.set(ticket.name, ticket)
+        const was = this.lastSeen.get(ticket.client.name)
+        this.lastSeen.set(ticket.client.name, ticket)
         return was ? changesOf(was, ticket) : []
       })
     const returns = this.lastRead ? read.returnsSince(this.lastRead) : []

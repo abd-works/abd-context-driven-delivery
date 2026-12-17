@@ -161,7 +161,7 @@ describe('Display Board', () => {
       await newer
       held[0]!()
       await older
-      expect(ticketOn(page, 'move-me').isDone).toBe(true)
+      expect(ticketOn(page, 'move-me').client.isDone).toBe(true)
     })
   })
 
@@ -274,20 +274,20 @@ describe('Set Stage WIP Limit', () => {
 describe('Display Ticket Details', () => {
   it('should show the active ticket with no card pressed', async () => {
     const { page } = await board.page()
-    expect(page.board.selectedTicket?.name).toBe('checkout-flow')
+    expect(page.board.selectedTicket?.client.name).toBe('checkout-flow')
   })
 
   it('should show main, the default session, with no other ticket opened', async () => {
     await board.activate(null)
     const { page } = await board.page()
-    expect(page.board.selectedTicket?.name).toBe('main')
+    expect(page.board.selectedTicket?.client.name).toBe('main')
   })
 
   it('should tell a closed session from an open one of the same name', async () => {
     closedTwinOf('billing-report', 'Billing report')
     const { page } = await board.page()
     page.store.change({ selected: 'Complete/billing-report' })
-    expect(page.board.selectedTicket?.column.name).toBe('Complete')
+    expect(page.board.selectedTicket?.client.column.name).toBe('Complete')
   })
 })
 

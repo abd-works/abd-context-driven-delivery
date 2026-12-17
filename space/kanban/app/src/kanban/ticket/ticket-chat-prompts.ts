@@ -12,12 +12,12 @@ export class TicketChatPrompts {
   ) {}
 
   fillSplit(): Promise<void> {
-    return this.ticket.chat.fill(this.ticket.prompts.split)
+    return this.ticket.chat.fill(this.ticket.client.prompts.split)
   }
 
   // Closing ends the chat's session and leaves the ticket where it is; moving it into Complete is what completes it.
   closeSession(): Promise<void> {
-    return this.ticket.chat.command(this.ticket.prompts.close_session)
+    return this.ticket.chat.command(this.ticket.client.prompts.close_session)
   }
 
   get closeHint(): string {
@@ -29,12 +29,12 @@ export class TicketChatPrompts {
   }
 
   fillHandoff(): Promise<void> {
-    return this.ticket.chat.fill(this.ticket.prompts.handoff)
+    return this.ticket.chat.fill(this.ticket.client.prompts.handoff)
   }
 
   // The chat works out the session's three areas from the repository's graph and confirms them with the person.
   fillSetUpAreas(): Promise<void> {
-    return this.ticket.chat.fill(this.ticket.prompts.set_up_areas)
+    return this.ticket.chat.fill(this.ticket.client.prompts.set_up_areas)
   }
 
   // A report whose saved graph is out of date has lost its graph's rules, so its fidelity is validated again to find them.
@@ -45,6 +45,6 @@ export class TicketChatPrompts {
   // An open ticket closes in the chosen chat when that chat works on it, so the agent can write its handoff; any other
   // open ticket, such as one in its worktree with no chat chosen, closes through the board's Close dialog.
   private get closesInChat(): boolean {
-    return this.ticket.isActive && this.page.chat.canSend
+    return this.ticket.client.isActive && this.page.chat.canSend
   }
 }

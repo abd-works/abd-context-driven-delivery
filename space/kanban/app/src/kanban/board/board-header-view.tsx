@@ -52,7 +52,7 @@ export function BoardHeaderView() {
         BOARD<span className="accent-mark">_</span>
       </span>
       <span className="header-meta">
-        {page.board.project} · {page.board.ticketCount} tickets · active: <span className="header-active">{page.board.activeTicket?.title ?? 'none'}</span>
+        {page.board.project} · {page.board.ticketCount} tickets · active: <span className="header-active">{page.board.activeTicket?.client.title ?? 'none'}</span>
       </span>
       <ChatPickerView />
       <ChatMessagesView />

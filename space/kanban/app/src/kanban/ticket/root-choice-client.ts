@@ -27,7 +27,7 @@ export class RootChoiceClient {
     const opened = this.choice?.ticket
     if (!opened) return undefined
     const everyTicket = this.page.board.tickets.flatMap(ticket => [ticket, ...ticket.childTickets])
-    return everyTicket.find(ticket => ticket.name === opened.name) ?? opened
+    return everyTicket.find(ticket => ticket.client.name === opened.client.name) ?? opened
   }
 
   openFor(ticket: TicketClient): Promise<void> {

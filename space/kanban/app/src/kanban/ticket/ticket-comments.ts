@@ -88,6 +88,6 @@ export class TicketComments implements CommentHandling {
   }
 
   private get sessionFile(): string {
-    return this.ticket.session.session_file
+    return this.ticket.client.session.session_file
   }
 }

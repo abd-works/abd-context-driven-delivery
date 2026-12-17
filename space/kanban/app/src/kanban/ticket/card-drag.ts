@@ -14,11 +14,11 @@ function useDragSource(ticket: TicketClient) {
   const { page } = useBoard()
   const onDragStart = (event: DragEvent) => {
     event.stopPropagation()
-    event.dataTransfer.setData('text/plain', ticket.name)
+    event.dataTransfer.setData('text/plain', ticket.client.name)
     event.dataTransfer.effectAllowed = 'move'
     page.store.change({ dragged: ticket.address })
   }
-  const onDragEnd = () => page.store.change(current => ({ dragged: null, openCard: current.openCard === ticket.name ? null : current.openCard }))
+  const onDragEnd = () => page.store.change(current => ({ dragged: null, openCard: current.openCard === ticket.client.name ? null : current.openCard }))
   return { onDragStart, onDragEnd }
 }
 
@@ -43,7 +43,7 @@ function useDropOver(ticket: TicketClient): (event: DragEvent) => Drop | undefin
   const dragged = useDragged()
   return event => {
     const { ticket: other, item } = dragged()
-    if (item) return ticket.isMain ? undefined : { kind: 'item', item }
+    if (item) return ticket.client.isMain ? undefined : { kind: 'item', item }
     if (!other) return undefined
     if (isPlacedAbove(ticket, other, event)) return { kind: 'before', ticket: other }
     return ticket.drops.canTakeAsChild(other) ? { kind: 'child', ticket: other } : undefined
@@ -58,8 +58,8 @@ function isPlacedAbove(ticket: TicketClient, other: TicketClient, event: DragEve
 
 function dropped(ticket: TicketClient, drop: Drop): Promise<unknown> {
   if (drop.kind === 'before') return drop.ticket.drops.dropAbove(ticket)
-  if (drop.kind === 'child') return drop.ticket.reassignParent(ticket.name)
-  return drop.item.startUnder(ticket.name)
+  if (drop.kind === 'child') return drop.ticket.reassignParent(ticket.client.name)
+  return drop.item.startUnder(ticket.client.name)
 }
 
 // The card takes the event, so the card or list under it does not act on the drop as well.

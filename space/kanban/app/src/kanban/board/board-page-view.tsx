@@ -74,7 +74,7 @@ function ViolationsBandView({ ticket }: { ticket: TicketClient }) {
   return (
     <div className="band" role="status" aria-label="Active ticket's violations">
       <span className="band-words">
-        {ticket.name} · {ticket.column.name} · violations: {ticket.work.violatedSlugs.join(', ')}
+        {ticket.client.name} · {ticket.client.column.name} · violations: {ticket.work.violatedSlugs.join(', ')}
       </span>
     </div>
   )

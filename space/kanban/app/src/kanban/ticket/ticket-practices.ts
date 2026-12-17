@@ -12,12 +12,12 @@ export class TicketPractices {
   ) {}
 
   client(practice: string): PracticeSessionOutputClientGenerated {
-    return new PracticeSessionOutputClientGenerated(this.ticket.api, this.ticket.session.practices[practice] ?? null)
+    return new PracticeSessionOutputClientGenerated(this.ticket.client.api, this.ticket.client.session.practices[practice] ?? null)
   }
 
   // Python sends every practice of the ticket's session with whether it works on it.
   isOn(practice: string): boolean {
-    return this.ticket.session.practices[practice]?.enabled === true
+    return this.ticket.client.session.practices[practice]?.enabled === true
   }
 
   async enable(practice: string, isEnabled: boolean): Promise<boolean> {
@@ -26,7 +26,7 @@ export class TicketPractices {
     if (!saved) return false
     if (!isEnabled) this.page.cards.dropPractice(this.ticket, practice)
     const name = this.page.board.practiceNamed(practice)?.name ?? practice
-    this.page.store.toast(`${name} ${isEnabled ? 'on' : 'off'} for ${this.ticket.title} · saved to ${this.ticket.session.session_file}`)
+    this.page.store.toast(`${name} ${isEnabled ? 'on' : 'off'} for ${this.ticket.client.title} · saved to ${this.ticket.client.session.session_file}`)
     return true
   }
 }

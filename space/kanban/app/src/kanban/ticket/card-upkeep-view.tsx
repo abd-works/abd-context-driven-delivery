@@ -11,24 +11,24 @@ const TAG: CardField = { action: 'tag', label: 'Tag', hint: "Tag this ticket's s
 
 // A child added by hand: the plus opens a title field on the card, Enter adds the child, Escape leaves it.
 export function AddChildView({ ticket }: { ticket: TicketClient }) {
-  return <CardFieldView shape={ADD_CHILD} isOff={ticket.isClosed || ticket.isMain} onEnter={title => ticket.addChild(title)} />
+  return <CardFieldView shape={ADD_CHILD} isOff={ticket.client.isClosed || ticket.client.isMain} onEnter={title => ticket.client.addChild(title)} />
 }
 
 // What the ticket's work is about, written in the idea file its session folder keeps; the field starts from its text.
 export function EditTextView({ ticket }: { ticket: TicketClient }) {
-  return <CardFieldView shape={EDIT_TEXT} isOff={!ticket.canEdit} typedAtFirst={ticket.text} onEnter={text => ticket.editText(text)} />
+  return <CardFieldView shape={EDIT_TEXT} isOff={!ticket.client.canEdit} typedAtFirst={ticket.client.text} onEnter={text => ticket.editText(text)} />
 }
 
 function TagView({ ticket }: { ticket: TicketClient }) {
-  return <CardFieldView shape={TAG} isOff={!ticket.canEdit} onEnter={word => ticket.tag(word)} />
+  return <CardFieldView shape={TAG} isOff={!ticket.client.canEdit} onEnter={word => ticket.client.tag(word)} />
 }
 
 // Delete removes the ticket and its whole session folder, which cannot be undone, so the board's Delete dialog asks first.
 function DeleteView({ ticket }: { ticket: TicketClient }) {
   const { page } = useBoard()
-  const asked = () => page.store.change({ deleting: { title: ticket.title, question: `Delete ${ticket.title} and its session folder?`, remove: () => ticket.delete() } })
+  const asked = () => page.store.change({ deleting: { title: ticket.client.title, question: `Delete ${ticket.client.title} and its session folder?`, remove: () => ticket.delete() } })
   return (
-    <button className="file-view" aria-label="Delete" title="Delete this ticket and its session folder" disabled={ticket.isMain} onClick={withoutSelecting(asked)}>
+    <button className="file-view" aria-label="Delete" title="Delete this ticket and its session folder" disabled={ticket.client.isMain} onClick={withoutSelecting(asked)}>
       <SessionActionIcon action="delete" />
     </button>
   )
@@ -48,13 +48,13 @@ export function CardUpkeepView({ ticket }: { ticket: TicketClient }) {
 // What a ticket is about, on its open card only: the opening paragraphs of its idea file and a link that opens the file.
 function TicketTextView({ ticket }: { ticket: TicketClient }) {
   const { page } = useBoard()
-  const file = `${ticket.name}.md`
-  const path = ticket.session.session_file.replace(/session\.json$/, file)
-  const { opening, isCut } = openingOf(ticket.text)
+  const file = `${ticket.client.name}.md`
+  const path = ticket.client.session.session_file.replace(/session\.json$/, file)
+  const { opening, isCut } = openingOf(ticket.client.text)
   return (
     <>
       <div className="ticket-text">{opening}</div>
-      <button className="ticket-text-link" title={`Open ${file}`} onClick={withoutSelecting(() => page.editorApp.openFilesOn(ticket, { file: path }))}>
+      <button className="ticket-text-link" title={`Open ${file}`} onClick={withoutSelecting(() => page.editorApp.openFilesOn(ticket.client, { file: path }))}>
         {isCut ? `More in ${file}` : file}
       </button>
     </>
@@ -65,10 +65,10 @@ function TicketTextView({ ticket }: { ticket: TicketClient }) {
 export function CardNotesView({ ticket, showsText }: { ticket: TicketClient; showsText: boolean }) {
   return (
     <>
-      {showsText && ticket.text ? <TicketTextView ticket={ticket} /> : null}
-      {ticket.tags.length ? (
+      {showsText && ticket.client.text ? <TicketTextView ticket={ticket} /> : null}
+      {ticket.client.tags.length ? (
         <div className="ticket-tags" aria-label="Tags">
-          {ticket.tags.map(tag => (
+          {ticket.client.tags.map(tag => (
             <span key={tag} className="ticket-tag">
               {tag}
             </span>

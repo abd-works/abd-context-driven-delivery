@@ -33,7 +33,7 @@ function SessionFactsView({ session, branch }: { session: string; branch: string
 function CloseGroupView({ closing }: { closing: Closing }) {
   const { page } = useBoard()
   const branch = closing.leavingBranch
-  const named = branch || closing.ticket.title
+  const named = branch || closing.ticket.client.title
   const labels: Record<string, string> = {
     handoff: 'Create handoff',
     commit: `Commit changes on ${named}`,
@@ -45,7 +45,7 @@ function CloseGroupView({ closing }: { closing: Closing }) {
   return (
     <div className="dialog-group">
       <div className="dialog-group-heading">CLOSE</div>
-      <SessionFactsView session={closing.ticket.title} branch={branch || NONE_YET} />
+      <SessionFactsView session={closing.ticket.client.title} branch={branch || NONE_YET} />
       {closing.offeredLeaving.map(choice => (
         <OptionView key={choice} label={labels[choice] ?? choice} isChecked={closing.leaving.includes(choice)} onToggle={() => page.activation.toggleLeaving(choice)} />
       ))}

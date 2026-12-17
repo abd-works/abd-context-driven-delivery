@@ -59,7 +59,7 @@ describe('Choose Ticket Workpath And Areas', () => {
         }
 
         it("should make it the ticket's workpath", async () => {
-          expect(ticketOn(await used(), TICKET).session.workpath).toBe('src/visits')
+          expect(ticketOn(await used(), TICKET).client.session.workpath).toBe('src/visits')
         })
 
         it('should go back to the areas', async () => {
@@ -67,7 +67,7 @@ describe('Choose Ticket Workpath And Areas', () => {
         })
 
         it('should show the new workpath above the areas', async () => {
-          expect((await used()).roots.ticket?.session.workpath).toBe('src/visits')
+          expect((await used()).roots.ticket?.client.session.workpath).toBe('src/visits')
         })
       })
     })
@@ -100,15 +100,15 @@ describe('Choose Ticket Workpath And Areas', () => {
       // Starting is beginning the work, so the new ticket opens in its own worktree with its chat started there.
       it("should start the new ticket's chat in its own worktree", async () => {
         const page = await started()
-        expect(board.openedChats().map(link => new URL(link).searchParams.get('folder'))).toEqual([ticketOn(page, 'gift-cards').worktree])
+        expect(board.openedChats().map(link => new URL(link).searchParams.get('folder'))).toEqual([ticketOn(page, 'gift-cards').client.worktree])
       })
 
       it('should open its ticket with that folder as its workpath', async () => {
-        expect(ticketOn(await started(), 'gift-cards').session.workpath).toBe('src/visits')
+        expect(ticketOn(await started(), 'gift-cards').client.session.workpath).toBe('src/visits')
       })
 
       it("should stay open on the new ticket, so its areas can be set up with the chat", async () => {
-        expect((await started()).store.state.rootChoice?.ticket?.name).toBe('gift-cards')
+        expect((await started()).store.state.rootChoice?.ticket?.client.name).toBe('gift-cards')
       })
     })
 

@@ -20,7 +20,7 @@ describe('Linked Ticket', () => {
     it('should select that ticket', async () => {
       const { page } = board.unreadPage()
       await page.links.openTicket(`?ticket=${OTHER}`)
-      expect(page.board.selectedTicket?.name).toBe(OTHER)
+      expect(page.board.selectedTicket?.client.name).toBe(OTHER)
     })
 
     it('should open that ticket’s card, as a click on it does', async () => {

@@ -66,7 +66,7 @@ export class TileActionsClient {
   async toggleFormat(tile: Tile, chip: string): Promise<void> {
     const choice = tile.choices.find(each => each.label === chip)
     if (!choice) return
-    const choices = await tile.ticket.chooseFormats(slugsOf(tile.fidelities), chip, !choice.is_chosen)
+    const choices = await tile.ticket.client.chooseFormats(slugsOf(tile.fidelities), chip, !choice.is_chosen)
     if (!choices) return
     await this.page.reader.refresh()
     this.save(tile, { choices })

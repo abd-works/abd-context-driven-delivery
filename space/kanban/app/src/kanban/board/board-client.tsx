@@ -6,13 +6,13 @@ import type { BoardPage } from './board-page'
 import { ColumnClient } from './column-client'
 import { PracticeClient } from './practice-client'
 
-const standingOf = ({ column, isClosed, isDone }: TicketClient): string => (isClosed ? column.name : `${column.name} · ${isDone ? 'Done' : 'In progress'}`)
+const standingOf = ({ client: { column, isClosed, isDone } }: TicketClient): string => (isClosed ? column.name : `${column.name} · ${isDone ? 'Done' : 'In progress'}`)
 
 export function changesOf(was: TicketClient, ticket: TicketClient): string[] {
-  const moved = standingOf(was) === standingOf(ticket) ? [] : [`${ticket.title} moved to ${standingOf(ticket)}`]
-  const done = ticket.progress
+  const moved = standingOf(was) === standingOf(ticket) ? [] : [`${ticket.client.title} moved to ${standingOf(ticket)}`]
+  const done = ticket.client.progress
     .filter(progress => progress.state === 'done' && was.work.progressNamed(progress.fidelity.slug)?.state !== 'done')
-    .map(progress => `${progress.fidelity.slug} done on ${ticket.name}`)
+    .map(progress => `${progress.fidelity.slug} done on ${ticket.client.name}`)
   return [...moved, ...done]
 }
 
@@ -72,7 +72,7 @@ export class BoardClient extends BoardClientGenerated {
   }
 
   get ticketCount(): number {
-    return new Set(this.tickets.map(ticket => ticket.name)).size
+    return new Set(this.tickets.map(ticket => ticket.client.name)).size
   }
 
   get backlogItems(): BacklogItemClient[] {
@@ -80,12 +80,12 @@ export class BoardClient extends BoardClientGenerated {
   }
 
   get activeTicket(): TicketClient | undefined {
-    return this.tickets.find(ticket => ticket.isActive)
+    return this.tickets.find(ticket => ticket.client.isActive)
   }
 
   // Main is the default session: it is open whenever no other ticket is.
   get mainTicket(): TicketClient | undefined {
-    return this.tickets.find(ticket => ticket.isMain)
+    return this.tickets.find(ticket => ticket.client.isMain)
   }
 
   // With nothing pressed, the details show the active ticket, which is main while no other ticket is opened.
@@ -100,7 +100,7 @@ export class BoardClient extends BoardClientGenerated {
 
   // The stage whose fidelities a ticket shows: Complete keeps showing the last stage's, Hardening's.
   stageOf(ticket: TicketClient): ColumnClient | undefined {
-    return this.stageNamed(ticket.column.name) ?? this.stages.at(-1)
+    return this.stageNamed(ticket.client.column.name) ?? this.stages.at(-1)
   }
 
   columnNamed(name: string): ColumnClient | undefined {
@@ -110,7 +110,7 @@ export class BoardClient extends BoardClientGenerated {
   // A card in one of the two columns at the board's right edge opens leftwards, so it stays on the page.
   opensLeft(ticket: TicketClient): boolean {
     const columns = this.shownColumns
-    return columns.findIndex(column => column.name === ticket.column.name) >= columns.length - 2
+    return columns.findIndex(column => column.name === ticket.client.column.name) >= columns.length - 2
   }
 
   stageNamed(name: string): ColumnClient | undefined {
@@ -119,11 +119,11 @@ export class BoardClient extends BoardClientGenerated {
 
   // A ticket moved back into the Backlog leaves the columns and comes back as the backlog item that, Python says, holds it.
   returnsSince(before: BoardClient): string[] {
-    const names = new Set(this.tickets.map(ticket => ticket.name))
+    const names = new Set(this.tickets.map(ticket => ticket.client.name))
     const earlierHeld = before.backlogItems.map(item => item.ticket)
     const held = this.backlogItems.map(item => item.ticket)
     return before.tickets
-      .filter(ticket => !names.has(ticket.name) && held.includes(ticket.name) && !earlierHeld.includes(ticket.name))
-      .map(ticket => `${ticket.title} moved to Backlog`)
+      .filter(ticket => !names.has(ticket.client.name) && held.includes(ticket.client.name) && !earlierHeld.includes(ticket.client.name))
+      .map(ticket => `${ticket.client.title} moved to Backlog`)
   }
 }
