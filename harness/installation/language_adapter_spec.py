@@ -716,6 +716,7 @@ with description("a language adapter"):
             self.region = (out / _ADAPTERS / "practices/ux/model/region-views.tsx").read_text(encoding="utf-8")
             self.stories = (out / _ADAPTERS / "practices/stories/stories-node-kinds.tsx").read_text(encoding="utf-8")
             self.graph_folder = out / _ADAPTERS / "harness/graph"
+            self.stories_view = (out / _ADAPTERS / "practices/stories/stories-node-view.tsx").read_text(encoding="utf-8")
 
         with after.all:
             made = getattr(self, "made_all", None)
@@ -761,18 +762,27 @@ with description("a language adapter"):
             with it("should draw a list of nodes sent by their identity by the field that names each in its file, which the data holds"):
                 expect(self.story_map).to(contain('value={storyMap.scope.map((each) => each.read_path)}'))
 
-        with description("the base node's sending"):
-            with it("should be written beside the graph's client, where the base node lives"):
-                expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("drawn-edits.ts", "node-edits-views.tsx", "graph.ts"))
+        with description("the base node view"):
+            with it("should be written beside the graph's client, where the base node lives, with the sending it sends through"):
+                expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("drawn-edits.ts", "node-edits-views.tsx", "node-view.tsx", "graph.ts"))
 
-            with it("should be what a node's view sends each field edit through, so it says Saving and Saved with no hand code"):
-                expect(self.epic).to(contain("onSave={value => viewSending.sent(async () => { await epic."))
+            with it("should be what each practice's generated base view builds on"):
+                expect(self.stories_view).to(contain("export function StoriesNodeViewGenerated(props: PracticeNodeViewProps): ReactNode {\n  return <NodeView {...props} practice=\"stories\" />\n}"))
 
-            with it("should be what a node's view sends each operation through"):
-                expect(self.epic).to(contain("onRun={values => viewSending.sent(async () => { const answer = await epic.newStory("))
+            with it("should be reached by a practice's base view where the installer writes it"):
+                expect(self.stories_view).to(contain("import { NodeView, type PracticeNodeViewProps } from '../../harness/graph/node-view'"))
 
-            with it("should say Saving and Saved under the node's view, unless a page lent it its own sending"):
-                expect(self.epic).to(contain("      {viewSending.saying}\n    </section>"))
+            with it("should be what a node's view builds on, through its practice's base view, which reads the node first"):
+                expect(self.epic).to(contain("    <StoriesNodeViewGenerated node={epic} kind=\"epic\" read={() => epic.show()} editOptions={editOptions}>\n      {(edited) => (\n"))
+
+            with it("should send each field edit a node's view makes, caught as what the person entered, so it says Saving and Saved with no hand code"):
+                expect(self.epic).to(contain("onSave={value => edited.sent({ field: 'descriptionText', value }, () => epic.editDescription(value as string))}"))
+
+            with it("should send each operation a node's view runs, caught with the values the person entered"):
+                expect(self.epic).to(contain("onRun={values => edited.sent({ operation: 'newStory', values }, () => epic.newStory(values.name as string, values.actor as string, values.kind as string))}"))
+
+            with it("should leave the read, Saving and Saved to the base, so a node's view says them in no line of its own"):
+                expect([self.epic.count("useReadFirst"), self.epic.count("saying")]).to(equal([0, 0]))
 
             with it("should let a page set what its answers say beside Saved"):
                 expect(self.epic).to(contain("  editOptions?: EditOptions\n}"))

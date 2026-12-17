@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { CddCallRefused } from '@cdd/cdd-shared';
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
+import { EntriesCaughtBy, type NodeEntered } from '@cdd/harness/graph/node-view';
 import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { EpicClientGenerated, type EpicData } from '@cdd/practices/stories/model/epic';
 import { EpicViewGenerated } from '@cdd/practices/stories/model/epic-views';
@@ -57,6 +58,25 @@ describe("A practice's generated node view", () => {
       );
       await savedDescription();
       expect([said.map((each) => each.state), screen.queryByTestId('edit-saving')]).toEqual([['saving', 'saved'], null]);
+    });
+  });
+
+  describe('built on its practice\'s base view, which builds on the base node view', () => {
+    it('should be drawn as a node of its practice', async () => {
+      const { container } = render(<EpicViewGenerated client={new EpicClientGenerated(apiAnswering(async () => null), EPIC)} />);
+      await new Promise((settled) => setTimeout(settled, 0));
+      expect(container.querySelector('.cdd-node-view.cdd-practice-stories.cdd-epic')).not.toBeNull();
+    });
+
+    it('should give what the person entered to the one place a page catches it, before it is sent', async () => {
+      const caught: NodeEntered[] = [];
+      render(
+        <EntriesCaughtBy onEntered={(entered) => caught.push(entered)}>
+          <EpicViewGenerated client={new EpicClientGenerated(apiAnswering(async () => null), EPIC)} />
+        </EntriesCaughtBy>,
+      );
+      await savedDescription();
+      expect(caught.map(({ kind, practice, entry }) => ({ kind, practice, entry }))).toEqual([{ kind: 'epic', practice: 'stories', entry: { field: 'descriptionText', value: 'Selling books' } }]);
     });
   });
 });
