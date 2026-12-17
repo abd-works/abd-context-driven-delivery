@@ -10,7 +10,8 @@
 # file: tests/story_test.py
 # ```
 #
-# Stubs for `with story / background / scenario / given / when / then / and_ / but_` blocks.
+# Stubs for `with story / background / scenario / given / when / then / and_ / but_` blocks, and `pending(reason)`, which
+# written in a scenario reports it pending and runs none of its steps.
 # StoryNodeTransformer (below) compiles them into Mamba example groups at load time.
 #
 # A background's givens run before each scenario's own: written around scenarios, before those in its block; written beside
@@ -57,6 +58,12 @@ def scenario(_name: str) -> None:
 
 def given(_name: str) -> None:
     pass
+
+
+def pending(_reason: str) -> None:
+    """Written first in a scenario, ``pending("Waits for card 997752a83274: ...")``: the scenario runs none of its steps
+    and is reported pending, as Mamba's ``_it`` is, so a scenario whose code waits on other work stays in the story test
+    under its own words without failing the file, and the reason says what it waits for."""
 
 
 def when(_name: str) -> None:
@@ -322,6 +329,7 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
                 thens.append((self._human_readable_context_expr(self._context_expr_for(stmt)), stmt.body))
                 last_kind = "then"
 
+        is_pending = any(isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call) and isinstance(stmt.value.func, ast.Name) and stmt.value.func.id == "pending" for stmt in node.body)
         setup_body: list[ast.stmt] = self._fixture_statements(_ENTER_FIXTURES, node)
         for block in (*background_givens, *scenario_givens, *whens):
             setup_body.extend(block)
@@ -348,7 +356,7 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
                     self._set_attribute("_example_group", True),
                     self._set_attribute("_example_name", scenario_name),
                     self._set_attribute("_tags", []),
-                    self._set_attribute("_pending", False),
+                    self._set_attribute("_pending", is_pending),
                     self._set_attribute("_shared", False),
                 ],
             ),

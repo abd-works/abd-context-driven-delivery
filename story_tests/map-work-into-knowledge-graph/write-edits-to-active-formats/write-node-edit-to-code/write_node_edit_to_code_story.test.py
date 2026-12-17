@@ -23,7 +23,7 @@ from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
-from story_test import and_, given, scenario, story, then, when  # noqa: E402
+from story_test import and_, given, pending, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, BDD_SPEC_CODE, BDD_SPEC_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_TS_CODE, CLASS_TS_CODE_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, SCREEN_AGGREGATE, SCREEN_AGGREGATE_TEXT, SCREEN_VIEW, SCREEN_VIEW_TEXT, STORY_TEST, STORY_TEST_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
@@ -1053,6 +1053,7 @@ with story("Write Node Edit To Code"):
                 expect((row, len(written))).to(equal((row, len(PAGE_TEST_TEXT.splitlines()) + (3 if row == "example-4" else 0))))
 
     with scenario("A class's bases given in its TypeScript code are written on its declaration line alone"):
+        pending("Waits for Board's deferred card 997752a83274: BoardClient composes its generated client in the one refactor of the board, ticket and chat bar")
         with given("the typescript format is active for the Clean Engineering practice's model, and `space/kanban/app/src/kanban/board/board-client.tsx` declares the class *BoardClient* `extends BoardClientGenerated`, with a field given a value and a getter, which TypeScript's adapter does not render as the file writes them"):
             raise NotImplementedError
         with when("the Agent gives the class *BoardClient* no bases through its node tool, naming it by its code"):
@@ -1062,6 +1063,7 @@ with story("Write Node Edit To Code"):
         with then("the typescript format has passed the edit in the Change Log, so no later edit of the file waits behind it"):
             raise NotImplementedError
     with scenario("An edit the code file its tool names cannot take is refused and undone"):
+        pending("Waits for Board's deferred card 997752a83274: BoardClient composes its generated client in the one refactor of the board, ticket and chat bar")
         with given("the typescript format is active for the Clean Engineering practice's model, and `board-client.tsx` declares the class *BoardClient* with `extends BoardClientGenerated {` on the line after its name"):
             raise NotImplementedError
         with when("the Agent gives the class *BoardClient* no bases through its node tool, naming it by its code"):
