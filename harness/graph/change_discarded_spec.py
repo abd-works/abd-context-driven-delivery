@@ -342,6 +342,19 @@ with description("a change that waits, discarded") as self:
             with it("should leave every file as it was, that one still waiting"):
                 expect((self.texts, any(each.endswith("second.py") for each in self.waiting))).to(equal(({**FILES, CARD: TASK[CARD], CALLER: MINE}, True)))
 
+        # Card 48021480a0cb: the edit's words anywhere in the file were taken for the edit.
+        with context("whose file of that format waits, changed outside the session with the edit's words only scattered over it"):
+            with before.all:
+                shop = Shop()
+                shop.callers
+                shop.write(MINE)
+                shop.renamed()
+                shop.write(MINE + "# second Task\n")
+                self.refused = _discarded(shop, format="python")
+
+            with it("should be refused, naming the file and the way out"):
+                expect(self.refused).to(contain(f"{CALLER} does not hold the edit's words"))
+
         with context("whose file of that format waits, taken away outside the session"):
             with before.all:
                 shop = _held_by_hand()

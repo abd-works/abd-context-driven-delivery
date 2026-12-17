@@ -140,3 +140,15 @@ story.persist(change)
 *Given* someone changed a story test by hand where an edit writes, writing the edit's steps there with bodies of their own  
 *When* the Agent makes the edit through its node tool  
 *Then* the story test waits for nothing, as the hand left it, and nobody is told it lost the edit
+
+#### Scenario: A file that only looks like it holds the edit still waits for it
+
+*Given* someone changed a story test by hand where an edit writes, leaving the edit's words only scattered over other lines, or only its closing brackets  
+*When* the Agent makes the edit through its node tool  
+*Then* the story test waits for the edit, and the chat is told the file lacks it
+
+#### Scenario: A hand edit that took away lines the edit kept is told as a conflict
+
+*Given* someone changed a story test by hand where an edit writes, writing the edit's steps there but taking out a step the edit kept  
+*When* the Agent makes the edit through its node tool  
+*Then* the story test waits for the edit, and the chat is told the hand edit changed the same lines

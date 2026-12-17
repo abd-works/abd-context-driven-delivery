@@ -326,7 +326,8 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         joined, why_not = joined_or_why(path, beginning, text, now)
         if joined is None and all(_holds(edit, file, now) for edit in edits):
             # Somebody wrote the edits there by hand, with their own words beside them: the file waits no more, as it is,
-            # and nobody is told (card 7f62f1f11f3e, GitHub #275).
+            # and nobody is told (card 7f62f1f11f3e, GitHub #275). One that changed the lines beside an edit conflicts
+            # with it, and is told as a conflict (*EditHeld*, card 48021480a0cb).
             return _TextToWrite(now, held=True)
         if joined is None:
             return _TextToWrite(why=f"{_OUTSIDE}, {why_not}")
