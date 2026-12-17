@@ -720,7 +720,7 @@ with description("a language adapter"):
             self.context_mapping = (out / _ADAPTERS / "practices/ddd/model/context-mapping-views.tsx").read_text(encoding="utf-8")
             ddd_kinds = out / _ADAPTERS / "practices/ddd/ddd-node-kinds.tsx"
             self.ddd = ddd_kinds.read_text(encoding="utf-8") if ddd_kinds.is_file() else ""
-            self.epic =(out / _ADAPTERS / "practices/stories/model/epic-views.tsx").read_text(encoding="utf-8")
+            self.epic = (out / _ADAPTERS / "practices/stories/model/epic-views.tsx").read_text(encoding="utf-8")
             self.story_map = (out / _ADAPTERS / "practices/stories/model/story-map-views.tsx").read_text(encoding="utf-8")
             self.story = (out / _ADAPTERS / "practices/stories/model/story-views.tsx").read_text(encoding="utf-8")
             self.scenario = (out / _ADAPTERS / "practices/stories/model/scenario-views.tsx").read_text(encoding="utf-8")
