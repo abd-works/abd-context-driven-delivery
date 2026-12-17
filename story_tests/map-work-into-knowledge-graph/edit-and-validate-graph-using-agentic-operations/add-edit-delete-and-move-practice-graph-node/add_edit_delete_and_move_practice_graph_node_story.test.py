@@ -25,7 +25,6 @@ from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import COPIES
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 from harness.graph.graph import PracticeNodes  # noqa: E402
-from harness.graph.persistent_node import NodeNotHeldAtPath  # noqa: E402
 from harness.graph.rule_fixture import RuleFixture  # noqa: E402
 from story_test import and_, background, but_, given, scenario, story, then, when  # noqa: E402,F401
 
@@ -477,11 +476,25 @@ with story("Add Edit Delete And Move Practice Graph Node"):
         with when("the Agent chains an And line onto that step through step.new_continuation, and the graph holds no node at the path the line is given under the step"):
             unheld, reads = f"{_OPEN_A_BOARD}/step-1/step-1", PracticeNodes.nodes_at_path
             with patch.object(PracticeNodes, "nodes_at_path", lambda nodes, path: [] if path == unheld else reads(nodes, path)):
-                try:
-                    self.project.call_from_chat("step.new_continuation", file=SCENARIOS_FILE, read_path=f"{_OPEN_A_BOARD}/step-1", keyword="And", text="the board is new")
-                    self.told = "answered with no sign"
-                except NodeNotHeldAtPath as told:
-                    self.told = str(told)
-        with then("the Agent is told the line was kept, and that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards"):
-            said = (f"holds no node at {_OPEN_A_BOARD}/step-1/step-1 in {SCENARIOS_FILE}" in self.told, "kept" in self.told, "*And* the board is new" in self.project.text_of(SCENARIOS_FILE))
+                self.sent = self.project.sent_to_chat("step.new_continuation", file=SCENARIOS_FILE, read_path=f"{_OPEN_A_BOARD}/step-1", keyword="And", text="the board is new")
+        with then("the Agent's answer, which is no failure, tells that the line was kept at its change-log position, and that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards"):
+            told = self.sent.get("told", {}).get("not_held", [""])[0]
+            said = (told.startswith(f"Change {self.sent.get('position')} is kept."), f"holds no node at {_OPEN_A_BOARD}/step-1/step-1 in {SCENARIOS_FILE}" in told, "*And* the board is new" in self.project.text_of(SCENARIOS_FILE))
             expect(said).to(equal((True, True, True)))
+    with scenario("A batch whose last kept edit added a node the graph holds at no path answers every edit it made"):
+        with given("the first step of the scenario Open a board stands at show-boards/open-boards/open-any-board/open-a-board/step-1"):
+            self.project = BoardsProject()
+        with when("the Agent, in one graph.batch, renames that step through step.rename, chains an And line onto it through step.new_continuation, which the graph holds at no path under the step, then renames a step no scenario holds"):
+            unheld, reads = f"{_OPEN_A_BOARD}/step-1/step-1", PracticeNodes.nodes_at_path
+            with patch.object(PracticeNodes, "nodes_at_path", lambda nodes, path: [] if path == unheld else reads(nodes, path)):
+                self.sent = self.project.sent_to_chat("graph.batch", edits=[
+                    {"tool": "step.rename", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{_OPEN_A_BOARD}/step-1", "name": "a person has a board to open"}},
+                    {"tool": "step.new_continuation", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{_OPEN_A_BOARD}/step-1", "keyword": "And", "text": "the board is new"}},
+                    {"tool": "step.rename", "arguments": {"file": SCENARIOS_FILE, "read_path": f"{_OPEN_A_BOARD}/step-9", "name": "nothing"}},
+                ])
+        with then("the batch answers the rename and the And line by the change-log positions they were kept at, and the third edit by its failure"):
+            edits = self.sent["edits"]
+            expect([(edit["tool"], edit["position"] > 0, bool(edit["failure"])) for edit in edits]).to(equal([("step.rename", True, False), ("step.new_continuation", True, False), ("step.rename", True, True)]))
+        with and_("its answer tells that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards"):
+            told = self.sent["answer"]["told"]["not_held"][0]
+            expect((told.startswith(f"Change {self.sent['edits'][1]['position']} is kept."), f"holds no node at {_OPEN_A_BOARD}/step-1/step-1 in {SCENARIOS_FILE}" in told)).to(equal((True, True)))

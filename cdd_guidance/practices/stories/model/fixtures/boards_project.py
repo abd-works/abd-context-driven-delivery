@@ -17,7 +17,7 @@ from harness.graph.removal_places import RemovalPlaces
 from harness.graph.persistent_node import PersistentNode
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import data_of
-from harness.mcp.mcp_server import ProjectToolsets
+from harness.mcp.mcp_server import McpHost, ProjectToolsets
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 TOOLSETS = (
@@ -144,6 +144,16 @@ class BoardsProject:
             self.sent = json.loads(json.dumps(answered.for_chat(call), default=data_of)) if hasattr(answered, "for_chat") else answer
         WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
         return answer
+
+    def sent_to_chat(self, tool: str, **arguments: object) -> dict:
+        """What the cdd server sends a chat's agent that calls tool (``McpHost.answer_for_chat``), its answer read into
+        JSON as the server reads it, and its writes in the other formats made after its answer, before this returns."""
+        host = McpHost(self.server)
+        call = ToolCall(dict(arguments), self.root, ToolRequest(tool=tool, mcp_host=host, answers_a_chat=True))
+        try:
+            return json.loads(json.dumps(host.answer_for_chat(call, None), default=data_of))
+        finally:
+            WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
 
     def text_of(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")

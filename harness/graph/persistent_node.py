@@ -364,6 +364,12 @@ class NodeNotHeldAtPath(Exception):
         self.file = node.file
         self.held = held
 
+    def answered_at(self, position: int) -> dict[str, object]:
+        """The answer a call whose edit was kept at position of the change log is sent in place of the node it could not
+        name: the file and the path the node was given, and why, told as an edit tells what it left for the caller
+        (``told``), so the edit reads as made, never as a failed call the agent makes again (card b0935af8c9d9)."""
+        return {"position": position, "file": self.file, "read_path": self.path, "told": {"not_held": [f"Change {position} is kept. {self}"]}}
+
 
 def _read_off_graph_node(field: property, unread: Callable[[PersistentNode], Any] | None = None) -> property:
     """field, a data property every node sends (``Node._node_id_data``), read off the knowledge graph node a persistent
@@ -489,11 +495,12 @@ class PersistentNode(ModelNode):
     def id_held_at_path(self) -> str:
         """The id of the node the knowledge graph holds at the path it is held at (``path_held``) in its file, sent as
         the id of a node an edit added to a model the graph holds no node of, which no read gave an id of its own, such
-        as an And a batch chained onto a step of a story map shown (changes 1545-1549 answered it with none). Empty for a
-        node of the model's own scaffolding, which stands on no node of the graph, as its empty practice says: the story
-        map itself, and a node under one the graph holds none of, such as the Stories epic a scenarios file's model is
-        made under. A node under one the graph holds, which the graph holds at no path of its file, or at one more than
-        once, is told (*NodeNotHeldAtPath*)."""
+        as an And a batch chained onto a step of a story map shown (changes 1545-1549 answered it with none). Empty for the
+        model's own scaffolding, which stands on no node of the graph, as its empty practice says: the story map itself,
+        the top of the model, and a node hanging right under it that the graph holds nowhere, such as the Stories epic a
+        scenarios file's model is made under, since a scenarios file writes none of the epics above its stories. Any
+        other node the graph holds at no path of its file, or at one more than once, is told (*NodeNotHeldAtPath*): a
+        story of a scenarios file among them, which hangs under that epic (card b0935af8c9d9)."""
         practice_class = getattr(type(self), "practice_class", None)
         above = self._place_in_tree()[0]
         if practice_class is None or above is None:
@@ -503,7 +510,7 @@ class PersistentNode(ModelNode):
         held = [node for node in in_graph.nodes_at_path(path) if _written_in(node, self.file)]
         if len(held) == 1:
             return held[0].node_id
-        if not held and not _held_in(in_graph, above):
+        if not held and above._place_in_tree()[0] is None and not _held_in(in_graph, above):
             return ""
         raise NodeNotHeldAtPath(self, path, len(held))
 
@@ -1946,9 +1953,17 @@ class PersistentNode(ModelNode):
         call edited (``ToolCall.edited``), as an edit tool answers its whole model, such as a story's
         ``edit_description`` its story map, which reached nearly a million characters for one changed line; this node
         when the call edited none. Each file of the edit that is not written yet is said with it, by `files_waiting`
-        (``ToolCall.files_not_written``). A view's call is sent the whole model, which it reads back."""
+        (``ToolCall.files_not_written``). A node the graph holds at no path is told in its place, the edit kept
+        (``NodeNotHeldAtPath.answered_at``). A view's call is sent the whole model, which it reads back."""
         edited = call.edited if call.edited is not None else self
         answered = edited.as_answered() if isinstance(edited, PersistentNode) else edited
+        try:
+            # The ids of the node an edit answered, and of those under it, which a node the graph holds at no path cannot
+            # give, are asked before the answer is sent: one node, read twice.
+            if call.edited is not None and not isinstance(answered, str):
+                data_of(answered)
+        except NodeNotHeldAtPath as not_held:
+            answered = not_held.answered_at(self._logged.position if self._logged is not None else self.persisted_on.changes.last_position)
         return {**data_of(answered), "files_waiting": call.files_not_written} if call.files_not_written else answered
 
     # The path the graph held the node at once its edit was made (``persist``); none until an edit answers a call.

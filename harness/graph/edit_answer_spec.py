@@ -124,6 +124,21 @@ with description("a node an edit changed, answered to the chat") as self:
         with it("should answer the story map at its own path, the top no path under it names"):
             expect(self.sent["read_path"]).to(equal("story-map"))
 
+    # Card b0935af8c9d9: the Stories epic a scenarios file's model is made under stands on no node of the graph, since a
+    # scenarios file writes none of the epics above its stories, and a story there stands on the story map's node: a view
+    # sent the model whole is sent the epic as the model's own scaffolding, the one node besides the map with no id.
+    with context("a story of a scenarios file renamed, its model sent to a view whole"):
+        with before.all:
+            project = BoardsProject()
+            call = ToolCall({"file": SCENARIOS_FILE, "read_path": STORY, "name": "Open Every Board"}, project.root, ToolRequest(tool="story.rename", mcp_host=SimpleNamespace(checkout_toolsets=project.server)))
+            with CALLS_BEING_ANSWERED.answering(call):
+                whole = json.loads(json.dumps(project.server.answer("story.rename", call), default=data_of))
+            WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
+            self.epics = [(each["name"], each["practice"], each["node_id"]) for each in whole.get("epics", [])]
+
+        with it("should send the Stories epic as no practice's node, by no id"):
+            expect(self.epics).to(equal([("Stories", "", "")]))
+
 
 with description("a node a view's batch renamed, answered to the view, as the Knowledge Graph's Node Editor renames it") as self:
     with before.all:

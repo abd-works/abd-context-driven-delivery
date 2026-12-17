@@ -171,4 +171,11 @@
 
 *Given* the first step of the scenario Open a board stands at show-boards/open-boards/open-any-board/open-a-board/step-1  
 *When* the Agent chains an And line onto that step through step.new_continuation, and the graph holds no node at the path the line is given under the step  
-*Then* the Agent is told the line was kept, and that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards
+*Then* the Agent's answer, which is no failure, tells that the line was kept at its change-log position, and that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards
+
+#### Scenario: A batch whose last kept edit added a node the graph holds at no path answers every edit it made
+
+*Given* the first step of the scenario Open a board stands at show-boards/open-boards/open-any-board/open-a-board/step-1  
+*When* the Agent, in one graph.batch, renames that step through step.rename, chains an And line onto it through step.new_continuation, which the graph holds at no path under the step, then renames a step no scenario holds  
+*Then* the batch answers the rename and the And line by the change-log positions they were kept at, and the third edit by its failure  
+  *And* its answer tells that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards

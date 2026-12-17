@@ -147,12 +147,18 @@ class BatchAnswered:
     @data_field
     def answer(self) -> Any:
         """What the last edit made answered (``EditAnswered.answered``): the node it changed, or its tool's answer when it
-        noted none; none when no edit was made. A chat and a view are sent the same."""
+        noted none; none when no edit was made. A chat and a view are sent the same. A node the graph holds at no path
+        is told in its place (``NodeNotHeldAtPath.answered_at``), so every edit the batch made is still answered."""
+        from harness.graph.persistent_node import NodeNotHeldAtPath
+
         made = [edit for edit in self._edits if not edit.failure]
         if not made:
             return None
-        answered = made[-1].answered
-        return answered if isinstance(answered, str) else data_of(answered)
+        try:
+            answered = made[-1].answered
+            return answered if isinstance(answered, str) else data_of(answered)
+        except NodeNotHeldAtPath as not_held:
+            return not_held.answered_at(made[-1].position)
 
     @property
     @data_field
