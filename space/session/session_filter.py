@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.graph.file_node import FILE_NODE_TYPE
-from harness.installation.data_class import data_fields
+from harness.installation.data_class import data_field, data_fields
 from harness.process.whole_path import whole_path, whole_paths_kept
 from space.session.area_files import AreaFiles
 from space.session.opened_paths import OpenedPaths
@@ -78,6 +78,68 @@ class AreaNode:
     path: str
     name: str
     kind: str
+
+
+class AreaFileAdded:
+    """What adding a file or folder to one of a session's areas did, as the Files app's file menu tells it: the nodes the file holds that were added, each once, those the area already held, and the sentence the page says, naming them by name, the first three and how many more, and the area as a person reads it. A file the knowledge graph reads nothing from adds nothing and says so."""
+
+    # How many nodes the sentence names before it counts the rest.
+    MOST_NAMED = 3
+
+    def __init__(self, path: str, area: str, added: list[AreaNode], already_held: list[AreaNode]) -> None:
+        self._path = path
+        self._area = area
+        self._added = added
+        self._already_held = already_held
+
+    @property
+    @data_field
+    def path(self) -> str:
+        """The file or folder added, as the page named it."""
+        return self._path
+
+    @property
+    @data_field
+    def area(self) -> str:
+        """The area it was added to: primary_area_of_change, areas_impacted or areas_depended_on."""
+        return self._area
+
+    @property
+    @data_field
+    def added(self) -> list[AreaNode]:
+        """The nodes the file holds that the area now holds and did not before."""
+        return list(self._added)
+
+    @property
+    @data_field
+    def already_held(self) -> list[AreaNode]:
+        """The nodes the file holds that the area held already, kept once."""
+        return list(self._already_held)
+
+    @property
+    @data_field
+    def said(self) -> str:
+        """What the page tells the person: the nodes added and those already held, by name, or why nothing was added."""
+        area = self._area.replace("_", " ").capitalize()
+        if not self._added and not self._already_held:
+            return f"{self._path} was not added to {area}: the knowledge graph reads nothing from it"
+        if not self._added:
+            return f"{self._named(self._already_held)} {self._is_or_are(self._already_held)} already in {area}"
+        held = f"; {self._named(self._already_held)} {self._is_or_are(self._already_held)} already in it" if self._already_held else ""
+        return f"{self._named(self._added)} added to {area}{held}"
+
+    @classmethod
+    def _named(cls, nodes: list[AreaNode]) -> str:
+        """The nodes as a person reads them in a sentence, each name once: Order and Refund, or the first few and how
+        many more."""
+        names = list(dict.fromkeys(node.name for node in nodes))
+        more = len(names) - cls.MOST_NAMED
+        said = [*names[: cls.MOST_NAMED], f"{more} more"] if more > 0 else names
+        return f"{', '.join(said[:-1])} and {said[-1]}" if len(said) > 1 else "".join(said)
+
+    @staticmethod
+    def _is_or_are(nodes: list[AreaNode]) -> str:
+        return "are" if len({node.name for node in nodes}) > 1 else "is"
 
 
 class GraphNodePaths:

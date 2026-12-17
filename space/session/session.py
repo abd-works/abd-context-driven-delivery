@@ -41,7 +41,7 @@ from space.session.session_hierarchy import SessionHierarchy
 from space.session.session_log import SessionLog
 from space.session.session_paths import SessionPaths
 from space.session.session_record import SESSION_FILE, SessionFields, SessionRecord
-from space.session.session_filter import Area, AreaNode, SessionFilter
+from space.session.session_filter import Area, AreaFileAdded, AreaNode, SessionFilter
 from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.validation.changed_artifact import ChangedArtifact, PutOffChecks
@@ -368,6 +368,19 @@ class SessionFilterTools:
         named = self.session_files.existing(path)
         self.session_graph.current(call)
         return self.filter.read_from(named)
+
+    @long_call
+    @mcp
+    @agent_tool
+    def add_file_to_area(self, path: str, area: str, call: ToolCall | None = None) -> AreaFileAdded:
+        """Add the nodes a file or folder holds, as file_nodes finds them, to area (primary_area_of_change, areas_impacted or areas_depended_on), each once, as the Files app's file menu asks: those the area holds already stay as they are, the rest are added practice by practice and kept in session.json. Answer what was added, what the area held already and the sentence the page says; a file the knowledge graph reads nothing from adds nothing and says so, and one that is not there is refused, naming it."""
+        nodes = self.file_nodes(path, call)
+        held = self.filter.areas.get(area, {})
+        already = [node for node in nodes if node.path in held.get(node.practice, [])]
+        new = [node for node in nodes if node not in already]
+        for practice in dict.fromkeys(node.practice for node in new):
+            self.filter.add(area, practice, [node.path for node in new if node.practice == practice])
+        return AreaFileAdded(path, area, new, already)
 
 
 @hosted_only

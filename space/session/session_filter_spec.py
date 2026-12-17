@@ -252,6 +252,24 @@ with description("the three areas a session filters its graph by") as self:
             with it("should refuse a file that is not there, naming it"):
                 expect(lambda: self.nodes_of_file("shop/old_cart.py")).to(raise_error(NamedPathNotFoundError, contain("shop/old_cart.py")))
 
+            def added(self, path: str, area: str) -> dict:
+                return self.tools["add_file_to_area"].invoke({**self.named, "path": path, "area": area}, project=self.project.root)
+
+            with context("added to an area from the file menu"):
+                with it("should add what the file holds and say so"):
+                    answered = self.added("shop/cart.py", "areas_impacted")
+                    expect((answered.said, self.saved()["filter"])).to(equal(("Cart added to Areas impacted", {"areas_impacted": {"clean_engineering": ["shop/cart"]}})))
+
+                with it("should keep what the area already holds once and say so"):
+                    self.session.filter.set("areas_impacted", "clean_engineering", ["shop/cart"])
+                    answered = self.added("shop/cart.py", "areas_impacted")
+                    expect((answered.said, answered.added, self.saved()["filter"])).to(equal(("Cart is already in Areas impacted", [], {"areas_impacted": {"clean_engineering": ["shop/cart"]}})))
+
+                with it("should add nothing from a file the graph reads nothing from and say why"):
+                    (self.project.root / "notes.md").write_text("notes\n", encoding="utf-8")
+                    answered = self.added("notes.md", "areas_depended_on")
+                    expect((answered.said, self.saved().get("filter", {}))).to(equal(("notes.md was not added to Areas depended on: the knowledge graph reads nothing from it", {})))
+
 
 class HeldNodes:
     """Fake: the nodes one practice of a session's graph holds, asked for all of them or for those at a path."""

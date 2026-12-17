@@ -386,6 +386,7 @@ Mixed into *Session*: the published tools that read and edit the three areas the
 + area_nodes(call: ToolCall | None = None): dict[str, list[AreaNode]]
 + matching_nodes(text: str, call: ToolCall | None = None): list[AreaNode]
 + file_nodes(path: str, call: ToolCall | None = None): list[AreaNode]
++ add_file_to_area(path: str, area: str, call: ToolCall | None = None): AreaFileAdded
 
 ## SessionFilter
 
@@ -479,6 +480,14 @@ A node one of a session's areas holds, or one found to put in an area, as a pers
 + path: str
 + name: str
 + kind: str
+
+## AreaFileAdded
+
+What adding a file or folder to one of a session's areas did, as the Files app's file menu tells it: the nodes the file holds that were added, each once, those the area already held, and the sentence the page says, naming them by name, the first three and how many more, and the area as a person reads it. A file the knowledge graph reads nothing from adds nothing and says so.
+
++ AreaFileAdded(path: str, area: str, added: list[AreaNode], already_held: list[AreaNode])
+------
++ said: str
 ## SessionLogTools
 
 Mixed into *Session*: the published tools that mark and read its log's loops, add notes to it, and hand its work on, each asking its *SessionLog* or its *Handoffs*.
