@@ -220,6 +220,13 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: 
 | open | .git/plan.drawio | is inside a .git folder |
 | save | .git/plan.drawio | is inside a .git folder |
 
+#### Scenario: Open a diagram of a session that works in a sub-folder
+
+*Given* the session works in the sub-folder *src* of the project the Files app is opened on, and the Files app lists *src/.context/story-map.drawio*  
+*When* the Person opens *src/.context/story-map.drawio*  
+*Then* the draw.io editor shows *src/.context/story-map.drawio* from the project's top, the file the session checked, not a *src/src/.context/story-map.drawio* that is not there  
+*Then* the session is asked for the diagram in the project the Files app is opened on, never in *src* as if it were a project of its own
+
 ## Story: Open File In File Browser
 
 Requested (the person, 2026-11-15): "add right click to file and folder -> open in explorer (windows) or whatever mac is based on os".

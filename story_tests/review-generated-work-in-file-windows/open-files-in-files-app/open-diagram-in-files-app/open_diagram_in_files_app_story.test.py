@@ -127,3 +127,20 @@ with story("Open Diagram In Files App"):
             expect([diagram.read_text(encoding="utf-8") for diagram in self.placed.values()]).to(equal([PLAN, PLAN]))
             self.project.close()
             self.outside.close()
+    with scenario("Open a diagram of a session that works in a sub-folder"):
+        # The Python tier proves the session and the viewer read the same file from the project's top; that the page names
+        # the project it is opened on, never the session's sub-folder, is files-page.spec.ts's (FilesLink).
+        with given("the session works in the sub-folder *src* of the project the Files app is opened on, and the Files app lists *src/.context/story-map.drawio*"):
+            self.project = ProjectTools()
+            self.project.ticket("files", workpath="src")
+            (self.project.root / "src" / ".context").mkdir(parents=True)
+            (self.project.root / "src" / DIAGRAM).write_text(PLAN, encoding="utf-8")
+        with when("the Person opens *src/.context/story-map.drawio*"):
+            self.checked = self.project.call("session.read_file", session=session_file_of("files"), path=f"src/{DIAGRAM}")
+            self.opened = DrawioFiles(self.project.root).read(f"src/{DIAGRAM}")
+        with then("the draw.io editor shows *src/.context/story-map.drawio* from the project's top, the file the session checked, not a *src/src/.context/story-map.drawio* that is not there"):
+            expect((self.opened[1], self.checked["text"])).to(equal((PLAN, PLAN)))
+            expect((self.project.root / "src" / "src").exists()).to(equal(False))
+        with then("the session is asked for the diagram in the project the Files app is opened on, never in *src* as if it were a project of its own"):
+            expect(self.checked["path"]).to(equal(f"src/{DIAGRAM}"))
+            self.project.close()

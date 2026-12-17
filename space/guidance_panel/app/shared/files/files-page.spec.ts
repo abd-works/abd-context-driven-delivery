@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { CddApi } from '@cdd/cdd-shared'
 import type { GuidanceSelectionData, RulesCollectionData } from '@cdd/space/session/session'
 
+import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'
 import { linkTo, openedInPanel, pageOf } from './panel-of-files'
 import { drawioEditorUrl, drawioPageOf, missingNoteOf, revealLabelOf } from './files-paths'
@@ -463,8 +464,16 @@ describe('Open Diagram In Files App', () => {
       expect(drawioPageOf('src/.context/a.drawio', { chat: 'chat-1', project: 'C:/dev/shop' })).toBe('/api/drawio/page?path=src%2F.context%2Fa.drawio&chat=chat-1&project=C%3A%2Fdev%2Fshop')
     })
 
-    it('should take the checkout its session works in', () => {
-      expect(linkTo('release-2', '', 'C:/dev/shop').project).toBe('C:/dev/shop')
+    // Open Diagram In Files App › Open a diagram of a session that works in a sub-folder: the File Explorer names a file
+    // from the project's top, so the diagram's link names that project, the one every call of the page names, and
+    // never the sub-folder the session works in.
+    it('should name the project the page is opened on, not the sub-folder its session works in', () => {
+      const link = new FilesLink({ name: 'release-2', root: 'C:/dev/shop/src', session_file: '.sessions/release-2/session.json' }, '?project=C%3A%2Fdev%2Fshop')
+      expect(link.project).toBe('C:/dev/shop')
+    })
+
+    it('should name no project on a page opened without one, which shows the server\'s own', () => {
+      expect(new FilesLink({ name: 'release-2', root: 'C:/dev/shop/src', session_file: '.sessions/release-2/session.json' }, '').project).toBe('')
     })
 
     it("should open the viewer on the file's whole path in the page's project", () => {
