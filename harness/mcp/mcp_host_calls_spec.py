@@ -28,7 +28,6 @@ from harness.mcp.cdd_home import CddHome
 from harness.mcp.front_door import CALLER_PORT_HEADER
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, VIEW_HEADER
 from harness.mcp.mcp_address import LONG_CALL_SECONDS, McpAddress
-from harness.mcp.examples.panel_reads_examples import PanelReads, RouteNotShapedAsTool, ServedRoutesUnreadable
 from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ToolNotEnrolled
 from harness.mcp.server_lanes import ServerLanes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -405,82 +404,3 @@ with description("a cdd server answering a chat's tool calls") as self:
         with it("should open each with the options it worked out for the first"):
             protocol = self.chat.protocol
             expect(protocol.create_initialization_options() is protocol.create_initialization_options()).to(equal(True))
-
-
-# A read the page sends again is one a call can make twice with the same outcome, which the server marks @idempotent, so
-# a restart that cuts one off answers it again; the page kept its own list, which nothing held to the marks (review of
-# card 6d5bbd5793f6). The examples that hold the list to the marks of every toolset the server enrols load them all, so
-# they are in mcp_host_calls_heavy_spec.py.
-_PAGE = "const READ_ROUTES = [\n  '/ticket/:ticket/violations-of',\n];\n"
-_IMPORTED_NOT_SERVED = (
-    "import { graphRoutes } from '@cdd/harness/graph/graph';\n"
-    "import { ticketRoutes } from '@cdd/space/kanban/ticket';\n"
-    "const routes = [...graphRoutes];\n"
-)
-_KEPT_BY_PATHS = (
-    "const TICKET_ROUTES = ['/ticket/:ticket/violations-of']\n"
-    "const routes = [...graphRoutes, ...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path))];\n"
-)
-
-
-with description("the reads the Graph app's page sends again when they get no answer") as self:
-    with context("as the Graph app's page and server list them"):
-        with before.all:
-            self.reads = PanelReads.of_app()
-
-        with it("should list reads"):
-            expect(len(self.reads.routes)).to(be_above(0))
-
-        with it("should name a tool for each read it lists"):
-            expect(len(self.reads.tools)).to(equal(len(self.reads.routes)))
-
-        with it("should find the session's guidance selection served to the page"):
-            expect(self.reads.served("session.guidance_selection_after")).to(equal(True))
-
-        with it("should find a chat's check-in not served to the page, which is sent only a chat's send"):
-            expect(self.reads.served("chat.check_in")).to(equal(False))
-
-        # A route the page sends again that its server does not serve is a dead entry: the page waits on it for nothing.
-        with it("should find every read the page lists served by its server"):
-            expect([route for route, tool in zip(self.reads.routes, self.reads.tools) if not self.reads.served(tool)]).to(equal([]))
-
-        # The Stories nodes' routes are a list of the server's own, spread into its routes whole.
-        with it("should find the file manager's read served, through the Stories nodes' routes"):
-            expect(self.reads.served("file-manager.read")).to(equal(True))
-
-    with context("with a toolset's routes the server imports but leaves out of its routes"):
-        with it("should find its tools not served"):
-            expect(PanelReads(_PAGE, [_IMPORTED_NOT_SERVED]).served("ticket.violations_of")).to(equal(False))
-
-    with context("with a toolset's routes kept by a list of paths"):
-        with before.each:
-            self.reads = PanelReads(_PAGE, [_KEPT_BY_PATHS])
-
-        with it("should find a tool whose path the list holds served"):
-            expect(self.reads.served("ticket.violations_of")).to(equal(True))
-
-        with it("should find a tool whose path the list leaves out not served"):
-            expect(self.reads.served("ticket.move_next")).to(equal(False))
-
-    with context("with a route the page lists that is not shaped /toolset/.../operation"):
-        with it("should refuse it, naming the route, rather than guess a tool"):
-            reads = PanelReads("const READ_ROUTES = ['/progress'];\n", [_KEPT_BY_PATHS])
-            expect(lambda: reads.tools).to(raise_error(RouteNotShapedAsTool, contain("/progress")))
-
-    with context("with a filter of another shape"):
-        with it("should refuse to read which routes are served, rather than count it as serving every route"):
-            server = "const routes = [...ticketRoutes.filter(route => route.path.startsWith('/ticket'))];\n"
-            expect(lambda: PanelReads(_PAGE, [server])).to(raise_error(ServedRoutesUnreadable, contain("ticketRoutes.filter")))
-
-    with context("with a filter whose list of paths no source holds"):
-        with it("should refuse to read which routes are served, naming the list"):
-            server = "const routes = [...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path))];\n"
-            expect(lambda: PanelReads(_PAGE, [server])).to(raise_error(ServedRoutesUnreadable, contain("TICKET_ROUTES")))
-
-    with context("with a filter whose list of paths is empty"):
-        with it("should refuse to read which routes are served, rather than count it as serving every route"):
-            server = (
-                "const TICKET_ROUTES = []\n"
-                "const routes = [...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path))];\n"
-            )
-            expect(lambda: PanelReads(_PAGE, [server])).to(raise_error(ServedRoutesUnreadable, contain("TICKET_ROUTES")))

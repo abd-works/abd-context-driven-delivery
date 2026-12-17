@@ -1,3 +1,4 @@
+import { REPEATABLE_ROUTES } from '@cdd/cdd-repeatable-routes';
 import { CddCallRefused, PROJECT_HEADER, projectOfPage, type CddApi } from '@cdd/cdd-shared';
 
 import { BUILD_HEADER, CUT_OFF_HEADER, PAGE_BUILD } from './answer-headers';
@@ -66,60 +67,9 @@ class CallUnanswered extends PageCallFailure {
 // something, so one with no answer is never sent again.
 // The page's server answers these itself, with no tool behind them.
 const PAGE_SERVER_READS = ['/cdd/progress', '/page-files'];
-// The routes of the tools the server marks @idempotent that the page sends, each named as its tool is, toolset first and
-// operation last; a :name stands for one part of the path, such as the session's name. The generated routes carry no
-// mark of which are reads, so they are listed here, and mcp_host_calls_spec.py holds this list to the server's marks.
-const READ_ROUTES = [
-  '/graph/correction-prompt',
-  '/graph/editable-facts',
-  '/graph/explorer-branch',
-  '/graph/explorer-trees',
-  '/graph/filter-choices',
-  '/graph/inventory',
-  '/graph/load-practice-roots',
-  '/graph/overlay-of',
-  '/graph/practice-names',
-  '/graph/return-nodes',
-  '/graph/source',
-  '/pane-layout/show',
-  '/windows/since',
-  '/sessions/show',
-  '/session/:session/all-files',
-  '/session/:session/area-nodes',
-  '/session/:session/areas',
-  '/session/:session/file',
-  '/session/:session/file-nodes',
-  '/session/:session/graph-branch',
-  '/session/:session/graph-filter',
-  '/session/:session/graph-filter-choices',
-  '/session/:session/graph-fix-prompt',
-  '/session/:session/graph-members',
-  '/session/:session/graph-node-ranges',
-  '/session/:session/graph-trees',
-  '/session/:session/guidance-selection',
-  '/session/:session/guidance-selection-after',
-  '/session/:session/hand-edit-refusal',
-  '/session/:session/list-cdrs',
-  '/session/:session/matching-nodes',
-  '/session/:session/read-file',
-  '/session/:session/read-loop',
-  '/session/:session/show',
-  '/file-comments/:session/about',
-  '/file-comments/:session/on',
-  '/file-comments/:session/show',
-  '/format-alignment/:session/diagnose-alignment',
-  '/fidelity-progress/:ticket/:fidelity/files',
-  '/fidelity-progress/:ticket/:fidelity/help',
-  '/fidelity-progress/:ticket/:fidelity/report',
-  '/ticket/:ticket/fidelity-files',
-  '/ticket/:ticket/files-under-workpath',
-  '/ticket/:ticket/violations-of',
-  '/ticket/:ticket/overlay-choices',
-  '/failure/describe',
-  '/failure-fix/of',
-  '/fix-sending/show',
-];
-const READS = [...PAGE_SERVER_READS, ...READ_ROUTES].map((route) => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`));
+// The routes of the tools the server marks @idempotent come from the install, written from those marks
+// (cdd-repeatable-routes.ts), so a node's show cut off by a restart is sent again like every other read.
+const READS = [...PAGE_SERVER_READS, ...REPEATABLE_ROUTES].map((route) => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`));
 const isRead = (path: string): boolean => READS.some((read) => read.test(path));
 // An answer the web server marks as cut off by the cdd server's restart (answer-headers.ts).
 const isCutOff = (response: Response): boolean => Boolean(response.headers?.get(CUT_OFF_HEADER));

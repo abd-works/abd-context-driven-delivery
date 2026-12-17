@@ -92,6 +92,7 @@ Every kind of annotation defined in the process, and the destinations among them
 ------
 + answering_calls: DestinationKind | None
 	// the destination whose server answers an agent's calls, MCP; none when its publisher was never imported
++ repeatable_calls: AnnotationKind | None
 ----
 + destinations_of(operation: Any): tuple[DestinationKind, ...]
 + deploy_name_of(operation: Any): str

@@ -65,6 +65,12 @@ class AnnotationKinds:
         return next((kind for kind in self._destinations if kind.answers_calls), None)
 
     @property
+    def repeatable_calls(self) -> AnnotationKind | None:
+        """The kind that marks an operation whose call can be made again with the same outcome, such as a read, so a
+        call of it cut off by a restart is sent once more; none when its publisher was never imported."""
+        return next((kind for kind in self._kinds if kind.marks_repeatable_calls), None)
+
+    @property
     def installing_names(self) -> frozenset[str]:
         """The name an author types for each kind that makes a member installable, such as ``skill``, ``mcp`` or
         ``agent_tool``: install reads a repository's source without importing it, and finds a toolset by these names on
@@ -94,6 +100,7 @@ class AnnotationKind(type):
     flag: str
     copied: bool
     makes_installable: bool
+    marks_repeatable_calls: bool
 
     def __init__(kind, name: str, bases: tuple[type, ...], namespace: dict[str, Any], **kwargs: Any) -> None:
         super().__init__(name, bases, namespace, **kwargs)
@@ -131,6 +138,8 @@ class Annotation(metaclass=AnnotationKind):
     copied = True
     # Whether this kind on a member makes the member installable, so install counts its class as a toolset.
     makes_installable: ClassVar[bool] = False
+    # Whether this kind marks an operation whose call can be made again with the same outcome (``repeatable_calls``).
+    marks_repeatable_calls: ClassVar[bool] = False
 
     def __new__(cls, target: Annotatable | None = None):
         annotation = object.__new__(cls)

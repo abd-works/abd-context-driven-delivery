@@ -222,6 +222,16 @@ describe('A call the cdd server cut off by restarting', () => {
     });
   });
 
+  // Card 13c17fe549d7: the Node Editor's read of a node, by its file and path, was on no hand list of reads, so a restart
+  // left it on 'Could not read'; the reads now come from the @idempotent marks the install writes.
+  describe("with a node's read, such as a story's show in the Node Editor", () => {
+    it('should send it again and answer what the server answers once it is back', async () => {
+      let sends = 0;
+      vi.stubGlobal('fetch', () => Promise.resolve(++sends === 1 ? cutOff() : Response.json({ actor: 'Customer' })));
+      expect(await new PageApi('', 'Graph', NO_WAIT).post('/story/.context%2Fstory-map.md/sell-books%2Ffill-cart%2Fadd-book-to-cart/show')).toEqual({ actor: 'Customer' });
+    });
+  });
+
   describe('with an edit', () => {
     it("should send it once and say the server's words", async () => {
       let sends = 0;

@@ -1,6 +1,6 @@
-"""The reads the Graph app's page sends again, held to the marks of every toolset the cdd server enrols: loading every
-toolset of the repository takes seconds, so these examples are heavy; the page's list and how its server's routes are
-read are proved in mcp_host_calls_spec.py."""
+"""The reads the Graph app's page sends again, made against a real session's graph: building it takes seconds, so these
+examples are heavy. Which reads the page sends again is written by the install from the @idempotent marks
+(cdd-repeatable-routes.ts, language_adapter_spec.py)."""
 from pathlib import Path
 
 from expects import equal, expect
@@ -10,10 +10,7 @@ import cdd_guidance.actions  # noqa: F401 - registers the actions with the actio
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session overlays on its graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.installation.data_class import data_of
-from harness.mcp.examples.panel_reads_examples import PanelReads
 from harness.process.lock_file import LockFile
-from harness.mcp.mcp_server import ProjectToolsets
-from harness.mcp.examples.server_lanes_examples import CHECKOUT_REPO
 from space.session import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ExampleHome
@@ -40,21 +37,7 @@ def _session_with_desk():
     session.guidance.select(["implementation"], None, None)
     return session
 
-# A read the page sends again is one a call can make twice with the same outcome, which the server marks @idempotent, so
-# a restart that cuts one off answers it again (review of card 6d5bbd5793f6).
 with description("the reads the Graph app's page sends again when they get no answer") as self:
-    with context("held to the marks of every toolset the server enrols"):
-        with before.all:
-            self.reads = PanelReads.of_app()
-            self.toolsets = ProjectToolsets.of_repo(CHECKOUT_REPO)
-
-        with it("should each be a tool the server marks @idempotent"):
-            expect([tool for tool in self.reads.tools if not self.toolsets.is_idempotent(tool)]).to(equal([]))
-
-        with it("should hold every tool the server marks @idempotent that the page's server serves"):
-            marked = [name for name in self.toolsets.tools if self.toolsets.is_idempotent(name) and self.reads.served(name)]
-            expect(sorted(set(marked) - set(self.reads.tools))).to(equal([]))
-
     # The page sends session.file again when it gets no answer, so each send must let go of the session's graph once it
     # is answered: a read that kept the graph's lock would hold every edit of the session back behind the page's resends.
     with context("with the file the page shows sent twice, with its rules and folds"):

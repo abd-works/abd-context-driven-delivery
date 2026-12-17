@@ -234,6 +234,7 @@ with description("a language adapter"):
             written = sorted(path.relative_to(self.root).as_posix() for path in self.root.rglob("*.ts*"))
             expect(written).to(equal([
                 "cdd-connection.ts",
+                "cdd-repeatable-routes.ts",
                 "cdd-shared.ts",
                 "cdd-views.tsx",
                 "space/kanban/backlog-item-views.tsx",
@@ -260,7 +261,7 @@ with description("a language adapter"):
             adapters.record(ToolsetReference.parsed("space.kanban.ticket:Ticket").made())
             adapters.write_all()
             tracked = [Path(path) for path in adapters.install_record.installed_files]
-            expect(sorted(path.name for path in tracked)).to(equal(["cdd-connection.ts", "cdd-shared.ts", "cdd-views.tsx", "package.json", "ticket-views.tsx", "ticket.ts"]))
+            expect(sorted(path.name for path in tracked)).to(equal(["cdd-connection.ts", "cdd-repeatable-routes.ts", "cdd-shared.ts", "cdd-views.tsx", "package.json", "ticket-views.tsx", "ticket.ts"]))
 
         with context("written whole over a folder that holds files it does not write, such as a copy left beside one"):
             with before.all:
@@ -848,7 +849,8 @@ with description("the TypeScript files of the kanban toolsets being written"):
 
         language_adapter._DataShape = CountedShape
         try:
-            _install(Path(SPEC_FOLDERS.made(prefix="adapter-shapes-")))
+            self.install = Path(SPEC_FOLDERS.made(prefix="adapter-shapes-"))
+            _install(self.install)
         finally:
             language_adapter._DataShape = original
         self.shapes_made = made
@@ -860,3 +862,14 @@ with description("the TypeScript files of the kanban toolsets being written"):
 
     with it("should make each class's data shape once for each file it is written into"):
         expect(len(self.shapes_made)).to(equal(len(set(self.shapes_made))))
+
+    # Card 13c17fe549d7: a page sends a call a cdd server restart left unanswered once more only when its call can be
+    # made again with the same outcome, which only the Python operation's @idempotent says.
+    with context("with the routes a page sends again"):
+        with it("should list the route of a ticket's violations, which is marked @idempotent"):
+            written = (self.install / _ADAPTERS / "cdd-repeatable-routes.ts").read_text(encoding="utf-8")
+            expect(written).to(contain("  '/ticket/:ticket/violations-of',\n"))
+
+        with it("should leave out the route of a ticket's move to the next stage, which changes it"):
+            written = (self.install / _ADAPTERS / "cdd-repeatable-routes.ts").read_text(encoding="utf-8")
+            expect(written).not_to(contain("'/ticket/:ticket/move-next'"))

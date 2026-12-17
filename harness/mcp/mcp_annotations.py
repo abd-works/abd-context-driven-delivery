@@ -47,6 +47,8 @@ class Idempotent(Annotation):
     second call would change again is never annotated."""
 
     flag = "_idempotent"
+    # A page's adapter sends a call of it that got no answer once more, as the server answers one a restart cut off.
+    marks_repeatable_calls = True
 
 
 idempotent = Idempotent
