@@ -484,6 +484,13 @@ with description("a saved graph"):
         with it("should read back with none"):
             expect(SavedGraph.from_text(self.text).manifest).to(be_none)
 
+    # Every install of CDD at a new commit runs from a folder of its own (runtime-<commit>), so a graph saved by one
+    # install names its overlays from another folder than the next opens it with.
+    with context("saved with an overlay that is opened with the same pattern from another copy of CDD"):
+        with it("should give no reason not to hold it"):
+            saved = SavedGraph(["C:/cdd/runtime-old/cdd_guidance/patterns/lern_domain_driven"], {})
+            expect(saved.differences_from({}, ["C:/cdd/runtime-new/cdd_guidance/patterns/lern_domain_driven"])).to(equal([]))
+
     with context("with a manifest that cannot be read"):
         with before.all:
             self.broken = {**json.loads(self.text), "manifest": {"graph": "not a key"}}

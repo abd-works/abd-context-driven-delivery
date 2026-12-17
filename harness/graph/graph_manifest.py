@@ -346,6 +346,14 @@ def _read_from(root: Path, folders: list[Path]) -> str:
     return f"{named} under {', '.join(whole_path(folder).as_posix() for folder in folders)}" if folders else named
 
 
+def overlay_names(overlays: list[str]) -> list[str]:
+    """The pattern each of overlays is, by name, in order: each overlay is kept as the folder of the pattern a graph
+    applied, and the same pattern lies in another folder for every install of CDD (runtime-<commit>), so two graphs
+    applied the same overlays when their names agree. What an overlay's rules are made by is kept apart, with each
+    practice's rules (``RulesNotRun``), so a changed rule is still run again."""
+    return [Path(overlay).name for overlay in overlays]
+
+
 class GraphKey:
     """What makes a saved graph the graph a full read would make now: the shape it was saved in, each practice by key
     with the folder it was read from, and the overlays applied. A key whose shape, practices, roots or overlays differ
@@ -387,8 +395,8 @@ class GraphKey:
             for key, root in sorted(self.practices.items())
             if key in saved.practices and saved.practices[key] != root
         )
-        if saved.overlays != self.overlays:
-            reasons.append(f"the saved graph applied {self._listed(saved.overlays, 'overlay')}, not {self._listed(self.overlays, 'overlay')}")
+        if overlay_names(saved.overlays) != overlay_names(self.overlays):
+            reasons.append(f"the saved graph applied {self._listed(overlay_names(saved.overlays), 'overlay')}, not {self._listed(overlay_names(self.overlays), 'overlay')}")
         return reasons
 
     def _listed(self, names: list[str], kind: str) -> str:

@@ -19,7 +19,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_file_written import GraphFileWritten
-from harness.graph.graph_manifest import GraphManifest, GraphManifestUnreadable
+from harness.graph.graph_manifest import GraphManifest, GraphManifestUnreadable, overlay_names
 from harness.graph.render_stamps import RenderStampsUnreadable, SavedStamps
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
@@ -575,7 +575,7 @@ class SavedGraph:
                 reasons.append(f"the saved graph holds no {name}")
             elif Path(saved.source_root).resolve() != Path(root).resolve():
                 reasons.append(f"the saved graph read {name} from {Path(saved.source_root).resolve().as_posix()}, not {Path(root).resolve().as_posix()}")
-        if self.overlays != list(overlays):
+        if overlay_names(self.overlays) != overlay_names(list(overlays)):
             reasons.append(f"the saved graph applied {_overlays_named(self.overlays)}, not {_overlays_named(list(overlays))}")
         return reasons
 
@@ -599,7 +599,7 @@ class SavedGraph:
 
 
 def _overlays_named(overlays: list[str]) -> str:
-    return ", ".join(Path(overlay).name for overlay in overlays) if overlays else "no overlay"
+    return ", ".join(overlay_names(overlays)) if overlays else "no overlay"
 
 
 class SavedFiles:

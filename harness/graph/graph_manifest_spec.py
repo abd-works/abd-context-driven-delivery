@@ -369,6 +369,14 @@ with description("a graph key"):
         with it("should name the overlays each applied"):
             expect(_graph_key().differences_from(_graph_key(overlays=[]))).to(equal(["the saved graph applied no overlay, not lern_domain_driven"]))
 
+    # Every install of CDD at a new commit runs from a folder of its own (runtime-<commit>), so a key saved by one install
+    # names its overlays from another folder than the next: a graph was read whole again after every install.
+    with context("compared with a key that applied the same overlays from another copy of CDD"):
+        with it("should give no reason to make the graph again"):
+            here = _graph_key(overlays=["C:/cdd/runtime-new/cdd_guidance/patterns/lern_domain_driven"])
+            saved = _graph_key(overlays=["C:/cdd/runtime-old/cdd_guidance/patterns/lern_domain_driven"])
+            expect(here.differences_from(saved)).to(be_empty)
+
     with context("made now from a practice's roots"):
         with before.all:
             self.code = _project()
