@@ -498,7 +498,9 @@ class PersistentNode(ModelNode):
         as an And a batch chained onto a step of a story map shown (changes 1545-1549 answered it with none). Empty for the
         model's own scaffolding, which stands on no node of the graph, as its empty practice says: the story map itself,
         the top of the model, and a node hanging right under it that the graph holds nowhere, such as the Stories epic a
-        scenarios file's model is made under, since a scenarios file writes none of the epics above its stories. Any
+        scenarios file's model is made under, since a scenarios file writes none of the epics above its stories. A node
+        its edit wrote in another file than the one its tools named, such as a scenario added through the story map's
+        file, is the one of its kind the graph holds at its path, in whichever file. Any
         other node the graph holds at no path of its file, or at one more than once, is told (*NodeNotHeldAtPath*): a
         story of a scenarios file among them, which hangs under that epic (card b0935af8c9d9)."""
         practice_class = getattr(type(self), "practice_class", None)
@@ -507,7 +509,10 @@ class PersistentNode(ModelNode):
             return ""
         in_graph = self.persisted_on.practices.of(practice_class).reading.in_graph
         path = self.path_held
-        held = [node for node in in_graph.nodes_at_path(path) if _written_in(node, self.file)]
+        at_path = in_graph.nodes_at_path(path)
+        # A node its edit wrote in another file than the one its tools named, as a scenario added through the story
+        # map's file is written in its story's scenarios file, is the one of its kind the graph holds at its path.
+        held = [node for node in at_path if _written_in(node, self.file)] or [node for node in at_path if node.type == self._graph_node.type]
         if len(held) == 1:
             return held[0].node_id
         if not held and above._place_in_tree()[0] is None and not _held_in(in_graph, above):

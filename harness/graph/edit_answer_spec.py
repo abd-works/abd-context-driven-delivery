@@ -124,6 +124,16 @@ with description("a node an edit changed, answered to the chat") as self:
         with it("should answer the story map at its own path, the top no path under it names"):
             expect(self.sent["read_path"]).to(equal("story-map"))
 
+    # Card b0935af8c9d9 (seen by Files): a scenario added through the story map's file is written in its story's
+    # scenarios file, and its answer looked for it in the story map's file alone, so it told the chat no node was there.
+    with context("a scenario added to a story through the story map's file"):
+        with before.all:
+            self.sent = _sent(BoardsProject(), "story.new_scenario", file=MAP_FILE, read_path=STORY, name="Close the board")
+
+        with it("should answer the story with the scenario under it, by the id and the path the graph holds it at in its scenarios file"):
+            added = [(each["path"], each["node_id"].startswith(f"stories:Scenario:{SCENARIOS_FILE}:")) for each in self.sent.get("scenarios", []) if each["name"] == "Close the board"]
+            expect((self.sent.get("told"), self.sent.get("path"), added)).to(equal((None, STORY, [(f"{STORY}/close-the-board", True)])))
+
     # Card b0935af8c9d9: the Stories epic a scenarios file's model is made under stands on no node of the graph, since a
     # scenarios file writes none of the epics above its stories, and a story there stands on the story map's node: a view
     # sent the model whole is sent the epic as the model's own scaffolding, the one node besides the map with no id.
