@@ -84,6 +84,14 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 *When* the Person views *order.py* again after the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) reloads
 *Then* the comment marker still shows beside line 12
 
+#### Scenario: Comment on a node in the Knowledge Graph
+
+*Given* the Knowledge Graph shows the story *Add Book To Cart* of checkout-flow, at *sell-books/fill-cart/add-book-to-cart*  
+*When* the Person adds the comment *split this by payment* to *Add Book To Cart*  
+*Then* checkout-flow's comments hold *split this by payment* on *sell-books/fill-cart/add-book-to-cart*, not sent  
+  *And* the Knowledge Graph marks *Add Book To Cart* with *split this by payment*, not sent  
+  *And* the guidance panel counts 1 comment not sent
+
 ## Story: Edit And Delete Comment On Node Or Edge
 
 #### Scenario: Open a file comment from its marker
@@ -131,7 +139,7 @@ session=.sessions/checkout-flow/session.json
 *Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) was opened from *checkout-chat*, which has checked in
 *And* checkout-flow's file comments hold *order.py:L12-L14* and *order.py:L30-L31*, both not sent
 *And* *order.py:L40-L41* already sent
-*When* the Person sends checkout-flow's open file comments to the chat
+*When* the Person sends checkout-flow's open comments from the guidance panel
 *Then* the *checkout-chat* queue holds one fill naming *order.py:12-14* and *order.py:30-31*, each with its lines and comment
 *And* the markers beside lines 12 and 30 show their comments as sent
 *But* *order.py:L40-L41* is not sent again
@@ -156,6 +164,15 @@ Requested 2026-12-02, the person: "toggle the chat send mode like we have in boa
 *When* the Person sends the comment *order.py:L12-L14* to the chat
 *Then* a toast says *chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it*
 *And* the comment marker beside line 12 shows the comment as not sent
+
+#### Scenario: Send the open comments of every pane from the guidance panel
+
+*Given* the guidance panel was opened from *checkout-chat*, which has checked in  
+  *And* checkout-flow's comments hold *order.py:L12-L14*, made in the Content Viewer, and *split this by payment* on *sell-books/fill-cart/add-book-to-cart*, made in the Knowledge Graph, both not sent  
+*When* the Person sends checkout-flow's open comments from the guidance panel  
+*Then* checkout-flow's comments hold *order.py:L12-L14* and the comment on *sell-books/fill-cart/add-book-to-cart* as sent to *checkout-chat*  
+  *And* the Knowledge Graph marks *Add Book To Cart* with its comment as sent  
+  *And* the guidance panel counts no comment not sent
 
 ## Story: Mark Comment Processed
 
@@ -190,7 +207,7 @@ Requested 2026-12-02, the person: "toggle the chat send mode like we have in boa
 #### Scenario: Clear the processed comments, keeping the rest
 
 *Given* checkout-flow's file comments hold *order.py:L12-L14* processed, *order.py:L30-L31* sent, and *order.py:L40-L41* not sent
-*When* the Person clears checkout-flow's processed file comments
+*When* the Person clears checkout-flow's processed comments from the guidance panel
 *Then* no comment marker shows beside line 12
 *And* the markers beside lines 30 and 40 still show, sent and not sent
 

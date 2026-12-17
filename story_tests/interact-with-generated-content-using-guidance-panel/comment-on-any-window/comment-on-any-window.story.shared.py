@@ -46,6 +46,24 @@ CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
 EDITED_COMMENT = "say which cart is empty and why"
 
 
+# Interaction: a comment on a node of the knowledge graph, kept on the node's path, as the Knowledge Graph pane adds it.
+ADD_BOOK_TO_CART = "sell-books/fill-cart/add-book-to-cart"
+ADD_BOOK_TO_CART_ABOUT = "Stories Story Add Book To Cart, in .context/story-map.md"
+SPLIT_BY_PAYMENT = "split this by payment"
+
+
+def node_comment_states(world) -> dict[str, str]:
+    """The state of each comment on a node, by the node's path, as every pane marks the node with it."""
+    shown = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.show())
+    return {held["anchor"]: held["state"] for held in shown["subject_comments"]}
+
+
+def comments_not_sent(world) -> int:
+    """How many of the session's comments, on lines and on nodes, are not sent, as the guidance panel counts them."""
+    shown = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.show())
+    return sum(1 for held in [*shown["comments"], *shown["subject_comments"]] if held["state"] == "not_sent")
+
+
 def states_on_order(world) -> dict[str, str]:
     return {held["anchor"]: held["state"] for held in world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.on(path=ORDER_FILE))}
 
@@ -164,6 +182,30 @@ def _(s):
         expect([held["anchor"] for held in world.reloaded]).to(equal([EMPTY_CART_COMMENT.anchor]))
 
 
+@shared_stories.scenario("Add Comment To Node Or Edge In Any Window", "Comment on a node in the Knowledge Graph")
+def _(s):
+    @s.given("the Knowledge Graph shows the story *Add Book To Cart* of checkout-flow, at *sell-books/fill-cart/add-book-to-cart*")
+    def _(world):
+        seed_checkout_flow(world)
+
+    @s.when("the Person adds the comment *split this by payment* to *Add Book To Cart*")
+    def _(world):
+        world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_about(subject=ADD_BOOK_TO_CART, about=ADD_BOOK_TO_CART_ABOUT, text=SPLIT_BY_PAYMENT)
+
+    @s.then("checkout-flow's comments hold *split this by payment* on *sell-books/fill-cart/add-book-to-cart*, not sent")
+    def _(world):
+        held = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.about(subject=ADD_BOOK_TO_CART))
+        expect([(comment["anchor"], comment["text"], comment["state"]) for comment in held]).to(equal([(ADD_BOOK_TO_CART, SPLIT_BY_PAYMENT, "not_sent")]))
+
+    @s.and_("the Knowledge Graph marks *Add Book To Cart* with *split this by payment*, not sent")
+    def _(world):
+        expect(node_comment_states(world)).to(equal({ADD_BOOK_TO_CART: "not_sent"}))
+
+    @s.and_("the guidance panel counts 1 comment not sent")
+    def _(world):
+        expect(comments_not_sent(world)).to(equal(1))
+
+
 # --- Send File Comments To Chat -----------------------------------------------------------------------------------
 
 
@@ -206,7 +248,7 @@ def _(s):
     def _(world):
         seed_file_comments(world, LINE_40_COMMENT, sent_to=CHECKOUT_CHAT)
 
-    @s.when("the Person sends checkout-flow's open file comments to the chat")
+    @s.when("the Person sends checkout-flow's open comments from the guidance panel")
     def _(world):
         world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.send_open(chat=CHECKOUT_CHAT)
 
@@ -253,6 +295,38 @@ def _(s):
     @s.and_("the comment marker beside line 12 shows the comment as not sent")
     def _(world):
         expect(states_on_order(world)).to(equal({EMPTY_CART_COMMENT.anchor: "not_sent"}))
+
+
+@shared_stories.scenario("Send Comments To Chat As Draft", "Send the open comments of every pane from the guidance panel")
+def _(s):
+    @s.given("the guidance panel was opened from *checkout-chat*, which has checked in")
+    def _(world):
+        seed_checkout_flow(world)
+        seed_connected_chat(world)
+
+    @s.and_("checkout-flow's comments hold *order.py:L12-L14*, made in the Content Viewer, and *split this by payment* on *sell-books/fill-cart/add-book-to-cart*, made in the Knowledge Graph, both not sent")
+    def _(world):
+        seed_file_comments(world, EMPTY_CART_COMMENT)
+        world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_about(subject=ADD_BOOK_TO_CART, about=ADD_BOOK_TO_CART_ABOUT, text=SPLIT_BY_PAYMENT)
+
+    @s.when("the Person sends checkout-flow's open comments from the guidance panel")
+    def _(world):
+        world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.send_open(chat=CHECKOUT_CHAT)
+
+    @s.then("checkout-flow's comments hold *order.py:L12-L14* and the comment on *sell-books/fill-cart/add-book-to-cart* as sent to *checkout-chat*")
+    def _(world):
+        latest = queued_fills(world)[-1]
+        expect(latest).to(contain(f"{ORDER_FILE}:12-14: {EMPTY_CART_COMMENT.text}"))
+        expect(latest).to(contain(f"Comment on {ADD_BOOK_TO_CART}: {SPLIT_BY_PAYMENT}"))
+        expect(states_on_order(world)).to(equal({EMPTY_CART_COMMENT.anchor: "sent"}))
+
+    @s.and_("the Knowledge Graph marks *Add Book To Cart* with its comment as sent")
+    def _(world):
+        expect(node_comment_states(world)).to(equal({ADD_BOOK_TO_CART: "sent"}))
+
+    @s.and_("the guidance panel counts no comment not sent")
+    def _(world):
+        expect(comments_not_sent(world)).to(equal(0))
 
 
 # --- Mark File Comment Processed ----------------------------------------------------------------------------------
@@ -425,7 +499,7 @@ def _(s):
         seed_file_comments(world, LINE_30_COMMENT, sent_to=CHECKOUT_CHAT)
         seed_file_comments(world, LINE_40_COMMENT)
 
-    @s.when("the Person clears checkout-flow's processed file comments")
+    @s.when("the Person clears checkout-flow's processed comments from the guidance panel")
     def _(world):
         world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.clear_processed()
 
