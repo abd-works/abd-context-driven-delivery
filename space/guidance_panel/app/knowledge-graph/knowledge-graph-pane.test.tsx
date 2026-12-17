@@ -1801,8 +1801,16 @@ function answerStoriesToEdit() {
 // the nodes under it in the list its kind keeps them in.
 const DESCRIBED = 'Where a new User starts.';
 function shownAt(url: string, branches: Map<string, ExplorerEntryData>) {
-  const path = decodeURIComponent(url.split('/').at(-2) ?? '');
-  const entry = [...branches.values()].find((each) => each.node.path === path)!;
+  const path = shownPath(url);
+  return shownOf([...branches.values()].find((each) => each.node.path === path)!, path);
+}
+
+// The path a show route names: /<kind>/<file>/<path>/show.
+function shownPath(url: string): string {
+  return decodeURIComponent(url.split('/').at(-2) ?? '');
+}
+
+function shownOf(entry: ExplorerEntryData, path: string) {
   const under = entry.children.map((child) => child.node);
   return { ...entry.node, file: entry.node.file_named_by_tools, read_path: path, description_text: DESCRIBED, epics: under, stories: under, scenarios: under, steps: [], examples: [], ands: [], increments: [], text: entry.node.name, keyword: 'When', story_type: 'user', actor: 'User', acceptance_tests: [], scenarios_files: [] };
 }
@@ -1815,13 +1823,22 @@ async function renameInEditor(user: UserEvent, name: string) {
 }
 
 // graph.batch answering each rename as the graph does: the node it changed where the tree shows it now, under its new
-// name, id and path (EditAnswered.changed), closed, with leftOut children left out.
+// name, id and path (EditAnswered.changed), closed, with leftOut children left out; and its show tool answering it at
+// that path, as the Node Editor reads it once renamed (card 33a1e73010e0: the show of a renamed epic found no node, and
+// its failure was left unhandled in the run).
 function answerRenamesAsChanged(leftOut = 0) {
+  const renamed = new Map<string, ExplorerEntryData>();
+  const shown = answeredInstead.get('show');
+  answeredInstead.set('show', (body, url) => {
+    const entry = renamed.get(shownPath(url ?? ''));
+    return entry ? shownOf(entry, entry.node.path) : shown?.(body, url);
+  });
   answeredInstead.set('batch', (body) => {
     const edits = (body.edits as { tool: string; arguments: Record<string, string> }[]).map(({ tool, arguments: { file, read_path, name } }) => {
       const path = [...read_path.split('/').slice(0, -1), name.toLowerCase().replace(/ /g, '-')].join('/');
       const node = { node_id: `epic:${path}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file, start_line: 1, end_line: 1 }, path, file_named_by_tools: file };
       const entry = { node, label: name, children: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: leftOut, creations: [] };
+      renamed.set(path, entry as unknown as ExplorerEntryData);
       return { tool, position: 1, failure: '', refusal: '', told: {}, made: [], changed: [{ entry, under: 'stories', after: '' }] };
     });
     return { edits, answer: null, failed: false, files_written: [], files_waiting: [], formats_written: [], first_position: 1, last_position: 1 };
