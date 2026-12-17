@@ -128,7 +128,7 @@ with story("Push Work"):
     with scenario("Catch up with origin before pushing the session's work"):
         with given("origin's checkout-flow holds a [commit](../../../space/repo/.context/repo-model.md#commit) *Billing totals* that ++checkout-flow's worktree++ lacks"):
             self.shop = ShopCheckouts()
-            self.shop.held.origin.commit(SESSION_BRANCH, "src/billing/totals.py", "TOTAL = 0\n", "Billing totals")
+            self.shop.held.origin.commit(SESSION_BRANCH, {"src/billing/totals.py": "TOTAL = 0\n"}, "Billing totals")
         with and_("checkout-flow's [working tree](../../../space/repo/.context/repo-model.md#workingtree) holds a change to *src/checkout/order.py*, not committed"):
             self.shop.change(ORDER)
         with when("the **Person** pushes the session's work with the message *Place order refuses an empty cart*"):

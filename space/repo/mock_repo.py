@@ -105,14 +105,16 @@ class HeldOrigin(HeldTrees):
         lacking = Counter(self.logs.get(branch, [])) - Counter(self._held.branches.logs.get(branch, []))
         return [message for message in self.logs.get(branch, []) if lacking[message] > 0]
 
-    def commit(self, branch: str, path: str, text: str, message: str) -> None:
-        """A commit of path holding text on origin's copy of branch alone, as another checkout pushed it."""
+    def commit(self, branch: str, files: dict[str, str], message: str) -> None:
+        """A commit on origin's copy of branch alone, as another checkout pushed it: each file by its path, holding its
+        text."""
         held = self._held
-        content = text.encode("utf-8")
-        digest = hashlib.sha1(content).hexdigest()
         with held.lock:
-            held.contents[digest] = content
-            self.trees.setdefault(branch, {})[path] = digest
+            for path, text in files.items():
+                content = text.encode("utf-8")
+                digest = hashlib.sha1(content).hexdigest()
+                held.contents[digest] = content
+                self.trees.setdefault(branch, {})[path] = digest
             self.logs.setdefault(branch, []).append(message)
 
     def delete_branch(self, name: str) -> None:
@@ -295,7 +297,6 @@ class MockCheckout(Checkout):
     def __init__(self, folder: Path, held: MockGit) -> None:
         super().__init__(folder)
         self._held = held
-        self._facts = MockGitFacts(held, self.folder)
 
     @property
     def is_clone(self) -> bool:
@@ -315,7 +316,7 @@ class MockCheckout(Checkout):
 
     @property
     def facts(self) -> GitFacts:
-        return self._facts
+        return MockGitFacts(self._held, self.folder)
 
 
 class MockRepo(Repo):

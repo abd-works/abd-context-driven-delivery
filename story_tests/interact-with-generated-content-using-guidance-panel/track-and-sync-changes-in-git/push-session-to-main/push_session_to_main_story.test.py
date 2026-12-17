@@ -100,7 +100,7 @@ with story("Push Session To Main"):
     with scenario("Catch up with origin when origin has commits the branch lacks"):
         with given("origin's checkout-flow holds a commit *Billing totals* that ++checkout-flow's worktree++ lacks"):
             self.shop = ShopCheckouts()
-            self.shop.held.origin.commit(SESSION_BRANCH, BILLING, "TOTAL = 0\n", "Billing totals")
+            self.shop.held.origin.commit(SESSION_BRANCH, {BILLING: "TOTAL = 0\n"}, "Billing totals")
             self.shop.change(ORDER)
         with when("the **Person** pushes checkout-flow to main from the guidance panel and confirms"):
             self.shop.session_checkout().push_to_main()
