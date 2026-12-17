@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import shutil
+import threading
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect, have_len, raise_error
 
 from harness.mcp.server_lanes import LaneCallFailed
-from harness.mcp.examples.server_lanes_examples import DevLaneInProcess, FEATURE_TOOL, LEDGER_FOLDER_TOOL, LEDGER_IS_LOCKED, LOCKED_LEDGER_TOOL, seed_feature_host, seed_host, seed_main_checkout, seed_stable_lane_routing, seed_ticket_worktree
+from harness.mcp.examples.server_lanes_examples import DevLaneHoldingCalls, DevLaneInProcess, FEATURE_TOOL, LEDGER_FOLDER_TOOL, LEDGER_IS_LOCKED, LOCKED_LEDGER_TOOL, seed_feature_host, seed_host, seed_main_checkout, seed_stable_lane_routing, seed_ticket_worktree, told_past_its_limit
 from story_test import and_, but_, given, scenario, story, then, when
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -113,8 +114,20 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
             expect(self.lanes.dev.home.is_installed).to(equal(False))
     with scenario("Tell a slow call handed to the dev lane as the dev lane's work"):
         with given("the dev lane serves checkout-flow's worktree, and a chat in that worktree calls a tool the stable lane hands to the dev lane"):
-            raise NotImplementedError
+            root = Path(SPEC_FOLDERS.made())
+            self.worktree = seed_ticket_worktree(root, seed_main_checkout(root / "dev-side"))
+            self.dev_lane = DevLaneHoldingCalls(seed_host(self.worktree))
+            self.lanes, self.stable_host = seed_stable_lane_routing(root, self.dev_lane)
+            self.lanes.dev.home.serve_from(self.worktree)
+            calling = threading.Thread(target=self.stable_host.dispatch, args=(LEDGER_FOLDER_TOOL, {}, self.worktree), daemon=True)
+            calling.start()
+            self.dev_lane.holding.wait(5)
         with when("the call passes its limit while the stable lane waits for the dev lane's answer"):
-            raise NotImplementedError
-        with then("the stable lane tells the call's cause as the work of that tool on the dev lane, whose own log names what it waited for there, never as the stable lane's wait for the answer"):
-            raise NotImplementedError
+            # ServerWatch._found -> THREAD_WAITS.waits_behind(stable lane's thread) <- ServerLane._sent marks the lane's call
+            try:
+                self.told = told_past_its_limit(LEDGER_FOLDER_TOOL, calling.ident)
+            finally:
+                self.dev_lane.let_go()
+                calling.join(5)
+        with then("the stable lane names the work of that tool on the dev lane as the call's cause, never its own wait for the dev lane's answer"):
+            expect(self.told.cause).to(equal(f"the work of {LEDGER_FOLDER_TOOL} on the dev lane"))

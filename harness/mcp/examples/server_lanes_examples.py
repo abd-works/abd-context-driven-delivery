@@ -5,13 +5,23 @@ Scenarios: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/, o
 """
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
+from harness.agent_tools.chat_pointer import ChatPointer
+from harness.agent_tools.thread_waits import FirstReads
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.front_door import LANE_CALL_PATH
 from harness.mcp.mcp_address import DEV_PORT_AFTER_STABLE, LaneReply, McpAddress, SentCall
 from harness.mcp.mcp_server import HttpEndpoints, McpHost
 from harness.mcp.server_lanes import ServerLanes
+from harness.mcp.server_watch import RunBeside, ServerWatch
+from harness.metrics.limit_break import Break
+from harness.metrics.measure_types import SPEED
+from harness.metrics.spec_support.fake_watch_clock import FakeWatchClock
+from harness.metrics.target import Target
+from harness.process.heap_collections import HeapCollections
 
 # Seed: the port a throwaway stable lane answers on. Real lanes use 47800 and 47801; a spec takes its own pair so specs
 # can run side by side.
@@ -114,8 +124,49 @@ class DevLaneInProcess(McpAddress):
         return LaneReply.read(self._client.post(LANE_CALL_PATH, json=call.as_sent()).json())
 
 
+class DevLaneHoldingCalls(DevLaneInProcess):
+    """The dev lane in this process, holding each call handed to it until the spec lets it go (``let_go``), as a dev lane
+    busy with an edit holds the stable lane's thread that waits for its answer."""
+
+    def __init__(self, dev_host: McpHost) -> None:
+        super().__init__(dev_host)
+        self.holding = threading.Event()
+        self._let_go = threading.Event()
+
+    def let_go(self) -> None:
+        self._let_go.set()
+
+    def send_lane_call(self, call: SentCall, reply_seconds: float) -> LaneReply:
+        self.holding.set()
+        self._let_go.wait(5)
+        return super().send_lane_call(call, reply_seconds)
+
+
 def seed_stable_lane_routing(root: Path, dev_lane: DevLaneInProcess) -> tuple[ServerLanes, McpHost]:
     """The stable lane's host, answering as the server running from the stable lane's home, with the dev lane reached
     through dev_lane."""
     lanes = ServerLanes(CddHome(root / ".cdd"), McpAddress(STABLE_PORT), dev_lane)
     return lanes, seed_host(seed_main_checkout(root), lanes)
+
+
+class _CallRunning:
+    """A chat's call of tool running on the stable lane's thread, which has run no Python of its own."""
+
+    def __init__(self, tool: str, thread: int | None) -> None:
+        self.call = ToolCall.sent({}, Path("project"), ToolRequest(tool=tool, chat=ChatPointer("ada"), answers_a_chat=True))
+        self.thread = thread
+        self.seconds_held = 0.0
+        self.beside: list[RunBeside] = []
+
+
+def told_past_its_limit(tool: str, thread: int | None) -> Break:
+    """What the stable lane's watch tells of a call of tool, running on thread, once it passes the 10 s a chat's call may
+    take: the watch's clock is the spec's, so no second really passes."""
+    clock, told = FakeWatchClock(), []
+    watch = ServerWatch(clock, first_reads=FirstReads(clock.now), collections=HeapCollections(clock.now))
+    watch.tell_with(told.append)
+    run = _CallRunning(tool, thread)
+    watch.hold_to([Target(watch.answered(run.call).node_path, SPEED, 10, "one-chat-call")])
+    watch.began(run)
+    clock.pass_seconds(11)
+    return told[0]

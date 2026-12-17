@@ -13,4 +13,4 @@ section: body
 
 *Given* the dev lane serves checkout-flow's worktree, and a chat in that worktree calls a tool the stable lane hands to the dev lane  
 *When* the call passes its limit while the stable lane waits for the dev lane's answer  
-*Then* the stable lane tells the call's cause as the work of that tool on the dev lane, whose own log names what it waited for there, never as the stable lane's wait for the answer
+*Then* the stable lane names the work of that tool on the dev lane as the call's cause, never its own wait for the dev lane's answer
