@@ -112,10 +112,14 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             # by it at every turn, 900 asks of 0.1 ms each in the rename of the class with the most arrows (card 80a52d31028f).
             with SETTLED_HEAP.paused_while_editing(), whole_paths_kept(), SearchedTexts(), edit_whole(node.persisted_on), HeadingLinks(node.persisted_on, node._source_root).led_on():
                 if edit.__name__ == _REMOVE:
-                    return _with_links_to_removed_taken_out(node, (lambda: _with_links_led_on(renumbered, persisted)) if renumbered else persisted)
-                if edit.__name__ in _MOVES:
-                    return _with_links_led_on(LinksToMoved(node), persisted)
-                return _with_links_led_on(renumbered, persisted) if renumbered else persisted()
+                    answer = _with_links_to_removed_taken_out(node, (lambda: _with_links_led_on(renumbered, persisted)) if renumbered else persisted)
+                elif edit.__name__ in _MOVES:
+                    answer = _with_links_led_on(LinksToMoved(node), persisted)
+                else:
+                    answer = _with_links_led_on(renumbered, persisted) if renumbered else persisted()
+        # Once the edit is over and the reads let go of, so the edit can be undone and its files read again.
+        node.refused_if_own_code_left()
+        return answer
 
     return logged
 
@@ -1686,10 +1690,15 @@ class PersistentNode(ModelNode):
         in the log. The drawings of an edit a call asked for, a view's or a chat's, are drawn after its answer
         (*WritesAfterAnswer*), apart and in the order the edits were, so no edit waits while a drawing far behind its
         model catches up (card 31d9b81ec20e). An edit no call asked for, such as a replay, draws them before it
-        answers."""
+        answers.
+        An edit its own code file cannot take, such as a class's bases on a declaration its language's adapter cannot
+        write, is refused once it is over, undone in every file (``refused_if_own_code_left``), so it never answers as
+        made while it waits in the log and holds back every later edit of that file (card 16bdb756ecda)."""
         log = self.persisted_on.changes
         with self.persisted_on.reads.unchanging([self.practice_key]), log.making(), edit_whole(self.persisted_on):
             logged = change if replaying else log.append(self._with_places_kept(change))
+            if not replaying:
+                self._logged = logged
             taken: list[bool] = []
             answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
             if not taken and self._behind_in_own_format(logged):
@@ -1709,6 +1718,24 @@ class PersistentNode(ModelNode):
             else:
                 WRITES_PUT_OFF.made(lambda: self._written_in_other_formats_unchanging(logged))
             return answer
+
+    # The change its last edit kept in the log (``persist``); none until it makes one.
+    _logged: NodeChange | None = None
+
+    def refused_if_own_code_left(self) -> None:
+        """Refuse its last edit (``_logged``), once the edit is over, when the code file its tools named the node by failed to write it
+        (*OwnLinesNotWritten*), once the edit is undone in every file and the graph (``Graph.discard``): the file its
+        tools named is the one the caller asked to change, so an answer of the node as made while the change waits in the
+        log told the caller a change nobody made. Nothing for an edit inside a batch, which ends after it, nor for a
+        node named by a file no code format writes, whose own lines are written as the edit is made."""
+        log, format, change = self.persisted_on.changes, self.lines_format, self._logged
+        if change is None or log.edit_made_here is not None or not Format(format).is_code:
+            return
+        failed = log.failure_at(format, change.position)
+        if not failed:
+            return
+        self.persisted_on.discard(change.position)
+        raise OwnLinesNotWritten(self, change.operation, in_the_way=f"{failed}; the edit was undone in every file")
 
     def _written_in_other_formats_unchanging(self, change: NodeChange) -> None:
         """Write change in each other format (``_written_in_other_formats``) while no other edit is made and no read of

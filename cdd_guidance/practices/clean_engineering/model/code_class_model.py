@@ -211,6 +211,49 @@ class CodeClass(OoadClass):
         renamed = declared.sub(f"class {name}", text[at], count=1)
         lines.rendered_over(text, [*text[:at], renamed, *text[at + 1:]])
 
+    def span_written(self, lines: CodeLines, read: "CodeClass", before: List[str]) -> bool:
+        """Write read, the class once edited, over lines, its declaration as rendered before the edit (before): an edit
+        that changes the declaration line alone, such as its bases given, is written on that line of the file alone
+        (``_declaration_written``), as a rename is, since a render of the whole class leaves out what its language's
+        adapter does not read, such as a field with a value or a getter's `get`, and lines up with the file's lines
+        nowhere near the declaration (card 16bdb756ecda: ooad-class.set_bases on BoardClient in board-client.tsx wrote
+        nothing); any other edit as every node's is."""
+        after = self.span_render(read)
+        changed = [index for index, (old, new) in enumerate(zip(before, after)) if old != new] if len(before) == len(after) else []
+        if len(changed) == 1 and self._class_declared_at(before[changed[0]]) is not None:
+            return self._declaration_written(lines, after[changed[0]])
+        return lines.rendered_over(before, after)
+
+    def _class_declared_at(self, line: str) -> Optional[int]:
+        """Where line declares this class, the column just after its name and the type parameters written after it, such
+        as `<T>`; none when line declares no class of its name."""
+        found = re.search(rf"\bclass\s+{re.escape(self.name)}\b", line)
+        if found is None:
+            return None
+        at = found.end()
+        if not line[at:].lstrip().startswith("<"):
+            return at
+        depth, at = 0, line.index("<", at)
+        for index in range(at, len(line)):
+            depth += {"<": 1, ">": -1}.get(line[index], 0)
+            if depth == 0:
+                return index + 1
+        return None
+
+    def _declaration_written(self, lines: CodeLines, rendered: str) -> bool:
+        """Write the declaration line rendered gives the class over the line of the file that declares it: what rendered
+        writes after the class's name, such as ` extends Base {`, in place of what the file writes there, the file's own
+        words before it, `export`, decorators on the line and type parameters kept; whether it was written. A file
+        whose declaration does not end its line the way rendered does, as one whose bases run onto the next line, is not
+        written."""
+        text = lines.text
+        at = next((index for index, line in enumerate(text) if self._class_declared_at(line) is not None), None)
+        rendered_from = self._class_declared_at(rendered)
+        if at is None or rendered_from is None or not rendered.rstrip() or not text[at].rstrip().endswith(rendered.rstrip()[-1]):
+            return False
+        written = text[at][:self._class_declared_at(text[at])] + rendered[rendered_from:].rstrip()
+        return lines.rendered_over(text, [*text[:at], written, *text[at + 1:]])
+
     def span_lines(self, texts: FileTexts, place: Optional[Location]) -> CodeLines:
         """Its declaration in the code file, at place, else where it is read from: its class's lines with the
         decorator lines just above them, which write its stereotypes, and a script's doc comment above those, which

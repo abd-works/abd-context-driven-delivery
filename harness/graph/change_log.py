@@ -1173,6 +1173,12 @@ class ChangeLog:
         with self._lock:
             return {first: each.file for first, each in sorted(self._failed.get(format, {}).items())}
 
+    def failure_at(self, format: str, position: int) -> str:
+        """What failed on format's failed write told for the change at position; empty when none was told there."""
+        with self._lock:
+            failed = self._failed.get(format, {}).get(position)
+            return failed.said if failed is not None else ""
+
     def failure_of(self, format: str) -> str:
         """What failed on the earliest of format's failed writes; empty when none failed."""
         with self._lock:
