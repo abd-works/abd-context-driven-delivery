@@ -42,7 +42,7 @@ From the person on 2026-12-15: the cards of this run need no human review. Put n
 
 - The cdd server restart, plugin reload and install: the lead's alone. The server serves this worktree's code as it was started; a fix that needs the server to serve it is named in your report, and the lead restarts once for many.
 - Heavy and e2e specs: none run by a robot; name them in your report.
-- The browser pane: the lead's.
+- The browser pane: the lead's. The person, 2026-12-17: "Robots can check against the page". A robot may open the Graph app page (the address `app.open` Graph answers) in a browser tab of its own (`tabs_create`) to reproduce a fault and to check its fix once the lead has deployed it, and closes that tab when done. It never acts in the person's tab, because the person is testing there, and never restarts the page's server or changes `C:\dev\abd-cdd-graph-fixes-live`, which stay the lead's.
 
 ## Decide for yourself
 
@@ -67,3 +67,7 @@ From the person, 2026-12-16: a card the person marks URGENT FIX is fixed at once
 - The person, 2026-12-16: "leave speed issues for now - focus on functional". Until the person says otherwise, work only on what is broken or missing: a speed or memory card waits, a slow call is noted on the slow-calls card and not worked, and no robot spends time timing, profiling or moving examples between tiers for speed. A test file that fails only on its time budget is reported and left; a failing outcome is still fixed.
 
 - Seen 2026-12-16 by Answers: robots in this one checkout share git's index, and a commit built from an index that is older than HEAD put back other robots' files as they were, undoing their commits twice in an hour (1faaf23ab's five space/session files). So commit only your own paths with `git commit --only <paths>`; when you commit from a temporary index, check with `git merge-base --is-ancestor <HEAD when you started> HEAD` that HEAD did not move under you, and before you commit run `git diff --stat HEAD -- <paths>` and `git show --stat` after, to see the commit holds only your change and removes nothing another robot wrote. A commit that undoes another robot's lines is lost work for the person; stop and report it instead of pushing.
+
+- The person, 2026-12-17, before going to bed: "do the complete cycle; you do it with themes; I don't approve; you find the defects, you triage to bots, you fix all; NO APPROVALS UNTIL DONE". Until the person is back, no robot stops a card to ask the person anything: decide from the practice guidance, the robot briefs, the scenarios, the UX mockup, the models and the code, write the reason on the card, and go on. A defect found goes into a theme by its cause and to the robot that owns the code; each is fixed with a failing test first. The person also deferred the Kanban board and the chat bar app ("Board and Chat defer because those apps have not been refactored to be independent"): leave their code alone and note on the card what was left for them.
+
+- The person, 2026-12-17: "hardening needs clean-engineering as well". Hardening a story writes its missing scenarios and story tests and also runs validate for the Clean Engineering code fidelity on the code the story touches, fixing its violations through the node tools where they apply.
