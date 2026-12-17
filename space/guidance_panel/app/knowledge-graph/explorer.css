@@ -380,6 +380,15 @@ ul.tree ul {
   color: var(--error);
 }
 
+/* The violations under a node, a button of its own beside the node's name that opens them in the right panel. */
+.tree button.tree-violations {
+  padding: 0 var(--space-2xs);
+}
+
+.tree button.tree-violations:hover {
+  text-decoration: underline;
+}
+
 .tree button.tree-candidate,
 .tree button.tree-candidate .kind-mark {
   color: var(--warning);
