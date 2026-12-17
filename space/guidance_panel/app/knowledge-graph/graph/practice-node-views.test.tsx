@@ -35,6 +35,12 @@ describe('The node views the Knowledge Graph registers', () => {
         expect(NODE_VIEWS.of(nodeOf(node))?.tools).toBe(node.tools);
       });
 
+      it(`should draw it on the ${node.practice} practice's generated base view, registered with its kinds`, () => {
+        const BaseView = NODE_VIEWS.baseViewOf(nodeOf(node))!;
+        const { container } = render(<BaseView node={{ isRead: true }} kind={node.tools}>{() => <span>drawn</span>}</BaseView>);
+        expect(container.querySelector('.cdd-node-view')?.classList.contains(`cdd-practice-${node.practice}`)).toBe(true);
+      });
+
       it(`should read it with ${node.tools}.show and rename it in the Node Editor through ${node.tools}.rename`, async () => {
         const posted: { path: string; body: Record<string, unknown> }[] = [];
         render(<NodeEditorView node={nodeOf(node)} editing={editingThatKeeps(posted)} />);
@@ -70,6 +76,11 @@ describe('The kinds every practice declares in Python', () => {
   it('should add a sub-epic under an epic through epic.new_epic, under what a person calls it', () => {
     const subEpic = NODE_VIEWS.ofType('SubEpic')!.childKinds[0];
     expect([subEpic.label, subEpic.edit({ file: '.context/story-map.md', read_path: 'sell' }, 'Pay')]).toEqual(['Sub-epic', { tool: 'epic.new_epic', arguments: { file: '.context/story-map.md', read_path: 'sell', name: 'Pay' } }]);
+  });
+
+  it('should give no base view for a node of no kind it registers, such as a practice of no node kinds', () => {
+    const tddNode = { node_id: 'tdd', name: 'TDD', type: 'Practice', type_label: 'Practice', practice: 'tdd', source: null, path: 'tdd', file_named_by_tools: 'tdd.md' } as unknown as NodeData;
+    expect(NODE_VIEWS.baseViewOf(tddNode)).toBeNull();
   });
 
   it('should offer no remove on a UX map, which has no remove tool', () => {
