@@ -98,12 +98,22 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
     return this.state.hasRead.current;
   }
 
-  // Reads the trees again for a change of the filter or of the graph; a failure is shown in the pane.
+  // What the pane says while it reads the trees: the session's graph, for the files the page lists.
+  get readingLabel(): string {
+    const { length } = this.state.source.current.paths;
+    return `Reading the session's graph for ${length} ${length === 1 ? 'file' : 'files'}…`;
+  }
+
+  // Reads the trees again for a change of the filter or of the graph, showing the pane reads them until they answer
+  // (the person, 2026-12-16: "need some kind of indication when a ui is loading"); a failure is shown in the pane.
   async showAgain(): Promise<void> {
+    this.state.status.begin(this.readingLabel);
     try {
       await this.show();
     } catch (cause) {
       this.state.status.failed(cause, 'Reading the trees of the Knowledge Graph app');
+    } finally {
+      this.state.status.end();
     }
   }
 

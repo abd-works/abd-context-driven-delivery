@@ -10,6 +10,7 @@ import { GraphView } from './graph/GraphView';
 import type { NodeEditing } from './graph/node-graph-view';
 import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
+import { WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
 import type { TreeSending } from '../shared/graph/explorer-trees';
 import { SavingView } from '@cdd/harness/graph/node-edits-views';
@@ -26,7 +27,7 @@ import { api, sync } from './graph/graph-page';
 // once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter;
 // its rules and violations show only as the panel's rules are on (rulesShownOf). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesShownOf, nodes, session, paths }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[] }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesShownOf, nodes, session, paths, isListingFiles = false }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths });
@@ -44,6 +45,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
   useEffect(() => nodes.sendEditsThrough(sending), [nodes, sending]);
   // What the person enters in the tree goes to the one place the page catches it, as what they enter in a node's view does.
   const caught = useEntriesCaught();
+  const waitingFor = waitOf(practicesOn === null || patternsOn === null || nodeFilter === null, isListingFiles);
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
@@ -56,7 +58,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <SavingView saving={filter.saving} />
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
+        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
       </div>
     </div>
   );
@@ -74,8 +76,16 @@ function sentAndShown(filter: { current: ExplorerFilter }, nodes: ChosenNodes): 
   };
 }
 
-// The tree of the graph.
-function ExplorerSplit({ status, filter, nodes, following, rulesShownOf, editing }: { status: LoadStatus; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; editing: NodeEditing }) {
+// What the pane waits on before it can read its trees, said while it waits; empty once it waits on nothing but the read
+// itself. The guidance panel's choice comes first, as the trees hold only what it chose, then the files the page lists,
+// as the trees hold only their nodes (the person, 2026-12-16: "need some kind of indication when a ui is loading").
+function waitOf(isPanelUnanswered: boolean, isListingFiles: boolean): string {
+  if (isPanelUnanswered) return WAITING_FOR_PANEL;
+  return isListingFiles ? WAITING_FOR_FILES : '';
+}
+
+// The tree of the graph, and the load view while the pane waits or reads it.
+function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShownOf, editing }: { status: LoadStatus; waitingFor: string; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; editing: NodeEditing }) {
   const { ids, rule } = useChosenNodes(nodes, sync);
   const { trees } = filter;
   // Another window names a node without its rules, and a tree read again may hold others.
@@ -84,8 +94,8 @@ function ExplorerSplit({ status, filter, nodes, following, rulesShownOf, editing
     <div className="split">
       <GraphView
         trees={trees}
-        loading={status.loading}
-        loadingLabel={status.label}
+        loading={status.loading || waitingFor !== ''}
+        loadingLabel={waitingFor || status.label}
         loadingLog={status.log}
         error={status.error}
         selectedIds={ids}

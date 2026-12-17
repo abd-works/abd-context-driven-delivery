@@ -17,6 +17,9 @@ interface LoadStatusState {
   said: Held<string>;
   // Whether a load runs now, read by the progress loop, which outlives the render that started it.
   loadingNow: { current: boolean };
+  // How many reads of the trees are under way: a load and a read again for a new choice can overlap, and the pane shows
+  // it is reading until the last of them ends.
+  reads: { current: number };
 }
 
 // What the graph pane says about the load in progress: whether one runs, its label, the steps the server reported,
@@ -50,8 +53,10 @@ export class LoadStatus {
     return this.state.loadingNow.current;
   }
 
-  // A load or an overlay change starts: the pane shows label, and the last error goes.
+  // A load or a read of the trees again starts: the pane shows label, and the last error goes.
   begin(label: string = LOADING_GRAPH): void {
+    this.state.reads.current += 1;
+    this.state.loadingNow.current = true;
     this.state.loading[1](true);
     this.state.label[1](label);
     this.state.error[1]('');
@@ -61,7 +66,11 @@ export class LoadStatus {
     this.state.said[1](message);
   }
 
+  // A read begun ends; the pane stops showing it is reading once every read begun has ended.
   end(): void {
+    this.state.reads.current = Math.max(0, this.state.reads.current - 1);
+    if (this.state.reads.current > 0) return;
+    this.state.loadingNow.current = false;
     this.state.loading[1](false);
   }
 
@@ -83,10 +92,11 @@ export class LoadStatus {
 }
 
 export function useLoadStatus(): LoadStatus {
+  const reads = useRef(0);
   const loadingNow = useRef(false);
   const loading = useState(false);
-  loadingNow.current = loading[0];
-  return new LoadStatus({ loading, label: useState(LOADING_GRAPH), log: useState<string[]>([]), error: useState(''), said: useState(''), loadingNow });
+  loadingNow.current = reads.current > 0;
+  return new LoadStatus({ loading, label: useState(LOADING_GRAPH), log: useState<string[]>([]), error: useState(''), said: useState(''), loadingNow, reads });
 }
 
 // How long reads of the cdd server's progress must keep failing before the page reports it: one read that the server

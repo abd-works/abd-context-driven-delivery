@@ -74,6 +74,11 @@ export class FilesGraph {
     return this.fileBar.entries.filter(entry => entry.exists).map(entry => entry.path)
   }
 
+  // Whether the page is still reading which files it lists, so the graph of them cannot be read yet.
+  get isListingFiles(): boolean {
+    return this.store.state.isListing || this.fileBar.isReadingEveryFile
+  }
+
   // What the graph is read for: the files listed, the session's areas and patterns, so a change of any reads it again.
   private get readKey(): string {
     return `${this.paths.join('\n')}\n${this.areaChanges}\n${this.patterns}`

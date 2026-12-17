@@ -1,6 +1,11 @@
 // The headline a load shows until the cdd server reports a step of it.
 export const LOADING_GRAPH = 'Loading the graph…';
 
+// What a pane that shows the session's graph waits on before it can read it, said while it waits: the guidance panel's
+// choice, which the trees hold only what of, then the files the page lists, which the trees hold only the nodes of.
+export const WAITING_FOR_PANEL = "Waiting for the guidance panel's choice of stages, practices and formats…";
+export const WAITING_FOR_FILES = 'Reading the files the session lists…';
+
 type QueryStep = {
   index: number;
   total: number;

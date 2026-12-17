@@ -5,6 +5,7 @@ import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { isAlso } from '../shared/graph/graph-selection'
 import { labelOf, rowsBelow } from '../shared/graph/explorer-trees'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
+import { WAITING_FOR_FILES } from '../shared/graph/query-progress'
 import { KindMark } from '../shared/labels/kind-mark'
 import { ViolationCount, violationsSaid } from '@guidance-app/violation-count'
 import { FixButton } from '../shared/source/FixButton'
@@ -219,6 +220,7 @@ export function FilesGraphView({ page }: { page: FilesPage }) {
 
 function GraphTreesView({ page, graph }: { page: FilesPage; graph: FilesGraphState }) {
   if (graph.problem) return <GraphProblemView page={page} problem={graph.problem} />
+  if (page.graph.isListingFiles) return <LoadProgressView loadingLabel={WAITING_FOR_FILES} loadingLog={[]} />
   if (graph.isReading) return <LoadProgressView loadingLabel="Reading the session's graph…" loadingLog={graph.log} />
   if (!Array.isArray(graph.trees) || !graph.trees.length) return <p className="files-note">The graph holds no node of these files.</p>
   return (

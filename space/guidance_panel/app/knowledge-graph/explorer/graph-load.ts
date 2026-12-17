@@ -18,7 +18,7 @@ export class GraphLoad {
   async load(): Promise<void> {
     const { status } = this;
     const generation = ++this.generation.current;
-    status.begin();
+    status.begin(this.filter.readingLabel);
     status.clearLog();
     try {
       const said = await this.filter.show();
@@ -28,7 +28,8 @@ export class GraphLoad {
     } catch (cause) {
       this.failed(cause, generation);
     } finally {
-      if (generation === this.generation.current) status.end();
+      // Each load ends the read it began, an overtaken one too, so the pane shows it reads until the newest ends.
+      status.end();
     }
   }
 

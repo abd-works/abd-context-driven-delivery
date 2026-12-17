@@ -81,7 +81,7 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
 // are the page's, and it shows the rules the guidance panel has on, as the File Explorer's graph list does.
 function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, files }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; files: FilesPage }) {
   useFilesState(files);
-  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} />;
+  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} />;
 }
 
 // A failure nothing caught is shown on the page and sent to the chat that opened it.
