@@ -131,3 +131,6 @@ with description("the violations a guidance selection counts on each practice") 
             [self.practice.violation_count, self.selection.violations_counted, self.selection.violations_counted_on("clean_engineering")]
             expect(self.chosen.asks).to(equal(1))
 
+        with it("should count no violation on a practice whose rules the selection does not show"):
+            expect(self.selection.violations_counted_on("stories")).to(equal([]))
+

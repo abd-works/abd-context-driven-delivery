@@ -17,8 +17,8 @@ const FIDELITIES: Record<string, Record<string, string>> = {
   specification: { stories: 'stories-scenarios' },
 }
 const PRACTICES = [
-  { key: 'stories', short_name: 'Stories', colour: '#c0392b' },
-  { key: 'ddd', short_name: 'DDD', colour: '#2471a3' },
+  { key: 'stories', short_name: 'Stories', colour: '#c0392b', violation_count: 0 },
+  { key: 'ddd', short_name: 'DDD', colour: '#2471a3', violation_count: 0 },
 ]
 
 // The Files app's page against a fake of its own server: each post answers what the route would, and is kept in order.
