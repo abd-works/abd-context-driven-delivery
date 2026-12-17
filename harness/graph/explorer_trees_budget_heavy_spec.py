@@ -5,7 +5,9 @@ within a second and keeping no memory after it (card 1e8d651968d6). The main clo
 
 The Files app's graph view of one file (session.graph_trees, calling graph.explorer_trees with the file listed) took
 16.5-19.5 s on every call, most of it working out each of about 190,000 nodes' file from the folder, then writing out
-the whole tree; the Graph app's Clean Engineering tree took 6.5-8.7 s on every call. Each view also kept a rule object
+the whole tree; the Graph app's Clean Engineering tree took 6.5-8.7 s on every call. With every file of this repository
+listed, as the Graph app lists them, session.graph_trees took 11-27 s (card 789435d8660d): the trees now choose the
+files they read among them (``GraphReads.read_for_trees``) and answer within the same second. Each view also kept a rule object
 for every node and rule it passed: 190 MB for one Clean Engineering view, 930 MB for every practice's. The trees now
 answer only the level they send, from what the filter keeps below it, so each answer is the same as before."""
 
@@ -13,6 +15,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -46,6 +49,12 @@ _FILTERS = {
 }
 # The view asked first, of another code file than the views time.
 _FIRST_VIEW = {"paths": ["harness/graph/node_filter.py"]}
+# Files the trees never read, each from the project: a story's scenarios and a module's code, read once their node
+# opens (``GraphReads.read_for_trees``; the person, 2026-12-17: "open the file when you get to the lowest node").
+_READ_WHEN_OPENED = [
+    "story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md",
+    "harness/graph/graph.py",
+]
 # The filters whose answer is compared with the whole tree kept by the filter, as the trees were answered before.
 _COMPARED = ["one code file", "Clean Engineering"]
 
@@ -109,9 +118,26 @@ class _TreesAnswered:
                 self.answers[view] = data_of(self.graph.explorer_trees(wanted))
                 self.seconds[view] = time.perf_counter() - started
                 self.kept_mb[view] = memory.kept() - before
+            self.listed = self._every_file_listed()
+            started = time.perf_counter()
+            self.read_for_trees = self.graph.reads.read_for_trees(self.listed)
+            self.graph.reads.waiting_among(self.read_for_trees)
+            self.answers["every file listed"] = data_of(self.graph.explorer_trees({"paths": [path.relative_to(_REPOSITORY).as_posix() for path in self.listed]}))
+            self.seconds["every file listed"] = time.perf_counter() - started
         except BaseException:
             _removed(self.kept)
             raise
+
+    def _every_file_listed(self) -> list[Path]:
+        """Every file of this repository git keeps, each absolute, as the Graph app lists them with each read of its
+        trees: 9,052 on 2026-12-17, when session.graph_trees took 11-27 s with them listed (card 789435d8660d)."""
+        tracked = subprocess.run(["git", "ls-files"], cwd=_REPOSITORY, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        return [_REPOSITORY / line for line in tracked.splitlines() if line and (_REPOSITORY / line).is_file()]
+
+    def read_by_the_trees(self, files: list[str]) -> list[str]:
+        """Those of files, each from the project, that the trees' read of every file listed chose to read."""
+        chosen = set(self.read_for_trees)
+        return [file for file in files if _REPOSITORY / file in chosen]
 
     def whole_trees_kept(self, view: str) -> list[dict]:
         """The answer as the whole tree of each practice written out and then kept by the filter gives it."""
@@ -142,6 +168,9 @@ with description("this repository's explorer trees, as the Graph and Files apps 
 
     with it("should answer each view within its budget"):
         expect({view: seconds for view, seconds in self.run.seconds.items() if seconds >= _ANSWER_BUDGET_SECONDS}).to(equal({}))
+
+    with it("should leave a story's scenarios and a module's code to be read when their node opens, with every file listed"):
+        expect(self.run.read_by_the_trees(_READ_WHEN_OPENED)).to(equal([]))
 
     with it("should keep no memory after each view"):
         expect({view: mb for view, mb in self.run.kept_mb.items() if mb >= _KEPT_BUDGET_MB}).to(equal({}))

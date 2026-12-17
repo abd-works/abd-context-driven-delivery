@@ -47,6 +47,7 @@ from space.kanban.story_test import SharedStories
 from harness.graph.spec_support import node_sent
 from space.kanban.graph_view_examples import (
     BOARD_CODE,
+    CHECKOUT_FLOW_READING_NO_CODE,
     TICKET_CODE,
     LISTED,
     node_id_of,
@@ -58,12 +59,14 @@ from space.kanban.graph_view_examples import (
     STORY_MAP_TEXT,
     RESTORE_TEST,
     SCENARIOS,
+    SCENARIOS_TEXT,
     SHARED_STORY,
     STEP_STORY,
     STORY_MAP_DRAWIO,
     CODE_ONLY_SCENARIOS,
     seed_story_map_drawing,
     STORY_TEST,
+    STORY_TEST_TEXT,
 )
 
 shared_stories = SharedStories("Render Practice Graph In Practice Explorer")
@@ -694,3 +697,29 @@ def _(s):
     @s.and_("none of the listed files is looked up on the disk again")
     def _(world):
         expect([path.name for path in world.looked_up if path.name.startswith("note-")]).to(equal([]))
+
+
+# The files of a project with no story map: Delete Ticket's scenarios and its story test, whose folders and names are
+# its map (card 789435d8660d).
+NO_MAP_LISTED = [SCENARIOS, STORY_TEST]
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The Stories tree of a project with no story map holds the epics and stories of its story files")
+def _(s):
+    @s.given("checkout-flow's project holds no story map, only Delete Ticket's scenarios and its story test under story_tests/manage-tickets/remove-tickets")
+    def _(world):
+        world.project.seed_session(CHECKOUT_FLOW_READING_NO_CODE)
+        for path, text in ((SCENARIOS, SCENARIOS_TEXT), (STORY_TEST, STORY_TEST_TEXT)):
+            world.project.seed_file(path, text)
+
+    @s.when("the Person opens the Knowledge Graph app")
+    def _(world):
+        world.names = names_in(world, NO_MAP_LISTED)
+
+    @s.then("the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket, read from the folders and names of its story files")
+    def _(world):
+        expect(world.names).to(contain("Manage Tickets", "Remove Tickets", "Delete Ticket"))
+
+    @s.and_("Delete Ticket holds its scenario a ticket is deleted")
+    def _(world):
+        expect(names_above(world, "a ticket is deleted", NO_MAP_LISTED)[-1:]).to(equal(["Delete Ticket"]))

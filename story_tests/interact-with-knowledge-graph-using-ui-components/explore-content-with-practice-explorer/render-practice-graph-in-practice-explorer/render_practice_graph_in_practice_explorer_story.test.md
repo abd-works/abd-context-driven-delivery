@@ -367,3 +367,10 @@ From card 789435d8660d (2026-12-17): the Knowledge Graph app sends every file th
   *And* none of the listed files is looked up on the disk again
 
 #### Scenario: The Stories tree of a project with no story map holds the epics and stories of its story files
+
+From the review of card c5129c25659d (card 789435d8660d, 2026-12-17): the trees leave a story's files to be read when the story opens, but a project with no story map takes its epics and stories from the folders and names of its story files, so those files must still give the tree its nodes. Stories names every story file for such a project (files_of_names), and the graph reads them when it opens, so the tree holds them. Domain story test: this story's .story.domain.spec.py.
+
+*Given* checkout-flow's project holds no story map, only Delete Ticket's scenarios and its story test under story_tests/manage-tickets/remove-tickets  
+*When* the Person opens the Knowledge Graph app  
+*Then* the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket, read from the folders and names of its story files  
+  *And* Delete Ticket holds its scenario a ticket is deleted
