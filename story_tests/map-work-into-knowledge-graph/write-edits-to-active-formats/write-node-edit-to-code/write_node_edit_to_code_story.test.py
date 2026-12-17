@@ -979,6 +979,24 @@ with story("Write Node Edit To Code"):
                 written = (self.projects[row].root / at).read_text(encoding="utf-8").splitlines()
                 expect((row, len(written))).to(equal((row, len(PAGE_TEST_TEXT.splitlines()) + (3 if row == "example-4" else 0))))
 
+    with scenario("A class's bases given in its TypeScript code are written on its declaration line alone"):
+        with given("the typescript format is active for the Clean Engineering practice's model, and `space/kanban/app/src/kanban/board/board-client.tsx` declares the class *BoardClient* `extends BoardClientGenerated`, with a field given a value and a getter, which TypeScript's adapter does not render as the file writes them"):
+            raise NotImplementedError
+        with when("the Agent gives the class *BoardClient* no bases through its node tool, naming it by its code"):
+            raise NotImplementedError
+        with then("`board-client.tsx` declares `export class BoardClient {`, every other line as it was"):
+            raise NotImplementedError
+        with then("the typescript format has passed the edit in the Change Log, so no later edit of the file waits behind it"):
+            raise NotImplementedError
+    with scenario("An edit the code file its tool names cannot take is refused and undone"):
+        with given("the typescript format is active for the Clean Engineering practice's model, and `board-client.tsx` declares the class *BoardClient* with `extends BoardClientGenerated {` on the line after its name"):
+            raise NotImplementedError
+        with when("the Agent gives the class *BoardClient* no bases through its node tool, naming it by its code"):
+            raise NotImplementedError
+        with then("the edit is refused, naming typescript, the class and the file, and never answered as made"):
+            raise NotImplementedError
+        with then("`board-client.tsx` is as it was, and the Change Log keeps no change of it waiting"):
+            raise NotImplementedError
     with scenario("A member a class it extends was given by hand since the graph read it is refused"):
         with given("the markdown format is active for the Clean Engineering practice's model, and python for its code, and harness/graph/change_log.py declares the class ChangeLog extending Ledger, declared in the same file, and harness/graph/.context/change-log-persistence-model.md holds the card of ChangeLog"):
             self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_CODE: LEDGER_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "python"})
