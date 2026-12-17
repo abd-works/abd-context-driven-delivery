@@ -175,6 +175,13 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: 
 *Then* the draw.io editor shows the cell *Place Order*, from the project the Files app is opened on  
   *And* its page is named *Checkout Story Map*, not a blank *Page-1*
 
+#### Scenario: Refuse a diagram's link to a file outside the session's folders
+
+*Given* *story-map.drawio* holds a link to *../../Windows/win.ini*, a file outside every folder the session works in  
+*When* the Person presses that link in the draw.io editor  
+*Then* the tab says the link names a file outside the session's roots  
+  *And* the Files app does not open, so nothing of that file is shown
+
 ## Story: Open File In File Browser
 
 Requested (the person, 2026-11-15): "add right click to file and folder -> open in explorer (windows) or whatever mac is based on os".
@@ -201,6 +208,13 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays.
 *Given* the system's file browser does not start
 *When* the Person chooses to open *story-map.md* in it
 *Then* the chat that opened the Files app is told *story-map.md did not open in the file browser*, with the reason
+
+#### Scenario: Refuse to show a file outside the session's folders
+
+*Given* a request to the Files server names *C:/Windows/win.ini*, outside every folder the session works in  
+*When* it asks to show that file in the system's file browser  
+*Then* it is refused, saying *C:/Windows/win.ini* is outside the session's roots  
+  *And* no file browser starts
 
 ## Story: Switch File Bar Between Folders And List
 

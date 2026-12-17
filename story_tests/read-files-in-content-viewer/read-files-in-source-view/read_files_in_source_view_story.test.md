@@ -204,6 +204,12 @@ Round 3 of exploratory testing (r3-pixel-07): a BDD realization nests its states
 *Then* the Files app shows *that has been created for a paid order* indented two spaces under *a shipment*
 *And* the call graph as a block indented four spaces, each of its lines on a line of its own
 
+#### Scenario: Serve a page's files only from the project its session works in
+
+*Given* a request to the Files server names *C:/Windows* as its project, a folder no session works in  
+*When* it asks where an HTML page's files are served from  
+*Then* it is refused, and no file of *C:/Windows* is served
+
 ## Story: Lay Out Lines In Source View
 
 #### Scenario: Scroll a long line sideways

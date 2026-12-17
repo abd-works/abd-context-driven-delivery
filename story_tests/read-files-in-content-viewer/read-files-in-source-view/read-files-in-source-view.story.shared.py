@@ -75,6 +75,21 @@ def _(s):
         expect((world.opened["language"], world.opened["text"])).to(equal(("markdown", README_TEXT)))
 
 
+@shared_stories.scenario("Render File As A Page", "Serve a page's files only from the project its session works in")
+def _(s):
+    @s.given("a request to the Files server names *C:/Windows* as its project, a folder no session works in")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("it asks where an HTML page's files are served from")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("it is refused, and no file of *C:/Windows* is served")
+    def _(world):
+        raise NotImplementedError
+
+
 @shared_stories.scenario("Save Edited File", "Save the edited text to the file on disk")
 def _(s):
     @s.given("the viewer shows order.py of checkout-flow, read with its version")
