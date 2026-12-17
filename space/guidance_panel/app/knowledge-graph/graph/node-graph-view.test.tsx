@@ -7,6 +7,13 @@ import { failures } from './graph-page';
 import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import { NodeGraphViews } from './node-graph-views';
+import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
+
+// node's entry of the tree, holding children.
+function entryOf(node: NodeData, children: ExplorerEntryData[] = []): ExplorerEntryData {
+  return { node, label: node.name, children, rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: null, files_changed_since_check: 0, edge: null, children_left_out: 0, creations: [], violation_total: 0 };
+}
 
 const FILE = 'story_tests/sell/checkout_story.test.md';
 const MAP = '.context/story-map.md';
@@ -28,7 +35,6 @@ function incrementOf(path: string): NodeData {
   return { ...nodeOf('Increment', path), source: { file: SLICE, start_line: 3, end_line: 9 }, file_named_by_tools: MAP };
 }
 
-const atIncrement = (path: string, how: string) => `/increment/${encodeURIComponent(MAP)}/${encodeURIComponent(path)}/${how}`;
 
 // What a browser hands the entry a node is dragged from, then the entry it is dragged over and dropped on, at depth (0 at
 // the entry's top edge, 1 at its bottom). Over the entry, as browsers do, the drag's data cannot be read, only its types.
@@ -51,7 +57,10 @@ function dropped(from: NodeData, on: NodeData, editing: NodeEditing, depth = 0.5
 }
 
 const posts = () => [] as { path: string; body: Record<string, unknown> }[];
-const moved = (type: string, path: string, how: string) => `/${type}/${encodeURIComponent(FILE)}/${encodeURIComponent(path)}/${how}`;
+// One move as graph.batch is sent it: the moved node's tool, its file and path, and where it goes (card dd2a52877138: a
+// drop called the node's client, whose answer the tree never drew, so the node kept the path it no longer had).
+const moveOf = (type: string, path: string, how: 'before' | 'under', place: string, file = FILE) => ({ tool: `${type}.move_${how}`, arguments: { file, read_path: path, [how === 'before' ? 'other' : 'parent']: { file, read_path: place } } });
+const batchOf = (...edits: Record<string, unknown>[]) => ({ path: '/graph/batch', body: { edits } });
 
 describe('A tree entry of the Knowledge Graph', () => {
   afterEach(cleanup);
@@ -107,7 +116,7 @@ describe('A tree entry of the Knowledge Graph', () => {
     it("should move another increment before it by the story map's file", () => {
       const posted = posts();
       dropped(incrementOf('quantities'), incrementOf('first-sale'), editingThatKeeps(posted), 0.1);
-      expect(posted).toEqual([{ path: atIncrement('quantities', 'move-before'), body: { other: { file: MAP, read_path: 'first-sale' } } }]);
+      expect(posted).toEqual([batchOf(moveOf('increment', 'quantities', 'before', 'first-sale', MAP))]);
     });
 
     it("should be renamed in the Node Editor by the story map's file", async () => {
@@ -136,7 +145,7 @@ describe('A tree entry of the Knowledge Graph', () => {
     it('should move the dropped story before it', () => {
       const posted = posts();
       dropped(nodeOf('Story', 'sell/fill-cart/change-quantity'), nodeOf('Story', 'sell/fill-cart/add-book'), editingThatKeeps(posted), 0.1);
-      expect(posted).toEqual([{ path: moved('story', 'sell/fill-cart/change-quantity', 'move-before'), body: { other: { file: FILE, read_path: 'sell/fill-cart/add-book' } } }]);
+      expect(posted).toEqual([batchOf(moveOf('story', 'sell/fill-cart/change-quantity', 'before', 'sell/fill-cart/add-book'))]);
     });
   });
 
@@ -145,7 +154,7 @@ describe('A tree entry of the Knowledge Graph', () => {
     it('should move the first epic before the third, between the two', () => {
       const posted = posts();
       dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'two'), editingThatKeeps(posted), 0.9, { next: nodeOf('Epic', 'three') });
-      expect(posted).toEqual([{ path: moved('epic', 'one', 'move-before'), body: { other: { file: FILE, read_path: 'three' } } }]);
+      expect(posted).toEqual([batchOf(moveOf('epic', 'one', 'before', 'three'))]);
     });
 
     it('should show a line under the entry while the epic is dragged over it', () => {
@@ -157,7 +166,7 @@ describe('A tree entry of the Knowledge Graph', () => {
     it('should move the first epic before it', () => {
       const posted = posts();
       dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), editingThatKeeps(posted), 0.1);
-      expect(posted.map((each) => [each.path, each.body])).toEqual([[moved('epic', 'one', 'move-before'), { other: { file: FILE, read_path: 'three' } }]]);
+      expect(posted).toEqual([batchOf(moveOf('epic', 'one', 'before', 'three'))]);
     });
 
     it('should show a line over the entry while the epic is dragged over it', () => {
@@ -170,7 +179,7 @@ describe('A tree entry of the Knowledge Graph', () => {
     it('should move the dropped epic inside it', () => {
       const posted = posts();
       dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), editingThatKeeps(posted), 0.5);
-      expect(posted).toEqual([{ path: moved('epic', 'one', 'move-under'), body: { parent: { file: FILE, read_path: 'three' } } }]);
+      expect(posted).toEqual([batchOf(moveOf('epic', 'one', 'under', 'three'))]);
     });
 
     it('should show a dashed border round the entry while the epic is dragged over it', () => {
@@ -184,10 +193,7 @@ describe('A tree entry of the Knowledge Graph', () => {
       const posted = posts();
       dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), editingThatKeeps(posted), 0.9, { parent: nodeOf('RootArea', '') });
       await new Promise((settled) => setTimeout(settled, 0));
-      expect(posted).toEqual([
-        { path: moved('epic', 'one', 'move-before'), body: { other: { file: FILE, read_path: 'three' } } },
-        { path: moved('epic', 'three', 'move-before'), body: { other: { file: FILE, read_path: 'one' } } },
-      ]);
+      expect(posted).toEqual([batchOf(moveOf('epic', 'one', 'before', 'three'), moveOf('epic', 'three', 'before', 'one'))]);
     });
 
     it('should show a line under the entry while the epic is dragged over it', () => {
@@ -198,7 +204,8 @@ describe('A tree entry of the Knowledge Graph', () => {
     describe('whose second move, of the last epic back before it, fails', () => {
       it('should say in the failure that the dropped epic stands before the last one, not after it', async () => {
         const failed = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
-        const refusing: NodeEditing = { ...EDITING, api: { post: async (path) => { if (path === moved('epic', 'three', 'move-before')) throw new Error('refused'); return null; } } };
+        const secondFailed = { edits: [{ tool: 'epic.move_before', position: 4, failure: '', refusal: '', told: {}, made: [], changed: [] }, { tool: 'epic.move_before', position: 4, failure: 'NodeNotMovable: refused', refusal: '', told: {}, made: [], changed: [] }], failed: true };
+        const refusing: NodeEditing = { ...EDITING, api: { post: async () => secondFailed as never } };
         dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), refusing, 0.9, { parent: nodeOf('RootArea', '') });
         await new Promise((settled) => setTimeout(settled, 0));
         const failure = failed.mock.calls[0]?.[0] as Error | undefined;
@@ -239,7 +246,7 @@ describe('A tree entry of the Knowledge Graph', () => {
     it('should move the dropped story last under that sub-epic', () => {
       const posted = posts();
       dropped(nodeOf('Story', 'sell/fill-cart/change-quantity'), nodeOf('Story', 'sell/check-out/pay'), editingThatKeeps(posted), 0.9, { parent: nodeOf('SubEpic', 'sell/check-out') });
-      expect(posted.map((each) => each.path)).toEqual([moved('story', 'sell/fill-cart/change-quantity', 'move-under')]);
+      expect(posted).toEqual([batchOf(moveOf('story', 'sell/fill-cart/change-quantity', 'under', 'sell/check-out'))]);
     });
   });
 
@@ -261,7 +268,33 @@ describe('A tree entry of the Knowledge Graph', () => {
     it('should move the story under it', () => {
       const posted: { path: string; body: Record<string, unknown> }[] = [];
       dropped(nodeOf('Story', 'sell/fill-cart/change-quantity'), nodeOf('SubEpic', 'sell/check-out'), editingThatKeeps(posted));
-      expect(posted).toEqual([{ path: `/story/${encodeURIComponent(FILE)}/${encodeURIComponent('sell/fill-cart/change-quantity')}/move-under`, body: { parent: { file: FILE, read_path: 'sell/check-out' } } }]);
+      expect(posted).toEqual([batchOf(moveOf('story', 'sell/fill-cart/change-quantity', 'under', 'sell/check-out'))]);
+    });
+
+    // Card dd2a52877138: the story kept its old path in the tree's entry and in the Node Editor, so its next edit, such as
+    // a rename, named a path that was gone.
+    describe('once the graph answers the story where it stands now', () => {
+      const STORY = nodeOf('Story', 'sell/fill-cart/change-quantity');
+      const NOW = { ...nodeOf('Story', 'sell/check-out/change-quantity'), node_id: 'stories:Story:change-quantity' };
+      const ANSWER = { edits: [{ tool: 'story.move_under', position: 5, failure: '', refusal: '', told: {}, made: [], changed: [{ entry: entryOf(NOW), under: 'sell/check-out', after: '' }] }], failed: false };
+      const droppedAnswered = async () => {
+        const changed = vi.fn();
+        let answeredDrawing: ((trees: ExplorerTrees) => ExplorerTrees) | undefined;
+        const sending: NodeEditing['sending'] = { sent: async (_drawing, send, answered) => { const answer = await send(); answeredDrawing = answered?.(answer as never); return answer; } };
+        dropped(STORY, nodeOf('SubEpic', 'sell/check-out'), { ...EDITING, api: { post: async () => ANSWER as never }, sending, changed });
+        await new Promise((settled) => setTimeout(settled, 0));
+        return { changed, answeredDrawing };
+      };
+
+      it('should tell the story changed, so the Node Editor and the chosen nodes take its new path', async () => {
+        expect((await droppedAnswered()).changed.mock.calls).toEqual([['sell/fill-cart/change-quantity', NOW]]);
+      });
+
+      it('should draw the story as the graph answered it, under the sub-epic it was dropped on', async () => {
+        const trees = new ExplorerTrees([entryOf(nodeOf('SubEpic', 'sell/fill-cart'), [entryOf(STORY)]), entryOf(nodeOf('SubEpic', 'sell/check-out'))]);
+        const drawn = (await droppedAnswered()).answeredDrawing?.(trees);
+        expect([drawn?.nodeOf('sell/fill-cart/change-quantity'), drawn?.nodeOf(NOW.node_id)?.path]).toEqual([null, 'sell/check-out/change-quantity']);
+      });
     });
   });
 
@@ -269,7 +302,7 @@ describe('A tree entry of the Knowledge Graph', () => {
     it('should move the scenario under it', () => {
       const posted: { path: string; body: Record<string, unknown> }[] = [];
       dropped(nodeOf('Scenario', 'sell/fill-cart/add-book/add-one-book'), nodeOf('Story', 'sell/fill-cart/change-quantity'), editingThatKeeps(posted));
-      expect(posted.map((each) => each.path.split('/').pop())).toEqual(['move-under']);
+      expect(posted).toEqual([batchOf(moveOf('scenario', 'sell/fill-cart/add-book/add-one-book', 'under', 'sell/fill-cart/change-quantity'))]);
     });
   });
 

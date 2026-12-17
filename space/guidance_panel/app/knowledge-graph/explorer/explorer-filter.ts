@@ -56,12 +56,12 @@ export class ExplorerFilter implements EditSending, ChangesShown {
     return this.state.saving[0];
   }
 
-  // Draws the edit on the trees at once and sends it; once it answers, the trees are read again, which shows it as the
-  // graph holds it (DrawnEdits), and what the answer said is said beside Saved.
-  async sent<T>(drawing: TreeDrawing, send: () => Promise<T>, answered?: (answer: T) => TreeDrawing, said?: AnswerSaid<T>): Promise<T> {
-    const answer = await this.state.drawn.sent(drawing, send, answered, said);
-    void this.showAgain();
-    return answer;
+  // Draws the edit on the trees at once and sends it; once it answers, draws it as its answer says the graph holds it
+  // (DrawnEdits), and what the answer said is said beside Saved. The trees are not read again: the answer names the nodes
+  // the edit made and changed, and the call that follows the session's edits reads the entries any edit changed
+  // (GraphChangesFollowed), where a whole read after every edit took 10-18 s on this repository's graph (card dd2a52877138).
+  sent<T>(drawing: TreeDrawing, send: () => Promise<T>, answered?: (answer: T) => TreeDrawing, said?: AnswerSaid<T>): Promise<T> {
+    return this.state.drawn.sent(drawing, send, answered, said);
   }
 
   // Whether no node is in what the guidance panel has chosen.

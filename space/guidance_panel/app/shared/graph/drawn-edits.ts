@@ -1,8 +1,8 @@
 import type { ExplorerTrees } from './explorer-trees';
 
 // What an edit draws on what a view shows the moment it is sent, such as a node added, moved or removed, before the
-// graph answers it; it is drawn again on every read until a read made after the edit answered shows it. The Knowledge
-// Graph draws on its trees (TreeDrawing), the Story UI on its story map.
+// graph answers it; once it answers, what its answer draws is drawn on the read it is shown over, and again on each read
+// that started before the answer. The Knowledge Graph draws on its trees (TreeDrawing), the Story UI on its story map.
 export type Drawing<Shown> = (shown: Shown) => Shown;
 
 // What an edit draws on the Knowledge Graph's trees.
@@ -79,13 +79,15 @@ export class DrawnEdits<Shown = ExplorerTrees> implements EditSending<Shown> {
     return { number: ++this.#readsStarted, answersBefore: this.#answers };
   }
 
-  // The trees the read started answered: the drawings it shows are no longer drawn, and the rest are drawn on it. A
-  // read that started before the one shown now is dropped.
+  // The trees the read started answered: the drawings it shows are no longer drawn; those of edits answered since it
+  // started are drawn on it, and those still unanswered over it. A read that started before the one shown now is dropped.
   read(read: Shown, started: ReadStarted): void {
     if (started.number < this.#readShown) return;
     this.#readShown = started.number;
-    this.#read = this.carried(read, this.#drawnOnRead());
-    this.#drawn = this.#drawn.filter((each) => each.answeredAt === null || each.answeredAt > started.answersBefore);
+    const kept = this.#drawn.filter((each) => each.answeredAt === null || each.answeredAt > started.answersBefore);
+    const answeredSince = kept.filter((each) => each.answeredAt !== null).reduce((shown, each) => each.draw(shown), read);
+    this.#read = this.carried(answeredSince, this.#drawnOnRead());
+    this.#drawn = kept;
     this.#show();
   }
 
@@ -108,6 +110,9 @@ export class DrawnEdits<Shown = ExplorerTrees> implements EditSending<Shown> {
       const answer = await send();
       if (answered) drawn.draw = answered(answer);
       drawn.answeredAt = ++this.#answers;
+      // The read shown holds the edit as answered from now on, so it is not drawn again on every change of what shows,
+      // however long no read comes; a read started before the answer draws it again (read).
+      this.#read = drawn.draw(this.#read);
       const note = said?.(answer);
       if (note) this.#notes.push(note);
       // A failure stays said until the next edit is sent, so an edit answering after it never hides it.
@@ -136,7 +141,8 @@ export class DrawnEdits<Shown = ExplorerTrees> implements EditSending<Shown> {
     this.shown(this.#drawnOnRead(), this.#saving);
   }
 
+  // The read with every edit not answered yet drawn on it; those answered are drawn on the read already.
   #drawnOnRead(): Shown {
-    return this.#drawn.reduce((shown, each) => each.draw(shown), this.#read);
+    return this.#drawn.filter((each) => each.answeredAt === null).reduce((shown, each) => each.draw(shown), this.#read);
   }
 }

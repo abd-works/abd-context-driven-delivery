@@ -34,7 +34,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
   // An edit made anywhere, such as by a chat, reads again the entries it changed (GraphChangesFollowed).
   useGraphChangesFollowed(session, filter);
   // The Node Editor's edits are sent as the tree's own are while this pane shows: drawn on the tree at once, with
-  // Saving and Saved, then the tree read again (ChosenNodes.sendEditsThrough).
+  // Saving and Saved, then as the graph answered them (ChosenNodes.sendEditsThrough).
   // Made once for the pane and lent once, not again on every drawing of it: each edit is sent through the filter as
   // the pane last drew it.
   const drawnFilter = useRef(filter);
@@ -53,14 +53,14 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <SavingView saving={filter.saving} />
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), removed: (node) => nodes.nodeRemoved(node) }} />
+        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node) }} />
       </div>
     </div>
   );
 }
 
-// An edit is drawn on the tree at once and the tree read again once it answers (ExplorerFilter.sent); the lines of the
-// nodes chosen are read again too.
+// An edit is drawn on the tree at once and as the graph answered it (ExplorerFilter.sent); the lines of the nodes chosen,
+// which the Content Viewer shows and an edit may change, are read again once it answers, never the trees.
 function sentAndShown(filter: { current: ExplorerFilter }, nodes: ChosenNodes): EditSending {
   return {
     async sent(drawing, send, answered, said) {

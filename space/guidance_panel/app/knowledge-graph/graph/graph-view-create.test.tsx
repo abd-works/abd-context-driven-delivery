@@ -34,7 +34,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
     let trees = new ExplorerTrees([storyMap('Sell Books')]);
     let saving: Saving = { state: 'idle' };
     const drawn = new DrawnEdits(trees, (shown, said) => { trees = shown; saving = said; });
-    const answered = (path: string) => (answer === 'unanswered' ? new Promise(() => undefined) : Promise.resolve(path.endsWith('/move-before') ? null : answer));
+    const answered = (path: string) => (answer === 'unanswered' ? new Promise(() => undefined) : Promise.resolve(answer));
     const editing: NodeEditing = {
       views: registerStoriesNodeViews(new NodeGraphViews()),
       api: { post: async <Result,>(path: string, body: Record<string, unknown>) => { posted.push({ path, body }); return (await answered(path)) as Result; } },
@@ -127,7 +127,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       droppedBefore('stories:Epic:.context:Gift Books', 'epic-Sell Books');
       await settled();
       again();
-      expect([posted[1]?.path, epicsShown()]).toEqual([`/epic/${encodeURIComponent(MAP)}/gift-books/move-before`, ['stories:Epic:.context:Gift Books', 'epic-Sell Books']]);
+      expect([posted[1], epicsShown()]).toEqual([{ path: '/graph/batch', body: { edits: [{ tool: 'epic.move_before', arguments: { file: MAP, read_path: 'gift-books', other: { file: MAP, read_path: 'sell books' } } }] } }, ['stories:Epic:.context:Gift Books', 'epic-Sell Books']]);
     });
   });
 
@@ -174,7 +174,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       droppedBefore('stories:Epic:.context:Gift Books', 'stories:Area:Story Map');
       await settled();
       again();
-      expect([posted[1]?.body, epicsShown()]).toEqual([{ other: { file: MAP, read_path: 'sell books' } }, ['stories:Epic:.context:Gift Books', 'epic-Sell Books']]);
+      expect([posted[1], epicsShown()]).toEqual([{ path: '/graph/batch', body: { edits: [{ tool: 'epic.move_before', arguments: { file: MAP, read_path: 'gift-books', other: { file: MAP, read_path: 'sell books' } } }] } }, ['stories:Epic:.context:Gift Books', 'epic-Sell Books']]);
     });
   });
 

@@ -5,7 +5,7 @@ import type { EditSending } from '../../shared/graph/drawn-edits';
 import type { TreePlace } from '../../shared/graph/explorer-trees';
 import { failures } from './graph-page';
 import { NodeAddView } from './node-add-view';
-import { added, childCreations, NodeEditRefused, removed } from './node-edits';
+import { added, childCreations, moved, moveEdit, NodeEditRefused, removed, type BatchEdit } from './node-edits';
 import { placeOf, type NodeGraphViews, type NodePlace } from './node-graph-views';
 
 // What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
@@ -137,14 +137,11 @@ export function useDragEndedWhenGone(node: NodeData): void {
   }, [node.path]);
 }
 
-// The second of the two moves that take a node to the end where the parent has no path: the entry moved back before
-// it. Its failure says so, since the node then stands before the entry, not after it, and nothing undoes the first move.
-function movedBackBefore(entry: NodeData, dragged: Dragged, move: () => Promise<unknown>): () => Promise<unknown> {
-  const name = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-  return () => move().catch((error: unknown) => {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`${name(dragged.read_path)} was moved before ${entry.name}, but ${entry.name} could not then be moved before it, so ${name(dragged.read_path)} stands before ${entry.name}, not after it: ${reason}`);
-  });
+// What a failure of the second of the two moves that take a node to the end where the parent has no path, the entry
+// moved back before it, leaves: the node stands before the entry, not after it, and nothing undoes the first move.
+function backFailed(entry: NodeData, dragged: Dragged): (reason: string) => string {
+  const name = dragged.read_path.slice(dragged.read_path.lastIndexOf('/') + 1);
+  return (reason) => `${name} was moved before ${entry.name}, but ${entry.name} could not then be moved before it, so ${name} stands before ${entry.name}, not after it: ${reason}`;
 }
 
 // The place a node moved before other is at: beside other, under other's parent.
@@ -152,7 +149,7 @@ function besidePlace(moved: Dragged, other: NodeData): NodePlace {
   const parent = other.path.includes('/') ? `${other.path.slice(0, other.path.lastIndexOf('/'))}/` : '';
   return { file: other.file_named_by_tools, read_path: `${parent}${moved.read_path.slice(moved.read_path.lastIndexOf('/') + 1)}` };
 }
-// The drag and drop that move an entry's node through its generated client: dropped near an entry's top edge it goes
+// The drag and drop that move an entry's node through graph.batch, with the moves its generated client offers: dropped near an entry's top edge it goes
 // before that node (moveBefore), near its bottom edge after it, which is before the next node of its kind (moveBefore)
 // or, when the entry is the last of its kind, last under the entry's parent (moveUnder), or, where the parent has no path
 // to move under, before the entry and the entry then before it (moveBefore twice); dropped in the middle of an
@@ -168,8 +165,9 @@ export type NodeDragging = {
   onDrop?: (event: DragEvent) => void;
 };
 
-// One move a drop could make: what it sends, and where it draws the node at once.
-type DropMove = { send: () => Promise<unknown>; to: TreePlace };
+// One move a drop could make: the edits it sends through graph.batch, where it draws the node at once, and, for a move
+// of two edits, what a failure of the second leaves.
+type DropMove = { edits: BatchEdit[]; to: TreePlace; laterFailed?: (reason: string) => string };
 
 export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeAround = {}, show: (drop: NodeDrop | null) => void = () => undefined): NodeDragging {
   const views = editing.views.of(node);
@@ -177,13 +175,14 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
   // Each move a drop of dragged here could make; after is null where dragged is next already, so a drop there moves nothing.
   const moves = (dragged: Dragged): Partial<Record<NodeDrop, DropMove | null>> => {
     if (dragged.read_path === node.path || node.path.startsWith(`${dragged.read_path}/`)) return {};
-    const moved = editing.views.ofType(dragged.type);
-    const client = moved?.client(editing.api, dragged.file, dragged.read_path);
-    const before = client?.moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ send: () => client.moveBefore!(placeOf(other)), to: { before: other.node_id } }) : null;
-    const under = (parent: NodeData | null | undefined): DropMove | undefined => (client?.moveUnder && parent?.path && moved?.movesUnder?.includes(parent.type) ? { send: () => client.moveUnder!(placeOf(parent)), to: { under: parent.node_id } } : undefined);
+    const movedViews = editing.views.ofType(dragged.type);
+    const client = movedViews?.client(editing.api, dragged.file, dragged.read_path);
+    const from = { file: dragged.file, read_path: dragged.read_path };
+    const before = movedViews && client?.moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ edits: [moveEdit(movedViews.tools, from, 'before', placeOf(other))], to: { before: other.node_id } }) : null;
+    const under = (parent: NodeData | null | undefined): DropMove | undefined => (movedViews && client?.moveUnder && parent?.path && movedViews.movesUnder?.includes(parent.type) ? { edits: [moveEdit(movedViews.tools, from, 'under', placeOf(parent))], to: { under: parent.node_id } } : undefined);
     const next = around.next?.type === node.type ? around.next : null;
-    const back = movedBackBefore(node, dragged, () => views.client(editing.api, node.file_named_by_tools, node.path).moveBefore!(besidePlace(dragged, node)));
-    const last = before ? under(around.parent) ?? { send: () => client!.moveBefore!(placeOf(node)).then(back), to: { after: node.node_id } } : undefined;
+    const back = moveEdit(views.tools, placeOf(node), 'before', besidePlace(dragged, node));
+    const last = before ? under(around.parent) ?? { edits: [...before(node).edits, back], to: { after: node.node_id }, laterFailed: backFailed(node, dragged) } : undefined;
     return {
       before: before?.(node),
       after: next ? (next.path === dragged.read_path ? null : before?.(next)) : last,
@@ -230,9 +229,10 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
   };
 }
 
-// The move sent, the node drawn at its new place at once; a failure goes to the failure pane, and the node back.
+// The move sent, the node drawn at its new place at once and as the graph answered it (moved); a failure goes to the
+// failure pane, and the node back.
 function moveSent(editing: NodeEditing, dragged: Dragged, move: DropMove): void {
-  void editing.sending.sent((trees) => trees.withMoved(dragged.node_id, move.to), move.send).catch((error) => failures.failWith(error, `move ${dragged.read_path}`));
+  void moved(editing, dragged.node_id, move.edits, move.to, move.laterFailed).catch((error) => failures.failWith(error, `move ${dragged.read_path}`));
 }
 
 // An entry with no path, an area such as the Story Map, takes a node of a kind it holds dropped anywhere on it, and
@@ -241,8 +241,9 @@ function moveSent(editing: NodeEditing, dragged: Dragged, move: DropMove): void 
 function areaDropping(children: NodeData[], editing: NodeEditing, show: (drop: NodeDrop | null) => void): NodeDragging {
   const moveFor = (dragged: Dragged | null): DropMove | null => {
     const first = dragged ? children.find((each) => each.type === dragged.type) : undefined;
-    const client = dragged && first && first.node_id !== dragged.node_id ? editing.views.ofType(dragged.type)?.client(editing.api, dragged.file, dragged.read_path) : undefined;
-    return client?.moveBefore && first ? { send: () => client.moveBefore!(placeOf(first)), to: { before: first.node_id } } : null;
+    const movedViews = dragged && first && first.node_id !== dragged.node_id ? editing.views.ofType(dragged.type) : null;
+    const client = dragged && movedViews?.client(editing.api, dragged.file, dragged.read_path);
+    return dragged && movedViews && client?.moveBefore && first ? { edits: [moveEdit(movedViews.tools, { file: dragged.file, read_path: dragged.read_path }, 'before', placeOf(first))], to: { before: first.node_id } } : null;
   };
   return {
     onDragOver: (event: DragEvent) => {

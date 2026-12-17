@@ -87,3 +87,16 @@ describe('a Knowledge Graph reading again the entries an edit of the graph chang
     });
   });
 });
+
+// Card dd2a52877138: every edit read the whole trees again once it answered, 10-18 s on this repository's graph, though
+// its answer says where the node stands now and the call that follows the session's edits reads the entries it changed.
+describe('a Knowledge Graph an edit is sent through', () => {
+  it('should not read the trees again once the edit answers', async () => {
+    const graphTrees = vi.fn(async () => null);
+    const filter = filterReading(async () => null);
+    (filter as unknown as { state: { source: { current: { session: unknown } } } }).state.source.current.session = { graphTrees, graphBranch: async () => null };
+    await filter.sent((trees) => trees.withRenamed('id:sell-books', 'Sell Books Online'), async () => ({ edits: [] }));
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(graphTrees).not.toHaveBeenCalled();
+  });
+});

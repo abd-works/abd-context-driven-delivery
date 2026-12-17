@@ -1852,7 +1852,9 @@ describe('a Stories node in the Knowledge Graph', () => {
     expect([buttons.filter((button) => button.textContent === '✎').map((button) => button.getAttribute('aria-label')), buttons.some((button) => button.textContent === 'Edit')]).toEqual([['Edit Onboard'], false]);
   });
 
-  it("should rename the node through graph.batch with its own rename tool, and the tree reads it again", async () => {
+  // Card dd2a52877138: the trees were read whole again after every edit, 10-18 s on this repository's graph; the answer
+  // says where the node stands now.
+  it("should rename the node through graph.batch with its own rename tool, never reading the trees again", async () => {
     const user = userEvent.setup();
     answerStoriesToEdit();
     answerRenamesAsChanged();
@@ -1860,7 +1862,9 @@ describe('a Stories node in the Knowledge Graph', () => {
     await user.click(screen.getByText('Onboard'));
     const treesRead = calls.filter((call) => call.operation === 'graph_trees').length;
     await renameInEditor(user, 'Join');
-    await waitFor(() => expect([renamesSent(), calls.filter((call) => call.operation === 'graph_trees').length > treesRead]).toEqual([[{ tool: 'epic.rename', arguments: { file: '.context/story-map.md', read_path: 'onboard', name: 'Join' } }], true]));
+    await waitFor(() => expect(renamesSent()).toEqual([{ tool: 'epic.rename', arguments: { file: '.context/story-map.md', read_path: 'onboard', name: 'Join' } }]));
+    await waitFor(() => expect(within(screen.getByTestId('node-editor')).getByRole('heading').textContent).toBe('Edit Join'));
+    expect(calls.filter((call) => call.operation === 'graph_trees').length).toBe(treesRead);
   });
 
   // GitHub #271: the Node Editor kept the node as it was before its rename, so a second rename named the old path.
@@ -1971,7 +1975,7 @@ describe('a Stories node in the Knowledge Graph', () => {
     expect([...editor.querySelectorAll('button')].map((button) => button.textContent)).not.toContain('Remove');
   });
 
-  it('should add a child with Add Child To in the Node Editor, and the tree reads it again', async () => {
+  it('should add a child with Add Child To in the Node Editor, never reading the trees again', async () => {
     const user = userEvent.setup();
     answerStoriesToEdit();
     await openStories(user);
@@ -1981,7 +1985,9 @@ describe('a Stories node in the Knowledge Graph', () => {
     await user.click(within(editor).getByRole('button', { name: 'Add to Onboard' }));
     await user.click(within(editor).getByRole('button', { name: 'Add Story to Onboard' }));
     await user.type(within(editor).getByRole('textbox', { name: 'New Story' }), 'Reset Password{Enter}');
-    await waitFor(() => expect([storyAdded()?.arguments.name, calls.filter((call) => call.operation === 'graph_trees').length > treesRead]).toEqual(['Reset Password', true]));
+    await waitFor(() => expect(storyAdded()?.arguments.name).toBe('Reset Password'));
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(calls.filter((call) => call.operation === 'graph_trees').length).toBe(treesRead);
   });
 
   it('should keep what the page knows of the node, its name and the link to its file', async () => {

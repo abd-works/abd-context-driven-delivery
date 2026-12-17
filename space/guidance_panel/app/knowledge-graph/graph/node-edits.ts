@@ -1,8 +1,12 @@
 import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
 import { GraphClientGenerated } from '@cdd/harness/graph/graph';
 import type { TreeDrawing } from '../../shared/graph/drawn-edits';
+import type { TreePlace } from '../../shared/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
-import type { ChildAdding } from './node-graph-views';
+import type { ChildAdding, NodePlace } from './node-graph-views';
+
+// One edit as graph.batch is sent it: a node tool's published name and its arguments.
+export type BatchEdit = { tool: string; arguments: Record<string, unknown> };
 
 // A refusal the graph wrote for the person, such as a name the map already holds, which the page shows beside the +
 // rather than in the failure pane.
@@ -64,6 +68,34 @@ export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsw
   return editing.sending.sent((trees) => trees.withRemoved(node.node_id), send, undefined, toldOf);
 }
 
+// The move of the node at place through its tools' move_before, to just before the node at other's place, or its
+// move_under, last under the node at other's place, as graph.batch is sent it.
+export function moveEdit(tools: string, place: NodePlace, how: 'before' | 'under', other: NodePlace): BatchEdit {
+  return how === 'before' ? { tool: `${tools}.move_before`, arguments: { ...place, other } } : { tool: `${tools}.move_under`, arguments: { ...place, parent: other } };
+}
+
+// Moves the node of nodeId with edits, sent through graph.batch in order, as a rename is: drawn where to says at once,
+// then, once the graph answers, drawn as the graph holds it now (EditAnswered.changed of the first edit), with the path
+// a move to another parent gives it, so its next edit names it where it is, and what the page holds of it takes it as it
+// is now (NodeEditing.changed); a move beside its siblings keeps its path, and is answered with no change. A move to the
+// end of an area is two edits, the second moving the last node back before it, whose failure laterFailed says (card
+// dd2a52877138: a drop called the node's client, whose answer the tree never drew, so the node kept a path it no longer
+// had). A refusal written for the person is thrown as NodeEditRefused; any other failure by its kind.
+export function moved(editing: NodeEditing, nodeId: string, edits: BatchEdit[], to: TreePlace, laterFailed?: (reason: string) => string): Promise<BatchAnsweredData | null> {
+  const drawing: TreeDrawing = (trees) => trees.withMoved(nodeId, to);
+  const nowOf = (answer: BatchAnsweredData | null) => answer?.edits[0]?.changed?.[0];
+  const send = async () => {
+    const answer = await batchSent(editing, edits, laterFailed);
+    const now = nowOf(answer);
+    if (now) editing.changed?.(nodeId, now.entry.node);
+    return answer;
+  };
+  return editing.sending.sent(drawing, send, (answer) => {
+    const now = nowOf(answer);
+    return now ? (trees) => drawing(trees).withReplaced(nodeId, now.entry) : drawing;
+  }, toldOf);
+}
+
 // What the edits of answer left for the person to look at, as the node each changed tells it with its answer
 // (EditAnswered.told, PersistentNode.told_with_answer), each under the name of the field that says it, such as the code a
 // remove left as it was under Code left; empty when they told nothing. The base node tells it for every practice, so
@@ -79,14 +111,18 @@ function fieldSaid(field: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-// One edit sent through graph.batch, answered as the graph answers it; a refusal written for the person is thrown as
-// NodeEditRefused, any other failure by its kind.
-async function batchSent(editing: NodeEditing, edit: { tool: string; arguments: Record<string, unknown> }): Promise<BatchAnsweredData | null> {
-  const answer = await new GraphClientGenerated(editing.api).batch([edit]);
-  const failed = answer?.failed ? answer.edits.find((each) => each.failure) : undefined;
-  if (failed?.refusal) throw new NodeEditRefused(failed.refusal);
-  if (failed) throw new Error(failed.failure);
-  return answer;
+// Edits sent through graph.batch in order, answered as the graph answers them; a refusal written for the person is
+// thrown as NodeEditRefused, any other failure by its kind. The batch keeps the edits made before the one that failed, so
+// laterFailed, when given, says what a failure of an edit after the first leaves.
+async function batchSent(editing: NodeEditing, edits: BatchEdit | BatchEdit[], laterFailed?: (reason: string) => string): Promise<BatchAnsweredData | null> {
+  const answer = await new GraphClientGenerated(editing.api).batch(Array.isArray(edits) ? edits : [edits]);
+  const at = answer?.failed ? answer.edits.findIndex((each) => each.failure) : -1;
+  const failed = at < 0 ? undefined : answer?.edits[at];
+  if (!failed) return answer;
+  const reason = failed.refusal || failed.failure;
+  const said = at > 0 && laterFailed ? laterFailed(reason) : reason;
+  if (failed.refusal) throw new NodeEditRefused(said);
+  throw new Error(said);
 }
 
 // Each node the edits of answer changed, where the tree shows it now.
