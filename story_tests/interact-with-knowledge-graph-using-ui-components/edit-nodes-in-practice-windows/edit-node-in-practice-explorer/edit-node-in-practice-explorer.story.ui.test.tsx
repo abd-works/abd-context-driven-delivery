@@ -12,7 +12,7 @@
  * Story: Edit Node In Practice Explorer (.context/story-map.md, Edit Nodes In Practice Windows).
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
@@ -27,6 +27,11 @@ import { NODE_VIEWS } from '../../../../space/guidance_panel/app/knowledge-graph
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
 import { ExplorerTrees } from '../../../../space/guidance_panel/app/shared/graph/explorer-trees'
+import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session'
+import { useExplorerFilter } from '../../../../space/guidance_panel/app/knowledge-graph/explorer/explorer-filter'
+import { useGraphChangesFollowed } from '../../../../space/guidance_panel/app/knowledge-graph/explorer/graph-changes'
+import { useLoadStatus } from '../../../../space/guidance_panel/app/knowledge-graph/explorer/load-status'
+import { failures } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
 
 const STORY_MAP = '.context/story-map.md'
 
@@ -192,6 +197,223 @@ describe('Edit Node In Practice Explorer', () => {
 
     it('And the story map keeps Gift Wrap A Book', () => {
       expect([renamesSent(server), within(paneOf('Knowledge Graph Explorer')).getAllByText(/^(Add Book To Cart|Gift Wrap A Book)$/).map((name) => name.textContent)]).toEqual([[{ file: STORY_MAP, read_path: 'sell-books/gift-wrap-a-book', name: 'Add Book To Cart' }], ['Add Book To Cart', 'Gift Wrap A Book']])
+    })
+  })
+})
+
+// The scenarios of an open Knowledge Graph following the edits chats make (card ad6c6621f2ec, and card 2dc248f02571
+// from its review): the Knowledge Graph Explorer as KnowledgeGraphPane wires it, its trees read through the page's
+// ExplorerFilter and kept current by the one call held open on the session's change log (GraphChangesFollowed), against
+// a session that answers from a story map the test changes as a chat's node tool would. It proves the page's part: which
+// entries are read again, and that the open ones stay open. Which nodes the change log names for an edit is the
+// session's (space/session/files/graph_changes.py).
+
+// A node of the story map at path, as the explorer sends it, with the entries below it.
+const mapNode = (path: string, name: string, children: ExplorerEntryData[] = []): ExplorerEntryData =>
+  ({ ...entryOf({ node_id: `stories:${path}`, name, type: 'Node', type_label: 'Node', practice: 'stories', path, file_named_by_tools: STORY_MAP, source: null } as unknown as NodeData), children }) as ExplorerEntryData
+
+const inPlace = (path: string): ChangedNodeData => ({ practice: 'stories', path, path_after: path })
+
+// The session the Knowledge Graph reads: graph_trees answers the story map whole, graph_branch an entry of it, failing
+// for each node in failing, and graph_changes_after answers where the log stands, then holds each call open until a chat's
+// edit is told.
+class FollowedSession {
+  readonly branchesAsked: string[] = []
+  readonly failing = new Set<string>()
+  wholeReads = 0
+  private told: (answer: GraphChangesData) => void = () => undefined
+
+  constructor(public map: ExplorerEntryData, private position = 5) {}
+
+  get client(): SessionClientGenerated {
+    return {
+      graphTrees: async () => {
+        this.wholeReads += 1
+        return { trees: [structuredClone(this.map)] }
+      },
+      graphBranch: async (nodeId: string) => {
+        this.branchesAsked.push(nodeId)
+        if (this.failing.has(nodeId)) throw new Error(`The server answered 500 to /session/graph_branch for ${nodeId}.`)
+        return structuredClone(this.held(nodeId, this.map))
+      },
+      graphChangesAfter: (after: number) => (after < 0 ? Promise.resolve({ position: this.position, changed: [] }) : new Promise<GraphChangesData>((answer) => (this.told = answer))),
+    } as unknown as SessionClientGenerated
+  }
+
+  // A chat's edit reaches the change log at position, naming changed.
+  edited(changed: ChangedNodeData[], position = this.position + 1): void {
+    this.position = position
+    this.told({ position, changed })
+  }
+
+  // The story map as a node tool leaves it, the node at path replaced by what change makes of it, or removed for null.
+  change(path: string, change: (node: ExplorerEntryData) => ExplorerEntryData | null): void {
+    const changed = (node: ExplorerEntryData): ExplorerEntryData | null => (node.node.path === path ? change(node) : { ...node, children: node.children.map(changed).filter((each): each is ExplorerEntryData => each !== null) })
+    this.map = changed(this.map) as ExplorerEntryData
+  }
+
+  private held(nodeId: string, node: ExplorerEntryData): ExplorerEntryData | null {
+    if (node.node.node_id === nodeId) return node
+    for (const child of node.children) {
+      const found = this.held(nodeId, child)
+      if (found) return found
+    }
+    return null
+  }
+}
+
+function FollowingKnowledgeGraph({ session }: { session: SessionClientGenerated }) {
+  const status = useLoadStatus()
+  const source = useMemo(() => ({ session, paths: [STORY_MAP] }), [session])
+  const filter = useExplorerFilter(status, '{}', source)
+  useGraphChangesFollowed(session, filter)
+  useEffect(() => void filter.showAgain(), [])
+  return (
+    <section aria-label="Knowledge Graph Explorer">
+      <GraphView trees={filter.trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={(nodeId) => filter.openBranch(nodeId)} editing={{ views: NODE_VIEWS, api: new StoryMapServer(), sending: filter }} />
+    </section>
+  )
+}
+
+const kgPane = () => paneOf('Knowledge Graph Explorer')
+const opened = async (...names: string[]) => {
+  for (const name of names) {
+    const twist = await within(kgPane()).findByRole('button', { name: `Expand ${name}` })
+    await act(async () => fireEvent.click(twist))
+  }
+}
+const isOpen = (name: string) => within(kgPane()).queryByRole('button', { name: `Collapse ${name}` }) !== null
+
+// Sell Books holding the story Add Book To Cart with its scenario Add one book, and the story Gift Wrap A Book, and the
+// epic Check Out beside it. An entry with no entry under it has nothing to open, so each open entry keeps one.
+const SELL_BOOKS_MAP = () =>
+  mapNode('', 'Story Map', [
+    mapNode('sell-books', 'Sell Books', [mapNode('sell-books/add-book-to-cart', 'Add Book To Cart', [mapNode('sell-books/add-book-to-cart/add-one-book', 'Add one book')]), mapNode('sell-books/gift-wrap-a-book', 'Gift Wrap A Book')]),
+    mapNode('check-out', 'Check Out', [mapNode('check-out/pay', 'Pay')]),
+  ])
+
+describe('Edit Node In Practice Explorer: an open Knowledge Graph following the edits chats make', () => {
+  describe('An epic a chat adds at the top of the story map keeps an open Knowledge Graph as it was', () => {
+    const session = new FollowedSession(SELL_BOOKS_MAP())
+    afterAll(cleanup)
+
+    it('Given the Knowledge Graph Explorer shows the epic Sell Books open, with its story Add Book To Cart open, scrolled down to Add one book', async () => {
+      render(<FollowingKnowledgeGraph session={session.client} />)
+      await opened('Story Map', 'Sell Books', 'Add Book To Cart')
+      expect(await within(kgPane()).findByText('Add one book')).toBeTruthy()
+    })
+
+    it('When a chat adds the epic Return Books at the top of the story map with its node tool', async () => {
+      session.change('', (map) => ({ ...map, children: [mapNode('return-books', 'Return Books'), ...map.children] }))
+      await act(async () => session.edited([inPlace('')]))
+    })
+
+    it("Then Return Books shows under the story map within a second, read again from the story map's root alone, while Sell Books and Add Book To Cart stay open and the tree stays where it was scrolled", async () => {
+      expect(await within(kgPane()).findByText('Return Books', {}, { timeout: 1000 })).toBeTruthy()
+      expect([session.branchesAsked, session.wholeReads, isOpen('Sell Books'), isOpen('Add Book To Cart')]).toEqual([['stories:'], 1, true, true])
+    })
+  })
+
+  describe('An entry the graph no longer holds is read again from the entry above it', () => {
+    const session = new FollowedSession(SELL_BOOKS_MAP())
+    afterAll(cleanup)
+
+    it('Given the Knowledge Graph Explorer shows the epic Sell Books open, with its story Add Book To Cart open', async () => {
+      render(<FollowingKnowledgeGraph session={session.client} />)
+      await opened('Story Map', 'Sell Books', 'Add Book To Cart')
+    })
+
+    it('When a chat edits Add Book To Cart, and another chat removes it before the Knowledge Graph reads it again', async () => {
+      session.change('sell-books/add-book-to-cart', () => null)
+      await act(async () => session.edited([inPlace('sell-books/add-book-to-cart')]))
+    })
+
+    it('Then Sell Books is read again in its place, without Add Book To Cart, and stays open, and no other entry of the tree closes', async () => {
+      await waitFor(() => expect(within(kgPane()).queryByText('Add Book To Cart')).toBeNull())
+      expect([session.branchesAsked, session.wholeReads, isOpen('Sell Books'), isOpen('Story Map')]).toEqual([['stories:sell-books/add-book-to-cart', 'stories:sell-books'], 1, true, true])
+    })
+  })
+
+  describe('A change log that went back keeps an open Knowledge Graph as it was', () => {
+    const session = new FollowedSession(SELL_BOOKS_MAP())
+    afterAll(cleanup)
+
+    it('Given the Knowledge Graph Explorer shows the epic Sell Books open, with its story Add Book To Cart open', async () => {
+      render(<FollowingKnowledgeGraph session={session.client} />)
+      await opened('Story Map', 'Sell Books', 'Add Book To Cart')
+    })
+
+    it("When the session's change log answers a position before the one the Knowledge Graph followed, as after the cdd server started again, or a position past it that names no node", async () => {
+      await act(async () => session.edited([inPlace('sell-books')], 2))
+    })
+
+    it('Then the root of each practice the tree shows is read again in its place, while Sell Books and Add Book To Cart stay open and the tree stays where it was scrolled', async () => {
+      await waitFor(() => expect(session.branchesAsked).toEqual(['stories:']))
+      expect([isOpen('Sell Books'), isOpen('Add Book To Cart'), within(kgPane()).queryByText('Add one book') !== null]).toEqual([true, true, true])
+    })
+
+    it('But the trees are not read whole, which closed every open entry', () => {
+      expect(session.wholeReads).toBe(1)
+    })
+  })
+
+  describe('An entry whose read again fails is read again at the next edit', () => {
+    const session = new FollowedSession(SELL_BOOKS_MAP())
+    let told: ReturnType<typeof vi.spyOn>
+    beforeAll(() => {
+      told = vi.spyOn(failures, 'fail').mockImplementation(() => undefined)
+    })
+    afterAll(() => {
+      told.mockRestore()
+      cleanup()
+    })
+
+    it('Given the Knowledge Graph Explorer shows the story Add Book To Cart open, with its scenario Add one book', async () => {
+      render(<FollowingKnowledgeGraph session={session.client} />)
+      await opened('Story Map', 'Sell Books', 'Add Book To Cart')
+      expect(await within(kgPane()).findByText('Add one book')).toBeTruthy()
+    })
+
+    it("When a chat renames Add one book to Add a single book, and the Knowledge Graph's read of Add Book To Cart again fails", async () => {
+      session.failing.add('stories:sell-books/add-book-to-cart')
+      session.change('sell-books/add-book-to-cart/add-one-book', (node) => mapNode('sell-books/add-book-to-cart/add-a-single-book', 'Add a single book', node.children))
+      await act(async () => session.edited([{ practice: 'stories', path: 'sell-books/add-book-to-cart/add-one-book', path_after: 'sell-books/add-book-to-cart/add-a-single-book' }]))
+    })
+
+    // The error icon draws what reaches the page's failures (List Every Error From Error Icon); here, what reaches them.
+    it("Then the guidance panel's error icon turns red, its hover card saying why the read failed, and the tree still shows Add Book To Cart as it was, without reading the trees whole", async () => {
+      await waitFor(() => expect(told).toHaveBeenCalledWith('The server answered 500 to /session/graph_branch for stories:sell-books/add-book-to-cart.', "Reading stories:sell-books/add-book-to-cart again in the Graph app's tree after an edit of the graph"))
+      expect([within(kgPane()).queryByText('Add one book') !== null, isOpen('Add Book To Cart'), session.wholeReads]).toEqual([true, true, 1])
+    })
+
+    it('And at the next edit any chat makes, Add Book To Cart is read again with the entries that edit names, and shows Add a single book', async () => {
+      session.failing.clear()
+      await act(async () => session.edited([inPlace('check-out')]))
+      expect(await within(kgPane()).findByText('Add a single book')).toBeTruthy()
+      expect(session.branchesAsked.slice(-2)).toEqual(['stories:check-out', 'stories:sell-books/add-book-to-cart'])
+    })
+  })
+
+  describe('Two entries the graph no longer holds read the entry above them once', () => {
+    const session = new FollowedSession(
+      mapNode('', 'Story Map', [mapNode('fill-cart', 'Fill Cart', [mapNode('fill-cart/add-book-to-cart', 'Add Book To Cart', [mapNode('fill-cart/add-book-to-cart/add-one-book', 'Add one book')]), mapNode('fill-cart/change-quantity', 'Change Quantity', [mapNode('fill-cart/change-quantity/raise-to-two', 'Raise to two')]), mapNode('fill-cart/remove-book', 'Remove Book')])]),
+    )
+    afterAll(cleanup)
+
+    it('Given the Knowledge Graph Explorer shows the sub-epic Fill Cart open, with its stories Add Book To Cart and Change Quantity open', async () => {
+      render(<FollowingKnowledgeGraph session={session.client} />)
+      await opened('Story Map', 'Fill Cart', 'Add Book To Cart', 'Change Quantity')
+    })
+
+    it('When a chat edits both stories, and another chat removes both before the Knowledge Graph reads them again', async () => {
+      session.change('fill-cart/add-book-to-cart', () => null)
+      session.change('fill-cart/change-quantity', () => null)
+      await act(async () => session.edited([inPlace('fill-cart/add-book-to-cart'), inPlace('fill-cart/change-quantity')]))
+    })
+
+    it('Then Fill Cart is read again once, in their place, without either story, and stays open', async () => {
+      await waitFor(() => expect(within(kgPane()).queryByText('Change Quantity')).toBeNull())
+      expect([session.branchesAsked.filter((nodeId) => nodeId === 'stories:fill-cart').length, within(kgPane()).queryByText('Add Book To Cart'), isOpen('Fill Cart'), session.wholeReads]).toEqual([1, null, true, 1])
     })
   })
 })
