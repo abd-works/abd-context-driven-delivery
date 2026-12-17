@@ -41,7 +41,7 @@ from harness.installation.data_class import data_of
 from harness.process.process import RunningProcess
 from space.session.files.session_explorer import SessionExplorer
 from space.session.files.working_copy_files import WorkingCopyFiles
-from space.session.session_graph import SessionGraph
+from space.session.spec_support.session_graph_holding import SessionGraphHolding
 from space.session.session_paths import SessionPaths
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
@@ -114,16 +114,15 @@ class _SessionShowingEverything:
     *GuidanceSelection* ``violations_counted`` counts them with every rule on: through *SessionGraph*
     ``violations_held`` of each practice, which asks the disk whether each violation's file is still there and leaves
     out what a person accepted in this repository's ``.context/violations-accepted.json``, as the page's count does
-    (card 8712105d8c54). That *SessionGraph* holds this repository's graph and is made on a session of its parts alone,
-    as session_graph_spec's counting examples make it, so no *Session* opens and this repository's .sessions is not
-    read or written."""
+    (card 8712105d8c54). That *SessionGraph* holds this repository's graph (*SessionGraphHolding*) and is made on a
+    session of its parts alone, as session_graph_spec's counting examples make it, so no *Session* opens and this
+    repository's .sessions is not read or written."""
 
     def __init__(self, graph: Graph, paths: SessionPaths) -> None:
         self._graph = graph
         self._paths = paths
         session = SimpleNamespace(work_root=_REPOSITORY, checkout=SimpleNamespace(root=_REPOSITORY), paths=SimpleNamespace(resolved=lambda path: path), accepted_violations=AcceptedViolations(_REPOSITORY / CONTEXT_FOLDER / ACCEPTED_VIOLATIONS_FILE, [_REPOSITORY]))
-        self._held = SessionGraph(session, SimpleNamespace(working=list(graph.practices.opened)))
-        self._held._graph = graph
+        self._held = SessionGraphHolding(session, SimpleNamespace(working=list(graph.practices.opened)), graph)
 
     def current(self, call, files: list[Path]):
         return self._graph.load_json(_REPOSITORY, call, None, files)
@@ -190,6 +189,7 @@ class _TreesAnswered:
             self.answers["every file listed"], self.waiting = data_of(answered.trees), answered.files_waiting
             self.read_for_trees = self.graph.reads.read_for_trees(paths.listed(self.listed))
             self.seconds_while_files_wait = self._waiting_files_read()
+            self.violations_counted = len(self.call.session_graph.violations_counted)
         except BaseException:
             _removed(self.kept)
             raise
@@ -253,6 +253,9 @@ with description("this repository's explorer trees, as the Graph and Files apps 
 
     with it("should leave a story's scenarios and a module's code to be read when their node opens, with every file listed"):
         expect(self.run.read_by_the_trees(_READ_WHEN_OPENED)).to(equal([]))
+
+    with it("should count the violations this repository's graph holds, as the page's count does"):
+        expect(self.run.violations_counted).not_to(equal(0))
 
     with it("should keep no memory after each view"):
         expect({view: mb for view, mb in self.run.kept_mb.items() if mb >= _KEPT_BUDGET_MB}).to(equal({}))

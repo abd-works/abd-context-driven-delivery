@@ -46,11 +46,12 @@ from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.cells_placed import CellsPlaced
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
-from space.session.session_graph import IDLE_GRAPH_SECONDS, DocumentGraph, SessionGraph
+from space.session.session_graph import IDLE_GRAPH_SECONDS, DocumentGraph
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.files.session_file import VIEWER_SHOWS_LINES, FileTooLongToShowError
 from space.session.files.session_files import NamedPathNotFoundError
 from space.session.files.graph_changes import ChangedNode, GraphChanges
+from space.session.spec_support.session_graph_holding import SessionGraphHolding
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -1115,9 +1116,9 @@ with description("a session's graph"):
             self.checked = []
             self.read_alone = {}
             session = SimpleNamespace(work_root=self.work, checkout=SimpleNamespace(root=self.project), paths=SimpleNamespace(resolved=lambda path: path), accepted_violations=AcceptedViolations(self.work / ".context" / ACCEPTED_VIOLATIONS_FILE, [self.work, self.project]))
-            self.held_by = SessionGraph(session, SimpleNamespace(working=["clean_engineering"]))
             ruled = SimpleNamespace(ruled_nodes=lambda: [SimpleNamespace(violations=self.checked)])
-            self.held_by._graph = SimpleNamespace(practices=SimpleNamespace(opened={"clean_engineering": SimpleNamespace(reading=SimpleNamespace(in_graph=ruled))}))
+            graph = SimpleNamespace(practices=SimpleNamespace(opened={"clean_engineering": SimpleNamespace(reading=SimpleNamespace(in_graph=ruled))}))
+            self.held_by = SessionGraphHolding(session, SimpleNamespace(working=["clean_engineering"]), graph)
             self.held_by._alone = (["clean_engineering"], SimpleNamespace(files_found=lambda practice: self.read_alone))
             self.accepted = session.accepted_violations
 
