@@ -1,0 +1,54 @@
+{"card": "3371f5cb0c52", "cause": ["Final result not checked"], "by": ["agent"], "why": "Review was requested on a screen the scenario does not draw, without looking at it first."}
+{"card": "cb9b66611d20", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The colour choice was already settled in the existing Files app but was handed to the person."}
+{"card": "3b897a0525ac", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The existing chat bar's icon behaviour was not looked at before the mockup."}
+{"card": "464bc569a503", "cause": ["Final result not checked", "Whole read where a part would do"], "by": ["agent", "tool"], "why": "Fixes were pushed without watching the live band, which stayed slow."}
+{"card": "861e8c31fdec", "cause": ["Final result not checked"], "by": ["agent"], "why": "Review was asked again while the person's earlier fixes were still not done."}
+{"card": "16194fb887cc", "cause": ["Final result not checked"], "by": ["agent"], "why": "Review went out before the canvas with the changes was rendered and published."}
+{"card": "1efc14599893", "cause": ["Ask narrowed or reinterpreted", "Existing context not read first"], "by": ["agent"], "why": "The icon and dashboard were built differently from what the person described and the chat bar shows."}
+{"card": "9c7906137067", "cause": ["Guidance wrong or contradictory"], "by": ["guidance"], "why": "Mockup guidance taught that a screen is a user goal, not a combination of views."}
+{"card": "ada186700854", "cause": ["Final result not checked"], "by": ["agent", "tool"], "why": "The canvas was sent for review without clicking a scenario to see it do something."}
+{"card": "467ebc9a51e4", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "Screens without regions and one state per step were cases the writer and render never handled."}
+{"card": "af298cf5d02d", "cause": ["Final result not checked"], "by": ["agent"], "why": "The card was closed with the walk still showing 207 gaps and no review."}
+{"card": "4db3b4efe744", "cause": ["Tests do not prove the claim"], "by": ["agent"], "why": "New examples passed on the old code, so they did not prove the fix."}
+{"card": "07c376cd2f0a", "cause": ["Change not carried to every place that holds it"], "by": ["guidance"], "why": "The screen definition was corrected in some guidance files and left old in another."}
+{"card": "3dea36b985e8", "cause": ["Existing context not read first"], "by": ["agent"], "why": "Recent commits that already fixed causes were not read before listing them as open."}
+{"card": "85154588e11a", "cause": ["Final result not checked"], "by": ["agent"], "why": "The scroll fix was reported done without checking the band in the real app."}
+{"card": "4e51459eee1f", "cause": ["Tests do not prove the claim"], "by": ["agent"], "why": "Page edits were marked done with no spec, and acts that do nothing remained."}
+{"card": "e208ac102b89", "cause": ["Whole read where a part would do", "One bad part fails the whole"], "by": ["tool"], "why": "A missing file triggered a read of everything and one refused save threw away the build."}
+{"card": "797e48560497", "cause": ["Final result not checked"], "by": ["tool"], "why": "The step removal was not read back, so emptied headings stayed in the files."}
+{"card": "9a4a99728aad", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "A one-file check still reads far more than the file reaches."}
+{"card": "1c5dc90f214d", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "Removing a screen did not remove its published pages."}
+{"card": "cf3c0df94075", "cause": ["Edge and error cases not tried"], "by": ["agent"], "why": "Every act option was not tried, so 16 with no handler shipped."}
+{"card": "c2c04bc8625d", "cause": ["One bad part fails the whole"], "by": ["tool"], "why": "One old record made the reader refuse the whole graph build."}
+{"card": "eaf2eba72906", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "Renamed or moved scenarios left shows links in the UX file pointing at nothing."}
+{"card": "855678f71fcb", "cause": ["Work shared without coordination"], "by": ["agent"], "why": "The lead handed off the queue while a robot was still working its card."}
+{"card": "eb658b554046", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "The written relationship was added but the read one beside it was not removed from the graph."}
+{"card": "a3a5677d42c4", "cause": ["Tests do not prove the claim"], "by": ["agent"], "why": "An example that passed without the fix was kept, and the only test of another safeguard was removed."}
+{"card": "30f81e1f461f", "cause": ["Tests do not prove the claim"], "by": ["agent"], "why": "A loose contain check would pass with the stray relationship present."}
+{"card": "c29ec97c0ff4", "cause": ["Tests do not prove the claim"], "by": ["agent"], "why": "Spec comments and an example name did not say what the example actually proves."}
+{"card": "3cc47c7d0ff3", "cause": ["Whole read where a part would do", "Guidance wrong or contradictory"], "by": ["tool"], "why": "Validate hung reading too much and a coded rule flagged a story that is right."}
+{"card": "227abb888015", "cause": ["Edge and error cases not tried"], "by": ["agent"], "why": "The refusal for an unknown robot name was never tried before done."}
+{"card": "a739ba6b8d96", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The existing open-session flow in the chat bar was not read before scenarios were written."}
+{"card": "f79fec4addf4", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Validating one file reads far more than that file."}
+{"card": "26557c034f5d", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Story tools refresh the whole story map and never answer."}
+{"card": "602c21c704a5", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "Tools did not find a node when the target was named by its file."}
+{"card": "021408d03586", "cause": ["Guidance wrong or contradictory", "Change not carried to every place that holds it"], "by": ["guidance", "tool"], "why": "Screen-per-story guidance survived the fix and a move tool dropped links."}
+{"card": "0691998bc64e", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Checking one changed file takes far longer than its budget."}
+{"card": "b9cd2b3b9702", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Repeated polls and whole-graph work hold the server's interpreter."}
+{"card": "1ca2d57209da", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "Rewording steps changed their ids and the UX links were not carried over."}
+{"card": "6abdd11a0680", "cause": ["Edge and error cases not tried", "Whole read where a part would do"], "by": ["tool"], "why": "The writer ignored existing declarations and redrew the whole drawing."}
+{"card": "dc876aacacdd", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "A full log reparse ran after every call and on a timer."}
+{"card": "2f5349326f11", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Each edit does whole-graph work far over its budget."}
+{"card": "11a3bfc23838", "cause": ["Change not carried to every place that holds it"], "by": ["agent"], "why": "A saved-graph shape change reached the Python fixtures but not the board's fixture."}
+{"card": "135986053646", "cause": ["Resources grow without limit"], "by": ["tool"], "why": "Server memory grew to 9 GB and disk filled."}
+{"card": "8cb4fcca706d", "cause": ["Resources grow without limit"], "by": ["tool"], "why": "Example projects never closed their workers, leaving 53 alive."}
+{"card": "31d9b81ec20e", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Every missing arrow was routed on each edit."}
+{"card": "2036afa12ec7", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "One class add walked every node of the practice."}
+{"card": "6c328cb97f39", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "A remove redrew the whole drawing."}
+{"card": "4dbe24d09be7", "cause": ["Whole read where a part would do", "Final result not checked"], "by": ["tool", "agent"], "why": "A rename drew onto no drawing, and the heavy specs were not run before done."}
+{"card": "d5c47813ab39", "cause": ["Final result not checked"], "by": ["tool"], "why": "Failures were logged with no error text, so none could be told apart."}
+{"card": "c293e45a0c72", "cause": ["Edge and error cases not tried"], "by": ["agent"], "why": "A failed stop was never tried, so one error ended the idle thread."}
+{"card": "d2e570a6f3d4", "cause": ["Resources grow without limit"], "by": ["tool"], "why": "The worker kept parsed nodes and held 4.4 GB."}
+{"card": "b9425cd866d9", "cause": ["Final result not checked"], "by": ["agent"], "why": "The card was closed on the peak falling while the held graph stayed three times the file."}
+{"card": "a6d28f57b549", "cause": ["Decided on a guess, not a measurement"], "by": ["agent"], "why": "The fix was queued on an estimate nobody had measured."}
+{"card": "a9d45fb6a011", "cause": ["Whole read where a part would do", "Resources grow without limit"], "by": ["tool"], "why": "Reads stay over target and a 111 MB log file was committed."}

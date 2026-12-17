@@ -44,3 +44,33 @@ section: body
 *Given* recording the lead's turn on ++Add the pause button++ is still reading its transcript  
 *When* the lead's turn ends  
 *Then* the queue band reads the queue again at once, before the recording ends
+
+#### Scenario: A lead turn that worked its card without a queue call is recorded on that card
+
+*Given* the lead has card ++Add the pause button++ under way, and its turn changed files without calling a queue tool  
+*When* the lead's turn ends and the queue mod records it  
+*Then* the session's queue archive holds one run of kind lead on ++Add the pause button++
+
+#### Scenario: A lead turn recorded before its last lines were written is recorded again whole at the next turn end
+
+*Given* the lead's turn on ++Add the pause button++ was recorded before its last answer was written to its transcript  
+*When* the lead's next turn on the card ends and the queue mod records it  
+*Then* the turn before is kept once, with its last answer as its final report and stopped as its turn ended, and the next turn is kept after it
+
+#### Scenario: A lead run is numbered as the converter numbers it
+
+*Given* the lead's transcript holds a turn the person asked, then a turn on ++Add the pause button++ started by the person's message whose entry names a tool answer it does not carry  
+*When* the lead's turn ends and the queue mod records it  
+*Then* the run's id is the one the converter gives the same run, reading the whole transcript
+
+#### Scenario: Only one recording at a time reads the lead's transcript
+
+*Given* recording a lead turn on ++Add the pause button++ is reading the lead's transcript for the first time in the session  
+*When* another lead turn ends and the queue mod records it  
+*Then* the second recording reads nothing and records nothing, and the next turn end records the turn it left
+
+#### Scenario: A run is recorded while the session's run file is being read
+
+*Given* a reader of the session's queue archive is reading its runs, with Bolt's run on ++Add the pause button++ among them  
+*When* Bolt's run is recorded again  
+*Then* the recording is kept without waiting for the reader, and the reader reads the runs as they were when it began

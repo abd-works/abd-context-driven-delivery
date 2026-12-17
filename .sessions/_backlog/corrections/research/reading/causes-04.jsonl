@@ -1,0 +1,67 @@
+{"card": "9b7ac53f1672", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "A description edit wrote over the code's own docstring, a second place holding related text."}
+{"card": "af5f9589588c", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "Removing an example under an outline's Examples heading was never tried."}
+{"card": "5759d10f7597", "cause": ["Whole read where a part would do", "new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "A file listing read nearly every file while holding the lock edits need."}
+{"card": "d000db861057", "cause": ["Edge and error cases not tried", "Tests do not prove the claim"], "by": ["agent"], "why": "The rule shipped without examples for the empty and repeated cases review later asked for."}
+{"card": "0b5d20ce528c", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A card written as bullets was never tried, so old bullets stayed beside the new paragraph."}
+{"card": "7a4bfdc236ea", "cause": ["Change not carried to every place that holds it", "Final result not checked"], "by": ["tool", "agent"], "why": "The graph kept a stale file node and earlier commits left the story test red without anyone reading it back."}
+{"card": "e2a4ea8ed09c", "cause": ["Resources grow without limit"], "by": ["tool"], "why": "A measure kept every production file in server memory for its whole life."}
+{"card": "47e407c4cbb5", "cause": ["new: Long work held inside a shared lock that other calls wait behind", "Whole read where a part would do"], "by": ["tool"], "why": "The after-edit check waited behind a large read holding the lock."}
+{"card": "5e742f4a7411", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The edit waited on a lock held by a long read."}
+{"card": "71cf725a52a4", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The edit waited on a lock held by other graph reads."}
+{"card": "8171655e763e", "cause": ["Whole read where a part would do", "Final result not checked"], "by": ["tool"], "why": "The render walked every test and drew one file while answering a huge result nobody read back."}
+{"card": "602dc28cef6c", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "The check walked every test file in the repository for one edited file."}
+{"card": "99d89c16ccf8", "cause": ["Final result not checked"], "by": ["tool"], "why": "The tool answered the node as it was before the write instead of reading back what it wrote."}
+{"card": "56f470430db5", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "Saving while another reader held the file was not tried on Windows."}
+{"card": "6f590c727536", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Moving files read every moved path again."}
+{"card": "ffb014587c06", "cause": ["Change not carried to every place that holds it", "Final result not checked"], "by": ["tool"], "why": "The change was written before later steps were checked and the bounded context map was not read back."}
+{"card": "b11a00a8e062", "cause": ["Resources grow without limit"], "by": ["tool"], "why": "The replaced server was left running and kept a file open."}
+{"card": "1bc590186817", "cause": ["Final result not checked"], "by": ["tool"], "why": "The written spec was not read back, so the missing import went unseen."}
+{"card": "3d9b1ed796bd", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A class heading naming its file in brackets was not tried."}
+{"card": "68a06042552d", "cause": ["Whole read where a part would do", "Tests do not prove the claim"], "by": ["tool", "agent"], "why": "A node edit rebuilt every practice and review found behaviours without examples."}
+{"card": "05a75f405a6c", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Opening a file for edit rebuilt more links than the edit needed."}
+{"card": "e4d0abf2ac40", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Graph refreshes and the overlay did whole reads that crowded out the check."}
+{"card": "093f70cb6c47", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The batch waited on a lock held by another view's read."}
+{"card": "9941a3e0354b", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The edit waited on a lock held by long reads."}
+{"card": "89fa0d74dd54", "cause": ["new: Long work held inside a shared lock that other calls wait behind", "Whole read where a part would do"], "by": ["tool"], "why": "The edit waited on a whole bounded-context read."}
+{"card": "83749c7fafe5", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The edit waited on a lock held by another edit's read."}
+{"card": "555ffe16005f", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The edit waited on a lock held by a board read."}
+{"card": "c382f203b8ed", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The batch waited for the edit turn held by another batch."}
+{"card": "5d3a48ed1b21", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The batch waited on a lock held by long reads."}
+{"card": "c1c88215c3d9", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The batch waited for the edit turn held by another batch."}
+{"card": "bd816a16c016", "cause": ["Whole read where a part would do", "Final result not checked"], "by": ["tool"], "why": "One call resolved every refreshed path, and another answered success but wrote only a blank line."}
+{"card": "204fa5da6bd6", "cause": ["Tests do not prove the claim", "Edge and error cases not tried"], "by": ["agent", "tool"], "why": "Fixes shipped without the failing cases and one broke model-document edits."}
+{"card": "4169567ac704", "cause": ["Tests do not prove the claim", "Edge and error cases not tried"], "by": ["agent"], "why": "Behaviours were shipped with examples for only one of their cases."}
+{"card": "0d3dae796fa1", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "The first check after a restart asked the disk about every import again."}
+{"card": "589e0728f779", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The batch waited behind a drawing thread holding the edit turn."}
+{"card": "244829d8ac0a", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The batch waited on a lock held by another edit's read."}
+{"card": "9605c9412c55", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Naming a new file made the refresh walk the whole working copy."}
+{"card": "f08e21fb9a6c", "cause": ["new: Long work held inside a shared lock that other calls wait behind", "One bad part fails the whole"], "by": ["tool"], "why": "An edit stuck in the change log held back later writes of one practice."}
+{"card": "02991e4881d9", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "A one-file check measured every file of its module."}
+{"card": "893c15df1fda", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The batch waited on a lock held by another edit."}
+{"card": "82c819845a34", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The edit waited on a lock held by a graph synch."}
+{"card": "d046fd3e291a", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "The synch recomputed session roots on every read."}
+{"card": "39c0e04a8580", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "An entity with no aggregate and return types were not tried."}
+{"card": "146d1c5db959", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "A rename reached one stored form and not the markdown that holds the same thing."}
+{"card": "6724fbd80af0", "cause": ["Tests do not prove the claim"], "by": ["agent"], "why": "The examples compared the graph with a fresh read, so both wrong the same way still passed."}
+{"card": "fe0c8d50a974", "cause": ["new: The same behaviour written out by hand for each kind instead of declared once"], "by": ["agent"], "why": "The same operations were written out by hand in seven node kinds."}
+{"card": "41fa7704143d", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Each tool call did ten file operations on the caller's thread to write one log line."}
+{"card": "36894c0565af", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The edit waited on a lock held by an after-edit check."}
+{"card": "d81405192281", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "The queue file was parsed again 97 times in one call."}
+{"card": "0101f038ba9d", "cause": ["Edge and error cases not tried", "Final result not checked"], "by": ["tool", "agent"], "why": "An earlier import fix was never read back and wrote a syntax error."}
+{"card": "81c42b53b46c", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The batch waited on a lock held by another edit."}
+{"card": "0609845a9f86", "cause": ["new: The same behaviour written out by hand for each kind instead of declared once"], "by": ["agent"], "why": "The same operations were written out by hand in three node kinds."}
+{"card": "628b5964ad27", "cause": ["Final result not checked", "Tests do not prove the claim"], "by": ["tool", "agent"], "why": "The check could answer checked without running rules, and red specs were left."}
+{"card": "9f6106634f1a", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "The batch rehashed files it had no need to read again."}
+{"card": "e9ab8df66105", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "The batch waited on a lock held by another read."}
+{"card": "1b8ed9bbf488", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The card was planned without reading a commit that removed its premise."}
+{"card": "cfb564413f07", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A dropped read was not tried, so the graph could silently stay behind."}
+{"card": "f281bf2804de", "cause": ["new: Long work held inside a shared lock that other calls wait behind"], "by": ["tool"], "why": "Git diff and hashing ran inside the lock every edit takes."}
+{"card": "498e030004f5", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "A needless full garbage collection ran before validating."}
+{"card": "000a78a7ea66", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A new spec inside a batch was not tried, so a held write was read before it existed."}
+{"card": "43239d6315c9", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "Names written in another case were not tried."}
+{"card": "6bdae159d925", "cause": ["Edge and error cases not tried", "Change not carried to every place that holds it"], "by": ["tool"], "why": "A refusal in the second document after the first was written was not tried."}
+{"card": "64ab9e5c03e3", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A context with its own file was not tried."}
+{"card": "f1ebdf61950f", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A class with two identity properties was not tried."}
+{"card": "bcc401f28ddf", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A pipe character in a cell was not tried."}
+{"card": "3596ebd1afb1", "cause": ["Told in words the person cannot use"], "by": ["agent"], "why": "The review question was put in terms the person could not follow."}
+{"card": "a8dfc4de5c52", "cause": ["Told in words the person cannot use"], "by": ["agent"], "why": "The review question was put in terms the person could not follow."}

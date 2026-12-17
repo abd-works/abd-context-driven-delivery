@@ -43,9 +43,11 @@ class _Writer:
         self._path = path
         path.parent.mkdir(parents=True, exist_ok=True)
 
-    def said(self, text: str, origin: str = "human") -> _Writer:
-        """A message to the agent: the person's, the lead's to its robot, or Claude Code's own."""
-        return self._entry("user", {"role": "user", "content": text}, origin=origin)
+    def said(self, text: str, origin: str = "human", names_tool_answer: bool = False) -> _Writer:
+        """A message to the agent: the person's, the lead's to its robot, or Claude Code's own; names_tool_answer gives its
+        entry a tool answer field holding none, as no tool's answer, so only a reader of the entry itself tells it is no
+        tool's answer."""
+        return self._entry("user", {"role": "user", "content": text}, origin=origin, result=None if names_tool_answer else False)
 
     def called(self, tool: str, given: dict) -> _Writer:
         """The agent calling tool with given, and the call's answer."""
@@ -59,11 +61,14 @@ class _Writer:
     def interrupted(self) -> _Writer:
         return self._entry("user", {"role": "user", "content": [{"type": "text", "text": "[Request interrupted by user]"}]}, origin=None)
 
-    def _entry(self, kind: str, message: dict, origin: str | None = "", result: bool = False) -> _Writer:
+    def _entry(self, kind: str, message: dict, origin: str | None = "", result: bool | None = False) -> _Writer:
+        """Write one entry; result True gives it a tool's answer, None a tool answer field holding none."""
         entry = {"parentUuid": None, "type": kind, "message": message, "timestamp": self._examples.stamp(), "cwd": CWD}
         if origin:
             entry["origin"] = {"kind": origin}
-        if result:
+        if result is None:
+            entry["toolUseResult"] = None
+        elif result:
             entry["toolUseResult"] = {}
         with self._path.open("a", encoding="utf-8") as kept:
             kept.write(json.dumps(entry, separators=(",", ":")) + "\n")

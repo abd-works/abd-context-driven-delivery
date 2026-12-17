@@ -1,0 +1,51 @@
+{"card": "bcb61af355e0", "cause": ["Final result not checked"], "by": ["agent"], "why": "The robot closed work without checking its own step marks and a spec rule."}
+{"card": "40166414f33d", "cause": ["Whole read where a part would do", "Edge and error cases not tried"], "by": ["tool", "agent"], "why": "The server walked everything on the answering thread, and the fix missed lock and retry cases."}
+{"card": "0ac705f75cda", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "A one-file check read well beyond the changed file."}
+{"card": "d8e1a081e014", "cause": ["Resources grow without limit"], "by": ["tool"], "why": "Parse objects stayed in memory after the answer."}
+{"card": "2661a62a720f", "cause": ["Resources grow without limit", "Final result not checked"], "by": ["tool", "agent"], "why": "An unbounded history file was committed and unpushed commits were reported as pushed."}
+{"card": "2dcfb41d162f", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A same-size edit within a clock tick was never tried."}
+{"card": "3e1e46489c12", "cause": ["Final result not checked"], "by": ["agent"], "why": "Documentation claimed behaviour that was not read back from the real lock."}
+{"card": "bb1b633675a2", "cause": ["Edge and error cases not tried"], "by": ["agent"], "why": "The failing path of the walk was not run before done."}
+{"card": "ec5646dd2a51", "cause": ["Edge and error cases not tried"], "by": ["agent"], "why": "The gap between starting and joining a thread was not tried."}
+{"card": "f5e130434d52", "cause": ["new: Person's stop of a run leaves no recorded reason"], "by": ["tool"], "why": "The person stopped the run and nothing recorded why."}
+{"card": "bf5aab794c17", "cause": ["Resources grow without limit"], "by": ["tool"], "why": "A second copy of the graph was kept in memory."}
+{"card": "bbd338f00aee", "cause": ["Final result not checked"], "by": ["agent"], "why": "The earlier card was closed without measuring the person's goal."}
+{"card": "d0fb61fed1da", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Disk checks ran for every report of every ticket on one call."}
+{"card": "b79f8c85c203", "cause": ["Final result not checked"], "by": ["tool"], "why": "The tool reported a write without reading back where the class landed."}
+{"card": "b65b792649cc", "cause": ["Edge and error cases not tried"], "by": ["agent"], "why": "The fix left stale-set and future-time cases unhandled."}
+{"card": "b751eb8d5e51", "cause": ["Tests do not prove the claim"], "by": ["agent"], "why": "The spec depended on timing so it fails on a correct implementation."}
+{"card": "e0901c7829f5", "cause": ["Decided on a guess, not a measurement", "Whole read where a part would do"], "by": ["agent", "tool"], "why": "The change shipped without measuring memory and made edits much slower."}
+{"card": "1c8992500983", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Every edit redrew whole drawings from disk."}
+{"card": "264a2f807953", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A server restart was never tried against the stamps."}
+{"card": "73edc2627468", "cause": ["new: A run spends long with nothing written and no check-in"], "by": ["agent"], "why": "A robot ran half an hour with nothing written until the person stopped it."}
+{"card": "d1966d5d81a2", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "A new worktree built the whole graph from nothing."}
+{"card": "ae91dbd23c4f", "cause": ["Resources grow without limit"], "by": ["agent"], "why": "Specs still leave temporary folders after an earlier partial fix."}
+{"card": "28cdd357a536", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The module placement already in the repository was not read before adding files."}
+{"card": "f872a04f3ef5", "cause": ["Whole read where a part would do", "Final result not checked"], "by": ["tool", "agent"], "why": "A small refresh relinked everything and the card's own commit broke a spec unnoticed."}
+{"card": "1249f42c1626", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "An edit made the server read the whole graph again."}
+{"card": "2c8f831bb29d", "cause": ["Final result not checked"], "by": ["agent"], "why": "Review was asked before the change was run live."}
+{"card": "8a8c449edcd5", "cause": ["Decided on a guess, not a measurement"], "by": ["agent"], "why": "A defect was filed on a diagnosis nobody reproduced."}
+{"card": "13ae4a805e89", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "An epic rename reached the map but not its folder."}
+{"card": "107def056707", "cause": ["One bad part fails the whole"], "by": ["tool"], "why": "One unreadable file failed the build for every tool."}
+{"card": "d2c445eabbdd", "cause": ["Final result not checked"], "by": ["agent"], "why": "A sweep was reported complete without checking its coverage."}
+{"card": "09f8b595fdf9", "cause": ["new: A needed edit has no node tool"], "by": ["tool"], "why": "No node tool moves a story's scenarios between files."}
+{"card": "c3e6fcc7646b", "cause": ["Ask narrowed or reinterpreted", "Final result not checked"], "by": ["agent"], "why": "The person's request for full coverage was narrowed to what robots edited."}
+{"card": "6a49c46a2354", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Story map edits still walked the whole map."}
+{"card": "9dd645c9121d", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "A move took story files and left other files and pointers behind."}
+{"card": "108ae869df48", "cause": ["Ask narrowed or reinterpreted"], "by": ["agent"], "why": "The sweep ran with other practices off, narrowing the asked whole-repository scope."}
+{"card": "19075971dc24", "cause": ["Edge and error cases not tried", "Final result not checked"], "by": ["tool"], "why": "A property path and duplicate edges were not tried or read back."}
+{"card": "df1025fcc70a", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "Editing a description with domain terms was not tried."}
+{"card": "9eb5fa46b8a1", "cause": ["Whole read where a part would do", "Tests do not prove the claim"], "by": ["tool", "agent"], "why": "Edits waited behind reads and one fix broke model edits unnoticed."}
+{"card": "38739cb66cde", "cause": ["Tests do not prove the claim"], "by": ["tool"], "why": "Spec examples caught a name mismatch only after it landed on main."}
+{"card": "a94db2d0b70a", "cause": ["Final result not checked", "Change not carried to every place that holds it"], "by": ["tool"], "why": "Edits were logged as written without checking the files got them."}
+{"card": "d7a92fde673d", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "An answer of numbered yeses was not tried."}
+{"card": "0be7520af059", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "Numbered yes and empty answers were not tried."}
+{"card": "88e7d1e8f98d", "cause": ["Final result not checked"], "by": ["tool"], "why": "Written code was not read back to see it still loads."}
+{"card": "1d714c1b67d9", "cause": ["Final result not checked"], "by": ["tool"], "why": "Success was answered without reading the written property back."}
+{"card": "b898c5b3c742", "cause": ["Change not carried to every place that holds it"], "by": ["agent"], "why": "A removal did not update every caller."}
+{"card": "7757cc7a7d30", "cause": ["new: Running service not restarted onto the installed code"], "by": ["tool"], "why": "The board server ran code from before the install."}
+{"card": "8de08893cbec", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A duplicate sibling name was not tried."}
+{"card": "3499c1924b6f", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A class with plain attributes was not tried."}
+{"card": "be16aedd4456", "cause": ["Tests do not prove the claim"], "by": ["agent"], "why": "The card's one-identity rule had no test."}
+{"card": "ec8c75813fff", "cause": ["Edge and error cases not tried"], "by": ["agent"], "why": "Markdown-only rename and half-way remove paths were not tried."}
+{"card": "d28752e68380", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Each edit re-listed every linked folder."}

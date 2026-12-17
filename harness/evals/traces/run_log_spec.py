@@ -7,6 +7,9 @@ from pathlib import Path
 from expects import equal, expect, raise_error
 from mamba import before, describe, it
 
+from unittest.mock import patch
+
+from harness.evals.traces import run_log
 from harness.evals.traces.queue_event import QueueEvent
 from harness.evals.traces.run_log import RunLog, RunLogUnreadable
 from harness.evals.traces.run_record import RunRecord
@@ -58,6 +61,22 @@ with describe("a session's run log"):
             held.release()
             recording.join()
             expect((waited, [kept.run_id for kept in self.log.runs])).to(equal(([], ["c-a-0"])))
+
+    with describe("while a reader has its runs file open"):
+        with it("lets a recording swap the file in, the reader reading the runs as they were when it began"):
+            self.log.recorded(run("c-a-0", "2026-12-17T10:00:00Z"))
+            read_as = RunRecord.from_json
+            recorded_meanwhile = []
+
+            def reading(line):
+                if not recorded_meanwhile:
+                    recorded_meanwhile.append(line)
+                    RunLog(self.archive).merged([run("c-a-0", "2026-12-17T10:00:00Z", "stopped_not_done")])
+                return read_as(line)
+
+            with patch.object(run_log.RunRecord, "from_json", side_effect=reading):
+                read = self.log.runs
+            expect(([kept.why_stopped for kept in read], [kept.why_stopped for kept in self.log.runs])).to(equal((["done"], ["stopped_not_done"])))
 
     with describe("whose last line was cut short as it was written"):
         with before.each:

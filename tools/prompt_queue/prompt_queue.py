@@ -1137,6 +1137,11 @@ class Item:
                 and not self._waits_on_chat)
 
     @property
+    def is_under_way(self) -> bool:
+        """Whether it is open with one of its steps under way."""
+        return not self.is_done and any(step["state"] == "in_progress" for step in self.steps.listed)
+
+    @property
     def brief(self) -> list[str]:
         """How queue.show lists it while it is open: one line of its id, its bot, its title, or the start of its text
         when it has none, and what it is about, then, while one of its steps is under way, each step with its state."""
@@ -2161,13 +2166,20 @@ class Queue:
     @mcp
     @agent_tool
     def record_lead_run(self) -> dict:
-        """Record the lead's turn that just ended as a run, which the queue mod sends each time this chat ends a turn: read from the chat's transcript, from the message that started the turn, it is kept in the session's queue archive (runs.jsonl) with its digest and why it stopped, when the turn's queue calls named a card. A turn that named no card, or a chat in no session, records nothing. Answers only that it worked."""
+        """Record the lead's turn that just ended as a run, which the queue mod sends each time this chat ends a turn: read from the chat's transcript, from the message that started the turn, it is kept in the session's queue archive (runs.jsonl) with its digest and why it stopped, on the cards its queue calls named, or, for a turn that worked without a queue call, on the lead's cards under way. The turn before is recorded again too, read whole, since its last lines may have been written after its own turn's end read it. A turn that named no card and worked on none, a chat in no session, or a turn's end while another reads the transcript records nothing; the next turn's end records what it left. Answers only that it worked."""
         log = self._run_log
         transcript = self._transcripts.of_lead(self._chat) if log is not None else None
-        run = log.last_run_of(transcript) if log is not None and transcript is not None else None
-        if log is not None and run is not None and run.cards_called:
-            log.recorded(run.record(LEAD_ROBOT, sorted(run.cards_called), log.session, log.commits_since(run.started), run.why_stopped("lead", "", "")))
+        runs = log.runs_since_recorded_of(transcript) if log is not None and transcript is not None else []
+        for run in runs:
+            cards = sorted(run.cards_called) or log.cards_of(run.run_id) or (self._lead_cards_under_way if run is runs[-1] and run.digest.tool_calls else [])
+            if cards:
+                log.recorded(run.record(LEAD_ROBOT, cards, log.session, log.commits_since(run.started), run.why_stopped("lead", "", "")))
         return _ok()
+
+    @property
+    def _lead_cards_under_way(self) -> list[str]:
+        """The ids of the lead's own cards with a step under way, the cards a lead turn that called no queue tool works."""
+        return sorted(item.id for item in self.bot(LEAD_ROBOT).items if item.is_under_way)
 
     def happened(self, event: QueueEvent) -> None:
         """Keep event in the session's run log; a chat in no session keeps none, since nothing of CDD's is written

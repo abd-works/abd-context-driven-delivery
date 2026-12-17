@@ -1,6 +1,7 @@
 """A session's run records and queue events, beside its card archives."""
 from __future__ import annotations
 
+import io
 import json
 from contextlib import contextmanager
 from pathlib import Path
@@ -72,8 +73,22 @@ class RunLog:
     def last_run_of(self, transcript: Transcript) -> TranscriptRun | None:
         """The run of transcript that ended last, read on from where the session's last read of it stopped, as kept in
         transcript-reads.json beside the log, so a turn's end after a cdd server restart reads only what was written
-        since; none for a transcript with no entry."""
-        return RunStarts(self.archive / TRANSCRIPT_READS_FILE).last_run(transcript)
+        since; none for a transcript with no entry, or while another turn's end reads it."""
+        return self._starts.last_run(transcript)
+
+    def runs_since_recorded_of(self, transcript: Transcript) -> list[TranscriptRun]:
+        """The run of transcript the last recording ended in, read again whole, as its last lines may have been
+        written after that recording read it, then each run started since; none while another turn's end reads it."""
+        return self._starts.runs_since_recorded(transcript)
+
+    def cards_of(self, run_id: str) -> list[str]:
+        """The cards the log keeps the run run_id on; none for a run it does not keep."""
+        kept = self._kept(run_id)
+        return list(kept.get("cards", [])) if kept is not None else []
+
+    @property
+    def _starts(self) -> RunStarts:
+        return RunStarts(self.archive / TRANSCRIPT_READS_FILE)
 
     def recorded(self, run: RunRecord) -> RunRecord:
         """Keep run: in place of the record of the same run, as a run recorded at one turn's end and again at the
@@ -105,10 +120,14 @@ class RunLog:
             yield
 
     def _has(self, run_id: str) -> bool:
-        """Whether a run of the log has the id run_id: only lines naming it are read, since a session's log holds
+        """Whether a run of the log has the id run_id."""
+        return self._kept(run_id) is not None
+
+    def _kept(self, run_id: str) -> dict | None:
+        """The record the log keeps of the run run_id: only lines naming it are parsed, since a session's log holds
         megabytes and is asked at the end of every turn."""
         named = json.dumps(run_id)
-        return any(named in line and json.loads(line).get("run_id") == run_id for line in self._lines(RUNS_FILE))
+        return next((kept for line in self._lines(RUNS_FILE) if named in line and (kept := json.loads(line)).get("run_id") == run_id), None)
 
     def _replaced(self, runs: list[RunRecord]) -> None:
         kept = {run.run_id: run for run in self.runs}
@@ -120,7 +139,7 @@ class RunLog:
         with its whole lines, so the line is never joined onto the cut one."""
         kept = self.archive / name
         if not _ends_whole(kept):
-            self._swapped(name, self._read(name) + [line])
+            self._swapped(name, [*self._read(name), line])
             return
         self.archive.mkdir(parents=True, exist_ok=True)
         with kept.open("a", encoding="utf-8") as appended:
@@ -130,28 +149,30 @@ class RunLog:
         """Write lines as the whole file name, beside it first and then swapped in."""
         FileSwap(self.archive / name).write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines))
 
-    def _lines(self, name: str) -> list[str]:
-        """The file's whole lines, leaving out a last line cut short as it was written, which ends with no newline and
-        holds no record; empty when there is no file."""
+    def _lines(self, name: str) -> Iterator[str]:
+        """The file's whole lines, one at a time, leaving out a last line cut short as it was written, which ends with
+        no newline and holds no record; none when there is no file. The file is opened as FileSwap.opened_to_read opens
+        it, so a recording swaps a new file in while it is read, and the reader reads on in the file it opened: on
+        Windows a plain open refuses the swap until the reader lets go, and a recording that waits out its tries fails."""
         kept = self.archive / name
         if not kept.is_file():
-            return []
-        text = kept.read_text(encoding="utf-8")
-        lines = text.splitlines()
-        if lines and not text.endswith("\n") and not _is_record(lines[-1]):
-            lines.pop()
-        return lines
+            return
+        with io.TextIOWrapper(FileSwap(kept).opened_to_read(), encoding="utf-8", newline="") as lines:
+            for line in lines:
+                if line.endswith("\n"):
+                    yield line.rstrip("\r\n")
+                elif _is_record(line):
+                    yield line
 
-    def _read(self, name: str) -> list[dict]:
-        lines = []
+    def _read(self, name: str) -> Iterator[dict]:
+        """Each record of the file, read one line at a time while the file is open."""
         for number, line in enumerate(self._lines(name), 1):
             if not line.strip():
                 continue
             try:
-                lines.append(json.loads(line))
+                yield json.loads(line)
             except json.JSONDecodeError as unreadable:
                 raise RunLogUnreadable(self.archive / name, number, str(unreadable)) from unreadable
-        return lines
 
 
 def _ends_whole(file: Path) -> bool:

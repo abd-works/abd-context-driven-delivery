@@ -1,0 +1,5 @@
+{"card": "fb00165f8da3", "cause": ["Told in words the person cannot use", "Ask narrowed or reinterpreted"], "by": ["agent"], "why": "The review summary was a long hedged list that missed the one point the person asked about."}
+{"card": "055a899e26f5", "cause": ["Final result not checked"], "by": ["agent"], "why": "A two-part edit was left unimportable on the shared checkout because nothing read it back before others used it."}
+{"card": "c65adca59432", "cause": ["Final result not checked"], "by": ["agent", "guidance"], "why": "The fix was reported done while the heavy examples that would show the regression were deferred, so it surfaced only later."}
+{"card": "f7f29db9fedf", "cause": ["Final result not checked"], "by": ["agent"], "why": "The canvas links were reported done without confirming they open in play mode on the live canvas."}
+{"card": "c13e024f9ee0", "cause": ["Told in words the person cannot use"], "by": ["agent"], "why": "The first report stated a wrong fact (the commit id) that had to be corrected."}

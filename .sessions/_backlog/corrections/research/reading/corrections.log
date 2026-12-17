@@ -1,0 +1,32 @@
+2026-12-16 Tag causes were specific to the code (e.g. "CardLines placed a class by the first word of its heading" on
+card b79f8c85c203). The person: the cause needs to be generic, "the final result was not checked". Correction: causes
+re-tagged against the generic list in causes.md; code names stay in the evidence only.
+2026-12-16 Causes were laid on "Deterministic tools" as if a tool had failed on its own. The person: these cards were
+building the deterministic tools, and the building failed. Correction: `by` is agent or guidance only; a new field
+`building` says what was being built (deterministic tool, guidance, layout, UI, none).
+2026-12-16 The person: "it's more of the AI thought it was fine and didn't test it properly." Correction: what was
+wrong in the built tool (whole read, change not carried, edge case) is the defect, not the cause; the cause is how the
+agent worked, mostly "thought it was fine, not tested properly". causes.md now tags cause, defect and building.
+2026-12-16 I still described card b79f8c85c203 as "the tool said it had added the class without checking the file
+it wrote", as if the tool failed in use. The person: we are building these tools; the tool failed because the AI did
+not build it properly. This reading tests the build process only. Correction: causes.md says so first, and every
+defect is what the AI built wrong, naming the test the build was missing.
+2026-12-16 Symptom categories were still named as a tool failing in use ("Tool refuses or raises", "Tool writes wrong
+content", "Slowness and memory"). The person: these are not cases of running the tool; they are cases of building and
+testing it. Correction: every category names what the build shipped ("Built to refuse or raise on valid work", "Built
+to write wrong content", "Built too slow or too heavy", "Reported done while broken"); category_counts.BUILT.
+2026-12-16 Categories named what CDD does ("Built to lose edits or show stale content", "Built to write wrong
+content"). The person: these are not valid categories, they embed the logic of the solution. Correction: categories
+are generic failure modes of building any software (Wrong result, Errors on valid input, Too slow or too heavy,
+Reported done while broken, Not what was asked, Ignored existing context, ...); the solution's terms stay in evidence.
+
+2026-12-16: Open coding themes were named in jargon ("the proof did not reach the real boundary", "design rules broken and left"); the person had to ask twice what they meant. Correction: name each theme for what happened, in plain words, and give one concrete example from the sample under it.
+
+2026-12-16 Theme order ranked "worked without the context it was given" last (3 cards) and kept it apart from "closed without checking our own rules" and "changes the person had to see and correct themselves".
+Correction (the person): ignoring the architecture, the guidance and the rules happens constantly and needs constant reminders: a bastardized object model beside the pattern, scanners too thin, rules ignored. Merge the three into one theme, ranked second, and make its checks cover pattern overlays and practice overlays. Counts from small samples under-read a failure the person corrects in nearly every chat; weigh the person's own words on how often it happens.
+
+2026-12-16 I proposed fixing the CDD architecture pattern so apps "compose the generated views, never subclass the client", taking the audit's "settled as no subclassing" without reading its view chain.
+Correction (the person): TSX views HAVE to be extended: BaseNodeView (hand-written) -> practice base view (generated) -> app view (hand-written). Subclass prevention is only for the generated TypeScript clients, and not really needed even there. Read the full analysis before proposing a guidance change. Card d06381eea1c5 now carries the direction word for word.
+
+2026-12-16 I called validate's refusal of the CDD architecture pattern a blocker on proving theme 2's cases.
+Correction (the person): it is not a blocker, it is the work: the deterministic failure that is the root cause of the guidance never being checked. It is now theme 2's first active case.
