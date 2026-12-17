@@ -7,18 +7,23 @@ The Files app's graph view of one file (session.graph_trees, calling graph.explo
 16.5-19.5 s on every call, most of it working out each of about 190,000 nodes' file from the folder, then writing out
 the whole tree; the Graph app's Clean Engineering tree took 6.5-8.7 s on every call. With every file of this repository
 listed, as the Graph app lists them, session.graph_trees took 11-27 s (card 789435d8660d): the trees now choose the
-files they read among them (``GraphReads.read_for_trees``) and answer within the same second. Each view also kept a rule object
-for every node and rule it passed: 190 MB for one Clean Engineering view, 930 MB for every practice's. The trees now
-answer only the level they send, from what the filter keeps below it, so each answer is the same as before."""
+files they read among them (``GraphReads.read_for_trees``) and answer within the same second. That call is timed as the
+Graph app sends it (card 83ded453aa64): every file of the working copy, tracked or not, each from the project's top
+(files-graph.ts ``paths``, *WorkingCopyFiles*), named through *SessionPaths* as *SessionExplorer* ``graph_trees`` names
+them, reading the first files waiting as the session makes its graph current, then asked again until no file waits.
+*SessionPaths* is given a stand-in session holding only the checkout's top, as session_paths_spec gives it: opening a
+*Session* on this repository reads and writes its .sessions folder, which other chats work in. Each view also kept a
+rule object for every node and rule it passed: 190 MB for one Clean Engineering view, 930 MB for every practice's. The
+trees now answer only the level they send, from what the filter keeps below it, so each answer is the same as before."""
 
 import os
 import re
 import shutil
 import stat
-import subprocess
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import be_below, equal, expect
 from mamba import after, before, description, it
@@ -31,6 +36,8 @@ from harness.graph.node_filter import Filter
 from harness.graph.spec_support import saved_by_names_in
 from harness.installation.data_class import data_of
 from harness.process.process import RunningProcess
+from space.session.files.working_copy_files import WorkingCopyFiles
+from space.session.session_paths import SessionPaths
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
@@ -55,6 +62,9 @@ _READ_WHEN_OPENED = [
     "story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md",
     "harness/graph/graph.py",
 ]
+# The most calls of the trees, with every file listed, that read the files still waiting, ten a call
+# (``FILES_OPENED_AT_ONCE``), before the spec stops asking: a few thousand files of code is a few hundred calls.
+_MOST_CALLS_WHILE_FILES_WAIT = 400
 # The filters whose answer is compared with the whole tree kept by the filter, as the trees were answered before.
 _COMPARED = ["one code file", "Clean Engineering"]
 
@@ -118,21 +128,43 @@ class _TreesAnswered:
                 self.answers[view] = data_of(self.graph.explorer_trees(wanted))
                 self.seconds[view] = time.perf_counter() - started
                 self.kept_mb[view] = memory.kept() - before
-            self.listed = self._every_file_listed()
+            self.listed = WorkingCopyFiles().work_under(_REPOSITORY)
+            self.paths = SessionPaths(SimpleNamespace(checkout=SimpleNamespace(root=_REPOSITORY), answer=None))
+            # The session looks each listed file up on the disk once (``SessionPaths.listed``), at the page's first call
+            # with them: 2.6 s for 9,052 files, a first read the person leaves out of a call's time (mcp-fail-loud).
+            self.paths.named_from(self.graph.folder, self.paths.in_project(self.listed))
             started = time.perf_counter()
-            self.read_for_trees = self.graph.reads.read_for_trees(self.listed)
-            self.graph.reads.waiting_among(self.read_for_trees)
-            self.answers["every file listed"] = data_of(self.graph.explorer_trees({"paths": [path.relative_to(_REPOSITORY).as_posix() for path in self.listed]}))
+            self.read_for_trees, self.waiting, self.answers["every file listed"] = self._trees_of_every_file()
             self.seconds["every file listed"] = time.perf_counter() - started
+            self.seconds_while_files_wait = self._waiting_files_read()
         except BaseException:
             _removed(self.kept)
             raise
 
-    def _every_file_listed(self) -> list[Path]:
-        """Every file of this repository git keeps, each absolute, as the Graph app lists them with each read of its
-        trees: 9,052 on 2026-12-17, when session.graph_trees took 11-27 s with them listed (card 789435d8660d)."""
-        tracked = subprocess.run(["git", "ls-files"], cwd=_REPOSITORY, capture_output=True, text=True, encoding="utf-8", check=True).stdout
-        return [_REPOSITORY / line for line in tracked.splitlines() if line and (_REPOSITORY / line).is_file()]
+    def _trees_of_every_file(self) -> tuple[list[Path], list[Path], list[dict]]:
+        """The trees of every file listed, asked as *SessionExplorer* ``graph_trees`` asks them: the filter names the
+        files from the graph's folder (``SessionGraph.viewed``), the files the trees read are chosen among those listed,
+        the first of them not read yet are read as the session makes its graph current (``SessionGraph.current``), and
+        those still waiting are named. The files the trees read, those still waiting, and the trees."""
+        shown = self.graph.practices.shown
+        wanted = {"practices": [key for key in self.graph.practices.held if key in shown], "paths": self.paths.named_from(self.graph.folder, self.paths.in_project(self.listed))}
+        named = self.graph.reads.read_for_trees(self.paths.listed(self.listed))
+        self.graph.load_json(_REPOSITORY, None, None, named)
+        waiting = self.graph.reads.waiting_among(named)
+        return named, waiting, data_of(self.graph.explorer_trees(wanted))
+
+    def _waiting_files_read(self) -> list[float]:
+        """The seconds of each call of the trees, every file listed, the Graph app makes while files wait to be read, until
+        none waits, a call reads none of them, or ``_MOST_CALLS_WHILE_FILES_WAIT`` calls."""
+        seconds = []
+        while self.waiting and len(seconds) < _MOST_CALLS_WHILE_FILES_WAIT:
+            before = len(self.waiting)
+            started = time.perf_counter()
+            _, self.waiting, _ = self._trees_of_every_file()
+            seconds.append(time.perf_counter() - started)
+            if len(self.waiting) >= before:
+                break
+        return seconds
 
     def read_by_the_trees(self, files: list[str]) -> list[str]:
         """Those of files, each from the project, that the trees' read of every file listed chose to read."""
@@ -168,6 +200,12 @@ with description("this repository's explorer trees, as the Graph and Files apps 
 
     with it("should answer each view within its budget"):
         expect({view: seconds for view, seconds in self.run.seconds.items() if seconds >= _ANSWER_BUDGET_SECONDS}).to(equal({}))
+
+    with it("should answer each call of every file listed within its budget while files wait to be read"):
+        expect([seconds for seconds in self.run.seconds_while_files_wait if seconds >= _ANSWER_BUDGET_SECONDS]).to(equal([]))
+
+    with it("should read every file waiting, as the Graph app asks again, until none waits"):
+        expect([path.relative_to(_REPOSITORY).as_posix() for path in self.run.waiting]).to(equal([]))
 
     with it("should leave a story's scenarios and a module's code to be read when their node opens, with every file listed"):
         expect(self.run.read_by_the_trees(_READ_WHEN_OPENED)).to(equal([]))

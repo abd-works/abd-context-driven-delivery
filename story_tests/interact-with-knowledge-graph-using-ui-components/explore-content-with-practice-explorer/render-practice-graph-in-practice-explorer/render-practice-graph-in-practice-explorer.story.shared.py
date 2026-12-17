@@ -683,13 +683,13 @@ def _(s):
         world.ticket_id = node_id_of(world, "Ticket", LISTED)
         session_of(world).graph_branch(node_id=world.ticket_id, paths=LISTED_MANY)
 
-    @s.when("an edit of the graph reads Ticket's entry again")
+    @s.when("the Knowledge Graph app opens Ticket again")
     def _(world):
         started = time.perf_counter()
         world.ticket = world.data_of(looked_up_on_disk(world, lambda: session_of(world).graph_branch(node_id=world.ticket_id, paths=LISTED_MANY)))
         world.seconds = time.perf_counter() - started
 
-    @s.then("Ticket shows its operations within 1 second on dataset every-file-of-this-repository")
+    @s.then("Ticket shows its operations within 1 second on dataset a-project-of-9000-files-4300-untracked")
     def _(world):
         operations = [node_sent(child)["name"] for child in world.ticket["children"] if not child["edge"]]
         expect((operations, world.seconds < NODE_OPENS_SECONDS)).to(equal((["activate", "close", "delete"], True)))
