@@ -112,7 +112,8 @@ export class FilesGraph {
   }
 
   // Reads the trees, following the cdd server's progress until they arrive.
-  // A read that fails, or answers anything other than what the tool returns, is shown and told; trees that arrived stay.
+  // A read that fails, or answers anything other than what the tool returns, is shown and told, and leaves no trees, in
+  // the edits as on the page, so an edit sent after it is drawn on no trees, never on those read before.
   async read(): Promise<void> {
     const paths = this.paths
     const readFor = this.readKey
@@ -126,7 +127,8 @@ export class FilesGraph {
       await this.readOpenBranches(readFor)
     } catch (failure) {
       this.edits.abandoned(started)
-      this.store.change(({ graph }) => ({ graph: { ...graph, trees: [], isReading: false, problem: `The graph did not read: ${reasonOf(failure)}` } }))
+      this.edits.read(ExplorerTrees.NONE, this.edits.reading())
+      this.store.change(({ graph }) => ({ graph: { ...graph, isReading: false, problem: `The graph did not read: ${reasonOf(failure)}` } }))
       this.notices.fail(`The Files app did not read the session's graph: ${reasonOf(failure)}`, 'Showing the graph view, calling session.graph_trees', { kind: 'graph_view' })
     }
   }

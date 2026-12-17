@@ -6,7 +6,6 @@ import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
 import type { SessionFileData } from '@cdd/space/session/session'
 
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views'
-import { practiceBaseViewOf } from '../shared/graph/practice-base-views'
 
 import { FileCommentsActions, type CommentLines } from '../shared/files/file-comments-actions'
 import type { PressedNode } from '../shared/files/chosen-nodes'
@@ -44,7 +43,7 @@ export function ChosenNodesView({ page }: { page: FilesPage }) {
 function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean }) {
   const graphNode = node.source?.node
   const kind = graphNode ? NODE_VIEWS.of(graphNode) : null
-  const BaseView = graphNode ? practiceBaseViewOf(graphNode.practice) : null
+  const BaseView = graphNode ? NODE_VIEWS.baseViewOf(graphNode) : null
   const part = <NodePartLinesView page={page} node={node} isOneOfSeveral={isOneOfSeveral} />
   if (!kind || !BaseView) return part
   return (

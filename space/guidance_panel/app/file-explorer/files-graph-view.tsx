@@ -6,7 +6,6 @@ import type { NodeEdited } from '@cdd/harness/graph/node-view'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { isAlso } from '../shared/graph/graph-selection'
 import { labelOf, rowsBelow, type TreeDrawing } from '../shared/graph/explorer-trees'
-import { practiceBaseViewOf } from '../shared/graph/practice-base-views'
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
 import { WAITING_FOR_FILES } from '../shared/graph/query-progress'
@@ -30,7 +29,7 @@ function useFilesState(page: FilesPage) {
 // such as a practice's root, as it is.
 function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: ExplorerEntryData; hasBelow: boolean }) {
   const kind = NODE_VIEWS.of(entry.node)
-  const BaseView = practiceBaseViewOf(entry.node.practice)
+  const BaseView = NODE_VIEWS.baseViewOf(entry.node)
   if (!kind || !BaseView) return <GraphRowLineView page={page} entry={entry} hasBelow={hasBelow} />
   const removedFromTrees: TreeDrawing = trees => trees.withRemoved(entry.node.node_id)
   return (

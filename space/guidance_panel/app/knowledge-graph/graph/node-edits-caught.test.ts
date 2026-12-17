@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import type { NodeEntered } from '@cdd/harness/graph/node-view';
 import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
+import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 import { added, childAddings, moved, removed, renamed } from './node-edits';
@@ -13,7 +14,7 @@ const EPIC = { node_id: 'stories:Epic:sell', name: 'Sell', type: 'Epic', type_la
 
 function editingCaughtBy(caught: NodeEntered[]): NodeEditing {
   return {
-    views: new NodeGraphViews().registered(STORIES_NODE_KINDS),
+    views: new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated),
     api: { post: async <Result,>() => ({ failed: false, edits: [] }) as Result },
     sending: { sent: async (_drawing, send) => send() },
     caught: (entered) => caught.push(entered),
