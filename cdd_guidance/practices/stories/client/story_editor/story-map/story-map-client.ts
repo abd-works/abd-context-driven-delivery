@@ -107,10 +107,6 @@ export class StoryMapClient {
   private readShown = 0
   // The path of the node each edit still saving was made on, once for each such edit.
   private readonly savingPaths: string[] = []
-  // The saves sent so far, one after another: an edit made while others still save goes to the server once they have
-  // answered, in the order made, so each is made on the file as the one before it left it and none is refused for
-  // meeting another's change.
-  private sending: Promise<unknown> = Promise.resolve()
   private addedSoFar = 0
   // The node graph.batch's answer made for each node added, by the path the page showed it with while its add saved,
   // and the node its answer changed for each node moved to another parent, by the path it had before: null once an add
@@ -225,14 +221,13 @@ export class StoryMapClient {
     for (const listener of this.#listeners) listener()
   }
 
-  // send run once the edits made before it have answered, shown drawn at once on the node at path and, once send
-  // answers, what answered draws from its answer; a refusal takes the drawing back and answers null.
+  // send run once the edits made before it have answered, as the shared sending sends the map's edits in order, shown
+  // drawn at once on the node at path and, once send answers, what answered draws from its answer; a refusal takes the
+  // drawing back and answers null.
   private async sentAfterTheOthers<T>(path: string, shown: ShownEdit, send: () => Promise<T>, answered: (answer: T) => ShownEdit): Answer {
     this.savingPaths.push(path)
-    const sent = this.sending.then(send)
-    this.sending = sent.catch(() => null)
     try {
-      await this.drawnEdits.sent(map => shown(map, this.saved), () => this.settledOn(path, sent), answer => map => answered(answer)(map, this.saved))
+      await this.drawnEdits.sent(map => shown(map, this.saved), () => this.settledOn(path, send), answer => map => answered(answer)(map, this.saved))
       return this
     } catch (failure) {
       if (failure instanceof NotSaved) return null
@@ -240,10 +235,10 @@ export class StoryMapClient {
     }
   }
 
-  // What sent answers, the node at path no longer saving once it has.
-  private async settledOn<T>(path: string, sent: Promise<T>): Promise<T> {
+  // What send answers, the node at path no longer saving once it has.
+  private async settledOn<T>(path: string, send: () => Promise<T>): Promise<T> {
     try {
-      return await sent
+      return await send()
     } finally {
       this.savingPaths.splice(this.savingPaths.indexOf(path), 1)
       this.made = null
@@ -307,9 +302,12 @@ export class StoryMapClient {
     this.madeAs.delete(to.read_path)
   }
 
-  // The shared sending, made on the first edit over the map shown then.
+  // The shared sending, made on the first edit over the map shown then, sending the edits in order: an edit made while
+  // others still save goes to the server once they have answered, so each is made on the file as the one before it
+  // left it, none is refused for meeting another's change, and one made on a node still being added goes out under the
+  // path the add's answer gave it.
   private get drawnEdits(): DrawnEdits<StoryMapData> {
-    this.drawn ??= new DrawnEdits<StoryMapData>(this.#client.toJSON(), shown => this.drawnOn(shown))
+    this.drawn ??= new DrawnEdits<StoryMapData>(this.#client.toJSON(), shown => this.drawnOn(shown), read => read, 'in order')
     return this.drawn
   }
 

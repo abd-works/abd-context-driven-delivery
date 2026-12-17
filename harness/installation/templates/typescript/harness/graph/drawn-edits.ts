@@ -34,6 +34,12 @@ export const DRAWS_NOTHING = <Shown>(shown: Shown): Shown => shown;
 // another, so a renamed node the person had open stays open; a read of another view keeps nothing.
 export type CarriedOnRead<Shown> = (read: Shown, drawn: Shown) => Shown;
 
+// When an edit is sent: at once, as the Knowledge Graph sends its edits, each answered on its own; or in order, each only
+// once the one before it has answered, as the Story UI sends its edits, since an edit made on a node still being added
+// goes out under the path the add's answer gives it. A failed edit does not stop the next. Either way an edit is drawn
+// the moment it is made.
+export type EditOrder = 'at once' | 'in order';
+
 type Drawn<Shown> = { draw: Drawing<Shown>; answeredAt: number | null };
 
 // A read of the trees, numbered when it starts, with how many edits had answered then: each of them it shows.
@@ -60,13 +66,16 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
   #saving: Saving = { state: 'idle' };
   // What the answers of the edits sent since the pane last said Saved or why one failed said beside Saved (AnswerSaid).
   #notes: string[] = [];
+  // The edits sent so far, one after another, when they are sent in order: the next is sent once this settles.
+  #sending: Promise<unknown> = Promise.resolve();
 
   // shown is told what to show and what the pane says of the edits, each time either changes; carried says what a read
-  // keeps of the drawings on it.
+  // keeps of the drawings on it, and order when each edit is sent.
   constructor(
     read: Shown,
     private readonly shown: (shown: Shown, saving: Saving) => void,
     private readonly carried: CarriedOnRead<Shown> = (each) => each,
+    private readonly order: EditOrder = 'at once',
   ) {
     this.#read = read;
   }
@@ -142,7 +151,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
     this.#saving = { state: 'saving' };
     this.#show();
     try {
-      const answer = await send();
+      const answer = await this.#inTurn(send);
       if (answered) drawn.draw = answered(answer);
       drawn.answeredAt = ++this.#answers;
       // The read shown holds the edit as answered from now on, so it is not drawn again on every change of what shows,
@@ -161,6 +170,14 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
       this.#show();
       throw failure;
     }
+  }
+
+  // send sent now, or, in order, once every edit sent before it has answered.
+  #inTurn<T>(send: () => Promise<T>): Promise<T> {
+    if (this.order === 'at once') return send();
+    const sent = this.#sending.then(send);
+    this.#sending = sent.catch(() => null);
+    return sent;
   }
 
   // Saved, with what the answers said beside it, when any said something.

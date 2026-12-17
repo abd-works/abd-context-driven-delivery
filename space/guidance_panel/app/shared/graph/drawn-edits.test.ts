@@ -275,3 +275,61 @@ describe('Edits drawn on the Knowledge Graph trees', () => {
     });
   });
 });
+
+// Card c64cc3923513: the Story UI kept a queue of its own, because the shared sending sent every edit at once, and an
+// edit made on a node still being added has to go out after the add, under the path the add's answer gives it.
+describe('Edits sent in order', () => {
+  function editsInOrder() {
+    const shown: { trees: ExplorerTrees; saving: Saving } = { trees: ExplorerTrees.NONE, saving: { state: 'idle' } };
+    const drawn = new DrawnEdits(mapOf('sell', 'ship'), (trees, saving) => { shown.trees = trees; shown.saving = saving; }, (read) => read, 'in order');
+    const epics = () => shown.trees.entries[0]?.children.map((each) => each.node.node_id) ?? [];
+    return { drawn, epics };
+  }
+
+  describe('with an edit sent while the one before it is unanswered', () => {
+    it('should draw the second edit at once', async () => {
+      const { drawn, epics } = editsInOrder();
+      void drawn.sent((trees) => trees.withRemoved('sell'), held<null>().send);
+      void drawn.sent((trees) => trees.withRemoved('ship'), async () => null);
+      await settled();
+      expect(epics()).toEqual([]);
+    });
+
+    it('should send the second edit only once the first has answered', async () => {
+      const { drawn } = editsInOrder();
+      const first = held<null>();
+      const sentSoFar: string[] = [];
+      void drawn.sent((trees) => trees.withRemoved('sell'), () => { sentSoFar.push('sell'); return first.send(); });
+      const second = drawn.sent((trees) => trees.withRemoved('ship'), async () => { sentSoFar.push('ship'); return null; });
+      await settled();
+      expect(sentSoFar).toEqual(['sell']);
+      first.answer(null);
+      await second;
+      expect(sentSoFar).toEqual(['sell', 'ship']);
+    });
+  });
+
+  describe('with the edit before it failing', () => {
+    it('should still send the next edit', async () => {
+      const { drawn, epics } = editsInOrder();
+      const first = held<null>();
+      const failed = drawn.sent((trees) => trees.withRemoved('sell'), first.send).catch(() => undefined);
+      const second = drawn.sent((trees) => trees.withRemoved('ship'), async () => null);
+      first.fail(new Error('refused'));
+      await failed;
+      await second;
+      expect(epics()).toEqual(['sell']);
+    });
+  });
+});
+
+describe('Edits sent at once', () => {
+  it('should send the second edit while the first is unanswered', async () => {
+    const { drawn } = editsOnTwoEpics();
+    const sentSoFar: string[] = [];
+    void drawn.sent((trees) => trees.withRemoved('sell'), () => { sentSoFar.push('sell'); return held<null>().send(); });
+    void drawn.sent((trees) => trees.withRemoved('ship'), async () => { sentSoFar.push('ship'); return null; });
+    await settled();
+    expect(sentSoFar).toEqual(['sell', 'ship']);
+  });
+});
