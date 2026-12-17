@@ -94,8 +94,9 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + PersistentNode(name: str, sequential_order: int, graph: Graph | None = None)
 ------
 + moves_keeping_paths: frozenset[str] = frozenset({"move_before"})
-+ child_labels: Mapping[str, str]
 + path_held: str
++ child_labels: Mapping[str, str]
++ child_added_by: Mapping[str, AddedBy]
 + field_edited(field: str, text: str): PersistentNode
 + linked(relation: str, target: str): PersistentNode
 	// target is the other node's path, or a markdown link to it; a link the node has already changes nothing
@@ -295,6 +296,13 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 ------
 ----
 + made(): Iterator[Callable]
+
+## AddedBy
+
+A child type its kind adds through a tool written by hand, declared in ``child_added_by`` as ``{"Then": AddedBy("new_step", "text", step_type="then")}``: the tool, the argument the name a person types is given as, and the arguments the tool is given besides, so the Knowledge Graph's + offers the child by its type and adds it through that tool, with no second tool for it (*NodeKind*).
+
++ AddedBy(tool: str, typed: str, **given: str)
+------
 ## NodeChange
 
 A *NodeChange* is one edit to the model, as the node tool that made it was called, such as `story.rename` on `sell-books/fill-cart/add-book-to-cart`, from Add Book, to Add One Book. The NodeChange keeps its place in the log, the node path it was made on and the node's name before it, the operation with its arguments, and where it came from: the UI, a chat, or the chat applying a hand edit.

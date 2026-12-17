@@ -192,6 +192,15 @@ class DeclaredTools:
         return tool
 
 
+class AddedBy:
+    """A child type its kind adds through a tool written by hand, declared in ``child_added_by`` as ``{"Then": AddedBy("new_step", "text", step_type="then")}``: the tool, the argument the name a person types is given as, and the arguments the tool is given besides, so the Knowledge Graph's + offers the child by its type and adds it through that tool, with no second tool for it (*NodeKind*)."""
+
+    def __init__(self, tool: str, typed: str, **given: str) -> None:
+        self.tool = tool
+        self.typed = typed
+        self.given = given
+
+
 def _words(kind: str) -> str:
     """The type kind as a sentence says it, such as ``bounded context``."""
     return Name(kind).kebab.replace("-", " ")

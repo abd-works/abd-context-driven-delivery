@@ -22,7 +22,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
-from harness.graph.declared_tools import DeclaredTools, Needed
+from harness.graph.declared_tools import AddedBy, DeclaredTools, Needed
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
 from harness.graph.files_of_edit import FilesOfEdit, edit_whole
@@ -356,6 +356,11 @@ class PersistentNode(ModelNode):
     # What a person calls each of its ``child_kinds`` where the kind's own name does not say it, such as
     # ``{"Epic": "Sub-epic"}`` for an epic's epics, which the Knowledge Graph's + offers the child by (*NodeKind*).
     child_labels: Mapping[str, str] = {}
+    # The child types its kind adds through a tool written by hand rather than ``new_<type>``, each with that tool, the
+    # argument the name a person types is given as and what the tool is given besides (*AddedBy*), such as a scenario's
+    # ``{"Then": AddedBy("new_step", "text", step_type="then")}``, which the Knowledge Graph's + offers the child by
+    # (*NodeKind*); none for a kind whose children its declared tools add.
+    child_added_by: Mapping[str, AddedBy] = {}
     # The types of node its kind's move_under tool moves it under (``moved_under``); none for a kind with no such tool.
     movable_under: tuple[str, ...] = ()
     # The types of node that hold its kind in an order, such as ``("Screen",)`` for a region, which its kind's

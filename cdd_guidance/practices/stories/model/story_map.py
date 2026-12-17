@@ -23,7 +23,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
-from harness.graph.declared_tools import Needed
+from harness.graph.declared_tools import AddedBy, Needed
 from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.field_text import FieldText
@@ -2939,6 +2939,8 @@ class Scenario(Grounded):
     }
     editable_fields = {"note": str}
     child_kinds = {"Background": {"givens": Needed(list)}}
+    # Each step type a person adds by its text alone, through new_step, which is written by hand.
+    child_added_by = {kind.value.title(): AddedBy("new_step", "text", step_type=kind.value) for kind in StepType}
     # Its move_under is its own, written by hand, so no tool is made for it (*DeclaredTools*).
     movable_under = ("Story",)
     tool_details = {

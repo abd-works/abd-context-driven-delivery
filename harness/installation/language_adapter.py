@@ -902,7 +902,7 @@ class _NodeKind:
 
     def offered(self, shown: list[AdapterMethod]) -> list[str]:
         """The operations of the view a page offers beside it: the base edits and each child's add."""
-        beside = {*_OFFERED_BESIDE, *(operation.name for _label, operation in self._children())}
+        beside = {*_OFFERED_BESIDE, *(operation.name for _label, operation, _sent in self._children())}
         return sorted(operation.name for operation in shown if operation.name in beside)
 
     def lines(self, whole: str) -> list[str]:
@@ -916,7 +916,7 @@ class _NodeKind:
             f"  nodeTypes: [{self._quoted(self._kind.loaded_types())}],",
             f"  client: ({', '.join(['api', *(_PLACE_HELD[name][2] for name in self._identity)])}) => {owner.client_name}.named({self._held(2)}),",
             f"  whole: (api, node) => {whole},",
-            f"  childKinds: [{', '.join(self._child(label, operation) for label, operation in self._children())}],",
+            f"  childKinds: [{', '.join(self._child(label, operation, sent) for label, operation, sent in self._children())}],",
             f"  movableUnder: [{self._quoted(getattr(self._kind, 'movable_under', ()) if mover else ())}],",
             *([f"  moveUnder: (place, parent) => {self._edits()}.moveUnder({self._parent_sent(mover)}),"] if mover else []),
             f"  editableFields: [{self._quoted(getattr(self._kind, 'editable_fields', {}))}],",
@@ -933,14 +933,36 @@ class _NodeKind:
     def _edits(self) -> str:
         return f"new {self._owner.edits_name}({', '.join(_PLACE_HELD[name][0] for name in self._identity)})"
 
-    def _children(self) -> list[tuple[str, AdapterMethod]]:
-        """Each child kind the class declares whose add takes nothing but its name, under what a person calls it."""
+    def _children(self) -> list[tuple[str, AdapterMethod, str]]:
+        """Each child kind the class declares a person adds by the name they type alone, under what a person calls it,
+        with the operation that adds it and the arguments it is sent: the name alone to a ``new_<type>`` whose add takes
+        nothing else (``child_kinds``), and to a tool written by hand the name as the argument it types and the rest as
+        the class gives them (``child_added_by``, *AddedBy*), such as a scenario's Then, ``newStep('then', name)``."""
         labels = getattr(self._kind, "child_labels", {})
         added = [(kind, self._operations.get(Name(f"new_{Name(kind).snake}").camel)) for kind in getattr(self._kind, "child_kinds", {})]
-        return [(labels.get(kind) or _PythonName(Name(kind).snake).label, operation) for kind, operation in added if operation and operation.required == ["name"]]
+        declared = [(labels.get(kind) or _PythonName(Name(kind).snake).label, operation, "name") for kind, operation in added if operation and operation.required == ["name"]]
+        by_hand = [(labels.get(kind) or kind, self._operations[Name(by.tool).camel], self._sent(self._operations[Name(by.tool).camel], by))
+                   for kind, by in getattr(self._kind, "child_added_by", {}).items() if Name(by.tool).camel in self._operations]
+        return [*declared, *((label, operation, sent) for label, operation, sent in by_hand if sent)]
 
-    def _child(self, label: str, operation: AdapterMethod) -> str:
-        return f"{{ label: '{label}', edit: (place, name) => {self._edits()}.{operation.name}(name) }}"
+    @staticmethod
+    def _sent(operation: AdapterMethod, by: Any) -> str:
+        """The arguments a tool written by hand is sent to add a child by the name typed (*AddedBy*), in the order it
+        takes them; empty when it takes an argument it cannot go without that neither the name nor by gives."""
+        sent = []
+        for argument in operation.properties:
+            if argument == by.typed:
+                sent.append("name")
+            elif argument in by.given:
+                sent.append(f"'{by.given[argument]}'")
+            elif argument in operation.required:
+                return ""
+            else:
+                break
+        return ", ".join(sent)
+
+    def _child(self, label: str, operation: AdapterMethod, sent: str) -> str:
+        return f"{{ label: '{label}', edit: (place, name) => {self._edits()}.{operation.name}({sent}) }}"
 
     def _parent_sent(self, mover: AdapterMethod) -> str:
         """The parent as the move_under takes it: a path for one that names it by its path, else its place."""
