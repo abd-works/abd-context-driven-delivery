@@ -679,15 +679,22 @@ class GraphReads:
     def _opened_at_once(self, files: list[Path]) -> list[Path]:
         """The first ``FILES_OPENED_AT_ONCE`` of files, those a view lists, that the graph has not read: the rest stay not
         read yet until a view opens them. Asked once the graph is current, since one just given other overlays holds no
-        manifest to tell what it read."""
-        return [path for path in files if path.is_file() and not self.has_read(path)][:FILES_OPENED_AT_ONCE]
+        manifest to tell what it read. A file every practice that reads it reads once the node it holds is opened is
+        left out (``PracticeReading.read_when_opened``)."""
+        return [path for path in files if path.is_file() and not self.has_read(path) and not self._read_when_opened(path)][:FILES_OPENED_AT_ONCE]
 
     def waiting_among(self, files: list[Path]) -> list[Path]:
-        """Those of files, which a view lists, that a practice reads and the graph has not read yet."""
+        """Those of files, which a view lists, that a practice reads and the graph has not read yet, leaving out each one
+        read when the node it holds is opened (``_read_when_opened``), which no tree waits for."""
         if not self.opened_by_names:
             return []
         chosen, is_read_by = self._graph.practices.chosen, self.files_not_read.is_read_by
-        return [file for file in files if file.is_file() and not self.has_read(file) and any(is_read_by(practice, file) for practice in chosen)]
+        return [file for file in files if file.is_file() and not self.has_read(file) and any(is_read_by(practice, file) for practice in chosen) and not self._read_when_opened(file)]
+
+    def _read_when_opened(self, file: Path) -> bool:
+        """Whether every chosen practice that reads file reads it once the node it holds is opened, never to draw a tree."""
+        readers = [practice for practice in self._graph.practices.chosen if self.files_not_read.is_read_by(practice, file)]
+        return bool(readers) and all(practice.reading.read_when_opened(file) for practice in readers)
 
     def _owes_links_to(self, practices: list[str]) -> bool:
         """Whether a practice keyed in practices owes its links (*LinksOwed*): a call naming it right after an edit's

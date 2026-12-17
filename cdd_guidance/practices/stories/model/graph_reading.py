@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.agent_tools.progress import report_progress
+from harness.annotations.name import Name
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
@@ -54,6 +55,9 @@ from cdd_guidance.practices.stories.model.term_links import ModelHeadings, Model
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, may_hold_scenarios
+
+# The thin slices' names without their suffix, so a thin slice drawn in any format is told by its name.
+_THIN_SLICE_STEMS = frozenset(Path(name).stem for name in THIN_SLICING_FILES)
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -463,6 +467,11 @@ class StoriesReading(PracticeReading):
         return sorted(found | ({nearest} if nearest is not None else set()))
 
     types_held_by_name = ("Epic", "SubEpic", "Story", "Increment")
+
+    def read_when_opened(self, file: Path) -> bool:
+        """A scenarios file or a story test, read once its story opens; never a story map or a thin slice, in any format,
+        which give the tree its epics, sub-epics, stories and increments."""
+        return not is_story_map_file(file) and Name(Path(file).stem).title_slug not in _THIN_SLICE_STEMS
 
     # The story map's epics and the thin slice's increments, each under an area of the root of its own (the person,
     # 2026-12-16: "increments ... and story map are separate 2nd level nodes with stories").

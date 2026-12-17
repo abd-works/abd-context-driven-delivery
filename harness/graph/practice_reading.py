@@ -325,6 +325,13 @@ class PracticeReading:
         """The folders, each absolute, whose names a view opening node lists; none unless the practice says."""
         return []
 
+    def read_when_opened(self, file: Path) -> bool:
+        """Whether file, one this practice reads, is read only once a view opens the node it holds (``files_viewed``),
+        never to draw the practice's tree, which shows from the names the graph holds: a story's scenarios, read when
+        the story opens, where the story map gives every epic, sub-epic and story (the person, 2026-12-17: "open the
+        file when you get to the lowest node eg story"). None unless the practice says."""
+        return False
+
     def files_listed_in(self, folder: Path) -> list[Path]:
         """The files whose names are listed with folder, each absolute, of ``files_named_in_text``."""
         return []

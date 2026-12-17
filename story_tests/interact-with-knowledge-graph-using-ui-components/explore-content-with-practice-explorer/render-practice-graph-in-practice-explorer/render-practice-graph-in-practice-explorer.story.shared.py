@@ -37,6 +37,8 @@ practice trees of the files listed, and the lines a selected node covers in each
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from expects import equal, expect, contain
 from space.kanban.story_test import SharedStories
 from harness.graph.spec_support import node_sent
@@ -568,3 +570,59 @@ def _(s):
     @s.and_("once they answer, the pane reads checkout-flow's graph for the choice and shows its Stories and Clean Engineering trees")
     def _(world):
         raise NotImplementedError
+
+
+# The files the page lists in the scenario below: the story map and Delete Ticket's scenarios.
+LISTED_WITH_SCENARIOS = [STORY_MAP, SCENARIOS]
+
+
+def unread_of(world, files: list[str]) -> list[str]:
+    """Those of files, named from the project, that the session's graph has not read."""
+    session = session_of(world)
+    return [file for file in files if not session.graph.reads.has_read(Path(session.work_root) / file)]
+
+
+def branch_named(world, entries: list[dict], name: str) -> dict:
+    """The entry called name among entries, opened as the page opens it (session.graph_branch)."""
+    entry = next((each for each in entries if "node" in each and node_sent(each)["name"] == name), None)
+    assert entry is not None, f"no {name} among {[node_sent(each)['name'] if 'node' in each else each for each in entries]}"
+    return world.data_of(session_of(world).graph_branch(node_id=node_sent(entry)["node_id"], paths=LISTED_WITH_SCENARIOS))
+
+
+def child_names(entry: dict) -> list[str]:
+    return [node_sent(child)["name"] for child in entry["children"] if "node" in child]
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The tree reads a story's file only when the story is opened")
+def _(s):
+    @s.given("the session lists checkout-flow's story map and Delete Ticket's scenarios, and its graph holds the story map")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+
+    @s.when("the Person opens the Knowledge Graph app")
+    def _(world):
+        world.trees = world.data_of(session_of(world).graph_trees(paths=LISTED_WITH_SCENARIOS))["trees"]
+
+    @s.then("the Stories practice tree shows, with Delete Ticket's scenarios still not read")
+    def _(world):
+        stories = [tree for tree in world.trees if node_sent(tree)["node_id"].startswith("stories:")]
+        expect((len(stories), unread_of(world, [SCENARIOS]))).to(equal((1, [SCENARIOS])))
+
+    @s.when("the Person opens the epic Manage Tickets, then its sub-epic Remove Tickets")
+    def _(world):
+        stories = next(tree for tree in world.trees if node_sent(tree)["node_id"].startswith("stories:"))
+        opened = world.data_of(session_of(world).graph_branch(node_id=node_sent(stories)["node_id"], paths=LISTED_WITH_SCENARIOS))
+        story_map = branch_named(world, opened["children"], "Story Map")
+        world.remove_tickets = branch_named(world, branch_named(world, story_map["children"], "Manage Tickets")["children"], "Remove Tickets")
+
+    @s.then("Remove Tickets shows Delete Ticket, from the story map alone, with Delete Ticket's scenarios still not read")
+    def _(world):
+        expect(("Delete Ticket" in child_names(world.remove_tickets), unread_of(world, [SCENARIOS]))).to(equal((True, [SCENARIOS])))
+
+    @s.when("the Person opens Delete Ticket")
+    def _(world):
+        world.delete_ticket = branch_named(world, world.remove_tickets["children"], "Delete Ticket")
+
+    @s.then("Delete Ticket shows its scenario a ticket is deleted, read from its scenarios file")
+    def _(world):
+        expect(("a ticket is deleted" in child_names(world.delete_ticket), unread_of(world, [SCENARIOS]))).to(equal((True, [])))
