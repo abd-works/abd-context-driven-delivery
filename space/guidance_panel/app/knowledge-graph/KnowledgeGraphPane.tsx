@@ -6,6 +6,7 @@ import { useGraphLoad } from './explorer/graph-load';
 import { useGraphChangesFollowed } from './explorer/graph-changes';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
 import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
+import { idsAt, keysAbove } from './explorer/places-followed';
 import { GraphView } from './graph/GraphView';
 import type { NodeEditing } from './graph/node-graph-view';
 import { NODE_VIEWS } from './graph/practice-node-views';
@@ -36,7 +37,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
   useServerProgress(status);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths }, rulesCounted ?? '');
   const graph = useGraphLoad(filter, status, practicesOn === null || patternsOn === null ? null : `${practicesOn};${patternsOn}`);
-  const following = useWindowFollowing(filter, nodes);
+  const following = useWindowFollowing(filter, nodes, session);
   // An edit made anywhere, such as by a chat, reads again the entries it changed (GraphChangesFollowed).
   useGraphChangesFollowed(session, filter);
   // The Node Editor's edits are sent as the tree's own are while this pane shows: drawn on the tree at once, with
@@ -130,6 +131,10 @@ function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShow
   const { trees } = filter;
   // Another window names a node without its rules, and a tree read again may hold others.
   useEffect(() => nodes.acceptRules((nodeId) => trees.rulesHeldBy(nodeId)), [nodes, trees, ids.join('\n')]);
+  // The nodes a file holds that a pane of this page this one follows selected: marked, and the entries above them opened.
+  const { placesFollowed } = following;
+  const marked = [...ids, ...idsAt(trees.entries, placesFollowed)];
+  const opening = keysAbove(trees.entries, placesFollowed);
   return (
     <div className="split">
       <GraphView
@@ -137,7 +142,8 @@ function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShow
         loading={status.loading || waitingFor !== ''}
         loadingLabel={waitingFor || status.label}
         loadingLog={status.log}
-        selectedIds={ids}
+        selectedIds={marked}
+        openedFor={opening}
         activeRule={rule}
         rulesShownOf={rulesShownOf}
         onSelect={(selection, also) => void following.choose(selection, also)}

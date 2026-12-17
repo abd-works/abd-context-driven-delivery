@@ -145,15 +145,33 @@ export class FilesPage {
   }
 
   // Joins the project's windows and follows the one driving this page: a selection shows the nodes it names, or opens the
-  // first file it names. The Content Viewer's and the Node Editor's windows join from their panes, only while each pane
-  // shows, so a pane turned off never takes the parent nobody sees (ContentViewerPane, NodeEditorPane).
+  // first file it names. A selection made in another pane of this page, such as the Knowledge Graph app, shows already,
+  // since the page's panes share it: the File Explorer marks the files that hold it (markFilesOf). The Content Viewer's
+  // and the Node Editor's windows join from their panes, only while each pane shows, so a pane turned off never takes the
+  // parent nobody sees (ContentViewerPane, NodeEditorPane).
   private followWindows(): () => void {
-    const stopSelection = this.sync.onSelection((selection, window) => (isPaneOfThisPage(window) ? undefined : this.followSelection(selection)))
+    const stopSelection = this.sync.onSelection((selection, window) => (isPaneOfThisPage(window) ? this.markFilesOf(selection) : this.followSelection(selection)))
     const leave = this.sync.start()
     return () => {
       stopSelection()
       leave()
     }
+  }
+
+  // What a pane of this page the File Explorer follows selected: the files it names, else the files that hold the nodes
+  // it names, marked, with every folder above them open, so the person sees where it is (card 9a1f2d152e84; the person,
+  // 2026-12-17: "you need to find the file from the node"). Nothing opens, and nothing is said back.
+  private async markFilesOf(selection: SyncedSelection): Promise<void> {
+    const named = selection.files.map(file => this.nodes.pathOf(file.path))
+    const files = named.length ? [...new Set(named)] : await this.nodes.filesOf(selection.nodeIds)
+    this.store.change(() => ({ followedFiles: files }))
+    this.fileBar.openAbove(files)
+  }
+
+  // The files the File Explorer marks: the one open, and those that hold what the pane it follows selected.
+  get markedFiles(): string[] {
+    const { openPath, followedFiles } = this.state
+    return openPath ? [openPath, ...followedFiles] : followedFiles
   }
 
   private async followSelection(selection: SyncedSelection): Promise<void> {
@@ -369,7 +387,7 @@ export class FilesPage {
   // A file a person chooses from the list opens whole and alone, in place of the nodes chosen.
   async open(path: string): Promise<void> {
     this.showsLinkedLine = false
-    this.store.change(({ graph }) => ({ nodes: [], moreFiles: [], graph: { ...graph, selected: [] } }))
+    this.store.change(({ graph }) => ({ nodes: [], moreFiles: [], followedFiles: [], graph: { ...graph, selected: [] } }))
     this.sync.selected({ nodeIds: [], files: [{ path }] })
     await this.openAt(path)
   }
@@ -417,7 +435,7 @@ export class FilesPage {
   async showLines(selected: SelectedNode[]): Promise<void> {
     const [first, ...others] = [...new Set(selected.map(node => node.lines.path))]
     if (!first) return
-    this.store.change(({ graph }) => ({ nodes: [], graph: { ...graph, selected } }))
+    this.store.change(({ graph }) => ({ nodes: [], followedFiles: [], graph: { ...graph, selected } }))
     this.sync.selected({ nodeIds: [...new Set(selected.map(node => node.nodeId))], files: selected.map(node => ({ path: node.lines.path, start: node.lines.start_line, end: node.lines.end_line, nodeId: node.nodeId })) })
     this.showsLinkedLine = false
     if (this.state.openPath === first && this.state.file) await this.refreshOpen()

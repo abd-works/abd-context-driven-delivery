@@ -19,6 +19,8 @@ type GraphViewProps = {
   // Whether the guidance panel's Rules is on: off, no entry shows its rules or is marked as breaking one.
   rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[];
   onSelect: (selection: GraphSelection, also: boolean) => void;
+  // The keys of entries to open, so a node another pane selected shows, as the trees hold the entries above it.
+  openedFor?: string[];
   // Reads the entries a closed entry left out, the first time a person opens it.
   onOpenBranch: (nodeId: string) => Promise<void>;
   editing: NodeEditing;
@@ -63,8 +65,12 @@ class OpenEntries {
   }
 }
 
-export function GraphView({ trees, loading, loadingLabel, loadingLog = [], selectedIds, activeRule, rulesShownOf, onSelect, onOpenBranch, editing, onOpenViolations }: GraphViewProps) {
+export function GraphView({ trees, loading, loadingLabel, loadingLog = [], selectedIds, activeRule, rulesShownOf, onSelect, openedFor = [], onOpenBranch, editing, onOpenViolations }: GraphViewProps) {
   const opened = new OpenEntries(useState<ReadonlySet<string>>(() => new Set()));
+  const toOpen = openedFor.join('\n');
+  useEffect(() => {
+    if (openedFor.length) opened.opened(openedFor);
+  }, [toOpen]);
   return (
     <div className="panel" data-testid="practice-graph-tree">
       <ul className="tree">

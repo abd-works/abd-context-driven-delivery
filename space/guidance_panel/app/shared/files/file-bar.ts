@@ -141,6 +141,12 @@ export class FileBar {
     })
   }
 
+  // Every folder down to each file at paths opens, so a file marked there shows, as a file the parent selected does.
+  openAbove(paths: string[]): void {
+    const above = paths.flatMap(path => foldersAbove(this.tree, path))
+    this.store.change(({ fileBar }) => ({ fileBar: { ...fileBar, openFolders: { ...fileBar.openFolders, ...Object.fromEntries(above.map(path => [path, true])) } } }))
+  }
+
   // The width the person dragged the bar to, kept between its narrowest and widest, and remembered in this browser so
   // the next page opens at it.
   resize(width: number): void {

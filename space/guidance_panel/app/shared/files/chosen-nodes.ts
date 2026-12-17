@@ -227,6 +227,32 @@ export class ChosenNodes {
     return this.markedIn(this.page.sync)
   }
 
+  // The nodes nodeIds marked in the pane that joins the project's windows as window, as a pane of this page it follows
+  // selected them: the pane marks them while it does not drive, and chooses none, so it says nothing back and the
+  // Content Viewer stays as the pane it follows left it.
+  markIn(window: WindowSync, nodeIds: string[]): void {
+    this.store.change(({ pressed }) => ({ pressed: { ...pressed, [window.id]: nodeIds.map(nodeId => ({ nodeId, nodePath: '' })) } }))
+  }
+
+  // The files that hold the nodes nodeIds, as the page lists them: each node's own file, as the graph answers its lines,
+  // or, for a node of no lines of its own, such as a folder's, every file listed whose lines it covers. A node that does
+  // not read is told and holds no file.
+  async filesOf(nodeIds: string[]): Promise<string[]> {
+    const held = await Promise.all(nodeIds.map(nodeId => this.filesHolding(nodeId)))
+    return [...new Set(held.flat())]
+  }
+
+  private async filesHolding(nodeId: string): Promise<string[]> {
+    try {
+      const lines = (await this.graph.source(nodeId))?.node.source
+      if (lines && lines.file !== '.') return [this.pathOf(lines.file)]
+      return (await this.rangesOf(nodeId, this.page.graph.paths)).map(range => this.pathOf(range.path))
+    } catch (failure) {
+      this.page.notices.fail(`The file that holds a node the File Explorer follows did not read: ${reasonOf(failure)}`, `Finding the file of ${nodeId}, calling graph.source`, { kind: 'file_display' })
+      return []
+    }
+  }
+
   // Follows another window: the nodes it chose are chosen here, unless they are chosen already.
   async follow(selection: SyncedSelection): Promise<void> {
     if (this.page.viewerSync.isOff || selection.nodeIds.join('\n') === this.ids.join('\n')) return

@@ -92,38 +92,39 @@ export function FileListView({ page }: { page: FilesPage }) {
   return (
     <ul className="file-list" aria-label="Files">
       {page.fileBar.entries.map(entry => (
-        <FileEntryView key={entry.path} page={page} entry={entry} isOpen={entry.path === state.openPath} />
+        <FileEntryView key={entry.path} page={page} entry={entry} isOpen={page.markedFiles.includes(entry.path)} />
       ))}
     </ul>
   )
 }
 
-// The files in their folder tree, as Windows Explorer shows it: folders open and close, each level indented.
+// The files in their folder tree, as Windows Explorer shows it: folders open and close, each level indented. The files
+// marked are the one open and those that hold what the pane the File Explorer follows selected (FilesPage.markedFiles).
 function FileFoldersView({ page }: { page: FilesPage }) {
-  const { openPath } = useFilesState(page)
+  useFilesState(page)
   return (
     <ul className="file-tree" role="tree" aria-label="Folders">
-      <FolderContentsView page={page} folder={page.fileBar.tree} openPath={openPath} />
+      <FolderContentsView page={page} folder={page.fileBar.tree} marked={page.markedFiles} />
     </ul>
   )
 }
 
 // What a folder holds: its folders, then its files.
-function FolderContentsView({ page, folder, openPath }: { page: FilesPage; folder: FileFolder; openPath: string }) {
+function FolderContentsView({ page, folder, marked }: { page: FilesPage; folder: FileFolder; marked: string[] }) {
   return (
     <>
       {folder.folders.map(inner => (
-        <FileFolderView key={inner.path} page={page} folder={inner} openPath={openPath} />
+        <FileFolderView key={inner.path} page={page} folder={inner} marked={marked} />
       ))}
       {folder.files.map(entry => (
-        <FileEntryView key={entry.path} page={page} entry={entry} isOpen={entry.path === openPath} />
+        <FileEntryView key={entry.path} page={page} entry={entry} isOpen={marked.includes(entry.path)} />
       ))}
     </>
   )
 }
 
 // One folder: a row that opens and closes it, and what it holds, one level in, while it is open.
-function FileFolderView({ page, folder, openPath }: { page: FilesPage; folder: FileFolder; openPath: string }) {
+function FileFolderView({ page, folder, marked }: { page: FilesPage; folder: FileFolder; marked: string[] }) {
   const isOpen = page.fileBar.isOpen(folder)
   return (
     <li role="treeitem" aria-expanded={isOpen}>
@@ -134,7 +135,7 @@ function FileFolderView({ page, folder, openPath }: { page: FilesPage; folder: F
       </button>
       {isOpen ? (
         <ul className="file-tree-level" role="group">
-          <FolderContentsView page={page} folder={folder} openPath={openPath} />
+          <FolderContentsView page={page} folder={folder} marked={marked} />
         </ul>
       ) : null}
     </li>

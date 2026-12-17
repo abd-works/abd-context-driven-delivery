@@ -92,6 +92,9 @@ export type FilesState = {
   // The nodes pressed in each pane, by the id it joins the project's windows with, which that pane marks while it does
   // not drive the Content Viewer (ChosenNodes.markedIn).
   pressed: Record<string, PressedPlace[]>
+  // The files that hold what the pane of this page the File Explorer follows selected, such as the story map of a story
+  // the Knowledge Graph app chose, which the File Explorer marks while it follows; none once a file is opened in it.
+  followedFiles: string[]
   // The node chosen last in any pane, which the Node Editor edits; none until a person chooses one (chosen-nodes.ts).
   edited: EditedNode | null
   // The other files open beside the first, each holding lines asked for, such as a fold-out's; none otherwise.
@@ -137,6 +140,7 @@ export const NO_FILES: FilesState = {
   linked: null,
   nodes: [],
   pressed: {},
+  followedFiles: [],
   edited: null,
   moreFiles: [],
   collapsedFiles: [],
