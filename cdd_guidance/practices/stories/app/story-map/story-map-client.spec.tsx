@@ -574,6 +574,106 @@ describe('a story map read and edited at once', () => {
   })
 })
 
+// Save Story Map Edit Through Domain, the outline 'A node added in the Story UI editor shows once, where it was added'
+// (card 401e539ea0f7, from the review of 9a91d2ce9b18): an add draws only where it placed its node once its save
+// answers a map holding it (placedOnly), for every kind the page adds, not only an epic.
+describe('A node added in the Story UI editor shows once, where it was added', () => {
+  const ADDED = 'st-new0001'
+  const subEpic = (map: StoryMapData, stories: StoryMapData['epics'][number]['stories']): StoryMapData => ({ ...map, epics: [{ ...map.epics[0]!, epics: [{ ...map.epics[0]!.epics[0]!, stories }] }] })
+  const [OPEN, TRACE] = CHECKOUT_FLOW.epics[0]!.epics[0]!.stories as [StoryMapData['epics'][number]['stories'][number], StoryMapData['epics'][number]['stories'][number]]
+  const NEW_STORY = story(ADDED, 'Open Graph Side Panel From Board')
+  const STORY_LAST = subEpic(CHECKOUT_FLOW, [OPEN, TRACE, NEW_STORY])
+  const STORY_BEFORE = subEpic(CHECKOUT_FLOW, [OPEN, NEW_STORY, TRACE])
+  const STORY_DELIVERED: StoryMapData = { ...STORY_BEFORE, increments: [{ ...STORY_BEFORE.increments[0]!, stories: [...STORY_BEFORE.increments[0]!.stories, { file: FILE, read_path: ADDED }] }] }
+  const openStory = (map: StoryMapData) => map.epics[0]!.epics[0]!.stories[0]!
+  const withOpenStory = (map: StoryMapData, changed: (held: ReturnType<typeof openStory>) => ReturnType<typeof openStory>) => subEpic(map, [changed(openStory(map)), ...map.epics[0]!.epics[0]!.stories.slice(1)])
+  const WITH_SCENARIO = withOpenStory(WITH_EXAMPLES, held => ({ ...held, scenarios: [...held.scenarios, { ...node('sc-new0001', 'A press opens the board', 'Scenario'), steps: [], examples: [] }] }))
+  const WITH_STEP = withOpenStory(WITH_EXAMPLES, held => ({ ...held, scenarios: [{ ...held.scenarios[0]!, steps: [...held.scenarios[0]!.steps, step('st-new0002', 'Given', 'the board is open')] }] }))
+  const WITH_INCREMENT: StoryMapData = { ...CHECKOUT_FLOW, increments: [...CHECKOUT_FLOW.increments, { ...node('in-new0001', 'Trace Work Across Apps', 'Increment'), stories: [] }] }
+  // Every drawing the views were told of while the add saved and once it answered, as the counts of the node named.
+  const drawnWhileAdding = async (client: StoryMapClient, named: () => string[], add: () => Promise<unknown>) => {
+    const shown: number[] = []
+    client.onChanged(() => shown.push(named().length))
+    await add()
+    return shown
+  }
+  const sentAnswering = (answers: Record<string, unknown>, map: StoryMapData) => new StoryMapClient(new StoryMapApi(() => {}, serverAnswering(answers)), map)
+
+  it('should never show a story added before another in an increment twice, and show it once before that story, in the increment', async () => {
+    const client = sentAnswering({ '/new-story': STORY_LAST, '/move-before': STORY_BEFORE, '/add-story': STORY_DELIVERED }, CHECKOUT_FLOW)
+    const row = () => rowsOf(client)[0]!
+    const shown = await drawnWhileAdding(client, () => row().stories.filter(each => each.name === NEW_STORY.name).map(each => each.id), () => row().newStory(NEW_STORY.name, row().stories[1], client.incrementsOnPage[0]))
+    expect([Math.max(...shown), row().stories.map(each => each.name), storyNamed(client, NEW_STORY.name).increment?.id]).toEqual([1, [OPEN.name, NEW_STORY.name, TRACE.name], INCREMENT])
+  })
+
+  it('should keep a story added before another in an increment in its place and its increment while its move and its giving save', async () => {
+    const client = sentAnswering({ '/new-story': STORY_LAST, '/move-before': STORY_BEFORE, '/add-story': STORY_DELIVERED }, CHECKOUT_FLOW)
+    const row = () => rowsOf(client)[0]!
+    const places = new Set<string>()
+    client.onChanged(() => places.add(`${row().stories.map(each => each.name).join(' | ')} @ ${storyNamed(client, NEW_STORY.name)?.increment?.id ?? 'none'}`))
+    await row().newStory(NEW_STORY.name, row().stories[1], client.incrementsOnPage[0])
+    expect([...places]).toEqual([`${OPEN.name} | ${NEW_STORY.name} | ${TRACE.name} @ ${INCREMENT}`])
+  })
+
+  it('should never show a scenario added twice, and show it once last under its story', async () => {
+    const client = sentAnswering({ '/new-scenario': WITH_SCENARIO }, WITH_EXAMPLES)
+    const scenarios = () => rowsOf(client)[0]!.stories[0]!.scenarios.map(each => each.name)
+    const shown = await drawnWhileAdding(client, () => scenarios().filter(name => name === 'A press opens the board'), () => rowsOf(client)[0]!.stories[0]!.newScenario('A press opens the board'))
+    expect([Math.max(...shown), scenarios()]).toEqual([1, ['A press opens the editor', 'A press opens the board']])
+  })
+
+  it('should never show a step added twice, and show it once last under its scenario', async () => {
+    const client = sentAnswering({ '/new-step': WITH_STEP }, WITH_EXAMPLES)
+    const steps = () => rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps.map(each => each.name)
+    const shown = await drawnWhileAdding(client, () => steps().filter(name => name === 'the board is open'), () => rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('given', 'the board is open'))
+    expect([Math.max(...shown), steps()]).toEqual([1, ['the chat bar is open', 'the board is open']])
+  })
+
+  it('should never show an increment added twice, and show it once last among the increments', async () => {
+    const client = sentAnswering({ '/new-increment': WITH_INCREMENT }, CHECKOUT_FLOW)
+    const increments = () => client.incrementsOnPage.map(each => each.name)
+    const shown = await drawnWhileAdding(client, () => increments().filter(name => name === 'Trace Work Across Apps'), () => client.addIncrement('Trace Work Across Apps'))
+    expect([Math.max(...shown), increments()]).toEqual([1, ['Integrate Practice Content Editor Apps', 'Trace Work Across Apps']])
+  })
+})
+
+// Save Story Map Edit Through Domain, 'A read begun before an edit and answered after it leaves the edit shown' (card
+// 401e539ea0f7): the page's own read every two seconds numbers each read as it starts (useStoryMapReading), so the
+// page, not only a client called by hand, drops a read begun before the rename and answered after it.
+describe('A read begun before an edit and answered after it leaves the edit shown', () => {
+  const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
+  const RENAMED = 'Open Editor Apps From Chat Bar'
+  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const json = (answer: unknown) => new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+  const renamedIn = (map: StoryMapData): StoryMapData => JSON.parse(JSON.stringify(map).replace(`"${SUB_EPIC_NAME}"`, `"${RENAMED}"`))
+
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+
+  it('should still show the rename once the read begun before it answers', async () => {
+    // The first read answers at once; the next, begun by the two-second timer, answers only when the spec lets it, with
+    // the map as it was before the rename; the rename answers the renamed map at once.
+    let reads = 0
+    let answerRead: () => void = () => {}
+    const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path.endsWith('/cdd/progress')) return json([])
+      if (path.endsWith('/show')) return ++reads === 1 ? json(CHECKOUT_FLOW) : readAnswered.then(() => json(CHECKOUT_FLOW))
+      return json(renamedIn(CHECKOUT_FLOW))
+    })
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByDisplayValue(SUB_EPIC_NAME)
+    await later(2_100)
+    const field = screen.getByDisplayValue(SUB_EPIC_NAME)
+    fireEvent.change(field, { target: { value: RENAMED } })
+    fireEvent.blur(field)
+    await waitFor(() => expect(screen.getAllByDisplayValue(RENAMED).length).toBeGreaterThan(0))
+    answerRead()
+    await later(100)
+    // The lane's drop place is named from the map drawn, not from the name field, which keeps what was typed.
+    expect([reads, screen.queryAllByLabelText(`Drop inside ${SUB_EPIC_NAME}`).length, screen.queryAllByLabelText(`Drop inside ${RENAMED}`).length]).toEqual([2, 0, 1])
+  })
+})
+
 // Each format the fidelity offers shows one badge, coloured by where it stands against the session graph's change log;
 // clicking a format that is off, behind or failed activates it, which writes every change it is missing.
 describe("a story map's format badges", () => {
