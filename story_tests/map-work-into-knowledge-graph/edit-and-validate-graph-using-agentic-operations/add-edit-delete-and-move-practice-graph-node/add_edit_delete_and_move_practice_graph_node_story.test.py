@@ -180,6 +180,13 @@ _SHOP = {
     _LEDGER_CODE: "class Ledger:\n    balance: int\n\n    def record(self, entry: str) -> str:\n        return entry\n",
 }
 _OPEN_A_BOARD = f"{_OPEN_ANY_BOARD}/open-a-board"
+# Ledger as code that reads its fields through read-only properties writes it, with no constructor yet, its card listing
+# them as properties.
+_READ_ONLY_SHOP = {
+    "shop/.context/module-context.md": "# shop\n",
+    _SHOP_CARD: "# shop\n\n## Ledger\n\n------\n+ owner: str {property}\n+ note: str {property}\n----\n",
+    _LEDGER_CODE: "class Ledger:\n    @property\n    def owner(self) -> str:\n        return self._owner\n\n    @property\n    def note(self) -> str:\n        return self._note\n",
+}
 
 # The story Close Any Board beside Open Any Board, its scenario Close a board in a scenarios file of its own in its
 # story's folder, which story.move_scenarios_to moves into the scenarios file of Open Boards.
@@ -561,3 +568,15 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             self.project.call_from_chat("scenario.move_before", file=SCENARIOS_FILE, read_path=OPEN_A_BOARD, other={"file": SCENARIOS_FILE, "read_path": f"{_CLOSE_ANY_BOARD}/shut-a-board"})
         with then("the browser story test holds Open a board's describe inside Close Any Board's, after Close a board's and before Lock a board's"):
             expect(self.project.text_of(_BROWSER_TEST)).to(equal(f"{_BROWSER_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Close Any Board', _CLOSE, _OPEN, _LOCK)}"))
+    with scenario("A constructor added on the card of a class whose code reads its fields through read-only properties sets the field behind each property"):
+        with given("the model card of the module shop holds the class Ledger, whose code in shop/ledger.py reads owner and note through read-only properties, each answering its private field"):
+            self.shop = EditedProject(_READ_ONLY_SHOP)
+        with when("the Agent adds the constructor Ledger(owner: str, note: str = \"\") on Ledger's card through ooad-class.new_member"):
+            self.shop.call("ooad-class.new_member", file=_SHOP_CARD, read_path="shop/ledger", declaration='Ledger(owner: str, note: str = "")')
+        with then("shop/ledger.py declares the constructor with note's default as the card writes it, setting the private fields _owner and _note"):
+            expect(self.shop.texts[_LEDGER_CODE]).to(contain('    def __init__(self, owner: str, note: str = "") -> None:\n        self._owner = owner\n        self._note = note\n'))
+        with and_("a Ledger made from that code with the owner Pat alone answers Pat as its owner and an empty note"):
+            made: dict = {}
+            exec(self.shop.texts[_LEDGER_CODE], made)
+            ledger = made["Ledger"]("Pat")
+            expect((ledger.owner, ledger.note)).to(equal(("Pat", "")))

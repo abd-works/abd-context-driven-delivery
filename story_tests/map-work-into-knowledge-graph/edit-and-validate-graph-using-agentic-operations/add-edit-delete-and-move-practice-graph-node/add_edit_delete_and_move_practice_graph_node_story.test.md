@@ -207,3 +207,10 @@
 *Given* the story Close Any Board holds the scenarios Close a board, Shut a board and Lock a board, and the browser story test of Open Boards describes Close a board and Lock a board inside Close Any Board's describe, but not Shut a board  
 *When* the Agent moves Open a board just before Shut a board through scenario.move_before  
 *Then* the browser story test holds Open a board's describe inside Close Any Board's, after Close a board's and before Lock a board's
+
+#### Scenario: A constructor added on the card of a class whose code reads its fields through read-only properties sets the field behind each property
+
+*Given* the model card of the module shop holds the class Ledger, whose code in shop/ledger.py reads owner and note through read-only properties, each answering its private field  
+*When* the Agent adds the constructor Ledger(owner: str, note: str = "") on Ledger's card through ooad-class.new_member  
+*Then* shop/ledger.py declares the constructor with note's default as the card writes it, setting the private fields _owner and _note  
+  *And* a Ledger made from that code with the owner Pat alone answers Pat as its owner and an empty note
