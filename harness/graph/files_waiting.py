@@ -458,6 +458,11 @@ def joined_or_why(path: Path, beginning: str | None, tools: str | None, now: str
     return (None, f"and {why_not}") if why_not else (joined, "")
 
 
+def is_held_by_a_hand(why: str) -> bool:
+    """Whether why, what a file waits for, is what somebody else wrote there outside the session, or took away."""
+    return why.startswith(_OUTSIDE) or why == TAKEN_AWAY
+
+
 def text_on_disk(path: Path) -> str | None:
     """The text the file at path holds on disk; None for one that is not there."""
     try:

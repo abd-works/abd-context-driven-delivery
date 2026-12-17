@@ -269,6 +269,30 @@ with description("a change that waits, discarded") as self:
         with it("should have that format stop waiting, with no file written then or later"):
             expect((self.refused, self.texts, self.after, self.synched["waiting"])).to(equal(("", {**FILES, CARD: TASK[CARD]}, {**FILES, CARD: TASK[CARD]}, [])))
 
+        # Card 1b8045e1e563: changes 1124-1128 waited on space/kanban/ticket.py, changed by hand where the edits wrote and
+        # holding them already; graph.synch could not join the two and graph.discard with format python was refused,
+        # "python does not wait for it", so every later edit of the file waited behind them.
+        with context("whose file of that format waits, changed outside the session where the edit wrote"):
+            with before.all:
+                shop = Shop()
+                shop.callers
+                shop.write(MINE)
+                shop.renamed()
+                self.refused, self.discarded, self.shown = _discarded(shop, format="python"), shop.project.texts, shop.lines_shown
+                self.synched, self.texts = shop.called("graph.synch"), shop.project.texts
+
+            with it("should have that file stop waiting, its words as they are, with no file written"):
+                expect((self.refused, self.discarded)).to(equal(("", {**FILES, CARD: TASK[CARD], CALLER: MINE})))
+
+            with it("should have the next synch write the edit in the files that waited only with that one"):
+                expect(self.texts).to(equal({**TASK, CALLER: MINE}))
+
+            with it("should have the graph show that file as it is"):
+                expect(self.shown).to(equal("def mine(job: Job) -> None:"))
+
+            with it("should leave nothing waiting for a synch"):
+                expect(self.synched["waiting"]).to(equal([]))
+
     with context("that nothing waits for"):
         with before.all:
             shop = Shop()

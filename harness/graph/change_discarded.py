@@ -16,7 +16,7 @@ from harness.graph.drawn_ids import DrawnKeys
 from harness.graph.edit_in_log import EditInLog, FileWrite, same_text, text_mark, with_endings_of
 from harness.graph.edits_left_halfway import holds_still
 from harness.graph.files_of_edit import FilesOfEdit, edit_whole
-from harness.graph.files_waiting import joined_or_why, text_on_disk
+from harness.graph.files_waiting import is_held_by_a_hand, joined_or_why, text_on_disk
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.graph_synch import GraphSynch
 from harness.graph.practice_drawings import PracticeDrawings
@@ -55,13 +55,28 @@ class ChangeDiscarded:
 
     def in_format(self, format: str) -> None:
         """Have format alone stop waiting for the change, its files as they are: each fidelity that waits for it there
-        holds it from now on."""
+        holds it from now on, and each file of format that waits for the edit that made it, because somebody else wrote
+        there outside the session or took it away, waits no more and is read as it is (card 1b8045e1e563). The other
+        files of format that waited only with that one are written by the next synch."""
+        edit = self._log.edit_held(self._position)
         with self._graph.synch_turn():
             waiting = [each for each in self._waiting_formats(self._position) if each.format == format]
-            if not waiting:
+            held = [file for file, why in (edit.waits.items() if edit is not None else ()) if is_held_by_a_hand(why) and Format.from_extension(Path(file).suffix).name == format]
+            if not waiting and not held:
                 raise self._refused(f"{format} does not wait for it. {self._what_waits}")
             for each in waiting:
                 self._log.wrote(each, self._position)
+            for file in held:
+                self._log.stops_waiting(file, edit)
+        self._read_as_they_are(held)
+
+    def _read_as_they_are(self, files: list[str]) -> None:
+        """Have the graph read files again as the disk has them."""
+        paths = [self._on_disk(file) for file in files]
+        for path in paths:
+            self._graph.file_texts.forget(path)
+        if paths:
+            self._graph.reads.refresh([str(path) for path in paths], checks=False)
 
     def whole(self, call: ToolCall) -> None:
         """Undo the whole edit, take its changes out of the log, read its files again, and have each drawing that shows

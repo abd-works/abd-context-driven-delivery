@@ -754,6 +754,16 @@ class ChangeLog:
                     self._lines_kept(edit, only=file)
             self._taken_written(file, [edit.id for edit in edits])
 
+    def stops_waiting(self, file: str, edit: EditInLog) -> None:
+        """Keep that file waits no more for edit, its text as it is: somebody else's words there, which hold the edit
+        already or are to keep it out, as graph.discard with a format has it (card 1b8045e1e563). Kept as a write of it,
+        so the log read again lets go of the wait too, but with no lines of the edit kept for it, since it holds none."""
+        with self._lock:
+            if file not in edit.waits:
+                return
+            self._written_line(json.dumps({"written": file, "edits": [edit.id]}))
+            self._taken_written(file, [edit.id])
+
     def _taken_written(self, file: str, edits: list[str]) -> None:
         for edit in (self._edits.get(id) for id in edits):
             if edit is not None:
