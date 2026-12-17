@@ -709,6 +709,7 @@ with description("a language adapter"):
                 "cdd_guidance.practices.stories.model.story_map:StoryMap",
                 "cdd_guidance.practices.stories.model.story_map:Epic",
                 "cdd_guidance.practices.stories.model.story_map:Story",
+                "cdd_guidance.practices.stories.model.story_map:Scenario",
                 "cdd_guidance.practices.ux.model.nodes:Region",
                 "cdd_guidance.practices.ddd.model.nodes:ContextMapping",
                 "harness.graph.graph:Graph",
@@ -722,6 +723,7 @@ with description("a language adapter"):
             self.epic =(out / _ADAPTERS / "practices/stories/model/epic-views.tsx").read_text(encoding="utf-8")
             self.story_map = (out / _ADAPTERS / "practices/stories/model/story-map-views.tsx").read_text(encoding="utf-8")
             self.story = (out / _ADAPTERS / "practices/stories/model/story-views.tsx").read_text(encoding="utf-8")
+            self.scenario = (out / _ADAPTERS / "practices/stories/model/scenario-views.tsx").read_text(encoding="utf-8")
             self.region = (out / _ADAPTERS / "practices/ux/model/region-views.tsx").read_text(encoding="utf-8")
             self.stories = (out / _ADAPTERS / "practices/stories/stories-node-kinds.tsx").read_text(encoding="utf-8")
             self.graph_folder = out / _ADAPTERS / "harness/graph"
@@ -750,6 +752,17 @@ with description("a language adapter"):
             with it("should offer no child whose add needs more than its name, as a story's background needs its givens"):
                 offered = next(line for line in self.story.splitlines() if line.startswith("  childKinds: "))
                 expect(offered).not_to(contain("label: 'Background'"))
+
+            with it("should offer each child a tool written by hand adds, with what the tool is given besides the name typed, as a scenario's Then through new_step"):
+                expect(self.scenario).to(contain("{ label: 'Then', edit: (place, name) => new ScenarioEdits(place.file, place.read_path).newStep('then', name) }"))
+
+            with it("should offer every step type a scenario adds, Given, When and Then, in that order"):
+                offered = next(line for line in self.scenario.splitlines() if line.startswith("  childKinds: "))
+                expect([label for label in ("Given", "When", "Then") if f"label: '{label}'" in offered]).to(equal(["Given", "When", "Then"]))
+                expect(offered.index("label: 'Given'") < offered.index("label: 'When'") < offered.index("label: 'Then'")).to(be_true)
+
+            with it("should leave the operation a child is added through out of the node's own view, which the tree offers beside it"):
+                expect(self.scenario).to(contain("operations={offeredBeside('moveBefore', 'moveUnder', 'newStep', 'remove', 'rename')}"))
 
             with it("should name a node its tools find by its file alone by that file, as a story map's"):
                 expect(self.story_map).to(contain("{ label: 'Epic', edit: (place, name) => new StoryMapEdits(place.file).newEpic(name) }"))
@@ -816,7 +829,7 @@ with description("a language adapter"):
 
         with description("each practice's kinds"):
             with it("should list the kind of each node class of the practice"):
-                expect(self.stories).to(contain("export const STORIES_NODE_KINDS: NodeKind[] = [epicKind, storyKind, storyMapKind]"))
+                expect(self.stories).to(contain("export const STORIES_NODE_KINDS: NodeKind[] = [epicKind, scenarioKind, storyKind, storyMapKind]"))
 
         with context("the two kinds of generated view"):
             with context("with an object the knowledge graph holds no node of, as a session"):
