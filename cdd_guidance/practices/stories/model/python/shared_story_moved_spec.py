@@ -14,7 +14,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, SCENARIOS_FILE, SHARED_FILE, STORY, TWO_STORIES, BoardsProject, server_tier  # noqa: E402
-from cdd_guidance.practices.stories.model.python.shared_story_moved import SharedStoryMoved, StoriesNotParted  # noqa: E402
+from cdd_guidance.practices.stories.model.python.shared_story_moved import SharedScenarioMoved, SharedStoryMoved, StoriesNotParted  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 
 FOLDER = "story_tests/show-boards/open-boards"
@@ -130,3 +130,26 @@ with description("a story parted from a shared story file that registers scenari
         except StoriesNotParted as raised:
             refused = raised
         expect(refused is None).to(be_false)
+
+
+def _registered(story: str, scenario: str, said: str) -> str:
+    return f'@shared_stories.scenario("{story}", "{scenario}")\ndef _(s):\n    @s.then("{said}")\n    def _(world):\n        pass\n'
+
+
+_SHARED_HEAD = 'shared_stories = SharedStories("Open Boards")\n\n\n'
+_OPENED, _CLOSED, _SHUT = _registered("Open Any Board", "Open a board", "it opens"), _registered("Close Any Board", "Close a board", "it closes"), _registered("Close Any Board", "Shut a board", "it shuts")
+# Open a board is registered on line 4.
+_SHARED_TWO = f"{_SHARED_HEAD}{_OPENED}\n\n{_CLOSED}\n\n{_SHUT}"
+
+with description("a shared story file whose scenario moved under another story (issue 281)"):
+    with it("should register the scenario under that story, after the last of its scenarios"):
+        moved = SharedScenarioMoved(_SHARED_TWO).under(4, "Close Any Board", None)
+        expect(moved).to(equal(f"{_SHARED_HEAD}{_CLOSED}\n\n{_SHUT}\n\n{_OPENED.replace('Open Any Board', 'Close Any Board')}"))
+
+    with it("should register it just before the scenario of that story it goes before"):
+        moved = SharedScenarioMoved(_SHARED_TWO).under(4, "Close Any Board", "Shut a board")
+        expect(moved).to(equal(f"{_SHARED_HEAD}{_CLOSED}\n\n{_OPENED.replace('Open Any Board', 'Close Any Board')}\n\n{_SHUT}"))
+
+    with it("should register it under a story the file registers nothing of where it stands"):
+        moved = SharedScenarioMoved(_SHARED_TWO).under(4, "Print Any Board", None)
+        expect(moved).to(equal(_SHARED_TWO.replace('"Open Any Board"', '"Print Any Board"')))

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.source_code import PYTHON, CodeBody
+from cdd_guidance.practices.stories.model.python.shared_story_moved import SharedScenarioMoved
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import FIXTURE_FACT, Example, ExampleValue, Scenario, StepType, Story
 from cdd_guidance.practices.stories.model.story_map_files import source_at
@@ -270,6 +271,11 @@ class SharedStoryFile(StoryFile):
         if isinstance(func, ast.Attribute):
             return func.attr
         return func.id if isinstance(func, ast.Name) else ""
+
+    def scenario_moved_under(self, line: int, story: str, before: str | None) -> str:
+        """The text with the scenario whose statement opens on line, counted from 1, registered under story, just
+        before its scenario called before, else after its last (*SharedScenarioMoved*)."""
+        return SharedScenarioMoved(self.text).under(line, story, before)
 
 
 def is_shared_story_file(text: str) -> bool:

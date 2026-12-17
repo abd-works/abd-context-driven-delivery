@@ -172,3 +172,27 @@ with description("a page-tier story test whose steps call a member named it or d
         expect([(story.name, [(scenario.name, [step.text for step in scenario.steps]) for scenario in story.scenarios]) for story in story_file.stories]).to(
             equal([("Place Order", [("Order one book", ["a basket with no book", "the basket holds one book"])])])
         )
+
+
+def _described(story: str, *scenarios: str) -> str:
+    """story's describe, each of scenarios a describe inside it holding one test."""
+    inside = "\n".join(f"  test.describe('{name}', () => {{\n    test('Then it shows', async ({{ page }}) => {{\n      await page.check()\n    }})\n  }})\n" for name in scenarios)
+    return f"test.describe('{story}', () => {{\n{inside}}})\n"
+
+
+_HEAD = "import { test } from '@playwright/test'\n\n"
+# Open a board's describe opens on line 4, Close a board's on line 12, Shut a board's on line 18.
+_OPEN_AND_CLOSE = f"{_HEAD}{_described('Open Any Board', 'Open a board')}\n{_described('Close Any Board', 'Close a board', 'Shut a board')}"
+
+with description("a browser story test whose scenario moved under another story (issue 281)"):
+    with it("should hold the scenario's describe last inside that story's describe, its old story's left with none"):
+        moved = TypeScriptStoryMap().story_file("open-boards.story.ui.spec.ts", _OPEN_AND_CLOSE).scenario_moved_under(4, "Close Any Board", None)
+        expect(moved).to(equal(f"{_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Close Any Board', 'Close a board', 'Shut a board', 'Open a board')}"))
+
+    with it("should hold it just before the scenario of that story it goes before"):
+        moved = TypeScriptStoryMap().story_file("open-boards.story.ui.spec.ts", _OPEN_AND_CLOSE).scenario_moved_under(4, "Close Any Board", "Shut a board")
+        expect(moved).to(equal(f"{_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Close Any Board', 'Close a board', 'Open a board', 'Shut a board')}"))
+
+    with it("should give a story the file does not describe a describe of its own after the old story's"):
+        moved = TypeScriptStoryMap().story_file("open-boards.story.ui.spec.ts", _OPEN_AND_CLOSE).scenario_moved_under(4, "Print Any Board", None)
+        expect(moved).to(equal(f"{_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Print Any Board', 'Open a board')}\n{_described('Close Any Board', 'Close a board', 'Shut a board')}"))

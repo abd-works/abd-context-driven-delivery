@@ -78,6 +78,81 @@ class SharedStoryMoved:
         return named.value if isinstance(named, ast.Constant) else None
 
 
+class SharedScenarioMoved:
+    """*SharedScenarioMoved* is text, a shared story file, with one scenario registered under another story of its sub-epic: the call that registers it names that story, and its statement stands after that story's last scenario, or before the one it goes before; where the file registers nothing of that story, the statement stays where it stands (issue 281)."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def under(self, line: int, story: str, before: str | None) -> str:
+        """The text with the scenario whose statement opens on line, counted from 1, registered under story: just before
+        the statement of story's scenario called before, else after story's last; where the file registers nothing of
+        story, where it stands. Refused (*StoriesNotParted*) when no statement of one scenario opens on line."""
+        lines = self.text.splitlines(keepends=True)
+        registered = _Registered.every(self.text)
+        moved = next((each for each in registered if each.start == line and each.scenario is not None), None)
+        if moved is None:
+            raise StoriesNotParted(story, line)
+        lines[moved.named_on - 1] = moved.story_named(lines[moved.named_on - 1], story)
+        others = [each for each in registered if each.story == story and each is not moved]
+        if others:
+            following = next((each for each in others if before is not None and each.scenario == before), None)
+            self._put_beside(lines, moved, following or others[-1], following is not None)
+        return "".join(lines)
+
+    def _put_beside(self, lines: list[str], moved: _Registered, beside: _Registered, is_before: bool) -> None:
+        """Take moved's statement, with its comments and the blank lines above them, out of lines, and put it two blank
+        lines apart just before beside's, or just after it."""
+        first = moved.first_line(lines)
+        block = lines[first - 1:moved.end]
+        block[-1] = block[-1] if block[-1].endswith("\n") else f"{block[-1]}\n"
+        at = beside.first_line(lines) - 1 if is_before else beside.end
+        while first > 1 and not lines[first - 2].strip():
+            first -= 1
+        del lines[first - 1:moved.end]
+        at -= moved.end - first + 1 if at >= moved.end else 0
+        if at == len(lines) and lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines[at:at] = [*block, "\n", "\n"] if is_before else ["\n", "\n", *block]
+
+
+class _Registered:
+    """One statement of a shared story file that registers a scenario: its first and last line, counted from 1, the
+    story and scenario it names, none where it does not write a name there, and the line and offsets of the story's
+    name."""
+
+    def __init__(self, statement: ast.stmt, call: ast.Call) -> None:
+        self.start = min([statement.lineno, *(each.lineno for each in getattr(statement, "decorator_list", []))])
+        self.end = statement.end_lineno
+        names = [arg.value if isinstance(arg, ast.Constant) and isinstance(arg.value, str) else None for arg in call.args]
+        self.story = names[0] if len(names) > 1 else None
+        self.scenario = names[1] if len(names) > 1 else None
+        self._named = call.args[0] if call.args else None
+        self.named_on = self._named.lineno if self._named is not None else self.start
+
+    @classmethod
+    def every(cls, text: str) -> list[_Registered]:
+        """Each statement of text that registers one scenario, in the order the file writes them."""
+        found = []
+        for statement in ast.parse(text).body:
+            calls = [call for call in ast.walk(statement) if _registers(call)]
+            if len(calls) == 1:
+                found.append(cls(statement, calls[0]))
+        return found
+
+    def story_named(self, line: str, story: str) -> str:
+        """line, the one the story's name is written on, naming story instead."""
+        written = line.encode("utf-8")
+        return (written[:self._named.col_offset] + _quoted(story).encode("utf-8") + written[self._named.end_col_offset:]).decode("utf-8")
+
+    def first_line(self, lines: list[str]) -> int:
+        """Its first line with the comment lines just above it, counted from 1."""
+        first = self.start
+        while first > 1 and lines[first - 2].lstrip().startswith("#"):
+            first -= 1
+        return first
+
+
 def _registers(node: ast.AST) -> bool:
     """Whether node calls ``shared_stories.scenario(...)``."""
     return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == _SCENARIO

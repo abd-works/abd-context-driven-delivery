@@ -283,6 +283,67 @@ class ScreenSpecFile(StoryFile):
             return StepType.GIVEN
         return StepType.WHEN
 
+    def scenario_moved_under(self, line: int, story: str, before: str | None) -> str:
+        """The text with the describe or test of the scenario that opens on line, counted from 1, in a describe at the
+        file's top, moved with the comment lines above it into the describe of story: just before its scenario called
+        before, else after its last; into a describe of story's own, made just after the old story's, where the file
+        describes none. The text as it is when no scenario opens on line."""
+        text, describes = self.text, list(self._outermost(_DESCRIBE, self.text, 0))
+        held = [(describe, call) for describe, _ in describes for call in self._scenario_calls(describe) if self._line_at(call[1]) == line]
+        if not held:
+            return text
+        old, (_, opened, closed) = held[0]
+        start, stop = _block_bounds(text, opened, closed)
+        block = text[start:stop]
+        taken = self._taken_with_blank(start, stop)
+        into = next((describe for describe, _ in describes if describe.group("name") == story), None)
+        if into is None:
+            quote = old.group(1)
+            at = _block_bounds(text, old.start(), self._brackets.closing_bracket(old.end() - 1))[1]
+            put = f"\ntest.describe({quote}{story.replace(quote, chr(92) + quote)}{quote}, () => {{\n{block}}})\n"
+        else:
+            at, put = self._place_in(into, block, before)
+        # The later of the two changes first, so the place of the other stays where it was read.
+        if at >= taken[1]:
+            text = text[:at] + put + text[at:]
+        text = text[:taken[0]] + text[taken[1]:]
+        return text if at >= taken[1] else text[:at] + put + text[at:]
+
+    def _scenario_calls(self, describe: re.Match) -> list[tuple[str, int, int]]:
+        """Each describe and test inside describe, one at the file's top, that is a scenario: its name, where its call
+        starts in the file and where its callback closes."""
+        body, offset = self._callback(describe.end() - 1), describe.end()
+        nested = [(match, end) for match, end in self._outermost(_DESCRIBE, body, offset)]
+        tests = [(match, None) for match in _TEST.finditer(body) if not any(inner.start() <= match.start() < end for inner, end in nested)]
+        calls = [(match.group("name"), offset + match.start(), self._brackets.closing_bracket(offset + match.end() - 1)) for match, _ in nested + tests]
+        return sorted(calls, key=lambda call: call[1])
+
+    def _line_at(self, offset: int) -> int:
+        return self.text.count("\n", 0, offset) + 1
+
+    def _taken_with_blank(self, start: int, stop: int) -> tuple[int, int]:
+        """The text from start to stop, a scenario's block, with the blank line that parts it from the one above when it
+        is the last of its story, else the one below."""
+        text = self.text
+        below = text[stop:text.find("\n", stop) + 1 or len(text)]
+        above = text.rfind("\n", 0, max(start - 1, 0)) + 1
+        if not below.strip() and below:
+            return start, stop + len(below)
+        if start and not text[above:start].strip() and below.strip().startswith("}"):
+            return above, stop
+        return start, stop
+
+    def _place_in(self, describe: re.Match, block: str, before: str | None) -> tuple[int, str]:
+        """Where in the file block goes inside describe, and what is put there: just before its scenario called before,
+        a blank line after it, else after its last scenario, a blank line before it, else just inside its closing line."""
+        calls = self._scenario_calls(describe)
+        following = next((call for call in calls if before is not None and call[0] == before), None)
+        if following is not None:
+            return _block_bounds(self.text, following[1], following[2])[0], f"{block}\n"
+        if calls:
+            return _block_bounds(self.text, calls[-1][1], calls[-1][2])[1], f"\n{block}"
+        return self.text.rfind("\n", 0, self._brackets.closing_bracket(describe.end() - 1)) + 1, block
+
 
 def _block_bounds(text: str, opened: int, closed: int) -> tuple[int, int]:
     """Where the describe opened at opened and closed at closed stands in text: from the start of its line, the

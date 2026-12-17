@@ -1176,8 +1176,10 @@ class OpenedStoryMap(OpenedSections):
         each row of an outline a story test writes as a scenario, in each story test of format that writes one: into the
         story the second path names, just before the scenario at before there, or the first after it that the story test
         writes, or last (*ScenarioMovedInCode*); then have the knowledge graph read those story tests again. A block that
-        stands in that story already is moved there. Each story test is written or none is: refused (*StoryTestLeft*)
-        when a block cannot move with the code in it."""
+        stands in that story already is moved there. A shared or browser story test, which names the story in each
+        scenario's call or describe, has the scenario's call name the story it moved to, or its describe moved into that
+        story's (``_moved_where_named``). Each story test is written or none is: refused (*StoryTestLeft*) when a block
+        cannot move with the code in it."""
         texts, root = self._session.graph.file_texts, self._root_of_files
         old_story, new_story = (path.rpartition("/")[0] for path in paths)
         held = self._scenario_places(scenario, paths, format)
@@ -1189,16 +1191,10 @@ class OpenedStoryMap(OpenedSections):
         if old_story != new_story:
             there = self._story_tests_holding_it_under(new_story, scenario, {file for file, _ in held}, format)
             held = [(file, line) for file, line in held if file not in there and not self._stands_in(file, line, into.get(file, 0), format)]
-        if not held:
-            return
-        self._refuse_named_elsewhere(scenario, held, format)
-        following = self._first_written_from(new_story, before, format) if before else {}
-        story = self._practice.reading.in_graph.node_at_path(new_story)
-        moved = ScenarioMovedInCode(ScenarioPlaces(held, into, following), lambda file: "".join(texts.of(root / file)), lambda file: self._story_test_for_move(story.path, file, format))
-        try:
-            written = moved.written()
-        except StoryTestLeft as left:
-            raise StoryTestLeft(left.reason, left.line, left.call, left.file or held[0][0]) from left
+        named = {file: line for file, line in reversed(held) if self._is_named_by_story(file)}
+        written = self._moved_where_named(scenario, named, (old_story, new_story), before, format)
+        if rest := [(file, line) for file, line in held if file not in named]:
+            written.update(self._moved_in_blocks(rest, into, new_story, before, format))
         for file, text in written.items():
             long_path((root / file).parent).mkdir(parents=True, exist_ok=True)
             texts.write(root / file, text.splitlines(keepends=True))
@@ -1232,12 +1228,42 @@ class OpenedStoryMap(OpenedSections):
         stories = [place.line for node in self._practice.reading.in_graph.nodes("Story") for _, place in self.code_places_of(node.path, format) if place.file == file and place.line < line]
         return bool(story) and max(stories, default=0) == story
 
-    def _refuse_named_elsewhere(self, scenario: str, held: list[tuple[str, int]], format: str) -> None:
-        """Refuse the move of a scenario a browser or a shared story test writes, whose other files run it by its story's
-        name (*StoryTestLeft*)."""
-        for file, line in held:
-            if is_screen_spec_file(file) or SHARED_STORY_FILE in file.rpartition("/")[2]:
-                raise StoryTestLeft(f"stands in a story test other files run or a browser walks by its story's name, so {scenario} stays there: move it by hand, then call graph.synch", line, "".join(self._session.graph.file_texts.of(self._root_of_files / file)[line - 1:line]).strip(), file)
+    def _moved_in_blocks(self, held: list[tuple[str, int]], into: dict[str, int], new_story: str, before: str, format: str) -> dict[str, str]:
+        """The text of each story test of format that writes the scenario at held in a block of a story, the block moved
+        into the story at new_story, which opens on the line into names in each story test that writes it
+        (*ScenarioMovedInCode*)."""
+        texts, root = self._session.graph.file_texts, self._root_of_files
+        following = self._first_written_from(new_story, before, format) if before else {}
+        story = self._practice.reading.in_graph.node_at_path(new_story)
+        moved = ScenarioMovedInCode(ScenarioPlaces(held, into, following), lambda file: "".join(texts.of(root / file)), lambda file: self._story_test_for_move(story.path, file, format))
+        try:
+            return moved.written()
+        except StoryTestLeft as left:
+            raise StoryTestLeft(left.reason, left.line, left.call, left.file or held[0][0]) from left
+
+    def _is_named_by_story(self, file: str) -> bool:
+        """Whether file is a browser or a shared story test, which names the story in each scenario's describe or call."""
+        return is_screen_spec_file(file) or SHARED_STORY_FILE in file.rpartition("/")[2]
+
+    def _moved_where_named(self, scenario: str, named: dict[str, int], stories: tuple[str, str], before: str, format: str) -> dict[str, str]:
+        """The text of each of named, a browser or shared story test of format, with the scenario that opens on its line
+        there moved under the story at the second of stories, its old story at the first: just before the scenario at
+        before, else after that story's last, as the file's reader writes it (``scenario_moved_under``). Refused
+        (*StoryTestLeft*) when the story is of another sub-epic, whose story tests are other files: move it by hand."""
+        if not named:
+            return {}
+        texts, in_graph = self._session.graph.file_texts, self._practice.reading.in_graph
+        if stories[0].rpartition("/")[0] != stories[1].rpartition("/")[0]:
+            file, line = next(iter(named.items()))
+            raise StoryTestLeft(f"stands in a story test of its sub-epic that names its story, and {scenario} moved to a story of another sub-epic, so it stays there: move it by hand, then call graph.synch", line, "".join(texts.of(self._root_of_files / file)[line - 1:line]).strip(), file)
+        story, following = in_graph.node_at_path(stories[1]).name, in_graph.node_at_path(before).name if before else None
+        adapter, moved = self._practice.formats.adapter_class(format)(), {}
+        for file, line in named.items():
+            text = "".join(texts.of(self._root_of_files / file))
+            now = adapter.story_file(file, text).scenario_moved_under(line, story, following)
+            if now != text:
+                moved[file] = now
+        return moved
 
     def _first_written_from(self, story: str, before: str, format: str) -> dict[str, int]:
         """In each story test of format, the line of the first scenario of the story at story, from the one at before on,
