@@ -17,7 +17,7 @@ Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (th
 - [session](../../../space/kanban/.context/kanban-model.md#session): the work behind a ticket. It works in its workpath, and its files are named from there. The Files app reaches no file outside the session's roots.
 - [chat](../../../space/kanban/.context/kanban-model.md#chat): a Claude Code chat whose cdd-board mod checks in. Its queue holds the messages sent to it. A message is done once the chat's turn that worked on it has ended.
 - [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets): the guidance page's File Explorer and Content Viewer panes, opened beside the chat by a link that names the session, the panes to turn on, the file to open first and the chat that opened it (`space/guidance_panel/app/page-link.ts`); the guidance panel, not the link, chooses which files are listed. It never reads the board.
-- [practice](../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
+- [practice](../../../space/guidance_panel/.context/files-app-model.md#practicesessionoutput-spacesessionpracticespractice_session_outputpy): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
 - file manager: the session's reader and writer of the files under its roots (`space/session/files/file_manager.py`).
 - [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
 
@@ -63,7 +63,7 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 *And* checkout-flow is assigned the chat *checkout-chat*
 *When* the Person opens the stage's files from *checkout-chat*'s chat bar
 *Then* the guidance page's [File Explorer and Content Viewer](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) open beside the chat on checkout-flow's session, naming *checkout-chat*
-*And* its link names the session and the two panes and no fidelity, so the guidance panel's chosen stages and [practices](../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession) choose which files are listed
+*And* its link names the session and the two panes and no fidelity, so the guidance panel's chosen stages and [practices](../../../space/guidance_panel/.context/files-app-model.md#practicesessionoutput-spacesessionpracticespractice_session_outputpy) choose which files are listed
 *And* the chat bar draws no file, and no diagram is read into the chat
 *And* the Person can Toggle Practice In Files App there
 
