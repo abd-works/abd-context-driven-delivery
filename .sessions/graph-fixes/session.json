@@ -64,7 +64,7 @@
     }
   },
   "guidance": {
-    "version": 108,
+    "version": 109,
     "stages": [
       "discovery",
       "specification"
@@ -80,7 +80,7 @@
       "stories/scenarios",
       "stories"
     ],
-    "master_format": ""
+    "master_format": "code"
   },
   "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
   "overlays": [
