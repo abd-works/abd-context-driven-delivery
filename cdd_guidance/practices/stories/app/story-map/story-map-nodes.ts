@@ -163,23 +163,9 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
     return this.sentNode.description_text
   }
 
-  // Each edit below is shown on the page at once, drawn as the same entry made in the node's view draws, and saved
-  // through the node's own tool (StoryMapClient.edited).
-  rename(name: string): Answer {
-    return this.sentAsEntered({ operation: 'rename', values: { name } }, () => this.saved(tools => tools.rename(name)))
-  }
-
-  describe(this: StoryNodeOnPage<DescribedNodeTools>, description: string): Answer {
-    return this.sentAsEntered({ field: 'descriptionText', value: description }, () => this.saved(tools => tools.editDescription(description)))
-  }
-
-  remove(): Answer {
-    return this.sentAsEntered({ operation: 'remove', values: {} }, () => this.saved(tools => tools.remove()))
-  }
-
   // What the person entered on the node, drawn on the map the node is on at once (enteredOn) while send saves it: the
-  // one way an edit entered in the node's view, or made here, is shown and saved, on the map of the file holding the
-  // node, which a story's scenarios file has of its own.
+  // one way an edit entered in the node's view is shown and saved, on the map of the file holding the node, which a
+  // story's scenarios file has of its own.
   sentAsEntered(entry: NodeEntry, send: () => Answer): Answer {
     return this.map.edited(this.id, enteredOn(this.id, entry), send)
   }
@@ -562,7 +548,7 @@ export class ExampleOnPage {
 }
 
 // An increment and the stories it delivers.
-export class IncrementOnPage extends StoryNodeOnPage {
+export class IncrementOnPage extends StoryNodeOnPage<IncrementClientGenerated> {
   constructor(
     map: StoryMapClient,
     private readonly increment: IncrementData,

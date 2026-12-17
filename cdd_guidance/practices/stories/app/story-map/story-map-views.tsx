@@ -1477,7 +1477,6 @@ export function StoryHierarchyView({
             >
               <IncrementLabel
                 increment={inc}
-                edit={edit}
                 dragHandlers={makeDragHandlers(incDragRef, inc.id, () => increments.map((i) => i.id), (order) => edit(() => map.reorder(increments, order)))}
                 isFolded={folded.has(inc.id)}
                 onToggleFold={() => toggleIncrement(inc.id, (story) => inc.delivers(story))}
@@ -1573,6 +1572,7 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
       onDoubleClick={focusNameFieldOnDoubleClick}
       {...dragHandlers}
     >
+      <StoriesNodeViewGenerated node={lane} kind="epic">{(edited) => (<>
       <div className="type-label-row">
         <div className="type-label-left">
           {onAddAtHead && !lane.isBeingNamed && (
@@ -1602,13 +1602,13 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
               from={lane}
               adds={(name) => onAddAfter(named(name, newName))}
             />
-            <RemoveNodeButton title={names.remove} node={lane} onRemove={() => edit(() => lane.remove())} />
+            <RemoveNodeButton title={names.remove} node={lane} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, () => lane.saved((tools) => tools.remove()), false)} />
           </span>}
         </div>
       </div>
       {lane.isBeingNamed
         ? <NewNodeNameField node={lane} kind={kind} placeholder={names.placeholder} edit={edit} className="node-label" />
-        : <NodeNameInput node={lane} edit={edit} className="node-label" />}
+        : <LaneNameEditor lane={lane} edited={edited} />}
       {folded.has(lane.id) && <span className="folded-holds">{lane.holds}</span>}
       {!isEpicsOwnStories && expandedNodeIds.has(lane.id) && (
         <DescriptionEditor node={lane} kind="epic" />
@@ -1617,97 +1617,83 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
         <div className={`lane-drop-inside${dropInsideActive ? ' drop-target-active' : ''}`} aria-label={`Drop inside ${lane.name}`} title={`Drop an epic or sub-epic here to put it inside ${lane.name}`} {...dropInside} />
       )}
       <ResizeHandle name={lane.name} onResize={(width) => setWidth(lane.id, width)} />
+      </>)}</StoriesNodeViewGenerated>
     </div>
   );
 }
 
-// A name typed into a node's field, saved through the node's own rename when it changed. Every node on the map has a
-// name, so a name cleared to nothing saves nothing and the field shows the name the map holds again, rather than a
-// nameless node the map file does not have.
-function saveTypedName(typed: string, node: { name: string; rename(name: string): Answer }, showName: (name: string) => void, edit: Edit): void {
-  const name = typed.trim();
-  if (!name) { showName(node.name); return; }
-  if (name !== node.name) edit(() => node.rename(name));
+// A name typed into a lane's or an increment's field, made one line, sent as the node's rename when it changed. Every
+// node on the map has a name, so a name cleared to nothing sends nothing and the field shows the name the map holds
+// again, rather than a nameless node the map file does not have.
+function sendTypedName(field: HTMLInputElement | HTMLTextAreaElement, node: StoryNodeOnPage, edited: NodeEdited): void {
+  const name = field.value.replace(/\s*\n\s*/g, ' ').trim();
+  if (!name) { field.value = node.name; return; }
+  if (name !== node.name) void edited.sent({ operation: 'rename', values: { name } }, () => node.saved((tools) => tools.rename(name)), false);
 }
 
-// ---------------------------------------------------------------------------
-// NodeNameInput — shared inline-rename control for Epic/SubEpic lane labels;
-// saves through the node's own rename, as a story card's name does. A text area,
-// so a name longer than its lane is wide wraps onto more lines rather than being cut off.
-// ---------------------------------------------------------------------------
-
-function NodeNameInput({
-  node,
-  edit,
-  className,
-}: {
-  node: StoryNodeOnPage;
-  edit: Edit;
-  className: string;
-}) {
-  const [editName, setEditName] = useState(node.name);
-  const save = () => saveTypedName(editName, node, setEditName, edit);
+// An epic's or a sub-epic's name, edited in place in its lane and saved on Enter or Tab or when the person leaves it,
+// built on the lane's base node view. A text area, so a name longer than its lane is wide wraps onto more lines rather
+// than being cut off. The field shows the name the map holds and the browser keeps what is typed into it; a name the
+// map renames draws the field anew.
+function LaneNameEditor({ lane, edited }: { lane: EpicOnPage; edited: NodeEdited }) {
   return (
-    <>
-      <textarea
-        className={className}
-        rows={1}
-        value={editName}
-        onClick={(e) => e.stopPropagation()}
-        onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
-        onChange={(e) => setEditName(e.target.value.replace(/\s*\n\s*/g, ' '))}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); save(); }
-          if (e.key === 'Escape') { e.stopPropagation(); setEditName(node.name); }
-        }}
-        onBlur={save}
-      />
-    </>
+    <textarea
+      key={lane.name}
+      className="node-label"
+      rows={1}
+      defaultValue={lane.name}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); sendTypedName(e.currentTarget, lane, edited); }
+        if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.value = lane.name; }
+      }}
+      onBlur={(e) => sendTypedName(e.currentTarget, lane, edited)}
+    />
   );
 }
 
 // ---------------------------------------------------------------------------
-// IncrementLabel — inline-editable Increment name (rename through the increment's
-// own rename, as Stories' names are) + delete
+// IncrementLabel — an increment's name bar: its drag handle, fold and focus, and its name and Delete, built on the
+// increment's base node view, so each is drawn at once and saved through the increment's own tool
 // ---------------------------------------------------------------------------
 
 function IncrementLabel({
   increment,
-  edit,
   dragHandlers,
   isFolded,
   onToggleFold,
   onFocus,
 }: {
   increment: IncrementOnPage;
-  edit: Edit;
   dragHandlers: ReturnType<typeof makeDragHandlers>;
   isFolded: boolean;
   onToggleFold: () => void;
   onFocus: () => void;
 }) {
-  const [editName, setEditName] = useState(increment.name);
-  const save = () => saveTypedName(editName, increment, setEditName, edit);
   return (
     <div className="increment-label" onDoubleClick={focusNameFieldOnDoubleClick} {...dragHandlers}>
+      <StoriesNodeViewGenerated node={increment} kind="increment">{(edited) => (<>
       <span className="drag-handle" aria-hidden="true">⠿</span>
       <FoldButton kind="increment" name={increment.name} isFolded={isFolded} onToggle={onToggleFold} glyphs={UPWARDS} />
       <FocusButton name={increment.name} onFocus={onFocus} />
       <input
+        key={increment.name}
         className="increment-name-input"
-        size={Math.max(1, editName.length)}
+        size={Math.max(1, increment.name.length)}
         aria-label={`Increment name for ${increment.name}`}
-        value={editName}
+        defaultValue={increment.name}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
-        onChange={(e) => setEditName(e.target.value)}
+        onInput={(e) => { e.currentTarget.size = Math.max(1, e.currentTarget.value.length); }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') { e.preventDefault(); save(); }
-          if (e.key === 'Escape') setEditName(increment.name);
+          if (e.key === 'Enter') { e.preventDefault(); sendTypedName(e.currentTarget, increment, edited); }
+          if (e.key === 'Escape') e.currentTarget.value = increment.name;
         }}
-        onBlur={save}
+        onBlur={(e) => sendTypedName(e.currentTarget, increment, edited)}
       />
-      <RemoveNodeButton title="Delete Increment" node={increment} onRemove={() => edit(() => increment.remove())} />
+      <RemoveNodeButton title="Delete Increment" node={increment} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, () => increment.saved((tools) => tools.remove()), false)} />
+      </>)}</StoriesNodeViewGenerated>
     </div>
   );
 }
