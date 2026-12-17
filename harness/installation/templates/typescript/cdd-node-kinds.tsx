@@ -15,11 +15,10 @@ export type NodeEdits = {
   moveBefore?(other: NodePlace): BatchEdit
 }
 
-// What a page reads of a practice node's generated client: the edits it builds, and whether it moves its node before
-// another, which a node whose place its file gives it, such as an outline example's in its table, does not.
+// What a page reads of a practice node's generated client: the edits it builds. A node whose place its file gives it,
+// such as an outline example's in its table, builds no moveBefore, so no drop moves it before another.
 export type NodeClient = {
   readonly edits: NodeEdits
-  moveBefore?(other: NodePlace): Promise<unknown>
 }
 
 // One kind of child a node adds through its own node tool, such as an epic's story through epic.new_story, under what

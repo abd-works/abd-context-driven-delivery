@@ -123,3 +123,24 @@ describe('The Knowledge Graph tree, an epic dragged over another', () => {
     });
   });
 });
+
+// Card 8ea31046d88c: a drag over a node whose tools move it before no other, such as an outline's example, whose place
+// its table gives it, built that node's move_before with `moveBefore!` and threw, which no compiler caught.
+describe('The Knowledge Graph tree, an epic dragged over an example, which its tools move before no other node', () => {
+  afterEach(() => {
+    carried.clear();
+    cleanup();
+  });
+
+  function example(name: string): ExplorerEntryData {
+    const entry = epic(name);
+    return { ...entry, node: { ...entry.node, type: 'Example', type_label: 'Example', path: `sell-books/add-book/add-one-book/${name.toLowerCase()}`, file_named_by_tools: 'story_tests/sell-books/sell_books_story.test.md' } as NodeData };
+  }
+
+  it('should draw no cue on it, and fail nowhere', () => {
+    render(<GraphView trees={new ExplorerTrees([epic('One'), example('Two')])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />);
+    dragged('dragStart', rowOf('One'));
+    dragged('dragOver', rowOf('Two'), 0.9);
+    expect([...rowOf('Two').classList].filter((each) => each.startsWith('is-drop'))).toEqual([]);
+  });
+});

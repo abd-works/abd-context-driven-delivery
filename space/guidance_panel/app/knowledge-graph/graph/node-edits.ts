@@ -4,7 +4,7 @@ import { GraphClientGenerated } from '@cdd/harness/graph/graph';
 import { failures } from './graph-page';
 import type { TreeDrawing, TreePlace } from '../../shared/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
-import type { NodeClient, NodeKind, NodePlace } from '@cdd/cdd-node-kinds';
+import type { NodeKind } from '@cdd/cdd-node-kinds';
 import { placeOf } from './node-graph-views';
 
 // One child the + of an entry or of the Node Editor offers to add: what a person calls it, and the edit graph.batch is
@@ -82,12 +82,6 @@ export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsw
     return answer;
   };
   return editing.sending.sent((trees) => trees.withRemoved(node.node_id), send, undefined, toldOf);
-}
-
-// The move of the node client names through its tools' move_before, to just before the node at other's place, as its
-// client's edits build it for graph.batch.
-export function moveBeforeEdit(client: NodeClient, other: NodePlace): BatchEdit {
-  return client.edits.moveBefore!(other);
 }
 
 // Moves the node of nodeId with edits, sent through graph.batch in order, as a rename is: drawn where to says at once,
