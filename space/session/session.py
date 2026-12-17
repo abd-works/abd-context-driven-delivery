@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -196,7 +197,11 @@ class SessionFileTools:
     @agent_tool
     @noSessionLog
     def page_files_folder(self) -> str:
-        """The folder an HTML page shown in the Files app finds its own scripts, styles and images in: the top folder of the session's project. A folder no session works in, one holding no .sessions folder and no clone, is refused (NoSessionWorksInError), so the Files server serves none of its files."""
+        """The folder an HTML page shown in the Files app finds its own scripts, styles and images in: the top folder of the session's project. A folder no session works in, one holding no .sessions folder and no clone, is refused (NoSessionWorksInError), so the Files server serves none of its files; so is a session whose session.json is kept outside the project's .sessions folder, open or closed, such as notes/session.json, which no session the project tracks keeps (SessionNotFoundError)."""
+        kept_in = self._sessions.folder.resolve()
+        record = self.record_folder.resolve()
+        if kept_in != record and kept_in not in record.parents:
+            raise SessionNotFoundError(Path(os.path.relpath(record / SESSION_FILE, self._sessions.root)).as_posix())
         root = self.checkout.root
         if not self.repo.is_clone and not (root / SESSIONS_FOLDER).is_dir():
             raise NoSessionWorksInError(str(root))

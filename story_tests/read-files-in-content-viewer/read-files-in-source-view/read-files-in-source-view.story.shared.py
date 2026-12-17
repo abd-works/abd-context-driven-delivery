@@ -44,6 +44,8 @@ README = "README.md"
 README_TEXT = "# Checkout\n\n## Place an order\nPick the books.\n\n## Pay\n\n```\n# not a heading\n```\nCard or invoice.\n"
 
 
+# The example's notes/session.json: a session record kept in the project, outside its .sessions folder.
+STRAY_SESSION_FILE = "notes/session.json"
 CHANGED_ON_DISK_TEXT = ORDER_TEXT + "# changed on disk by someone else" + chr(10)
 
 
@@ -98,19 +100,20 @@ def _(s):
 def _(s):
     @s.given("a request to the Files server names as its session *notes/session.json*, a session.json kept in the project but outside its .sessions folder")
     def _(world):
-        raise NotImplementedError
+        seed_checkout_flow(world)
+        world.project.seed_file(STRAY_SESSION_FILE, '{"name": "notes"}')
 
     @s.when("it asks where an HTML page's files are served from")
     def _(world):
-        raise NotImplementedError
+        world.refused = refusal_of(lambda: setattr(world, "served", Sessions.of_project(world.project.root).with_file(STRAY_SESSION_FILE).page_files_folder()))
 
     @s.then("it is refused, saying no session *notes/session.json* is found")
     def _(world):
-        raise NotImplementedError
+        expect((type(world.refused).__name__, getattr(world.refused, "session", None))).to(equal(("SessionNotFoundError", STRAY_SESSION_FILE)))
 
     @s.and_("no file of the project is served")
     def _(world):
-        raise NotImplementedError
+        expect(getattr(world, "served", None)).to(equal(None))
 
 
 @shared_stories.scenario("Save Edited File", "Save the edited text to the file on disk")
