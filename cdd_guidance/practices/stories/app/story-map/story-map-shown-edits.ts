@@ -98,15 +98,16 @@ function moved(path: string, place: (list: MapNode[], node: MapNode) => MapNode[
   }
 }
 
-// node put under the node carrying parent, the map's top for null, in the list of its kind, before the node carrying
-// before, else last.
-export function added(node: MapNode & { type: string }, parent: string | null, before?: string): ShownEdit {
-  const key = LIST_OF[node.type] ?? 'stories'
+// node put under the node carrying parent, the map's top for null, in the list of its kind (key, for a list its kind
+// does not name, such as the And steps chained onto a step), before the node carrying before, else last; once only, so a
+// map that holds a node at its path already, as a read after its add answered does, is drawn as it is.
+export function added(node: MapNode & { type: string }, parent: string | null, before?: string, key = LIST_OF[node.type] ?? 'stories'): ShownEdit {
   const placed = (list: MapNode[]) => {
     const at = before === undefined ? -1 : list.findIndex(each => each.read_path === before)
     return at < 0 ? [...list, node] : [...list.slice(0, at), node, ...list.slice(at)]
   }
   return (map, saved) => {
+    if (found(map, node.read_path)) return map
     if (parent === null) return key === 'increments' ? { ...map, increments: placed(map.increments as unknown as MapNode[]) as unknown as StoryMapData['increments'] } : { ...map, epics: placed(map.epics as unknown as MapNode[]) as unknown as StoryMapData['epics'] }
     return changed(parent, held => ({ ...held, [key]: placed((held[key] as MapNode[] | undefined) ?? []) }))(map, saved)
   }
