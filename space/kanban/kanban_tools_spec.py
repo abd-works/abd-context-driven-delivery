@@ -156,6 +156,8 @@ def judged(project: ProjectTools) -> None:
 
 # A session folder of ten files: two modules of code, each of two parts with their specs, and a module card. The same
 # listing on a few thousand files, timed against its budget, is kanban_tools_heavy_spec.py's.
+# The patterns CDD ships, each a folder holding practices/, as the guidance panel's Add folder picks one.
+PATTERNS_FOLDER = Path(__file__).resolve().parents[2] / "cdd_guidance" / "patterns"
 WORKPATH_FILES_MODULES = 2
 WORKPATH_FILES_PER_MODULE = 2
 
@@ -660,6 +662,50 @@ with description("the board tools") as self:
             with it("should refuse it, naming the pattern and the patterns there are"):
                 choosing = lambda: self.project.call("ticket.choose_overlays", ticket="pet-visits", overlays=["no_such_pattern"])
                 expect(choosing).to(raise_error(NotAPatternError, contain("no_such_pattern", "lern_domain_driven")))
+
+        # (S) Person --> Choose Session Practices And Overlays: a press on a pattern's chip, in the guidance panel or the
+        # chat bar, turns that pattern alone on or off, so a press in one window never undoes another window's choice.
+        with context("that presses a pattern's chip while another pattern is chosen"):
+            with before.each:
+                self.project.call("ticket.choose_overlays", ticket="pet-visits", overlays=["cdd_architecture"])
+
+            with it("should overlay a pattern not chosen beside the one chosen"):
+                choices = self.project.call("ticket.toggle_overlay", ticket="pet-visits", pattern="lern_domain_driven")
+                expect(sorted(choice["pattern"] for choice in choices if choice["is_chosen"])).to(equal(["cdd_architecture", "lern_domain_driven"]))
+
+            with it("should take the chosen pattern off when pressed again"):
+                choices = self.project.call("ticket.toggle_overlay", ticket="pet-visits", pattern="cdd_architecture")
+                expect([choice["pattern"] for choice in choices if choice["is_chosen"]]).to(equal([]))
+
+            with it("should refuse a name that is no pattern, keeping the one chosen"):
+                expect(lambda: self.project.call("ticket.toggle_overlay", ticket="pet-visits", pattern="no_such_pattern")).to(raise_error(NotAPatternError))
+                expect([choice["pattern"] for choice in self.project.call("ticket.overlay_choices", ticket="pet-visits") if choice["is_chosen"]]).to(equal(["cdd_architecture"]))
+
+        # (S) Person --> Choose Session Practices And Overlays: the guidance panel's Add folder overlays the pattern kept
+        # in the folder picked.
+        with context("that adds a pattern's folder"):
+            with before.each:
+                self.project.call("ticket.choose_overlays", ticket="pet-visits", overlays=["cdd_architecture"])
+
+            with it("should overlay the pattern the folder keeps beside the one chosen"):
+                choices = self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder=str(PATTERNS_FOLDER / "lern_domain_driven"))
+                expect(sorted(choice["pattern"] for choice in choices if choice["is_chosen"])).to(equal(["cdd_architecture", "lern_domain_driven"]))
+
+            with it("should keep a pattern already chosen chosen once"):
+                choices = self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder=str(PATTERNS_FOLDER / "cdd_architecture"))
+                expect([choice["pattern"] for choice in choices if choice["is_chosen"]]).to(equal(["cdd_architecture"]))
+
+            with it("should refuse a folder that keeps no pattern, naming the patterns there are"):
+                (self.project.root / "src").mkdir(exist_ok=True)
+                expect(lambda: self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder="src")).to(raise_error(NotAPatternError, contain("src", "lern_domain_driven")))
+
+            with it("should leave the overlays as they were after a folder that keeps no pattern"):
+                (self.project.root / "src").mkdir(exist_ok=True)
+                try:
+                    self.project.call("ticket.add_overlay_folder", ticket="pet-visits", folder="src")
+                except NotAPatternError:
+                    pass
+                expect([choice["pattern"] for choice in self.project.call("ticket.overlay_choices", ticket="pet-visits") if choice["is_chosen"]]).to(equal(["cdd_architecture"]))
 
         with context("that pulls out a ticket that has no parent"):
             with it("should refuse it, naming the ticket"):
@@ -1791,11 +1837,11 @@ with description("the board tools") as self:
             names = set(self.project.server.tools)
             expect(names).to(equal({
                 "board.show", "board.overview", "board.help", "board.folders", "board.save_again", "stage.set_wip_limit",
-                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
+                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.toggle_overlay", "ticket.add_overlay_folder", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
                 "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before", "ticket.drop_in_stage",
                 "fidelity-progress.report", "fidelity-progress.accept_violation", "fidelity-progress.reopen_violation", "fidelity-progress.files", "fidelity-progress.help",
                 "sessions.current", "sessions.switch", "sessions.open", "sessions.show", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
-                "session.choose_workpath", "session.all_files", "session.graph_filter", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_changes_after", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.file_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas",
+                "session.choose_workpath", "session.all_files", "session.graph_filter", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_changes_after", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.file_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas", "session.add_file_to_area", "session.listed_files", "session.open_report",
                 "session.reveal_file", "session.diagram_link", "session.page_files_folder", "session.choose_folder",
                 "session.guidance_selection", "session.toggle_guidance", "session.guidance_selection_after", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",

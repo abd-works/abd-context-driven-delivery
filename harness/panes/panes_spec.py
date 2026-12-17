@@ -71,6 +71,14 @@ with description("the panes of a guidance page") as self:
         with it("should have no parent"):
             expect(PaneLayout.load(project=self.repo).parent).to(equal(""))
 
+        with it("should choose a format pressed beside the others"):
+            expect(PaneLayout.load(project=self.repo).chooses_one_format).to(be_false)
+
+    with context("with the File Explorer the parent"):
+        with it("should choose a format pressed beside the others, since it shows several formats at once"):
+            Pane.load("file-explorer", project=self.repo).make_parent(True)
+            expect(PaneLayout.load(project=self.repo).chooses_one_format).to(be_false)
+
         with it("should have every pane of the master app on still, once one is made the parent"):
             Pane.load(KNOWLEDGE_GRAPH, project=self.repo).make_parent(True)
             expect(shown_on(self.repo)).to(equal(IN_APP))
@@ -81,6 +89,9 @@ with description("the panes of a guidance page") as self:
 
         with it("should answer it as the parent"):
             expect(self.graph.is_parent).to(be_true)
+
+        with it("should choose a format pressed in place of the others"):
+            expect(PaneLayout.load(project=self.repo).chooses_one_format).to(be_true)
 
         with it("should have the File Explorer alone as the parent once it is made it"):
             Pane.load("file-explorer", project=self.repo).make_parent(True)
