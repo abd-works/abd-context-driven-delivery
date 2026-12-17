@@ -4,15 +4,19 @@ line as a person wrote it, and leaves the knowledge graph holding what a read of
 
 import importlib
 import sys
+from pathlib import Path
 from typing import Any
 
 from expects import contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, SHOP_MODULE, TILL, TILL_CARD, Fact, FILES, FactsEdited, ShopOnGraph, refusal_of, refused_with
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject
 from cdd_guidance.practices.clean_engineering.reading.card_drift import SEAM_TERM_MISSING
+from harness.graph.graph import Graph
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
 _DESK = "desk/desk"
@@ -615,3 +619,38 @@ with description("a member moved to a class that a class of another file extends
 
         with it("should leave the class moved to as it was"):
             expect(self.project.texts[_STACK_FILE]).to(equal(_STACKED[_STACK_FILE]))
+
+
+# Card b0935af8c9d9: a graph opened by names read every file whose text named the class, a comment or a string among
+# them, to find the classes extending it; it reads those whose imports bring the class in from the file declaring it.
+_EXTENDED = {
+    "shop/.context/module-context.md": "# Shop\n",
+    "shop/counter.py": "class Counter:\n    def counted(self) -> int:\n        return 0\n",
+    "desk/runner.py": "from shop.counter import Counter\n\n\nclass Runner(Counter):\n    pass\n",
+    "desk/crate.py": "from shop.counter import Counter as Kept\n\n\nclass Crate(Kept):\n    pass\n",
+    "desk/notes.py": "# A Counter counts.\nSAID = 'Counter'\n\n\nclass Note:\n    pass\n",
+}
+
+with description("the classes extending a class, in a graph opened by names that has read only its file"):
+    with before.all:
+        self.made = SPEC_FOLDERS.temporary()
+        root = Path(self.made.name).resolve()
+        for file, text in _EXTENDED.items():
+            (root / file).parent.mkdir(parents=True, exist_ok=True)
+            (root / file).write_text(text, encoding="utf-8", newline="\n")
+        graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+        graph.reads.open_names(root)
+        graph.reads.open_files([root / "shop/counter.py"])
+        practice = graph.practices.named("clean_engineering")
+        counter = next(node for node in practice.reading.in_graph.nodes("OoadClass") if node.name == "Counter")
+        self.extending = sorted(each.name for each in OoadClass.from_graph_node(counter, practice, "shop/counter.py").references.classes_extending(counter))
+        self.notes_read = graph.reads.has_read(root / "desk/notes.py")
+
+    with after.all:
+        self.made.cleanup()
+
+    with it("should find each class whose file imports it, under its own name or another"):
+        expect(self.extending).to(equal(["Crate", "Runner"]))
+
+    with it("should not read a file that names it only in a comment or a string"):
+        expect(self.notes_read).to(equal(False))

@@ -251,6 +251,7 @@ Where other code names a class or one of its members, which ooad-class.rename an
 + imports_called(old: str): dict[str, list[ClassReference]]
 + classes_extended(declared: Node): list[Node]
 + classes_extending(declared: Node): list[Node]
++ files_bringing_in(declared: Node): list[Path]
 
 ## NamesInPlace
 

@@ -678,12 +678,12 @@ class ClassReferences:
 
     def classes_extending(self, declared: Node) -> list[Node]:
         """Each class that extends declared, at any depth, nearest first, as the graph's edges to it from their code
-        say; a graph opened by names first reads each file that names the class, where a class extending it may be
-        declared. The one walk down the classes a member edit asks (card adbdfb982e64)."""
+        say; a graph opened by names first reads the files that may declare one (``files_bringing_in``). The one walk
+        down the classes a member edit asks (card adbdfb982e64)."""
         found = [declared]
         for each in found:
             if self.is_opened_by_names:
-                self.read(self.files_naming_class(each.name))
+                self.read(self.files_bringing_in(each))
             found += [edge.parent for edge in self.edges_to(each) if edge.kind == "baseClass" and edge.parent not in found]
         return found[1:]
 
@@ -693,6 +693,16 @@ class ClassReferences:
         code = [place.file for format, place in declared.places.items() if Format(format).is_code]
         if written and code:
             self.read(path for file in code for path in self.files_followed(self.root / file, written))
+
+    def files_bringing_in(self, declared: Node) -> list[Path]:
+        """Each code file that declares the class declared is, and each whose imports bring it in from that file, or
+        from one that passes it on under its name: the files a class extending it can be declared in, found by what
+        each imports and never by the class's name written in a comment or a string (card b0935af8c9d9)."""
+        files: list[str] = []
+        for format, place in declared.places.items():
+            if Format(format).is_code:
+                files += [place.file, *self._importers(declared.name, place.file, {})[0]]
+        return [self._root / file for file in dict.fromkeys(files)]
 
 
 def _called(references: Iterable, name: str) -> list[ClassReference]:
