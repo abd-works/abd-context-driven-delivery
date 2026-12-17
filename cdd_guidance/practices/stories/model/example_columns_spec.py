@@ -27,10 +27,13 @@ class Edited:
         self.shop = Shop(self.files)
         self.refused = ""
         self.answer = {}
+        before = self.shop.graph.changes.last_position
         try:
             self.answer = self.shop.answer(tool, file=SCENARIOS, read_path=path, **arguments)
         except Exception as refused:  # noqa: BLE001 - whatever the tool is refused with is what the example reads
             self.refused = str(refused)
+        # How many changes the edit gave the change log: none for one refused (card 216e8e8cf16c).
+        self.logged = self.shop.graph.changes.last_position - before
         self.changed = [file for file, text in self.files.items() if self.shop.text(file) != text]
         self.failed = [failed for format in ("python", "typescript", "javascript") if (failed := self.shop.graph.changes.failure_of(format))]
 
@@ -85,6 +88,9 @@ with description("the columns of a Scenario Outline's Examples table") as self:
             expect(self.edited.refused).to(contain("holds no example ten copies; it holds two copies"))
             expect(self.edited.changed).to(be_empty)
 
+        with it("should give the change log no change"):
+            expect(self.edited.logged).to(equal(0))
+
     with context("with one called by another name"):
         with before.all:
             self.edited = Edited("scenario.rename_column", files=_scenarios(("| two copies | 2 | 10 |\n", "| two copies | 2 | 10 |\n\n```realization\ncart.add(book, <copies>)\n```\n")), column="copies", name="quantity")
@@ -113,6 +119,9 @@ with description("the columns of a Scenario Outline's Examples table") as self:
 
         with it("should be refused, naming the column already there"):
             expect(self.edited.refused).to(contain("has a column total already"))
+
+        with it("should give the change log no change"):
+            expect(self.edited.logged).to(equal(0))
 
         with it("should leave every file as it was"):
             expect(self.edited.changed).to(be_empty)
@@ -147,6 +156,9 @@ with description("the columns of a Scenario Outline's Examples table") as self:
             expect(self.edited.refused).to(contain("a step takes its value from the column total"))
             expect(self.edited.changed).to(be_empty)
 
+        with it("should give the change log no change"):
+            expect(self.edited.logged).to(equal(0))
+
     with context("with the one that names each row taken out"):
         with before.all:
             self.edited = Edited("scenario.remove_column", column="example")
@@ -154,6 +166,9 @@ with description("the columns of a Scenario Outline's Examples table") as self:
         with it("should be refused, since the examples would lose their names"):
             expect(self.edited.refused).to(contain("two copies would be called example-1"))
             expect(self.edited.changed).to(be_empty)
+
+        with it("should give the change log no change"):
+            expect(self.edited.logged).to(equal(0))
 
     with context("whose rows a story test writes as scenarios of their own"):
         with before.all:
@@ -228,6 +243,9 @@ with description("the columns of an examples table a story's scenarios share") a
         with it("should be refused, since its examples would be called by it"):
             expect(self.edited.refused).to(contain("Tiny Tales would be called a card"))
             expect(self.edited.changed).to(be_empty)
+
+        with it("should give the change log no change"):
+            expect(self.edited.logged).to(equal(0))
 
     with context("with one a scenario's step names taken out"):
         with before.all:

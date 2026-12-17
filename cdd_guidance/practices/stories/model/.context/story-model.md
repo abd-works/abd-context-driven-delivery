@@ -354,6 +354,9 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + move_under(parent: Epic): StoryMap
 	// tool: this story, with its scenarios and its story tests, the last story of parent, which need hold none yet
 	-> StoryNode.moved_to_end_of(parent)
++ refused_before_logging(edit: str, arguments: Mapping[str, Any]): None
+	// a move of its scenarios into a file that heads it already, and a column edit its Examples table would not take, are refused before the change log keeps them
+	-> PersistentNode.refused_before_logging(edit, arguments)
 
 ## StoryType
 

@@ -52,6 +52,21 @@ class OpenedSections(OpenedModel["StoryMap"]):
             self._refused_off_own_lines(str(refused))
         return self._save_text(owner, self._path, section.text, lambda in_graph: in_graph.section_read_again(owner.read_path, self._practice))
 
+    def refused_section_change(self, owner: StoryNode, change: Callable[[SectionLines], None]) -> None:
+        """Refuse change, an edit of the lines owner is written on in its scenarios file, as ``save_section`` refuses it,
+        on a copy of those lines, so before any line is written or the edit kept in the change log; nothing when they
+        take it. A story edited through the story map is left to its edit, which finds the scenarios file that holds
+        it."""
+        # The markdown section's lines import the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.section_lines import SectionLines, SectionLinesRefused
+
+        if is_story_map_file(self._path):
+            return
+        try:
+            change(SectionLines(self._text_of(self._path), self._line_headed(owner)))
+        except SectionLinesRefused as refused:
+            self._refused_off_own_lines(str(refused))
+
     def _refuse_table_under_no_heading(self, scenario: StoryNode) -> None:
         """Refuse an edit of the examples of scenario, an outline whose table stands under no Examples heading."""
         # The markdown section's lines import the story map's module, which imports this one.

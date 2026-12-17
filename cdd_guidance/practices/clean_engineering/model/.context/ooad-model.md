@@ -189,6 +189,9 @@ What the file and the folder a module was read from say (`base_class_model.py`),
 + as_record(): dict
 + move_to(to: str): OoadClass
 + {static} replayed_at(change: NodeChange, call: ToolCall): PersistentNode
++ refused_before_logging(edit: str, arguments: Mapping[str, Any]): None
+	// an edit of its concepts, relationships or invariants the class its own file writes would not take is refused before the change log keeps it
+	-> PersistentNode.refused_before_logging(edit, arguments)
 
 ## ClassArrows
 

@@ -84,7 +84,8 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
     the node as the graph holds it now (``again``), while no other edit of the graph is made and no read of files
     changes it (``GraphReads.unchanging``). A rename to a name another child of the node's parent has is refused before
     it is logged (*NodeRename*), whichever kind's rename it is, and so is a move to a path another node stands at
-    (*NodeMovedOnto*), whichever kind's move it is, each kind saying the path its move gives (``path_moved_to``)."""
+    (*NodeMovedOnto*), whichever kind's move it is, each kind saying the path its move gives (``path_moved_to``), and
+    any edit its kind can tell it refuses before it is made (``refused_before_logging``)."""
 
     @functools.wraps(edit)
     def logged(read: PersistentNode, *arguments: Any, **named: Any) -> Answer:
@@ -100,6 +101,8 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             moved_to = node.path_moved_to(edit.__name__, handed)
             if moved_to is not None:
                 NodeMovedOnto(node, _place_said(edit.__name__, handed), moved_to).checked()
+            # The edit's own defaults beside what it was handed, as the edit itself is called with them.
+            node.refused_before_logging(edit.__name__, {**_defaults_of(edit), **handed})
             said = {name: _said(value) for name, value in handed.items()}
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
             renumbered = _renumbering(node, edit.__name__, handed)
@@ -122,6 +125,11 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
         return answer
 
     return logged
+
+
+def _defaults_of(edit: Callable[..., Answer]) -> dict[str, Any]:
+    """Each parameter of edit that has a default, with that default."""
+    return {name: parameter.default for name, parameter in inspect.signature(edit).parameters.items() if parameter.default is not inspect.Parameter.empty}
 
 
 def _with_links_to_removed_taken_out(node: PersistentNode, removal: Callable[[], Answer]) -> Answer:
@@ -782,6 +790,13 @@ class PersistentNode(ModelNode):
         if not under:
             raise NodeNotMovable(self, _place_said(edit, arguments), "it names no parent, so the path it would take cannot be told")
         return f"{under}/{self.change_path.rpartition('/')[2]}"
+
+    def refused_before_logging(self, edit: str, arguments: Mapping[str, Any]) -> None:
+        """Refuse edit, called with arguments, before ``persisted`` keeps it in the change log, when this node's kind
+        can tell from the lines its file holds now that the edit would refuse it, such as a class's concept renamed to
+        a name another of its concepts has; nothing for any other edit, which the edit itself refuses. A refusal made
+        only once the change is kept is withdrawn from the log, but a change kept behind an earlier one waits there and
+        is refused only when it is replayed, and the log's last position moves for an edit nobody made."""
 
     def parent_at(self, path: str) -> PersistentNode:
         """The node at path in its file its ``move_under`` tool moves it under; a path no node of its file is at is

@@ -11,6 +11,7 @@ from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, SHOP_MODULE, TILL, TILL_CARD, Fact, FILES, FactsEdited, ShopOnGraph, refusal_of, refused_with
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject
 from cdd_guidance.practices.clean_engineering.reading.card_drift import SEAM_TERM_MISSING
 
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
@@ -528,3 +529,31 @@ with description("a concept renamed to the name of another concept of its class"
 
     with it("should leave every file as it was"):
         expect(self.is_as_it_was).to(equal(True))
+
+
+# Card 216e8e8cf16c: a concept edit its class could not take was kept in the change log before it was refused, so a
+# change kept behind an earlier one waited there to be refused at its replay, and the log moved for an edit nobody made.
+with description("a concept edit its class cannot take, made by its tool as a chat makes it"):
+    with before.all:
+        project = EditedProject(FILES)
+        edits = {
+            "a concept called by a name the class has": dict(tool="ooad-class.rename_concept", concept=f"{_TRAY}/emptying", name="Holding the Lines"),
+            "a concept added to a class with none, naming none for its other members": dict(tool="ooad-class.new_concept", name="Counting", members=[f"{_DESK}/count"]),
+            "a member grouped under a concept the class has not": dict(tool="ooad-class.group_member", concept="Counting", member=f"{_TRAY}/empty"),
+        }
+        self.refused, self.positions = {}, {}
+        for case, arguments in edits.items():
+            tool, path = arguments.pop("tool"), _DESK if "members" in arguments else _TRAY
+            before = project.graph.changes.last_position
+            try:
+                project.call(tool, file=DESK_CARD, read_path=path, **arguments)
+                self.refused[case] = ""
+            except Exception as refused:  # noqa: BLE001 - the example asks which failure it is
+                self.refused[case] = type(refused).__name__
+            self.positions[case] = project.graph.changes.last_position - before
+
+    with it("should be refused by name"):
+        expect(self.refused).to(equal({case: "ClassPartNotEditable" for case in self.refused}))
+
+    with it("should give the change log no change"):
+        expect(self.positions).to(equal({case: 0 for case in self.positions}))

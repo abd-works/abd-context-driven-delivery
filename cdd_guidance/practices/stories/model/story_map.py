@@ -2487,6 +2487,10 @@ def _held_by_all(background: "Background", keys: List[set]) -> bool:
     return bool(background.steps or background.examples) and all(background.code_key in each for each in keys)
 
 
+# The edits of a story's or a scenario's Examples table's columns.
+_COLUMN_EDITS = ("new_column", "rename_column", "move_column", "remove_column")
+
+
 @hosted_only
 class Grounded(CodeHeld):
     """A story or a scenario: what a background and an examples table are written under, in its section of a scenarios
@@ -2506,8 +2510,7 @@ class Grounded(CodeHeld):
         Each story test that carries its rows carries the column too, and one that writes each row of an outline as a
         scenario of its own calls it by its cells as they then stand. Refused with StoryMapEditRefused when the table
         has a column of that name or holds no example cells names, or an example would be called by another name."""
-        said = {example: str(text) for example, text in (cells or {}).items()}
-        return self.story_map.opened.save_section(self, lambda lines: lines.column_put(table.strip(), name.strip(), before.strip(), said))
+        return self.story_map.opened.save_section(self, self._column_change("new_column", {"name": name, "cells": cells, "before": before, "table": table}))
 
     @mcp
     @agent_tool
@@ -2519,7 +2522,7 @@ class Grounded(CodeHeld):
         each line of code people wrote that does (``code_left``), which no tool changes. table and what is refused are
         as for new_column."""
         was, now = column.strip(), name.strip()
-        return self._column_told(was, f"{was}, now called {now}", lambda lines: lines.column_renamed(table.strip(), was, now))
+        return self._column_told(was, f"{was}, now called {now}", self._column_change("rename_column", {"column": column, "name": name, "table": table}))
 
     @mcp
     @agent_tool
@@ -2529,7 +2532,7 @@ class Grounded(CodeHeld):
         last; save its story map and return it. It is written in its story tests as new_column is, which says what table
         is. Refused with StoryMapEditRefused when an example would then be called by another name, as when another
         column is moved before the first one, which names the examples a story's scenarios share."""
-        return self.story_map.opened.save_section(self, lambda lines: lines.column_moved(table.strip(), column.strip(), before.strip()))
+        return self.story_map.opened.save_section(self, self._column_change("move_column", {"column": column, "before": before, "table": table}))
 
     @mcp
     @agent_tool
@@ -2542,7 +2545,31 @@ class Grounded(CodeHeld):
         tells apart."""
         gone = column.strip()
         self._refuse_rows_alike(gone)
-        return self._column_told(gone, f"{gone}, taken out", lambda lines: lines.column_taken(table.strip(), gone))
+        return self._column_told(gone, f"{gone}, taken out", self._column_change("remove_column", {"column": column, "table": table}))
+
+    def refused_before_logging(self, edit: str, arguments: Mapping[str, Any]) -> None:
+        """Refuse a column edit of its Examples table (``new_column``, ``rename_column``, ``move_column``,
+        ``remove_column``) before it is kept in the change log, when the lines of its scenarios file would not take it
+        (``OpenedSections.refused_section_change``), as a column of a name the table has already; nothing for any other
+        edit."""
+        if edit not in _COLUMN_EDITS:
+            return
+        if edit == "remove_column":
+            self._refuse_rows_alike(str(arguments["column"]).strip())
+        self.story_map.opened.refused_section_change(self, self._column_change(edit, arguments))
+
+    def _column_change(self, edit: str, arguments: Mapping[str, Any]) -> Callable[[Any], None]:
+        """The change edit, one of ``_COLUMN_EDITS`` called with arguments, makes on the lines its node is written on."""
+        table = str(arguments.get("table") or "").strip()
+        if edit == "new_column":
+            said = {example: str(text) for example, text in (arguments.get("cells") or {}).items()}
+            return lambda lines: lines.column_put(table, str(arguments["name"]).strip(), str(arguments.get("before") or "").strip(), said)
+        column = str(arguments["column"]).strip()
+        if edit == "rename_column":
+            return lambda lines: lines.column_renamed(table, column, str(arguments["name"]).strip())
+        if edit == "move_column":
+            return lambda lines: lines.column_moved(table, column, str(arguments.get("before") or "").strip())
+        return lambda lines: lines.column_taken(table, column)
 
     def _refuse_rows_alike(self, column: str) -> None:
         """Refuse an edit that would leave two rows of it nothing to tell them apart by once column is gone; a story's
@@ -4049,8 +4076,17 @@ class Story(Grounded):
         domain terms and examples it still writes put above into's stories, and each story test named for it is given
         the name of into, naming into where it named that file. When it writes text into has no place for, such as a
         Background or a term into words otherwise, it is kept as it is and ``text_left`` names it and that text. A file
-        outside those folders is refused with StoryMapEditRefused."""
+        outside those folders is refused with StoryMapEditRefused, and so is into when it heads this story already,
+        since the story would then be headed twice there."""
         return self.story_map.opened.scenarios_moved_to(self, into)
+
+    def refused_before_logging(self, edit: str, arguments: Mapping[str, Any]) -> None:
+        """Refuse a move of its scenarios (``move_scenarios_to``) before it is kept in the change log, as the move
+        refuses it (``OpenedStoryMap.refused_scenarios_move``), and a column edit as a story or scenario refuses it."""
+        if edit == "move_scenarios_to":
+            self.story_map.opened.refused_scenarios_move(self, str(arguments["into"]))
+            return
+        super().refused_before_logging(edit, arguments)
 
     @mcp
     @agent_tool

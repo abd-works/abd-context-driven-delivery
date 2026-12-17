@@ -765,17 +765,10 @@ class OpenedStoryMap(OpenedSections):
         (*StorySectionMovedInGraph*) and answer the map as it then holds it. A file the move leaves heading no story is
         joined to file (``_scenarios_file_joined``); one that writes text file has no place for stays, and the map
         answered names it and that text (``text_left``). Refused (*StoryMapEditRefused*), before any line is written, when
-        file is no scenarios file in those folders or no other file there heads the story; and (*OwnLinesNotWritten*)
-        when one heads it at no line."""
-        into, folders = self._session.paths.path_named(file), self._sub_epic_folders(story)
-        if not into.name.endswith(STORY_FILE_SUFFIXES) or into.resolve().parent not in folders:
-            names = " or ".join(self._session.paths.named_by_tools(folder) for folder in folders)
-            raise StoryMapEditRefused(story, "move_scenarios_to", f"{file} is no scenarios file in {names}, where the scenarios of {story.name} are kept")
-        headed = self._headed_in_folders(story, folders, into)
-        if not headed:
-            raise StoryMapEditRefused(story, "move_scenarios_to", f"no scenarios file in its sub-epic's folder but {file} heads {story.name}")
-        if any(not line for _, line in headed):
-            raise OwnLinesNotWritten(story, "move_scenarios_to", 0)
+        file is no scenarios file in those folders, no other file there heads the story or file heads it already; and
+        (*OwnLinesNotWritten*) when one heads it at no line (``_scenarios_move_checked``)."""
+        into = self._session.paths.path_named(file)
+        headed = self._scenarios_move_checked(story, file)
         for heading in headed:
             self._story_section_moved(story, heading, (story.read_path.rpartition("/")[0], story.read_path, story.read_path), into)
         root = Path(self._practice.reading.in_graph.source_root)
@@ -783,6 +776,30 @@ class OpenedStoryMap(OpenedSections):
         self.text_left = " ".join(said for said in kept if said)
         # What is left is said by the answer of this move alone, so the map is not kept for the next call.
         return self._made_from_graph() if self.text_left else self._shown_as_held()
+
+    def refused_scenarios_move(self, story: StoryNode, file: str) -> None:
+        """Refuse a move of story's scenarios into file, as ``scenarios_moved_to`` refuses it, before any line is written
+        or the move kept in the change log; nothing for a move it makes."""
+        self._scenarios_move_checked(story, file)
+
+    def _scenarios_move_checked(self, story: StoryNode, file: str) -> list[tuple[str, int]]:
+        """Each scenarios file of story's sub-epic's folders but file that heads story, and the line it heads it at, for
+        a move of its scenarios into file. Refused (*StoryMapEditRefused*) when file is no scenarios file in those
+        folders, when no other file there heads the story, and when file heads it already, since the move would then
+        head it twice there, two stories of one name at one path; and (*OwnLinesNotWritten*) when one heads it at no
+        line."""
+        into, folders = self._session.paths.path_named(file), self._sub_epic_folders(story)
+        if not into.name.endswith(STORY_FILE_SUFFIXES) or into.resolve().parent not in folders:
+            names = " or ".join(self._session.paths.named_by_tools(folder) for folder in folders)
+            raise StoryMapEditRefused(story, "move_scenarios_to", f"{file} is no scenarios file in {names}, where the scenarios of {story.name} are kept")
+        headed = self._headed_in_folders(story, folders, into)
+        if not headed:
+            raise StoryMapEditRefused(story, "move_scenarios_to", f"no scenarios file in its sub-epic's folder but {file} heads {story.name}")
+        if self._headed_in_folders(story, folders, None) != headed:
+            raise StoryMapEditRefused(story, "move_scenarios_to", f"{file} heads {story.name} already, so the move would head it twice there: move the scenarios of {story.name} under its heading there by hand, or move them into another file")
+        if any(not line for _, line in headed):
+            raise OwnLinesNotWritten(story, "move_scenarios_to", 0)
+        return headed
 
     def story_tests_read_again(self, files: Iterable[str]) -> None:
         """Have the knowledge graph read files, story tests named from the source root, again, once an edit wrote them."""
@@ -1052,15 +1069,16 @@ class OpenedStoryMap(OpenedSections):
         sub_epic = (story_tests / story.read_path.rpartition("/")[0]).resolve()
         return sub_epic, sub_epic / Name(story.name).kebab
 
-    def _headed_in_folders(self, story: StoryNode, folders: tuple[Path, ...], into: Path) -> list[tuple[str, int]]:
-        """Each markdown scenarios file in folders but into, and the line it heads story at, as the graph holds it."""
+    def _headed_in_folders(self, story: StoryNode, folders: tuple[Path, ...], into: Path | None) -> list[tuple[str, int]]:
+        """Each markdown scenarios file in folders but into, every one when into is none, and the line it heads story
+        at, as the graph holds it."""
         in_graph = self._practice.reading.in_graph
         node = next((each for each in in_graph.nodes_at_path(story.read_path) if each.type == "Story"), None)
         if node is None:
             return []
         root, markdown = Path(in_graph.source_root), Format("markdown").extension
         held = [(file, line) for file, line in node.get_fact("headed_in") or [] if file.endswith(markdown)]
-        return [(file, line) for file, line in held if (root / file).resolve().parent in folders and (root / file).resolve() != into.resolve()]
+        return [(file, line) for file, line in held if (root / file).resolve().parent in folders and (into is None or (root / file).resolve() != into.resolve())]
 
     def _story_section_moved(self, story: StoryNode, heading: tuple[str, int], paths: tuple[str, str, str], into: Path | None = None) -> None:
         """Move story's section headed at heading, a file named from the source root and a line, as
@@ -2335,6 +2353,12 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_section(self, owner: StoryNode, change: Callable) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def refused_section_change(self, owner: StoryNode, change: Callable) -> None:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def refused_scenarios_move(self, story: StoryNode, file: str) -> None:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_notes(self, story: StoryNode, notes: str) -> StoryMap:

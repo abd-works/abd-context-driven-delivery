@@ -252,6 +252,11 @@ def _edited_node(base: type, made) -> object:
         # Each change finished, as a kind of node finishes one, such as a story's move moving its story files.
         outcome.setdefault("finished", []).append(change.operation)
 
+    def refused_before_logging(self, edit: str, arguments) -> None:
+        # A kind that tells from its file's lines that the edit would refuse it, as a class a concept of a name it has.
+        if outcome.get("refused_before_logging"):
+            raise ValueError(f"{edit} to {arguments['name']} is refused before it is logged")
+
     kind = type(f"Edited{base.__name__}", (base,), {
         "persisted_on": property(lambda self: graph),
         "change_file": property(lambda self: "cart.md"),
@@ -259,6 +264,7 @@ def _edited_node(base: type, made) -> object:
         "fidelities_writing": property(lambda self: self.__dict__.setdefault("_fidelities", [_Fidelity("model", ["markdown"])])),
         "lines_written_in": lines_written_in,
         "written_everywhere": written_everywhere,
+        "refused_before_logging": refused_before_logging,
         "written_file": property(lambda self: Path(tempfile.gettempdir()) / "no-drawing-beside" / "cart.md"),
         "rename": persisted(rename),
     })
@@ -701,6 +707,22 @@ with shared_context("a persistent node of a practice"):
             except ValueError:
                 pass
             expect(self.graph.changes.after(0)).to(be_empty)
+
+    # Card 216e8e8cf16c: a concept or column edit its kind could tell it refused was kept in the change log, then
+    # withdrawn, so a change kept behind an earlier one waited there, and the log moved for an edit nobody made.
+    with context("that is renamed with a name its kind refuses before the edit is made"):
+        with before.each:
+            self.outcome["refused_before_logging"] = True
+            self.renaming = _failure(lambda: self.node.rename("Basket"))
+
+        with it("should raise the refusal"):
+            expect(lambda: _again(self.renaming)).to(raise_error(ValueError, contain("refused before it is logged")))
+
+        with it("should give the change log no change"):
+            expect(self.graph.changes.last_position).to(equal(0))
+
+        with it("should leave its name as it was"):
+            expect(self.node.name).to(equal(self.first_name))
 
     with context("whose format active for it cannot write one node's lines"):
         with before.each:

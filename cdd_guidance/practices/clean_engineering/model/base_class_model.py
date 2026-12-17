@@ -870,10 +870,24 @@ class OoadClass(OoadNode):
         none. A class left with one concept writes none. Answer the class (``new_concept``)."""
         return self._part_rendered("remove_concept", concept=concept)
 
+    def refused_before_logging(self, edit: str, arguments: Mapping[str, Any]) -> None:
+        """Refuse edit, an edit of what the class says of its members (``PART_EDITS``), before it is kept in the change
+        log, when the class its own file writes would not take it (``_part_checked``), such as a concept renamed to the
+        name another of its concepts has; nothing for any other edit."""
+        if edit in PART_EDITS:
+            self._part_checked(edit, {**arguments, "named_before": self.names_before_edit(edit, dict(arguments))})
+
     def _part_rendered(self, operation: str, **arguments: Any) -> OoadClass:
         """Make operation, an edit of what the class says of its members (*ClassParts*), in each format, once the class
         its own file writes takes it."""
         arguments["named_before"] = self.names_before_edit(operation, arguments)
+        self._part_checked(operation, arguments)
+        return self.rendered(operation, **arguments)
+
+    def _part_checked(self, operation: str, arguments: dict[str, Any]) -> None:
+        """Refuse operation, an edit of what the class says of its members, its arguments naming each member as it was
+        before the edit (``named_before``), when the class its own file writes, or its card where that keeps the part,
+        does not take it (*ClassPartNotEditable*); no line is written."""
         read, card = self.as_written(), None if self.span_is_card else self.on_its_card()
         if operation in INVARIANT_EDITS:
             self._checked_where_kept(operation, arguments, read, card)
@@ -883,7 +897,6 @@ class OoadClass(OoadNode):
             ClassParts(kept).made(operation, arguments)
         else:
             ClassParts(card.as_written() if operation in CONCEPT_EDITS and not read.concepts and card is not None else read).made(operation, arguments)
-        return self.rendered(operation, **arguments)
 
     def _checked_where_kept(self, operation: str, arguments: dict[str, Any], read: OoadClass, card: OoadClass | None) -> None:
         """Refuse an edit of an invariant that neither read, the class as the file its tools named it by writes it, nor

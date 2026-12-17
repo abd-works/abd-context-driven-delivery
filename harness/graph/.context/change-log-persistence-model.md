@@ -124,6 +124,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + path_moved_to(edit: str, arguments: Mapping[str, Any]): str | None
 + refused_if_own_code_left(): None
 + {static} loaded_types(): tuple[str, ...]
++ refused_before_logging(edit: str, arguments: Mapping[str, Any]): None
+	// called by persisted after the rename and move checks, before the change log keeps the edit; a kind that can tell from its file's lines that the edit refuses itself refuses it here, so a refused edit never waits in the log behind an earlier change
 
 // Keeping the Change
 + persist(change: NodeChange): PersistentNode
