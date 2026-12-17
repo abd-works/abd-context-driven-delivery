@@ -22,8 +22,11 @@ with description("the session board's apps"):
         expect((BOARD_SERVER.command, BOARD_SERVER.folder, BOARD_SERVER.ports)).to(equal((["node", "--import", "tsx", "packages/session-board/serve.ts"], APP_FOLDER.as_posix(), BOARD_APP_PORTS.of("board"))))
 
     # The board's server serves the Story UI editor, whose code sits with the Stories practice it edits.
-    with it("should open the Story UI editor on the board's port at /story-map, from the Stories practice's app folder"):
+    with it("should open the Story UI editor on the board's port at /story-map, from the Stories practice's client/story_editor folder"):
         expect((STORY_UI_APP.folder, STORY_UI_APP.server, STORY_UI_APP.page)).to(equal((STORY_UI_FOLDER, BOARD_SERVER, "/story-map")))
+
+    with it("should keep the Story UI editor in the Stories practice's client folder, beside its generated client"):
+        expect(STORY_UI_FOLDER.relative_to(APP_FOLDER.parents[2]).as_posix()).to(equal("cdd_guidance/practices/stories/client/story_editor"))
 
     # The Story UI page imports the base node view and its sending from the install (@cdd/harness/graph), where the
     # installer writes them beside the graph's client, so an install builds the page again when they change; else the

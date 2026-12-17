@@ -16,7 +16,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@cdd': resolved('../../../../.claude/language-adapters/typescript'),
+      '@cdd': resolved('../../../../../.claude/language-adapters/typescript'),
       react: resolved('./node_modules/react'),
       '@monaco-editor/react': resolved('./node_modules/@monaco-editor/react'),
     },
