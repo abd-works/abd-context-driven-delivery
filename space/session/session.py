@@ -44,6 +44,8 @@ from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.validation.changed_artifact import ChangedArtifact, PutOffChecks
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
+from space.session.files.file_manager import FolderEntry
+from space.session.files.file_manager import LinkedFile
 
 if TYPE_CHECKING:
     # Named only for typing: a toolset the module holds at run time would be published again as this toolset's tools.
@@ -70,6 +72,12 @@ class MainStaysOpenError(ValueError):
     def __init__(self, action: str) -> None:
         self.action = action
         super().__init__(f"main is the default session and stays open; it cannot {action}")
+
+
+class NoSessionWorksInError(PermissionError):
+    """A project folder holding no .sessions folder and no clone, so no session works there and none of its files is served. It names the folder."""
+
+    pass
 
 
 class NotAPatternError(ValueError):
@@ -166,6 +174,18 @@ class SessionFileTools:
         added_to = Chat.load(chat)
         added_to.mailbox.put("fill", text)
         return added_to
+
+    def reveal_file(self, path: str) -> FolderEntry:
+        raise NotImplementedError
+
+    def diagram_link(self, diagram: str, link: str) -> LinkedFile:
+        raise NotImplementedError
+
+    def page_files_folder(self) -> str:
+        raise NotImplementedError
+
+    def choose_folder(self, title: str) -> str:
+        raise NotImplementedError
 
 
 @hosted_only
