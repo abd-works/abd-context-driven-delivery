@@ -182,3 +182,11 @@ Observed (`story_test_behaviours_spec.py`). Before, only TypeScript story tests 
 *Given* the Pack Orders project holds no story map, and its JavaScript story tests sit under its `tests` folder
 *When* the Knowledge Graph reads the whole project for Stories and Clean Engineering
 *Then* the graph holds the stories Pack Order and Cancel Order, under the epics their folders name
+
+#### Scenario: Read a page-tier story test as the scenario its describes name
+
+Observed (`cdd_guidance/practices/stories/model/graph_story_map_spec.py`, "a story map read with a page-tier story test in its story's folder"). A page-tier story test is run by vitest on the page's own components, with no browser; it is read as a browser story test is, by its folder and its describe names. Before (card 94f387d8c276), only `*.story.ui.spec.ts` was read, so the Node Editor's `show-node-editor-as-pane.story.ui.test.tsx` was joined to no scenario.
+
+*Given* the story Place Order's folder holds its scenarios file, with the scenario Order one book, and `place-order.story.ui.test.tsx`, whose describe Place Order holds the describe Order one book with an it for each of its steps  
+*When* the Knowledge Graph reads the project for Stories  
+*Then* Place Order holds Order one book once, read from its scenarios file and from the page-tier story test

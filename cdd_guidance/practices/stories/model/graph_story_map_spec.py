@@ -10,6 +10,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
+from cdd_guidance.practices.stories.model.story_part_files import files_read_from
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.rule_fixture import RuleFixture
 from harness.markdown.markdown import MarkdownText
@@ -349,4 +350,61 @@ with description("a story map shown from the knowledge graph, with a screen spec
         in_graph = self.fixture.practice.reading.in_graph
         expect(sorted((node.name, [step.name for step in in_graph.nodes() if step.parent is node]) for node in in_graph.nodes("Scenario"))).to(
             equal([("Order one book", ["then the basket holds one book"]), ("Pay by card", ["then the order is paid"]), ("Wrap one book", ["given a Customer with one book in the basket"])])
+        )
+
+
+_PLACE_ORDER_MAP = """# (E) Sell Books
+## (E) Take Orders
+### (S) Customer --> Place Order
+"""
+_PLACE_ORDER_FOLDER = "story_tests/sell-books/take-orders/place-order"
+_PLACE_ORDER_SCENARIOS_FILE = f"{_PLACE_ORDER_FOLDER}/place_order_story.test.md"
+_PLACE_ORDER_SCENARIOS = """## Story: Place Order
+
+#### Scenario: Order one book
+
+*Given* a basket with no book
+*When* the Customer adds one book
+*Then* the basket holds one book
+"""
+# A page-tier story test, run by vitest on the page's own components with no browser: the story is the describe at its
+# top, the scenario the describe nested in it, and each of its its one step, as the board's browser story tests write them.
+_PAGE_TEST_FILE = f"{_PLACE_ORDER_FOLDER}/place-order.story.ui.test.tsx"
+_PAGE_TEST = """import { describe, expect, it } from 'vitest'
+
+describe('Place Order', () => {
+  describe('Order one book', () => {
+    it('Given a basket with no book', () => {
+      basket = new Basket()
+    })
+    it('When the Customer adds one book', () => {
+      basket.add(BOOK)
+    })
+    it('Then the basket holds one book', () => {
+      expect(basket.count).toBe(1)
+    })
+  })
+})
+"""
+
+
+def _place_order_scenarios(fixture) -> list:
+    return [node for node in fixture.practice.reading.in_graph.nodes("Scenario") if node.parent is not None and node.parent.name == "Place Order"]
+
+
+with description("a story map read with a page-tier story test in its story's folder") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {_MAP_FILE: _PLACE_ORDER_MAP, _PLACE_ORDER_SCENARIOS_FILE: _PLACE_ORDER_SCENARIOS, _PAGE_TEST_FILE: _PAGE_TEST})
+
+    with it("should hold the scenario the nested describe names once, under the story its folder and top describe name"):
+        expect([node.name for node in _place_order_scenarios(self.fixture)]).to(equal(["Order one book"]))
+
+    with it("should read that scenario from the page-tier story test too"):
+        expect(sorted(files_read_from(_place_order_scenarios(self.fixture)[0]))).to(equal([_PAGE_TEST_FILE, _PLACE_ORDER_SCENARIOS_FILE]))
+
+    with it("should place each of the scenario's steps on the it that runs it"):
+        in_graph = self.fixture.practice.reading.in_graph
+        scenario = _place_order_scenarios(self.fixture)[0]
+        expect([sorted(place.file for _, place in step.places.items()) for step in in_graph.nodes() if step.parent is scenario]).to(
+            equal([[_PAGE_TEST_FILE, _PLACE_ORDER_SCENARIOS_FILE]] * 3)
         )
