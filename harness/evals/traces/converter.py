@@ -74,11 +74,11 @@ class Converter:
         return {folder.name: len(RunLog(folder / "queue-archive").merged(runs)) for folder, runs in buckets.items()}
 
     def _read_robot(self, transcript: Transcript) -> None:
-        runs = transcript.runs()
-        if not runs or not is_robot(transcript.meta, runs[0].first_prompt):
-            return
-        robot = robot_name(transcript.meta, runs[0].first_prompt)
-        for run in runs:
+        robot = None
+        for run in transcript.runs():
+            if robot is None and not is_robot(transcript.meta, run.first_prompt):
+                return
+            robot = robot if robot is not None else robot_name(transcript.meta, run.first_prompt)
             cards = sorted(set(BRACKETED_CARD.findall(run.first_prompt[:FIRST_PROMPT_CHARS])) | run.cards_called)
             outcome = self.outcomes.outcome(transcript.chat, cards, moment(run.ended))
             self._add(run, robot, cards, run.why_stopped(run.kind_for(robot), outcome, "robot-runs"))

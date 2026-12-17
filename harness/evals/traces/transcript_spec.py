@@ -41,13 +41,20 @@ with describe("a run read from a transcript"):
         with describe("that one message started"):
             with it("holds one run"):
                 self.robot.called("Read", {"file_path": "pause.py"})
-                expect([run.run_id for run in self.examples.transcripts.of_robot(CHAT, AGENT).runs()]).to(equal([f"{CHAT[:8]}-{AGENT[:8]}-0"]))
+                expect([run.run_id for run in list(self.examples.transcripts.of_robot(CHAT, AGENT).runs())]).to(equal([f"{CHAT[:8]}-{AGENT[:8]}-0"]))
 
         with describe("that the lead sent a second message"):
             with it("starts a second run there, the one its last run answers"):
                 self.robot.answered("Done.").said("The coordinator sent a message: go on", origin="")
                 self.robot.called("Read", {"file_path": "pause.py"})
                 expect(last_run(self).run_id).to(equal(f"{CHAT[:8]}-{AGENT[:8]}-1"))
+
+        with describe("read for its last run, then written to again"):
+            with it("reads on from where it stopped, numbering the new run after the others"):
+                self.robot.answered("Done.")
+                last_run(self)
+                self.robot.said("The coordinator sent a message: go on", origin="").answered("Gone on.")
+                expect((last_run(self).run_id, last_run(self).digest.final_report)).to(equal((f"{CHAT[:8]}-{AGENT[:8]}-1", "Gone on.")))
 
         with describe("whose seconds are counted"):
             with it("counts the gaps between its entries as working"):
@@ -89,7 +96,7 @@ with describe("a run read from a transcript"):
             with it("keeps the note in the person's run"):
                 lead = self.examples.lead().said("Fix the pause button")
                 lead.said("<system-reminder>a file changed</system-reminder>", origin=None).answered("Fixed.")
-                expect(len(self.examples.transcripts.of_lead(CHAT).runs())).to(equal(1))
+                expect(len(list(self.examples.transcripts.of_lead(CHAT).runs()))).to(equal(1))
 
     with describe("a chat Claude Code keeps no transcript of"):
         with it("has no transcript"):

@@ -50,8 +50,9 @@ class Commits:
 
     @staticmethod
     def from_git(repo: Path, since: str) -> Commits:
-        """The commits of every branch of the repository at repo since the date or moment since; none when repo is no
-        git checkout, so a run kept outside one is still recorded."""
+        """The commits of every branch of the repository at repo, local and remote, since the date or moment since; none
+        when repo is no git checkout, so a run kept outside one is still recorded. Other refs are left out: they hold
+        thousands more commits, such as kept stashes, whose diffs take minutes to count."""
         if not (repo / ".git").exists():
             return Commits([])
         log = _GitLog(repo, since)
@@ -93,7 +94,7 @@ class _GitLog:
 
     def guidance_before(self) -> list[tuple[CommitDelta, list[str], str]]:
         """The last commit that changed guidance before since, so a run starting soon after it knows its guidance."""
-        out = subprocess.run(["git", "-C", str(self._repo), "log", "--all", "--no-merges", "-1", f"--before={self._since}", "--format=%H%x1f%aI%x1f%s", "--", *GUIDANCE_PATHSPECS],
+        out = subprocess.run(["git", "-C", str(self._repo), "log", "--branches", "--remotes", "--no-merges", "-1", f"--before={self._since}", "--format=%H%x1f%aI%x1f%s", "--", *GUIDANCE_PATHSPECS],
                              capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
         if not out:
             return []
@@ -113,5 +114,5 @@ class _GitLog:
         return CommitDelta(commit, at, subject[:SUBJECT_CHARS], len(paths), added, removed, specs, guidance), paths
 
     def _log(self, *shape: str) -> str:
-        return subprocess.run(["git", "-C", str(self._repo), "log", "--all", "--no-merges", f"--since={self._since}", *shape],
+        return subprocess.run(["git", "-C", str(self._repo), "log", "--branches", "--remotes", "--no-merges", f"--since={self._since}", *shape],
                               capture_output=True, text=True, encoding="utf-8", errors="replace").stdout

@@ -8,6 +8,7 @@ import re
 from datetime import datetime
 from functools import cached_property
 from pathlib import Path
+from typing import Iterator
 
 from harness.evals.traces.commits import CARD, Commits
 from harness.evals.traces.run_record import IDLE_SECONDS, Digest, RunRecord, Score
@@ -30,8 +31,11 @@ NOT_A_START = ("<system-reminder>", CONTINUED, INTERRUPTED, "<local-command", "<
 # How Claude Code writes an entry line, a user's entry, a tool's answer and a message the person typed, as the lines
 # are read before any is parsed.
 ENTRY_START = '{"parentUuid"'
+ENTRY_START_BYTES = ENTRY_START.encode()
 USER_MARK = '"type":"user"'
 TOOL_ANSWER_MARK = '"toolUseResult"'
+USER_MARK_BYTES = USER_MARK.encode()
+TOOL_ANSWER_MARK_BYTES = TOOL_ANSWER_MARK.encode()
 HUMAN_MARK = '"kind":"human"'
 LEAD_RUN_ORIGINS = ("human", "plugin", "peer", "task-notification", None)
 REVIEW_OPENINGS = re.compile(r"^\s*(Review the commits of card|You are a short-lived reviewer|You are Judge|Judge the)", re.IGNORECASE)
@@ -83,12 +87,6 @@ def _entry_of(line: str) -> dict | None:
     return entry if entry.get("type") in ("user", "assistant") and entry.get("timestamp") else None
 
 
-def _may_start_run(line: str) -> bool:
-    """Whether line can be a message that starts a run, told without reading it as JSON: a user entry that is not a
-    tool's answer."""
-    return USER_MARK in line and TOOL_ANSWER_MARK not in line
-
-
 def is_review(robot: str, first_prompt: str) -> bool:
     """A review: a judge or reviewer reading a card's commits, never the card being worked again."""
     return bool(REVIEW_OPENINGS.match(first_prompt)) or robot.lower().startswith(("judge", "review"))
@@ -111,42 +109,40 @@ class Transcript:
         kept = self.path.with_name(self.path.name[:-len(".jsonl")] + ".meta.json")
         return json.loads(kept.read_text(encoding="utf-8")) if kept.is_file() else {}
 
-    def entries(self):
-        """Each user or assistant entry, in order, skipping the large request copies unread."""
-        return (entry for entry in map(_entry_of, self._lines()) if entry is not None)
+    def entries(self) -> Iterator[dict]:
+        """Each user or assistant entry, in order, read one line at a time, since a lead's transcript can hold gigabytes,
+        mostly request copies, which are skipped unread."""
+        with open(self.path, encoding="utf-8", errors="replace") as lines:
+            for line in lines:
+                entry = _entry_of(line) if line.startswith(ENTRY_START) else None
+                if entry is not None:
+                    yield entry
 
-    def runs(self) -> list[TranscriptRun]:
-        """Each run, in order: the entries from a message that starts work until the next one."""
-        found: list[list[dict]] = []
+    def runs(self) -> Iterator[TranscriptRun]:
+        """Each run, in order: the entries from a message that starts work until the next one, held one run at a time."""
+        held: list[dict] = []
+        number = 0
         for entry in self.entries():
-            if self._starts_run(entry) or not found:
-                found.append([])
-            found[-1].append(entry)
-        return [TranscriptRun(self, number, entries) for number, entries in enumerate(found)]
+            if held and self.starts_run(entry):
+                yield TranscriptRun(self, number, held)
+                held, number = [], number + 1
+            held.append(entry)
+        if held:
+            yield TranscriptRun(self, number, held)
 
     @property
     def last_run(self) -> TranscriptRun | None:
         """The run that ended last, the one a turn just ending closes, numbered as runs numbers it; none for a
-        transcript with no entry. Only the lines that may start a run and the last run's own are read as JSON, since a
-        lead's transcript runs to a hundred megabytes and this is read at the end of every turn."""
-        lines = self._lines()
-        starts = [place for place, line in enumerate(lines) if _may_start_run(line) and self._starts_run(_entry_of(line))]
-        first_entry = next((place for place, line in enumerate(lines) if _entry_of(line) is not None), None)
-        if first_entry is None:
-            return None
-        opened_before = 0 if starts and starts[0] == first_entry else 1
-        last_start = starts[-1] if starts else first_entry
-        entries = [entry for entry in map(_entry_of, lines[last_start:]) if entry is not None]
-        return TranscriptRun(self, len(starts) - 1 + opened_before, entries)
+        transcript with no entry. Read through RUN_STARTS, which reads only what was written since it last read the
+        transcript, and then the last run's own lines, since this is read at the end of every turn."""
+        return RUN_STARTS.last_run(self)
 
     def person_said_after(self, at: str) -> str:
         """The person's next message within FOLLOW_UP_SECONDS of at, the words an interruption carries."""
         start = moment(at)
-        for entry in (_entry_of(line) for line in self._lines() if HUMAN_MARK in line):
-            if entry is None:
-                continue
+        for entry in self._persons_messages:
             gap = (moment(entry["timestamp"]) - start).total_seconds()
-            if gap < 0 or entry["type"] != "user" or (entry.get("origin") or {}).get("kind") != "human":
+            if gap < 0:
                 continue
             if gap > FOLLOW_UP_SECONDS:
                 return ""
@@ -155,12 +151,22 @@ class Transcript:
                 return words
         return ""
 
-    def _lines(self) -> list[str]:
-        """The transcript's entry lines, the large request copies left out unread."""
+    @cached_property
+    def _persons_messages(self) -> list[dict]:
+        """Each message the person typed, read once for every interruption of the transcript."""
         with open(self.path, encoding="utf-8", errors="replace") as lines:
-            return [line for line in lines if line.startswith(ENTRY_START)]
+            entries = [_entry_of(line) for line in lines if line.startswith(ENTRY_START) and HUMAN_MARK in line]
+        return [entry for entry in entries if entry is not None and entry["type"] == "user" and (entry.get("origin") or {}).get("kind") == "human"]
 
-    def _starts_run(self, entry: dict | None) -> bool:
+    def entries_from(self, offset: int) -> list[dict]:
+        """The entries written from the byte offset on."""
+        with open(self.path, "rb") as kept:
+            kept.seek(offset)
+            lines = [line.decode("utf-8", errors="replace") for line in kept if line.startswith(ENTRY_START_BYTES)]
+        return [entry for entry in map(_entry_of, lines) if entry is not None]
+
+    def starts_run(self, entry: dict | None) -> bool:
+        """Whether entry is a message that starts a run of this transcript."""
         if entry is None or entry["type"] != "user" or entry.get("toolUseResult") is not None:
             return False
         message = text_of(entry["message"].get("content")).lstrip()
@@ -169,6 +175,63 @@ class Transcript:
         if self.kind == "robot":
             return message.startswith(ROBOT_RUN_OPENINGS)
         return (entry.get("origin") or {}).get("kind") in LEAD_RUN_ORIGINS
+
+
+class RunStarts:
+    """Where each transcript's runs start, read once and then only from where the last read stopped, so recording a run at the end of every turn reads what that turn wrote, not a lead's whole transcript, which can hold gigabytes. Held by the process (RUN_STARTS)."""
+
+    def __init__(self) -> None:
+        self._read: dict[Path, _StartsRead] = {}
+
+    def last_run(self, transcript: Transcript) -> TranscriptRun | None:
+        """The last run of transcript, numbered as Transcript.runs numbers it; none for a transcript with no entry."""
+        read = self._read.get(transcript.path)
+        if read is None or transcript.path.stat().st_size < read.offset:
+            read = self._read[transcript.path] = _StartsRead()
+        read.read_on(transcript)
+        if read.first_entry is None:
+            return None
+        return TranscriptRun(transcript, read.number_of_last, transcript.entries_from(read.last_start))
+
+
+class _StartsRead:
+    """How far one transcript was read, where its first entry and its run starts are, and how many runs started."""
+
+    def __init__(self) -> None:
+        self.offset = 0
+        self.first_entry: int | None = None
+        self.first_start: int | None = None
+        self.last_start = 0
+        self.starts = 0
+
+    @property
+    def number_of_last(self) -> int:
+        """The last run's number: the entries before the first start, when there are any, make run 0."""
+        opened_before = 0 if self.first_start is not None and self.first_start == self.first_entry else 1
+        return self.starts - 1 + opened_before
+
+    def read_on(self, transcript: Transcript) -> None:
+        """Read the whole lines written since the last read, noting the first entry and each run start."""
+        with open(transcript.path, "rb") as kept:
+            kept.seek(self.offset)
+            for line in kept:
+                if not line.endswith(b"\n"):
+                    return
+                self._note(transcript, line, self.offset)
+                self.offset += len(line)
+
+    def _note(self, transcript: Transcript, line: bytes, at: int) -> None:
+        if not line.startswith(ENTRY_START_BYTES):
+            return
+        if self.first_entry is None:
+            self.first_entry = self.last_start = at
+        if USER_MARK_BYTES in line and TOOL_ANSWER_MARK_BYTES not in line and transcript.starts_run(_entry_of(line.decode("utf-8", errors="replace"))):
+            self.starts += 1
+            self.last_start = at
+            self.first_start = at if self.first_start is None else self.first_start
+
+
+RUN_STARTS = RunStarts()
 
 
 class TranscriptRun:
