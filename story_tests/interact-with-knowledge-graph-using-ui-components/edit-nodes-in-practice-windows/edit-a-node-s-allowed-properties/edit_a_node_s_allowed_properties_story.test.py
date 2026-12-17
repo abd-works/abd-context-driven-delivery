@@ -87,3 +87,14 @@ with story("Edit A Node's Allowed Properties"):
             self.shop.call("story.change_actor", file=MAP, read_path=STORY, actor="Shopper")
         with then("the Node Editor shows the actor *Shopper*, read again from the story"):
             expect(self.shop.call("story.show", file=MAP, read_path=STORY)["actor"]).to(equal("Shopper"))
+    with scenario("A read of the node that fails is told in the Node Editor"):
+        with given("the Node Editor is handed the story *Add Book To Cart* by name alone, and the cdd server fails its read"):
+            # The page tier fails the read itself (node-editor-values.test.tsx); here the generated view it draws is read.
+            self.views = _story_views()
+        with when("the Node Editor reads the story before drawing it"):
+            # useReadFirst(story, () => story.show())
+            self.view = self.views[self.views.index("export function StoryViewGenerated"):]
+        with then("the Node Editor says the story could not be read, with the reason the server gave, instead of reading it for ever"):
+            expect(self.view).to(contain('if (readFailure) return <ReadFailedView what="story" reason={readFailure} />'))
+        with and_("the failed read reaches the page as nothing else, so no failure goes unhandled"):
+            expect(self.view).to(contain("const readFailure = useReadFirst(story, () => story.show())"))

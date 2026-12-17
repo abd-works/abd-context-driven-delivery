@@ -760,3 +760,10 @@ properties = story.schema.properties
 *Given* the Node Editor shows the story *Add Book To Cart*, whose actor is *Customer*  
 *When* the Person changes its actor to *Shopper* and saves it  
 *Then* the Node Editor shows the actor *Shopper*, read again from the story
+
+#### Scenario: A read of the node that fails is told in the Node Editor
+
+*Given* the Node Editor is handed the story *Add Book To Cart* by name alone, and the cdd server fails its read  
+*When* the Node Editor reads the story before drawing it  
+*Then* the Node Editor says the story could not be read, with the reason the server gave, instead of reading it for ever  
+  *And* the failed read reaches the page as nothing else, so no failure goes unhandled
