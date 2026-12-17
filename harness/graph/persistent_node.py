@@ -410,6 +410,30 @@ class PersistentNode(ModelNode):
         return self.change_file
 
     @property
+    @data_field(key="path")
+    def path_held(self) -> str:
+        """The path the knowledge graph holds its node at, sent as its path, which a view and the next tool name it by:
+        the path of the graph's node it stands on; for a node of a model the graph holds no node of itself, such as a
+        story map's or a model card's, the path the graph held its node at when it was read (``read_path``), since its
+        model's own parents gave it a path no tool finds, ``stories/open-boards/...`` for a scenario or ``ledger`` for
+        ``shop/ledger`` (card 223081c30dc0); for a node its edit added to such a model, which no read gave a path, the
+        path the graph gives it under its parent's (``_path_under_held``)."""
+        node = self._graph_node
+        if node.practice is not None:
+            return node.path
+        return self.__dict__.get("_read_path") or self._path_under_held()
+
+    def _path_under_held(self) -> str:
+        """The path the graph gives this node of a model it holds no node of, under the path its parent is held at, by
+        its practice's schema, as a step's ``step-4`` by its place; its own path for a node with no persistent parent."""
+        above = self._place_in_tree()[0]
+        practice_class = getattr(type(self), "practice_class", None)
+        if not isinstance(above, PersistentNode) or practice_class is None:
+            return self.path
+        schema = self.persisted_on.practices.of(practice_class).reading.in_graph.rule_run.schema
+        return self.path_by(schema, {id(above): above.path_held})
+
+    @property
     @data_field
     def read_path(self) -> str:
         """The path the knowledge graph held its node at when it was read, which its tools name it by with its file:
@@ -2262,3 +2286,4 @@ class PersistentNode(ModelNode):
                 continue
             drawing, file = drawn
             self._drawing_again(drawing, format).claimed(self._drawings.formats_of(drawing), self.persisted_on, [file])
+

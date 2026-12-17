@@ -371,6 +371,11 @@ class ExplorerEntry(NodeAnswer):
             child.totalled(totals)
         return self
 
+    def standing_on(self, node: Node) -> ExplorerEntry:
+        """This entry drawn for node, the node the graph holds now in place of the one it was made for, as after a read
+        of its file replaced it: everything else it says kept."""
+        return ExplorerEntry(node, self._children, self._children_left_out, self._label, self._rules, self._metrics, self._edge, self._is_answer, self._warnings)
+
 
 def answered_rules(node: Node) -> GraphRulesCollection:
     """node's rules as an answer sends them: those it holds when its rules were made, else made for the answer alone and
@@ -584,6 +589,17 @@ class MadeInTree:
     def after(self) -> str:
         """The node id of the entry before it there; empty when it comes first."""
         return self._after
+
+    def held_now(self) -> MadeInTree:
+        """This place as the graph holds its node now, found by its id: a later edit of the same batch may read the
+        node's file again and hold a new node under that id, and the one let go of has none above it, so its path was its
+        name alone (``step-1`` for ``.../open-a-board/step-1/step-1``, card 223081c30dc0); this place as it is while the
+        graph still holds that node, or holds none of its id."""
+        node = self._entry.node
+        held = node.practice.reading.in_graph.node(node.node_id) if node.practice is not None else None
+        if held is None or held is node:
+            return self
+        return MadeInTree(self._entry.standing_on(held), self._under, self._after)
 
 
 class _RootAreas:

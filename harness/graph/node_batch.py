@@ -105,9 +105,10 @@ class EditAnswered:
     @property
     @data_field
     def made(self) -> list[MadeInTree]:
-        """Each node the edit made, where the explorer tree shows it, which a view draws at once; none for an edit
-        that made no node, such as a rename, a move or a removal, or that failed."""
-        return list(self._made)
+        """Each node the edit made, where the explorer tree shows it, as the graph holds it when the batch answers
+        (``MadeInTree.held_now``), which a view draws at once; none for an edit that made no node, such as a rename, a
+        move or a removal, or that failed."""
+        return [each.held_now() for each in self._made]
 
     @property
     @data_field
