@@ -1,3 +1,6 @@
+import json
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -7,6 +10,7 @@ from mamba import before, describe, it
 from harness.evals.traces.queue_event import QueueEvent
 from harness.evals.traces.run_log import RunLog, RunLogUnreadable
 from harness.evals.traces.run_record import RunRecord
+from harness.process.lock_file import LockFile
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
@@ -43,6 +47,30 @@ with describe("a session's run log"):
         with it("finds the runs of a card"):
             expect([kept.run_id for kept in self.log.runs_of("2f5349326f11")]).to(equal(["c-a-0"]))
 
+    with describe("while another caller holds it for a change"):
+        with it("waits for it to let go before recording, so neither change is lost"):
+            held = LockFile(self.archive / "runs.jsonl.lock", 5.0)
+            held.claim()
+            recording = threading.Thread(target=self.log.recorded, args=(run("c-a-0", "2026-12-17T10:00:00Z"),))
+            recording.start()
+            time.sleep(0.03)
+            waited = self.log.runs
+            held.release()
+            recording.join()
+            expect((waited, [kept.run_id for kept in self.log.runs])).to(equal(([], ["c-a-0"])))
+
+    with describe("whose last line was cut short as it was written"):
+        with before.each:
+            self.archive.mkdir(parents=True)
+            whole = run("c-a-0", "2026-12-17T10:00:00Z").as_json()
+            (self.archive / "runs.jsonl").write_text(json.dumps(whole) + "\n" + '{"run_id": "c-a-', encoding="utf-8")
+
+        with it("reads the whole lines before it"):
+            expect([kept.run_id for kept in self.log.runs]).to(equal(["c-a-0"]))
+        with it("records the next run after the whole lines, dropping the cut one"):
+            self.log.recorded(run("c-a-1", "2026-12-17T11:00:00Z"))
+            expect([kept.run_id for kept in self.log.runs]).to(equal(["c-a-0", "c-a-1"]))
+
     with describe("that kept an event"):
         with it("reads it back"):
             event = QueueEvent("2f5349326f11", "done", "2026-12-17T10:00:00Z", "Bolt")
@@ -50,10 +78,17 @@ with describe("a session's run log"):
             expect(self.log.events).to(equal([event]))
 
     with describe("whose runs file cannot be read"):
-        with it("refuses, naming the file and line, rather than writing over it"):
+        with before.each:
             self.archive.mkdir(parents=True)
             (self.archive / "runs.jsonl").write_text("{not json\n", encoding="utf-8")
-            expect(lambda: self.log.recorded(run("c-a-0", "2026-12-17T10:00:00Z"))).to(raise_error(RunLogUnreadable))
+
+        with it("refuses to be read, naming the file and line"):
+            expect(lambda: self.log.runs).to(raise_error(RunLogUnreadable))
+        with it("refuses a merge, rather than writing over it"):
+            expect(lambda: self.log.merged([run("c-a-0", "2026-12-17T10:00:00Z")])).to(raise_error(RunLogUnreadable))
+        with it("keeps a new run after it, leaving the line for a person to repair"):
+            self.log.recorded(run("c-a-0", "2026-12-17T10:00:00Z"))
+            expect((self.archive / "runs.jsonl").read_text(encoding="utf-8").splitlines()[0]).to(equal("{not json"))
 
     with describe("kept outside any checkout"):
         with it("joins runs to no commits"):

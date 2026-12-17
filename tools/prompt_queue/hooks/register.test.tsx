@@ -463,6 +463,8 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
   on('session.usage', () => ({ value: { context: { window: 200_000, tokens: context.percent * 2_000, percent: context.percent } } }) as never)
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   const refused = new Set<string>()
+  // The tools whose answer a test holds back until it lets them go, as a call the cdd server is still working on.
+  const holding = new Map<string, (() => void)[]>()
   // The tools that answer something other than a queue, as a test sets them.
   const garbled = new Set<string>()
   // What a test has happen just after the server answered a tool, such as another chat changing the queue.
@@ -475,6 +477,10 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     calls.push({ tool, args })
     if (refused.has(tool)) {
       return { deny: `${tool} could not answer` }
+    }
+    const held = holding.get(tool)
+    if (held) {
+      return new Promise(resolve => held.push(() => resolve({ value: { content: [{ type: 'text', text: JSON.stringify(server.call(tool, args)) }], isError: false } }))) as never
     }
     if (garbled.has(tool)) {
       return { value: { content: [{ type: 'text', text: '{"error": "no queue"}' }], isError: false } }
@@ -536,7 +542,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: server.call('queue.show_whole', {}), version: stored.queue!.version + 1 }
   }
 
-  return { onAnswered, switchSessionPerRobotOn, get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, handOff, flushes: server.flushes, themes: server.themes, sends: server.sends, brief: server.brief, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
+  return { onAnswered, switchSessionPerRobotOn, get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, handOff, flushes: server.flushes, themes: server.themes, sends: server.sends, brief: server.brief, stored, calls, refuse: (tool: string) => refused.add(tool), hold: (tool: string) => { holding.set(tool, []); return () => { const waiting = holding.get(tool) ?? []; holding.delete(tool); waiting.forEach(answer => answer()) } }, garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -989,6 +995,26 @@ for (const isPlaying of [true, false]) {
     expect(submitted).toEqual(isPlaying ? [ASK_FOR_NEXT] : [])
   })
 }
+
+// Card 27770de455a8: the first turn end after a cdd server restart read the lead's whole transcript, up to 3 GB, to
+// record its run, and the band waited for it before reading the queue again, so the person's turn hung.
+test('a lead turn ends without waiting for its run to be recorded', async ($, on) => {
+  const seeded = seedQueue(on, false, '', QUEUED, false)
+  const recorded = seeded.hold('queue.record_lead_run')
+  on('turn.complete', () => ({ text: 'Done.' }))
+  const before = seeded.calls.length
+
+  const ending = $.turn.complete(FINISHED_TURN)
+  const called = () => seeded.calls.slice(before).map(call => call.tool)
+  for (let wait = 0; wait < 100 && !called().includes('queue.record_lead_run'); wait++) await new Promise(resolve => setTimeout(resolve, 0))
+  for (let wait = 0; wait < 20; wait++) await new Promise(resolve => setTimeout(resolve, 0))
+  const readBeforeRecorded = called().filter(tool => tool.startsWith('queue.show')).length
+  recorded()
+  await ending
+  await unawaitedWorkSettled()
+
+  expect([seeded.calls.some(call => call.tool === 'queue.record_lead_run'), readBeforeRecorded > 0]).toEqual([true, true])
+})
 
 // A chat's queue is off until the person switches it on, so a chat that does not use it is left alone.
 test('a queue switched off shows only its on/off button on the queue bar', async ($, on) => {

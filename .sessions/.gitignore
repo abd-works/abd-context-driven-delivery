@@ -21,3 +21,4 @@
 **/_removing-*/
 **/validation-reports/*.json
 **/violation-history.jsonl
+**/transcript-reads.json

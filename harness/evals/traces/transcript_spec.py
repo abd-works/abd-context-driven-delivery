@@ -5,7 +5,7 @@ from mamba import before, describe, it
 
 from harness.evals.traces.commits import CARD, is_guidance
 from harness.evals.traces.spec_support.transcript_examples import TranscriptExamples
-from harness.evals.traces.transcript import is_review, session_of
+from harness.evals.traces.transcript import RunStarts, is_review, session_of
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CHAT = "0a80d446-fe48-41ab-a04f-1c2fc4eb4354"
@@ -14,13 +14,24 @@ CARD_ID = "2f5349326f11"
 
 
 def robot_transcript(self):
-    self.examples = TranscriptExamples(Path(SPEC_FOLDERS.made()), CHAT)
+    self.folder = Path(SPEC_FOLDERS.made())
+    self.examples = TranscriptExamples(self.folder, CHAT)
+    self.reads = self.folder / ".sessions" / "graph-fixes" / "queue-archive" / "transcript-reads.json"
     self.robot = self.examples.robot(AGENT).said(f"Card [{CARD_ID}]: Add the pause button", origin="")
     return self.robot
 
 
 def last_run(self):
-    return self.examples.transcripts.of_robot(CHAT, AGENT).last_run
+    """The robot's last run, read as a cdd server reads it at a turn's end, from where the session's kept reads say the
+    last read stopped; each call is a fresh RunStarts, as after a restart."""
+    return RunStarts(self.reads).last_run(self.examples.transcripts.of_robot(CHAT, AGENT))
+
+
+def blanked_so_far(path: Path) -> None:
+    """Write spaces over every line of the transcript so far, keeping its length, so a reader that starts over from the
+    beginning finds none of the runs those lines held."""
+    lines = path.read_bytes().split(b"\n")
+    path.write_bytes(b"\n".join(b" " * len(line) for line in lines))
 
 
 with describe("a run read from a transcript"):
@@ -56,6 +67,20 @@ with describe("a run read from a transcript"):
                 self.robot.said("The coordinator sent a message: go on", origin="").answered("Gone on.")
                 expect((last_run(self).run_id, last_run(self).digest.final_report)).to(equal((f"{CHAT[:8]}-{AGENT[:8]}-1", "Gone on.")))
 
+        with describe("read for its last run, then read again after a cdd server restart"):
+            with before.each:
+                self.robot.answered("Done.")
+                last_run(self)
+                blanked_so_far(self.examples.transcripts.of_robot(CHAT, AGENT).path)
+                self.robot.said("The coordinator sent a message: go on", origin="").answered("Gone on.")
+
+            with it("reads on from where the session's kept reads say it stopped, numbering the new run after the others"):
+                expect(last_run(self).run_id).to(equal(f"{CHAT[:8]}-{AGENT[:8]}-1"))
+            with it("keeps how far it read in the session's folder, never beside Claude Code's transcript"):
+                last_run(self)
+                kept_beside_transcript = [path.name for path in self.examples.transcripts.of_robot(CHAT, AGENT).path.parent.iterdir()]
+                expect((self.reads.is_file(), kept_beside_transcript)).to(equal((True, [f"agent-{AGENT}.jsonl"])))
+
         with describe("whose seconds are counted"):
             with it("counts the gaps between its entries as working"):
                 self.robot.called("Read", {"file_path": "pause.py"})
@@ -90,7 +115,9 @@ with describe("a run read from a transcript"):
         with describe("whose turn named no card"):
             with it("stopped as its turn ended"):
                 self.examples.lead().said("What is the pause button?").answered("A button.")
-                expect(self.examples.transcripts.of_lead(CHAT).last_run.why_stopped("lead", "", "")).to(equal(("turn_ended", "transcript")))
+                lead_transcript = self.examples.transcripts.of_lead(CHAT)
+                reads = Path(SPEC_FOLDERS.made()) / "transcript-reads.json"
+                expect(RunStarts(reads).last_run(lead_transcript).why_stopped("lead", "", "")).to(equal(("turn_ended", "transcript")))
 
         with describe("that Claude Code noted something between the person's messages"):
             with it("keeps the note in the person's run"):

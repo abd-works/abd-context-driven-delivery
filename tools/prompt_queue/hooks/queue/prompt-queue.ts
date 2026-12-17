@@ -1197,11 +1197,13 @@ export async function startTurn($: EngineInterface): Promise<void> {
   await update($, decisionWait, wait => wait + 1)
 }
 
-/** A main-chat turn ended: the queue is read again, since the agent may have queued or finished work in the turn, and,
- * playing, the agent is asked to take the next prompt, unless the turn was stopped or failed. */
+/** A main-chat turn ended: the turn is sent to be recorded as a run, not waited for, since its first recording reads the
+ * lead's transcript, which can hold gigabytes; the queue is read again at once, since the agent may have queued or
+ * finished work in the turn, and, playing, the agent is asked to take the next prompt, unless the turn was stopped or
+ * failed. */
 export async function finishTurn($: EngineInterface, isAnswered: boolean): Promise<void> {
   await update($, isTurnRunning, () => false)
-  await queueRecordLeadRun($).catch(thrown => showCallFailure($, thrown))
+  void queueRecordLeadRun($).catch(thrown => showCallFailure($, thrown))
   if (await refreshQueue($)) {
     await stopHandedOffRobots($)
   }

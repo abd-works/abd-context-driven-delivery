@@ -2164,7 +2164,7 @@ class Queue:
         """Record the lead's turn that just ended as a run, which the queue mod sends each time this chat ends a turn: read from the chat's transcript, from the message that started the turn, it is kept in the session's queue archive (runs.jsonl) with its digest and why it stopped, when the turn's queue calls named a card. A turn that named no card, or a chat in no session, records nothing. Answers only that it worked."""
         log = self._run_log
         transcript = self._transcripts.of_lead(self._chat) if log is not None else None
-        run = transcript.last_run if transcript is not None else None
+        run = log.last_run_of(transcript) if log is not None and transcript is not None else None
         if log is not None and run is not None and run.cards_called:
             log.recorded(run.record(LEAD_ROBOT, sorted(run.cards_called), log.session, log.commits_since(run.started), run.why_stopped("lead", "", "")))
         return _ok()
@@ -2184,7 +2184,7 @@ class Queue:
         """Record the last run of robot's sub-agent agent on card, from its transcript, stopped as outcome says."""
         log = self._run_log
         transcript = self._transcripts.of_robot(self._chat, agent) if log is not None else None
-        run = transcript.last_run if transcript is not None else None
+        run = log.last_run_of(transcript) if log is not None and transcript is not None else None
         if log is None or run is None:
             return
         cards = sorted({card, *run.cards_called})

@@ -12,6 +12,7 @@ from typing import Iterator
 
 from harness.evals.traces.commits import CARD, Commits
 from harness.evals.traces.run_record import IDLE_SECONDS, Digest, RunRecord, Score
+from harness.installation.json_file import JsonFile
 from harness.process.claude_chat_process import claude_config_folder
 
 QUEUE_TOOL = re.compile(r"(item_|item-step_|prompt-queue_|queue_|bot_)")
@@ -130,13 +131,6 @@ class Transcript:
         if held:
             yield TranscriptRun(self, number, held)
 
-    @property
-    def last_run(self) -> TranscriptRun | None:
-        """The run that ended last, the one a turn just ending closes, numbered as runs numbers it; none for a
-        transcript with no entry. Read through RUN_STARTS, which reads only what was written since it last read the
-        transcript, and then the last run's own lines, since this is read at the end of every turn."""
-        return RUN_STARTS.last_run(self)
-
     def person_said_after(self, at: str) -> str:
         """The person's next message within FOLLOW_UP_SECONDS of at, the words an interruption carries."""
         start = moment(at)
@@ -178,31 +172,53 @@ class Transcript:
 
 
 class RunStarts:
-    """Where each transcript's runs start, read once and then only from where the last read stopped, so recording a run at the end of every turn reads what that turn wrote, not a lead's whole transcript, which can hold gigabytes. Held by the process (RUN_STARTS)."""
+    """Where each transcript's runs start, read once and then only from where the last read stopped, so recording a run at the end of every turn reads what that turn wrote, not a lead's whole transcript, which can hold gigabytes. How far each transcript was read, where its runs start and how many started are kept in a file of the session's (kept), never beside Claude Code's transcripts, so a turn's end after a cdd server restart reads on from there too."""
 
-    def __init__(self) -> None:
-        self._read: dict[Path, _StartsRead] = {}
+    def __init__(self, kept: Path) -> None:
+        """kept: the file holding how far each transcript was read, such as the session's queue-archive/transcript-reads.json."""
+        self._kept = JsonFile(kept)
 
     def last_run(self, transcript: Transcript) -> TranscriptRun | None:
-        """The last run of transcript, numbered as Transcript.runs numbers it; none for a transcript with no entry."""
-        read = self._read.get(transcript.path)
-        if read is None or transcript.path.stat().st_size < read.offset:
-            read = self._read[transcript.path] = _StartsRead()
+        """The last run of transcript, numbered as Transcript.runs numbers it; none for a transcript with no entry. A
+        transcript shorter than the kept read, as one Claude Code wrote again, is read from its start."""
+        read = _StartsRead.from_json(self._kept.read().get(str(transcript.path), {}))
+        if transcript.path.stat().st_size < read.offset:
+            read = _StartsRead()
         read.read_on(transcript)
+        self._keep(transcript, read)
         if read.first_entry is None:
             return None
         return TranscriptRun(transcript, read.number_of_last, transcript.entries_from(read.last_start))
+
+    def _keep(self, transcript: Transcript, read: _StartsRead) -> None:
+        """Keep read for transcript, unless another call has kept a read that reached further meanwhile; the
+        transcript is read outside the hold, so a first read of a large transcript keeps no other call waiting."""
+        with self._kept.held():
+            reads = self._kept.read()
+            known = reads.get(str(transcript.path))
+            if known is not None and known.get("offset", 0) >= read.offset:
+                return
+            reads[str(transcript.path)] = read.as_json()
+            self._kept.write(reads)
 
 
 class _StartsRead:
     """How far one transcript was read, where its first entry and its run starts are, and how many runs started."""
 
-    def __init__(self) -> None:
-        self.offset = 0
-        self.first_entry: int | None = None
-        self.first_start: int | None = None
-        self.last_start = 0
-        self.starts = 0
+    def __init__(self, offset: int = 0, first_entry: int | None = None, first_start: int | None = None, last_start: int = 0, starts: int = 0) -> None:
+        self.offset = offset
+        self.first_entry = first_entry
+        self.first_start = first_start
+        self.last_start = last_start
+        self.starts = starts
+
+    @staticmethod
+    def from_json(kept: dict) -> _StartsRead:
+        """The read kept as as_json keeps it; a read from the start for an empty one."""
+        return _StartsRead(**kept)
+
+    def as_json(self) -> dict:
+        return {"offset": self.offset, "first_entry": self.first_entry, "first_start": self.first_start, "last_start": self.last_start, "starts": self.starts}
 
     @property
     def number_of_last(self) -> int:
@@ -229,9 +245,6 @@ class _StartsRead:
             self.starts += 1
             self.last_start = at
             self.first_start = at if self.first_start is None else self.first_start
-
-
-RUN_STARTS = RunStarts()
 
 
 class TranscriptRun:
