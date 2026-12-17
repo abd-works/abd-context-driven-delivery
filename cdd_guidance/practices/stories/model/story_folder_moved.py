@@ -51,11 +51,9 @@ class StoryFolderMoved:
             return []
         # What an edit before this one in the same batch wrote in a file goes with it.
         self._texts.write_held()
-        pairs = [(file, self._new / file.relative_to(self._old)) for file in self._files()]
+        pairs = self._pairs()
         texts = {file: self._text_moved(file, there) for file, there in pairs}
-        for file, there in pairs:
-            if long_path(there).is_file() and bytes_at(there) != texts[file]:
-                raise StoryFileInTheWay(file, there)
+        self._refused_over(pairs, texts)
         for file, there in pairs:
             self._move(file, there, texts[file])
         self._emptied_folders_taken_away()
@@ -103,3 +101,21 @@ class StoryFolderMoved:
         os.chmod(folder, stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
         folder.rmdir()
         return True
+
+    def refuse_files_in_the_way(self) -> None:
+        """Refuse the move (*StoryFileInTheWay*) when a file is at the new place of one it would move, with other text
+        than that one would have there, before anything is written or the move kept in the change log; nothing when no
+        file would move."""
+        if self._old == self._new or not long_path(self._old).is_dir():
+            return
+        pairs = self._pairs()
+        self._refused_over(pairs, {file: self._text_moved(file, there) for file, there in pairs})
+
+    def _pairs(self) -> list[tuple[Path, Path]]:
+        """Each file under the old folder, with its place under the new one."""
+        return [(file, self._new / file.relative_to(self._old)) for file in self._files()]
+
+    def _refused_over(self, pairs: list[tuple[Path, Path]], texts: dict[Path, bytes]) -> None:
+        for file, there in pairs:
+            if long_path(there).is_file() and bytes_at(there) != texts[file]:
+                raise StoryFileInTheWay(file, there)

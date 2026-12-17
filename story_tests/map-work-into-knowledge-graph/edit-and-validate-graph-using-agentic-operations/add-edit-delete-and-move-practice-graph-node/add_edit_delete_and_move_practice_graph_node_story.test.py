@@ -100,6 +100,7 @@ class PathsHeld:
         self.specs = SpecsOnGraph()
         self.moved_specs = SpecsOnGraph()
         self.headed_twice = BoardsProject(_HEADED_TWICE)
+        self.left_under_keep_boards = BoardsProject(_LEFT_UNDER_KEEP_BOARDS)
         self._before = self._texts()
         self.refused: dict[str, str] = {}
         self._after: dict[str, dict[str, str]] = {}
@@ -116,12 +117,13 @@ class PathsHeld:
             "specs": lambda: self.specs.practice.reading.graph,
             "moved specs": lambda: self.moved_specs.practice.reading.graph,
             "headed twice": lambda: ToolCall({}, self.headed_twice.root).session.graph,
+            "left under keep boards": lambda: ToolCall({}, self.left_under_keep_boards.root).session.graph,
         }
         return graphs[project]().changes
 
     def _texts(self) -> dict[str, dict[str, str]]:
         """The text of every file of each project."""
-        projects = {"boards": self.boards.root, "bookshop": self.bookshop.root, "classes": self.classes.root, "maps": self.maps.root, "specs": self.specs.root, "moved specs": self.moved_specs.root, "headed twice": self.headed_twice.root}
+        projects = {"boards": self.boards.root, "bookshop": self.bookshop.root, "classes": self.classes.root, "maps": self.maps.root, "specs": self.specs.root, "moved specs": self.moved_specs.root, "headed twice": self.headed_twice.root, "left under keep boards": self.left_under_keep_boards.root}
         return {name: {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in sorted(root.rglob("*")) if path.is_file() and not {".sessions", ".git"} & set(path.relative_to(root).parts)} for name, root in projects.items()}
 
     def is_as_it_was(self, example: str) -> bool:
@@ -142,6 +144,7 @@ class PathsHeld:
             "spec renamed": lambda: self.specs.standing(BddModel, "shelf-spec").rename("Cart"),
             "spec moved": lambda: self.moved_specs.standing(BddModel, "shelf-spec").move_to("shop/ui/basket_spec.py"),
             "scenarios moved": lambda: self.headed_twice.call_from_chat("story.move_scenarios_to", file=_CLOSE_SCENARIOS, read_path=_CLOSE_ANY_BOARD, into=SCENARIOS_FILE),
+            "story tests moved": lambda: self.left_under_keep_boards.call_from_chat("epic.move_story_tests", file=MAP_FILE, read_path="show-boards/open-boards", old_path="keep-boards"),
         }
         for example, edit in edits.items():
             log = self._log_of(_PROJECT_OF[example])
@@ -162,6 +165,7 @@ HELD_AT = {
     "spec renamed": "cart",
     "spec moved": "basket-spec",
     "scenarios moved": SCENARIOS_FILE,
+    "story tests moved": "story_tests/show-boards/open-boards/close-any-board/close_any_board_story.test.md",
 }
 
 
@@ -190,6 +194,12 @@ _CLOSE_FILES = {
 _HEADED_TWICE = {
     **_CLOSE_FILES,
     SCENARIOS_FILE: f"{BOARD_FILES[SCENARIOS_FILE]}\n## Story: Close Any Board\n\n#### Scenario: Shut the board\n\n*When* the Person shuts the board\n",
+}
+# Close Any Board's scenarios file in its story's folder, and another with other text left under keep-boards, a folder an
+# older move of Open Boards left: epic.move_story_tests would put the one left behind over the one in place.
+_LEFT_UNDER_KEEP_BOARDS = {
+    **_CLOSE_FILES,
+    _CLOSE_SCENARIOS.replace("show-boards/open-boards/", "keep-boards/"): "# Sub-epic: Open Boards\n\n## Story: Close Any Board\n\n#### Scenario: Shut the board\n\n*When* the Person shuts the board\n",
 }
 
 
@@ -250,7 +260,7 @@ ANSWERED_AT ={"member added": "shop/ledger", "step added": _OPEN_A_BOARD}
 
 
 # The project each row's edit is made on.
-_PROJECT_OF = {"scenario renamed": "boards", "sub-epic moved": "boards", "column renamed": "bookshop", "concept renamed": "classes", "class moved": "classes", "UX map renamed": "maps", "spec renamed": "specs", "spec moved": "moved specs", "scenarios moved": "headed twice"}
+_PROJECT_OF = {"scenario renamed": "boards", "sub-epic moved": "boards", "column renamed": "bookshop", "concept renamed": "classes", "class moved": "classes", "UX map renamed": "maps", "spec renamed": "specs", "spec moved": "moved specs", "scenarios moved": "headed twice", "story tests moved": "left under keep boards"}
 
 
 def story_names(shown: dict) -> list[str]:

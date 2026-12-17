@@ -670,7 +670,7 @@ class OpenedStoryMap(OpenedSections):
         try:
             moved = folder_moved.moved()
         except StoryFileInTheWay as in_the_way:
-            raise StoryMapEditRefused(self._model, "save", str(in_the_way)) from in_the_way
+            raise self._in_the_way_refusal(self._model, "save", in_the_way) from in_the_way
         # The links to them first, so a read of the moved files again finds each link leading to a file there.
         if old_path != new_path:
             self._links_led(FilesMoved((story_tests / old_path).resolve(), (story_tests / new_path).resolve()))
@@ -1300,6 +1300,23 @@ class OpenedStoryMap(OpenedSections):
             if isinstance(part, Example) and not isinstance(part.scope, (Story, Scenario)):
                 found.setdefault(part.value.get("group", ""), []).append(part.path_by(None).rsplit("/", 1)[-1])
         return found
+
+    def refused_story_tests_move(self, part: StoryNode, old_path: str) -> None:
+        """Refuse a move of part's story files from the folder old_path names to the one its path names, as
+        ``save_story_tests_moved`` refuses it, before any file moves or the move is kept in the change log: when a file
+        is at the new place of one it would move with other text (*StoryMapEditRefused*); nothing for a move it makes."""
+        story_tests = self._story_tests_folder
+        if story_tests is None:
+            return
+        try:
+            StoryFolderMoved(story_tests, old_path, part.read_path, self._session.graph.file_texts).refuse_files_in_the_way()
+        except StoryFileInTheWay as in_the_way:
+            raise self._in_the_way_refusal(part, "move_story_tests", in_the_way) from in_the_way
+
+    def _in_the_way_refusal(self, node: StoryNode | StoryMap, edit: str, in_the_way: StoryFileInTheWay) -> StoryMapEditRefused:
+        """The refusal of edit on node for the file in the way, naming each file as the tools name it."""
+        named = self._session.paths.named_by_tools
+        return StoryMapEditRefused(node, edit, f"{named(in_the_way.there)} already holds other text than {named(in_the_way.moved)}, which the move would put there")
 
     def save_story_tests_moved(self, part: StoryNode, old_path: str) -> StoryMap:
         """Save the move of part's story files from the folder old_path names under the
@@ -2320,6 +2337,9 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_story_tests_moved(self, part: StoryNode, old_path: str) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def refused_story_tests_move(self, part: StoryNode, old_path: str) -> None:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_removed(self, removed: StoryNode) -> StoryMap:

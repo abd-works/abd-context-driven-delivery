@@ -4393,6 +4393,14 @@ class Epic(CodeHeld):
         they moved, changes nothing."""
         return self.story_map.opened.save_story_tests_moved(self, old_path)
 
+    def refused_before_logging(self, edit: str, arguments: Mapping[str, Any]) -> None:
+        """Refuse a move of its story tests (``move_story_tests``) before it is kept in the change log, as the move
+        refuses it (``OpenedStoryMap.refused_story_tests_move``), and any other edit as a story map node refuses it."""
+        if edit == "move_story_tests":
+            self.story_map.opened.refused_story_tests_move(self, str(arguments["old_path"]))
+            return
+        super().refused_before_logging(edit, arguments)
+
     def _field_saved(self, field: str, value: Any) -> None:
         self.estimate = as_estimate(value)
         self.story_map.opened.save_estimated(self)

@@ -185,6 +185,7 @@ Every file of the folder under `story_tests` that the old path of an epic, a sub
 ----
 + moved(): list[tuple[Path, Path]]
 	// each file's old and new place; none once the move was made
++ refuse_files_in_the_way(): None
 
 ## FilesMoved (links_led.py)
 
