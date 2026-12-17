@@ -77,6 +77,7 @@ The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 20
 
 + CheckoutGraph(sessions: Sessions)
 ------
+- _made_unless_forgotten(): Graph | None
 
 // Making the Graph
 + << composition >> graph: Graph
@@ -121,6 +122,7 @@ A session's knowledge graph (`session.session_graph`). A session working on the 
 ------
 ----
 + node_at(practice: str, path: str): Node | None
+- _made_unless_forgotten(): Graph | None
 
 ## SessionsRead
 

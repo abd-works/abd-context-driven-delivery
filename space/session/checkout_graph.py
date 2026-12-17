@@ -78,17 +78,10 @@ class CheckoutGraph(WriteFailuresTold):
         if graph is not None:
             self.forget()
         with self._making:
-            while True:
-                with self._lock:
-                    if self._graph is not None:
-                        return self._graph
-                    forgotten = self._forgotten
-                practices = self.shared_practices
-                made = self._graph_made(practices)
-                with self._lock:
-                    if forgotten == self._forgotten:
-                        self._graph, self._made_with = made, practices
-                        return made
+            made = None
+            while made is None:
+                made = self._made_unless_forgotten()
+            return made
 
     def asked_by(self, session: Session) -> Graph:
         """The graph, asked for by session, which what is read or written outside any call answered is then for."""
@@ -353,3 +346,18 @@ class CheckoutGraph(WriteFailuresTold):
             for each in drawn.iterdir():
                 if each.is_file() and not (folder / LAST_DRAWN_FOLDER / each.name).exists():
                     os.replace(each, folder / LAST_DRAWN_FOLDER / each.name)
+
+    def _made_unless_forgotten(self) -> Graph | None:
+        """The graph held, else one made with the main session's practices and kept; none when the graph was forgotten
+        while it was made, since the practices it was made with are then nobody's, and the caller makes it again."""
+        with self._lock:
+            if self._graph is not None:
+                return self._graph
+            forgotten = self._forgotten
+        practices = self.shared_practices
+        made = self._graph_made(practices)
+        with self._lock:
+            if forgotten != self._forgotten:
+                return None
+            self._graph, self._made_with = made, practices
+        return made

@@ -222,16 +222,10 @@ class SessionGraph(WriteFailuresTold):
         if graph is not None:
             return graph
         with self._making:
-            while True:
-                with self._practices.lock:
-                    if self._graph is not None:
-                        return self._graph
-                    forgotten = self._forgotten
-                made = self._graph_made()
-                with self._practices.lock:
-                    if forgotten == self._forgotten:
-                        self._graph, self._was_current = made, False
-                        return made
+            made = None
+            while made is None:
+                made = self._made_unless_forgotten()
+            return made
 
     @property
     def changes(self) -> ChangeLog:
@@ -622,6 +616,20 @@ class SessionGraph(WriteFailuresTold):
         when no node is at path now, such as one removed since a pane drew it."""
         self.graph.reads.open_path(practice, path)
         return self.graph.practices.named(practice).reading.in_graph.node_at_path(path)
+
+    def _made_unless_forgotten(self) -> Graph | None:
+        """The session's own graph held, else one made and kept, not yet made current; none when the graph was forgotten
+        while it was made, as a move of the session's root forgets it, and the caller makes it again."""
+        with self._practices.lock:
+            if self._graph is not None:
+                return self._graph
+            forgotten = self._forgotten
+        made = self._graph_made()
+        with self._practices.lock:
+            if forgotten != self._forgotten:
+                return None
+            self._graph, self._was_current = made, False
+        return made
 
 
 class _WholePaths:
