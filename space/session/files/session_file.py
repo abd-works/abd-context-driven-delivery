@@ -23,6 +23,7 @@ from harness.graph.violation import FoundBy, FoundOn, Violation
 from harness.graph.violation_correction import ViolationCorrection
 from harness.graph.whole_check import files_left_said
 from harness.installation.data_class import SourceFile, data_field
+from harness.markdown.markdown import MarkdownText
 
 from space.session.files.file_comments import PROCESSED, FileComment
 from space.session.files.file_range import LineSpan, Range
@@ -169,6 +170,11 @@ class FileViolation:
         return ViolationCorrection(self._violation.rule, self._violation.message, guidance=self._guidance).comment
 
 
+def _holds(outer: Range, inner: Range) -> bool:
+    """Whether inner's lines lie within outer's, outer being another range."""
+    return outer is not inner and outer.start_line <= inner.start_line and inner.end_line <= outer.end_line
+
+
 # The most lines the viewer shows of one file. The Files app's editor is as tall as its file, so the page scrolls rather
 # than the editor, and it draws every line at once: a file of 90,000 lines left the page answering after 12 seconds and
 # one of 360,000 crashed its tab. The longest file of this repository is under half of this.
@@ -299,6 +305,31 @@ class SessionFile:
         nodes = [node for node in self._nodes() if node.type in kinds and node.end_line > node.line]
         folds = [*(Fold(self.range(node.line, node.end_line), kinds[node.type], node.name) for node in nodes), *self._section_folds()]
         return sorted(folds, key=lambda fold: (fold.range.start_line, -fold.range.end_line))
+
+    @property
+    @data_field
+    def outline_fold_lines(self) -> list[int]:
+        """The first lines of the members to fold as a code file opens with no node selected, so it reads as an outline of
+        its classes: each operation or property folded as a block that sits directly in a class folded whole, in line
+        order and each once. A module's own functions, and a block inside another block, stay open; a file that folds no
+        class folds none, and so does one read with no folds."""
+        folds = self.folds
+        classes = [fold.range for fold in folds if fold.kind == "class"]
+        blocks = [fold.range for fold in folds if fold.kind == "block"]
+        members = [block for block in blocks if any(_holds(holder, block) for holder in classes) and not any(_holds(outer, block) for outer in blocks)]
+        return sorted({member.start_line for member in members})
+
+    @property
+    @data_field
+    def sections(self) -> list[Fold]:
+        """Each heading's section of a markdown file, read from its text as every reader of markdown reads headings
+        (``MarkdownText.sections``), with no folds asked and no graph read: from its heading through its last line
+        with text before the next heading as high or higher, named by the anchor a link names it by. The Content
+        Viewer shows a chosen epic or story down to the next as high by it. None for a file in another language,
+        where a line opening with # is a comment."""
+        if self.language != "markdown":
+            return []
+        return [Fold(self.range(section.start_line, section.end_line), "section", section.anchor) for section in MarkdownText(self.text).sections()]
 
     def _section_folds(self) -> list[Fold]:
         """A fold for each heading's section of a markdown file that runs past its heading, named by its anchor, as the

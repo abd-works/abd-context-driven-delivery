@@ -149,7 +149,7 @@ The person, 2026-12-15: "the KG shouldn't have its own copy of the content viewe
 
 #### Scenario: Show everything below a chosen epic or story
 
-The person, 2026-12-15: "callouts still don't work for the KG, FIX".
+The person, 2026-12-15: "callouts still don't work for the KG, FIX". Changed 2026-12-16 (card c4f072ef9c9d): the session answers each heading's section of a markdown file with its text, with no folds asked and no graph read (`session.file` sections, read as every reader of markdown reads headings, `MarkdownText.sections`), and the Content Viewer takes the chosen node's whole part from the section its lines start at, never reading the markdown's headings a second time: `space/session/files/session_file_spec.py`.
 
 *Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) shows the Knowledge Graph app and the Content Viewer, each a [pane](../../../../harness/panes/.context/panes-model.md#pane)
 *And* the graph names an epic and a story of *story-map.md* by the line of its heading

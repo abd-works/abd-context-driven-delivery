@@ -214,6 +214,8 @@ The FileGeneratedFromGraph draws one *NodeCallout* for each edge from a node wri
 ------
 + path: str
 + << association >> session: Session
++ outline_fold_lines: list[int]
++ sections: list[Fold]
 
 // Text and Folds
 + << composition >> text: FileText

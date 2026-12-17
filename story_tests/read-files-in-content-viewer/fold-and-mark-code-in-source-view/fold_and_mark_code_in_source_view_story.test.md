@@ -64,7 +64,7 @@ Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](../../inte
 
 #### Scenario: A code file opens with its classes open and their members folded
 
-Requested 2026-11-16 by the person: "Default on open for code is classes opened and members collapsed." The page folds the members the session's folds give it (`session.file` folds): `space/guidance_panel/app/shared/files/source-of-file.spec.ts`.
+Requested 2026-11-16 by the person: "Default on open for code is classes opened and members collapsed." Changed 2026-12-16 (card c4f072ef9c9d): the session answers which members fold as the file opens (`session.file` outline_fold_lines: the first line of each operation or property it folds directly in a class it folds whole), and the page folds those lines without working them out from the folds again: `space/session/files/session_file_spec.py`, `space/guidance_panel/app/shared/files/source-of-file.spec.ts`.
 
 *Given* no node is selected, and ticket.py holds the class Ticket with its operations activate and close  
 *When* the Person views ticket.py  
