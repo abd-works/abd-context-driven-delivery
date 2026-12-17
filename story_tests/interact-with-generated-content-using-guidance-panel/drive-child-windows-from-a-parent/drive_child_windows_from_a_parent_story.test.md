@@ -93,6 +93,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 | the Knowledge Graph app | the Story UI | the story Toggle Formats | the epic Filter All UIs By Format at Toggle Formats, beside Keep Chosen Formats Across Actions |
 | the Knowledge Graph app | the File Explorer | the story Toggle Formats | `.context/story-map.md` marked at line 1785, the file that holds Toggle Formats |
 | the Knowledge Graph app | the Story Explorer | the story Toggle Stages | Toggle Stages under the epic Filter All UIs By Stage And Fidelity |
+| the File Explorer | the Knowledge Graph app | the file `.context/story-map.md` | the epics `.context/story-map.md` holds, marked, under the Story Map opened to them |
 
 
 #### Scenario: A synced pane moves the parent and every other synced pane
