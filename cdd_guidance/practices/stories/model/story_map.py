@@ -1840,6 +1840,12 @@ class Step(CodeHeld):
         """The step class adapter's format writes, held by the scenarios of its maps."""
         return adapter.epic_class.story_class.scenario_class.step_class
 
+    @classmethod
+    def loaded_types(cls) -> tuple[str, ...]:
+        """A step's tools name a step the knowledge graph holds as the Given, When or Then it is; none is held as a
+        plain Step, whose rules each of them carries (``StoriesReading.rule_types``)."""
+        return ("Given", "When", "Then")
+
     def __init__(self, text: str, step_type: "StepType | None" = None, sequential_order: int = 0) -> None:
         """A step saying text, of step_type, at sequential_order. What a format reads about the step beyond that, its
         keyword, the concepts, values and actor its line names, and where it sits, is set on the step afterwards."""
