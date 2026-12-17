@@ -955,19 +955,26 @@ class _NodeKind:
 
     def _sent(self, operation: AdapterMethod, child: str, by: Any) -> str:
         """The arguments a tool written by hand is sent to add child by the name typed (*AddedBy*), in the order it
-        takes them. An argument it cannot go without that neither the name nor by gives is refused
-        (*ChildNotAddedByItsTool*)."""
-        sent = []
-        for argument in operation.properties:
-            if argument == by.typed:
-                sent.append("name")
-            elif argument in by.given:
-                sent.append(f"'{by.given[argument]}'")
-            elif argument in operation.required:
-                raise ChildNotAddedByItsTool(self._owner.name, child, argument, by.tool)
-            else:
-                break
+        takes them: an optional one nothing gives is sent as undefined when one after it is sent, and left off the end.
+        A name typed or an argument given that the tool does not take, and an argument it cannot go without that neither
+        the name nor by gives, wherever it stands, are refused (*ChildNotAddedByItsTool*)."""
+        untaken = [argument for argument in (by.typed, *by.given) if argument not in operation.properties]
+        if untaken:
+            raise ChildNotAddedByItsTool(self._owner.name, child, untaken[0], by.tool, is_taken=False)
+        sent = [self._argument(operation, argument, child, by) for argument in operation.properties]
+        while sent and sent[-1] == "undefined":
+            sent.pop()
         return ", ".join(sent)
+
+    def _argument(self, operation: AdapterMethod, argument: str, child: str, by: Any) -> str:
+        """What argument is sent as to add child: the name typed, what by gives it, else undefined for an optional one."""
+        if argument == by.typed:
+            return "name"
+        if argument in by.given:
+            return f"'{by.given[argument]}'"
+        if argument in operation.required:
+            raise ChildNotAddedByItsTool(self._owner.name, child, argument, by.tool)
+        return "undefined"
 
     def _child(self, label: str, operation: AdapterMethod, sent: str) -> str:
         return f"{{ label: '{label}', edit: (place, name) => {self._edits()}.{operation.name}({sent}) }}"
@@ -999,15 +1006,22 @@ class NodeClassNotNamedByPlace(ValueError):
 
 
 class ChildNotAddedByItsTool(ValueError):
-    """A child a practice node class declares in child_added_by (AddedBy) that its tool cannot add by the name a person types: the class has no tool of that name, or the tool takes an argument it cannot go without that neither the name typed nor the AddedBy gives. The Knowledge Graph's + would leave the child out without a word, so the install stops, naming the kind, the child and the tool or argument missing (card 59b066c258c3)."""
+    """A child a practice node class declares in child_added_by (AddedBy) that its tool cannot add by the name a person types: the class has no tool of that name, the name typed or an argument the AddedBy gives is not one the tool takes (is_taken false), or the tool takes an argument it cannot go without that neither the name typed nor the AddedBy gives, wherever it stands among the tool's arguments. The Knowledge Graph's + would leave the child out, or add it short, without a word, so the install stops, naming the kind, the child and the tool or argument (cards 59b066c258c3, 9012fe2f273f)."""
 
-    def __init__(self, kind: str, child: str, missing: str, tool: str) -> None:
-        reason = f"{tool} takes {missing}, which neither the name typed nor its AddedBy gives; give it in AddedBy, as AddedBy('{tool}', '<the argument the name is typed as>', {missing}='...')" if missing else f"the class has no tool {tool}; name one of its tools in AddedBy"
+    def __init__(self, kind: str, child: str, missing: str, tool: str, is_taken: bool = True) -> None:
+        reason = self._reason(missing, tool, is_taken)
         super().__init__(f"{kind} declares the child {child} in child_added_by, added through {tool}, but {reason}")
         self.kind = kind
         self.child = child
         self.missing = missing
         self.tool = tool
+
+    def _reason(self, missing: str, tool: str, is_taken: bool) -> str:
+        if not missing:
+            return f"the class has no tool {tool}; name one of its tools in AddedBy"
+        if not is_taken:
+            return f"{tool} takes no argument {missing}, which its AddedBy names; name in AddedBy only arguments {tool} takes"
+        return f"{tool} takes {missing}, which neither the name typed nor its AddedBy gives; give it in AddedBy, as AddedBy('{tool}', '<the argument the name is typed as>', {missing}='...')"
 
 
 class TypeScriptViews:
