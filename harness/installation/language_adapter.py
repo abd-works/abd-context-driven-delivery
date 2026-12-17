@@ -11,6 +11,7 @@ import functools
 import inspect
 import json
 import os
+import re
 import sys
 import types
 from collections.abc import Iterable, Mapping
@@ -30,6 +31,8 @@ from harness.installation.install_target import InstallTarget
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 _FOLDER = "language-adapters"
+# A tool's TypeScript result that is an object's data, or a list of them, which a browser call checks it was answered.
+_DATA_RESULT = re.compile(r"\w+Data(\[\])?(?: \| null)*")
 _TYPESCRIPT = "typescript"
 _CONNECTION_FILE = "cdd-connection.ts"
 _SHARED_FILE = "cdd-shared.ts"
@@ -380,9 +383,19 @@ class AdapterMethod:
         body = f"{{ {', '.join(self._arguments)} }}" if self.properties else "{}"
         if self.is_static:
             parameters = ", ".join(filter(None, ["api: CddApi", self._parameters]))
-            return self._posted(f"static {self.name}({parameters})", f"api.post<{self.result}>('{self._route_path(None)}', {body})")
+            return self._posted(f"static {self.name}({parameters})", self._checked(f"api.post<{self.result}>('{self._route_path(None)}', {body})", f"'{self._route_path(None)}'"))
         address = "/".join(f"${{encodeURIComponent(this.#{Name(name).camel})}}" for name in self.identity) or None
-        return self._posted(f"{self.name}({self._parameters})", f"this.api.post<{self.result}>(`{self._route_path(address)}`, {body})")
+        route = f"`{self._route_path(address)}`"
+        return self._posted(f"{self.name}({self._parameters})", self._checked(f"this.api.post<{self.result}>({route}, {body})", route))
+
+    def _checked(self, call: str, route: str) -> str:
+        """call, its answer checked to be the object's data where its tool answers an object's data, or a list where it
+        answers a list of them (``dataAnswered``): an answer of another shape, such as a bare 'ok' a route answered,
+        fails at the call naming its route, not later in the page as 'not iterable'."""
+        shape = _DATA_RESULT.fullmatch(self.result)
+        if shape is None:
+            return call
+        return f"dataAnswered({call}, {route}, '{'list' if shape.group(1) else 'object'}')"
 
     def _method(self, signature: str, call: str) -> list[str]:
         if self.returns_itself:
@@ -503,7 +516,7 @@ class TypeScriptToolset:
         return [
             _NOTE.format(source=f"the @mcp operations of {self.name}"),
             f"import type {{ CddConnection }} from '{self.relative(_CONNECTION_FILE)}'",
-            f"import {{ CddNotReadError, readArguments{edit}, type CddApi, type CddRequest, type CddRoute }} from '{self.relative(_SHARED_FILE)}'",
+            f"import {{ CddNotReadError, dataAnswered, readArguments{edit}, type CddApi, type CddRequest, type CddRoute }} from '{self.relative(_SHARED_FILE)}'",
             *self._peer_import_lines(),
         ]
 

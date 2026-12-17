@@ -551,6 +551,15 @@ with description("a language adapter"):
             with it("should send arguments under their Python names"):
                 expect(self.practice).to(contain("{ is_enabled: isEnabled }"))
 
+            # Review of card c4f072ef9c9d: an answer of another shape, such as a bare 'ok', failed later in the page as
+            # 'undefined is not iterable', far from the call.
+            with it("should check that a call answering an object's data was answered an object, naming its route"):
+                expect(self.ticket).to(contain("await dataAnswered(this.api.post<TicketData>(`/ticket/${encodeURIComponent(this.#ticket)}/move-next`, {}), `/ticket/${encodeURIComponent(this.#ticket)}/move-next`, 'object')"))
+
+            with it("should share the check every generated client makes from the shared file"):
+                shared = (self.root / "cdd-shared.ts").read_text(encoding="utf-8")
+                expect(shared).to(contain("throw new CddAnswerNotData(route, answered, expected)"))
+
             with it("should keep its state when the page has already shown a failure"):
                 expect(self.ticket).to(contain("return answeredState ? this.changed(answeredState) : null"))
 
@@ -645,7 +654,7 @@ with description("a language adapter"):
                 expect(self.views).not_to(contain('label="Show"'))
 
             with it("should take on the state its show operation answers, typed as the object's own data"):
-                expect(self.note).to(contain("  async show(): Promise<this | null> {\n    const answeredState = await this.api.post<NoteData>("))
+                expect(self.note).to(contain("  async show(): Promise<this | null> {\n    const answeredState = await dataAnswered(this.api.post<NoteData>("))
 
         with context("for an operation that edits a field"):
             with it("should not draw it again as a form"):
@@ -719,7 +728,7 @@ with description("a language adapter"):
                 made.remove()
 
         with it("should keep the state its browser call answers apart from the argument, so the client compiles"):
-            expect(self.control).to(contain("const answeredState = await this.api.post<ControlData>(`/control/${encodeURIComponent(this.#file)}/${encodeURIComponent(this.#readPath)}/new-interaction`, { name, when, thens, state })"))
+            expect(self.control).to(contain("const answeredState = await dataAnswered(this.api.post<ControlData>(`/control/${encodeURIComponent(this.#file)}/${encodeURIComponent(this.#readPath)}/new-interaction`, { name, when, thens, state })"))
 
     with description("the installation of a practice's node toolsets"):
         # Writing a practice's node toolsets takes over a unit example's budget, so they are written once for the file.

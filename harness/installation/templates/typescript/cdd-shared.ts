@@ -53,6 +53,29 @@ export class CddCallRefused extends Error {
   }
 }
 
+// How much of an answer of the wrong shape a failure shows; a text answer, such as a server's error, is shown whole.
+const SHOWN_ANSWER_LENGTH = 200
+
+// A browser call's answer that is not the shape its tool answers: no object where an object's data was asked for, or no
+// list where a list was, such as a bare 'ok' a route or an older server answered. Thrown at the call, naming its route,
+// so the page shows what failed instead of failing later on a field that is not there.
+export class CddAnswerNotData extends Error {
+  constructor(route: string, answer: unknown, expected: 'object' | 'list') {
+    super(`${route} answered ${typeof answer === 'string' ? answer : String(JSON.stringify(answer)).slice(0, SHOWN_ANSWER_LENGTH)} where ${expected === 'list' ? 'a list of data' : "an object's data"} was asked for`)
+    this.name = 'CddAnswerNotData'
+  }
+}
+
+// The answer of a browser call whose tool answers an object's data or a list of them, once it is that shape; null, the
+// answer of a call whose failure the page has shown, stays null.
+export async function dataAnswered<Answer>(answer: Promise<Answer | null>, route: string, expected: 'object' | 'list'): Promise<Answer | null> {
+  const answered: unknown = await answer
+  if (answered === null) return null
+  const isShaped = expected === 'list' ? Array.isArray(answered) : typeof answered === 'object' && !Array.isArray(answered)
+  if (!isShaped) throw new CddAnswerNotData(route, answered, expected)
+  return answered as Answer
+}
+
 export class CddNotReadError extends Error {
   constructor(object: string) {
     super(`This ${object} has no state yet: call one of its operations before reading it.`)
