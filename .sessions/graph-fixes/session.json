@@ -15,7 +15,8 @@
         },
         "scenarios": {
           "formats": [
-            "markdown"
+            "markdown",
+            "python"
           ]
         }
       }
@@ -63,7 +64,7 @@
     }
   },
   "guidance": {
-    "version": 107,
+    "version": 108,
     "stages": [
       "discovery",
       "specification"
@@ -71,14 +72,15 @@
     "chips": {
       "diagram": false,
       "markdown": true,
-      "code": false
+      "code": true
     },
     "files_shown": "all",
     "rules_on": [
       "stories/story_map",
       "stories/scenarios",
       "stories"
-    ]
+    ],
+    "master_format": ""
   },
   "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
   "overlays": [
