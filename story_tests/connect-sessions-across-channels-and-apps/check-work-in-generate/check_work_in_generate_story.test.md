@@ -54,12 +54,12 @@ section: body
   *And* the board's checkout-flow tile counts 4 violations  
   *And* the chat bar counts 2 violations beside Stories, 1 beside UX and 1 beside Clean Engineering
 
-#### Scenario: Opening a session with no saved graph reads its whole working copy once
+#### Scenario: Opening a session with no saved graph opens it by names, reading nothing whole
 
 *Given* the session checkout-flow has no ++saved graph++  
 *When* a chat opens the session checkout-flow  
-*Then* the whole working copy is read once and saved as the session's graph  
-  *And* the session's log says the graph was read whole because no graph was saved yet  
+*Then* the session's graph opens by the names its files give, and no file is read whole  
+  *And* the session's log holds no line of a whole graph read  
   *And* the board and the chat bar count the 4 violations of checkout-flow
 
 #### Scenario: A file changed after the session opened updates the counts
