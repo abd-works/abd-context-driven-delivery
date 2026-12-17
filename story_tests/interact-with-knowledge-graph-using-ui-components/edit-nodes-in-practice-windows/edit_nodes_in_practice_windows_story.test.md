@@ -238,6 +238,18 @@ graph.batch([cart.remove])
 *Then* the Knowledge Graph Explorer shows *Gift Wrap A Book* again and says beside it that the rename is refused because another story on the map is called *Add Book To Cart*  
   *And* the story map keeps *Gift Wrap A Book*
 
+#### Scenario: An epic a chat adds at the top of the story map keeps an open Knowledge Graph as it was
+
+*Given* the Knowledge Graph Explorer shows the epic *Sell Books* open, with its story *Add Book To Cart* open, scrolled down to *Add one book*  
+*When* a chat adds the epic *Return Books* at the top of the story map with its node tool  
+*Then* *Return Books* shows under the story map within a second, read again from the story map's root alone, while *Sell Books* and *Add Book To Cart* stay open and the tree stays where it was scrolled
+
+#### Scenario: An entry the graph no longer holds is read again from the entry above it
+
+*Given* the Knowledge Graph Explorer shows the epic *Sell Books* open, with its story *Add Book To Cart* open  
+*When* a chat edits *Add Book To Cart*, and another chat removes it before the Knowledge Graph reads it again  
+*Then* *Sell Books* is read again in its place, without *Add Book To Cart*, and stays open, and no other entry of the tree closes
+
 ## Story: Edit Stories Graph In Practice Explorer
 
 The Story Explorer's edits of a story's scenarios, steps and examples, each through the Stories node tool for that node.

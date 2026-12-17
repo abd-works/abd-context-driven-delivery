@@ -13,20 +13,39 @@ const QUIET_MILLISECONDS = 1000;
 
 // The entries of trees to read again for the nodes an edit changed (session.graph_changes_after): the entry of a node
 // edited where it stands, which may hold a new child or a new field, and the entry above a node renamed, moved or removed,
-// where it stood and where it stands now. An entry the trees do not show needs no read, since the tree reads it when it
-// is opened. Null when a changed node sits at the top of a practice, which only a read of the whole trees shows. Each
-// entry is found by its practice and its path, the identity the change log keeps, and only where it is placed under its
-// parent, never where a relationship shows it.
-export function entriesToReadAgain(trees: ExplorerTrees, changed: ChangedNodeData[]): string[] | null {
+// where it stood and where it stands now; above a node at the top of a practice, the practice's root. An entry the trees
+// do not show needs no read, since the tree reads it when it is opened. Each entry is found by its practice and its path,
+// the identity the change log keeps, and only where it is placed under its parent, never where a relationship shows it.
+// The trees are never read whole for an edit the log names, which closed every open entry (card ad6c6621f2ec).
+export function entriesToReadAgain(trees: ExplorerTrees, changed: ChangedNodeData[]): string[] {
   const found = new Set<string>();
   for (const node of changed) {
     for (const path of pathsToReadAgain(node)) {
-      if (!path) return null;
-      const entry = placedAt(trees.entries, node.practice, path);
+      const entry = path ? placedAt(trees.entries, node.practice, path) : rootOf(trees.entries, node.practice);
       if (entry) found.add(entry.node.node_id);
     }
   }
   return [...found];
+}
+
+// The entry the trees show nodeId under, placed there, never where a relationship shows it; null for a root or an entry
+// the trees do not show.
+export function entryAbove(trees: ExplorerTrees, nodeId: string): ExplorerEntryData | null {
+  const search = (entries: ExplorerEntryData[], above: ExplorerEntryData | null): ExplorerEntryData | null | undefined => {
+    for (const entry of entries) {
+      if (entry.edge) continue;
+      if (entry.node.node_id === nodeId) return above;
+      const found = search(entry.children, entry);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
+  return search(trees.entries, null) ?? null;
+}
+
+// The root of practice the trees show, the top entry of its tree.
+function rootOf(entries: ExplorerEntryData[], practice: string): ExplorerEntryData | null {
+  return entries.find((entry) => !entry.edge && entry.node.practice === practice) ?? null;
 }
 
 // The paths whose entries show what one edit changed: its own, for an edit that left it where it was; else the one

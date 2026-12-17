@@ -46,8 +46,14 @@ describe('the entries an edit of the graph has read again', () => {
     expect(entriesToReadAgain(TREES, [changed('sell-books/fill-cart/add-book/add-one', null, 'ux')])).toEqual([]);
   });
 
-  it('should read the whole trees for a node at the top of a practice', () => {
-    expect(entriesToReadAgain(TREES, [changed('sell-books', null)])).toBeNull();
+  // The person, 2026-12-17: "why does KG keep refreshing": a node at the top of a practice read the whole trees again,
+  // closing every open entry, where the practice's root shows it (card ad6c6621f2ec).
+  it("should read the root of its practice for a node at the top of a practice", () => {
+    expect(entriesToReadAgain(TREES, [changed('sell-books', null)])).toEqual(['id:']);
+  });
+
+  it('should read none for a node at the top of a practice the trees do not show', () => {
+    expect(entriesToReadAgain(TREES, [changed('checkout', null, 'ux')])).toEqual([]);
   });
 });
 

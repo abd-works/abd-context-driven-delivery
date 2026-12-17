@@ -89,6 +89,30 @@ describe('a Knowledge Graph reading again the entries an edit of the graph chang
   });
 });
 
+// The person, 2026-12-17: "why does KG keep refreshing": an entry an edit changed that the graph no longer held, such as
+// one a chat removed or moved meanwhile, had the whole trees read again, closing every open entry (card ad6c6621f2ec).
+describe('a Knowledge Graph reading again an entry the graph no longer holds', () => {
+  const STORY_EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book', path_after: 'sell-books/add-book' }];
+
+  it('should read the entry above it again, and not the whole trees', async () => {
+    const asked: string[] = [];
+    let treesRead = 0;
+    const filter = filterReading(async (nodeId) => {
+      asked.push(nodeId);
+      return nodeId === 'id:sell-books' ? entry('sell-books') : null;
+    }, undefined, async () => { treesRead += 1; return null; });
+    await filter.changedAt(STORY_EDITED);
+    expect([asked, treesRead]).toEqual([['id:sell-books/add-book', 'id:sell-books'], 0]);
+  });
+
+  it('should read the whole trees once the graph holds no entry above it either', async () => {
+    let treesRead = 0;
+    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; });
+    await filter.changedAt(STORY_EDITED);
+    expect(treesRead).toBe(1);
+  });
+});
+
 // Card dd2a52877138: every edit read the whole trees again once it answered, 10-18 s on this repository's graph, though
 // its answer says where the node stands now and the call that follows the session's edits reads the entries it changed.
 describe('a Knowledge Graph an edit is sent through', () => {

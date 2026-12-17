@@ -7,7 +7,7 @@ import { ExplorerTrees, carryFirstIds, type TreeDrawing, type TreeSending } from
 import { DrawnEdits, type AnswerSaid, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
-import { entriesToReadAgain, type ChangesShown } from './graph-changes';
+import { entriesToReadAgain, entryAbove, type ChangesShown } from './graph-changes';
 
 // What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
 // node is in it.
@@ -138,13 +138,21 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
 
   // Reads again the entries that show the nodes an edit changed in the session's graph (session.graph_changes_after),
   // such as a node a chat removed, each put in place of the entry shown: an entry open stays open, and each open below
-  // it reads its children again. The trees are read whole when a changed node sits at the top of a practice, or an entry
-  // to read is gone from the graph.
+  // it reads its children again, so the tree keeps its open entries and where it is scrolled to. An entry the graph no
+  // longer holds has the entry above it read again in its place; the trees are read whole only once no entry above it
+  // is held either (card ad6c6621f2ec).
   async changedAt(changed: ChangedNodeData[]): Promise<void> {
-    const nodeIds = entriesToReadAgain(this.trees, changed);
-    if (nodeIds === null) return this.showAgain();
-    const read = await Promise.all(nodeIds.map((nodeId) => this.#readAgain(nodeId)));
+    const read = await Promise.all(entriesToReadAgain(this.trees, changed).map((nodeId) => this.#readAgainOrAbove(nodeId)));
     if (read.includes(false)) await this.showAgain();
+  }
+
+  // Reads the entry of nodeId again, else, while the graph no longer holds it, the entry above it; false once no entry
+  // above it is held either.
+  async #readAgainOrAbove(nodeId: string): Promise<boolean> {
+    for (let reading: string | undefined = nodeId; reading; reading = entryAbove(this.trees, reading)?.node.node_id) {
+      if (await this.#readAgain(reading)) return true;
+    }
+    return false;
   }
 
   // Reads the entry of nodeId again and puts it in place, dropped as openBranch drops a branch read with an older

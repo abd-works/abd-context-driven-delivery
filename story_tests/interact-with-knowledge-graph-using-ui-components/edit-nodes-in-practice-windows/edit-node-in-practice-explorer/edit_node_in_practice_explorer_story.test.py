@@ -505,3 +505,17 @@ with story("Edit Node In Practice Explorer"):
             raise NotImplementedError
         with and_("the story map keeps *Gift Wrap A Book*"):
             raise NotImplementedError
+    with scenario("An epic a chat adds at the top of the story map keeps an open Knowledge Graph as it was"):
+        with given("the Knowledge Graph Explorer shows the epic *Sell Books* open, with its story *Add Book To Cart* open, scrolled down to *Add one book*"):
+            raise NotImplementedError
+        with when("a chat adds the epic *Return Books* at the top of the story map with its node tool"):
+            raise NotImplementedError
+        with then("*Return Books* shows under the story map within a second, read again from the story map's root alone, while *Sell Books* and *Add Book To Cart* stay open and the tree stays where it was scrolled"):
+            raise NotImplementedError
+    with scenario("An entry the graph no longer holds is read again from the entry above it"):
+        with given("the Knowledge Graph Explorer shows the epic *Sell Books* open, with its story *Add Book To Cart* open"):
+            raise NotImplementedError
+        with when("a chat edits *Add Book To Cart*, and another chat removes it before the Knowledge Graph reads it again"):
+            raise NotImplementedError
+        with then("*Sell Books* is read again in its place, without *Add Book To Cart*, and stays open, and no other entry of the tree closes"):
+            raise NotImplementedError
