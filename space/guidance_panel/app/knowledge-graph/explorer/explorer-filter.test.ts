@@ -19,7 +19,7 @@ const TREES = new ExplorerTrees([entry('', [entry('sell-books', [entry('sell-boo
 const REMOVED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book/add-one', path_after: null }];
 
 // The pane's filter over trees, whose session reads each branch with read.
-function filterReading(read: () => Promise<ExplorerEntryData | null>): ExplorerFilter {
+function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>): ExplorerFilter {
   const session = { graphBranch: read } as unknown as SessionClientGenerated;
   const shown = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map.md'] };
   return new ExplorerFilter({
@@ -30,7 +30,7 @@ function filterReading(read: () => Promise<ExplorerEntryData | null>): ExplorerF
     panelFilter: { current: JSON.stringify(shown.filter) },
     source: { current: { session, paths: shown.paths } },
     hasRead: { current: true },
-    branchReadFailed: { current: false },
+    branchReadsFailing: new Set(),
     status: { failed: () => undefined } as unknown as LoadStatus,
   });
 }
@@ -56,5 +56,34 @@ describe('a Knowledge Graph reading again the entries an edit of the graph chang
     const filter = filterReading(() => answers.shift()!);
     for (let change = 0; change < 3; change += 1) await filter.changedAt(REMOVED);
     expect(told).toHaveBeenCalledTimes(2);
+  });
+
+  // From the review of card 3f0cc373d03d: one flag for every entry hid a second entry's failure behind the first's, and
+  // another entry's read answering told the first entry's run of failures again.
+  describe('with two entries edited where they stand', () => {
+    const editedAt = (path: string): ChangedNodeData => ({ practice: 'stories', path, path_after: path });
+    const EPIC = editedAt('sell-books');
+    const STORY = editedAt('sell-books/add-book');
+
+    it("should tell each entry's run of failing reads once", async () => {
+      const told = vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
+      const filter = filterReading(async () => { throw new Error('The server answered 500 to /session/graph_branch.'); });
+      await filter.changedAt([EPIC, STORY]);
+      await filter.changedAt([EPIC, STORY]);
+      expect(told.mock.calls.map(([, what]) => what)).toEqual([
+        "Reading id:sell-books again in the Graph app's tree after an edit of the graph",
+        "Reading id:sell-books/add-book again in the Graph app's tree after an edit of the graph",
+      ]);
+    });
+
+    it("should keep one entry's run of failures told once while the other entry's read answers between", async () => {
+      const told = vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
+      const filter = filterReading(async (nodeId: string) => {
+        if (nodeId === 'id:sell-books') throw new Error('The server answered 500.');
+        return entry('sell-books/add-book');
+      });
+      for (const changed of [EPIC, STORY, EPIC]) await filter.changedAt([changed]);
+      expect(told).toHaveBeenCalledTimes(1);
+    });
   });
 });
