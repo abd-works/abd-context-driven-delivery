@@ -404,9 +404,21 @@ class OwnedFields:
 
     def save(self, **values: object) -> None:
         """Keep values under their keys, committed on main."""
+        self.save_beside(None, **values)
+
+    def save_beside(self, change: Callable[[SessionFields], object] | None, **values: object) -> None:
+        """Keep values under their keys in the one write of session.json that also makes change, one of the session's
+        own changes such as a child leaving its parent's card as the board places it, so both are written or neither;
+        none makes no change beside them. Committed on main."""
         for key in values:
             self._owned(key)
-        self._record.update(lambda fields: fields.raw.update(values), ", ".join(f"{key} {value}" for key, value in values.items()))
+
+        def both(fields: SessionFields) -> None:
+            if change is not None:
+                change(fields)
+            fields.raw.update(values)
+
+        self._record.update(both, ", ".join(f"{key} {value}" for key, value in values.items()))
 
     def _owned(self, key: str) -> str:
         if key in SessionFields.KEYS:

@@ -3,7 +3,7 @@ out of its parent."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
     from space.session.session import Session
@@ -30,12 +30,7 @@ class SessionHierarchy:
         """Make parent the session this one is a child of, or none; a child moved to another parent, or to none, is no
         longer pulled out of one."""
         name = parent.name if parent is not None else ""
-
-        def placed_under(fields: SessionFields) -> None:
-            fields.parent = name
-            fields.pulled_out = False
-
-        self._session.record.update(placed_under, f"parent {name}")
+        self._session.record.update(_placed_under(name), f"parent {name}")
 
     def open_child(self, name: str, title: str, scope: str) -> Session:
         """A new session called name and titled title, its parent this one, working where this one works. The caller
@@ -64,4 +59,25 @@ class SessionHierarchy:
         return self._session.name not in [other.name, *other.hierarchy.ancestors]
 
     def mark_pulled_out(self) -> None:
-        self._session.record.update(lambda fields: setattr(fields, "pulled_out", True), "pulled out")
+        self._session.record.update(_pulled_out, "pulled out")
+
+    def leaving_parent(self, keeps_parent: bool) -> Callable[[SessionFields], None]:
+        """The change that takes this child out of its parent's card: pulled out and still keeping its parent, or with no
+        parent at all when keeps_parent is false. It writes nothing itself: the write that places the child makes it, so
+        the child leaves the card in the same write of its session.json as it moves, or not at all."""
+        return _pulled_out if keeps_parent else _placed_under("")
+
+
+def _pulled_out(fields: SessionFields) -> None:
+    fields.pulled_out = True
+
+
+def _placed_under(name: str) -> Callable[[SessionFields], None]:
+    """The change that makes the session called name the parent, or none when name is empty; a child moved to another
+    parent, or to none, is no longer pulled out of one."""
+
+    def placed_under(fields: SessionFields) -> None:
+        fields.parent = name
+        fields.pulled_out = False
+
+    return placed_under

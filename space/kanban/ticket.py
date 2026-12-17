@@ -43,7 +43,7 @@ from space.session import Session
 from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, JUDGED_COUNT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
 from space.session.session_log import LogLine, LogReading
 from space.session.practices.guidance_selection import GuidanceSelection
-from space.session.session_record import OwnedFields
+from space.session.session_record import OwnedFields, SessionFields
 from space.session.files.file_comments import CommentSubject
 from space.session.files.file_manager import FileEntry
 
@@ -274,20 +274,15 @@ class TicketMoveTools:
     @agent_tool
     @noSessionLog
     def drop_in_stage(self, stage: str, done: bool = False, keeps_parent: bool = True) -> Ticket:
-        """Drop ticket on stage's In progress, or its Done when done is true, in one move, as dragging its card onto that list does. A child stacked inside its parent's card leaves the card first: pulled out and still keeping its parent, or, when keeps_parent is false (an Alt-drag), with no parent at all; then it moves into that list unless it is there already, a parent taking each open child that stands behind that place with it. stage is matched in any capitals. The stage is found, and every session.json the move writes is read, before anything is written, so a stage the board does not have (NotAStageError) or a record that cannot be read refuses the drop with ticket left in its parent's card as it was. Committed on main and pushed."""
+        """Drop ticket on stage's In progress, or its Done when done is true, in one move, as dragging its card onto that list does. A child stacked inside its parent's card leaves the card first: pulled out and still keeping its parent, or, when keeps_parent is false (an Alt-drag), with no parent at all; then it moves into that list unless it is there already, a parent taking each open child that stands behind that place with it. stage is matched in any capitals. The stage is found, and every session.json the move writes is read, before anything is written, so a stage the board does not have (NotAStageError) or a record that cannot be read refuses the drop with ticket left in its parent's card as it was. The ticket's leaving its parent's card, its stage and its mark go in one write of its session.json, so a write that fails after those checks, such as one another program holds open, also leaves it in its parent's card; a parent's children that stand behind the stage are each written before it, so such a failure on the parent's own record leaves them moved without it. Committed on main and pushed."""
         return self.moves.drop_in_stage(stage, done, keeps_parent).in_answer()
 
     @mcp
     @agent_tool
     @noSessionLog
     def move_before(self, other: Ticket, leaving: list[str] | None = None) -> Ticket:
-        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes, doing with its work what leaving names, as ticket.close does (none leaves it as it is), which a ticket with an open child is refused; so an open ticket dropped above a closed one closes through its Close dialog and is placed in this one call. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children takes each open child with it into another stage. A child stacked inside its parent's card is no card of its own, so a drop of it, or above it, is refused with CardNotInColumnError before anything moves."""
-        for card in (self, other):
-            if card.is_stacked:
-                raise CardNotInColumnError(card.key, other.column.name)
-        beside = self.moves.move_beside(other, leaving or [])
-        Card.move_before(beside, other)
-        return beside.in_answer()
+        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes, doing with its work what leaving names, as ticket.close does (none leaves it as it is), which a ticket with an open child is refused; so an open ticket dropped above a closed one closes through its Close dialog and is placed in this one call, its close and its place in Complete saved in one commit on main. A close git refuses leaves ticket open and unplaced, and a place that cannot be kept after the close leaves it closed, at the end of Complete. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children takes each open child with it into another stage. A child stacked inside its parent's card is no card of its own, so a drop of it, or above it, is refused with CardNotInColumnError before anything moves."""
+        return self.moves.move_before(other, leaving or []).in_answer()
 
 
 @hosted_only
@@ -363,6 +358,13 @@ class TicketEnding:
     @noSessionLog
     def close(self, leaving: list[str] | None = None) -> Ticket:
         """Close ticket: leaving names what to do with its work first, and the close does only that (handoff, commit, push, merge, delete_branch, delete_worktree; any other is refused with UnknownLeavingStepError, before anything changes), its work committed where it is and its branch merged before anything is removed or moved, so a merge git refuses, or a worktree a running program holds open, stops the close with ticket still open, and a ticket with an open child is refused with ParentMovesWithChildrenError before anything changes, since a parent moves only with its children; then its session ends, its record folder moves to _complete/ with the work the merge brought beside it, that move is committed on main and pushed, and it shows in Complete; a worktree deleted without a commit goes as it is, and the closed ticket's dropped_work names the files whose uncommitted work went with it. The repository's own folder stays on main, and what is uncommitted there is never committed for a ticket that has its own worktree: a merge that would run over it is refused with EditsInTheWayOfMergeError before anything changes. A ticket whose branch is not its own, such as one another ticket's record names or two records name, is refused with TicketBranchNotOwnedError before anything changes, naming why, so it never commits, pushes, merges or deletes another ticket's work; so is one whose own worktree has another branch out, or none, as while a rebase runs, with TicketWorktreeAstrayError, naming what is there."""
+        closed = self.closing(leaving)
+        self.board.sessions.saves.now(f"sessions: close {self.name}")
+        return closed.in_answer()
+
+    def closing(self, leaving: list[str] | None = None) -> Ticket:
+        """Close the ticket as ``close`` does, all but the commit on main that saves its record's move to Complete, which
+        the caller makes once it has kept whatever else the same move changes, such as the ticket's place there."""
         self._refuse_main("close")
         self.tree.refuse_closing_before_children()
         chosen = Leaving(leaving or [])
@@ -381,8 +383,7 @@ class TicketEnding:
         self._end_session()
         closed = self.board.placement.ticket_of(self.session.folder.move_to_closed())
         checkout.return_to_default_branch()
-        self.board.sessions.saves.now(f"sessions: close {self.name}")
-        return closed.in_answer()
+        return closed
 
     @long_call
     @mcp
@@ -1065,47 +1066,69 @@ class TicketMoves:
     def drop_in_stage(self, stage: str, done: bool, keeps_parent: bool) -> Ticket:
         """Dropped on stage's In progress, or its Done when done: a stacked child leaves its parent's card first, pulled
         out and keeping its parent, or with none when keeps_parent is false; then it moves there unless it is there
-        already. The stage is found and every session.json the move writes is read before the first write, so a refusal
-        leaves the child in its parent's card."""
+        already. The stage is found and every session.json the move writes is read before the first write, and the
+        child leaves the card in the same write as it is placed, so a refusal, or a write that fails, leaves the child
+        in its parent's card."""
         ticket = self._ticket
         target = ticket.board.stage(stage)
         lands = ticket.column is not target or ticket.is_done != done
         moving = [*self._family_behind(StagePlace(target, done)), ticket] if lands else [ticket]
         for relative in moving:
             relative.marks.refuse_unreadable()
-        if ticket.is_stacked:
-            hierarchy = ticket.session.hierarchy
-            if keeps_parent:
-                hierarchy.mark_pulled_out()
-            else:
-                hierarchy.set_parent(None)
-            ticket.forget_reads()
-        return self._placed_with_children(target, done) if lands else ticket
+        if not ticket.is_stacked:
+            return self._placed_with_children(target, done) if lands else ticket
+        hierarchy = ticket.session.hierarchy
+        if lands:
+            self._placed_with_children(target, done, hierarchy.leaving_parent(keeps_parent))
+        elif keeps_parent:
+            hierarchy.mark_pulled_out()
+        else:
+            hierarchy.set_parent(None)
+        ticket.forget_reads()
+        return ticket
 
-    def move_beside(self, other: Ticket, leaving: list[str]) -> Ticket:
-        """Into the column and list other is in, so the ticket can be placed next to it: itself where it is there
-        already; beside a closed ticket, closed, doing with its work what leaving names; else in other's stage, In
-        progress or Done as other is."""
+    def move_before(self, other: Ticket, leaving: list[str]) -> Ticket:
+        """Just above other, in the column and list other is in: a stacked child, or a drop above one, is refused
+        (*CardNotInColumnError*) before anything moves. Beside a closed ticket an open one closes, doing with its work
+        what leaving names, and its place in Complete is kept before the commit that saves its close, so one commit holds
+        both; a place that cannot be kept still has the close saved, since its git steps cannot be undone."""
         ticket = self._ticket
-        if other.is_closed:
-            return ticket if ticket.is_closed else ticket.close(leaving)
-        if not ticket.is_closed and ticket.column is other.column and ticket.is_done == other.is_done:
+        for card in (ticket, other):
+            if card.is_stacked:
+                raise CardNotInColumnError(card.key, other.column.name)
+        if not other.is_closed or ticket.is_closed:
+            beside = self._beside(other)
+            Card.move_before(beside, other)
+            return beside
+        closed = ticket.closing(leaving)
+        try:
+            Card.move_before(closed, other)
+        finally:
+            ticket.board.sessions.saves.now(f"sessions: close {ticket.name}")
+        return closed
+
+    def _beside(self, other: Ticket) -> Ticket:
+        """Into the column and list other is in, when other is open or the ticket closed already: itself where it is
+        there already, else in other's stage, In progress or Done as other is."""
+        ticket = self._ticket
+        if other.is_closed or (not ticket.is_closed and ticket.column is other.column and ticket.is_done == other.is_done):
             return ticket
         return self._placed_with_children(other.column, other.is_done)
 
-    def _placed_with_children(self, stage: Stage, done: bool) -> Ticket:
+    def _placed_with_children(self, stage: Stage, done: bool, leaving: Callable[[SessionFields], None] | None = None) -> Ticket:
         """The ticket in stage's In progress, or its Done when done, with each open child of its family that stands
         behind that place moved there first: a parent shows in the stage of its child furthest back, so it moves with
         them in one move, as a drag of the parent asks, and a child at or past that place stays where it is. Every
         session.json of the family is read before any is written, so one that cannot be read refuses the whole move and
-        the board stays as it was; the saves of the family are queued together, committed and pushed as one."""
+        the board stays as it was; the saves of the family are queued together, committed and pushed as one. leaving,
+        the change that takes a stacked child out of its parent's card, goes in the ticket's own write of its place."""
         behind = self._family_behind(StagePlace(stage, done))
         for ticket in [*behind, self._ticket]:
             ticket.marks.refuse_unreadable()
         mark = StageMark.DONE if done else StageMark.IN_PROGRESS
         for ticket in behind:
             ticket.marks.place(stage, mark)
-        return self.reopened().marks.place(stage, mark)
+        return self.reopened().marks.place(stage, mark, leaving)
 
     def _family_behind(self, target: StagePlace) -> list[Ticket]:
         """Each ticket of its open family (*TicketTree.open_family*) that stands behind target, its own children before it."""
@@ -1291,12 +1314,15 @@ class StageMarks:
         self._write(mark, stage)
         return self._ticket
 
-    def place(self, stage: Stage, mark: StageMark) -> Ticket:
-        """Put the ticket in stage, entering it first unless it is there, then mark it there: one commit on main, pushed,
-        for both."""
-        if self._ticket.column is not stage:
-            self._write(None, stage)
-        return self.mark(mark, stage)
+    def place(self, stage: Stage, mark: StageMark, leaving: Callable[[SessionFields], None] | None = None) -> Ticket:
+        """Put the ticket in stage and mark it there in one write of its session.json, with leaving, the change that takes
+        a stacked child out of its parent's card, when there is one: all of it is written or none. Its log says it
+        entered stage, unless it was there, then the mark; one commit on main, pushed."""
+        entered = self._ticket.column is not stage
+        self._fields.save_beside(leaving, **{_STAGE_FIELD: stage.name, _STAGE_MARK_FIELD: mark.value})
+        for verb in [MOVED_INTO] * entered + [mark.value]:
+            self._ticket.work.record(LogLine(verb, subject=stage.name))
+        return self._ticket
 
     def refuse_unreadable(self) -> None:
         """Refuse by name a session.json that cannot be read as it is now (*JsonFileUnreadable*), such as one a killed

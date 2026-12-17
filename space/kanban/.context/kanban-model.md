@@ -520,14 +520,15 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 	-> SessionHierarchy.can_take_parent
 	-> SessionHierarchy.set_parent
 + move_before(other: Ticket, leaving: list[str] | None = None): Ticket
-	// `ticket.move_before`: keeps it just above other, first moving it into other's column and list when it is elsewhere (TicketMoves.move_beside), closing it beside a closed ticket with what leaving names, so the Close dialog of a drop above a closed card closes and places it in one call; the tool names other as it names any ticket
-	-> Card.move_before
+	// `ticket.move_before`: keeps it just above other, first moving it into other's column and list when it is elsewhere, closing it beside a closed ticket with what leaving names, so the Close dialog of a drop above a closed card closes and places it in one call, its close and its place saved in one commit; the tool names other as it names any ticket
+	-> TicketMoves.move_before
 + violations(): Report
 	// `ticket.violations`: the rules broken on every fidelity of its stage left with violations, each naming its fidelity, a rule two fidelities share listed once; its path is the session's reports folder from the project
 	-> TicketWork.violations
 + drop_in_stage(stage: str, done: bool = False, keeps_parent: bool = True): Ticket
-	// `ticket.drop_in_stage`, from *TicketMoveTools*: a drag onto a stage's list in one call; a stacked child leaves its parent's card first (pulled out, or with no parent when keeps_parent is false), then moves there unless it is there already; the stage and every record it writes are checked before the first write
+	// `ticket.drop_in_stage`, from *TicketMoveTools*: a drag onto a stage's list in one call; a stacked child leaves its parent's card (pulled out, or with no parent when keeps_parent is false) in the same write of its session.json that places it, and moves there unless it is there already; the stage and every record it writes are checked before the first write
 	-> TicketMoves.drop_in_stage
++ closing(leaving: list[str] | None = None): Ticket
 
 ## TicketTree
 
@@ -578,10 +579,12 @@ The moves a person makes with one ticket, made once with the ticket in `ticket.p
 + drop_in_stage(stage: str, done: bool, keeps_parent: bool): Ticket
 	-> Board.stage
 	-> StageMarks.refuse_unreadable
+	-> SessionHierarchy.leaving_parent
 	-> SessionHierarchy.mark_pulled_out
 	-> SessionHierarchy.set_parent
 	-> TicketMoves._placed_with_children
-+ move_beside(other: Ticket, leaving: list[str]): Ticket
++ move_before(other: Ticket, leaving: list[str]): Ticket
+- _beside(other: Ticket): Ticket
 
 ## TicketWork
 
@@ -693,7 +696,7 @@ The moves and marks a person made on one ticket's stages, made once with the tic
 	-> TicketWork.record
 + mark(mark: StageMark, stage: Stage): Ticket
 	// keeps `done` or `in-progress` in stage, writes it to the log, then commits on main and pushes
-+ place(stage: Stage, mark: StageMark): Ticket
++ place(stage: Stage, mark: StageMark, leaving: Callable[[SessionFields], None] | None = None): Ticket
 	// enters stage unless the ticket is there, then marks it there
 + refuse_unreadable()
 	// refuses by name a session.json that cannot be read now, or is no longer there, so a move of a family checks each ticket before it writes any
