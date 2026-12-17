@@ -1,5 +1,6 @@
 """The CDD architecture pattern: guidance, rules, and templates."""
 
+import os
 import re
 from pathlib import Path
 
@@ -20,6 +21,23 @@ _TEMPLATES = (
     "practice/domain-toolset.py",
     "practice/domain-examples.md",
 )
+_REPOSITORY = _MODULE_DIR.parents[2]
+# The folders whose code an application keeps by hand; generated adapters, built pages, templates and examples are not.
+_APPLICATION_ROOTS = ("space", "cdd_guidance", "harness", "tools")
+_NOT_APPLICATION_CODE = {"node_modules", "dist", ".git", "language-adapters", "templates", "_examples", "fixtures", ".context", "__pycache__"}
+
+
+def _application_clients_extending_generated() -> list[str]:
+    """Each application's client file, `*-client.ts` or `*-client.tsx`, that extends a generated `{Object}ClientGenerated`."""
+    extending = []
+    for root in _APPLICATION_ROOTS:
+        for folder, folders, files in os.walk(_REPOSITORY / root):
+            folders[:] = [each for each in folders if each not in _NOT_APPLICATION_CODE]
+            for name in files:
+                path = Path(folder) / name
+                if re.search(r"-client\.tsx?$", name) and re.search(r"extends \w*ClientGenerated\b", path.read_text(encoding="utf-8")):
+                    extending.append(path.relative_to(_REPOSITORY).as_posix())
+    return sorted(extending)
 
 
 with description("a CDD architecture pattern"):
@@ -107,3 +125,9 @@ with description("a CDD architecture pattern"):
                       _MODULE_DIR / "_examples" / "examples.md", _MODULE_DIR.parent / "lern_domain_driven" / "lern_domain_driven.md"]
             extending = [str(path.name) for path in taught if re.search(r"extends \S*ClientGenerated", path.read_text(encoding="utf-8"))]
             expect(extending).to(equal([]))
+
+        with it("should find no application client that extends its generated client, but the Board's three waiting on its own refactor"):
+            # Card 997752a83274 holds the Board's clients until its one domain pass (the person, 2026-12-16).
+            waiting = ["space/kanban/app/src/kanban/backlog-item/backlog-item-client.tsx", "space/kanban/app/src/kanban/board/board-client.tsx",
+                       "space/kanban/app/src/kanban/ticket/fidelity-progress-client.ts"]
+            expect(_application_clients_extending_generated()).to(equal(waiting))
