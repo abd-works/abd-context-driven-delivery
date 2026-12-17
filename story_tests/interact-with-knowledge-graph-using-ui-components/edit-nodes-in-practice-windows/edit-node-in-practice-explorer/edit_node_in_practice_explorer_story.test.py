@@ -472,3 +472,36 @@ with story("Edit Node In Practice Explorer"):
                 expect(self.clients[row]).to(contain("rename(name: string): Promise<"))
                 expect(self.clients[row]).to(contain(f"('{tool}.rename', {{ file: this.#file, read_path: this.#readPath, name }})"))
                 expect(self.views[row]).to(contain(f"export function {kind}ViewGenerated("))
+    with scenario("A node's name double-clicked in a pane is renamed there"):
+        # examples: knowledge graph, file explorer, content viewer
+        # outline-examples: {"knowledge graph": {"example": "knowledge graph", "pane": "Knowledge Graph Explorer"}, "file explorer": {"example": "file explorer", "pane": "File Explorer"}, "content viewer": {"example": "content viewer", "pane": "Content Viewer"}}
+        with given("the <pane> shows the epic *Sell Books*"):
+            raise NotImplementedError
+        with when("the Person double-clicks the name *Sell Books* in the <pane>"):
+            raise NotImplementedError
+        with then("an edit box holding *Sell Books* takes the name's place in the <pane>"):
+            raise NotImplementedError
+        with when("the Person types *Sell Books Online* in it and presses Enter"):
+            raise NotImplementedError
+        with then("the <pane> shows *Sell Books Online* at once, saying Saving until the graph answers and Saved once it has"):
+            raise NotImplementedError
+        with and_("the story map holds *Sell Books Online* in place of *Sell Books*"):
+            raise NotImplementedError
+    with scenario("Escape in a name's edit box leaves the name as it was"):
+        with given("the Knowledge Graph Explorer shows the epic *Sell Books* with an edit box open on its name"):
+            raise NotImplementedError
+        with when("the Person types *Sell Books Online* in it and presses Escape"):
+            raise NotImplementedError
+        with then("the Knowledge Graph Explorer shows the name *Sell Books* again, with no edit box"):
+            raise NotImplementedError
+        with and_("no rename reaches the graph, so the story map still holds *Sell Books*"):
+            raise NotImplementedError
+    with scenario("A rename made in a name's edit box that the graph refuses says why beside the name"):
+        with given("the story map holds the stories *Add Book To Cart* and *Gift Wrap A Book*, and the Knowledge Graph Explorer shows an edit box open on the name *Gift Wrap A Book*"):
+            raise NotImplementedError
+        with when("the Person types *Add Book To Cart* in it and presses Enter"):
+            raise NotImplementedError
+        with then("the Knowledge Graph Explorer shows *Gift Wrap A Book* again and says beside it that the rename is refused because another story on the map is called *Add Book To Cart*"):
+            raise NotImplementedError
+        with and_("the story map keeps *Gift Wrap A Book*"):
+            raise NotImplementedError

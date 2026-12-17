@@ -207,6 +207,37 @@ graph.batch([cart.remove])
 | background | Stories | background | A full cart | A cart of two books | background |
 | step | Stories | Then step | the cart holds one book | the cart holds a single book | step |
 
+#### Scenario Outline: A node's name double-clicked in a pane is renamed there
+
+*Given* the <pane> shows the epic *Sell Books*  
+*When* the Person double-clicks the name *Sell Books* in the <pane>  
+*Then* an edit box holding *Sell Books* takes the name's place in the <pane>  
+*When* the Person types *Sell Books Online* in it and presses Enter  
+*Then* the <pane> shows *Sell Books Online* at once, saying Saving until the graph answers and Saved once it has  
+  *And* the story map holds *Sell Books Online* in place of *Sell Books*
+
+##### Examples
+
+| example | pane |
+| --- | --- |
+| knowledge graph | Knowledge Graph Explorer |
+| file explorer | File Explorer |
+| content viewer | Content Viewer |
+
+#### Scenario: Escape in a name's edit box leaves the name as it was
+
+*Given* the Knowledge Graph Explorer shows the epic *Sell Books* with an edit box open on its name  
+*When* the Person types *Sell Books Online* in it and presses Escape  
+*Then* the Knowledge Graph Explorer shows the name *Sell Books* again, with no edit box  
+  *And* no rename reaches the graph, so the story map still holds *Sell Books*
+
+#### Scenario: A rename made in a name's edit box that the graph refuses says why beside the name
+
+*Given* the story map holds the stories *Add Book To Cart* and *Gift Wrap A Book*, and the Knowledge Graph Explorer shows an edit box open on the name *Gift Wrap A Book*  
+*When* the Person types *Add Book To Cart* in it and presses Enter  
+*Then* the Knowledge Graph Explorer shows *Gift Wrap A Book* again and says beside it that the rename is refused because another story on the map is called *Add Book To Cart*  
+  *And* the story map keeps *Gift Wrap A Book*
+
 ## Story: Edit Stories Graph In Practice Explorer
 
 The Story Explorer's edits of a story's scenarios, steps and examples, each through the Stories node tool for that node.
