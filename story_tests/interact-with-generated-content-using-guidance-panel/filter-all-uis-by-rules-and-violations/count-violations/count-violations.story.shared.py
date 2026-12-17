@@ -70,8 +70,10 @@ def practice_totals_of(trees: list[dict]) -> dict[str, int]:
 def chip_counts_of(selection: dict) -> dict[str, int]:
     """The count the guidance panel shows on each practice's chip, by the practice's key, as the session answers it
     (*PracticeSelection.violation_count*): each violation of the practice's shared rules and of each fidelity's rules it
-    covers, once, however many of those collections carry its rule."""
-    return {practice["key"]: practice["violation_count"] for practice in selection["practices"]}
+    covers, once, however many of those collections carry its rule. A practice whose chosen stages give it no rules shows
+    no count (PracticeRulesView draws none), so it is left out."""
+    with_rules = {rules["key"].split("/")[0] for rules in selection["rules"]}
+    return {practice["key"]: practice["violation_count"] for practice in selection["practices"] if practice["key"] in with_rules}
 
 
 # Seed: ticket code whose Ticket.settings_of answers an empty dict for settings it cannot parse, the one violation of
