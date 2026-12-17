@@ -45,11 +45,13 @@ aggregate:
       - is: class
       - name: string
       - belongsTo: aggregate
+      - rules?: [invariant]
   - entity:
       - fidelity: model
       - is: class
       - name: string
       - belongsTo: aggregate
+      - rules?: [invariant]
       - associates?: [entity]
       - written:
           - associates: AssociatedEntities(associates)
@@ -58,6 +60,7 @@ aggregate:
       - is: class
       - name: string
       - belongsTo: aggregate
+      - rules?: [invariant]
       - accesses: entityRoot
       - written:
           - accesses: KeptRoot(accesses)
@@ -76,6 +79,7 @@ aggregate:
       - is: class
       - name: string
       - belongsTo: aggregate
+      - rules?: [invariant]
       - worksOn?: [aggregate]
       - written:
           - worksOn: WorkedOnAggregates(worksOn)
@@ -84,6 +88,7 @@ aggregate:
       - is: class
       - name: string
       - belongsTo: aggregate
+      - rules?: [invariant]
       - creates?: entityRoot
       - written:
           - creates: CreatedRoot(creates)
@@ -92,12 +97,13 @@ aggregate:
       - is: class
       - name: string
       - belongsTo: aggregate
+      - rules?: [invariant]
       - judges?: entity | valueObject
       - written:
           - judges: JudgedObject(judges)
   # A building block's summary, the words under its card's heading, states what it does as responsibility bullets, each
   # with the business rules that govern it in italics on its next line, and the rules of the whole block, each an
-  # invariant, in italics at its end. The summary is the one place a block's rules are written.
+  # invariant, in italics at its end, each the block's own rules. The summary is the one place a block's rules are written.
   - responsibility:
       - fidelity: model
       - name: string

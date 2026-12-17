@@ -238,10 +238,11 @@ def _files_of_nodes(readings: list[PracticeReading | None]) -> list[set[Path]]:
 
 
 class DddNodeTypes(PracticeNodeTypes):
-    """DDD's node types: a domain model lists its bounded contexts and a context its aggregates; a repository
-    ``accesses`` the root it keeps, and an entity root ``associates`` with each other root it holds a reference to."""
+    """DDD's node types: a domain model lists its bounded contexts and a context its aggregates, and a responsibility
+    a class's summary names holds the ``rules`` that govern it, so removing it removes them; a repository ``accesses``
+    the root it keeps, and an entity root ``associates`` with each other root it holds a reference to."""
 
-    child_lists = frozenset({"contexts", "aggregates"})
+    child_lists = frozenset({"contexts", "aggregates", "rules"})
     edge_order = {"contexts": 2, "aggregates": 2, "accesses": 6, "associates": 7}
     display_labels = {
         "BoundedContext": "Bounded context", "EntityRoot": "Entity root", "ValueObject": "Value object",
@@ -1761,7 +1762,7 @@ class _DescribedDomain:
                 self._edges.link("rules", node, self._in_graph.add(Invariant(rule), f"ddd:Invariant:{document.relative}:{bullet.name}:{rule}:{owner}", at))
         # A card written before summaries stated their rules lists those of the whole class under **Invariants**.
         for rule in dict.fromkeys([*summary.class_rules, *oclass.invariants]):
-            self._edges.link("invariants", block, self._in_graph.add(Invariant(rule), f"ddd:Invariant:{document.relative}:{rule}:{owner}", at))
+            self._edges.link("rules", block, self._in_graph.add(Invariant(rule), f"ddd:Invariant:{document.relative}:{rule}:{owner}", at))
 
     def _summary_nodes(self, block: Node, relative: str) -> list[Node]:
         """The responsibilities and rules block holds from its card in the document at relative, with the rules under
