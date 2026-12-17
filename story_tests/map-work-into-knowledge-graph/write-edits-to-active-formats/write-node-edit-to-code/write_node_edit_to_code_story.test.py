@@ -1212,3 +1212,30 @@ with story("Write Node Edit To Code"):
             expect((self.project.root / CLASS_MODEL).read_text(encoding="utf-8")).to(contain("+ append(change: NodeChange): NodeChange\n\t// Keep the change at the end of the log\n"))
         with and_("`harness/graph/change_log.py` holds *Keep the change at the end of the log* as the doc comment of `append`"):
             expect((self.project.root / CLASS_CODE).read_text(encoding="utf-8")).to(contain('    def append(self, change: NodeChange) -> NodeChange:\n        """Keep the change at the end of the log"""\n'))
+    with scenario("A tier spec file names each scenario it replays or leaves out by the scenario path"):
+        with given("Open Boards' shared story file holds a scenario called *Open a board* under Open Any Board and another under Close Any Board"):
+            raise NotImplementedError
+        with and_("the server tier's spec file runs *open-any-board/open-a-board* and leaves out *close-any-board/open-a-board*, because no tool closes a board"):
+            raise NotImplementedError
+        with when("Open Any Board's scenario *Open a board* is renamed *Open every board*"):
+            raise NotImplementedError
+        with then("the server tier's spec file runs *open-any-board/open-every-board*"):
+            raise NotImplementedError
+        with and_("it still leaves out *close-any-board/open-a-board*, the scenario of the same name under the other story"):
+            raise NotImplementedError
+    with scenario("A story renamed is written in the scenario paths each tier spec file names"):
+        with given("the server tier's spec file runs *open-any-board/open-a-board*"):
+            raise NotImplementedError
+        with when("the story Open Any Board is renamed Open Every Board"):
+            raise NotImplementedError
+        with then("the server tier's spec file runs *open-every-board/open-a-board*, and loads"):
+            raise NotImplementedError
+    with scenario("A scenario the page tier alone runs is left out of a Python tier through its node tool, its steps kept"):
+        with given("Open Boards' domain tier spec file replays every scenario of the shared story file"):
+            raise NotImplementedError
+        with when("the Person leaves Open Any Board's scenario *Open a board* out of the domain tier, because the page tier runs it"):
+            raise NotImplementedError
+        with then("the domain tier's spec file leaves out *open-any-board/open-a-board*, because the page tier runs it"):
+            raise NotImplementedError
+        with and_("the shared story file still holds the scenario's steps, so no story test is told it lost them"):
+            raise NotImplementedError

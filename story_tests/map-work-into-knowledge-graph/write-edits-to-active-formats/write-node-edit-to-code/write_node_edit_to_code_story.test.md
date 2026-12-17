@@ -385,3 +385,24 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
 *Then* the card holds `// Keep the change at the end of the log` under `+ append(change: NodeChange): NodeChange`, in place of the notes it had there  
   *And* `harness/graph/change_log.py` holds *Keep the change at the end of the log* as the doc comment of `append`
 
+#### Scenario: A tier spec file names each scenario it replays or leaves out by the scenario path
+
+*Given* Open Boards' shared story file holds a scenario called *Open a board* under Open Any Board and another under Close Any Board  
+  *And* the server tier's spec file runs *open-any-board/open-a-board* and leaves out *close-any-board/open-a-board*, because no tool closes a board  
+*When* Open Any Board's scenario *Open a board* is renamed *Open every board*  
+*Then* the server tier's spec file runs *open-any-board/open-every-board*  
+  *And* it still leaves out *close-any-board/open-a-board*, the scenario of the same name under the other story
+
+#### Scenario: A story renamed is written in the scenario paths each tier spec file names
+
+*Given* the server tier's spec file runs *open-any-board/open-a-board*  
+*When* the story Open Any Board is renamed Open Every Board  
+*Then* the server tier's spec file runs *open-every-board/open-a-board*, and loads
+
+#### Scenario: A scenario the page tier alone runs is left out of a Python tier through its node tool, its steps kept
+
+*Given* Open Boards' domain tier spec file replays every scenario of the shared story file  
+*When* the Person leaves Open Any Board's scenario *Open a board* out of the domain tier, because the page tier runs it  
+*Then* the domain tier's spec file leaves out *open-any-board/open-a-board*, because the page tier runs it  
+  *And* the shared story file still holds the scenario's steps, so no story test is told it lost them
+
