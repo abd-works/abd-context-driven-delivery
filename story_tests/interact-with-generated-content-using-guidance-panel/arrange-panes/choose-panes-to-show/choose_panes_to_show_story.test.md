@@ -57,6 +57,8 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 #### Scenario: Turn a pane on from the panel
 
+Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle-pane-on-or-off.story.ui.test.tsx`.
+
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) is open, with Stories and Clean Engineering on
 *And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
@@ -70,6 +72,8 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 #### Scenario: Turn a pane off from its title
 
+Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle-pane-on-or-off.story.ui.test.tsx`.
+
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) is open, with Stories and Clean Engineering on
 *And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
@@ -81,6 +85,8 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 #### Scenario: Show a pane's app starting, then running
 
+Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle-pane-on-or-off.story.ui.test.tsx`.
+
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd, with that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) open
 *And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is off, and its app is not running
 *When* the Person turns the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
@@ -90,6 +96,8 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 #### Scenario: Show a pane's app that fails to start
 
+Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle-pane-on-or-off.story.ui.test.tsx`.
+
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd, with that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) open
 *And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is off, and its app is not running
 *And* the Knowledge Graph app's start script names a port another app holds
@@ -98,6 +106,36 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 *When* the Knowledge Graph app fails to start
 *Then* the Knowledge Graph app's entry shows a red dot, saying its app did not start
 *And* the status row shows the failure icon in red, holding the failure "The Knowledge Graph app did not start"
+
+#### Scenario: Keep a pane whose UI the page does not have yet off
+
+Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle-pane-on-or-off.story.ui.test.tsx`.
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd, with that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) open  
+  *And* the CDD Kanban's UI is not in the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)'s app yet  
+*When* the Person tries to turn the CDD Kanban [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)  
+*Then* the CDD Kanban's switch is dimmed, saying its UI is not in this application yet  
+  *But* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) is not asked to turn the CDD Kanban on, and the CDD Kanban does not show
+
+#### Scenario: Keep the panes another page of the repo turned off
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd in its main checkout, with every [pane](../../../../harness/panes/.context/panes-model.md#pane) whose UI the page has on  
+  *And* a second [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) is open on the worktree of that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes), showing the same [panes](../../../../harness/panes/.context/panes-model.md#pane) on  
+  *And* the File Explorer was turned off in the main checkout's page after the second page read the panes  
+*When* the Person turns the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) off in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) of the graph-fixes page  
+*Then* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) holds both the File Explorer and the Knowledge Graph app off  
+  *And* the guidance page of the main checkout and that of graph-fixes each open with only the Content Viewer and the Node Editor on
+
+#### Scenario: Leave a pane as it was when CDD does not turn it on
+
+Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle-pane-on-or-off.story.ui.test.tsx`.
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd, with that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) open  
+  *And* the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) is off  
+  *But* CDD does not answer when a pane is turned on  
+*When* the Person turns the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)  
+*Then* the File Explorer's switch stays off, and the File Explorer does not show  
+  *And* the error icon of the guidance panel holds the failure "Turning the file-explorer pane on failed"
 
 
 ## Story: Turn On Practice With Its Pane

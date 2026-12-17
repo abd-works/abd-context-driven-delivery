@@ -89,6 +89,8 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 #### Scenario: Lay out the panes that are on in their order
 
+Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/show-panes-left-to-right.story.ui.test.tsx`.
+
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
@@ -101,6 +103,8 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 #### Scenario: Share the row among the panes still on
 
+Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/show-panes-left-to-right.story.ui.test.tsx`.
+
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, at 0.4 of the row
@@ -108,6 +112,37 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *And* the Story UI is off
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3
+
+#### Scenario: Show every pane the page has when nobody chose which are on
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd  
+  *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on  
+  *But* nobody has turned a [pane](../../../../harness/panes/.context/panes-model.md#pane) on or off on that repo's [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)  
+*When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)  
+*Then* the Knowledge Graph app, the File Explorer, the Content Viewer and the Node Editor show below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) from left to right  
+  *And* the CDD Kanban, the Story UI and the Story Explorer, whose UIs the page does not have yet, are off
+
+#### Scenario: Keep each pane in its own place in the row whenever it was turned on
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd  
+  *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on  
+  *And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is on  
+  *And* the Content Viewer is on  
+  *And* the File Explorer is off  
+  *And* the Node Editor is off  
+*When* the Person turns the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)  
+*Then* the row shows, from left to right, the Knowledge Graph app, the File Explorer and the Content Viewer
+
+#### Scenario: Show no pane while the panes cannot be read
+
+Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/show-panes-left-to-right.story.ui.test.tsx`.
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd, with that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) open  
+  *But* CDD does not answer the read of the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout)  
+*When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)  
+*Then* no [pane](../../../../harness/panes/.context/panes-model.md#pane) shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)  
+  *And* the space below the panel does not say that every pane is off  
+  *And* the error icon of the guidance panel holds the failure "Reading the panes failed"
 
 
 ## Story: Resize Pane
