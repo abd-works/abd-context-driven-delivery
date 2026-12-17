@@ -200,6 +200,8 @@ The *FailuresPaneView* draws the failure pane, the right-most column of the page
 
 A failure met again while it shows is one line with how many times it was met (RepeatCount, in the look every count wears), not a line for each time. A failure the person took off is forgotten, so meeting it again shows it and tells the chat again, since a fault that comes back is still broken (card c6003285135f). Each list keeps its latest 20 failures (MOST_FAILURES_SHOWN), so a failure whose words change each time cannot fill the column.
 
+Each line wears the colour and glyph of how far its fix has come, as FailureDashboardView.dc.html draws it (`stageLookOf`, `FixStageGlyph`): red ▲ until it is sent, yellow ⋯ once sent and while the chat fixes it, green ✓ once fixed, blue ↻ or ⬇ while the fix waits on a reload or a reinstall; a page failure takes the stage the chat reports of it (GraphFailures.fixReported). Each line has Copy for AI, which puts its words on the clipboard to paste to a chat, in place of the Copy for AI the Knowledge Graph tree and the File Explorer graph drew before their failures moved here. The error icon (FailureIconView) takes the colour of the newest failure, the page's or the files', by the order the page met them (`metNext`, `newestTone`), and shows its card on keyboard focus as on a hover. The list is closed once the last failure goes, so the next failure shows on the icon alone until the person presses it (card b51c78229dde, from the review of 00e63b9032e0).
+
 ------
 ----
 + render(): Element

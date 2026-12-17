@@ -3554,7 +3554,8 @@
           "pair": {
             "when": "[List Every Error From Error Icon \u203a Each error in the list takes the colour of how far its fix has come \u203a the Person expands the ++error icon++](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/list-every-error-from-error-icon/each-error-in-the-list-takes-the-colour-of-how-far-its-fix-has-come/step-2)",
             "thens": [
-              "[List Every Error From Error Icon \u203a Each error in the list takes the colour of how far its fix has come \u203a the ++error list++ shows \"{error}\" in {colour}, with the icon {icon}](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/list-every-error-from-error-icon/each-error-in-the-list-takes-the-colour-of-how-far-its-fix-has-come/step-3)"
+              "[List Every Error From Error Icon \u203a Each error in the list takes the colour of how far its fix has come \u203a the ++error list++ shows \"{error}\" in {colour}, with the icon {icon}](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/list-every-error-from-error-icon/each-error-in-the-list-takes-the-colour-of-how-far-its-fix-has-come/step-3)",
+              "[List Every Error From Error Icon \u203a Each error in the list takes the colour of how far its fix has come \u203a the ++error icon++ on the guidance panel is {colour} too, since \"{error}\" is the newest error](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/list-every-error-from-error-icon/each-error-in-the-list-takes-the-colour-of-how-far-its-fix-has-come/step-3/step-1)"
             ]
           },
           "state": {

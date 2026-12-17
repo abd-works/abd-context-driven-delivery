@@ -14,6 +14,7 @@
 .guidance-panel .failure-icon-button.is-red { color: var(--error); }
 .guidance-panel .failure-icon-button.is-yellow { color: var(--warning); }
 .guidance-panel .failure-icon-button.is-green { color: var(--success); }
+.guidance-panel .failure-icon-button.is-blue { color: var(--ai-accent); }
 .guidance-panel .failure-icon-button.is-open { text-decoration: underline; text-underline-offset: 3px; }
 .guidance-panel .failure-icon-card { position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 5; display: grid; gap: var(--space-2xs); width: max-content; max-width: 360px; white-space: normal; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 8px; color: var(--text); font-size: var(--text-xs); text-align: left; }
 .right-panel-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-xs); font-weight: 600; }

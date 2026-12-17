@@ -29,6 +29,7 @@ const CONTEXT = 'Loading the graph of C:/work';
 
 // What the failure pane says, each failure in its own words.
 const said = (failures: GraphFailures): string[] => failures.shown.map((shown) => shown.failure);
+const counted = (failures: GraphFailures) => failures.shown.map(({ failure, count }) => ({ failure, count }));
 
 async function settled(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -97,7 +98,7 @@ describe('Graph app failures', () => {
         const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
         failures.fail(DIAGNOSIS, CONTEXT);
         failures.fail(DIAGNOSIS, CONTEXT);
-        expect(failures.shown).toEqual([{ failure: DIAGNOSIS, count: 2 }]);
+        expect(counted(failures)).toEqual([{ failure: DIAGNOSIS, count: 2 }]);
       });
 
       // Card 17972337918f: the progress read meets a lasting failure without end, and each count redrew the pane.
@@ -109,7 +110,7 @@ describe('Graph app failures', () => {
         }
 
         it('should stop counting at the most the pane counts', () => {
-          expect(metPastTheCount().shown).toEqual([{ failure: DIAGNOSIS, count: MOST_REPEATS_COUNTED }]);
+          expect(counted(metPastTheCount())).toEqual([{ failure: DIAGNOSIS, count: MOST_REPEATS_COUNTED }]);
         });
 
         it('should not change the pane once the count stopped', () => {
@@ -138,7 +139,7 @@ describe('Graph app failures', () => {
 
       it('should show it again', async () => {
         const { failures } = await metAgain();
-        expect(failures.shown).toEqual([{ failure: DIAGNOSIS, count: 1 }]);
+        expect(counted(failures)).toEqual([{ failure: DIAGNOSIS, count: 1 }]);
       });
 
       it('should send it to the chat again', async () => {

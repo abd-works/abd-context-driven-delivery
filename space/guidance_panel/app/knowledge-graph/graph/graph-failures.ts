@@ -1,10 +1,12 @@
-import { ChatToldFailures } from '@cdd/cdd-page-failures';
+import { ChatToldFailures, type FailureFixData } from '@cdd/cdd-page-failures';
 import type { CddApi } from '@cdd/cdd-shared';
 
-import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED } from '../../shared/files/failure-fixes';
+import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED, metNext } from '../../shared/files/failure-fixes';
 
-// One failure the failure pane shows, and how many times the page met it while it showed.
-export type ShownPageFailure = { failure: string; count: number };
+// One failure the failure pane shows, how many times the page met it while it showed, when the page first met it among
+// every failure of the page (metNext), and the stage the chat reports of its fix: '' until the chat reports one, then
+// fixing, fixed, reload or reinstall.
+export type ShownPageFailure = { failure: string; count: number; met: number; fixStage: string };
 
 type FailuresListener = (failures: ShownPageFailure[]) => void;
 
@@ -47,6 +49,7 @@ export class GraphFailures extends ChatToldFailures {
 
   // The person closed the failure list; the icon stays while a failure is shown.
   closeList(): void {
+    if (!this.listOpen) return;
     this.listOpen = false;
     this.change(this.failures);
   }
@@ -67,10 +70,10 @@ export class GraphFailures extends ChatToldFailures {
     const met = this.failures.find((shown) => shown.failure === failure);
     if (met) {
       if (met.count >= MOST_REPEATS_COUNTED) return;
-      this.change(this.failures.map((shown) => (shown.failure === failure ? { failure, count: shown.count + 1 } : shown)));
+      this.change(this.failures.map((shown) => (shown.failure === failure ? { ...shown, count: shown.count + 1 } : shown)));
       return;
     }
-    const kept = [...this.failures, { failure, count: 1 }];
+    const kept = [...this.failures, { failure, count: 1, met: metNext(), fixStage: '' }];
     kept.slice(0, -MOST_FAILURES_SHOWN).forEach((dropped) => this.toTellAgain.add(dropped.failure));
     this.change(kept.slice(-MOST_FAILURES_SHOWN));
   }
@@ -79,6 +82,13 @@ export class GraphFailures extends ChatToldFailures {
   protected tellChat(failure: string, context: string): void {
     if (!this.toTellAgain.delete(failure)) return super.tellChat(failure, context);
     void this.sendToChat(failure, context);
+  }
+
+  // Each stage the chat reports of its fix of a failure the page shows, drawn on its line and, while it is the newest
+  // failure, on the error icon.
+  protected fixReported(fix: FailureFixData): void {
+    if (!this.failures.some((shown) => shown.failure === fix.failure)) return;
+    this.change(this.failures.map((shown) => (shown.failure === fix.failure ? { ...shown, fixStage: fix.state } : shown)));
   }
 
   // A failure that cannot reach the chat stays on the page, since telling the chat again would fail the same way.

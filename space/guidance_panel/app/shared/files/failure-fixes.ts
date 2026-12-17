@@ -19,6 +19,15 @@ export const MOST_FAILURES_SHOWN = 20
 // count past this tells the person nothing more, so the pane is not drawn again for it.
 export const MOST_REPEATS_COUNTED = 99
 
+let metSoFar = 0
+
+// The place of a failure just met among every failure the page met, its own and its files', so the error icon takes the
+// colour of the newest of them all whichever list holds it.
+export function metNext(): number {
+  metSoFar += 1
+  return metSoFar
+}
+
 // A failure the page shows with its Fix button: what failed, the context it failed in and its kind, as the page met it;
 // once Fix is pressed, Python's description of it, with the most common causes of its kind and the command sent to the
 // chat; how far sending it has come, with why it did not get there; and, once sent, the stage the chat reports of its
@@ -27,6 +36,8 @@ export type ShownFailure = {
   failure: string
   // How many times the page met the failure while it showed.
   count: number
+  // When the page first met it among every failure of the page (metNext).
+  met: number
   context: string
   kind: FailureKindName
   // Whether the page's problem line already says what failed, so the band does not say it a second time.
@@ -62,7 +73,7 @@ export class FailureFixes {
       if (shown.count < MOST_REPEATS_COUNTED) this.changed(failure, { count: shown.count + 1 })
       return false
     }
-    const kept = [...this.store.state.failures, { failure, context, kind, isOnProblemLine, isFixable, count: 1, described: null, fix: 'not_asked' as const, note: '', reported: null }]
+    const kept = [...this.store.state.failures, { failure, context, kind, isOnProblemLine, isFixable, count: 1, met: metNext(), described: null, fix: 'not_asked' as const, note: '', reported: null }]
     kept.slice(0, -MOST_FAILURES_SHOWN).forEach(dropped => this.stopWatching(dropped.failure))
     this.store.change(() => ({ failures: kept.slice(-MOST_FAILURES_SHOWN) }))
     return true

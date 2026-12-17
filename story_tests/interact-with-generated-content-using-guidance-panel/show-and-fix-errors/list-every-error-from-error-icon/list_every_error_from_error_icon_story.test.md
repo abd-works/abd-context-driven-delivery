@@ -42,7 +42,8 @@ section: body
 *Given* the session of ticket bookshop holds the ++error++ "{error}", raised in the {window}  
   *And* its ++fix stage++ is {fix stage}  
 *When* the Person expands the ++error icon++  
-*Then* the ++error list++ shows "{error}" in {colour}, with the icon {icon}
+*Then* the ++error list++ shows "{error}" in {colour}, with the icon {icon}  
+  *And* the ++error icon++ on the guidance panel is {colour} too, since "{error}" is the newest error
 
 ##### Examples
 
@@ -66,3 +67,25 @@ section: body
 *Then* the ++error list++ opens at the right of the windows and shows "The Knowledge Graph app did not load"  
 *When* the Person closes the ++error list++  
 *Then* the error list is gone and the ++error icon++ stays red, since the error is still raised
+
+#### Scenario: The error list opens only when the Person presses the error icon
+
+*Given* the KG App raised the ++error++ "The Knowledge Graph app did not load", and the Person opened the ++error list++ from the ++error icon++  
+*When* the Person takes the error off the ++error list++ with its ✕  
+*Then* the ++error icon++ and the ++error list++ are gone, since no error is left  
+*When* the KG App raises the error "The Knowledge Graph app did not load" again  
+*Then* the ++error icon++ turns red, and no ++error list++ is open until the Person presses the error icon
+
+#### Scenario: Copy an error for the chat from the error list
+
+*Given* the KG App raised the ++error++ "The Knowledge Graph app did not load", and the Person opened the ++error list++ from the ++error icon++  
+*When* the Person presses Copy for AI beside "The Knowledge Graph app did not load"  
+*Then* the clipboard holds "The Knowledge Graph app did not load", for the Person to paste to a chat
+
+#### Scenario: Reach the error icon card from the keyboard
+
+*Given* the KG App raised the ++error++ "The Knowledge Graph app did not load"  
+*When* the Person moves the keyboard focus to the ++error icon++  
+*Then* a card beside the icon says "The Knowledge Graph app did not load"  
+*When* the Person moves the keyboard focus off the ++error icon++  
+*Then* the card is gone

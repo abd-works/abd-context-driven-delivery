@@ -2,6 +2,17 @@
 .failure-band { list-style: none; margin: var(--space-xs) var(--space-md); padding: 0; display: flex; flex-direction: column; gap: var(--space-2xs); }
 .failure-fix { border: 1px solid var(--error); border-radius: var(--radius-sm); padding: var(--space-xs); }
 .failure-fix-line { display: flex; align-items: flex-start; gap: var(--space-xs); }
+.failure-fix-glyph { flex: 0 0 1rem; text-align: center; }
+.failure-fix-glyph.is-red { color: var(--error); }
+.failure-fix-glyph.is-yellow { color: var(--warning); }
+.failure-fix-glyph.is-green { color: var(--success); }
+.failure-fix-glyph.is-blue { color: var(--ai-accent); }
+.failure-fix.is-tone-yellow { border-color: var(--warning); }
+.failure-fix.is-tone-yellow .failure-fix-failure { color: var(--warning); }
+.failure-fix.is-tone-green { border-color: var(--success); }
+.failure-fix.is-tone-green .failure-fix-failure { color: var(--success); }
+.failure-fix.is-tone-blue { border-color: var(--ai-accent); }
+.failure-fix.is-tone-blue .failure-fix-failure { color: var(--ai-accent); }
 .failure-fix-said { flex: 1; display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
 .failure-fix-failure { color: var(--error); white-space: pre-wrap; overflow-wrap: anywhere; }
 .failure-fix-context { color: var(--muted); font-size: var(--text-xs); }

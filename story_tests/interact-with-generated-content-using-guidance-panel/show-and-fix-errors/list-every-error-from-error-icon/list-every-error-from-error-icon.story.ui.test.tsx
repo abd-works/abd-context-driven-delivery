@@ -11,6 +11,7 @@
  *
  * Story: List Every Error From Error Icon (.context/story-map.md, Show And Fix Errors).
  */
+import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -67,6 +68,59 @@ function PageWithKnowledgeGraph() {
       <FailuresPaneView failures={failures} files={null} />
     </>
   )
+}
+
+// The chat as the page tells it of a failure: told, with the stage of its fix reported at each read of failure-fix.of;
+// not told at all while stage is null.
+class TellingServer {
+  stage: string | null = null
+
+  async fetch(url: string): Promise<Response> {
+    const operation = String(url).split('/').pop()?.replace(/-/g, '_') ?? ''
+    const payload = this.answer(operation)
+    const text = JSON.stringify(payload)
+    return { ok: true, status: 200, text: async () => text, json: async () => payload } as Response
+  }
+
+  private answer(operation: string): unknown {
+    if (operation === 'tell_failure') return this.stage === null ? null : { kind: 'message', text: '' }
+    if (operation === 'of') return { failure: this.failure, state: this.stage ?? '', root_cause: '', note: '' }
+    if (['join', 'leave', 'choose_sync', 'publish'].includes(operation)) return { version: 0, windows: [] }
+    if (operation === 'progress' || operation === 'since') return []
+    return null
+  }
+
+  failure = ''
+}
+
+// The panel's error icon and the error list alone, as the guidance page draws them, over the page's one list of failures.
+function PanelWithErrorList() {
+  return (
+    <>
+      <header data-testid="guidance-panel">
+        <FailureIconView failures={failures} />
+      </header>
+      <FailuresPaneView failures={failures} files={null} />
+    </>
+  )
+}
+
+// Takes every failure the page shows off it, as the person's ✕ does, so the next scenario starts with none.
+const noFailures = () => act(() => failures.shown.forEach((shown) => failures.dismiss(shown.failure)))
+
+// A window raising error: the page's failures meet it, as each window hands its failures to them.
+const raised = (error: string, window: string) => act(() => failures.fail(error, `In the ${window}`))
+
+const servedBy = (server: TellingServer) => {
+  beforeAll(async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => server.fetch(url)))
+    await noFailures()
+    render(<PanelWithErrorList />)
+  })
+  afterAll(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
 }
 
 const errorIcon = () => within(screen.getByTestId('guidance-panel')).getByRole('button', { name: /^Failures/ })
@@ -128,6 +182,118 @@ describe('List Every Error From Error Icon', () => {
     it('Then the error list is gone and the error icon stays red, since the error is still raised', async () => {
       await waitFor(() => expect(errorList()).toBeNull())
       expect(errorIcon().dataset.tone).toBe('red')
+    })
+  })
+
+  const OUTLINE = [
+    { error: '`.context/thin-slice.md` could not be shown', window: 'Content Viewer', fixStage: 'not sent to the chat', stage: null, colour: 'red', icon: '▲ raised' },
+    { error: 'The Story UI did not open', window: 'Story UI', fixStage: 'sent to the chat, fixing', stage: 'fixing', colour: 'yellow', icon: '⋯ fixing' },
+    { error: 'The Knowledge Graph app did not load', window: 'KG App', fixStage: 'fixed', stage: 'fixed', colour: 'green', icon: '✓ fixed' },
+    { error: 'The Story UI did not open', window: 'Story UI', fixStage: 'reload', stage: 'reload', colour: 'blue', icon: '↻ reload the page' },
+    { error: 'The Story UI did not open', window: 'Story UI', fixStage: 'reinstall', stage: 'reinstall', colour: 'blue', icon: '⬇ reinstall CDD' },
+  ]
+
+  describe.each(OUTLINE)('Each error in the list takes the colour of how far its fix has come: $fixStage', ({ error, window, fixStage, stage, colour, icon }) => {
+    const server = new TellingServer()
+    server.stage = stage
+    server.failure = error
+    servedBy(server)
+
+    it(`Given the session of ticket bookshop holds the error "${error}", raised in the ${window}`, async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      await raised(error, window)
+    })
+
+    it(`And its fix stage is ${fixStage}`, async () => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIX_READ_MS + 10)
+      })
+      vi.useRealTimers()
+    })
+
+    it('When the Person expands the error icon', async () => {
+      await act(async () => fireEvent.click(errorIcon()))
+    })
+
+    it(`Then the error list shows "${error}" in ${colour}, with the icon ${icon}`, async () => {
+      await waitFor(() => expect(errorList()).not.toBeNull())
+      const line = within(errorList() as HTMLElement).getByText(error).closest('li') as HTMLElement
+      expect([line.dataset.tone, within(line).getByRole('img').getAttribute('aria-label')]).toEqual([colour, `${icon}, ${colour}`])
+    })
+
+    it(`And the error icon on the guidance panel is ${colour} too, since "${error}" is the newest error`, () => {
+      expect(errorIcon().dataset.tone).toBe(colour)
+    })
+  })
+
+  describe('The error list opens only when the Person presses the error icon', () => {
+    servedBy(new TellingServer())
+
+    it('Given the KG App raised the error "The Knowledge Graph app did not load", and the Person opened the error list from the error icon', async () => {
+      await raised(RAISED, 'KG App')
+      await act(async () => fireEvent.click(errorIcon()))
+      expect(errorList()).not.toBeNull()
+    })
+
+    it('When the Person takes the error off the error list with its ✕', async () => {
+      await act(async () => fireEvent.click(within(errorList() as HTMLElement).getByRole('button', { name: 'Dismiss this failure' })))
+    })
+
+    it('Then the error icon and the error list are gone, since no error is left', () => {
+      expect([within(screen.getByTestId('guidance-panel')).queryByRole('button', { name: /^Failures/ }), errorList()]).toEqual([null, null])
+    })
+
+    it('When the KG App raises the error "The Knowledge Graph app did not load" again', async () => {
+      await raised(RAISED, 'KG App')
+    })
+
+    it('Then the error icon turns red, and no error list is open until the Person presses the error icon', () => {
+      expect([errorIcon().dataset.tone, errorList()]).toEqual(['red', null])
+    })
+  })
+
+  describe('Copy an error for the chat from the error list', () => {
+    servedBy(new TellingServer())
+    const copied: string[] = []
+
+    it('Given the KG App raised the error "The Knowledge Graph app did not load", and the Person opened the error list from the error icon', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void copied.push(text) }, configurable: true })
+      await raised(RAISED, 'KG App')
+      await act(async () => fireEvent.click(errorIcon()))
+      expect(errorList()).not.toBeNull()
+    })
+
+    it('When the Person presses Copy for AI beside "The Knowledge Graph app did not load"', async () => {
+      const line = within(errorList() as HTMLElement).getByText(RAISED).closest('li') as HTMLElement
+      await act(async () => fireEvent.click(within(line).getByRole('button', { name: 'Copy for AI' })))
+    })
+
+    it('Then the clipboard holds "The Knowledge Graph app did not load", for the Person to paste to a chat', () => {
+      expect(copied).toEqual([RAISED])
+    })
+  })
+
+  describe('Reach the error icon card from the keyboard', () => {
+    servedBy(new TellingServer())
+
+    it('Given the KG App raised the error "The Knowledge Graph app did not load"', async () => {
+      await raised(RAISED, 'KG App')
+    })
+
+    it('When the Person moves the keyboard focus to the error icon', async () => {
+      await act(async () => fireEvent.focus(errorIcon()))
+    })
+
+    it('Then a card beside the icon says "The Knowledge Graph app did not load"', () => {
+      expect(within(screen.getByTestId('guidance-panel')).getByRole('tooltip').textContent).toContain(RAISED)
+    })
+
+    it('When the Person moves the keyboard focus off the error icon', async () => {
+      await act(async () => fireEvent.blur(errorIcon()))
+    })
+
+    it('Then the card is gone', () => {
+      expect(within(screen.getByTestId('guidance-panel')).queryByRole('tooltip')).toBeNull()
     })
   })
 })

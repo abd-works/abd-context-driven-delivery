@@ -1,4 +1,4 @@
-import { FIX_STAGES_SAID } from '@cdd/cdd-page-failures'
+import { FIX_STAGES_SAID, reasonOf } from '@cdd/cdd-page-failures'
 
 import type { ShownFailure } from './failure-fixes'
 import type { FilesPage } from './files-page'
@@ -18,6 +18,54 @@ export function FailureBandView({ page }: { page: FilesPage }) {
         <FailureFixView key={shown.failure} page={page} shown={shown} />
       ))}
     </ul>
+  )
+}
+
+// The colour of how far a failure's fix has come, as the chat bar and FailureDashboardView.dc.html draw it: red while
+// nobody sent it to be fixed, yellow once sent and while the chat fixes it, green once fixed, blue while the fix waits on
+// a reload of the page or a reinstall of CDD.
+export type FailureTone = 'red' | 'yellow' | 'green' | 'blue'
+
+type StageLook = { tone: FailureTone; glyph: string; said: string }
+
+const STAGE_LOOKS: Record<string, StageLook> = {
+  raised: { tone: 'red', glyph: '▲', said: 'raised' },
+  sent: { tone: 'yellow', glyph: '⋯', said: 'sent' },
+  fixing: { tone: 'yellow', glyph: '⋯', said: 'fixing' },
+  fixed: { tone: 'green', glyph: '✓', said: 'fixed' },
+  reload: { tone: 'blue', glyph: '↻', said: 'reload the page' },
+  reinstall: { tone: 'blue', glyph: '⬇', said: 'reinstall CDD' },
+}
+
+// How a failure looks at the stage the chat reported of its fix ('' while it reported none), or sent when it was sent
+// to the chat and the chat has reported nothing yet.
+export function stageLookOf(fixStage: string, isSent = false): StageLook {
+  return STAGE_LOOKS[fixStage] ?? STAGE_LOOKS[isSent ? 'sent' : 'raised']
+}
+
+// A failure's glyph in the colour of its fix stage, named for a screen reader by the glyph, the stage and the colour.
+export function FixStageGlyph({ look }: { look: StageLook }) {
+  return (
+    <span role="img" className={`failure-fix-glyph is-${look.tone}`} aria-label={`${look.glyph} ${look.said}, ${look.tone}`}>
+      {look.glyph}
+    </span>
+  )
+}
+
+// Copy for AI: puts a failure's words on the clipboard for the person to paste to a chat; a copy that fails is a failure
+// of its own, handed to failed.
+export function CopyForAiButton({ failure, failed }: { failure: string; failed: (failure: string, context: string) => void }) {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(failure)
+    } catch (cause) {
+      failed(`The failure was not copied: ${reasonOf(cause)}`, 'Copy for AI in the failure list')
+    }
+  }
+  return (
+    <button type="button" className="copy-prompt" title="Put this failure on the clipboard to paste to a chat" onClick={() => void copy()}>
+      Copy for AI
+    </button>
   )
 }
 
@@ -56,9 +104,11 @@ const FIX_LABELS: Record<ShownFailure['fix'], string> = { not_asked: 'Fix', aski
 function FailureFixView({ page, shown }: { page: FilesPage; shown: ShownFailure }) {
   const fixes = page.notices.fixes
   const stage = shown.reported?.state ?? ''
+  const look = stageLookOf(stage, shown.fix === 'sent')
   return (
-    <li className={`failure-fix is-${shown.fix}${stage ? ` is-fix-${stage === 'fixing' ? 'fixing' : 'fixed'}` : ''}`} data-fix={stage || 'none'}>
+    <li className={`failure-fix is-${shown.fix}${stage ? ` is-fix-${stage === 'fixing' ? 'fixing' : 'fixed'}` : ''}`} data-fix={stage || 'none'} data-tone={look.tone}>
       <div className="failure-fix-line">
+        <FixStageGlyph look={look} />
         <span className="failure-fix-said">
           {shown.isOnProblemLine ? null : <span className="failure-fix-failure">{shown.failure}</span>}
           <RepeatCount count={shown.count} />
@@ -69,6 +119,7 @@ function FailureFixView({ page, shown }: { page: FilesPage; shown: ShownFailure 
             {FIX_LABELS[shown.fix]}
           </button>
         ) : null}
+        <CopyForAiButton failure={shown.failure} failed={(failure, context) => page.notices.fail(failure, context)} />
         <button type="button" className="failure-fix-dismiss" aria-label="Dismiss this failure" title="Take this failure off the page" onClick={() => fixes.dismiss(shown.failure)}>
           ✕
         </button>
