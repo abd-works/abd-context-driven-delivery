@@ -937,18 +937,26 @@ class _NodeKind:
         """Each child kind the class declares a person adds by the name they type alone, under what a person calls it,
         with the operation that adds it and the arguments it is sent: the name alone to a ``new_<type>`` whose add takes
         nothing else (``child_kinds``), and to a tool written by hand the name as the argument it types and the rest as
-        the class gives them (``child_added_by``, *AddedBy*), such as a scenario's Then, ``newStep('then', name)``."""
+        the class gives them (``child_added_by``, *AddedBy*), such as a scenario's Then, ``newStep('then', name)``. A
+        child declared there that its tool cannot add stops the install (*ChildNotAddedByItsTool*)."""
         labels = getattr(self._kind, "child_labels", {})
         added = [(kind, self._operations.get(Name(f"new_{Name(kind).snake}").camel)) for kind in getattr(self._kind, "child_kinds", {})]
         declared = [(labels.get(kind) or _PythonName(Name(kind).snake).label, operation, "name") for kind, operation in added if operation and operation.required == ["name"]]
-        by_hand = [(labels.get(kind) or kind, self._operations[Name(by.tool).camel], self._sent(self._operations[Name(by.tool).camel], by))
-                   for kind, by in getattr(self._kind, "child_added_by", {}).items() if Name(by.tool).camel in self._operations]
-        return [*declared, *((label, operation, sent) for label, operation, sent in by_hand if sent)]
+        by_hand = [(labels.get(kind) or kind, *self._added_by(kind, by)) for kind, by in getattr(self._kind, "child_added_by", {}).items()]
+        return [*declared, *by_hand]
 
-    @staticmethod
-    def _sent(operation: AdapterMethod, by: Any) -> str:
-        """The arguments a tool written by hand is sent to add a child by the name typed (*AddedBy*), in the order it
-        takes them; empty when it takes an argument it cannot go without that neither the name nor by gives."""
+    def _added_by(self, child: str, by: Any) -> tuple[AdapterMethod, str]:
+        """The tool written by hand that adds child by the name typed (*AddedBy*), with what it is sent; a tool the class
+        does not have is refused (*ChildNotAddedByItsTool*), since the + would leave the child out without a word."""
+        operation = self._operations.get(Name(by.tool).camel)
+        if operation is None:
+            raise ChildNotAddedByItsTool(self._owner.name, child, "", by.tool)
+        return operation, self._sent(operation, child, by)
+
+    def _sent(self, operation: AdapterMethod, child: str, by: Any) -> str:
+        """The arguments a tool written by hand is sent to add child by the name typed (*AddedBy*), in the order it
+        takes them. An argument it cannot go without that neither the name nor by gives is refused
+        (*ChildNotAddedByItsTool*)."""
         sent = []
         for argument in operation.properties:
             if argument == by.typed:
@@ -956,7 +964,7 @@ class _NodeKind:
             elif argument in by.given:
                 sent.append(f"'{by.given[argument]}'")
             elif argument in operation.required:
-                return ""
+                raise ChildNotAddedByItsTool(self._owner.name, child, argument, by.tool)
             else:
                 break
         return ", ".join(sent)
@@ -994,6 +1002,8 @@ class ChildNotAddedByItsTool(ValueError):
     """A child a practice node class declares in child_added_by (AddedBy) that its tool cannot add by the name a person types: the class has no tool of that name, or the tool takes an argument it cannot go without that neither the name typed nor the AddedBy gives. The Knowledge Graph's + would leave the child out without a word, so the install stops, naming the kind, the child and the tool or argument missing (card 59b066c258c3)."""
 
     def __init__(self, kind: str, child: str, missing: str, tool: str) -> None:
+        reason = f"{tool} takes {missing}, which neither the name typed nor its AddedBy gives; give it in AddedBy, as AddedBy('{tool}', '<the argument the name is typed as>', {missing}='...')" if missing else f"the class has no tool {tool}; name one of its tools in AddedBy"
+        super().__init__(f"{kind} declares the child {child} in child_added_by, added through {tool}, but {reason}")
         self.kind = kind
         self.child = child
         self.missing = missing
