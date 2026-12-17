@@ -94,6 +94,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + PersistentNode(name: str, sequential_order: int, graph: Graph | None = None)
 ------
 + moves_keeping_paths: frozenset[str] = frozenset({"move_before"})
++ child_labels: Mapping[str, str]
 + field_edited(field: str, text: str): PersistentNode
 + linked(relation: str, target: str): PersistentNode
 	// target is the other node's path, or a markdown link to it; a link the node has already changes nothing
@@ -116,6 +117,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + for_chat(call: ToolCall): object
 + path_moved_to(edit: str, arguments: Mapping[str, Any]): str | None
 + refused_if_own_code_left(): None
++ {static} loaded_types(): tuple[str, ...]
 
 // Keeping the Change
 + persist(change: NodeChange): PersistentNode

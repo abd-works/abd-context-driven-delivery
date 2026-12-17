@@ -417,9 +417,9 @@ class DomainClass(DomainNode, OoadClass):
         self.lists_invariants = False
 
     @classmethod
-    def loads_type(cls, node_type: str) -> bool:
+    def loaded_types(cls) -> tuple[str, ...]:
         """A DDD class's tools name the node of any building block, its type the kind its stereotypes make it."""
-        return node_type in BUILDING_BLOCK_KINDS
+        return BUILDING_BLOCK_KINDS
 
     @classmethod
     def from_graph_node(cls, node: "Node", practice: "PracticeGuidance", file: str = "") -> "DomainClass":

@@ -619,9 +619,9 @@ class Control(ServesStories):
         return super().field_edited(field, text)
 
     @classmethod
-    def loads_type(cls, node_type: str) -> bool:
+    def loaded_types(cls) -> tuple[str, ...]:
         """A control's tools name a plain control and a Story Demo control alike."""
-        return node_type in ("Control", "StoryDemoControl")
+        return ("Control", "StoryDemoControl")
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:

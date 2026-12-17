@@ -2922,6 +2922,8 @@ class Scenario(Grounded):
     }
     editable_fields = {"note": str}
     child_kinds = {"Background": {"givens": list}}
+    # Its move_under is its own, written by hand, so no tool is made for it (*DeclaredTools*).
+    movable_under = ("Story",)
     tool_details = {
         "edit_field": "The note is what is quoted after the scenario's steps, such as that it was asked for and is not built yet; empty text takes it out.",
         "new_background": "Each given is the line it is written as, such as Given an empty Cart, or And a Customer for one that continues it. A scenario's own background is called background.",
@@ -3665,7 +3667,9 @@ class Story(Grounded):
     fact_tools = {"story_type": "change_kind", "decomposedInto": "new_scenario", "shownOn": "screen.link"}
     facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
     editable_fields = {"notes": str, "front_matter": str, "domain_terms": list, "evidence": list}
-    child_kinds = {"Background": {"givens": list}}
+    # new_scenario and move_under are its own, written by hand, so no tool is made for them (*DeclaredTools*).
+    child_kinds = {"Scenario": {}, "Background": {"givens": list}}
+    movable_under = ("Epic", "SubEpic")
     tool_details = {
         "edit_field": "Each is written in the scenarios file that holds the story: notes are what it says under the story's heading, "
                       "domain_terms and evidence the lists the notes hold under headings of those names, a term the list holds already "
@@ -4193,6 +4197,11 @@ class Epic(CodeHeld):
     """An epic. A nested epic is an epic whose parent is an epic."""
 
     _semantic_type_name = "Epic"
+    # What its own new_epic, new_story and move_under add and move it under, written by hand, so no tool is made for
+    # them (*DeclaredTools*); the Knowledge Graph's + and drop read them (*NodeKind*).
+    child_kinds = {"Epic": {}, "Story": {}}
+    child_labels = {"Epic": "Sub-epic"}
+    movable_under = ("Epic", "SubEpic")
     # Its move of its story tests follows the epic to its folder and keeps every path on the story map.
     moves_keeping_paths = CodeHeld.moves_keeping_paths | {"move_story_tests"}
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
@@ -4200,6 +4209,12 @@ class Epic(CodeHeld):
     fact_tools = {"decomposedInto": "new_story"}
     facts_not_edited = {"uses": "derived: the home modules of what its stories demonstrate and invoke"}
     editable_fields = {"estimate": str}
+
+    @classmethod
+    def loaded_types(cls) -> tuple[str, ...]:
+        """An epic's tools name an epic under the story map and one under another epic, a sub-epic, alike."""
+        return ("Epic", "SubEpic")
+
     tool_details = {
         "edit_field": "An estimate is kept on a line of its own that opens with approx, such as `* approx 4-5 more stories`, which tells it from a person's bullets: 3 sprints is written approx 3 sprints.",
     }
@@ -4472,6 +4487,8 @@ class StoryMap(StoryNode, FormatAdapter):
     # roots.
 
     _semantic_type_name = "StoryMap"
+    # What its own new_epic and new_increment add, written by hand, so no tool is made for them (*DeclaredTools*).
+    child_kinds = {"Epic": {}, "Increment": {}}
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"decomposedInto": "new_epic"}
     facts_not_edited = {"belongsTo": "the story map is the root"}

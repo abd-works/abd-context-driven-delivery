@@ -352,6 +352,9 @@ class PersistentNode(ModelNode):
     # fields an add of one takes beside its name and the type each holds, such as ``{"Region": {"area": str}}``
     # (``added``, *NodeAdd*); none for a kind with no such tools.
     child_kinds: Mapping[str, Mapping[str, type]] = {}
+    # What a person calls each of its ``child_kinds`` where the kind's own name does not say it, such as
+    # ``{"Epic": "Sub-epic"}`` for an epic's epics, which the Knowledge Graph's + offers the child by (*NodeKind*).
+    child_labels: Mapping[str, str] = {}
     # The types of node its kind's move_under tool moves it under (``moved_under``); none for a kind with no such tool.
     movable_under: tuple[str, ...] = ()
     # The types of node that hold its kind in an order, such as ``("Screen",)`` for a region, which its kind's
@@ -600,10 +603,15 @@ class PersistentNode(ModelNode):
         return cls.from_graph_node(found, found.practice, read_from)
 
     @classmethod
+    def loaded_types(cls) -> tuple[str, ...]:
+        """The types of node of the knowledge graph a tool of this kind names: its own type, unless the kind stands for
+        several, such as a DDD class for every building block, or a control for a Story Demo control too."""
+        return (cls._semantic_type_name,)
+
+    @classmethod
     def loads_type(cls, node_type: str) -> bool:
-        """Whether a tool of this kind names a node of the knowledge graph of node_type: its own type, unless the kind
-        stands for several, such as a DDD class for every building block."""
-        return node_type == cls._semantic_type_name
+        """Whether a tool of this kind names a node of the knowledge graph of node_type (``loaded_types``)."""
+        return node_type in cls.loaded_types()
 
     @classmethod
     def from_graph_node(cls, node: Node, practice: PracticeGuidance, file: str = "") -> PersistentNode:

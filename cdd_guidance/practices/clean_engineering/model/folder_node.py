@@ -48,6 +48,10 @@ class FolderNode(OoadNode):
 
     # The class of each type of folder node, by the type the graph gives it.
     kinds_by_type: dict[str, type[FolderNode]] = {}
+    # What its own new_class, new_module, new_package and move_under add and move it under, written by hand, so no tool
+    # is made for them (*DeclaredTools*); the Knowledge Graph's + and drop read them (*NodeKind*).
+    child_kinds = {"Class": {}, "Module": {}, "Package": {}}
+    movable_under = ("Module", "Package")
 
     def __init_subclass__(cls, **named: Any) -> None:
         super().__init_subclass__(**named)
