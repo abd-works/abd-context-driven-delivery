@@ -111,3 +111,10 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
             expect(self.dev_lane.handed_over).to(be_empty)
         with and_("the dev lane serves no feature"):
             expect(self.lanes.dev.home.is_installed).to(equal(False))
+    with scenario("Tell a slow call handed to the dev lane as the dev lane's work"):
+        with given("the dev lane serves checkout-flow's worktree, and a chat in that worktree calls a tool the stable lane hands to the dev lane"):
+            raise NotImplementedError
+        with when("the call passes its limit while the stable lane waits for the dev lane's answer"):
+            raise NotImplementedError
+        with then("the stable lane tells the call's cause as the work of that tool on the dev lane, whose own log names what it waited for there, never as the stable lane's wait for the answer"):
+            raise NotImplementedError

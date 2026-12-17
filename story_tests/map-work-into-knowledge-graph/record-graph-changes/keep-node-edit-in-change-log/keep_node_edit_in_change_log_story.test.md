@@ -164,3 +164,10 @@ story.persist(change)
 *Given* an edit that only moved lines, or only added or took away blank lines, waits behind a file changed outside the session  
 *When* the file is read again with the moved lines in the order the edit put them  
 *Then* the file waits for nothing, and a file that still has them in the old order keeps waiting
+
+#### Scenario: A node edit made just after another is answered without waiting for the drawings of the one before
+
+*Given* the **Person** has just renamed story *Add Book* in a project the size of this repository's story map, with markdown, drawio, whiteboard and code active, and the drawings of that rename are still to be drawn  
+*When* the **Person** names story *Add Book* back at once from the Story editor  
+*Then* the Story editor shows story *Add Book* under its first name (target: speed at most 1 s on dataset cdd-stories-every-practice)  
+  *And* the drawings of both renames are drawn after the second answer, in the order the renames were made
