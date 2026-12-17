@@ -12,7 +12,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.chat.chat import KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS
 from space.kanban.session_board_examples import CHECKOUT_CHAT, CHECKOUT_FLOW_IN_SRC_CHECKOUT, EMPTY_CART_COMMENT, LINE_30_COMMENT, ORDER_FILE, ORDER_TEXT, seed_checkout_flow, seed_comment_shown_in_chat, seed_connected_chat, seed_file_comments
 from space.kanban.session_board_tiers import DomainTier
-from space.session.files.file_comments import FileCommentNoLongerOnItsLinesError, FileComments
+from space.session.files.file_comments import FileCommentNoLongerOnItsLinesError, FileComments, NoNodeAtPathError
 from space.session.session import SessionNotFoundError
 from space.session.spec_support.attempts import attempted, raised
 from space.session.spec_support.throwaway_project import ExampleHome, ThrowawayProject
@@ -175,3 +175,40 @@ with description("the comments of a session counted for the guidance panel") as 
 
     with it("should count the comment the chat has processed"):
         expect(self.counted.processed_count).to(equal(1))
+
+
+# A node any pane draws, commented on by its practice and path (card 992fec96083f): Python finds the node in the
+# session's graph and words what it is for the chat, so no page words it, and a path no node is at, such as a story
+# removed since the pane drew it, is refused, never kept as a comment about nothing.
+SELL_BOOKS_STORY_MAP = "# Sell Books\n\n## Fill Cart\n\n- Add Book To Cart\n"
+SELL_BOOKS_STORY_MAP_FILE = "src/checkout/.context/story-map.md"
+ADD_BOOK_TO_CART = "sell-books/fill-cart/add-book-to-cart"
+REMOVED_STORY = "sell-books/fill-cart/remove-book-from-cart"
+SPLIT_BY_PAYMENT = "split this by payment"
+
+
+with description("a comment on a node of the session's graph") as self:
+    with before.all:
+        self.world = DomainTier().open()
+        seed_checkout_flow(self.world)
+        self.world.project.seed_file(SELL_BOOKS_STORY_MAP_FILE, SELL_BOOKS_STORY_MAP)
+        self.added = _comments(self.world).add_on_node(practice="stories", path=ADD_BOOK_TO_CART, text=SPLIT_BY_PAYMENT).subject_comments
+
+    with after.all:
+        DomainTier().close(self.world)
+
+    with it("should keep the comment on the node's path"):
+        expect([(comment.anchor, comment.text) for comment in self.added]).to(equal([(ADD_BOOK_TO_CART, SPLIT_BY_PAYMENT)]))
+
+    with it("should tell the chat what the node is: its practice, its kind, its name and the file it is written in"):
+        expect([comment.subject.about for comment in self.added]).to(equal([f"stories Story Add Book To Cart, in {SELL_BOOKS_STORY_MAP_FILE}"]))
+
+    with context("that was removed since the pane drew it"):
+        with before.all:
+            self.refused = raised(attempted(lambda: _comments(self.world).add_on_node(practice="stories", path=REMOVED_STORY, text=SPLIT_BY_PAYMENT)))
+
+        with it("should refuse the comment, naming the practice and the path"):
+            expect(self.refused).to(raise_error(NoNodeAtPathError, f"no node of stories is at {REMOVED_STORY}, so the comment was not kept"))
+
+        with it("should keep no comment on that path"):
+            expect(_comments(self.world).about(subject=REMOVED_STORY)).to(equal([]))

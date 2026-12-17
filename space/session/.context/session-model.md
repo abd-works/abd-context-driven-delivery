@@ -117,6 +117,10 @@ A session's knowledge graph (`session.session_graph`). A session working on the 
 - **Viewing the Graph.** A view reads the practices switched on, the areas and the guidance selection of this session, never of the session a call happens to answer for (`viewed`).
 - **Letting Go.** `let_go_when_idle` and `forget` of a session on the whole checkout reach the checkout graph's sweep and never drop the graph another session holds; a workpath session's own graph is let go and forgotten as before.
 
+------
+----
++ node_at(practice: str, path: str): Node | None
+
 ## SessionsRead
 
 One read of a checkout's sessions that went on past a session.json it could not read: the sessions that read, in the board's order, and the failure of each that did not, which names its file.

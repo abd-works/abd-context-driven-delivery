@@ -40,6 +40,7 @@ from space.kanban.session_board_examples import (
 )
 from space.kanban.story_test import SharedStories, expect_refused, refusal_of
 from harness.chat.chat import ChatNotConnectedError
+from space.session.files.file_comments import NoNodeAtPathError
 
 shared_stories = SharedStories("Comment On Any Window")
 
@@ -50,8 +51,21 @@ EDITED_COMMENT = "say which cart is empty and why"
 
 # Interaction: a comment on a node of the knowledge graph, kept on the node's path, as the Knowledge Graph pane adds it.
 ADD_BOOK_TO_CART = "sell-books/fill-cart/add-book-to-cart"
-ADD_BOOK_TO_CART_ABOUT = "Stories Story Add Book To Cart, in .context/story-map.md"
+REMOVE_BOOK_FROM_CART = "sell-books/fill-cart/remove-book-from-cart"
 SPLIT_BY_PAYMENT = "split this by payment"
+# checkout-flow's story map, in the folder it works in, holding the story every pane draws as Add Book To Cart.
+SELL_BOOKS_STORY_MAP_FILE = "src/checkout/.context/story-map.md"
+SELL_BOOKS_STORY_MAP = "# Sell Books\n\n## Fill Cart\n\n- Add Book To Cart\n"
+
+
+def seed_add_book_to_cart(world) -> None:
+    """Seed: checkout-flow's story map holding the story Add Book To Cart, at sell-books/fill-cart/add-book-to-cart."""
+    world.project.seed_file(SELL_BOOKS_STORY_MAP_FILE, SELL_BOOKS_STORY_MAP)
+
+
+def comment_on_add_book_to_cart(world) -> None:
+    """The Person's comment split this by payment on the story Add Book To Cart, as any pane adds it on a node."""
+    world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_on_node(practice="stories", path=ADD_BOOK_TO_CART, text=SPLIT_BY_PAYMENT)
 
 
 def node_comment_states(world) -> dict[str, str]:
@@ -189,10 +203,11 @@ def _(s):
     @s.given("the Knowledge Graph shows the story *Add Book To Cart* of checkout-flow, at *sell-books/fill-cart/add-book-to-cart*")
     def _(world):
         seed_checkout_flow(world)
+        seed_add_book_to_cart(world)
 
     @s.when("the Person adds the comment *split this by payment* to *Add Book To Cart*")
     def _(world):
-        world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_about(subject=ADD_BOOK_TO_CART, about=ADD_BOOK_TO_CART_ABOUT, text=SPLIT_BY_PAYMENT)
+        comment_on_add_book_to_cart(world)
 
     @s.then("checkout-flow's comments hold *split this by payment* on *sell-books/fill-cart/add-book-to-cart*, not sent")
     def _(world):
@@ -206,6 +221,27 @@ def _(s):
     @s.and_("the guidance panel counts 1 comment not sent")
     def _(world):
         expect(comments_not_sent(world)).to(equal(1))
+
+
+@shared_stories.scenario("Add Comment To Node Or Edge In Any Window", "A comment on a node removed since the pane drew it is refused")
+def _(s):
+    @s.given("the Knowledge Graph showed the story *Remove Book From Cart* of checkout-flow, at *sell-books/fill-cart/remove-book-from-cart*, and the story has been removed since")
+    def _(world):
+        # The story map holds Add Book To Cart alone: Remove Book From Cart is no longer on it.
+        seed_checkout_flow(world)
+        seed_add_book_to_cart(world)
+
+    @s.when("the Person adds the comment *split this by payment* to *Remove Book From Cart*")
+    def _(world):
+        world.refusal = refusal_of(lambda: world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_on_node(practice="stories", path=REMOVE_BOOK_FROM_CART, text=SPLIT_BY_PAYMENT))
+
+    @s.then("the page says *no node of stories is at sell-books/fill-cart/remove-book-from-cart, so the comment was not kept*")
+    def _(world):
+        expect_refused(world.refusal, NoNodeAtPathError, f"no node of stories is at {REMOVE_BOOK_FROM_CART}, so the comment was not kept")
+
+    @s.and_("checkout-flow's comments hold no comment")
+    def _(world):
+        expect(node_comment_states(world)).to(equal({}))
 
 
 # --- Send File Comments To Chat -----------------------------------------------------------------------------------
@@ -305,11 +341,12 @@ def _(s):
     def _(world):
         seed_checkout_flow(world)
         seed_connected_chat(world)
+        seed_add_book_to_cart(world)
 
     @s.and_("checkout-flow's comments hold *order.py:L12-L14*, made in the Content Viewer, and *split this by payment* on *sell-books/fill-cart/add-book-to-cart*, made in the Knowledge Graph, both not sent")
     def _(world):
         seed_file_comments(world, EMPTY_CART_COMMENT)
-        world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.add_about(subject=ADD_BOOK_TO_CART, about=ADD_BOOK_TO_CART_ABOUT, text=SPLIT_BY_PAYMENT)
+        comment_on_add_book_to_cart(world)
 
     @s.when("the Person sends checkout-flow's open comments from the guidance panel")
     def _(world):

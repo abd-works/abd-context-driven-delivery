@@ -19,6 +19,7 @@ from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from space.session.files.file_range import LineSpan, Range
 
 if TYPE_CHECKING:
+    from harness.graph.graph import Node
     from space.session.files.file_manager import FileText
     from space.session.files.session_file import FileViolation
     from space.session.session import Session
@@ -66,6 +67,16 @@ class FileCommentNoLongerOnItsLinesError(LookupError):
     def __init__(self, anchor: str, path: str) -> None:
         super().__init__(f"{anchor} is on {path}, which no longer holds its lines; comment on the file as it reads now")
         self.anchor = anchor
+        self.path = path
+
+
+class NoNodeAtPathError(LookupError):
+    """A comment was asked for on a node at a path no node of the practice is at now, such as one removed since the
+    pane drew it: a comment kept on a path no node is at would be sent to a chat about nothing."""
+
+    def __init__(self, practice: str, path: str) -> None:
+        super().__init__(f"no node of {practice} is at {path}, so the comment was not kept")
+        self.practice = practice
         self.path = path
 
 
@@ -225,6 +236,14 @@ class CommentSubject:
         ticket its title, stage, and text."""
         return self._about
 
+    @classmethod
+    def from_node(cls, node: Node, written_in: str) -> CommentSubject:
+        """The subject of a comment on node: its path, which every pane names it by, and what the chat is told it is,
+        its practice, its kind, its name and written_in, the file it is written in named from the project, when it is
+        written in one."""
+        where = f", in {written_in}" if written_in else ""
+        return cls(node.path, f"{node.practice_key} {node.type_label} {node.name}{where}")
+
 
 class SubjectComment(Comment):
     """One comment on a subject that is not lines of a file, with the words that say what the subject is as they read
@@ -343,17 +362,17 @@ class FileComments:
     @noSessionLog
     def add(self, path: str, start_line: int, end_line: int, text: str) -> FileComments:
         """Comment text on lines start_line to end_line of path, a file named from the project, keeping what those lines hold now; a new comment on the same lines replaces the one there. Returns every comment, the new one last."""
-        added = FileComment(self._held_session.file(path).range(start_line, end_line), text)
-        with self._changing():
-            self._save([*(comment for comment in self._every if comment.anchor != added.anchor), added])
-        return self
+        return self._added(FileComment(self._held_session.file(path).range(start_line, end_line), text))
 
     @mcp
     @agent_tool
     @noSessionLog
     def add_about(self, subject: str, about: str, text: str) -> FileComments:
         """Comment text on subject, something that is not lines of a file, such as ticket checkout-flow or a violation in a report, as its comment_subject names it: the anchor subject and the words about, which say what it is and go to the chat with the comment. A new comment on the same subject replaces the one there. Returns every comment, the new one last among subject_comments."""
-        added = SubjectComment(CommentSubject(subject, about), text)
+        return self._added(SubjectComment(CommentSubject(subject, about), text))
+
+    def _added(self, added: FileComment | SubjectComment) -> FileComments:
+        """Keep added last, in place of a comment on the same anchor."""
         with self._changing():
             self._save([*(comment for comment in self._every if comment.anchor != added.anchor), added])
         return self
@@ -480,6 +499,18 @@ class FileComments:
 
     def _counted(self, state: FileCommentState) -> int:
         return sum(1 for comment in self._every if comment.state == state)
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def add_on_node(self, practice: str, path: str, text: str) -> FileComments:
+        """Comment text on the node of practice at path, as any pane draws it, such as stories at sell-books/fill-cart/add-book-to-cart: the comment is kept on the path, and the chat is told what the node is, its practice, kind, name and file, from the session's graph. A path no node of the practice is at now, such as one removed since the pane drew it, is refused (*NoNodeAtPath*) and nothing is kept. A new comment on the same node replaces the one there. Returns every comment, the new one last among subject_comments."""
+        node = self._held_session.session_graph.node_at(practice, path)
+        if node is None:
+            raise NoNodeAtPathError(practice, path)
+        written = node.written_files
+        written_in = self._held_session.paths.from_project(written[0]) if written else ""
+        return self._added(SubjectComment(CommentSubject.from_node(node, written_in), text))
 
 
 # What parts the fixes of two broken places on the same lines in their one comment.

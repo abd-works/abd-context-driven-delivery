@@ -99,6 +99,13 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 *Then* the page says *Stories takes no comment: a comment is kept on a node's path, and the graph gives it none*  
 *Then* checkout-flow's comments hold no comment
 
+#### Scenario: A comment on a node removed since the pane drew it is refused
+
+*Given* the Knowledge Graph showed the story *Remove Book From Cart* of checkout-flow, at *sell-books/fill-cart/remove-book-from-cart*, and the story has been removed since  
+*When* the Person adds the comment *split this by payment* to *Remove Book From Cart*  
+*Then* the page says *no node of stories is at sell-books/fill-cart/remove-book-from-cart, so the comment was not kept*  
+  *And* checkout-flow's comments hold no comment
+
 ## Story: Edit And Delete Comment On Node Or Edge
 
 #### Scenario: Open a file comment from its marker

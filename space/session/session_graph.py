@@ -20,7 +20,7 @@ from harness.chat.chat import Chat, ChatNotConnectedError
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog
 from harness.graph.drawings_in_git import DrawingsInGit
 from harness.graph.edits_taken_out import EditsTakenOutTold
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, Node
 from harness.graph.write_failures import FailedWrite, HandEdit, KeptByHand, PutBackOn, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.graph.lines_reached import LinesReached, ReachedOn
@@ -612,6 +612,13 @@ class SessionGraph(WriteFailuresTold):
         of every file in the background first (*EveryFileRead*), and answers without waiting for it."""
         self.current()
         return self.graph.reads.broken_in(file, every_file=True)
+
+    def node_at(self, practice: str, path: str) -> Node | None:
+        """The node of the practice keyed practice at path, the files that hold it and those above it read first, since
+        a graph opened by names holds a scenario or a class only once its file is read (``GraphReads.open_path``); none
+        when no node is at path now, such as one removed since a pane drew it."""
+        self.graph.reads.open_path(practice, path)
+        return self.graph.practices.named(practice).reading.in_graph.node_at_path(path)
 
 
 class _WholePaths:
