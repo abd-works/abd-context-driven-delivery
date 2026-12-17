@@ -174,8 +174,7 @@ class MemberEdits:
         from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotRenamable
 
         if (taken := overrides.taken()) is not None:
-            member, declaring, related, held = taken
-            extends = related in self._class.references.classes_extending(declaring)
+            member, declaring, related, held, extends = taken
             relation = f"which extends {declaring.name}" if extends else f"which {declaring.name} extends"
             raise MemberNotRenamable(self._class, member.name, name, f"{held.source.file}:{held.source.start_line}", f"{related.name}, {relation}")
 

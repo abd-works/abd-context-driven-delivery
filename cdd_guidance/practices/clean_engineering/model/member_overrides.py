@@ -131,14 +131,14 @@ class MemberOverrides:
         """The class that declares member, one of ``members``."""
         return self._index.class_declaring(member)
 
-    def taken(self) -> "tuple[Node, Node, Node, Node] | None":
+    def taken(self) -> tuple[Node, Node, Node, Node, bool] | None:
         """The first of ``members`` whose class extends, or is extended by, one that declares a member of the name they
-        are renamed to, which would then override or be overridden by it: the member, its class, that other class and
-        its member; none when none does."""
+        are renamed to, which would then override or be overridden by it: the member, its class, that other class, its
+        member, and whether that class extends the member's (else the member's extends it); none when none does."""
         for member, declaring in zip(self.members, self._classes):
-            for related in (*self._extended_by(declaring), *self._extending(declaring)):
+            for related, extends in (*((each, False) for each in self._extended_by(declaring)), *((each, True) for each in self._extending(declaring))):
                 if (held := self._declared_on(related, self._name)) is not None:
-                    return member, declaring, related, held
+                    return member, declaring, related, held, extends
         return None
 
     ## the files read

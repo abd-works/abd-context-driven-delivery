@@ -1,7 +1,7 @@
 """An operation renamed together with its overrides, so none of them stops overriding without a word (card
 e8ba6f4fecb3)."""
 
-from expects import be_empty, be_true, equal, expect
+from expects import be_empty, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotRenamable, OoadClass
@@ -125,12 +125,24 @@ with description("an operation renamed where the code does not tell what overrid
         with it("should neither be renamed there nor named"):
             expect((self.files["work/trip.py"], self.left)).to(equal((_TRIP, [])))
 
+# Card b0935af8c9d9: the refusal named how the classes are related by walking the classes a second time; the walk that
+# found the class holding the name says it.
+with description("an operation renamed to a name a class its own extends has"):
+    with before.all:
+        self.refused, _ = refused_with("rename_member", "work/late", "work/late.py", _LATE_GOING, member="work/late/go", name="run")
+
+    with it("should be refused, naming the class that holds the name as one its own extends"):
+        expect((type(self.refused), str(self.refused))).to(equal((MemberNotRenamable, "cannot rename go of Late to run: Job, which Late extends, holds run already, at work/job.py:2, and a name is held once among a class's members; rename one of them to a name of its own")))
+
 with description("an operation renamed to a name a class that extends its own has"):
     with before.all:
         self.refused, self.is_as_it_was = refused_with("rename_member", "work/job", "work/job.py", _LATE_GOING, member="work/job/run", name="go")
 
     with it("should be refused, naming the line that would override it"):
         expect((type(self.refused), "work/late.py:5" in str(self.refused))).to(equal((MemberNotRenamable, True)))
+
+    with it("should name the class that holds the name as one that extends its own"):
+        expect(str(self.refused)).to(contain("Late, which extends Job, holds go already"))
 
     with it("should leave every file as it was"):
         expect(self.is_as_it_was).to(be_true)
