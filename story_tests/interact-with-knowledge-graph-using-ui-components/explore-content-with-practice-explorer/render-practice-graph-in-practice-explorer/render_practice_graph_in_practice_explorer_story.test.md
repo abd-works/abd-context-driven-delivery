@@ -251,3 +251,48 @@ Asked by the person on 2026-12-16 ("need some kind of indication when a ui is lo
 *Given* the Knowledge Graph pane shows checkout-flow's Stories and Clean Engineering trees  
 *When* the Person chooses another stage in the guidance panel  
 *Then* the pane shows it reads the session's graph until the trees of the new choice show
+
+#### Scenario: The Knowledge Graph stops waiting for a guidance panel that does not answer
+
+From the review of card 41f445872b18 (2026-12-16): the pane said it waited for the guidance panel's choice for as long as the choice was missing, so a panel whose read failed, such as its graph filter read while the cdd server restarted, left the pane waiting for good, its own error hidden and nothing to press. 10 seconds is about as long as a person keeps their attention on a wait (Work Priority, level 3). The panel's own failure still goes to the Failures pane and the chat that opened the page. Page test: this story's `.story.ui.test.tsx`.
+
+*Given* the guidance page opens on checkout-flow's session, and the guidance panel has not answered its chosen stages, practices and formats  
+*When* 10 seconds pass with no answer from the guidance panel  
+*Then* the pane stops showing it waits, and says the guidance panel has not answered its choice of stages, practices and formats  
+  *And* it offers Retry, which asks the guidance panel for its choice again and shows the pane waits for it again
+
+#### Scenario Outline: A read of the trees that ends without trees says what happened
+
+*Given* the Knowledge Graph pane reads checkout-flow's graph for the guidance panel's choice  
+*When* the read {ends}  
+*Then* the pane stops showing it reads  
+  *And* it says {said}
+
+##### Examples
+
+| example | ends | said |
+| --- | --- | --- |
+| read fails | fails with the cdd server's error | the server's error, with Copy for AI |
+| read holds nothing | answers no tree | the session's graph holds no node of the chosen stages, practices and formats in the files the page lists |
+
+#### Scenario: A read answered after a newer one never shows its trees
+
+*Given* the Knowledge Graph pane reads checkout-flow's trees as it opens  
+  *And* before that read answers, an edit of a node at the top of a practice has the trees read whole again  
+*When* the read after the edit answers, then the read the pane opened with  
+*Then* the pane shows the trees the read after the edit answered  
+  *But* never the older trees the first read answered
+
+#### Scenario: Trees read whole again after an edit stay shown while they are read
+
+*Given* the Knowledge Graph pane shows checkout-flow's Stories and Clean Engineering trees  
+*When* an edit of a node at the top of a practice has the trees read whole again  
+*Then* the Stories and Clean Engineering trees stay shown while they are read  
+  *And* one line above them says the session's graph is being read, with the time it has taken, in place of the whole load view and its log
+
+#### Scenario: The File Explorer's graph view shows it waits until its graph is read
+
+*Given* the File Explorer shows its graph view while the page still lists checkout-flow's files  
+*When* the files are listed and the graph of them is read  
+*Then* the graph view says it reads the files the session lists, then that it reads the session's graph, until the Stories and Clean Engineering trees show  
+  *But* it never says the graph holds no node of these files before the read answers

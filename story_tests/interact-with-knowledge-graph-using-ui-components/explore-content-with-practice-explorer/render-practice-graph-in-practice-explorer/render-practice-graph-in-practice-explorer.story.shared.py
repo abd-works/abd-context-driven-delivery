@@ -368,3 +368,104 @@ def _(s):
     @s.then("the pane shows it reads the session's graph until the trees of the new choice show")
     def _(world):
         raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The Knowledge Graph stops waiting for a guidance panel that does not answer")
+def _(s):
+    @s.given("the guidance page opens on checkout-flow's session, and the guidance panel has not answered its chosen stages, practices and formats")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("10 seconds pass with no answer from the guidance panel")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the pane stops showing it waits, and says the guidance panel has not answered its choice of stages, practices and formats")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("it offers Retry, which asks the guidance panel for its choice again and shows the pane waits for it again")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "A read of the trees that ends without trees says what happened")
+def _(s):
+    # examples: read fails, read holds nothing
+    # outline-examples: {"read fails": {"example": "read fails", "ends": "fails with the cdd server's error", "said": "the server's error, with Copy for AI"}, "read holds nothing": {"example": "read holds nothing", "ends": "answers no tree", "said": "the session's graph holds no node of the chosen stages, practices and formats in the files the page lists"}}
+    @s.given("the Knowledge Graph pane reads checkout-flow's graph for the guidance panel's choice")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the read {ends}")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the pane stops showing it reads")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("it says {said}")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "A read answered after a newer one never shows its trees")
+def _(s):
+    @s.given("the Knowledge Graph pane reads checkout-flow's trees as it opens")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("before that read answers, an edit of a node at the top of a practice has the trees read whole again")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the read after the edit answers, then the read the pane opened with")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the pane shows the trees the read after the edit answered")
+    def _(world):
+        raise NotImplementedError
+
+    @s.but_("never the older trees the first read answered")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "Trees read whole again after an edit stay shown while they are read")
+def _(s):
+    @s.given("the Knowledge Graph pane shows checkout-flow's Stories and Clean Engineering trees")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("an edit of a node at the top of a practice has the trees read whole again")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the Stories and Clean Engineering trees stay shown while they are read")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("one line above them says the session's graph is being read, with the time it has taken, in place of the whole load view and its log")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The File Explorer's graph view shows it waits until its graph is read")
+def _(s):
+    @s.given("the File Explorer shows its graph view while the page still lists checkout-flow's files")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the files are listed and the graph of them is read")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the graph view says it reads the files the session lists, then that it reads the session's graph, until the Stories and Clean Engineering trees show")
+    def _(world):
+        raise NotImplementedError
+
+    @s.but_("it never says the graph holds no node of these files before the read answers")
+    def _(world):
+        raise NotImplementedError
