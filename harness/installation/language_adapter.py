@@ -820,6 +820,17 @@ def practice_base_view(practice: str) -> str:
     return f"{Name(practice).title_pascal}NodeViewGenerated"
 
 
+def practice_view_parts(practice: str) -> str:
+    """What a practice's own parts of the base node view are called, such as storiesNodeViewParts."""
+    return f"{Name(practice).camel}NodeViewParts"
+
+
+def practice_view_parts_file(practice: str) -> str:
+    """Where a practice's own parts of the base node view are written, beside its base view, and where the practice
+    keeps them by hand in its client folder: stories-node-view-parts.tsx."""
+    return f"{Name(practice).kebab}-node-view-parts.tsx"
+
+
 def practice_base_view_file(practice: str) -> str:
     """Where the install holds a practice's generated base view, beside its kinds."""
     return f"{_PRACTICES}/{practice}/{Name(practice).kebab}-node-view.tsx"
@@ -1293,7 +1304,9 @@ class LanguageAdapters(InstallPlace):
             files[root / _NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
             files.update({root / name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE)})
         files.update({root / path: text for path, text in self._practice_kinds(peers).items()})
-        files.update({root / practice_base_view_file(practice): self._practice_base_view(practice) for practice in self._practices(peers)})
+        for practice, folder in self._practice_folders(peers).items():
+            files[root / practice_base_view_file(practice)] = self._practice_base_view(practice)
+            files[root / _PRACTICES / practice / practice_view_parts_file(practice)] = self._practice_view_parts(practice, folder)
         if _FIX_SENDING_CLASS in peers and _FAILURE_FIX_CLASS in peers:
             files[root / _PAGE_FAILURES_FILE] = self._page_failures(peers[_FIX_SENDING_CLASS], peers[_FAILURE_FIX_CLASS])
         return [self._written(path, text) for path, text in files.items()]
@@ -1307,9 +1320,33 @@ class LanguageAdapters(InstallPlace):
                 by_practice.setdefault(peer.node_kind.practice, []).append(peer)
         return {f"{_PRACTICES}/{practice}/{Name(practice).kebab}-node-kinds.tsx": self._kinds_of(practice, kinds) for practice, kinds in by_practice.items()}
 
-    def _practices(self, peers: dict[str, TypeScriptToolset]) -> list[str]:
-        """Each practice one of whose node classes is written."""
-        return sorted({peer.node_kind.practice for peer in peers.values() if peer.node_kind is not None and peer.node_kind.practice})
+    def _practice_folders(self, peers: dict[str, TypeScriptToolset]) -> dict[str, Path | None]:
+        """Each practice one of whose node classes is written, with the folder of its source the practice keeps its
+        client in, the folder of that name holding the node class; none when no such folder holds it."""
+        folders: dict[str, Path | None] = {}
+        for peer in sorted(peers.values(), key=lambda each: each.node_kind.practice if each.node_kind else ""):
+            practice = peer.node_kind.practice if peer.node_kind is not None else ""
+            if practice and folders.get(practice) is None:
+                source = Path(peer.toolset.install_folder)
+                folders[practice] = next((folder for folder in (source, *source.parents) if folder.name == practice), None)
+        return dict(sorted(folders.items()))
+
+    def _practice_view_parts(self, practice: str, folder: Path | None) -> str:
+        """A practice's own parts of the base node view, which its generated base view sets on every node of the
+        practice: the ones the practice keeps by hand in its client folder, written as they are, so they survive every
+        install; else none, so the base node view draws the practice's nodes as it draws every node."""
+        kept = folder / "client" / practice_view_parts_file(practice) if folder is not None else None
+        if kept is not None and kept.is_file():
+            return kept.read_text(encoding="utf-8")
+        node_view = os.path.relpath(_NODE_VIEW_FILE.removesuffix(".tsx"), f"{_PRACTICES}/{practice}").replace(chr(92), "/")
+        lines = [
+            _NOTE.format(source=f"the installer, since the {practice} practice keeps no client/{practice_view_parts_file(practice)}"),
+            f"import type {{ NodeViewParts }} from '{node_view}'",
+            "",
+            f"// What the {practice.replace('_', ' ')} practice draws differently from the base node view: nothing, so its nodes are drawn as every node is.",
+            f"export const {practice_view_parts(practice)}: NodeViewParts = {{}}",
+        ]
+        return "\n".join(lines) + "\n"
 
     def _practice_base_view(self, practice: str) -> str:
         """A practice's generated base view, which every node view of the practice is built on and which builds on the
@@ -1321,10 +1358,12 @@ class LanguageAdapters(InstallPlace):
             "import type { ReactNode } from 'react'",
             "",
             f"import {{ {_NODE_VIEW}, type PracticeNodeViewProps }} from '{os.path.relpath(_NODE_VIEW_FILE.removesuffix('.tsx'), folder).replace(chr(92), '/')}'",
+            f"import {{ {practice_view_parts(practice)} }} from './{practice_view_parts_file(practice).removesuffix('.tsx')}'",
             "",
-            f"// The base view every node view of the {practice.replace('_', ' ')} practice is built on: the base node view, drawn as the practice's.",
+            f"// The base view every node view of the {practice.replace('_', ' ')} practice is built on: the base node view, drawn as the practice's,",
+            "// with the parts the practice sets in place of the base's own, which the parts a view hands it replace in turn.",
             f"export function {practice_base_view(practice)}(props: PracticeNodeViewProps): ReactNode {{",
-            f"  return <{_NODE_VIEW} {{...props}} practice=\"{practice}\" />",
+            f"  return <{_NODE_VIEW} {{...props}} parts={{{{ ...{practice_view_parts(practice)}, ...props.parts }}}} practice=\"{practice}\" />",
             "}",
         ]
         return "\n".join(lines) + "\n"

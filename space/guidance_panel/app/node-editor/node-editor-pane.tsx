@@ -7,6 +7,7 @@ import { api } from '../knowledge-graph/graph/graph-page';
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views';
 import { NodeEditorView } from './node-editor-view';
 import { SavingView } from '@cdd/harness/graph/node-edits-views';
+import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import './node-editor.css';
 
 const CHOOSE_ONE = 'Choose a node in any pane, or press Edit on one, to edit it here.';
@@ -20,6 +21,7 @@ export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: Wind
   // The Node Editor's window joins the others while this pane shows, and leaves once it is turned off.
   useEffect(() => sync.start(), [sync]);
   const { edited } = nodes;
+  const caught = useEntriesCaught();
   return (
     <section className="node-editor-pane" data-testid="node-editor" aria-label="Node Editor">
       <PaneSync>
@@ -27,7 +29,7 @@ export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: Wind
       </PaneSync>
       {edited?.node ? (
         <>
-          <NodeEditorView node={edited.node} editing={{ views: NODE_VIEWS, api, sending: nodes.sending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node) }} />
+          <NodeEditorView node={edited.node} editing={{ views: NODE_VIEWS, api, sending: nodes.sending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), caught }} />
           <SavingView saving={nodes.saving} />
         </>
       ) : (

@@ -13,6 +13,7 @@ import { SiteNav } from './SiteNav';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
 import type { TreeSending } from '../shared/graph/explorer-trees';
 import { SavingView } from '@cdd/harness/graph/node-edits-views';
+import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { PaneActions, PaneSync } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
@@ -41,6 +42,8 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
   drawnFilter.current = filter;
   const sending = useMemo(() => sentAndShown(drawnFilter, nodes), [nodes]);
   useEffect(() => nodes.sendEditsThrough(sending), [nodes, sending]);
+  // What the person enters in the tree goes to the one place the page catches it, as what they enter in a node's view does.
+  const caught = useEntriesCaught();
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
@@ -53,7 +56,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <SavingView saving={filter.saving} />
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node) }} />
+        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
       </div>
     </div>
   );

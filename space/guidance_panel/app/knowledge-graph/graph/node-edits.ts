@@ -1,5 +1,6 @@
 import type { BatchEdit } from '@cdd/cdd-shared';
 import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
+import type { NodeEntry } from '@cdd/harness/graph/node-view';
 import { GraphClientGenerated, blankExplorerEntryData } from '@cdd/harness/graph/graph';
 import { failures } from './graph-page';
 import type { TreeDrawing, TreePlace } from '../../shared/graph/explorer-trees';
@@ -24,6 +25,15 @@ export function editFailed(failure: unknown, context: string): void {
   failures.failWith(failure, context);
 }
 
+// What the person entered on node in the tree, given to the one place the page catches what is entered (NodeEditing.caught,
+// EntriesCaughtBy), as a node's view gives what is entered in it, before the edit is sent; kind is the node's kind's tools,
+// such as epic, and nothing is given for a node of no kind.
+function entered(editing: NodeEditing, node: { type: string; practice?: string }, entry: NodeEntry): void {
+  const kind = editing.views.ofType(node.type);
+  if (!kind || !editing.caught) return;
+  editing.caught({ node, kind: kind.tools, practice: node.practice ?? '', entry });
+}
+
 // Adds a node of adding's kind called name under the entry of under, through graph.batch, as every + of the tree
 // and the Node Editor adds one: drawn under it at once, last, by its name alone, then, once the graph answers, drawn
 // whole where the graph put it (EditAnswered.made), with the path and file its tools name it by, so it can be moved,
@@ -31,7 +41,9 @@ export function editFailed(failure: unknown, context: string): void {
 // shows: the entry it is added under at once, and the one the graph put it under once it answers, which can be another,
 // as the Story Map is for an epic added through the + of the Stories practice. A refusal written for the person is
 // thrown as NodeEditRefused; any other failure by its kind.
-export function added(editing: NodeEditing, under: string, adding: ChildAdding, name: string, shownUnder: (nodeIds: string[]) => void = () => undefined): Promise<BatchAnsweredData | null> {
+export function added(editing: NodeEditing, parent: NodeData, adding: ChildAdding, name: string, shownUnder: (nodeIds: string[]) => void = () => undefined): Promise<BatchAnsweredData | null> {
+  const under = parent.node_id;
+  entered(editing, parent, { operation: 'add', values: { child: adding.label, name } });
   const drawn = drawnEntry(under, adding.label, name);
   const send = () => batchSent(editing, adding.edit(name));
   const drawing: TreeDrawing = (trees) => trees.withAdded(under, drawn, null);
@@ -53,6 +65,7 @@ export function renamed(editing: NodeEditing, node: NodeData, name: string): Pro
   // Bound before the send, which TypeScript does not narrow edits in; each generated edit reads its node's place from its edits.
   const rename = edits?.rename?.bind(edits);
   if (!rename) return Promise.resolve(null);
+  entered(editing, node, { field: 'name', value: name });
   const send = async () => {
     const answer = await batchSent(editing, rename(name));
     const now = changedOf(answer)[0];
@@ -76,6 +89,7 @@ export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsw
   // Bound before the send, which TypeScript does not narrow edits in; each generated edit reads its node's place from its edits.
   const remove = edits?.remove?.bind(edits);
   if (!remove) return Promise.resolve(null);
+  entered(editing, node, { operation: 'remove', values: {} });
   const send = async () => {
     const answer = await batchSent(editing, remove());
     editing.removed?.(node);
@@ -91,7 +105,9 @@ export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsw
 // end of an area is two edits, the second moving the last node back before it, whose failure laterFailed says (card
 // dd2a52877138: a drop called the node's client, whose answer the tree never drew, so the node kept a path it no longer
 // had). A refusal written for the person is thrown as NodeEditRefused; any other failure by its kind.
-export function moved(editing: NodeEditing, nodeId: string, edits: BatchEdit[], to: TreePlace, laterFailed?: (reason: string) => string): Promise<BatchAnsweredData | null> {
+export function moved(editing: NodeEditing, node: { node_id: string; type: string; practice?: string }, edits: BatchEdit[], to: TreePlace, laterFailed?: (reason: string) => string): Promise<BatchAnsweredData | null> {
+  const nodeId = node.node_id;
+  entered(editing, node, { operation: 'move', values: to });
   const drawing: TreeDrawing = (trees) => trees.withMoved(nodeId, to);
   const nowOf = (answer: BatchAnsweredData | null) => answer?.edits[0]?.changed?.[0];
   const send = async () => {

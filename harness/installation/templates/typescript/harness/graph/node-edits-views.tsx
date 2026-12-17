@@ -40,9 +40,10 @@ export function EditsSentThrough<Shown>({ sending, drawing = DRAWS_NOTHING, chil
   return <Lent.Provider value={lent}>{children}</Lent.Provider>
 }
 
-// What a view sets of the edits it sends beyond what they draw: what an answer says beside Saved. A generated node view
-// sets nothing, so its answers say nothing beside Saved.
-export type EditOptions = { said?: AnswerSaid<unknown> }
+// What a view sets of the edits it sends beyond what they draw: what an answer says beside Saved, and the view that says
+// Saving, Saved or Not saved in place of the SavingView, such as an application's (NodeViewParts.savingView). A generated
+// node view sets neither, so its answers say nothing beside Saved and the SavingView says them.
+export type EditOptions = { said?: AnswerSaid<unknown>; savingView?: (saving: Saving) => ReactNode }
 
 // How a node view sends its edits: sent runs send through the sending a page lent, else through the view's own, which
 // draws nothing, and answers what send answered, or nothing when the server refused it (*CddCallRefused*), since the
@@ -53,7 +54,7 @@ export type ViewSending = { sent<T>(send: () => Promise<T>): Promise<T | null>; 
 
 // The sending every node view sends its field edits and operations through, so each, generated with no hand code or
 // written by hand, draws and says its edits as every other view does.
-export function useEditSending({ said }: EditOptions = {}): ViewSending {
+export function useEditSending({ said, savingView = (saving) => <SavingView saving={saving} /> }: EditOptions = {}): ViewSending {
   const lent = useContext(Lent)
   const [saving, setSaving] = useState<Saving>({ state: 'idle' })
   const own = useMemo(() => new DrawnEdits<null>(null, (_shown, now) => setSaving(now)), [])
@@ -65,5 +66,5 @@ export function useEditSending({ said }: EditOptions = {}): ViewSending {
       throw failure
     }
   }
-  return { sent, saying: lent ? null : <SavingView saving={saving} /> }
+  return { sent, saying: lent ? null : savingView(saving) }
 }

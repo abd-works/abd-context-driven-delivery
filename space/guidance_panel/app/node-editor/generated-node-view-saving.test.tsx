@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { CddCallRefused } from '@cdd/cdd-shared';
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
-import { EntriesCaughtBy, type NodeEntered } from '@cdd/harness/graph/node-view';
+import { EntriesCaughtBy, NodeViewPartsFor, type NodeEntered } from '@cdd/harness/graph/node-view';
 import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { EpicClientGenerated, type EpicData } from '@cdd/practices/stories/model/epic';
 import { EpicViewGenerated } from '@cdd/practices/stories/model/epic-views';
+import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map';
+import { StoryMapViewGenerated } from '@cdd/practices/stories/model/story-map-views';
 
 // Card 2c07e4fa0690: the base every node view sends its edits through lives beside the graph's client (harness/graph),
 // so a practice's generated node view, with no hand code, draws its edits and says Saving, Saved or why an edit was not
@@ -77,6 +79,94 @@ describe("A practice's generated node view", () => {
       );
       await savedDescription();
       expect(caught.map(({ kind, practice, entry }) => ({ kind, practice, entry }))).toEqual([{ kind: 'epic', practice: 'stories', entry: { field: 'descriptionText', value: 'Selling books' } }]);
+    });
+  });
+
+  // Card a61f0a433ad0 (the person, 2026-12-16: "The base story views need to be sub classed so they fit into their
+  // apps"): an application sets, for one practice, how the base node view says its edits, its read and what the person
+  // entered, and the base's own behaviour is kept where the application sets nothing.
+  describe('drawn inside an application that sets the parts of its practice', () => {
+    it('should say its edits with the saving view the application set for its practice', async () => {
+      render(
+        <NodeViewPartsFor practice="stories" parts={{ savingView: (saving) => <p data-testid="app-saving">{saving.state}</p> }}>
+          <EpicViewGenerated client={new EpicClientGenerated(apiAnswering(async () => null), EPIC)} />
+        </NodeViewPartsFor>,
+      );
+      await savedDescription();
+      expect([screen.getByTestId('app-saving').textContent, screen.queryByTestId('edit-saving')]).toEqual(['saved', null]);
+    });
+
+    it('should say its read with the read view the application set for its practice', async () => {
+      render(
+        <NodeViewPartsFor practice="stories" parts={{ readView: (read) => <p data-testid="app-read">{`${read.state} ${read.kind}`}</p> }}>
+          <EpicViewGenerated client={EpicClientGenerated.named({ post: () => new Promise(() => undefined) }, MAP, 'sell')} />
+        </NodeViewPartsFor>,
+      );
+      await new Promise((settled) => setTimeout(settled, 0));
+      expect(screen.getByTestId('app-read').textContent).toBe('reading epic');
+    });
+
+    it('should give what the person entered to the entry hook the application set for its practice', async () => {
+      const hooked: string[] = [];
+      render(
+        <NodeViewPartsFor practice="stories" parts={{ entered: ({ entry }) => hooked.push(JSON.stringify(entry)) }}>
+          <NodeViewPartsFor practice="ux" parts={{ entered: () => hooked.push('ux') }}>
+            <EpicViewGenerated client={new EpicClientGenerated(apiAnswering(async () => null), EPIC)} />
+          </NodeViewPartsFor>
+        </NodeViewPartsFor>,
+      );
+      await savedDescription();
+      expect(hooked).toEqual(['{"field":"descriptionText","value":"Selling books"}']);
+    });
+
+    it('should keep the base saving view where the application set parts for another practice only', async () => {
+      render(
+        <NodeViewPartsFor practice="ux" parts={{ savingView: () => <p data-testid="app-saving">ux</p> }}>
+          <EpicViewGenerated client={new EpicClientGenerated(apiAnswering(async () => null), EPIC)} />
+        </NodeViewPartsFor>,
+      );
+      await savedDescription();
+      expect([screen.getByTestId('edit-saving').textContent, screen.queryByTestId('app-saving')]).toEqual(['Saved', null]);
+    });
+  });
+
+  describe('reading its node', () => {
+    it('should say it could not read the node when its first read fails', async () => {
+      render(<EpicViewGenerated client={EpicClientGenerated.named({ post: async () => { throw new CddCallRefused('No epic sell in the map'); } }, MAP, 'sell')} />);
+      await new Promise((settled) => setTimeout(settled, 0));
+      expect(screen.getByRole('alert').textContent).toBe('Could not read the epic: No epic sell in the map');
+    });
+
+    it('should read the node again once an edit that answers nothing is saved', async () => {
+      const shows: string[] = [];
+      render(<EpicViewGenerated client={new EpicClientGenerated({ post: async (path: string) => { if (path.endsWith('/show')) { shows.push(path); return EPIC as never; } return null as never; } }, EPIC)} />);
+      await savedDescription();
+      expect(shows.length).toBe(1);
+    });
+
+    it('should not read the node again when the edit answered the node itself', async () => {
+      const shows: string[] = [];
+      const map = { ...EPIC, node_id: 'map', type: 'StoryMap', read_path: '', path: '', formats: {}, format_states: [], refusal: '', text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '', scope: [], increments: [] } as unknown as StoryMapData;
+      render(<StoryMapViewGenerated client={new StoryMapClientGenerated({ post: async (path: string) => { if (path.endsWith('/show')) shows.push(path); return map as never; } }, map)} />);
+      fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: 'Books' } });
+      fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0]);
+      await new Promise((settled) => setTimeout(settled, 0));
+      expect([shows.length, screen.getByTestId('edit-saving').textContent]).toEqual([0, 'Saved']);
+    });
+
+    it('should say the edit was saved and the node could not be read again when only the read back fails', async () => {
+      let reads = 0;
+      render(<EpicViewGenerated client={new EpicClientGenerated({ post: async (path: string) => { if (!path.endsWith('/show')) return null as never; reads += 1; throw new CddCallRefused('The map is being written'); } }, EPIC)} />);
+      await savedDescription();
+      expect([reads, screen.getByTestId('edit-saving').textContent, screen.getByRole('alert').textContent]).toEqual([1, 'Saved', 'Saved, but could not read the epic again: The map is being written']);
+    });
+  });
+
+  describe('refused an edit', () => {
+    it('should keep what the person typed', async () => {
+      render(<EpicViewGenerated client={new EpicClientGenerated(apiAnswering(async () => { throw new CddCallRefused('The map is being written'); }), EPIC)} />);
+      await savedDescription();
+      expect((screen.getAllByRole('textbox')[0] as HTMLInputElement).value).toBe('Selling books');
     });
   });
 });

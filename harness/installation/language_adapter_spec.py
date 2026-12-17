@@ -719,6 +719,8 @@ with description("a language adapter"):
             self.stories = (out / _ADAPTERS / "practices/stories/stories-node-kinds.tsx").read_text(encoding="utf-8")
             self.graph_folder = out / _ADAPTERS / "harness/graph"
             self.stories_view = (out / _ADAPTERS / "practices/stories/stories-node-view.tsx").read_text(encoding="utf-8")
+            self.stories_parts = (out / _ADAPTERS / "practices/stories/stories-node-view-parts.tsx").read_text(encoding="utf-8")
+            self.ux_parts = (out / _ADAPTERS / "practices/ux/ux-node-view-parts.tsx").read_text(encoding="utf-8")
 
         with after.all:
             made = getattr(self, "made_all", None)
@@ -776,7 +778,16 @@ with description("a language adapter"):
                 expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("drawn-edits.ts", "node-edits-views.tsx", "node-view.tsx", "graph.ts"))
 
             with it("should be what each practice's generated base view builds on"):
-                expect(self.stories_view).to(contain("export function StoriesNodeViewGenerated(props: PracticeNodeViewProps): ReactNode {\n  return <NodeView {...props} practice=\"stories\" />\n}"))
+                expect(self.stories_view).to(contain("export function StoriesNodeViewGenerated(props: PracticeNodeViewProps): ReactNode {\n  return <NodeView {...props} parts={{ ...storiesNodeViewParts, ...props.parts }} practice=\"stories\" />\n}"))
+
+            with it("should take the parts the practice sets in place of the base's own from beside the practice's base view"):
+                expect(self.stories_view).to(contain("import { storiesNodeViewParts } from './stories-node-view-parts'"))
+
+            with it("should write the parts a practice keeps by hand in its client folder as they are, so they survive every install"):
+                expect(self.stories_parts).to(equal((_REPO / "cdd_guidance/practices/stories/client/stories-node-view-parts.tsx").read_text(encoding="utf-8")))
+
+            with it("should give a practice that keeps no parts of its own none, so its nodes are drawn as every node is"):
+                expect(self.ux_parts).to(contain("export const uxNodeViewParts: NodeViewParts = {}"))
 
             with it("should be reached by a practice's base view where the installer writes it"):
                 expect(self.stories_view).to(contain("import { NodeView, type PracticeNodeViewProps } from '../../harness/graph/node-view'"))

@@ -66,7 +66,7 @@ function ChildAdding({ node, editing }: { node: NodeData; editing: NodeEditing }
     const creation = addings.find((each) => each.label === label);
     if (!creation || !name) return;
     try {
-      await added(editing, node.node_id, creation, name);
+      await added(editing, node, creation, name);
     } catch (error) {
       editFailed(error, `add ${label} to ${node.name}`);
     }

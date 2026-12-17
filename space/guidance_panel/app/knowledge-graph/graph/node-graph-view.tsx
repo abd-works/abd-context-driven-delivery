@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared';
 import type { NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
+import type { NodeEntered } from '@cdd/harness/graph/node-view';
 import type { TreeSending } from '../../shared/graph/explorer-trees';
 import type { TreePlace } from '../../shared/graph/explorer-trees';
 import { NodeAddView } from './node-add-view';
@@ -13,7 +14,9 @@ import { placeOf, type NodeGraphViews } from './node-graph-views';
 // does: choose the node and turn the Node Editor on; and what is told of a node an edit gave another id, such as a
 // rename, so what holds it takes the node as it is now (ChosenNodes.nodeChanged); and what is told of a node removed, so
 // what holds it lets it go (ChosenNodes.nodeRemoved).
-export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: TreeSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void; removed?: (node: NodeData) => void };
+// How the tree edits a node: caught is the one place the page catches what the person entered (EntriesCaughtBy), given
+// each add, rename, remove and move before it is sent.
+export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: TreeSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void; removed?: (node: NodeData) => void; caught?: (entered: NodeEntered) => void };
 
 const DRAGGED = 'application/x-cdd-node-place';
 
@@ -35,7 +38,7 @@ export function NodeGraphView({ node, editing, creations = [], shownUnder }: { n
       {removes ? <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void removed(editing, node).catch((error) => editFailed(error, `remove ${node.name}`)); }}>✕</button> : null}
       {childAdds.length > 0 ? (
         adding ? (
-          <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node.node_id, creation, name, shownUnder).catch((error) => editFailed(error, `add ${creation.label} to ${node.name}`)); }} />
+          <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node, creation, name, shownUnder).catch((error) => editFailed(error, `add ${creation.label} to ${node.name}`)); }} />
         ) : (
           <NodeAddView name={node.name} labels={childAdds.map((child) => child.label)} onChoose={setAdding} />
         )
@@ -69,7 +72,7 @@ function NodeCreationsView({ node, editing, creations, shownUnder }: { node: Nod
   const addings = creationAddings(creations);
   const create = async (creation: ChildAdding, name: string) => {
     try {
-      await added(editing, node.node_id, creation, name, shownUnder);
+      await added(editing, node, creation, name, shownUnder);
     } catch (error) {
       if (error instanceof NodeEditRefused) return setRefusal(error.message);
       editFailed(error, `add ${creation.label} ${name} to ${node.name}`);
@@ -235,7 +238,7 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
 // The move sent, the node drawn at its new place at once and as the graph answered it (moved); a failure goes to the
 // failure pane, and the node back.
 function moveSent(editing: NodeEditing, dragged: Dragged, move: DropMove): void {
-  void moved(editing, dragged.node_id, move.edits, move.to, move.laterFailed).catch((error) => editFailed(error, `move ${dragged.read_path}`));
+  void moved(editing, dragged, move.edits, move.to, move.laterFailed).catch((error) => editFailed(error, `move ${dragged.read_path}`));
 }
 
 // An entry with no path, an area such as the Story Map, takes a node of a kind it holds dropped anywhere on it, and

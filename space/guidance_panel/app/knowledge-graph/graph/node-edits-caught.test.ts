@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import type { NodeData } from '@cdd/harness/graph/graph';
+import type { NodeEntered } from '@cdd/harness/graph/node-view';
+import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
+import { NodeGraphViews } from './node-graph-views';
+import type { NodeEditing } from './node-graph-view';
+import { added, childAddings, moved, removed, renamed } from './node-edits';
+
+// Card a61f0a433ad0: what the person enters in the Knowledge Graph's tree, a node added, renamed, removed or moved, goes
+// to the one place a page catches what is entered, as what they enter in a node's view does (EntriesCaughtBy).
+const MAP = '.context/story-map.md';
+const EPIC = { node_id: 'stories:Epic:sell', name: 'Sell', type: 'Epic', type_label: 'Epic', practice: 'stories', source: null, path: 'sell', file_named_by_tools: MAP } as NodeData;
+
+function editingCaughtBy(caught: NodeEntered[]): NodeEditing {
+  return {
+    views: new NodeGraphViews().registered(STORIES_NODE_KINDS),
+    api: { post: async <Result,>() => ({ failed: false, edits: [] }) as Result },
+    sending: { sent: async (_drawing, send) => send() },
+    caught: (entered) => caught.push(entered),
+  };
+}
+
+describe("The Knowledge Graph tree's edits", () => {
+  it('should give a rename to the catch as the name the person entered on the node', async () => {
+    const caught: NodeEntered[] = [];
+    await renamed(editingCaughtBy(caught), EPIC, 'Sell Books');
+    expect(caught).toEqual([{ node: EPIC, kind: 'epic', practice: 'stories', entry: { field: 'name', value: 'Sell Books' } }]);
+  });
+
+  it('should give a remove to the catch as the remove the person ran on the node', async () => {
+    const caught: NodeEntered[] = [];
+    await removed(editingCaughtBy(caught), EPIC);
+    expect(caught.map(({ entry }) => entry)).toEqual([{ operation: 'remove', values: {} }]);
+  });
+
+  it('should give an add to the catch as the child the person added under the node, by its kind and name', async () => {
+    const caught: NodeEntered[] = [];
+    const editing = editingCaughtBy(caught);
+    const story = childAddings(EPIC, editing.views.of(EPIC)!).find((each) => each.label === 'Story')!;
+    await added(editing, EPIC, story, 'Gift a book');
+    expect(caught.map(({ node, entry }) => ({ node: node === EPIC, entry }))).toEqual([{ node: true, entry: { operation: 'add', values: { child: 'Story', name: 'Gift a book' } } }]);
+  });
+
+  it('should give a move to the catch as where the person dropped the node', async () => {
+    const caught: NodeEntered[] = [];
+    await moved(editingCaughtBy(caught), EPIC, [], { under: 'stories:Area:Story Map' });
+    expect(caught.map(({ entry }) => entry)).toEqual([{ operation: 'move', values: { under: 'stories:Area:Story Map' } }]);
+  });
+});
