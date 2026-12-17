@@ -57,16 +57,16 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 *Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
-*And* the board [pane](../../../harness/panes/.context/panes-model.md#pane) is on
-*And* the Story UI is on
+*And* the File Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the Content Viewer is on
 *And* the Knowledge Graph app is on
-*And* the board is the parent
-*And* the Story UI is synchronized with it
+*And* the File Explorer is the parent
+*And* the Content Viewer is synchronized with it
 *And* the Knowledge Graph app is synchronized with it
 *When* the Person chooses Parent on the Parent, Child and Off toggle in the Knowledge Graph app pane's header
 *Then* the Knowledge Graph app pane's toggle shows Parent, and every other pane's toggle shows Child
-*And* it marks the board and the Story UI as following the Knowledge Graph app
-*But* it no longer marks the board as the parent
+*And* the File Explorer and the Content Viewer follow the Knowledge Graph app
+*But* the File Explorer's pane is no longer marked the parent
 
 
 #### Scenario Outline: A following pane shows what the parent selected
@@ -97,6 +97,8 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 #### Scenario: A synced pane moves the parent and every other synced pane
 
+Intended: today a selection made in a child is followed by no other window; only the parent's selections are followed (`harness/windows` *Windows.since*), as the person set on 2026-12-16 ("Parent drives the others, Child follows the parent").
+
 *Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
 *And* the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) is on, showing the story Toggle Formats
@@ -123,8 +125,8 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* the Story Explorer is on, showing the story Toggle Stages
 *And* the Knowledge Graph app is the parent
 *And* the Story Explorer is synchronized with it, as the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the explorer](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-leads-the-explorer) holds
-*When* the Person stops syncing the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) with the parent, with the Story Explorer's sync button in the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
-*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story Explorer as keeping what it shows, no longer following the Knowledge Graph app
+*When* the Person turns the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane)'s sync toggle to Off
+*Then* the Story Explorer's toggle shows Off, keeping what it shows, no longer following the Knowledge Graph app
 *When* the Person selects the story Toggle Formats in the Knowledge Graph app, the parent [pane](../../../harness/panes/.context/panes-model.md#pane)
 *Then* the [session](../../../space/session/.context/session-model.md#session)'s selection holds Toggle Formats, and the Knowledge Graph app shows it
 *But* the Story Explorer still shows Toggle Stages, since it no longer follows the parent
@@ -138,8 +140,8 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* the Story Explorer is on, showing the story Toggle Stages
 *And* the Knowledge Graph app is the parent
 *And* the Story Explorer is not synchronized, as the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [explorer not following](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/explorer-not-following) holds
-*When* the Person syncs the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) with the parent, with the Story Explorer's sync button in the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
-*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story Explorer as following the Knowledge Graph app
+*When* the Person turns the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane)'s sync toggle to Child
+*Then* the Story Explorer's toggle shows Child, following the Knowledge Graph app
 *And* the Story Explorer shows Toggle Formats, the story the parent has selected
 
 #### Scenario Outline: Choose how a window is synchronized with its one toggle
@@ -190,6 +192,13 @@ The person names one pane as the parent; the panes that follow it show what is s
 *Then* each asks from version 9, or the version of what it followed last, and joins no more, so no pane is drawn again  
   *But* once a window joins, leaves or is synchronized anew, or the cdd server started again and holds none of them, the hub tells each window that asks, and it joins again once to read the windows  
   *And* a window that joined again asks on from the version that join answered, so it follows nothing said before it joined again, though a cdd server started again numbered past the version it followed
+
+#### Scenario: Show the sync toggle disabled while the other windows cannot be reached
+
+*Given* the Knowledge Graph app is open as a window of the repo abd-cdd, and its sync toggle shows Parent  
+*When* the cdd server stops answering the Knowledge Graph app  
+*Then* its sync toggle still shows Parent, how it was synchronized last, and takes no press, saying the other windows cannot be reached  
+  *And* once the cdd server answers again, the toggle takes a press again
 
 
 ## Story: Sync All Panes With Parent

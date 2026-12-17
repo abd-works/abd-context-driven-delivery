@@ -6,18 +6,23 @@
  * as the panes of the guidance page do, against the hub as the cdd server answers it. Run by the guidance panel app's
  * vitest, which this file's imports reach through the app's aliases.
  *
+ * The last scenario, the sync toggle drawn while the cdd server does not answer, draws the Knowledge Graph app's
+ * WindowSyncBar against a hub that can stop answering.
+ *
  * It proves the page's part only: what each window asks, and when it joins again. That the hub tells a window once the
  * windows changed since it joined, or when it holds no such window, is proven by harness/windows/windows_spec.py on the
  * real Windows.
  *
  * Story: Enable Or Disable Synchronization Across UIs (.context/story-map.md, Drive Child Windows From A Parent).
  */
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import type { WindowMessageData } from '@cdd/harness/windows/windows'
 
 import { FOLLOW_EVERY_MILLISECONDS, WindowSync } from '../../../../space/guidance_panel/app/shared/sync/window-sync'
+import { WindowSyncBar } from '../../../../space/guidance_panel/app/shared/sync/WindowSyncBar'
 
 const WINDOWS = { 'file-explorer-1': 'File Explorer', 'content-viewer-1': 'Content Viewer', 'knowledge-graph-1': 'Knowledge Graph' }
 
@@ -108,6 +113,43 @@ describe('Enable Or Disable Synchronization Across UIs', () => {
       hub.startedAgain(15)
       await everySecond(3)
       expect(Object.keys(WINDOWS).map((window) => [hub.joinsOf(window), hub.lastAskedFrom(window)])).toEqual([[3, 15], [3, 15], [3, 15]])
+    })
+  })
+
+  describe('Show the sync toggle disabled while the other windows cannot be reached', () => {
+    // The windows hub as the cdd server answers it, holding the Knowledge Graph app the parent, or a server that does not
+    // answer at all while it is down.
+    const hub: CddApi & { isDown: boolean } = {
+      isDown: false,
+      async post<Result>(path: string): Promise<Result | null> {
+        if (hub.isDown) throw new Error('The cdd server is not connected')
+        if (path === '/windows/since') return [] as Result
+        return { version: 9, kinds: [], windows: [{ window: 'knowledge-graph-1', kind: 'knowledge-graph', title: 'Knowledge Graph', sync: 'parent', next_sync: 'child' }] } as Result
+      },
+    }
+    const sync = new WindowSync(hub, 'knowledge-graph', 'Knowledge Graph', () => undefined, 'knowledge-graph-1')
+    const toggle = () => screen.getByRole('button', { name: /^Sync this window/ }) as HTMLButtonElement
+    afterAll(cleanup)
+
+    it('Given the Knowledge Graph app is open as a window of the repo abd-cdd, and its sync toggle shows Parent', async () => {
+      render(<WindowSyncBar sync={sync} />)
+      await act(() => sync.followNow())
+      expect(toggle().textContent).toBe('Parent')
+    })
+
+    it('When the cdd server stops answering the Knowledge Graph app', async () => {
+      hub.isDown = true
+      await act(() => sync.followNow().catch(() => undefined))
+    })
+
+    it('Then its sync toggle still shows Parent, how it was synchronized last, and takes no press, saying the other windows cannot be reached', () => {
+      expect([toggle().textContent, toggle().disabled, toggle().title.endsWith('The other windows cannot be reached')]).toEqual(['Parent', true, true])
+    })
+
+    it('And once the cdd server answers again, the toggle takes a press again', async () => {
+      hub.isDown = false
+      await act(() => sync.followNow())
+      expect(toggle().disabled).toBe(false)
     })
   })
 })
