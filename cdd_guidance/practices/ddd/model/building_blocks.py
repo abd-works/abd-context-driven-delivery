@@ -897,15 +897,19 @@ class DomainClass(DomainNode, OoadClass):
         """Write name as the building block's name on lines, its own lines in one of its files: the block rendered
         again with the new name by the adapter of the format that writes that file, its card in a DDD document or its
         declaration in code (``_span_rendered``), every line the rename does not change as it was. The class code
-        declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it. The other
-        cards and the code that name it are written as its references are (``references_renamed``)."""
+        declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it. In code the
+        name is written on the declaration line alone, as that class writes its own rename (``CodeClass``
+        ``renamed_on_own_lines``): a render of the whole block lines up with the file nowhere near its declaration, so a
+        factory code declares was not renamed (card f5dd02735902). The other cards and the code that name it are written
+        as its references are (``references_renamed``)."""
         if self._is_written_whole:
             self._renamed_with_code(name)
             return
-        format = self._format_of(lines)
-        if not self._span_rendered(format, lines.place, "rename", {"name": name}):
+        format, declared = self._format_of(lines), self._declared_class
+        if Format(format).is_code and declared is not None:
+            OoadClass.from_graph_node(declared, declared.practice, lines.place.file if lines.place is not None else "").renamed_on_own_lines(lines, name)
+        elif not self._span_rendered(format, lines.place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
-        declared = self._declared_class
         if declared is not None:
             NodeNames(declared.practice.reading.in_graph).call(declared, name)
 
