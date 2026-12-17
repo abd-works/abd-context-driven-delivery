@@ -1187,7 +1187,8 @@ class OpenedStoryMap(OpenedSections):
             self.story_tests_read_again(changed)
             held, into = self._scenario_places(scenario, paths, format), {place.file: place.line for _, place in self.code_places_of(new_story, format)}
         if old_story != new_story:
-            held = [(file, line) for file, line in held if not self._stands_in(file, line, into.get(file, 0), format)]
+            there = self._story_tests_holding_it_under(new_story, scenario, {file for file, _ in held}, format)
+            held = [(file, line) for file, line in held if file not in there and not self._stands_in(file, line, into.get(file, 0), format)]
         if not held:
             return
         self._refuse_named_elsewhere(scenario, held, format)
@@ -1203,6 +1204,22 @@ class OpenedStoryMap(OpenedSections):
             texts.write(root / file, text.splitlines(keepends=True))
         texts.write_held()
         self.story_tests_read_again(written)
+
+    def _story_tests_holding_it_under(self, story: str, scenario: str, files: set[str], format: str) -> set[str]:
+        """Each of files, story tests of format, that writes scenario under the story at story alone and under no other,
+        as a hand move leaves a shared story test, which names the story in each scenario's call: the move is made there
+        already, so nothing of it is left to write (issue 281)."""
+        node = self._practice.reading.in_graph.node_at_path(story)
+        if node is None:
+            return set()
+        texts, adapter = self._session.graph.file_texts, self._practice.formats.adapter_class(format)()
+        held: set[str] = set()
+        for file in files:
+            read = adapter.story_file(file, "".join(texts.of(self._root_of_files / file)))
+            holding = [each.name for each in read.stories if any(written.name == scenario for written in each.scenarios)]
+            if holding == [node.name]:
+                held.add(file)
+        return held
 
     def _scenario_places(self, scenario: str, paths: tuple[str, str], format: str) -> list[tuple[str, int]]:
         """Each story test of format and line that writes scenario, or a row of it, at either of paths."""
