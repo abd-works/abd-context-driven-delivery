@@ -839,6 +839,14 @@ with description("a drawing that keeps the document it was drawn from, the file 
             again.taken_out(removed, [self.file])
             expect(_kept_document(self.drawing)).to(equal(_MODEL_NOW))
 
+    with context("with a removal that takes no cell off it"):
+        with it("should keep the document as the file holds it now"):
+            formats = PartDrawingFormats()
+            again = self._drawn_keeping_its_document(formats)
+            removed = again.before_removal(formats, GraphOfModel(DrawnModel(*self.nodes)), self.file, self.root, "m/ghost")
+            again.taken_out(removed, [self.file])
+            expect(_kept_document(self.drawing)).to(equal(_MODEL_NOW))
+
     with context("drawn again once the file it was drawn from is gone"):
         with it("should keep the document it kept"):
             again = self._drawn_keeping_its_document(DrawingFormats())

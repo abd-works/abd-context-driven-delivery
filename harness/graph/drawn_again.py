@@ -411,10 +411,14 @@ class DrawnAgain:
 
     def _taken_off(self, cells: tuple[str, ...], held: str, files: list[Path]) -> str:
         """The drawing of files written with cells taken off held, the drawing as it was read for this draw; held, with
-        nothing written or stamped, when held shows none of the cells: taking nothing off is no draw of the model, so it
-        cannot tell a person's drawing for a tool's, and stamping it would mark it as one."""
+        no cell taken off when held shows none of them: taking nothing off is no draw of the model, so it cannot tell a
+        person's drawing for a tool's, and it is not stamped or marked as one. The document the drawing keeps is still
+        made the file as it is now (``_documented``) when the drawing is as a tool last drew it, so the next merge of a
+        hand edit reads the text the file holds."""
         taken = DrawnIds(self._format).taken_out(held, cells)
         if taken == held:
+            if self._documented(held, files) != held and not self._stamps.changed_by_hand(self._drawing):
+                self._written(held, held, files)
             return held
         text = self._written(taken, held, files)
         self._stamps.redrawn(self._drawing, held, text, None)
