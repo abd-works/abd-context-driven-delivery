@@ -519,3 +519,28 @@ with story("Edit Node In Practice Explorer"):
             raise NotImplementedError
         with then("*Sell Books* is read again in its place, without *Add Book To Cart*, and stays open, and no other entry of the tree closes"):
             raise NotImplementedError
+    with scenario("A change log that went back keeps an open Knowledge Graph as it was"):
+        with given("the Knowledge Graph Explorer shows the epic *Sell Books* open, with its story *Add Book To Cart* open"):
+            raise NotImplementedError
+        with when("the session's change log answers a position before the one the Knowledge Graph followed, as after the cdd server started again, or a position past it that names no node"):
+            raise NotImplementedError
+        with then("the root of each practice the tree shows is read again in its place, while *Sell Books* and *Add Book To Cart* stay open and the tree stays where it was scrolled"):
+            raise NotImplementedError
+        with but_("the trees are not read whole, which closed every open entry"):
+            raise NotImplementedError
+    with scenario("An entry whose read again fails is read again at the next edit"):
+        with given("the Knowledge Graph Explorer shows the story *Add Book To Cart* open, with its scenario *Add one book*"):
+            raise NotImplementedError
+        with when("a chat renames *Add one book* to *Add a single book*, and the Knowledge Graph's read of *Add Book To Cart* again fails"):
+            raise NotImplementedError
+        with then("the guidance panel's error icon turns red, its hover card saying why the read failed, and the tree still shows *Add Book To Cart* as it was, without reading the trees whole"):
+            raise NotImplementedError
+        with and_("at the next edit any chat makes, *Add Book To Cart* is read again with the entries that edit names, and shows *Add a single book*"):
+            raise NotImplementedError
+    with scenario("Two entries the graph no longer holds read the entry above them once"):
+        with given("the Knowledge Graph Explorer shows the sub-epic *Fill Cart* open, with its stories *Add Book To Cart* and *Change Quantity* open"):
+            raise NotImplementedError
+        with when("a chat edits both stories, and another chat removes both before the Knowledge Graph reads them again"):
+            raise NotImplementedError
+        with then("*Fill Cart* is read again once, in their place, without either story, and stays open"):
+            raise NotImplementedError

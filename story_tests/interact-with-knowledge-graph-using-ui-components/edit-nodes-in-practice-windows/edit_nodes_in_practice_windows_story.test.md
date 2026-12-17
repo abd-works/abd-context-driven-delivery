@@ -250,6 +250,26 @@ graph.batch([cart.remove])
 *When* a chat edits *Add Book To Cart*, and another chat removes it before the Knowledge Graph reads it again  
 *Then* *Sell Books* is read again in its place, without *Add Book To Cart*, and stays open, and no other entry of the tree closes
 
+#### Scenario: A change log that went back keeps an open Knowledge Graph as it was
+
+*Given* the Knowledge Graph Explorer shows the epic *Sell Books* open, with its story *Add Book To Cart* open  
+*When* the session's change log answers a position before the one the Knowledge Graph followed, as after the cdd server started again, or a position past it that names no node  
+*Then* the root of each practice the tree shows is read again in its place, while *Sell Books* and *Add Book To Cart* stay open and the tree stays where it was scrolled  
+  *But* the trees are not read whole, which closed every open entry
+
+#### Scenario: An entry whose read again fails is read again at the next edit
+
+*Given* the Knowledge Graph Explorer shows the story *Add Book To Cart* open, with its scenario *Add one book*  
+*When* a chat renames *Add one book* to *Add a single book*, and the Knowledge Graph's read of *Add Book To Cart* again fails  
+*Then* the guidance panel's error icon turns red, its hover card saying why the read failed, and the tree still shows *Add Book To Cart* as it was, without reading the trees whole  
+  *And* at the next edit any chat makes, *Add Book To Cart* is read again with the entries that edit names, and shows *Add a single book*
+
+#### Scenario: Two entries the graph no longer holds read the entry above them once
+
+*Given* the Knowledge Graph Explorer shows the sub-epic *Fill Cart* open, with its stories *Add Book To Cart* and *Change Quantity* open  
+*When* a chat edits both stories, and another chat removes both before the Knowledge Graph reads them again  
+*Then* *Fill Cart* is read again once, in their place, without either story, and stays open
+
 ## Story: Edit Stories Graph In Practice Explorer
 
 The Story Explorer's edits of a story's scenarios, steps and examples, each through the Stories node tool for that node.
