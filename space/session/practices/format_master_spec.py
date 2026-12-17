@@ -19,12 +19,12 @@ class _Fidelity:
     ones chosen for it, each group's formats followed as a chip is pressed, and whether format alignment compares its
     formats, which it does unless told."""
 
-    def __init__(self, stage: str = "discovery", practice: str = "stories") -> None:
+    def __init__(self, stage: str = "discovery", practice: str = "stories", offered: tuple[str, ...] = ("drawio", "markdown", "python")) -> None:
         self.name = "story_map"
         self.stage = stage
         self.practice_guidance = SimpleNamespace(key=practice)
         self.session_output = SimpleNamespace(
-            offered_formats=["drawio", "markdown", "python"], chosen_formats=["drawio", "markdown", "python"],
+            offered_formats=list(offered), chosen_formats=list(offered),
             formats=SimpleNamespace(wanted_from=lambda in_group: list(in_group)), is_compared=True,
         )
 
@@ -76,6 +76,17 @@ class _TwoStages(GuidanceSelection):
     @property
     def covered(self):
         return [self.discovery, self.specification]
+
+
+class _CodeAtImplementationOnly(GuidanceSelection):
+    """A guidance selection covering a Discovery fidelity that offers a drawing and markdown but no code, as the story
+    map does, and an Implementation fidelity offering OFFERED."""
+
+    discovery, implementation = _Fidelity("discovery", offered=("drawio", "markdown")), _Fidelity("implementation")
+
+    @property
+    def covered(self):
+        return [self.discovery, self.implementation]
 
 
 def _two_stages(*chosen: str) -> GuidanceSelection:
@@ -205,6 +216,20 @@ with description("the master format of a session's guidance selection") as self:
 
         with it("should raise the version once for the change"):
             expect(self.selection.version).to(equal(1))
+
+    # Card 7dc6d5102729: the person, 2026-12-17, "cant toggle code off". With Discovery in view code leads no Discovery
+    # fidelity, so it was called the master of Implementation alone, and each press made it the master again.
+    with context("with a Discovery fidelity offering no code in view and code made the master"):
+        with before.each:
+            self.selection = _CodeAtImplementationOnly(SimpleNamespace(record=_Record({label: label in ("markdown", "code") for label in OFFERED})))
+            self.selection.toggle("master", "code")
+
+        with it("should make code the master"):
+            expect(_states(self.selection)).to(equal({"diagram": "off", "markdown": "on", "code": "master"}))
+
+        with it("should set code off at the next press of its format"):
+            self.selection.toggle("format", "code")
+            expect(_states(self.selection)["code"]).to(equal("off"))
 
     with context("that has a format that is off made the master"):
         with it("should choose it as well, since a format off is never the master"):

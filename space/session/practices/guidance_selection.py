@@ -280,13 +280,19 @@ class GuidanceSelection:
     @property
     @data_field
     def formats(self) -> list[FormatGroup]:
-        """The format groups the covered fidelities offer, each chosen or not, one of those chosen the master."""
+        """The format groups the covered fidelities offer, each chosen or not, one of those chosen the master: the one a
+        person made the master while it is chosen, even where a stage in view offers it not, so its next press sets it
+        off (card 7dc6d5102729); else the one group leading every stage in view, when one does."""
         groups = FormatGroup.every(self.covered, self._chips)
         led = self._stages_led_by(groups)
         for group in groups:
             group.make_master_at(led.get(group.label, []))
-        if len(led) == 1:
-            next(group for group in groups if group.label in led).make_master()
+        made = self._session.record.fields.guidance.master_format
+        master = next((group for group in groups if group.label == made and group.is_chosen), None)
+        if master is None and len(led) == 1:
+            master = next(group for group in groups if group.label in led)
+        if master is not None:
+            master.make_master()
         return groups
 
     def _stages_led_by(self, groups: list[FormatGroup]) -> dict[str, list[str]]:
