@@ -191,9 +191,12 @@ class ServerLane:
 
     def _sent(self, call: ToolCall) -> LaneReply:
         """The reply of this lane's server to call; a server that restarts while answering raises *LaneRestarted*. The
-        thread only waits for the other server's answer, so the time counts as waiting (*ThreadWaits*)."""
+        thread only waits for the other server's answer, so the time counts as waiting (*ThreadWaits*), behind the work
+        of the call on this lane: the watch names that as the cause of a call slow here, where it named only the place
+        it waited in, McpAddress.send_lane_call, while the dev lane's story.rename waited on its drawings (card
+        4a59321f0013). The lane's own watch names what the call waited for there."""
         try:
-            with THREAD_WAITS.waiting():
+            with THREAD_WAITS.waiting(lambda: f"{call.request.tool} on the {self.name} lane"):
                 return self.daemon.address.send_lane_call(call, LANE_CALL_SECONDS)
         except LaneConnectionReset as reset:
             raise LaneRestarted(self.name, call.request.tool, reset) from reset

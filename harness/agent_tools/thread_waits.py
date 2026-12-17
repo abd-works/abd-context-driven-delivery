@@ -105,7 +105,7 @@ class ThreadWaits:
     @contextmanager
     def waiting(self, held_by: Callable[[], str] | None = None) -> Iterator[None]:
         """Count the time this thread spends inside as waiting; for a lock, held_by answers the tool whose call holds it
-        now, empty for none."""
+        now, empty for none, and for another lane's answer, the call that lane works on."""
         thread = threading.get_ident()
         with self._guard:
             began, depth = self._now.get(thread, (time.perf_counter(), 0))
