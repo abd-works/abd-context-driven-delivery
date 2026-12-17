@@ -59,11 +59,11 @@
       }
     },
     "bdd": {
-      "enabled": false
+      "enabled": true
     }
   },
   "guidance": {
-    "version": 82,
+    "version": 83,
     "stages": [
       "discovery",
       "specification"
