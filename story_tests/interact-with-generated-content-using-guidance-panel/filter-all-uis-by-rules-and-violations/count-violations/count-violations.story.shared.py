@@ -62,6 +62,21 @@ DOTS_NAMED = {"stories-story-map": 2, "clean-engineering-code": 1}
 STORY_MAP_DOT = "stories-story-map"
 
 
+def practice_totals_of(trees: list[dict]) -> dict[str, int]:
+    """The count the Knowledge Graph app shows on each practice's root entry, by the practice's key."""
+    return {tree["node"]["practice"]: tree["violation_total"] for tree in trees}
+
+
+def chip_counts_of(selection: dict) -> dict[str, int]:
+    """The count the guidance panel shows on each practice's chip, by the practice's key: the counts of the practice's
+    shared rules and of each fidelity's rules it covers, added up, as PracticeRulesView adds them."""
+    counts: dict[str, int] = {}
+    for rules in selection["rules"]:
+        practice = rules["key"].split("/")[0]
+        counts[practice] = counts.get(practice, 0) + rules["violation_count"]
+    return counts
+
+
 @shared_stories.scenario("Count Violations", "The guidance panel counts each fidelity's violations from the live graph")
 def _(s):
     @s.given("checkout-flow's live graph holds 2 violations of the Stories story map's rules and 1 of the Clean Engineering code's, an unnamed number in Ticket.activate, and no validate has run on it")
@@ -149,3 +164,27 @@ def _(s):
     @s.then("the tile shows ${count} violations")
     def _(world):
         expect(named_of(world.tiles)).to(equal(DOTS_NAMED))
+
+
+@shared_stories.scenario("Count Violations", "The Knowledge Graph counts each practice's violations as the guidance panel does")
+def _(s):
+    @s.given("checkout-flow's live graph holds 2 violations of the Stories story map's rules and 1 of the Clean Engineering code's, and the Person chose the Discovery stage alone")
+    def _(world):
+        seed_counted(world)
+        session_of(world).toggle_guidance(part="stage", name="discovery", alone=True)
+
+    @s.when("the Person opens checkout-flow's practice trees in the Knowledge Graph app")
+    def _(world):
+        world.trees = world.data_of(session_of(world).graph_trees(paths=LISTED))["trees"]
+        world.selection = world.data_of(session_of(world).guidance_selection())
+
+    @s.then("the Stories practice counts 2 violations and Clean Engineering none, the same counts as the guidance panel's Stories and Clean Engineering chips, since the code's rules belong to Implementation, a stage not chosen")
+    def _(world):
+        expect(practice_totals_of(world.trees)).to(equal({"stories": 2, "clean_engineering": 0}))
+        expect(chip_counts_of(world.selection)).to(equal(practice_totals_of(world.trees)))
+
+    @s.and_("the Story Map entry under Stories counts the same 2 as the epics it groups")
+    def _(world):
+        stories = next(tree for tree in world.trees if tree["node"]["practice"] == "stories")
+        story_map = next(entry for entry in stories["children"] if entry["node"]["type"] == "Area" and entry["node"]["name"] == "Story Map")
+        expect((story_map["violation_total"], sum(epic["violation_total"] for epic in story_map["children"]))).to(equal((2, 2)))

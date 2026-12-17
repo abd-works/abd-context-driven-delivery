@@ -89,3 +89,10 @@ section: body
 *Given* checkout-flow's ++live graph++ holds 2 ++violation++s of the Stories story map's rules and 1 of the Clean Engineering code's, an unnamed number in Ticket.activate, and no validate has run on it  
 *When* the Person opens checkout-flow in the guidance panel  
 *Then* the Stories story map's rules show a count of 2 and the Clean Engineering code's a count of 1, the same counts as the chat bar's dots
+
+#### Scenario: The Knowledge Graph counts each practice's violations as the guidance panel does
+
+*Given* checkout-flow's ++live graph++ holds 2 ++violation++s of the Stories story map's rules and 1 of the Clean Engineering code's, and the Person chose the Discovery stage alone  
+*When* the Person opens checkout-flow's practice trees in the ++Knowledge Graph app++  
+*Then* the Stories practice counts 2 violations and Clean Engineering none, the same counts as the guidance panel's Stories and Clean Engineering chips, since the code's rules belong to Implementation, a stage not chosen  
+  *And* the Story Map entry under Stories counts the same 2 as the epics it groups
