@@ -448,12 +448,13 @@ class CodeClass(OoadClass):
     def constructor_lines(self, constructor: Optional[Operation], body: List[str]) -> List[str]:
         raise NotImplementedError(f"{type(self).__name__} must spell constructor_lines")
 
-    def constructor_parameters(self, constructor: Optional[Operation]) -> List[tuple]:
-        """(name, type hint) for each constructor parameter: the constructor's own, else the class properties.
-        A ``(...)`` constructor names no parameters of its own, so it takes the properties too."""
+    def constructor_parameters(self, constructor: Optional[Operation]) -> list[tuple[str, str, str]]:
+        """(name, type hint, default) for each constructor parameter: the constructor's own, its default as declared,
+        else the class properties, with none. A ``(...)`` constructor names no parameters of its own, so it takes the
+        properties too."""
         if constructor is None or self._elides_parameters(constructor):
-            return [(prop.name, prop.type_hint) for prop in self.properties]
-        return [(parameter.name, parameter.type_hint) for parameter in constructor.parameters]
+            return [(prop.name, prop.type_hint, "") for prop in self.properties]
+        return [(parameter.name, parameter.type_hint, parameter.default or "") for parameter in constructor.parameters]
 
     def _elides_parameters(self, constructor: Operation) -> bool:
         """True for a ``(...)`` constructor, which leaves its parameters to the class's properties."""
@@ -490,6 +491,13 @@ class CodeClass(OoadClass):
         of it takes with it and moves (*ClassMove*); none in a language whose code writes no import yet, which refuses
         the move."""
         return None
+
+    def field_behind(self, name: str) -> str:
+        """The field a constructor sets for its parameter called name: the private field a read-only property of that
+        name answers, as `owner` answers `_owner`; name itself for a field, or a property with a setter."""
+        getters = [operation for operation in self.operations if operation.name == name and getattr(operation, "is_property", False)]
+        has_setter = any(operation.name == name and getattr(operation, "is_setter", False) for operation in self.operations)
+        return f"_{name}" if getters and not has_setter else name
 
 
 class CodeModule(Module):
@@ -712,8 +720,8 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):
         passed = body.language.base_constructor_arguments(body.text) if body.language is not None else None
         base_call = [f"{indent}{self.language.base_constructor_call(passed)}"] if passed is not None else []
         assignments = [
-            f"{indent}{self.language.assignment(name)}"
-            for name, _hint in oclass.constructor_parameters(constructor)
+            f"{indent}{self.language.field_assignment(oclass.field_behind(name), name)}"
+            for name, _hint, _default in oclass.constructor_parameters(constructor)
             if name not in (passed or [])
         ]
         return scaffold + body.lines_in(self.language, indent, "") + base_call + assignments

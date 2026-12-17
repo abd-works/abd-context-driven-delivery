@@ -1359,7 +1359,7 @@ A class as one language writes it. Only a class read from code is one, so only i
 + closing(has_members: bool): list[str]
 + block_close(): list[str]
 + constructor_lines(constructor: Operation | None, body: list[str]): list[str]
-+ constructor_parameters(constructor: Operation | None): list[tuple]
++ constructor_parameters(constructor: Optional[Operation]): List[tuple[str, str, str]]
 	// the constructor's own parameters, else the class properties
 + declaration_lines(texts: FileTexts, place: Location | None): ClassDeclarationLines
 + declared_beside(name: str, description: str, adapter: type): List[str]
@@ -1368,6 +1368,7 @@ A class as one language writes it. Only a class read from code is one, so only i
 + imports_put_in(lines: List[str], modules: dict[str, str]): List[str]
 + import_module_of(file: str): str
 + file_imports(lines: list[str], module: str): PythonImports | None
++ field_behind(name: str): str
 
 ## ClassDeclarationLines : NodeLines
 

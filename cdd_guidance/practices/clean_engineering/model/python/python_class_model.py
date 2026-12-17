@@ -177,11 +177,7 @@ class PythonOperation(CodeOperation):
     def _parameter(self, parameter: Parameter) -> str:
         """A parameter as Python writes it, `note: str = ""`: its default in place of the `None` Python gives a parameter
         a caller may leave out, and with no spaces round the `=` when it has no type."""
-        written = python_type(name_with_type(parameter.name, parameter.type_hint))
-        if not parameter.default:
-            return written
-        signature, _left_out = default_apart(written)
-        return f"{signature} = {parameter.default}" if ":" in signature else f"{signature}={parameter.default}"
+        return written_parameter(parameter.name, parameter.type_hint, parameter.default)
 
     def _decorators(self, contract: bool) -> List[str]:
         marks = (
@@ -196,6 +192,16 @@ class PythonOperation(CodeOperation):
         if self.is_static:
             return ""
         return "cls" if self.is_classmethod else "self"
+
+
+def written_parameter(name: str, hint: str, default: str) -> str:
+    """A parameter as Python writes it, `note: str = ""`: its default in place of the `None` Python gives a parameter a
+    caller may leave out, and with no spaces round the `=` when it has no type."""
+    written = python_type(name_with_type(name, hint))
+    if not default:
+        return written
+    signature, _left_out = default_apart(written)
+    return f"{signature} = {default}" if ":" in signature else f"{signature}={default}"
 
 
 class PythonClass(CodeClass):
@@ -233,7 +239,7 @@ class PythonClass(CodeClass):
         return []
 
     def constructor_lines(self, constructor: Optional[Operation], body: List[str]) -> List[str]:
-        parameters = ", ".join(python_type(name_with_type(name, hint)) for name, hint in self.constructor_parameters(constructor))
+        parameters = ", ".join(written_parameter(name, hint, default) for name, hint, default in self.constructor_parameters(constructor))
         receiver = f"self, {parameters}" if parameters else "self"
         return [f"    def __init__({receiver}) -> None:"] + (body or ["        pass"])
 

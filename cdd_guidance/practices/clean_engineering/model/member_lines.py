@@ -251,7 +251,8 @@ class MemberLines:
         if not kind and isinstance(member, Property) and self.read.writes_properties_as_getters():
             kind = "property"
         alone = self._again(self.lines).read
-        alone.properties, alone.operations = [], []
+        # Its getters and setters stay, so a constructor added sets the field behind a read-only property (field_behind).
+        alone.properties, alone.operations = [], [each for each in alone.operations if getattr(each, "is_property", False) or getattr(each, "is_setter", False)]
         alone.member_put_on(self._of_no_kind(alone, member, kind))
         rendered = self._again(alone.span_render(alone))
         if not rendered.holds(member.name):

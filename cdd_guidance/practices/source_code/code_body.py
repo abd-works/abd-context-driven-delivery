@@ -194,13 +194,17 @@ class CodeLanguage:
         return dots + ".".join(part for part in parts if part not in (".", ".."))
 
     def assignment(self, name: str) -> str:
-        field_name = self.identifier(name)
-        return f"{self.spelling.receiver}.{field_name} = {field_name}{self.spelling.statement_end}"
+        """The statement that sets the receiver's field called name to the parameter of that name."""
+        return self.field_assignment(name, name)
 
     def _super_call(self, member: str, arguments: str) -> str:
         if not member or member[0].isupper():
             return f"{self.spelling.base_constructor}({arguments})"
         return f"{self.spelling.base_receiver}.{member}({arguments})"
+
+    def field_assignment(self, field: str, value: str) -> str:
+        """The statement that sets the receiver's field called field to value, a parameter's name."""
+        return f"{self.spelling.receiver}.{self.identifier(field)} = {self.identifier(value)}{self.spelling.statement_end}"
 
 
 class CodeBody:

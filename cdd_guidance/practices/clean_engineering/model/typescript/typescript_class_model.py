@@ -76,7 +76,7 @@ class TypeScriptClass(CodeClass):
     def constructor_lines(self, constructor: Optional[Operation], body: List[str]) -> List[str]:
         parameters = ", ".join(
             f"{self.language.identifier(name)}: {self.language.type_name(hint) if hint else 'any'}"
-            for name, hint in self.constructor_parameters(constructor)
+            for name, hint, _default in self.constructor_parameters(constructor)
         )
         return [f"  constructor({parameters}) {{"] + body + self.block_close()
 
