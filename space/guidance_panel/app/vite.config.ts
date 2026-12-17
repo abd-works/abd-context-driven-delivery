@@ -8,6 +8,7 @@ import ports from './ports.json';
 import { servedByWeb } from './server/served-by-web';
 import { SERVER_BUILD } from './server/server-build';
 import { isFromThisMachine } from './server/this-machine';
+import { wholePageReload } from './server/whole-page-reload';
 
 const resolved = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -66,7 +67,7 @@ function onlyThisMachine(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [onlyThisMachine(), react(), ping()],
+  plugins: [onlyThisMachine(), react(), ping(), wholePageReload()],
   resolve: { alias: aliases },
   // The build the page is served from, which page-api.ts holds each answer's build to (answer-headers.ts).
   define: { __CDD_PAGE_BUILD__: JSON.stringify(SERVER_BUILD) },

@@ -287,6 +287,13 @@ Decided by the lead, 2026-12-16 (card c4f072ef9c9d): the chat bar's format chips
 *When* the Person switches to the repo's main session in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the Knowledge Graph app shows the graph of the main session
 
+#### Scenario: The page loads again in full when the code it is served from changes
+
+*Given* the guidance page is open with the Knowledge Graph app as a pane, served from the worktree the cdd server serves  
+*When* the worktree moves to another commit, which changes many of the page's files at once, as a hot deploy does  
+*Then* the page loads again in full once, after its files stop changing, and every pane runs the new code  
+  *But* no changed part of the page is swapped into the page while it runs, which stopped a pane whose hooks changed with 'Should have a queue'
+
 
 ## Story: Show Design Canvas As A Pane
 

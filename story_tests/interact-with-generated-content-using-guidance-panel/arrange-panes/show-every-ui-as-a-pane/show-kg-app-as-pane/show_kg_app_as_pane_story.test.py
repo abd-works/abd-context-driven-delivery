@@ -8,7 +8,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 from expects import equal, expect
 
 from guidance_page_project import EPICS, GRAPH_FIXES, MAIN, GuidancePageProject
-from story_test import and_, given, scenario, story, then, when
+from story_test import and_, but_, given, pending, scenario, story, then, when
 
 # Epic: Show Every UI As A Pane
 # Orders: 0.8.12.0.6
@@ -31,3 +31,13 @@ with story("Show KG App As Pane"):
         with then("the Knowledge Graph app shows the graph of the main session"):
             # KnowledgeGraphPane, made anew for the session -> Graph.load_practice_roots, Graph.explorer_trees
             expect(self.page.epics_shown(Path(self.opened["root"]))).to(equal([EPICS[MAIN]]))
+    with scenario("The page loads again in full when the code it is served from changes"):
+        pending("The page's own Vite server decides it: show-kg-app-as-pane.story.ui.test.tsx runs it through the guidance page's Vite config")
+        with given("the guidance page is open with the Knowledge Graph app as a pane, served from the worktree the cdd server serves"):
+            raise NotImplementedError
+        with when("the worktree moves to another commit, which changes many of the page's files at once, as a hot deploy does"):
+            raise NotImplementedError
+        with then("the page loads again in full once, after its files stop changing, and every pane runs the new code"):
+            raise NotImplementedError
+        with but_("no changed part of the page is swapped into the page while it runs, which stopped a pane whose hooks changed with 'Should have a queue'"):
+            raise NotImplementedError
