@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 from expects import contain, equal, expect
 
@@ -23,6 +24,8 @@ from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES a
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import COPIES, FILES as BOOKSHOP_FILES, SCENARIOS as BOOKSHOP_SCENARIOS, Shop  # noqa: E402
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
+from harness.graph.graph import PracticeNodes  # noqa: E402
+from harness.graph.persistent_node import NodeNotHeldAtPath  # noqa: E402
 from harness.graph.rule_fixture import RuleFixture  # noqa: E402
 from story_test import and_, background, but_, given, scenario, story, then, when  # noqa: E402,F401
 
@@ -454,3 +457,31 @@ with story("Add Edit Delete And Move Practice Graph Node"):
         with and_("the knowledge graph holds it at show-boards/open-boards/open-any-board/open-a-board/step-3/step-1, chained onto the board opens, as step.new_continuation places it"):
             shown = self.project.call_from_chat("step.show", file=SCENARIOS_FILE, read_path=f"{_OPEN_A_BOARD}/step-3/step-1")
             expect((shown["keyword"], shown["text"])).to(equal(("And", "the board shows its tickets")))
+    with scenario("A parameter a batch adds to an operation it made is answered at the path the graph holds it at"):
+        with given("the class Ledger of the module shop stands at shop/ledger, declared in shop/ledger.py with its card in the model of shop"):
+            self.project = BoardsProject({**BOARD_FILES, **_SHOP}, toolsets=("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",))
+        with when("the Agent adds the operation close to Ledger, the parameter at to close, then edits Ledger's description in shop/ledger.py, in one graph.batch through ooad-class.new_member, ooad-class.new_parameter and ooad-class.edit_description"):
+            self.batch = self.project.call_from_chat("graph.batch", edits=[
+                {"tool": "ooad-class.new_member", "arguments": {"file": _SHOP_CARD, "read_path": "shop/ledger", "declaration": "close(reason: str): str"}},
+                {"tool": "ooad-class.new_parameter", "arguments": {"file": _SHOP_CARD, "read_path": "shop/ledger", "member": "shop/ledger/close", "declaration": "at: int = 0"}},
+                {"tool": "ooad-class.edit_description", "arguments": {"file": _LEDGER_CODE, "read_path": "shop/ledger", "description": "Keeps each entry."}},
+            ])
+        with then("the batch answers the parameter at by the id and the path the graph holds it at once the batch is done, though the last edit read shop/ledger.py again"):
+            answered = [each["entry"]["node"] for each in self.batch["edits"][1]["made"]]
+            in_graph = ToolCall({}, self.project.root).session.graph.practices.named("clean_engineering").reading.in_graph
+            held = [in_graph.node(node["node_id"]) for node in answered]
+            expect([(node["name"], node["path"]) for node in answered]).to(equal([("at", held[0].path if held[0] is not None else "no node of that id")]))
+    with scenario("A node an edit added that the graph holds at no path is told with its path and file, never answered with an empty id"):
+        with given("the first step of the scenario Open a board stands at show-boards/open-boards/open-any-board/open-a-board/step-1"):
+            self.project = BoardsProject()
+        with when("the Agent chains an And line onto that step through step.new_continuation, and the graph holds no node at the path the line is given under the step"):
+            unheld, reads = f"{_OPEN_A_BOARD}/step-1/step-1", PracticeNodes.nodes_at_path
+            with patch.object(PracticeNodes, "nodes_at_path", lambda nodes, path: [] if path == unheld else reads(nodes, path)):
+                try:
+                    self.project.call_from_chat("step.new_continuation", file=SCENARIOS_FILE, read_path=f"{_OPEN_A_BOARD}/step-1", keyword="And", text="the board is new")
+                    self.told = "answered with no sign"
+                except NodeNotHeldAtPath as told:
+                    self.told = str(told)
+        with then("the Agent is told the line was kept, and that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards"):
+            said = (f"holds no node at {_OPEN_A_BOARD}/step-1/step-1 in {SCENARIOS_FILE}" in self.told, "kept" in self.told, "*And* the board is new" in self.project.text_of(SCENARIOS_FILE))
+            expect(said).to(equal((True, True, True)))

@@ -59,7 +59,7 @@ from harness.process.whole_path import whole_path, whole_paths_kept
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
-    from harness.graph.graph import Graph, Node
+    from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.location import Location
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
     from harness.guidance.schema import SchemaType
@@ -225,6 +225,14 @@ def _said(value: Any) -> str:
 
 
 
+def _held_in(in_graph: PracticeNodes, node: ModelNode) -> bool:
+    """Whether the practice's graph holds node, a persistent node of a model, at the path it is held at in its file:
+    never for one of the model's own scaffolding, such as a story map, which stands on no node of the graph."""
+    if not isinstance(node, PersistentNode):
+        return False
+    return any(_written_in(held, node.file) for held in in_graph.nodes_at_path(node.path_held))
+
+
 def _written_in(node: Node, file: str) -> bool:
     """Whether node is written in file: the file it was read from, or another it is written in (``Node.places``)."""
     return node.source is not None and node.place_in(file) is not None
@@ -326,6 +334,23 @@ class NodeGoneFromFile(Exception):
     def __init__(self, file: str, name: str) -> None:
         super().__init__(f"{file} no longer holds {name}")
         self.file = file
+
+
+class NodeNotHeldAtPath(Exception):
+    """A node an edit added to a model the knowledge graph holds no node of, such as an And chained onto a step of a
+    story map shown, which the graph holds at no path of the node's file, or at that path more than once: the edit was
+    made and kept, but its answer cannot name the node by the id the graph holds it by, so it is told with the path, the
+    file and how many nodes the graph holds there, never sent with an empty id. A path is empty when the node hangs under
+    a node the graph gives no path, so none can be given it."""
+
+    def __init__(self, node: "PersistentNode", path: str, held: int) -> None:
+        where = f"no node at {path}" if held == 0 else f"{held} nodes at {path}"
+        if not path:
+            where = f"no path for it under the {type(node._place_in_tree()[0]).__name__} it hangs under"
+        super().__init__(f"The edit was made and kept, but the knowledge graph holds {where} in {node.file}, so the answer cannot name the {type(node).__name__} {node.name} it added; read the file's nodes with graph.return_nodes")
+        self.path = path
+        self.file = node.file
+        self.held = held
 
 
 def _read_off_graph_node(field: property, unread: Callable[[PersistentNode], Any] | None = None) -> property:
@@ -452,14 +477,23 @@ class PersistentNode(ModelNode):
     def id_held_at_path(self) -> str:
         """The id of the node the knowledge graph holds at the path it is held at (``path_held``) in its file, sent as
         the id of a node an edit added to a model the graph holds no node of, which no read gave an id of its own, such
-        as an And a batch chained onto a step of a story map shown (changes 1545-1549 answered it with none); empty when
-        the graph holds none there, or more than one."""
+        as an And a batch chained onto a step of a story map shown (changes 1545-1549 answered it with none). Empty for a
+        node of the model's own scaffolding, which stands on no node of the graph, as its empty practice says: the story
+        map itself, and a node under one the graph holds none of, such as the Stories epic a scenarios file's model is
+        made under. A node under one the graph holds, which the graph holds at no path of its file, or at one more than
+        once, is told (*NodeNotHeldAtPath*)."""
         practice_class = getattr(type(self), "practice_class", None)
-        if practice_class is None:
+        above = self._place_in_tree()[0]
+        if practice_class is None or above is None:
             return ""
-        nodes = self.persisted_on.practices.of(practice_class).reading.in_graph.nodes_at_path(self.path_held)
-        held = [node for node in nodes if _written_in(node, self.file)]
-        return held[0].node_id if len(held) == 1 else ""
+        in_graph = self.persisted_on.practices.of(practice_class).reading.in_graph
+        path = self.path_held
+        held = [node for node in in_graph.nodes_at_path(path) if _written_in(node, self.file)]
+        if len(held) == 1:
+            return held[0].node_id
+        if not held and not _held_in(in_graph, above):
+            return ""
+        raise NodeNotHeldAtPath(self, path, len(held))
 
     @property
     @data_field(key="read_path")
@@ -489,11 +523,15 @@ class PersistentNode(ModelNode):
 
     def _path_under_held(self) -> str:
         """The path the graph gives this node of a model it holds no node of, under the path its parent is held at, by
-        its practice's schema, as a step's ``step-4`` by its place; its own path for a node with no persistent parent."""
+        its practice's schema, as a step's ``step-4`` by its place; its own path for the top of the model, the story map
+        itself, under nothing (``story-map``). A node under one the graph gives no path is told (*NodeNotHeldAtPath*),
+        never answered at a path of its own that no tool finds."""
         above = self._place_in_tree()[0]
         practice_class = getattr(type(self), "practice_class", None)
-        if not isinstance(above, PersistentNode) or practice_class is None:
+        if above is None or practice_class is None:
             return self.path
+        if not isinstance(above, PersistentNode):
+            raise NodeNotHeldAtPath(self, "", 0)
         schema = self.persisted_on.practices.of(practice_class).reading.in_graph.rule_run.schema
         return self.path_by(schema, {id(above): above.path_held})
 

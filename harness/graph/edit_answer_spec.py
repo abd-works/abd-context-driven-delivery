@@ -112,6 +112,18 @@ with description("a node an edit changed, answered to the chat") as self:
         with it("should name each line under the step by the path the graph holds it at"):
             expect([each["read_path"] for each in self.sent["answer"]["ands"]]).to(equal([f"{STORY}/open-a-board/step-1/step-1", f"{STORY}/open-a-board/step-1/step-2"]))
 
+    # The story map, the top of the model a story map shown is made of, stands on no node of the graph: its epics hang
+    # under the practice's root at the paths a read gives them, and its tools name it by its file alone.
+    with context("an epic added to the story map shown"):
+        with before.all:
+            self.sent = _sent(BoardsProject(), "story-map.new_epic", file=MAP_FILE, name="Keep Boards")
+
+        with it("should answer the story map as no practice's node, by no id"):
+            expect((self.sent["practice"], self.sent["node_id"])).to(equal(("", "")))
+
+        with it("should answer the story map at its own path, the top no path under it names"):
+            expect(self.sent["read_path"]).to(equal("story-map"))
+
 
 with description("a node a view's batch renamed, answered to the view, as the Knowledge Graph's Node Editor renames it") as self:
     with before.all:

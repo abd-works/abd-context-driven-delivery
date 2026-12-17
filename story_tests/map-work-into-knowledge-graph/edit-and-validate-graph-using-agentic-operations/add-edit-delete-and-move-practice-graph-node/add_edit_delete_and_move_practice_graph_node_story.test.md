@@ -160,3 +160,15 @@
 *Then* the scenarios file holds the board shows its tickets as an And line under the board opens  
   *And* the story test of Open Any Board writes it as an And after the board opens  
   *And* the knowledge graph holds it at show-boards/open-boards/open-any-board/open-a-board/step-3/step-1, chained onto the board opens, as step.new_continuation places it
+
+#### Scenario: A parameter a batch adds to an operation it made is answered at the path the graph holds it at
+
+*Given* the class Ledger of the module shop stands at shop/ledger, declared in shop/ledger.py with its card in the model of shop  
+*When* the Agent adds the operation close to Ledger, the parameter at to close, then edits Ledger's description in shop/ledger.py, in one graph.batch through ooad-class.new_member, ooad-class.new_parameter and ooad-class.edit_description  
+*Then* the batch answers the parameter at by the id and the path the graph holds it at once the batch is done, though the last edit read shop/ledger.py again
+
+#### Scenario: A node an edit added that the graph holds at no path is told with its path and file, never answered with an empty id
+
+*Given* the first step of the scenario Open a board stands at show-boards/open-boards/open-any-board/open-a-board/step-1  
+*When* the Agent chains an And line onto that step through step.new_continuation, and the graph holds no node at the path the line is given under the step  
+*Then* the Agent is told the line was kept, and that the graph holds no node at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1 in the scenarios file of Open Boards
