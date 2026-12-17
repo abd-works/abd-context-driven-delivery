@@ -159,6 +159,8 @@ Observed (`cdd_guidance/practices/stories/model/story_test_behaviours_spec.py`).
   *And* each story holds its scenarios, with their Given, When and Then in order
   *And* each Then observes the example its Given names
 
+##### Examples
+
 | format |
 | --- |
 | Python story tests |
