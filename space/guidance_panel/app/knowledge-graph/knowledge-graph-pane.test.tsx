@@ -1919,6 +1919,23 @@ describe('a Stories node in the Knowledge Graph', () => {
     await waitFor(() => expect(screen.getByTestId('edit-saving').textContent).toBe('Saved'));
   });
 
+  // Card 087f5bcfa356: a remove whose answer says why the node stays, a story test in a language the session did not
+  // choose still holding the scenario, said only Saved, so the node stayed with no word why.
+  it('should say beside Saved what a remove left in the code', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    const left = 'story_tests/onboard/create_account_story.test.ts still holds the scenario: typescript is not chosen';
+    answeredInstead.set('batch', () => ({ edits: [{ tool: 'scenario.remove', position: 1, failure: '', refusal: '', told: { code_left: [left] }, made: [], changed: [] }], answer: null, failed: false, files_written: [], files_waiting: [], formats_written: [], first_position: 1, last_position: 1 }));
+    await openStories(user);
+    await expand(user, 'Onboard');
+    await expand(user, 'Create Account');
+    const row = screen.getByText('Create account').closest('.tree-row') as HTMLElement;
+    const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await user.click(within(row).getByTestId('node-remove'));
+    confirmed.mockRestore();
+    await waitFor(() => expect([screen.getByTestId('edit-saving').firstChild?.textContent, screen.getByTestId('edit-saving-note').textContent]).toEqual(['Saved', `Code left:\n${left}`]));
+  });
+
   it('should leave the Node Editor saying to choose a node until one is chosen', async () => {
     const user = userEvent.setup();
     answerStoriesToEdit();

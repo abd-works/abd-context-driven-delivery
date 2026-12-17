@@ -87,7 +87,7 @@ describe('A tree entry of the Knowledge Graph', () => {
       fireEvent.click(screen.getByTestId('node-remove'));
       await new Promise((settled) => setTimeout(settled, 0));
       confirmed.mockRestore();
-      expect(posted.map((each) => each.path)).toEqual([atIncrement('first-sale', 'remove')]);
+      expect(posted).toEqual([{ path: '/graph/batch', body: { edits: [{ tool: 'increment.remove', arguments: { file: MAP, read_path: 'first-sale' } }] } }]);
     });
 
     it("should move another increment before it by the story map's file", () => {

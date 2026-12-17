@@ -4,7 +4,7 @@ import { reasonOf } from '@cdd/cdd-page-failures';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
-import { DrawnEdits, carryFirstIds, type EditSending, type Saving, type TreeDrawing } from '../../shared/graph/drawn-edits';
+import { DrawnEdits, carryFirstIds, type AnswerSaid, type EditSending, type Saving, type TreeDrawing } from '../../shared/graph/drawn-edits';
 import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
 import { entriesToReadAgain, type ChangesShown } from './graph-changes';
@@ -57,9 +57,9 @@ export class ExplorerFilter implements EditSending, ChangesShown {
   }
 
   // Draws the edit on the trees at once and sends it; once it answers, the trees are read again, which shows it as the
-  // graph holds it (DrawnEdits).
-  async sent<T>(drawing: TreeDrawing, send: () => Promise<T>, answered?: (answer: T) => TreeDrawing): Promise<T> {
-    const answer = await this.state.drawn.sent(drawing, send, answered);
+  // graph holds it (DrawnEdits), and what the answer said is said beside Saved.
+  async sent<T>(drawing: TreeDrawing, send: () => Promise<T>, answered?: (answer: T) => TreeDrawing, said?: AnswerSaid<T>): Promise<T> {
+    const answer = await this.state.drawn.sent(drawing, send, answered, said);
     void this.showAgain();
     return answer;
   }

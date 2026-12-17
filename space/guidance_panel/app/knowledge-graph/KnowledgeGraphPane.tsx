@@ -63,8 +63,8 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
 // nodes chosen are read again too.
 function sentAndShown(filter: { current: ExplorerFilter }, nodes: ChosenNodes): EditSending {
   return {
-    async sent(drawing, send, answered) {
-      const answer = await filter.current.sent(drawing, send, answered);
+    async sent(drawing, send, answered, said) {
+      const answer = await filter.current.sent(drawing, send, answered, said);
       void nodes.readAgain();
       return answer;
     },

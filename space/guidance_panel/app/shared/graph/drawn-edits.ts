@@ -9,14 +9,20 @@ export type Drawing<Shown> = (shown: Shown) => Shown;
 export type TreeDrawing = Drawing<ExplorerTrees>;
 
 // What the pane says of the edits sent: nothing before the first, Saving while one is unanswered, Saved once all are,
-// or why the last one failed, until the next is sent.
-export type Saving = { state: 'idle' } | { state: 'saving' } | { state: 'saved' } | { state: 'failed'; reason: string };
+// with what their answers said beside it (note), such as why a node removed stays, or why the last one failed, until
+// the next is sent.
+export type Saving = { state: 'idle' } | { state: 'saving' } | { state: 'saved'; note?: string } | { state: 'failed'; reason: string };
+
+// What an edit's answer says the person should know beside Saved, such as the code a remove left as it was; empty when
+// it says nothing. Each practice's node views give it for their own answers, so the shared code names no practice's field.
+export type AnswerSaid<T> = (answer: T) => string;
 
 // How a view sends an edit of the graph: drawn at once, then sent, then drawn as the graph answered it.
 export interface EditSending<Shown = ExplorerTrees> {
   // Draws drawing on what the view shows at once and sends send. Once it answers, draws answered(answer) in its place,
-  // when given, and the view reads again; when send fails, takes the drawing back and throws the failure.
-  sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>): Promise<T>;
+  // when given, says said(answer) beside Saved, when given, and the view reads again; when send fails, takes the
+  // drawing back and throws the failure.
+  sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>, said?: AnswerSaid<T>): Promise<T>;
 }
 
 // The same drawing, for an edit that draws nothing, such as one made where no tree shows, or one whose answer is the
@@ -50,6 +56,8 @@ export class DrawnEdits<Shown = ExplorerTrees> implements EditSending<Shown> {
   #readsStarted = 0;
   #readShown = 0;
   #saving: Saving = { state: 'idle' };
+  // What the answers of the edits sent since the pane last said Saved or why one failed said beside Saved (AnswerSaid).
+  #notes: string[] = [];
 
   // shown is told what to show and what the pane says of the edits, each time either changes; carried says what a read
   // keeps of the drawings on it.
@@ -90,17 +98,20 @@ export class DrawnEdits<Shown = ExplorerTrees> implements EditSending<Shown> {
     this.#show();
   }
 
-  async sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>): Promise<T> {
+  async sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>, said?: AnswerSaid<T>): Promise<T> {
     const drawn: Drawn<Shown> = { draw: drawing, answeredAt: null };
     this.#drawn = [...this.#drawn, drawn];
+    if (this.#saving.state !== 'saving') this.#notes = [];
     this.#saving = { state: 'saving' };
     this.#show();
     try {
       const answer = await send();
       if (answered) drawn.draw = answered(answer);
       drawn.answeredAt = ++this.#answers;
+      const note = said?.(answer);
+      if (note) this.#notes.push(note);
       // A failure stays said until the next edit is sent, so an edit answering after it never hides it.
-      if (!this.#hasFailed() && this.#drawn.every((each) => each.answeredAt !== null)) this.#saving = { state: 'saved' };
+      if (!this.#hasFailed() && this.#drawn.every((each) => each.answeredAt !== null)) this.#saving = this.#saved();
       this.#show();
       return answer;
     } catch (failure) {
@@ -109,6 +120,11 @@ export class DrawnEdits<Shown = ExplorerTrees> implements EditSending<Shown> {
       this.#show();
       throw failure;
     }
+  }
+
+  // Saved, with what the answers said beside it, when any said something.
+  #saved(): Saving {
+    return this.#notes.length > 0 ? { state: 'saved', note: this.#notes.join('\n') } : { state: 'saved' };
   }
 
   // Whether the pane says an edit failed; read through a call, since the edit's own send may have changed it meanwhile.

@@ -115,6 +115,36 @@ describe('Edits drawn on the Knowledge Graph trees', () => {
     });
   });
 
+  // Card 087f5bcfa356: a remove whose answer says why the node stays, such as a story test in a language the session
+  // did not choose still holding the scenario, said only Saved, so the node stayed with no word why.
+  describe('with edits whose answers say something beside Saved', () => {
+    const said = (answer: string) => answer;
+
+    it('should say Saved with what each answer said, once every edit answered', async () => {
+      const { drawn, shown } = editsOnTwoEpics();
+      const first = held<string>();
+      void drawn.sent((trees) => trees.withRemoved('sell'), first.send, undefined, said);
+      await drawn.sent((trees) => trees.withRemoved('ship'), async () => 'ship.ts still holds it', undefined, said);
+      first.answer('sell.ts still holds it');
+      await settled();
+      expect(shown.saving).toEqual({ state: 'saved', note: 'ship.ts still holds it\nsell.ts still holds it' });
+    });
+
+    it('should say Saving alone while one is unanswered', async () => {
+      const { drawn, shown } = editsOnTwoEpics();
+      void drawn.sent((trees) => trees.withRemoved('sell'), held<string>().send, undefined, said);
+      await drawn.sent((trees) => trees.withRemoved('ship'), async () => 'ship.ts still holds it', undefined, said);
+      expect(shown.saving).toEqual({ state: 'saving' });
+    });
+
+    it('should say Saved alone for the next edit, whose answer says nothing', async () => {
+      const { drawn, shown } = editsOnTwoEpics();
+      await drawn.sent((trees) => trees.withRemoved('sell'), async () => 'sell.ts still holds it', undefined, said);
+      await drawn.sent((trees) => trees.withRemoved('ship'), async () => '', undefined, said);
+      expect(shown.saving).toEqual({ state: 'saved' });
+    });
+  });
+
   describe('with a remove that fails', () => {
     it('should show the epic again where it was', async () => {
       const { drawn, epics } = editsOnTwoEpics();

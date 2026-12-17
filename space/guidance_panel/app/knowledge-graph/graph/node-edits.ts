@@ -24,7 +24,7 @@ export function added(editing: NodeEditing, under: string, creation: NodeCreatio
     const made = answer?.edits.flatMap((each) => each.made ?? []) ?? [];
     shownUnder(made.map((place) => place.under));
     return made.length === 0 ? drawing : (trees) => made.reduce((each, place) => each.withAdded(place.under, place.entry, place.after), trees);
-  });
+  }, toldOf);
 }
 
 // Renames node name through its own node tool's rename, sent through graph.batch: drawn under its new name at once,
@@ -44,7 +44,38 @@ export function renamed(editing: NodeEditing, node: NodeData, name: string): Pro
   return editing.sending.sent((trees) => trees.withRenamed(node.node_id, name), send, (answer) => {
     const now = changedOf(answer)[0];
     return now ? (trees) => trees.withReplaced(node.node_id, now.entry) : (trees) => trees.withRenamed(node.node_id, name);
-  });
+  }, toldOf);
+}
+
+// Removes node through its own node tool's remove, sent through graph.batch as a rename is: taken off the tree at once,
+// and once the graph answers, what holds the node lets it go (NodeEditing.removed), and what the remove left for the
+// person is said beside Saved (toldOf), such as a story test in a language the session did not choose that still holds
+// the scenario, so a node that stays says why (card 087f5bcfa356). A refusal written for the person is thrown as
+// NodeEditRefused; any other failure by its kind. A refused remove that answers nothing tells nothing.
+export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsweredData | null> {
+  const views = editing.views.of(node);
+  if (!views) return Promise.resolve(null);
+  const send = async () => {
+    const answer = await batchSent(editing, { tool: `${views.tools}.remove`, arguments: { file: node.file_named_by_tools, read_path: node.path } });
+    if (answer) editing.removed?.(node);
+    return answer;
+  };
+  return editing.sending.sent((trees) => trees.withRemoved(node.node_id), send, undefined, toldOf);
+}
+
+// What the edits of answer left for the person to look at, as the node each changed tells it with its answer
+// (EditAnswered.told, PersistentNode.told_with_answer), each under the name of the field that says it, such as the code a
+// remove left as it was under Code left; empty when they told nothing. The base node tells it for every practice, so
+// this names no practice's field.
+export function toldOf(answer: BatchAnsweredData | null): string {
+  const told = (answer?.edits ?? []).flatMap((each) => Object.entries(each.told ?? {}));
+  return told.map(([field, lines]) => `${fieldSaid(field)}:\n${lines.join('\n')}`).join('\n');
+}
+
+// A field's name as the person reads it: code_left as Code left.
+function fieldSaid(field: string): string {
+  const words = field.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 // One edit sent through graph.batch, answered as the graph answers it; a refusal written for the person is thrown as

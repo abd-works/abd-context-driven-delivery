@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { CddApi } from '@cdd/cdd-shared';
 import type { NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
-import type { EditSending, TreeDrawing } from '../../shared/graph/drawn-edits';
+import type { EditSending } from '../../shared/graph/drawn-edits';
 import type { TreePlace } from '../../shared/graph/explorer-trees';
 import { failures } from './graph-page';
 import { NodeAddView } from './node-add-view';
-import { added, childCreations, NodeEditRefused } from './node-edits';
+import { added, childCreations, NodeEditRefused, removed } from './node-edits';
 import { placeOf, type NodeGraphViews, type NodePlace } from './node-graph-views';
 
 // What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
@@ -25,28 +25,13 @@ export function NodeGraphView({ node, editing, creations = [], shownUnder }: { n
   const views = editing.views.of(node);
   const [adding, setAdding] = useState('');
   if (!views) return creations.length > 0 ? <NodeCreationsView node={node} editing={editing} creations={creations} shownUnder={shownUnder} /> : null;
-  const client = () => views.client(editing.api, node.file_named_by_tools, node.path);
-  const edit = async (what: string, drawing: TreeDrawing, run: () => Promise<unknown>) => {
-    try {
-      await editing.sending.sent(drawing, run);
-    } catch (error) {
-      failures.failWith(error, `${what} ${node.name}`);
-    }
-  };
   const childAdds = childCreations(node, views.children);
-  // A remove answered tells what holds the node before the tree and the chosen nodes are read again; a refused one
-  // answers null and tells nothing.
-  const removed = async () => {
-    const answer = await client().remove();
-    if (answer) editing.removed?.(node);
-    return answer;
-  };
   return (
     <span className="node-edits" data-testid="node-edits">
       {editing.edit ? (
         <button type="button" className="node-edit" title={`Edit ${node.name} in the Node Editor`} aria-label={`Edit ${node.name}`} data-testid="node-edit" onClick={() => editing.edit?.(node)}>✎</button>
       ) : null}
-      <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void edit('remove', (trees) => trees.withRemoved(node.node_id), removed); }}>✕</button>
+      <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void removed(editing, node).catch((error) => failures.failWith(error, `remove ${node.name}`)); }}>✕</button>
       {views.children.length > 0 ? (
         adding ? (
           <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node.node_id, creation, name, shownUnder).catch((error) => failures.failWith(error, `add ${creation.label} to ${node.name}`)); }} />
