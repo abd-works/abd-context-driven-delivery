@@ -22,7 +22,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
-from harness.graph.declared_tools import DeclaredTools
+from harness.graph.declared_tools import DeclaredTools, Needed
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
 from harness.graph.files_of_edit import FilesOfEdit, edit_whole
@@ -349,9 +349,10 @@ class PersistentNode(ModelNode):
     # removal itself and refuses it only if it is still held (*LinksToRemoved*); every other failure stops the removal.
     named_elsewhere: tuple[type[Exception], ...] = ()
     # The types of node its kind's ``new_<type>`` tools add under it, each as its practice's schema names it, with the
-    # fields an add of one takes beside its name and the type each holds, such as ``{"Region": {"area": str}}``
-    # (``added``, *NodeAdd*); none for a kind with no such tools.
-    child_kinds: Mapping[str, Mapping[str, type]] = {}
+    # fields an add of one takes beside its name and the type each holds, such as ``{"Region": {"area": str}}``, a field
+    # the add cannot go without held as *Needed*, such as ``{"Background": {"givens": Needed(list)}}`` (``added``,
+    # *NodeAdd*); none for a kind with no such tools.
+    child_kinds: Mapping[str, Mapping[str, type | Needed]] = {}
     # What a person calls each of its ``child_kinds`` where the kind's own name does not say it, such as
     # ``{"Epic": "Sub-epic"}`` for an epic's epics, which the Knowledge Graph's + offers the child by (*NodeKind*).
     child_labels: Mapping[str, str] = {}
