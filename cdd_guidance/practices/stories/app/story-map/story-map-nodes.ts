@@ -13,7 +13,7 @@ import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 import type { NodeEntry } from '@cdd/harness/graph/node-view'
 
 import type { StoryMapClient } from './story-map-client'
-import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, type ShownEdit } from './story-map-shown-edits'
+import { delivered, movedAfter, movedBefore, movedUnder, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 export type Answer = Promise<StoryMapClient | null>
@@ -125,7 +125,13 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
   // one way an edit entered in the node's view is shown and saved, on the map of the file holding the node, which a
   // story's scenarios file has of its own.
   sentAsEntered(entry: NodeEntry, send: () => Answer): Answer {
-    return this.map.edited(this.id, enteredOn(this.id, entry), send)
+    return this.map.entered(this.id, entry, send)
+  }
+
+  // What the person typed into the node's field named field in an edit that was refused, which the field shows until
+  // Retry saves it or the failure is dismissed; none when no edit of it was refused.
+  typed(field: string): string | undefined {
+    return this.map.typedRefused(this.id, field)
   }
 
   // An edit made with the node's tools, naming it as its file does, the map it answers taken on: what a node view
@@ -495,7 +501,13 @@ export class ExampleOnPage {
 
   // What the person entered on the example, drawn on its map at once while send saves it (StoryNodeOnPage.sentAsEntered).
   sentAsEntered(entry: NodeEntry, send: () => Answer): Answer {
-    return this.map.edited(this.id, enteredOn(this.id, entry), send)
+    return this.map.entered(this.id, entry, send)
+  }
+
+  // What the person typed into the node's field named field in an edit that was refused, which the field shows until
+  // Retry saves it or the failure is dismissed; none when no edit of it was refused.
+  typed(field: string): string | undefined {
+    return this.map.typedRefused(this.id, field)
   }
 
   get removalQuestion(): string {

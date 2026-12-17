@@ -9,10 +9,11 @@ import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stori
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
 import { DRAWS_NOTHING, DrawnEdits, type ReadStarted, type Saving } from '@cdd/harness/graph/drawn-edits'
+import type { NodeEntry } from '@cdd/harness/graph/node-view'
 
 import { StoryMapApi } from './story-map-api'
 import { BEING_NAMED, EpicOnPage, IncrementOnPage, shownAdding, type Adding, type Answer, type NodeReference, type StoryNodeOnPage, type StoryOnPage } from './story-map-nodes'
-import { added as addedTo, delivered, movedBefore, type ShownEdit } from './story-map-shown-edits'
+import { added as addedTo, delivered, enteredOn, movedBefore, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 
@@ -39,6 +40,14 @@ const EDITS_OF: Record<Adding['kind'], (made: NodeReference) => { moveBefore(oth
   increment: made => new IncrementEdits(made.file, made.read_path),
   step: made => new StepEdits(made.file, made.read_path),
   and: made => new StepEdits(made.file, made.read_path),
+}
+
+// What entry typed into the field of a node's view named field: a field's value, a rename's name, an example cell's text.
+function typedIn(entry: NodeEntry, field: string): string | undefined {
+  if ('field' in entry) return entry.field === field ? String(entry.value) : undefined
+  if (entry.operation === 'rename' && field === 'name') return String(entry.values.name)
+  if (entry.operation === 'editField' && entry.values.field === field) return String(entry.values.text)
+  return undefined
 }
 
 // The node the first edit of answer made, named as its tools name it; none when it made none.
@@ -79,6 +88,10 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // The new node the person is naming, shown where its add puts it with nothing sent yet: the edit that places it, and
   // the add that sends it under the name typed. One at a time; a second add pressed takes its place.
   private beingNamed: { shown: ShownEdit; add: (name: string) => Answer } | null = null
+  // What the person entered on each node in an edit the story map's tools refused, by the node's path: the drawing is
+  // taken back, but the field the person typed in keeps showing what they typed until Retry saves it or they dismiss the
+  // failure (typedRefused, forgetRefused), so a refusal never throws their words away.
+  private readonly refusedEntries = new Map<string, NodeEntry>()
   // While an add is begun, what it would add is kept here rather than sent.
   private keptUnsent: ((added: Omit<Adding, 'read_path'>) => void) | null = null
 
@@ -109,6 +122,36 @@ export class StoryMapClient extends StoryMapClientGenerated {
       if (!answered) throw new NotSaved(this.whyRefused)
       return answered
     }, () => DRAWS_NOTHING)
+  }
+
+  // What the person entered on the node at path, drawn on the map at once (enteredOn) while send saves it; a refused
+  // entry is kept for the field it was typed in before its drawing is taken back, and let go once one saves.
+  async entered(path: string, entry: NodeEntry, send: () => Answer): Answer {
+    const answer = await this.edited(path, enteredOn(path, entry), async () => {
+      const answered = await send().catch((failure: unknown) => {
+        this.refusedEntries.set(path, entry)
+        throw failure
+      })
+      if (answered) this.refusedEntries.delete(path)
+      else this.refusedEntries.set(path, entry)
+      return answered
+    })
+    return answer
+  }
+
+  // What the person typed into field of the node at path in an edit that was refused; none once it saved or the
+  // failure was dismissed.
+  typedRefused(path: string, field: string): string | undefined {
+    const entry = this.refusedEntries.get(path)
+    return entry && typedIn(entry, field)
+  }
+
+  // The failure dismissed: each field shows what the map holds again.
+  forgetRefused(): void {
+    if (!this.refusedEntries.size) return
+    this.refusedEntries.clear()
+    this.made = null
+    super.changed(this.answered ?? this.toJSON())
   }
 
   // send run once the edits made before it have answered, shown drawn at once on the node at path and, once send
