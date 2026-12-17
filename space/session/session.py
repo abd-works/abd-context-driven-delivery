@@ -215,6 +215,42 @@ class SessionFileTools:
         """Open the system's folder chooser on the machine the cdd server runs on, which is the person's own, headed title, as a Browse button asks, and answer the folder the person chose; empty when they cancel."""
         return self.session_files.file_manager.choose_folder(title)
 
+    @idempotent
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def listed_files(self, fidelities: list[str]) -> ListedFiles:
+        """List the files the Files app shows for Session files and Changes: those a person reviews for each of fidelities, slugs such as stories-story-map that the page's link or the guidance selection names, then every other file under the folder the session works in, each once, keeping only those a page lists (is_listed) for the stages, practices and formats selected and those fidelities, each saying whether it changed since the last commit (is_in_changes); with the formats that left out a file it would list, when the formats chosen did, so the page says why its list is empty."""
+        listing = self.guidance.listing(fidelities)
+        outputs = {output.fidelity.slug: output for practice in self.own_practices.values() for output in practice.fidelity_outputs}
+        of_fidelities = [listing.of_fidelity(slug, entry) for slug in fidelities if slug in outputs for entries in outputs[slug].written.files_to_review().values() for entry in entries]
+        return ListedFiles([*of_fidelities, *self.session_files.listed_by(listing, self.session_files.under_root())])
+
+
+class ListedFiles:
+    """The files a page lists for the session's guidance selection and the fidelities its link names, as the Files app's Session files and Changes show them: the files of those fidelities first, then every other file under the session's workpath, each once and only those the session says a page lists; and, when the formats chosen left out a file the page would list, the formats that left it out, so the page can say why its list is empty."""
+
+    def __init__(self, answered: list[FileEntry]) -> None:
+        self._answered = answered
+
+    @property
+    @data_field
+    def files(self) -> list[FileEntry]:
+        """Each file a page lists, the fidelities' files first, each once by its path."""
+        once: dict[str, FileEntry] = {}
+        for entry in self._answered:
+            if entry.is_listed:
+                once.setdefault(entry.path, entry)
+        return list(once.values())
+
+    @property
+    @data_field
+    def hidden_by_formats(self) -> list[str]:
+        """The formats chosen that left out a file the page would list, as the first file they left out says; none when
+        no format left one out."""
+        return next((entry.hidden_by_formats for entry in self._answered if entry.hidden_by_formats), [])
+
 
 @hosted_only
 class SessionGuidanceTools:

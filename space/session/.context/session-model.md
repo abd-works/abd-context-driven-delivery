@@ -358,6 +358,16 @@ Mixed into *Session*: the published tools that list, read, and write a session's
 + diagram_link(diagram: str, link: str): LinkedFile
 + page_files_folder(): str
 + choose_folder(title: str): str
++ listed_files(fidelities: list[str]): ListedFiles
+
+## ListedFiles
+
+The files a page lists for the session's guidance selection and the fidelities its link names, as the Files app's Session files and Changes show them: the files of those fidelities first, then every other file under the session's workpath, each once and only those the session says a page lists; and, when the formats chosen left out a file the page would list, the formats that left it out, so the page can say why its list is empty.
+
++ ListedFiles(answered: list[FileEntry])
+------
++ files: list[FileEntry]
++ hidden_by_formats: list[str]
 
 ## SessionGuidanceTools
 

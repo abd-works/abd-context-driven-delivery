@@ -740,6 +740,23 @@ def _listed(session: Session) -> list[str]:
     return [entry.path for entry in session.all_files()]
 
 
+# Card c4f072ef9c9d: the Files app's Session files list is the session's to decide: the files of the fidelities asked for
+# first, then the rest under the workpath, each once and only those listed, where the page merged two answers itself.
+with description("session.listed_files") as self:
+    with after.all:
+        OPEN_PROJECTS.close_all()
+
+    with context("of a session working in one folder, with Stories selected"):
+        with before.all:
+            self.listed = _board_session().listed_files(["stories-story-map"])
+
+        with it("should list the story map once, though its fidelity and the workpath both hold it, then the thin slice not written yet, and not the notes no selected practice declares"):
+            expect([entry.path for entry in self.listed.files]).to(equal(["board/.context/story-map.md", "board/.context/thin-slice.md"]))
+
+        with it("should name the format chosen, markdown, that left out a file of another format"):
+            expect(self.listed.hidden_by_formats).to(equal(["markdown"]))
+
+
 # The person's answer (2026-11-26): the Files app's All files button lists every file in the session's folders, the
 # folder it works in and each folder its practices write under, whatever the stages, practices and formats selected.
 # Each context lists its session's files once, in its before.all, and its examples read that listing.
