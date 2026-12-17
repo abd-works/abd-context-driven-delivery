@@ -39,7 +39,7 @@ $python = if (Test-Path $venvPython) { $venvPython } else { "python" }
 # Mamba runs as a module of the venv's Python, not through its mamba.exe launcher: a launcher in a venv is a fresh,
 # unsigned executable, which an application control policy may block while it still lets Python itself run.
 $mamba = $python
-$mambaModule = @("-m", "mamba.cli")
+$mambaModule = @("-m", "harness.process.mamba_on_this_python")
 
 # A heavy or e2e tier run here is recorded as running in the record of test runs the runner and the cadence read
 # (harness/release/test_runs.py, in the cdd home), so neither starts a run of this checkout beside it; while one of
