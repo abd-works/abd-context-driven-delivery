@@ -61,14 +61,15 @@ How anything outside Python reaches the **CDD domain**. The domain, its rules, a
 |---|---|---|
 | `{Object}` | Browser and server | The shared base: the object's state, its `camelCase` getters, `changed(data)`, which takes on new state, and `onChanged(listener)`, which tells a view when it did. It makes no call. **Nothing uses it directly**; code always works with one of its subtypes. |
 | `{Object}Adapter extends {Object}` | Server | Each operation calls its MCP tool and takes on the state Python returns. |
-| `{Object}ClientGenerated extends {Object}` | Browser | Each operation posts to its route and takes on the state the server returns. |
+| `{Object}ClientGenerated extends {Object}` | Browser | Each operation posts to its route and takes on the state the server returns. An application holds it as it is and composes it into its own classes, never extends it. |
+| `{Object}Edits` | Browser and server | Each operation of one named object as the edit `graph.batch` is sent, `{ tool, arguments }` (`BatchEdit` in `cdd-shared.ts`), the object's identity among the arguments. A page reaches it as `client.edits`, so it sends a batch of node edits without writing any tool's name. |
 | `{object}Routes` | Server | One route for each tool. Each reads the request against the tool's published schema and calls `{Object}Adapter`. |
 | `CddConnection` | Server | One per install. Starts one cdd server and carries calls to it. It knows no tool by name. The server's connect script, run with `--address` in the project's folder, gives it the server's address and the header naming the project, so it reads no server file itself. |
 | `use{Object}(client)` | Browser | A React hook that re-renders a view whenever the client takes on new state. |
 | `FileListViewGenerated`, `SourceViewGenerated` | Browser | Shared default views over the session's file manager: a folder's files to pick from, and a file's text in Monaco with a line or range marked. Any field Python annotates as a file opens in `SourceViewGenerated`. |
 | `{Object}ViewGenerated`, `{Object}NewViewGenerated` | Browser | Starting-point React views: the object with each field editable where a domain operation changes it and read-only elsewhere, its other operations as buttons and forms, and a form for each operation that creates one. **Never deployed as they are**; an application composes them, or copies one and changes it. |
 
-**What the application's pattern adds.** LERN mounts `{object}Routes` on its server, subclasses `{Object}ClientGenerated` for what only the page knows, such as selecting a card or showing a toast, and builds its pages from the generated views. That subclass is LERN's `{Domain}Client`; the pages, layout, and navigation are LERN's own. A Claude Code mod reaches the tools through `$.mcp.call`, as `patterns-cdd-claude-mod` describes. Nothing in the application calls a tool, parses a request for one, or writes a path to one.
+**What the application's pattern adds.** LERN mounts `{object}Routes` on its server and builds its pages from the generated views. Its `{Domain}Client` holds the object's `{Object}ClientGenerated` and composes it, never extends it: what a page would add, such as which card is selected, is a field and an operation of the Python object, generated into the client, and a toast is the page's own. The pages, layout, and navigation are LERN's own. A Claude Code mod reaches the tools through `$.mcp.call`, as `patterns-cdd-claude-mod` describes. Nothing in the application calls a tool, parses a request for one, or writes a path to one.
 
 **No god connector.** Each domain object has its own classes that know its own tools. `TicketAdapter` calls `ticket.move_next`, and `BoardAdapter` calls `board.show`. One connection underneath carries the calls and knows no tool by name.
 
@@ -82,7 +83,7 @@ How anything outside Python reaches the **CDD domain**. The domain, its rules, a
 | Tool | The same file, annotated `@mcp @agent_tool` | One operation for each thing a person or agent does. The tool reads `{object}.{operation}`. |
 | Contract | The class's properties annotated `@data_field`, with their return types | The only agreement between the languages. MCP sends exactly those properties, and the language adapter writes `{Object}Data` from the same ones, so the two cannot disagree. |
 | Annotation | `@language_adapter(language="typescript")` and `@identity("name")` on the class | `@language_adapter` opts the toolset in to the language adapter for that language. `@identity` names the data field that holds the object's name, so a browser object knows which object its routes act on, and a reference field elsewhere can name the object by it. |
-| Language adapter | `<install path>/language-adapters/<language>/<source folders>/<object>.<ext>` | Generated: `{Object}Data`, `{Object}`, `{Object}Adapter`, `{Object}ClientGenerated`, `{object}Routes`, `use{Object}`, and the starting-point views. |
+| Language adapter | `<install path>/language-adapters/<language>/<source folders>/<object>.<ext>` | Generated: `{Object}Data`, `{Object}`, `{Object}Adapter`, `{Object}ClientGenerated`, `{Object}Edits`, `{object}Routes`, `use{Object}`, and the starting-point views. |
 | Connection | `<install path>/language-adapters/<language>/cdd-connection.<ext>` | Generated: `CddConnection`, once per install. |
 
 ```mermaid
@@ -117,12 +118,12 @@ classDiagram
   }
   class TicketClient {
     <<LERN>>
-    +select()
+    +client: TicketClientGenerated
   }
 
   Ticket <|-- TicketAdapter
   Ticket <|-- TicketClientGenerated
-  TicketClientGenerated <|-- TicketClient
+  TicketClient o-- TicketClientGenerated : holds
   TicketClientGenerated ..> ticketRoutes : POST
   ticketRoutes --> TicketAdapter : asks
   TicketAdapter --> CddConnection : its own tools
@@ -305,7 +306,7 @@ The Python says enough to draw a working view of each object, so the installer w
 
 **The input follows the published type.** A string is a text field, a boolean a checkbox, a number a number field, and a list of strings a multi-select. An argument with a default is optional on the form. A nested field, such as a column's `wip_limit` inside the board, is reached through its operation's form rather than inline, unless `@edits` names it.
 
-**Every other operation is a button or a form.** An operation with no arguments of its own, such as `moveNext`, is a button; one with arguments, such as `moveTo(stage, done)`, is a small form built the same way. An operation that answers with something other than the object, such as `report(fidelity)`, shows its answer beneath the form. An operation the view already uses to edit a field is not drawn again as a form. Each calls the client the view was given, so a page that hands in its own subclass, such as LERN's `TicketClient`, gets its page work, such as refreshing the board, on every action.
+**Every other operation is a button or a form.** An operation with no arguments of its own, such as `moveNext`, is a button; one with arguments, such as `moveTo(stage, done)`, is a small form built the same way. An operation that answers with something other than the object, such as `report(fidelity)`, shows its answer beneath the form. An operation the view already uses to edit a field is not drawn again as a form. Each calls the client the view was given, the generated client itself, so every page that shows the object gets the same action.
 
 **An operation that creates the object gives a new-object form.** Each class operation that answers with the object's own data, such as `Ticket.create(title, scope, parent, path)` or `BacklogItem.create(title, text)`, becomes a form in `{Object}NewViewGenerated`, which calls it with the API it is given and hands the new object's data to `onCreated`.
 
@@ -324,7 +325,7 @@ export function TicketViewGenerated({ client, fields, operations }: TicketViewPr
 }
 ```
 
-**An application changes a view by composing it, or by copying it.** React components are composed rather than subclassed, so each generated view takes props that replace any one field's rendering or any one operation's form, and a page wraps the view in its own layout. When that is not enough, the application copies the view into its own source and changes it freely. A copied view still calls the generated client, so its edits still go through domain operations; what a copy cannot do is make a field editable that no operation changes.
+**Generated views are built on, layer over layer; generated clients are composed.** A node of the knowledge graph is drawn by its own generated view, which builds on the one base node view every practice's node shares, the base that holds add, remove, a field's edit, the edit drawn at once, sending it and reading the node back, and the one place what the person enters is caught; a generated base view of each practice builds on that, and each application's view, such as the Story UI's, the Knowledge Graph's or the Node Editor's, builds on its practice's base view (the person, 2026-12-16). So a change to how every node is edited is made once, in the base. A generated client is never extended: a view or an application holds it and calls it, and what it lacks is added to the Python object. Each generated view also takes props that replace any one field's rendering or any one operation's form, and a page wraps the view in its own layout. When that is not enough, the application copies the view into its own source and changes it freely. A copied view still calls the generated client, so its edits still go through domain operations; what a copy cannot do is make a field editable that no operation changes.
 
 **React comes from the application.** The install holds no packages, so the views import `react` through the application's own copy: `react` and `react/jsx-runtime` in the application's TypeScript `paths`, pointing at its `@types/react`, and `react` in its bundler's aliases, beside `@cdd`. Each views file starts with `/** @jsxRuntime automatic @jsxImportSource react */`, because the install has no TypeScript settings of its own for the bundler to read. The views draw plain, unstyled elements with stable class names, such as `cdd-field` and `cdd-operation`, so the application's stylesheet gives them their look. The shared inputs, buttons, and forms they draw live in `cdd-views.tsx`.
 
@@ -336,7 +337,7 @@ export function TicketViewGenerated({ client, fields, operations }: TicketViewPr
 
 **One sending for every pane of a page.** The Knowledge Graph's tree owns the page's *DrawnEdits*, and lends its `EditSending` to the other panes that edit nodes, such as the Node Editor, while it shows (`ChosenNodes.sendEditsThrough`), so an edit made anywhere on the page is drawn on the one tree and counted in the one Saving and Saved. With no tree beside it, the Node Editor sends through a *DrawnEdits* of its own that draws nothing (`DRAWS_NOTHING`) and still says Saving and Saved. The Story UI draws on its story map, a *DrawnEdits* of the map (`StoryMapClient.edited`): each node tool there answers the whole map holding the edit, so the edit draws nothing once answered, or an added node would show twice. Every view says it with the one `SavingView` (`space/guidance_panel/app/shared/graph/SavingView.tsx`).
 
-**The base is written once, and the generated views do not carry it.** A generated whole view (`{Object}ViewGenerated`) calls its client's operations directly, so an application that edits with one sends each operation through `EditSending.sent`, as the Knowledge Graph's node views and the Node Editor do through the editing they are handed. A new practice's node views, generated or written by hand, then get the drawing and the Saving and Saved by sending through `EditSending`, and write none of it again; a view that keeps a saving status of its own says something different from every other pane, as the Story UI's did until it moved onto the base.
+**The base is written once, and the generated views do not carry it yet.** A generated whole view (`{Object}ViewGenerated`) calls its client's operations directly, so an application that edits with one sends each operation through `EditSending.sent`, the edit built by the node client's own edits (`client.edits.rename(name)`, `{Object}Edits`) and sent through `graph.batch`, as the Knowledge Graph's node views and the Node Editor do through the editing they are handed. A new practice's node views, generated or written by hand, then get the drawing and the Saving and Saved by sending through `EditSending`, and write none of it again; a view that keeps a saving status of its own says something different from every other pane, as the Story UI's did until it moved onto the base.
 
 ### Modelling an application's views
 
@@ -431,7 +432,7 @@ The MCP server answers a failed operation with plain text, such as `TicketNotFou
 
 ### Testing
 
-The Python domain keeps its own Mamba specs, and `{object}.{operation}` keeps its tool spec. An application's tests that call `{Object}Adapter` run it against the real cdd server on a throwaway project, because a stubbed tool would still pass after the Python changed. A behavior both languages state keeps the same `should` sentence, so a sentence on one side only shows what is untested on the other. The generated routes and `{Object}ClientGenerated` are tested once, in the installer's specs, so an application tests its own subclass and not the paths between them.
+The Python domain keeps its own Mamba specs, and `{object}.{operation}` keeps its tool spec. An application's tests that call `{Object}Adapter` run it against the real cdd server on a throwaway project, because a stubbed tool would still pass after the Python changed. A behavior both languages state keeps the same `should` sentence, so a sentence on one side only shows what is untested on the other. The generated routes, `{Object}ClientGenerated` and `{Object}Edits` are tested once, in the installer's specs, so an application tests its own views and composition and not the paths between them.
 
 ---
 
@@ -451,7 +452,7 @@ The Python domain keeps its own Mamba specs, and `{object}.{operation}` keeps it
 2. Add any missing domain operation and its Mamba spec first. Annotate each property the application reads with `@data_field`, annotate each operation with the class it returns, annotate the class with `@language_adapter(language=...)`, the application's language such as `"typescript"`, and with `@identity(...)`, the data field that names the object.
 3. Run `python scripts/install.py --ide Claude`. The language adapter follows, with the skills, commands, and MCP entry.
 4. Point the `@cdd/*` path alias at `<install path>/language-adapters/typescript/`, and alias `react` to the application's own copy so the generated views resolve it.
-5. Construct one `CddConnection` on the application's server and mount every `{object}Routes` on it. Subclass `{Object}ClientGenerated` for what only the page knows, and build pages by composing the generated views, or copying one and changing it. The application's pattern says where each lives.
+5. Construct one `CddConnection` on the application's server and mount every `{object}Routes` on it. Hold each object's `{Object}ClientGenerated` as it is, and add what only the page would know to the Python object; build pages on the generated views, or copy one and change it. The application's pattern says where each lives.
 6. Run the type-check, the tests, and validate. If validate fails, fix and validate again until it passes.
 
 ## Shared rules
@@ -505,7 +506,7 @@ These four rules hold for every practice, so they are written once here and chec
 ### Practice folder layout
 
 - **`domain-folder-layout`** — One folder per practice. The `.py` module lives **inside** that folder (e.g. `practices/agent_bdd/agent_bdd.py`, `patterns/cdd_architecture/_examples/car_chronicle/car_chronicle.py`). Same folder holds `{domain-slug}.md`, `_examples/examples.md`, optional `templates/` (artifact templates), optional `model/{format}/`, optional `client/`, optional `scanners/`. Repair fixtures: `_examples/<descriptive-folder>/faultyAsset` and `repairedAsset`.
-- **`client-beside-the-model`** — Put what a practice runs in the browser in `client/`, a peer of `model/`. The installer writes the practice's generated client and base UI parts straight into `client/`: each node's client, one component for each field and each operation, and its whole view. Each app is a folder of `client/`, such as `stories/client/story_editor/` and `stories/client/story_explorer/`, holding the app's composition root and its view of each node, written by hand and kept and built from the generated parts beside it. An app owned by another module that shows every practice's nodes the same way, such as the Knowledge Graph app in `harness/graph`, draws each node with the generated whole view at the root of its practice's `client/`, and needs no folder in the practice. `model/` stays the domain and its formats' adapters, so a reader finds a format beside its parse and render, and an app beside the client and views it draws with.
+- **`client-beside-the-model`** — Put what a practice runs in the browser and keeps by hand in `client/`, a peer of `model/`. The installer writes the practice's generated client and base UI parts, each node's client, its edits and its whole view, into the install's `language-adapters/typescript/` folder under the folders of the practice's source, such as `practices/stories/model/epic.ts`, reached through the `@cdd/*` alias: generated parts are never committed, so each install writes them fresh from the Python and no copy kept in the source drifts from it. Each app is a folder of `client/`, such as `stories/client/story_editor/` and `stories/client/story_explorer/`, holding the app's composition root and its view of each node, written by hand and kept and built from the generated parts beside it. An app owned by another module that shows every practice's nodes the same way, such as the Knowledge Graph app in `harness/graph`, draws each node with its practice's generated whole view, and needs no folder in the practice. `model/` stays the domain and its formats' adapters, so a reader finds a format beside its parse and render, and an app beside the client and views it draws with.
 
 ### Scaffold vs patch
 
@@ -557,7 +558,7 @@ These four rules hold for every practice, so they are written once here and chec
 ### One object, one set of generated classes
 
 - **`one-class-per-object`** — Each domain object has its own generated `{Object}Adapter` and `{Object}ClientGenerated` that call only that object's tools. Code that calls a tool by name, or posts to a tool's route by hand, has skipped the object's typed operation and hides which object owns it.
-- **`adapter-is-generated`** — The installer writes `CddConnection`, `{Object}`, `{Object}Adapter`, `{Object}ClientGenerated`, and `{object}Routes`, and nobody edits them or writes one by hand. Never subclass `{Object}ClientGenerated`: what a page would add belongs on the Python object, generated into the client. A hand-kept class drifts from Python, and the compiler then checks the wrong thing. The generated views are the exception: they only present what the client already does, so an application may copy one and change it.
+- **`adapter-is-generated`** — The installer writes `CddConnection`, `{Object}`, `{Object}Adapter`, `{Object}ClientGenerated`, `{Object}Edits`, and `{object}Routes`, and nobody edits them or writes one by hand. Never subclass `{Object}ClientGenerated`: hold it and compose it, and put what a page would add on the Python object, generated into the client. A hand-kept class drifts from Python, and the compiler then checks the wrong thing. The generated views are the exception: they only present what the client already does, so they are built on, a node's view on the base node view, a practice's base view on that, an application's view on its practice's, and an application may copy one and change it.
 - **`views-are-a-starting-point`** — Compose a generated view into the application's own page, or copy it into the application's source and change it; never ship one as the page itself. It knows the object's fields and operations but nothing about the page it sits on.
 - **`edits-go-through-operations`** — A view changes a field only by calling the domain operation that changes it, and shows a field no operation changes as read-only. A view that writes a field directly decides in the browser what only Python may decide.
 - **`views-share-the-client-state`** — A view reads its object through `use{Object}(client)` and keeps no copy of the object's state. A second copy shows the old state after an operation returns.
