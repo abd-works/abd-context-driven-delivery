@@ -1,11 +1,11 @@
 // The Story UI editor's views: the story map as epics, sub-epics, stories and scenarios, edited in place. The views
-// draw the nodes the map makes from what the Python story model sends (StoryMapClient over the generated StoryMap
+// draw the nodes the map makes from what the Python story model sends (StoryMapClient, which holds the generated StoryMap
 // client, story-map-nodes.ts), and each card edits through its own node, which saves it through that node's own tool;
 // nothing here holds a story map of its own.
 
 import React, { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
-import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
+import type { FormatStateData } from '@cdd/practices/stories/model/story-map';
 import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-views';
 import { NodeViewPartsFor, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
 import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
@@ -13,7 +13,7 @@ import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-vi
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { AddedButNotPlaced, StoryMapClient } from './story-map-client';
 import { EnteredEdits } from './story-map-entered-edits';
-import { useWaitShown, WaitShownView } from './story-map-progress';
+import { WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
@@ -2318,7 +2318,7 @@ const NEW_NAMES = { epic: 'New Epic', subEpic: 'New SubEpic', story: 'New Story'
 function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: (change: Change) => void }) {
   return (
     <div className="mode-switch format-badges" role="group" aria-label="Formats saved">
-      {map.formatStates.map((state) => {
+      {map.client.formatStates.map((state) => {
         const caughtUp = state.active && !state.behind && !state.failure;
         return (
           <button key={state.format} type="button" className={`format-badge ${formatStanding(state)}`} aria-pressed={state.active}
@@ -2331,15 +2331,13 @@ function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: (change: C
   );
 }
 
-type FormatState = StoryMapClient['formatStates'][number];
-
-function formatStanding(state: FormatState): 'failed' | 'behind' | 'off' | 'caught-up' {
+function formatStanding(state: FormatStateData): 'failed' | 'behind' | 'off' | 'caught-up' {
   if (state.failure) return 'failed';
   if (!state.active) return 'off';
   return state.behind ? 'behind' : 'caught-up';
 }
 
-function formatSaid(state: FormatState): string {
+function formatSaid(state: FormatStateData): string {
   if (state.failure) return `${state.failure.replace(/\.?$/, '.')} Click to write it again.`;
   if (!state.active) return `${state.format} is off${state.behind ? ` and ${state.behind} changes behind` : ''}. Click to turn it on and write every change.`;
   if (state.behind) return `${state.format} is ${state.behind} changes behind. Click to write them.`;
@@ -2392,8 +2390,6 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const [theme, setTheme] = useState<ColorMode>(themeOnOpen);
   const panning = useCanvasPanning();
-  // A first load that runs long shows what the server is doing, as a long save does on the canvas.
-  const loadShown = useWaitShown(!client && !failure);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -2405,7 +2401,8 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
       ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />
       : <>
           {catchingUp && <CatchingUpView said={catchingUp} />}
-          {loadShown && <WaitShownView shown={loadShown} waitingFor="Loading the story map" />}
+          {/* A first load that runs long shows what the server is doing, as a long save does on the canvas. */}
+          <WaitShownView waiting={!failure} waitingFor="Loading the story map" />
           <div className="loading"><span className="status-dot pending" />Loading story map…</div>
         </>;
   }
@@ -2446,7 +2443,7 @@ function StoryMapToolbar({ map, epics, edit, viewMode, toggleViewMode, scoped, t
       <span className="toolbar-sep" />
       <button className={`toolbar-btn${showScenarios ? ' active' : ''}`} onClick={toggleShowScenarios}>Show Scenarios</button>
       <button className={`toolbar-btn${viewMode === 'increment' ? ' active' : ''}`} aria-pressed={viewMode === 'increment'} onClick={toggleViewMode}>Increments</button>
-      {map.scope.length > 0 && (
+      {map.client.scope.length > 0 && (
         <button className={`toolbar-btn${scoped ? ' active' : ''}`} aria-pressed={scoped} onClick={toggleScoped} title="The stories the ticket's session names">Ticket scope</button>
       )}
       <span className="toolbar-sep" />
@@ -2481,7 +2478,7 @@ function CatchingUpView({ said }: { said: string }) {
 // edit since it opened or one is saving or was refused: Python tells the chat and answers the map with that format's
 // badge red, so the page says the edits wait there, and never that they are saved.
 function MapSavingView({ map }: { map: StoryMapClient }) {
-  const waits = map.formatStates.some(state => state.active && state.failure);
+  const waits = map.client.formatStates.some(state => state.active && state.failure);
   return (
     <div className="status-rail">
       {!(waits && map.saving.state === 'saved') && <SavingView saving={map.saving} />}
@@ -2490,17 +2487,22 @@ function MapSavingView({ map }: { map: StoryMapClient }) {
   );
 }
 
+// The map the page holds, drawn again each time an answer or an edit changes what it shows.
+function useStoryMapShown(client: StoryMapClient): StoryMapClient {
+  const [, drawAgain] = useState(0);
+  useEffect(() => client.onChanged(() => drawAgain((count) => count + 1)), [client]);
+  return client;
+}
+
 function StoryMapCanvasView(props: StoryMapCanvasProps) {
   const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
-  const map = useStoryMap(client);
+  const map = useStoryMapShown(client);
   // The epics are made once from each answer the map holds; reading them again draws the same nodes.
   const epics = map.epicsShown(props.scoped);
   const handleExpand = (id: string, descendants: string[]) => (expandedNodeIds.has(id) ? collapseNode(id) : expandDescendants(id, descendants));
   const folds = useFoldsAndWidths(map.file);
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
   useUnfoldWhereNodesLand(map.epicsShown(false), folds);
-  // A save that runs long shows what the server is doing in the message area.
-  const saveShown = useWaitShown(map.saving.state === 'saving');
   const scenariosFiles = useMemo(() => new ScenariosFilesOpened(map.api), [map.api]);
   // The map's sending, lent to every node view on the canvas, and the entry hook it draws each of their edits from.
   const sending = useMemo(() => new EnteredEdits(client, edit), [client, edit]);
@@ -2510,9 +2512,10 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
     <main className="story-map-workspace">
       <StoryMapToolbar {...props} map={map} epics={epics} folds={folds} />
       {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />}
-      {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
+      {map.client.refusal && <div className="edit-refusal" role="note">Read only: {map.client.refusal}</div>}
       {catchingUp && <CatchingUpView said={catchingUp} />}
-      {saveShown && <WaitShownView shown={saveShown} waitingFor="Saving" />}
+      {/* A save that runs long shows what the server is doing in the message area. */}
+      <WaitShownView waiting={map.saving.state === 'saving'} waitingFor="Saving" />
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
         <ScenariosFilesContext.Provider value={scenariosFiles}>
           <NodeViewPartsFor practice="stories" parts={parts}>

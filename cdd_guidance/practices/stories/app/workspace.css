@@ -1341,6 +1341,16 @@ body {
   color: var(--muted);
   font-family: var(--font-mono);
 }
+/* The steps the generated progress view draws, on the band's line, in its quiet colour. */
+.wait-shown .cdd-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wait-shown .cdd-progress-tool { opacity: 0.7; }
 .status-dot.fixed { background: var(--success, #28a745); }
 
 .failure-band-text {

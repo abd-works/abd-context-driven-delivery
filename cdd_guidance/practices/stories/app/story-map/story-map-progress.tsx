@@ -1,53 +1,49 @@
-// What a long load or save of the story map is doing, shown in the message area at the top of the Story UI: the step
-// the cdd server last reported for its running call (report_progress, which the board's server answers at
-// /cdd/progress) and how long the page has waited, so a person can tell slow work from a load stuck at one step.
+// What a long load or save of the story map is doing, shown in the message area at the top of the Story UI: what the
+// page waits for and how long it has waited, with the steps the cdd server last reported for its running calls
+// (report_progress), drawn by the generated progress view every page shares (ProgressViewGenerated), so a person can
+// tell slow work from a load stuck at one step.
 import { useEffect, useMemo, useState } from 'react'
 
-import type { CddApi, CddProgress } from '@cdd/cdd-shared'
+import type { CddApi } from '@cdd/cdd-shared'
+import { ProgressViewGenerated } from '@cdd/cdd-views'
 
 import { StoryMapApi } from './story-map-api'
 
-// How often the page asks the server what its running calls are doing.
-const ASKED_EVERY_MS = 1_000
+// How often the page counts the seconds it has waited.
+const COUNTED_EVERY_MS = 1_000
 // A load or save that answers within this shows nothing, so an ordinary edit does not flash a message.
 const SHOWN_AFTER_MS = 1_000
 const MS_PER_SECOND = 1_000
 
-// What the page shows of a wait: the step last reported, empty before any, and the whole seconds it has run.
-export type WaitShown = { step: string; tool: string; seconds: number }
-
-// While waiting, what the server's running calls last reported and how long the wait has run, asked every second from
-// the first second on; null when the page is not waiting, and for the first second of a wait, which asks nothing. A
-// question the server does not answer shows no step: the load or save itself shows its own failure.
-export function useWaitShown(waiting: boolean): WaitShown | null {
-  // Its own api, which shows no failure: a question about progress that fails is not the person's problem.
-  const api: CddApi = useMemo(() => new StoryMapApi(() => {}), [])
-  const [shown, setShown] = useState<WaitShown | null>(null)
+// While waiting, the whole seconds the wait has run, counted every second from the first second on; null when the page
+// is not waiting, and for the first second of a wait.
+function useSecondsWaited(waiting: boolean): number | null {
+  const [seconds, setSeconds] = useState<number | null>(null)
   useEffect(() => {
-    if (!waiting) { setShown(null); return }
+    if (!waiting) { setSeconds(null); return }
     const started = Date.now()
-    let reported: CddProgress | undefined
-    let isAsking = false
-    const ask = () => {
-      isAsking = true
-      void api.post<CddProgress[]>('/cdd/progress', {}).then(steps => { reported = steps?.at(-1) ?? reported }).finally(() => { isAsking = false })
-    }
     const timer = setInterval(() => {
       const ranMs = Date.now() - started
-      if (ranMs >= SHOWN_AFTER_MS) setShown({ step: reported?.message ?? '', tool: reported?.tool ?? '', seconds: Math.floor(ranMs / MS_PER_SECOND) })
-      if (!isAsking) ask()
-    }, ASKED_EVERY_MS)
+      if (ranMs >= SHOWN_AFTER_MS) setSeconds(Math.floor(ranMs / MS_PER_SECOND))
+    }, COUNTED_EVERY_MS)
     return () => clearInterval(timer)
-  }, [api, waiting])
-  return shown
+  }, [waiting])
+  return seconds
 }
 
-// The wait shown in the message area: the step, else what the page is waiting for, and how long it has run.
-export function WaitShownView({ shown, waitingFor }: { shown: WaitShown; waitingFor: string }) {
+// While the page waits, the band in the message area: what it is waiting for, how long it has run, and the steps the
+// server reports, shown once the wait has run a second. The steps are asked from the start of the wait, so the band
+// shows the server's latest step the moment it shows, through an api of their own, which shows no failure: a question
+// about progress that fails is not the person's problem, and the load or save itself shows its own failure.
+export function WaitShownView({ waiting, waitingFor }: { waiting: boolean; waitingFor: string }) {
+  const seconds = useSecondsWaited(waiting)
+  const api: CddApi = useMemo(() => new StoryMapApi(() => {}), [])
+  if (!waiting) return null
   return (
-    <div className="edit-failure wait-shown" role="status" aria-label="What the cdd server is doing" title={shown.tool || undefined}>
+    <div className="edit-failure wait-shown" role="status" aria-label="What the cdd server is doing" style={seconds === null ? { display: 'none' } : undefined}>
       <span className="status-dot pending" />
-      <span className="failure-band-text"><span>{shown.step || waitingFor} · {shown.seconds} s</span></span>
+      <span className="failure-band-text"><span>{waitingFor} · {seconds ?? 0} s</span></span>
+      <ProgressViewGenerated api={api} />
     </div>
   )
 }

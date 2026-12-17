@@ -80,17 +80,30 @@ export type Moving = (named: (node: NodeReference) => NodeReference) => BatchEdi
 // that node's own tool: an add or a move through graph.batch, drawn from the node its answer made or changed, and every
 // other edit through the tool's own route, which answers the map again. The map holds its nodes, made once from each answer, each knowing its kind
 // and its own edits (story-map-nodes.ts); what only the page knows is here: the part of the map a ticket's scope shows,
-// and how a drag the views report as a new order becomes one move before a sibling.
-export class StoryMapClient extends StoryMapClientGenerated {
+// and how a drag the views report as a new order becomes one move before a sibling. It holds the story map's generated
+// client and composes it, never extends it (cdd_architecture adapter-is-generated): the client held is the map as last
+// answered, which the views read the map's own fields from.
+export class StoryMapClient {
+  // The generated client of the map, holding the map as last answered: made again from each answer the page takes on, so
+  // a read dropped as older than an edit's answer never shows through it.
+  #client: StoryMapClientGenerated
+  readonly #listeners = new Set<() => void>()
+
+  constructor(
+    readonly api: CddApi,
+    state: StoryMapData | null = null,
+    readonly file: string = state?.file ?? '',
+  ) {
+    this.#client = new StoryMapClientGenerated(api, state, file)
+  }
+
   private made: { shown: StoryMapData; beingNamed: ShownEdit | null; epics: EpicOnPage[]; increments: IncrementOnPage[] } | null = null
   // The map last answered with each edit made on the page that no answer holds yet, drawn on it, and what the page says
   // of the edits sent: the shared sending every node view draws and says its edits with (DrawnEdits), made on the first
   // edit, so an edit shows the moment it is made and stays shown whatever the page reads meanwhile.
   private drawn: DrawnEdits<StoryMapData> | null = null
   private drawnMap: StoryMapData | null = null
-  // The map last answered or read since the shared sending was made, which drawnOn gives the base to keep, and the
-  // number of the read it came from: a read started before it is dropped, as the shared sending drops it.
-  private answered: StoryMapData | null = null
+  // The number of the read the map held came from: a read started before it is dropped, as the shared sending drops it.
   private readShown = 0
   // The path of the node each edit still saving was made on, once for each such edit.
   private readonly savingPaths: string[] = []
@@ -176,7 +189,40 @@ export class StoryMapClient extends StoryMapClientGenerated {
     if (!this.refusedEntries.size) return
     this.refusedEntries.clear()
     this.made = null
-    super.changed(this.answered ?? this.toJSON())
+    this.toldViews()
+  }
+
+  // The map as last answered, as its generated client holds it: the views read its file, formats and scope here.
+  get client(): StoryMapClientGenerated {
+    return this.#client
+  }
+
+  // A view subscribes here so it draws the map again each time an answer or an edit changes what it shows.
+  onChanged(listener: () => void): () => void {
+    this.#listeners.add(listener)
+    return () => {
+      this.#listeners.delete(listener)
+    }
+  }
+
+  // The map read again through its own tool and taken on; null when the read was refused.
+  show(): Answer {
+    return this.taken(client => client.show())
+  }
+
+  // call made on a generated client of the map's file, and the map it answered taken on; null when it was refused.
+  private async taken(call: (client: StoryMapClientGenerated) => Promise<StoryMapClientGenerated | null>): Answer {
+    const answered = await call(StoryMapClientGenerated.named(this.api, this.file))
+    return answered ? this.tookOn(answered.toJSON()) : null
+  }
+
+  // The map answered held as the map last answered, without telling the views.
+  private holding(state: StoryMapData): void {
+    this.#client = new StoryMapClientGenerated(this.api, state, this.file)
+  }
+
+  private toldViews(): void {
+    for (const listener of this.#listeners) listener()
   }
 
   // send run once the edits made before it have answered, shown drawn at once on the node at path and, once send
@@ -263,23 +309,25 @@ export class StoryMapClient extends StoryMapClientGenerated {
 
   // The shared sending, made on the first edit over the map shown then.
   private get drawnEdits(): DrawnEdits<StoryMapData> {
-    this.drawn ??= new DrawnEdits<StoryMapData>(this.toJSON(), shown => this.drawnOn(shown))
+    this.drawn ??= new DrawnEdits<StoryMapData>(this.#client.toJSON(), shown => this.drawnOn(shown))
     return this.drawn
   }
 
-  // The map with every edit drawn on it, as the shared sending gives it: the views holding the map draw it again. Told
-  // through the base's changed, with the map as last answered, so taking it on never sends it round again.
+  // The map with every edit drawn on it, as the shared sending gives it: the views holding the map draw it again.
   private drawnOn(shown: StoryMapData): void {
     this.drawnMap = shown
     this.made = null
-    super.changed(this.answered ?? this.toJSON())
+    this.toldViews()
   }
 
   // A map answered, taken on: the edits no answer holds yet are drawn on it, and the views told once. The save running
   // now is told its first answer first, so an add draws only where it placed its node on a map that holds it.
-  protected override changed(state: StoryMapData): this {
-    if (!this.drawn) return super.changed(state)
-    return this.readAt(state, this.drawn.reading())
+  private tookOn(state: StoryMapData): this {
+    if (this.drawn) return this.readAt(state, this.drawn.reading())
+    this.holding(state)
+    this.made = null
+    this.toldViews()
+    return this
   }
 
   // A read of the map starting now, numbered by the shared sending: taken on with that number (takeOn), its answer is
@@ -295,7 +343,7 @@ export class StoryMapClient extends StoryMapClientGenerated {
       return this
     }
     this.readShown = started.number
-    this.answered = state
+    this.holding(state)
     this.drawnEdits.read(state, started)
     return this
   }
@@ -401,7 +449,7 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // The map read again as its file holds it now, taken on over the edits still saving.
   private async readAgain(): Promise<void> {
     const started = this.readStarting()
-    const read = await new StoryMapClientGenerated(this.api, null, this.file).show()
+    const read = await StoryMapClientGenerated.named(this.api, this.file).show()
     if (read) this.readAt(read.toJSON(), started)
     else this.drawnEdits.abandoned(started)
   }
@@ -447,7 +495,7 @@ export class StoryMapClient extends StoryMapClientGenerated {
 
   private drawnAgain(): void {
     this.made = null
-    this.changed(this.toJSON())
+    this.tookOn(this.#client.toJSON())
   }
 
   // The story map of the session open in the project: the page with no file to open follows it, so a ticket activated
@@ -461,15 +509,15 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // the number the read was given when it started (readStarting), so a read answered after an edit it started before
   // is dropped. A read the same as the map shown is not drawn again: the page reads every two seconds, and drawing a
   // large map again each time keeps the page too busy to follow what the person types.
-  takeOn(read: StoryMapClientGenerated, started: ReadStarted = this.readStarting()): this {
-    const state = read.toJSON()
-    return JSON.stringify(state) === JSON.stringify(this.toJSON()) ? this : this.readAt(state, started)
+  takeOn(read: StoryMapClient, started: ReadStarted = this.readStarting()): this {
+    const state = read.client.toJSON()
+    return JSON.stringify(state) === JSON.stringify(this.#client.toJSON()) ? this : this.readAt(state, started)
   }
 
   // The answer an edit gives is the whole map as its file now holds it; a failed edit keeps the map as it was.
   async answerTo(edit: Edit): Answer {
     const state = await edit
-    return state ? this.changed(state) : null
+    return state ? this.tookOn(state) : null
   }
 
   // The epics of the map as nodes, each with its rows and their stories, made once from each answer.
@@ -491,18 +539,18 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // each epic above one, as the graph's filter keeps them) when the session names any of its stories, each part still
   // edited through its own node; else every epic.
   epicsShown(scoped: boolean): EpicOnPage[] {
-    const scope = new Set(this.scope.map(story => story.read_path))
+    const scope = new Set(this.#client.scope.map(story => story.read_path))
     return scoped && scope.size ? this.epicsOnPage.flatMap(epic => epic.within(scope) ?? []) : this.epicsOnPage
   }
 
   // A new epic, placed before the epic before names, else last.
   addEpic(name: string, before?: EpicOnPage): Answer {
-    return this.added({ parent: null, kind: 'epic', name, before: before?.id }, () => this.edits.newEpic(name))
+    return this.added({ parent: null, kind: 'epic', name, before: before?.id }, () => this.#client.edits.newEpic(name))
   }
 
   // A new increment, shown last at once.
   addIncrement(name: string): Answer {
-    return this.added({ parent: null, kind: 'increment', name }, () => this.edits.newIncrement(name))
+    return this.added({ parent: null, kind: 'increment', name }, () => this.#client.edits.newIncrement(name))
   }
 
   // A drag reports the order the siblings take: the node dropped goes before the one now after it, else last.
@@ -518,7 +566,7 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // The nodes of the map the page draws: the map last answered with every edit still saving made on it, made again
   // once another answer arrives or an edit is made or answered.
   private nodes(): { epics: EpicOnPage[]; increments: IncrementOnPage[] } {
-    const drawn = this.drawnMap ?? this.toJSON()
+    const drawn = this.drawnMap ?? this.#client.toJSON()
     const beingNamed = this.beingNamed?.shown ?? null
     if (this.made?.shown !== drawn || this.made.beingNamed !== beingNamed) {
       const shown = beingNamed ? beingNamed(drawn, this.saved) : drawn
@@ -530,13 +578,13 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // A format turned on or off here is the session's choice for the fidelity, the one the chat bar's chips show, and the
   // next edit renders to it.
   chooseFormat(format: string, isChosen: boolean): Answer {
-    const formats = new FidelitySessionOutputClientGenerated(this.api, this.formats)
+    const formats = new FidelitySessionOutputClientGenerated(this.api, this.#client.formats)
     return this.edited('', DRAWS_NOTHING, async () => ((await formats.chooseFormat(format, isChosen)) ? this.show() : null))
   }
 
   // A format that is off, behind or failed written: it writes every change it is missing, and the map answered says
   // where it stands.
   writeFormat(format: string): Answer {
-    return this.edited('', DRAWS_NOTHING, () => this.activateFormat(format))
+    return this.edited('', DRAWS_NOTHING, () => this.taken(client => client.activateFormat(format)))
   }
 }
