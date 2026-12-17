@@ -698,3 +698,15 @@ properties = story.schema.properties
 
 *Then* the kind shows read-only
 *And* the actor shows editable
+
+#### Scenario: The Node Editor shows every value the node holds
+
+*Given* the story *Add Book To Cart*, whose actor is *Customer* and whose description says a customer puts a book in the cart  
+*When* the Person opens the story in the Node Editor  
+*Then* the Node Editor shows its actor *Customer* and its description, as the story map holds them
+
+#### Scenario: A value saved in the Node Editor shows there at once
+
+*Given* the Node Editor shows the story *Add Book To Cart*, whose actor is *Customer*  
+*When* the Person changes its actor to *Shopper* and saves it  
+*Then* the Node Editor shows the actor *Shopper*, read again from the story
