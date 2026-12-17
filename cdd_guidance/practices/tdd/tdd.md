@@ -57,7 +57,7 @@ A spec file's suffix names its tier, and the tier is about speed:
 
 | Tier | Files | Holds |
 |---|---|---|
-| unit | `*_spec`, story tiers | Examples that run in microseconds to milliseconds, with a fake at every architecture boundary |
+| unit | `*_spec`, story tiers, page-tier story tests (`*.story.ui.test.tsx`) | Examples that run in microseconds to milliseconds, with a fake at every architecture boundary |
 | heavy | `*_heavy_spec` | Examples that need a real resource: git, a server, a daemon, an installer, a worker process, a big load |
 | e2e | `*_e2e_spec`, `*_agent_spec`, `*.story.ui.spec.ts` and the other Playwright specs | Examples that drive a real browser or a real agent |
 
@@ -76,6 +76,7 @@ Set up each tier a module uses before its first test at that tier:
 1. **Unit:** the test tool of the module's language (Mamba for Python), with a fake at every architecture boundary. A story test's shared and domain tier files run here.
 2. **Server:** a story test's server tier file (`{sub_epic_slug}.story.server.spec.*`) starts the real server, sends each operation the arguments its published schema names, and reads the answer the server sends back, because a test that calls the Python operation directly never meets the arguments a caller really sends.
 3. **Web:** a browser story test (`{sub_epic_slug}.story.ui.spec.ts`, Playwright) opens the page against the real server and records a screenshot for each step, because a page can be wrong where no assertion looks.
+4. **Page:** a page-tier story test (`{story-slug}.story.ui.test.tsx`, vitest with Testing Library, in the story's folder) draws the page's own components against a fake server and reads what the person sees, with `describe` for the story and the scenario and one `it` for each step, so the knowledge graph joins it to its scenario as it joins a browser story test. It runs in the unit tier, in milliseconds, so use it for what a page shows and says after each step, and keep the browser story test for what needs the real server and a screenshot.
 
 The server tier runs with the heavy specs and the web tier with the e2e specs, on their cadence.
 
@@ -177,7 +178,7 @@ Whenever you create, alter, or delete acceptance tests or BDD specs. Follow thes
 - **`test-structure-through-node-tools`** — Add, rename, move and remove a story test's scenarios, steps and examples through Stories' node tools, and a spec's `describe`, `that`, `with` and `it` through BDD's, as `node-tools-first` says at the acceptance tests and development fidelities; write by hand only the test bodies. A test tree written by hand leaves the scenarios, the knowledge graph and every rule that reads them behind the test.
 
 **Tiers**
-- **`suffix-names-the-tier`** — `*_spec` is unit, `*_heavy_spec` is heavy, and `*_e2e_spec` / `*_agent_spec` / `*.story.ui.spec.ts` is e2e; a story test's tier file follows the same suffixes. A suffix that names the wrong tier puts a slow test in the run that must stay fast.
+- **`suffix-names-the-tier`** — `*_spec` and the page-tier `*.story.ui.test.tsx` are unit, `*_heavy_spec` is heavy, and `*_e2e_spec` / `*_agent_spec` / `*.story.ui.spec.ts` is e2e; a story test's tier file follows the same suffixes. A suffix that names the wrong tier puts a slow test in the run that must stay fast.
 - **`unit-tier-fakes-every-boundary`** — A unit spec reaches no real resource: a fake sits at every architecture boundary. {{decided.unit_tier_fakes_every_boundary}}
 - **`heavy-tier-holds-a-real-resource`** — A heavy spec uses a real resource (git, a server, a daemon, an installer, a worker, a big load); without one it belongs in the unit tier.
 - **`e2e-tier-drives-browser-or-agent`** — An e2e spec drives a real browser or a real agent, and no other tier does.

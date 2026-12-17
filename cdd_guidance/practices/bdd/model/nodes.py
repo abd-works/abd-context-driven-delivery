@@ -23,7 +23,6 @@ from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, pe
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
-from harness.installation.data_class import language_adapter
 
 from cdd_guidance.practices.bdd.model.block_links import ALIGNS_WITH, SPECIFIES, link_line_written
 from cdd_guidance.practices.source_code import CallGraph
@@ -615,7 +614,6 @@ _HELD_KINDS: dict[str, dict[str, type]] = {"Context": {}, "Observation": {}}
 _NESTED = "A describe nested in another is a context of it, written as its language writes one."
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Description(DescribeBlock):
     _semantic_type_name = "Description"
@@ -641,7 +639,6 @@ class Description(DescribeBlock):
         return self.renamed_block(name)
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Context(DescribeBlock):
     _semantic_type_name = "Context"
@@ -660,7 +657,6 @@ class Context(DescribeBlock):
         return self.renamed_block(name)
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Observation(BehaviorNode):
     _semantic_type_name = "Observation"

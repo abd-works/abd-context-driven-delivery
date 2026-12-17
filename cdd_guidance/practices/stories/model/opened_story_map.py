@@ -46,7 +46,7 @@ from cdd_guidance.practices.stories.model.story_section_moved_in_graph import St
 from cdd_guidance.practices.stories.model.text_left_in_scenarios_file import TextLeftInScenariosFile
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
-from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SCREEN_SPEC_STEM, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside, scenarios_front_matter, story_tests_of
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_screen_spec_file, is_story_map_file, map_files_beside, scenarios_front_matter, story_tests_of
 
 # The fact the notes under a story's heading in a scenarios file are kept in.
 _NOTES_FACT = "notes"
@@ -1157,7 +1157,7 @@ class OpenedStoryMap(OpenedSections):
         """Refuse the move of a scenario a browser or a shared story test writes, whose other files run it by its story's
         name (*StoryTestLeft*)."""
         for file, line in held:
-            if SCREEN_SPEC_STEM in file or SHARED_STORY_FILE in file.rpartition("/")[2]:
+            if is_screen_spec_file(file) or SHARED_STORY_FILE in file.rpartition("/")[2]:
                 raise StoryTestLeft(f"stands in a story test other files run or a browser walks by its story's name, so {scenario} stays there: move it by hand, then call graph.synch", line, "".join(self._session.graph.file_texts.of(self._root_of_files / file)[line - 1:line]).strip(), file)
 
     def _first_written_from(self, story: str, before: str, format: str) -> dict[str, int]:

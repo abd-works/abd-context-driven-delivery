@@ -16,7 +16,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.markdown.format import Format
 
-from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, story_tests_of
+from cdd_guidance.practices.stories.model.story_map_files import is_screen_spec_file, story_tests_of
 from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
 if TYPE_CHECKING:
@@ -92,7 +92,7 @@ class StoryNamesInCode:
         the scenarios there and not the story, whose describe is the one they stand in."""
         held: dict[str, set[int]] = {}
         for block in self._scenario_blocks(path):
-            if SCREEN_SPEC_STEM in block.file:
+            if is_screen_spec_file(block.file):
                 held.setdefault(block.file, set()).add(block.line)
         return held
 
@@ -248,7 +248,7 @@ class StoryNamesInCode:
         is that story's, and so is the story test."""
         in_graph = self._practice.reading.in_graph
         in_code = {node.path for node in in_graph.nodes("Story") if self._format in node.places}
-        in_code |= {node.path.rpartition("/")[0] for node in in_graph.nodes("Scenario") if self._format in node.places and SCREEN_SPEC_STEM in node.places[self._format].file}
+        in_code |= {node.path.rpartition("/")[0] for node in in_graph.nodes("Scenario") if self._format in node.places and is_screen_spec_file(node.places[self._format].file)}
         left = [(path, self._now(path)) for path in sorted(in_code) if self._in_markdown(path) is None]
         named = [(path, story, self._files_left(path)) for path, story in left if story is not None]
         return [LeftStoryName(path, story, files) for path, story, files in named if files]

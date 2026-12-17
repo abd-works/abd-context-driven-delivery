@@ -35,8 +35,19 @@ CONTEXT_FOLDER = ".context"
 # A project keeps its story map in its `.context` and the map's scenarios and story tests in `story_tests` beside it,
 # one folder per epic and sub-epic.
 STORY_TESTS_FOLDER = "story_tests"
-# How a browser story test's name ends before its language's extension.
-SCREEN_SPEC_STEM = ".story.ui.spec"
+# How a story test that drives a screen ends before its language's extension: a browser story test, run by Playwright
+# against the real server (`.story.ui.spec`), or a page-tier story test, run by vitest on the page's own components
+# with no browser (`.story.ui.test`). Both say their story and scenarios by their describe names.
+SCREEN_SPEC_STEMS = (".story.ui.spec", ".story.ui.test")
+
+
+def is_screen_spec_file(file: "str | Path") -> bool:
+    """Whether the file at file is a story test that drives a screen, in a browser or on the page's own components: its
+    name holds one of SCREEN_SPEC_STEMS."""
+    name = str(file).replace("\\", "/").rpartition("/")[2]
+    return any(stem in name for stem in SCREEN_SPEC_STEMS)
+
+
 _MARKDOWN = ".md"
 # A story's own markdown file: `submit_order_story.test.md`, `submit_order_story.spec.md`.
 STORY_FILE_SUFFIXES = ("_story.test.md", "_story.spec.md")

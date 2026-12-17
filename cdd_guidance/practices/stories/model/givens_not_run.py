@@ -11,7 +11,7 @@ from harness.graph.file_texts import FileChangedOutside
 
 from cdd_guidance.practices.stories.model.comment_background import CommentBackground
 from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, StoryCall, every_call, story_calls
-from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM
+from cdd_guidance.practices.stories.model.story_map_files import is_screen_spec_file
 from cdd_guidance.practices.stories.model.story_test_copy import TEMPLATE, CopyNotTried, CopyStopped, StoryTestCopy
 from cdd_guidance.practices.stories.model.story_test_trial import TRIED
 
@@ -40,7 +40,7 @@ class GivensNotRun:
     def _said_of(self, file: str) -> Iterator[str]:
         try:
             text = "\n".join(line.rstrip("\r\n") for line in self._texts.of(self._root / file))
-            if SCREEN_SPEC_STEM in file:
+            if is_screen_spec_file(file):
                 yield f"{file}: CDD writes no Background in a browser story test: make {_set_up_said(text)} do what the Background says now"
                 return
             calls = story_calls(text, file.endswith(_PYTHON))

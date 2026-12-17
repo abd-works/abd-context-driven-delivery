@@ -43,7 +43,7 @@ from cdd_guidance.practices.stories.model.story_map import (
     StoryType,
     actors_in,
 )
-from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, source_at
+from cdd_guidance.practices.stories.model.story_map_files import is_screen_spec_file, source_at
 from cdd_guidance.practices.stories.model.reshaped_story_file import ReshapedStoryFile
 from harness.guidance.practice_formats import Reshaped, Written
 from cdd_guidance.practices.stories.model.story_recording import StorySources
@@ -683,7 +683,7 @@ class EpicFolders:
         epic_name = self._epic_name_in(story_file.text)
         folders = parts[:-1]
         epic_slug = (Name(epic_name).title_slug or "unnamed") if epic_name else ""
-        own = SCREEN_SPEC_STEM in parts[-1] or parts[-1].endswith(self._map.story_file_suffixes[0])
+        own = is_screen_spec_file(parts[-1]) or parts[-1].endswith(self._map.story_file_suffixes[0])
         if own and epic_slug != stem_slug and self._is_a_story_s_own(story_file, folders, stem_slug):
             slugs = folders[:-1]
         else:
@@ -700,7 +700,7 @@ class EpicFolders:
         stories = [Name(story.name).title_slug or "unnamed" for story in story_file.stories]
         if len(folders) < 2 or folders[-1] != stem_slug or stem_slug not in stories:
             return False
-        return len(stories) == 1 or SCREEN_SPEC_STEM in story_file.path
+        return len(stories) == 1 or is_screen_spec_file(story_file.path)
 
     def _take_stories(self, holder: Epic, story_file: StoryFile) -> None:
         """The file's stories onto the epic that holds them, each with where it is, the code it was written with, and

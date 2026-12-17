@@ -6,7 +6,7 @@
  * Story: Show Node Editor As Pane (.context/story-map.md, Edit Nodes In Practice Windows).
  */
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import type { NodeData } from '@cdd/harness/graph/graph'
@@ -31,22 +31,40 @@ class OnboardServer implements CddApi {
   }
 }
 
-let page: FilesPage
-
-beforeEach(() => {
-  page = new FilesPage(new OnboardServer(), linkTo('checkout-flow'), () => undefined, vi.fn())
-  render(<><NodeEditorPane nodes={page.nodes} sync={page.editorSync} /><FailureBandView page={page} /></>)
-})
-afterEach(cleanup)
-
+// One scenario's steps share the page they draw, each step an it, as the board's browser story tests write them, so the
+// Knowledge Graph reads the story and scenario from the describes and each step from its it.
 describe('Show Node Editor As Pane', () => {
   describe('A read again that fails after a Node Editor edit is told beside Saved', () => {
-    it('Given the Node Editor shows the story Onboard, with no Knowledge Graph tree beside it, When the Person renames Onboard and the read again fails, Then the Node Editor says Saved and the page tells that the chosen nodes were not read again, with the reason', async () => {
+    let page: FilesPage
+    let answer: (said: string) => void = () => undefined
+    let renamed: Promise<unknown> = Promise.resolve()
+
+    beforeAll(() => {
+      page = new FilesPage(new OnboardServer(), linkTo('checkout-flow'), () => undefined, vi.fn())
+      render(<><NodeEditorPane nodes={page.nodes} sync={page.editorSync} /><FailureBandView page={page} /></>)
+    })
+    afterAll(cleanup)
+
+    it('Given the Node Editor shows the story Onboard, with no Knowledge Graph tree beside it', async () => {
       await page.nodes.edit({ nodeId: 'onboard', name: 'Onboard', rules: [], node: ONBOARD })
       await waitFor(() => expect(page.nodes.edited?.node?.name).toBe('Onboard'))
+    })
+
+    it('When the Person renames Onboard to Join Up in the Node Editor', () => {
+      renamed = page.nodes.sending.sent(trees => trees, () => new Promise<string>(answered => { answer = answered }))
+    })
+
+    it('But the read again of the chosen nodes after the rename fails', async () => {
       vi.spyOn(page.nodes, 'readAgain').mockRejectedValue(new Error('the graph did not answer'))
-      await page.nodes.sending.sent(trees => trees, async () => 'answered')
+      answer('answered')
+      await renamed
+    })
+
+    it('Then the Node Editor says Saved', async () => {
       expect(await screen.findByText('Saved')).toBeTruthy()
+    })
+
+    it('And the page tells that the chosen nodes were not read again, with the reason the read failed', async () => {
       expect((await screen.findByLabelText('Failures')).textContent).toContain('The chosen nodes were not read again: the graph did not answer')
     })
   })

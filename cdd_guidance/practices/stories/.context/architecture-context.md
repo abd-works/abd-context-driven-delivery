@@ -21,8 +21,8 @@ This is the layout the scenarios and acceptance tests fidelities declare under `
 
 | Language | Story file | Format class |
 | --- | --- | --- |
-| TypeScript | `{story}/{story_snake}_story.test.ts` (also reads `_story.spec.ts`, `.story.shared.ts` and `.story.ui.spec.ts`) | *TypeScriptStoryMap* |
-| JavaScript | `{story}/{story_snake}_story.test.js` (also reads `_story.spec.js`, `.story.shared.js` and `.story.ui.spec.js`) | *JavaScriptStoryMap* |
+| TypeScript | `{story}/{story_snake}_story.test.ts` (also reads `_story.spec.ts`, `.story.shared.ts`, the browser story test `.story.ui.spec.ts` and the page-tier story test `.story.ui.test.ts` or `.story.ui.test.tsx`) | *TypeScriptStoryMap* |
+| JavaScript | `{story}/{story_snake}_story.test.js` (also reads `_story.spec.js`, `.story.shared.js`, `.story.ui.spec.js` and `.story.ui.test.js` or `.story.ui.test.jsx`) | *JavaScriptStoryMap* |
 | Python | `{story}/{story_snake}_story.test.py` (also reads `.story.shared.py`) | *PythonStoryMap* |
 
 Each story file opens with a comment naming its epic and its order on the map, imports `story` and `scenario` from the step library and the example values it uses, then holds one `story(...)` block per story with its backgrounds and `scenario(...)` blocks, each step written as a Given, When, Then, And, or But call with its code inside.

@@ -37,7 +37,7 @@ from harness.mcp.mcp_annotations import mcp
 from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.source_code import CallGraph
-from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, StoryMapFiles, is_story_map_file, map_files_beside, story_path_in
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEMS, StoryMapFiles, is_screen_spec_file, is_story_map_file, map_files_beside, story_path_in
 from cdd_guidance.practices.stories.model.term_links import ModelLinkText, term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
@@ -1922,7 +1922,7 @@ class Step(CodeHeld):
         """Each place a browser story test of format gives this step whose block opens with no step call, as in a test
         whose steps are read from its statements (*ScreenSpecFile*): the line its first statement starts on, which says
         none of the step's words. Issue #260: a rename waited there, holding back every later change of the test."""
-        return [at for holder, at in self.story_map.opened.code_places_of(self.read_path, format) if SCREEN_SPEC_STEM in at.file and not self.opens_at(holder, at)]
+        return [at for holder, at in self.story_map.opened.code_places_of(self.read_path, format) if is_screen_spec_file(at.file) and not self.opens_at(holder, at)]
 
     def story_tests_not_chosen(self) -> List[Tuple[str, str]]:
         """Each story test in a language the session has not chosen that runs this step, which its rename or removal
@@ -2632,7 +2632,6 @@ def _code_written_in(blocks: List["StoryTestBlock"]) -> List[Tuple[str, List[Tup
     return [(file, sorted(lines.items())) for file, lines in written.items()]
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Background(CodeHeld):
     """The state the scenarios of a story share, or one scenario starts from: its givens, each a step ``step.rename``
@@ -3423,7 +3422,7 @@ class Scenario(Grounded):
 
     def _left_by_browser_test(self, holder: Node, at: Location, step: Step) -> bool:
         """Whether its block at at is of a browser story test that has no place CDD can write step in."""
-        return SCREEN_SPEC_STEM in at.file and not self.put_taken_by(holder, at, "step_put", {"step": step.said_in_code(), "after": None})
+        return is_screen_spec_file(at.file) and not self.put_taken_by(holder, at, "step_put", {"step": step.said_in_code(), "after": None})
 
     def browser_tests_not_taking(self, step: Step) -> List[str]:
         """Each browser story test that holds this scenario and has no place CDD can write step in, with the step for
@@ -3446,7 +3445,7 @@ class Scenario(Grounded):
         told: Dict[Tuple[str, int], str] = {}
         for format in opened.code_formats_written(self):
             for block in opened.story_test_blocks(self.read_path, format):
-                if SCREEN_SPEC_STEM not in block.file:
+                if not is_screen_spec_file(block.file):
                     continue
                 if _TESTED_BY_ROW.search("\n".join(block.text)):
                     said = f"runs {self.name} in a loop over rows its own code holds, so add this example to them yourself: {cells}"
@@ -3475,7 +3474,7 @@ class Scenario(Grounded):
         is left as it is and holds back no later edit; a new example's answer says what the person adds there
         (``browser_tests_left_without``)."""
         examples = {example.name: example.cells() or example.name for example in self._own_rows()}
-        return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline}, skipping=(SCREEN_SPEC_STEM,))
+        return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline}, skipping=SCREEN_SPEC_STEMS)
 
     def steps_in(self, step_type: StepType) -> List[Step]:
         return [step for step in self.steps if step.step_type == step_type]
@@ -4159,7 +4158,7 @@ class Story(Grounded):
         places = opened.code_places_of(self.read_path, format)
         beside = [] if places else names.last_naming(self.read_path, path) or names.last_beside(self)
         if not beside and (not places or not any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format))):
-            return all(SCREEN_SPEC_STEM in str(file) for file in opened.files_under(self, frozenset({Format(format).extension})))
+            return all(is_screen_spec_file(file) for file in opened.files_under(self, frozenset({Format(format).extension})))
         shell = added.without_steps()
         put = all([self.put_in_code(holder, at, "scenario_put", {"scenario": shell}, shell) for holder, at in places])
         for block in beside:

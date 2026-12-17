@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from harness.annotations.name import Name
 from harness.agent_tools import agent_tool, agent_toolset
-from harness.installation.data_class import data_field, language_adapter
+from harness.installation.data_class import data_field
 from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import FilesOfEdit
@@ -361,7 +361,6 @@ class NoBuildingBlockNamed(LookupError):
         self.stereotypes = stereotypes
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class DomainClass(DomainNode, OoadClass):
     """A class of the DDD model: a Clean Engineering class that is one of the domain's building blocks, made with its
@@ -1410,7 +1409,6 @@ class DomainService(DomainClass):
     _semantic_type_name = "DomainService"
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class DomainEvent(DomainNode, Property):
     """One producer aggregate, one or many consumers, and a subject property."""

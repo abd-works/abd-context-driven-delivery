@@ -820,7 +820,7 @@ The scenarios a render brings, written onto the story file already there (`CodeS
 
 ## ScriptStoryMap : BraceStoryMap
 
-The story tree of a script language, TypeScript or JavaScript, which hold the same story files: a story test (`_story.test`), a shared story file (`.story.shared`), a screen spec (`.story.ui.spec`, read by *ScreenSpecFile* as one story for each `test.describe`), and the step library every story file imports. Nodes: ScriptStory. A language names its extension, its code language, its step library seed, and how a story file imports the step library.
+The story tree of a script language, TypeScript or JavaScript, which hold the same story files: a story test (`_story.test`), a shared story file (`.story.shared`), a screen spec, read by *ScreenSpecFile* as one story for each describe at its top, and the step library every story file imports. A screen spec is a browser story test, run by Playwright (`.story.ui.spec`, describing with `test.describe` and `test`), or a page-tier story test, run by vitest on the page's own components with no browser (`.story.ui.test`, describing with `describe` and `it`), and may end in the language's view extension (`.tsx`, `.jsx`); both are told by their names (`is_screen_spec_file`, `SCREEN_SPEC_STEMS` in `story_map_files.py`). Nodes: ScriptStory. A language names its extension and its view extension, its code language, its step library seed, and how a story file imports the step library.
 
 ------
 + story_test_folder: str

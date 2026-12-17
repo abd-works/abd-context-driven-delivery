@@ -42,12 +42,10 @@ class LanguageAdapter(Annotation):
         self.shares_file_views = shares_file_views
 
     def annotate(self, toolset: type) -> type:
-        """Record itself on toolset, after the languages of any adapter the class already carries, its own or a base
-        class's, each language named once: a practice annotates a node class whose base is annotated too, such as an
-        aggregate, which is a module."""
+        """Record itself on toolset, after the languages of any adapter the class already carries."""
         earlier = LanguageAdapter.recorded_on(toolset)
         if earlier is not None:
-            self.languages = tuple(dict.fromkeys((*earlier.languages, self.language)))
+            self.languages = (*earlier.languages, self.language)
         return super().annotate(toolset)
 
 

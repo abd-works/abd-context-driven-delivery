@@ -8,7 +8,6 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.edit_write import EditWrite
 from harness.graph.graph import Node
 from harness.graph.persistent_node import persisted
-from harness.installation.data_class import language_adapter
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.clean_engineering.model.folder_node import FolderNode
@@ -19,7 +18,6 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Package(FolderNode):
     """A folder of code with no module card, in a module or in another package. Its node tools add a package in it

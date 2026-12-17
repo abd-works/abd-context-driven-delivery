@@ -1,5 +1,7 @@
-"""ScreenSpecFile. A screen spec in TypeScript or JavaScript (``*.story.ui.spec.ts``, ``*.story.ui.spec.js``) read as
-the code of its stories' scenarios.
+"""ScreenSpecFile. A screen spec in TypeScript or JavaScript read as the code of its stories' scenarios: a browser story
+test, run by Playwright against the real server (``*.story.ui.spec.ts``, ``*.story.ui.spec.js``), or a page-tier story
+test, run by vitest on the page's own components with no browser (``*.story.ui.test.tsx``, ``*.story.ui.test.ts``). A
+page-tier story test writes ``describe`` for ``test.describe`` and ``it`` for ``test``, and is read the same way.
 
 A screen spec does what a person does on a page: each ``test.describe('Story', ...)`` at the top of the file is one
 story. Inside it, each ``test('Scenario', async ({ page }) => { ... })`` is one of its scenarios. A test that names its
@@ -37,9 +39,12 @@ from harness.graph.file_lines import text_at
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Scenario, Story
 
-# The call and its callback up to the `{` opening the callback's body: `test('Name', async ({ page }) => {`.
-_DESCRIBE = re.compile(r"\btest\.describe\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
-_TEST = re.compile(r"\btest\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
+# The call and its callback up to the `{` opening the callback's body: `test('Name', async ({ page }) => {`, or, in a
+# page-tier story test, `describe('Name', () => {` and `it('Name', async () => {`.
+_DESCRIBE = re.compile(r"\b(?:test\.)?describe\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
+_TEST = re.compile(r"\b(?:test|it)\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
+# What says a Playwright file is a screen spec, whatever its name.
+_PLAYWRIGHT_DESCRIBE = re.compile(r"\btest\.describe\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
 _CHECK = re.compile(r"\bexpect\s*\(")
 _SEED = re.compile(r"\b(?:write|seed|reset)\w*\s*\(")
 _KEYWORDS = {StepType.GIVEN: "Given", StepType.WHEN: "When", StepType.THEN: "Then"}
@@ -257,5 +262,6 @@ class ScreenSpecFile(StoryFile):
 
 
 def is_screen_spec(text: str) -> bool:
-    """True for the text of a screen spec: it describes its stories with ``test.describe(...)``."""
-    return bool(_DESCRIBE.search(text))
+    """True for the text of a browser story test, whatever its name: it describes its stories with
+    ``test.describe(...)``. A page-tier story test is told by its name (*is_screen_spec_file*)."""
+    return bool(_PLAYWRIGHT_DESCRIBE.search(text))

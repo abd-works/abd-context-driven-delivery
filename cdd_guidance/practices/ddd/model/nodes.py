@@ -62,7 +62,6 @@ from harness.graph.files_of_edit import FilesOfEdit
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, STEREOTYPES_OF_KIND, TacticalClass, root_marks
 from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
 from harness.guidance.practice_formats import FormatAdapter
-from harness.installation.data_class import language_adapter
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
@@ -476,7 +475,6 @@ class SectionNode(DomainNode):
         return None
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Aggregate(SectionNode, Module):
     """Knows its root entity and its integrations. The entity loads invariant objects."""
@@ -1166,7 +1164,6 @@ class Aggregate(SectionNode, Module):
         return any(part in roots for part in pascal_type_names(prop.type_hint or "")) and prop.type_hint.strip() not in roots
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class ContextMapping(DomainNode):
     """How one bounded context maps to another: a `Local → Remote` line its `.context/bounded-context.md` lists, on
@@ -1304,7 +1301,6 @@ class ContextFile:
         return next((index for index, line in enumerate(self._lines) if _CONTEXT_ARROW.match(line.strip())), len(self._lines))
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class BoundedContext(SectionNode, Module):
     """A module of aggregates. A nested context is a context whose parent is a context."""

@@ -1,8 +1,10 @@
 """ScriptStoryMap. Story files in the script languages, TypeScript and JavaScript: one model reads and writes both.
 
 The two languages hold the same story files: a story test (``{story}_story.test``), a shared story file the tiers
-replay (``.story.shared``), a screen spec (``.story.ui.spec``), an examples module in an ``examples`` folder, and the
-step library (``story-test``) every story file imports. A language names only its extension, its code language, the
+replay (``.story.shared``), a screen spec (a browser story test, ``.story.ui.spec``, or a page-tier one,
+``.story.ui.test``, which may end in the language's view extension, ``.tsx`` or ``.jsx``, since it draws the page's
+components), an examples module in an ``examples`` folder, and the step library (``story-test``) every story file
+imports. A language names only its extension, its code language, the
 step library it seeds a new tree with, and how a story file imports that library.
 """
 
@@ -16,15 +18,17 @@ from typing import Dict, Optional
 from cdd_guidance.practices.stories.model.brace_story import BraceStory, BraceStoryMap, BraceStoryWriting
 from cdd_guidance.practices.stories.model.screen_spec_file import ScreenSpecFile, is_screen_spec
 from cdd_guidance.practices.stories.model.story_file import StoryFile
-from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEMS, is_screen_spec_file
 
 # How a story file's name ends before its language's extension; the first is the one a language writes.
-_STORY_FILE_STEMS = ("_story.test", "_story.spec", ".story.shared", SCREEN_SPEC_STEM)
+_STORY_FILE_STEMS = ("_story.test", "_story.spec", ".story.shared", *SCREEN_SPEC_STEMS)
 
 
-def script_story_file_suffixes(extension: str) -> tuple[str, ...]:
-    """How a story file ends in the script language whose files end with extension (``.ts``, ``.js``)."""
-    return tuple(f"{stem}{extension}" for stem in _STORY_FILE_STEMS)
+def script_story_file_suffixes(extension: str, view_extension: str) -> tuple[str, ...]:
+    """How a story file ends in the script language whose files end with extension (``.ts``, ``.js``), and whose
+    components are written in files ending with view_extension (``.tsx``, ``.jsx``), which a screen spec drawing them
+    may end with too."""
+    return (*(f"{stem}{extension}" for stem in _STORY_FILE_STEMS), *(f"{stem}{view_extension}" for stem in SCREEN_SPEC_STEMS))
 
 
 class ScriptStory(BraceStory):
@@ -76,9 +80,9 @@ class ScriptStoryMap(BraceStoryMap):
         return f"{self.story_test_import_path}{self.LEAF_EXTENSION}"
 
     def story_file(self, path: str, content: str, project: Optional[Path] = None) -> StoryFile:
-        """The story file at path: a screen spec, read from its describes and tests, or any other, read block by
-        block."""
-        if is_screen_spec(content):
+        """The story file at path: a screen spec, named as one or describing its tests with ``test.describe``, read from
+        its describes and tests, or any other, read block by block."""
+        if is_screen_spec_file(path) or is_screen_spec(content):
             return ScreenSpecFile(self, path, content, project if project is not None else self.project)
         return super().story_file(path, content, project)
 

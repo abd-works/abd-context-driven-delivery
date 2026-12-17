@@ -26,7 +26,6 @@ from harness.graph.node_add import NodeAdd
 from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
-from harness.installation.data_class import language_adapter
 
 from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
@@ -80,7 +79,6 @@ class StoryStep:
         return {"kind": self.kind, "label": self.label, "step": self.run_target}
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Interaction(UxNode):
     """One When→Then pair of a scenario carried out on a screen: the When, with its And and But, is what sets it off
@@ -583,7 +581,6 @@ class ServesStories(UxNode):
         return [*(link.written for link in self.links_of(kind)), *self.links_without_path.get(kind, [])]
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Control(ServesStories):
     """A control on a region: its type, the label it shows, the field it shows the value of (*bound_field*, the
@@ -763,7 +760,6 @@ class StoryDemoControl(Control):
         self.item_label = source.item_label
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Region(UxNode):
     """A named area of a screen, which the layout area it fills (*area*) places, holding the controls shown there, and
@@ -795,7 +791,6 @@ class Region(UxNode):
         self._renumber(self.controls)
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Screen(ServesStories):
     """One screen of the map, with the stories, scenarios, and steps it serves."""
@@ -1067,7 +1062,6 @@ class UxComponent(UxNode):
     facts_not_edited = {"belongsTo": "a transition, content type or nav component belongs to the one map its file holds, as a screen does"}
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class Transition(UxComponent):
     """A way from one screen of the map to another: the screen it leaves (``from_screen``), the screen it goes to (``to_screen``),
@@ -1144,7 +1138,6 @@ class Transition(UxComponent):
         self._trigger = trigger
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class ContentType(UxComponent):
     """A kind of content the map's screens show, such as a book or a review: where it stands among the others
@@ -1170,7 +1163,6 @@ class ContentType(UxComponent):
         self.key_actions: List[str] = []
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class NavComponent(UxComponent):
     """A navigation component of the map, such as a top nav or a footer: the kind of navigation it is (*ux_type*) and
@@ -1232,7 +1224,6 @@ class ContextShapeNotKept(OwnLinesNotWritten):
                      "such as a note nested under another; nothing was written there, so move or reshape those lines in the file first",)
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class UxContext(UxNode):
     """The map's one context: the notes its screens are designed around and the invariants every screen keeps, drawn on

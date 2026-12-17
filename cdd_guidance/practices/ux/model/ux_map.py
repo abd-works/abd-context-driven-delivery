@@ -14,7 +14,6 @@ from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
 from harness.guidance.practice_formats import FormatAdapter, TextOrData
-from harness.installation.data_class import language_adapter
 
 from .collections import ContentTypes, NavComponents, Transitions
 from .nodes import ContentType, Control, Interaction, NavComponent, Region, Screen, ServesStories, StoryDemoControl, Transition, UxContext
@@ -41,7 +40,6 @@ class ScreenNotOnMap(KeyError):
         self.name = name
 
 
-@language_adapter(language="typescript")
 @agent_toolset
 class UxMap(UxNode, FormatAdapter):
     """A UX map: its screens, the transitions between them, its content types and navigation components, and its

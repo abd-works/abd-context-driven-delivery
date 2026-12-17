@@ -1,4 +1,4 @@
-"""ScreenSpecSpans. The call a browser story test (*ScreenSpecFile*) writes a story, a scenario or a step as, read from
+"""ScreenSpecSpans. The call a browser or page-tier story test (*ScreenSpecFile*) writes a story, a scenario or a step as, read from
 its block for one edit: its words written again, and its steps put in, moved or taken out, every other line as read. A
 step put in is called as the test calls its other steps, and throws until the person writes what it does on the page."""
 
@@ -20,8 +20,9 @@ _WORDS = r"(?P<q>['\"`])(?P<words>(?:\\.|(?!(?P=q)).)*)(?P=q)(?=\s*[,)])"
 # A value a name or a step says from a loop over an outline's examples, `${row.kind}`, by the column it is.
 _VALUE = re.compile(r"\$\{[^{}]*?(?P<column>\w+)\}")
 _COLUMN = re.compile(r"\{(?P<column>\w+)\}")
-# A story or a scenario, `test.describe('Open Any Board', `, or a scenario or a step of one, `test('Open a board', `.
-NAMED_CALL = re.compile(rf"\btest(?:\.describe)?\(\s*{_WORDS}", re.S)
+# A story or a scenario, `test.describe('Open Any Board', `, or a scenario or a step of one, `test('Open a board', `;
+# in a page-tier story test, run by vitest, `describe('Open Any Board', ` and `it('Then the board shows', `.
+NAMED_CALL = re.compile(rf"\b(?:test(?:\.describe)?|describe|it)\(\s*{_WORDS}", re.S)
 # A step a test names, `step(page, 'When the Person opens it', `.
 STEP_CALL = re.compile(rf"\bstep\(\s*\w+\s*,\s*{_WORDS}", re.S)
 _STEP_KEYWORDS = ("given", "when", "then", "and", "but")

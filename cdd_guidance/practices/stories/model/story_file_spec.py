@@ -37,6 +37,12 @@ with description("a story file in code"):
     with it("should be a screen spec when TypeScript describes tests"):
         expect(TypeScriptStoryMap().story_file("pay.story.ui.spec.ts", _SCREEN)).to(be_a(ScreenSpecFile))
 
+    with it("should be a screen spec when its name says it is a page-tier story test, which vitest runs with describe and it"):
+        expect(TypeScriptStoryMap().story_file("pay.story.ui.test.tsx", "describe('Pay by card', () => {});\n")).to(be_a(ScreenSpecFile))
+
+    with it("should be a story file in TypeScript when it is a page-tier story test written in TSX"):
+        expect(TypeScriptStoryMap().is_story_file("story_tests/pay/pay.story.ui.test.tsx")).to(equal(True))
+
     with it("should be read block by block in TypeScript otherwise"):
         expect(TypeScriptStoryMap().story_file("pay_story.test.ts", "story('Pay by card', () => {});\n")).to(be_a(BraceStoryFile))
 

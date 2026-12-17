@@ -1,6 +1,4 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { BackgroundClientGenerated } from '@cdd/practices/stories/model/background';
-import { BackgroundViewGenerated } from '@cdd/practices/stories/model/background-views';
 import { EpicClientGenerated } from '@cdd/practices/stories/model/epic';
 import { EpicViewGenerated } from '@cdd/practices/stories/model/epic-views';
 import { ExampleClientGenerated } from '@cdd/practices/stories/model/example';
@@ -18,10 +16,17 @@ import { StoryMapViewGenerated } from '@cdd/practices/stories/model/story-map-vi
 import { ReadOnlyField } from '@cdd/cdd-views';
 import type { CddApi } from '@cdd/cdd-shared';
 import type { NodeData } from '@cdd/harness/graph/graph';
-import { offeredBeside, type NodeGraphViews } from '@graph-app/graph/node-graph-views';
+import type { NodeGraphViews } from '@graph-app/graph/node-graph-views';
 
 // A node's children, drawn by their names: the tree beside the Node Editor draws each child as an entry of its own.
 const childrenNamed = (label: string, children: readonly { name: string }[]) => <ReadOnlyField label={label} value={children.map((child) => child.name)} />;
+
+// Draws nothing in place of each operation a node's entry in the tree, or the Node Editor around the view, already offers:
+// Rename in the Node Editor, the ✕ that removes a node and asks first, the drag that moves it, and Add Child To. Two
+// controls for one operation soon disagree.
+function offeredBeside<Operation extends string>(...operations: Operation[]): Partial<Record<Operation, () => null>> {
+  return Object.fromEntries(operations.map((operation) => [operation, () => null])) as Partial<Record<Operation, () => null>>;
+}
 
 // The Stories nodes as the Knowledge Graph Explorer draws and edits them: each node type's generated client, its
 // generated whole view over the client named by the node's place, which reads the node's own values (its show operation)
@@ -98,14 +103,6 @@ export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews 
           fields={{ ands: (step) => childrenNamed('And', step.ands) }}
           operations={offeredBeside('rename', 'remove', 'moveBefore')}
         />
-      ),
-      children: [],
-    })
-    .register('Background', {
-      tools: 'background',
-      client: BackgroundClientGenerated.named,
-      whole: (api, node) => (
-        <BackgroundViewGenerated client={BackgroundClientGenerated.named(api, node.file_named_by_tools, node.path)} operations={offeredBeside('rename', 'remove')} />
       ),
       children: [],
     })
