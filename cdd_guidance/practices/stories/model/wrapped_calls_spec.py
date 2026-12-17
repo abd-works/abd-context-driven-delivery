@@ -196,6 +196,15 @@ with description("a story test whose calls are wrapped over lines") as self:
             added = '        with when("the Person presses the list"):\n            raise NotImplementedError\n'
             expect(self.moved).to(equal(IN_PYTHON.replace(first + then, then + first + added)))
 
+    with context("in Python, with a Then added after the Then of a scenario whose last calls are wrapped"):
+        with before.all:
+            project = Wrapped(PYTHON)
+            project.edit("scenario.new_step", "open-a-board", step_type="then", text="the board flashes")
+            self.text = project.text
+
+        with it("should write it as an And after the scenario's last wrapped call"):
+            expect(self.text).to(contain(_python("but_", *STAYS) + '        with and_("the board flashes"):\n            raise NotImplementedError\n'))
+
     with context("in TypeScript"):
         with before.all:
             self.taken, self.text, self.moved = removals_in(TYPESCRIPT), renames_in(TYPESCRIPT), steps_in(TYPESCRIPT)

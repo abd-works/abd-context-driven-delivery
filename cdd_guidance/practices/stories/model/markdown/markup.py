@@ -32,11 +32,23 @@ STEP_OPENED = re.compile(r"^\s*(?:\*(?:Given|When|Then|And|But)\*|[-*]\s+(?:Give
 
 
 def strip_backticks(text: str) -> str:
-    """The text without the backticks wrapped around it."""
+    """The text without the backticks wrapped around it, when they are one code span around the whole of it. Text that
+    starts with one code span and ends with another, as "`import re` then `class A:`", is read as written, since its
+    first and last backticks wrap two names, not the text (card 23c02f1e52b6)."""
     s = text.strip()
-    while s.startswith("`") and s.endswith("`") and len(s) >= 2:
-        s = s[1:-1].strip()
+    while (inner := _one_code_span(s)) is not None:
+        s = inner.strip()
     return s
+
+
+def _one_code_span(text: str) -> Optional[str]:
+    """What the code span text is wrapped in holds, when text is one span: the run of backticks it opens with closes it
+    at its end and nowhere before, as markdown closes a span at the next run of as many backticks; none otherwise."""
+    fence = text[: len(text) - len(text.lstrip("`"))]
+    inner = text[len(fence): len(text) - len(fence)]
+    if not fence or len(text) < 2 * len(fence) + 1 or not text.endswith(fence) or inner.endswith("`"):
+        return None
+    return None if re.search(rf"(?<!`){fence}(?!`)", inner) else inner
 
 
 def strip_markup(text: str) -> str:

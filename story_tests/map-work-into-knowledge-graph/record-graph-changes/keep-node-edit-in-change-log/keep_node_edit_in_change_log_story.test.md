@@ -178,3 +178,9 @@ story.persist(change)
 *When* the Agent adds a member to the class through ooad-class.new_member, named by its card and by its code, and a step to the scenario through scenario.new_step, without a graph.synch first  
 *Then* each edit is answered, refusing nothing and telling the chat no hand edit  
   *And* the class's code and the story test hold what was written by hand and what each edit wrote
+
+#### Scenario: A step logged before a Then was chained as an And is written in the story test as its scenarios file holds it
+
+*Given* a scenario's Python story test waits on a step added from the change log, a Then after the scenario's Then, kept from before a Then after a Then was chained as an And, and the scenarios file holds it as a Then of its own  
+*When* the **Agent** synchs the scenarios file  
+*Then* the story test writes the step as a Then of its own, as the scenarios file holds it, and the synch names no story test left unwritten

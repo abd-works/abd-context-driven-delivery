@@ -278,6 +278,16 @@ with description("an outline whose Python story test writes each row as a scenar
         with it("should fail in Python for nothing"):
             expect(self.project.python_failure).to(equal(""))
 
+    with context("with a Then added after the outline's Then"):
+        with before.all:
+            self.project = edited("scenario.new_step", OUTLINE, step_type="then", text="the list marks the {kind}")
+
+        with it("should write it as an And in each row's scenario, with the row's cell"):
+            expect(self.project.text_of(TEST)).to(contain('with and_("the list marks the whiteboard"):', 'with and_("the list marks the drawing"):'))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
     with context("with a step continued"):
         with before.all:
             self.project = edited("step.new_continuation", f"{OUTLINE}/step-2", keyword="And", text="the list marks the {kind}")

@@ -112,6 +112,16 @@ with description("a scenario that the story's own story test and the shared one 
             expect(own).to(contain('        with when("the Person shows the board"):\n            raise NotImplementedError\n        with and_("it stays open"):\n'))
             expect(shared).to(contain('    @s.when("the Person shows the board")\n    def _(world):\n        raise NotImplementedError\n\n    @s.and_("it stays open")\n'))
 
+    with context("that had a Then added after its Then"):
+        with before.all:
+            self.project = edited(("scenario.new_step", {"read_path": SCENARIO, "step_type": "then", "text": "the list closes"}))
+
+        with it("should write it as an And after the Then in both"):
+            own, shared, failure = said(self.project)
+            expect(failure).to(equal(""))
+            expect(own).to(contain('        with then("the board opens"):\n            expect(self.boards.is_open).to(equal(True))\n        with and_("the list closes"):\n'))
+            expect(shared).to(contain('    @s.and_("the list closes")\n'))
+
     with context("that was removed"):
         with before.all:
             self.project = edited(("scenario.remove", {"read_path": SCENARIO}))

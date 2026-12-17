@@ -95,6 +95,17 @@ SEQUENCES = {
 OF_AN_OUTLINE = ("a step moved", "a step renamed, then the one before it removed", "a step added, then another removed")
 
 
+def held_then_waiting(*later: tuple) -> tuple[str, BoardsProject]:
+    """A Then added after the scenario's Then, then each of later, all waiting for Python as a server starts, the
+    scenarios file holding the Then as one of its own, as the tool before card 27a56b0a00bc wrote it; its change-log
+    entry is the same new_step. The scenarios file, and the project the changes waited in."""
+    at_once = BoardsProject({MAP_FILE: FILES[MAP_FILE], SCENARIOS_FILE: FILES[SCENARIOS_FILE], TEST: STORY_TEST})
+    for tool, arguments in (added("the list shows it", "then"), *later):
+        at_once.call_from_chat(tool, **arguments)
+    held = at_once.text_of(SCENARIOS_FILE).replace("*And* the list shows it", "*Then* the list shows it")
+    return held, BoardsProject({MAP_FILE: at_once.text_of(MAP_FILE), SCENARIOS_FILE: held, TEST: STORY_TEST}, at_once.changes, python_passed=0, shown_first=MAP_FILE)
+
+
 class WaitedAndAtOnce:
     """The same edits made twice from files: each written in Python at once, and all waiting as a server starts whose
     first call shows the story map alone; the story test each leaves, and what the second told the person."""
@@ -198,6 +209,21 @@ with description("changes of a scenario's steps waiting for its Python story tes
         with it("should be written as at once in each with a step added, then another removed"):
             both = self.of["a step added, then another removed"]
             expect(left(both)).to(equal(as_at_once(both)))
+
+    with context("where a Then added after the last Then waits from before new_step chained it, the scenarios file holding it as a Then of its own"):
+        with before.all:
+            self.held_then, self.waited = held_then_waiting()
+
+        with it("should write the step in the story test as a Then of its own, as the scenarios file holds it"):
+            expect([self.held_then.count("*Then*"), self.waited.python_failure, self.waited.text_of(TEST).count('with then("the list shows it"):')]).to(equal([2, "", 1]))
+
+    with context("where that Then waits with the When before it removed after it"):
+        with before.all:
+            self.held_then, self.waited = held_then_waiting(removed("step-2"))
+
+        with it("should write the Then of its own and take the When out, telling nothing"):
+            test = self.waited.text_of(TEST)
+            expect([self.waited.python_failure, test.count('with then("the list shows it"):'), test.count('with when(')]).to(equal(["", 1, 0]))
 
     with after.all:
         made = getattr(self, "made_describe", None)

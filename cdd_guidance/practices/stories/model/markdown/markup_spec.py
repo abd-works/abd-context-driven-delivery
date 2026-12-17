@@ -5,6 +5,7 @@ from expects import be_none, equal, expect
 from mamba import context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.markup import ExampleRowLine, MarkdownExample, MarkdownStep, table_cells, table_line
+from cdd_guidance.practices.stories.model.markdown.scenario_parts import ExamplesTable
 
 
 def _step_read_from(line: str, keyword: str, text: str) -> MarkdownStep:
@@ -30,6 +31,27 @@ with description("a line of a markdown table"):
     with context("that is no table line"):
         with it("should hold no cells"):
             expect(table_cells("*Given* a cart")).to(be_none)
+
+
+def _row_read(*lines: str) -> dict:
+    """The example the last of lines gives, read under an Examples heading after the lines before it."""
+    table = ExamplesTable()
+    table.heading("examples", 4, "Examples")
+    for line in lines[:-1]:
+        table.row(line)
+    return table.row(lines[-1])
+
+
+with description("a cell of an outline's Examples table"):
+    with context("written as one name of the code in backticks"):
+        with it("should read as the name without its backticks"):
+            expect(_row_read("| change | code |", "| --- | --- |", "| an import | `from typing import TypedDict` |")["code"]).to(equal("from typing import TypedDict"))
+
+    # Write Node Edit To Code, the outline of a Python class edit writing its imports, rows 1 and 4 (card 23c02f1e52b6).
+    with context("starting and ending with two names of the code, each in its own backticks"):
+        with it("should read as written, each name keeping its backticks"):
+            cell = "`from typing import TypedDict` after its doc comment, and `class ChangeLog(TypedDict):`"
+            expect(_row_read("| change | code |", "| --- | --- |", f"| an import | {cell} |")["code"]).to(equal(cell))
 
 
 with description("a step read from its line, saying something new"):

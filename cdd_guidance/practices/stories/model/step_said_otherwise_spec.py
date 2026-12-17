@@ -127,6 +127,15 @@ with description("an edit of a step whose story test writes other steps than its
             expect([self.edit.shared, self.edit.browser, self.edit.waits]).to(equal([SHARED, OPEN_TESTS, []]))
             expect(self.edit.left).to(contain(f"{SHARED_FILE}\nwrites no step saying the board opens"))
 
+    # A Then after the scenario's last Then is chained onto it as an And, so it goes where a line chained onto step-5 goes.
+    with context("that adds a Then after the scenario's last Then, no line of the story tests given to it"):
+        with before.all:
+            self.edit = StepEdit("scenario.new_step", "", step_type="then", text="a toast says so")
+
+        with it("should put it in as an And nowhere, and name each story test that lacks its Then"):
+            expect([self.edit.shared, self.edit.browser, self.edit.waits]).to(equal([SHARED, OPEN_TESTS, []]))
+            expect(self.edit.left).to(contain(f"{SHARED_FILE}\nwrites no step saying the board opens"))
+
     # A When, a step of its own after the scenario's Then: a Then would be chained onto that Then (card 27a56b0a00bc).
     with context("that adds a step"):
         with before.all:

@@ -45,11 +45,12 @@ class _StepsInTest:
     """The steps one story test writes a scenario as, each with the lines chained onto it, which each change waiting is
     made on in turn."""
 
-    def __init__(self, scenario: Scenario, node: Node, at: Location, format: str) -> None:
+    def __init__(self, scenario: Scenario, node: Node, at: Location, format: str, chains_same_kind: bool = True) -> None:
         self.scenario = scenario
         self.node = node
         self.at = at
-        self.chains = [[_StepHeld(_CONTINUED if chained else kind, line) for chained, (line, kind, _) in enumerate(chain)] for chain in scenario.steps_written_in_code(format, at.file)]
+        self.chains_same_kind = chains_same_kind
+        self.chains =[[_StepHeld(_CONTINUED if chained else kind, line) for chained, (line, kind, _) in enumerate(chain)] for chain in scenario.steps_written_in_code(format, at.file)]
 
     @property
     def are_as_on_map(self) -> bool:
@@ -78,8 +79,9 @@ class _StepsInTest:
         they hold no step where it was made."""
         if change.operation == "new_step":
             kind = str(change.arguments["step_type"]).strip().lower()
-            if self.chains and self.chains[-1][0].kind == kind:
-                # A step of the last step's type is chained onto it as an And (*Scenario* ``new_step``).
+            if self.chains_same_kind and self.chains and self.chains[-1][0].kind == kind:
+                # A step of the last step's type is chained onto it as an And (*Scenario* ``new_step``); one logged
+                # before new_step chained it (card 27a56b0a00bc) is a step of its own, as its scenarios file holds it.
                 self.chains[-1].append(_StepHeld(_CONTINUED))
                 return self.chains[-1][-1]
             self.chains.append([_StepHeld(kind)])
@@ -125,6 +127,7 @@ class StepChangesWaiting:
         self._change = change
         self._format = format
         self._call = call
+        self._chains_same_kind = True
 
     def written(self) -> list[str]:
         """Write the change in each story test that writes its scenario, on the step it was made on there, and answer the
@@ -138,7 +141,7 @@ class StepChangesWaiting:
             return []
         holders = [scenario, *(scenario.runs_in(self._format).scenarios_of(scenario) if scenario.is_outline else [])]
         places = [(holder, file) for holder in holders for file in self._files_of(holder)]
-        if not places or not all(self._lined_up(self._steps_in(*each)) for each in places):
+        if not places or not self._lines_up_in(places):
             return []
         left = []
 
@@ -181,7 +184,19 @@ class StepChangesWaiting:
 
     def _steps_in(self, scenario: Scenario, file: str) -> _StepsInTest:
         node, at = next(each for each in scenario.story_map.opened.code_places_of(scenario.read_path, self._format) if each[1].file == file)
-        return _StepsInTest(scenario, node, at, self._format)
+        return _StepsInTest(scenario, node, at, self._format, self._chains_same_kind)
+
+    def _lines_up_in(self, places: list[tuple[Scenario, str]]) -> bool:
+        """Whether the changes waiting line up in the story test of each place, a step added of its scenario's last
+        step's type chained onto it as an And, as ``new_step`` adds it now; or else each such step as one of its own, as
+        ``new_step`` added it before card 27a56b0a00bc and its scenarios file still holds it. The way that lines up is
+        the one the changes are written by."""
+        for chains_same_kind in (True, False):
+            self._chains_same_kind = chains_same_kind
+            if all(self._lined_up(self._steps_in(*each)) for each in places):
+                return True
+        self._chains_same_kind = True
+        return False
 
     def _lined_up(self, steps: _StepsInTest) -> bool:
         """Make every change waiting on steps; whether each found its step, and they are then as the scenarios file
