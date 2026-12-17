@@ -13,7 +13,8 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import projects_closed
 from harness.graph.change_log import FidelityFormat
-from harness.graph.edit_in_log import EditInLog
+from harness.graph.edit_in_log import EditInLog, EditProcess, FileWrite
+from harness.graph.files_waiting import edits_held
 from harness.graph.refused_writes_spec_support import files_held_open
 from harness.graph.waiting_shop_spec_support import CALLER, CARD, FILES, MINE, TASK, TASK_GO, Shop, called, checked_out_in, held_open, refusing
 from space.session.spec_support.throwaway_project import ThrowawayProject
@@ -346,3 +347,19 @@ with description("a file that waits for an edit made on another branch"):
 
         with it("should be written once its branch is back with its files"):
             expect((self.texts_back, self.callers_back)).to(equal((TASK, ["use/module/second work/task/run"])))
+
+
+# Card 48021480a0cb: write_node_edit_to_code's story test waited for ever for two edits, the second rewording a step the
+# first put in, since each edit was held against the file alone and the first's wording was no longer in it.
+with description("the edits a file waits for, held against its text as somebody else wrote it"):
+    with before.all:
+        step = 'with then("the edit is refused"):\n'
+        first = EditInLog(EditProcess.current(), writes=[FileWrite("story.py", "scenario\n", "scenario\n" + step)])
+        second = EditInLog(EditProcess.current(), writes=[FileWrite("story.py", "scenario\n" + step, 'scenario\nwith then("the edit is refused, naming the file"):\n')])
+        self.edits = [first, second]
+
+    with it("should be held by a text with what the last of them left, a step the first put in reworded by the second"):
+        expect(edits_held(self.edits, "story.py", 'scenario\nwith then("the edit is refused, naming the file"):\n    pass\n')).to(equal(True))
+
+    with it("should not be held by a text with only what the first left"):
+        expect(edits_held(self.edits, "story.py", 'scenario\nwith then("the edit is refused"):\n')).to(equal(False))
