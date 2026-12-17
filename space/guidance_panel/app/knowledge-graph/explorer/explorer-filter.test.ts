@@ -143,6 +143,25 @@ describe('a Knowledge Graph whose change log cannot say which nodes changed', ()
   });
 });
 
+// Card 99925a1a339f: an edit made while the read the pane opened with was still out read no entry, since none was shown,
+// so the pane showed what that read answered, begun before the edit ('A read answered after a newer one never shows its
+// trees', Render Practice Graph In Practice Explorer).
+describe('a Knowledge Graph showing no tree yet', () => {
+  it('should read the whole trees again for a change log that cannot say which nodes changed', async () => {
+    let treesRead = 0;
+    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE);
+    await filter.rootsChanged();
+    expect(treesRead).toBe(1);
+  });
+
+  it('should read the whole trees again for an edit it names', async () => {
+    let treesRead = 0;
+    const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE);
+    await filter.changedAt(REMOVED);
+    expect(treesRead).toBe(1);
+  });
+});
+
 // From the review of card ad6c6621f2ec: a read again that failed was taken as read, so the entry kept what it showed
 // before the edit until some later edit named it.
 describe('a Knowledge Graph whose read again of an entry fails', () => {
