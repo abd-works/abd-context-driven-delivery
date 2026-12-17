@@ -194,3 +194,10 @@
 *Then* the shared story test names Close Any Board in the call that declares Open a board, its block after Close a board's  
   *And* the browser story test holds Open a board's describe inside Close Any Board's, after Close a board's  
   *And* no format waits for the move
+
+#### Scenario: A scenario moved to a story named with an apostrophe goes into the describe of that story in the browser story test
+
+*Given* the shared story test of Open Boards declares Open a board under Open Any Board and Close a board under Close Someone's Board, and its browser story test describes Close Someone's Board with the apostrophe escaped  
+*When* the Agent moves Open a board under Close Someone's Board through scenario.move_under  
+*Then* the browser story test holds one describe of Close Someone's Board, with Open a board's describe inside it after Close a board's  
+  *And* no format waits for the move

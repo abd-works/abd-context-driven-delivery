@@ -215,6 +215,8 @@ def _described(story: str, *scenarios: str) -> str:
 
 _OPEN, _CLOSE = ("Open a board", "the board opens"), ("Close a board", "the board closes")
 _BROWSER_HEAD = "import { test } from '@playwright/test'\n\n"
+# Close Someone's Board as a browser story test writes it in a describe quoted with apostrophes.
+_SOMEONES_DESCRIBED = "Close Someone\\'s Board"
 
 
 def paths_in(answered: object) -> list[str]:
@@ -535,5 +537,17 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             expect(self.project.shared).to(equal(f"{head}{closed}\n\n\n{moved}"))
         with and_("the browser story test holds Open a board's describe inside Close Any Board's, after Close a board's"):
             expect(self.project.text_of(_BROWSER_TEST)).to(equal(f"{_BROWSER_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described('Close Any Board', _CLOSE, _OPEN)}"))
+        with and_("no format waits for the move"):
+            expect((self.project.synch(), self.project.failure_of("python"), self.project.failure_of("typescript"))).to(equal(([], "", "")))
+    with scenario("A scenario moved to a story named with an apostrophe goes into the describe of that story in the browser story test"):
+        with given("the shared story test of Open Boards declares Open a board under Open Any Board and Close a board under Close Someone's Board, and its browser story test describes Close Someone's Board with the apostrophe escaped"):
+            someones = {file: text.replace("Close Any Board", "Close Someone's Board") for file, text in TWO_STORIES.items()}
+            browser = f"{_BROWSER_HEAD}{_described('Open Any Board', _OPEN)}\n{_described(_SOMEONES_DESCRIBED, _CLOSE)}"
+            self.project = BoardsProject({**someones, _BROWSER_TEST: browser})
+            self.project.call_from_chat("story-map.activate_format", file=SCENARIOS_FILE, format="typescript")
+        with when("the Agent moves Open a board under Close Someone's Board through scenario.move_under"):
+            self.project.call_from_chat("scenario.move_under", file=SCENARIOS_FILE, read_path=OPEN_A_BOARD, parent={"file": MAP_FILE, "read_path": "show-boards/open-boards/close-someone-s-board"})
+        with then("the browser story test holds one describe of Close Someone's Board, with Open a board's describe inside it after Close a board's"):
+            expect(self.project.text_of(_BROWSER_TEST)).to(equal(f"{_BROWSER_HEAD}test.describe('Open Any Board', () => {{\n}})\n\n{_described(_SOMEONES_DESCRIBED, _CLOSE, _OPEN)}"))
         with and_("no format waits for the move"):
             expect((self.project.synch(), self.project.failure_of("python"), self.project.failure_of("typescript"))).to(equal(([], "", "")))
