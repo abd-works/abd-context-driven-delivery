@@ -16,6 +16,7 @@ class FakeHub implements CddApi {
     this.calls.push({ path, body });
     if (path === '/windows/join' && this.isRestarting) throw new Error('The cdd server is not connected');
     if (path === '/windows/since') return this.waiting.splice(0) as Result;
+    if (path === '/windows/new-window-id') return `${String(body.kind)}-a1b2c3` as Result;
     return { ...NO_WINDOWS, version: 4 } as Result;
   }
 
@@ -171,6 +172,28 @@ class SlowHub implements CddApi {
     asked.answer({ version, windows: [{ window: 'graph-1', kind: 'knowledge-graph', title: 'Knowledge Graph', sync }] });
   }
 }
+
+// Card c4f072ef9c9d: the hub gives a window its id (Windows.new_window_id), of a kind the hub knows, and the tab keeps
+// it across a reload, so the hub does not count the window twice.
+describe('a window opened in a tab that keeps no id for it', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  async function joined(hub = new FakeHub()) {
+    const sync = new WindowSync(hub, 'content-viewer', 'Content Viewer', () => undefined);
+    await sync.followNow();
+    return { hub, sync };
+  }
+
+  it('should join with the id the hub gave it', async () => {
+    const { hub } = await joined();
+    expect(hub.calls.filter((call) => call.path === '/windows/join').map((call) => call.body.window)).toEqual(['content-viewer-a1b2c3']);
+  });
+
+  it('should keep that id for the tab', async () => {
+    await joined();
+    expect(new WindowSync(new FakeHub(), 'content-viewer', 'Content Viewer', () => undefined).id).toBe('content-viewer-a1b2c3');
+  });
+});
 
 // Card d3f8c9ab4cb8: an answer that left the hub before a person's choice, and arrived after it, drew the window as it
 // was before, so the Parent mark flipped back until the next ask.

@@ -1,14 +1,10 @@
 import type { CddApi } from '@cdd/cdd-shared';
 import { WindowsClientGenerated, type WindowMessageData, type WindowsData } from '@cdd/harness/windows/windows';
 
-// The kinds of UI that open as windows of their own and follow each other.
-const WINDOW_KINDS = ['file-explorer', 'content-viewer', 'knowledge-graph', 'node-editor', 'practice-explorer'] as const;
-export type WindowKind = (typeof WINDOW_KINDS)[number];
-
 // How a window is synchronized with the others (harness/windows): the parent drives them, a child follows the parent,
-// and a window that is off neither drives nor follows.
-export const WINDOW_SYNCS = ['parent', 'child', 'off'] as const;
-export type WindowSyncChoice = (typeof WINDOW_SYNCS)[number];
+// and a window that is off neither drives nor follows. Which kinds of window there are, and which sync a press turns a
+// window to, the hub answers (Windows.kinds, OpenWindow.next_sync).
+export type WindowSyncChoice = 'parent' | 'child' | 'off';
 
 // A file a person selected, or the lines of it a selected node covers, with that node's id.
 export type SyncedFile = { path: string; start?: number; end?: number; nodeId?: string };
@@ -33,7 +29,9 @@ type Follower<Payload> = (payload: Payload, window: string) => Promise<void> | v
 // said back to the others, so two windows never answer each other for ever.
 export class WindowSync {
   readonly windows: WindowsClientGenerated;
-  readonly id: string;
+  // The window's id: the one it was opened with or its tab kept, else the one the hub gives it as it first joins.
+  private given: string;
+  private asking: Promise<string> | null = null;
   private version = 0;
   private following = 0;
   private failedFollows = 0;
@@ -51,13 +49,25 @@ export class WindowSync {
 
   constructor(
     api: CddApi,
-    readonly kind: WindowKind,
+    readonly kind: string,
     readonly title: string,
     private readonly failed: (reason: string) => void,
-    id: string = windowIdOf(kind),
+    id: string = sessionStorage.getItem(idKeyOf(kind)) ?? '',
   ) {
     this.windows = new WindowsClientGenerated(api);
-    this.id = id;
+    this.given = id;
+    if (id) PAGE_WINDOWS.add(id);
+  }
+
+  // The window's id; empty until the hub gave it one, when its tab kept none.
+  get id(): string {
+    return this.given;
+  }
+
+  // The sync a press turns this window to, as the hub last answered; null until the hub lists it.
+  get nextSync(): WindowSyncChoice | null {
+    const listed = this.last?.windows.find((open) => open.window === this.id);
+    return listed ? (listed.next_sync as WindowSyncChoice) : null;
   }
 
   // The hub as it last answered: the windows open, each with its sync.
@@ -102,7 +112,7 @@ export class WindowSync {
   start(): () => void {
     const run = ++this.run;
     void this.keepFollowing('Joining the other windows', () => this.rejoin()).finally(() => this.schedule(run));
-    const leave = () => void this.windows.leave(this.id);
+    const leave = () => void (this.id && this.windows.leave(this.id));
     const comeBack = () => {
       if (document.visibilityState === 'visible') void this.keepFollowing('Following the other windows', () => this.followNow());
     };
@@ -128,24 +138,47 @@ export class WindowSync {
 
   // Synchronizes this window as the parent, which makes the parent before it a child, as a child or off.
   async chooseSync(sync: WindowSyncChoice): Promise<void> {
-    await this.attempt(`Making this window ${sync === 'off' ? 'stop synchronizing' : `the ${sync}`}`, () => this.answered(this.windows.chooseSync(this.id, sync)));
+    await this.attempt(`Making this window ${sync === 'off' ? 'stop synchronizing' : `the ${sync}`}`, () => this.answered(this.withId((id) => this.windows.chooseSync(id, sync))));
   }
 
   // Reads what to follow now, rather than at the next second: a spec, or a window coming back into view. Joining
   // again tells the hub this window is still open and answers which others are.
   async followNow(): Promise<void> {
     if (!this.hasJoined) return this.rejoin();
-    await this.answered(this.windows.join(this.id, this.kind, this.title));
+    await this.answered(this.withId((id) => this.windows.join(id, this.kind, this.title)));
     const messages = (await this.windows.since(this.id, this.version)) ?? [];
     for (const message of messages) await this.follow(message);
   }
 
   // The first join answers the version the window starts from, so it follows only what is said after it opened.
   private async rejoin(): Promise<void> {
-    const joined = await this.answered(this.windows.join(this.id, this.kind, this.title));
+    const joined = await this.answered(this.withId((id) => this.windows.join(id, this.kind, this.title)));
     if (!joined) return;
     this.version = joined.version;
     this.hasJoined = true;
+  }
+
+  // Works with the id this window joins by: the one it holds, at once, else one the hub makes for its kind, which the tab keeps across a
+  // reload so the hub does not count the window twice. An ask that fails is made again at the next join.
+  private withId<Result>(work: (id: string) => Promise<Result>): Promise<Result> {
+    return this.given ? work(this.given) : this.idOf().then(work);
+  }
+
+  private idOf(): Promise<string> {
+    if (this.given) return Promise.resolve(this.given);
+    this.asking ??= this.windows
+      .newWindowId(this.kind)
+      .then((made) => {
+        if (!made) throw new Error(`the hub gave the ${this.kind} window no id`);
+        this.given = made;
+        PAGE_WINDOWS.add(made);
+        sessionStorage.setItem(idKeyOf(this.kind), made);
+        return made;
+      })
+      .finally(() => {
+        this.asking = null;
+      });
+    return this.asking;
   }
 
   private syncOf(window: string): WindowSyncChoice | null {
@@ -190,7 +223,7 @@ export class WindowSync {
 
   private say(topic: string, payload: unknown): void {
     if (this.following > 0) return;
-    void this.attempt(`Telling the other windows of a ${topic}`, () => this.windows.publish(this.id, topic, JSON.stringify(payload)));
+    void this.attempt(`Telling the other windows of a ${topic}`, () => this.withId((id) => this.windows.publish(id, topic, JSON.stringify(payload))));
   }
 
   private async follow(message: WindowMessageData): Promise<void> {
@@ -250,19 +283,12 @@ function reasonOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
-const idKeyOf = (kind: WindowKind): string => `cdd-window-id:${kind}`;
+const idKeyOf = (kind: string): string => `cdd-window-id:${kind}`;
+
+// The ids of the windows this page holds, its panes, whose panes show one selection already.
+const PAGE_WINDOWS = new Set<string>();
 
 // Whether window is a pane of this page, whose panes show one selection already.
 export function isPaneOfThisPage(window: string): boolean {
-  return WINDOW_KINDS.some((kind) => sessionStorage.getItem(idKeyOf(kind)) === window);
-}
-
-// A window keeps its id while its tab is open, across a reload, so the hub does not count it twice.
-function windowIdOf(kind: WindowKind): string {
-  const key = idKeyOf(kind);
-  const kept = sessionStorage.getItem(key);
-  if (kept) return kept;
-  const made = `${kind}-${Math.random().toString(36).slice(2, 8)}`;
-  sessionStorage.setItem(key, made);
-  return made;
+  return PAGE_WINDOWS.has(window);
 }

@@ -1189,9 +1189,12 @@ const hub = { sync: 'parent', joined: new Set<string>() };
 function answer(operation: string, body: Record<string, unknown>, url = ''): unknown {
   // The session's comments, as file_comments.show answers them for a session with none.
   if (operation === 'show' && url.includes('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 };
+  // A file the session reads beside a node (session.file): none here, so the Content Viewer draws the node's own lines.
+  if (operation === 'file') return null;
+  if (operation === 'new_window_id') return `${String(body.kind)}-000001`;
   if (WINDOW_OPERATIONS.includes(operation)) {
     if (operation === 'join') hub.joined.add(body.window as string);
-    return { version: 0, windows: [...hub.joined].map((window) => ({ window, kind: 'knowledge-graph', title: 'Knowledge Graph', sync: hub.sync })) };
+    return { version: 0, windows: [...hub.joined].map((window) => ({ window, kind: 'knowledge-graph', title: 'Knowledge Graph', sync: hub.sync, next_sync: ({ parent: 'child', child: 'off', off: 'parent' } as Record<string, string>)[hub.sync] })) };
   }
   if (operation === 'since') {
     return [];

@@ -88,7 +88,7 @@ class FakeFilesServer implements CddApi {
   progress: string[] = []
   // The project's windows as their hub answers them (harness/windows): none listed yet, so this window drives, as the
   // first window to join is the parent.
-  hub: WindowsData = { version: 0, windows: [] }
+  hub: WindowsData = { version: 0, windows: [], kinds: ['file-explorer', 'content-viewer', 'knowledge-graph', 'node-editor', 'practice-explorer'] }
   // What graph_trees, graph_members and graph_filter_choices answer in place of the seed's, as a server lane that cannot
   // run the call answers: a failure's text, an error, or nothing, rather than what the tool returns.
   treesAnswer: unknown = undefined
@@ -149,6 +149,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/graph-fix-prompt')) return this.fixPrompt as Result
     if (path === '/fix-sending/send') return { message: 'm-1', kind: 'fill', text: body.text, sent_at: 0, state: 'waiting', reason: '' } as Result
     if (path.endsWith('/windows/since')) return [] as Result
+    if (path.endsWith('/windows/new-window-id')) return `${String(body.kind)}-000001` as Result
     if (path.startsWith('/windows/')) return this.hub as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
@@ -546,7 +547,7 @@ describe('Open Several Files From Graph Nodes', () => {
   describe('with the window sync toggle set', () => {
     async function selectedWithHub(sync: string) {
       const shown = await showingGraph()
-      shown.server.hub.windows = [{ window: shown.page.sync.id, kind: 'file-explorer', title: 'File Explorer', sync }]
+      shown.server.hub.windows = [{ window: shown.page.sync.id, kind: 'file-explorer', title: 'File Explorer', sync, next_sync: sync }]
       await shown.page.sync.followNow()
       for (const name of ['Clean Engineering', 'Ticket']) await shown.page.graph.toggle(entryNamed(shown.page, name))
       await shown.page.graph.select(entryNamed(shown.page, 'activate'))
@@ -636,6 +637,21 @@ describe('Show File Explorer And Content Viewer As Panes', () => {
       page.nodes.acceptRules(nodeId => page.graph.rulesHeld(nodeId))
       stop()
       expect([partsOf(page), page.state.nodes[0]?.rules.map(rule => rule.slug)]).toEqual([[ACTIVATE_PART], ACTIVATE_RULES.map(rule => rule.slug)])
+    })
+
+    // The page takes the rules again on every change of the trees, so a change told for rules held already would bring
+    // it back for ever (b417d86a0, card 7ad9a37245f6).
+    it('should tell no change when the nodes chosen hold the rules the graph list holds already', async () => {
+      const { page, stop } = await showingActivate()
+      await page.nodes.follow({ nodeIds: ['ticket-activate'], files: [] })
+      page.nodes.acceptRules(nodeId => page.graph.rulesHeld(nodeId))
+      const held = page.state.nodes[0]!.rules
+      let changes = 0
+      const stopCounting = page.store.subscribe(() => (changes += 1))
+      page.nodes.acceptRules(() => held)
+      stopCounting()
+      stop()
+      expect(changes).toBe(0)
     })
   })
 })
@@ -799,6 +815,18 @@ describe('Show A Graph Read That Failed', () => {
       const { page, stop } = await showingGraph(server)
       stop()
       expect(page.state.graph.problem).toContain('session.graph_trees')
+    })
+  })
+
+  describe('with a read failing after one that held the trees', () => {
+    it('should draw an edit sent after it on no tree, never on the trees read before', async () => {
+      const server = new FakeFilesServer()
+      const { page, stop } = await showingGraph(server)
+      server.treesAnswer = LANE_FAILURE
+      await page.graph.read()
+      await page.graph.edits.sent(trees => trees, async () => null)
+      stop()
+      expect([page.state.graph.trees, page.state.graph.problem]).toEqual([[], expect.stringContaining(LANE_FAILURE)])
     })
   })
 

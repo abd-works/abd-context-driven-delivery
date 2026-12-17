@@ -2,7 +2,7 @@ import { useEffect, useReducer } from 'react';
 
 import { usePaneParent } from '@panes-app/pane-actions';
 
-import { WINDOW_SYNCS, type WindowSync, type WindowSyncChoice } from './window-sync';
+import type { WindowSync, WindowSyncChoice } from './window-sync';
 import './window-sync-bar.css';
 
 const LABELS = { parent: 'Parent', child: 'Child', off: 'Off' } as const;
@@ -11,9 +11,6 @@ const SAYS = {
   child: 'This window follows the parent',
   off: 'This window neither drives nor follows',
 } as const;
-
-// The sync a press turns the toggle to: Parent, Child, Off and round again.
-const nextOf = (sync: WindowSyncChoice): WindowSyncChoice => WINDOW_SYNCS[(WINDOW_SYNCS.indexOf(sync) + 1) % WINDOW_SYNCS.length];
 
 const UNREACHABLE = 'The other windows cannot be reached';
 
@@ -31,7 +28,8 @@ export function WindowSyncBar({ sync }: { sync: WindowSync }) {
   const chosen = sync.sync;
   usePaneMarkedAs(chosen);
   if (!chosen) return sync.isReachable ? null : <button type="button" className="window-sync-bar" aria-label="Sync this window: not reached" title={UNREACHABLE} disabled>Sync</button>;
-  const next = nextOf(chosen);
+  // The sync a press turns the toggle to, as the hub says: Parent, Child, Off and round again.
+  const next = sync.nextSync ?? chosen;
   const says = sync.isReachable ? `${SAYS[chosen]}; press for ${LABELS[next]}` : `${SAYS[chosen]}. ${UNREACHABLE}`;
   return (
     <button type="button" className={`window-sync-bar is-${chosen}`} aria-label={`Sync this window: ${LABELS[chosen]}`} title={says} disabled={!sync.isReachable} onClick={() => void sync.chooseSync(next)}>

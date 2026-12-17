@@ -16,6 +16,8 @@ class FakeHub implements CddApi {
   syncs: Record<string, string> = { [THIS_WINDOW]: 'parent', 'file-explorer-1': 'child' };
   chosen: Record<string, unknown>[] = [];
   isDown = false;
+  // The sync the hub says each sync turns to next (OpenWindow.next_sync): Parent, Child, Off and round again.
+  nextOf: Record<string, string> = { parent: 'child', child: 'off', off: 'parent' };
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     if (this.isDown) throw new Error('The cdd server is not connected');
@@ -25,7 +27,7 @@ class FakeHub implements CddApi {
       if (body.sync === 'parent') for (const window of Object.keys(this.syncs)) if (this.syncs[window] === 'parent') this.syncs[window] = 'child';
       this.syncs[body.window as string] = body.sync as string;
     }
-    const windows = Object.entries(this.syncs).map(([window, sync]) => ({ window, kind: 'knowledge-graph', title: window, sync }));
+    const windows = Object.entries(this.syncs).map(([window, sync]) => ({ window, kind: 'knowledge-graph', title: window, sync, next_sync: this.nextOf[sync] }));
     return { version: 0, windows } as Result;
   }
 }
@@ -83,6 +85,14 @@ describe('the window sync bar', () => {
 
   it('should hold no list of the window that drives', () => {
     expect(screen.queryAllByRole('combobox')).toEqual([]);
+  });
+
+  // Card c4f072ef9c9d: the hub says which sync a press turns the window to, so the page keeps no order of its own.
+  it('should turn to the sync the hub says comes next', async () => {
+    hub.nextOf = { parent: 'off', child: 'parent', off: 'child' };
+    await act(() => sync.followNow());
+    await userEvent.setup().click(toggle());
+    expect(hub.chosen.at(-1)?.sync).toBe('off');
   });
 
   // Card cca7f15a0a3a: a person on the keyboard reaches the toggle with Tab and turns it with Enter or Space.
