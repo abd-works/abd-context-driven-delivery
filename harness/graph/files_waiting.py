@@ -324,7 +324,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
             return _TextToWrite(text if now in known else with_endings_of(text, now))
         beginning = next(write.before for write in edits[0].writes if write.file == file)
         joined, why_not = joined_or_why(path, beginning, text, now)
-        if joined is None and all(_holds(edit, file, now) for edit in edits):
+        if joined is None and edits_held(edits, file, now):
             # Somebody wrote the edits there by hand, with their own words beside them: the file waits no more, as it is,
             # and nobody is told (card 7f62f1f11f3e, GitHub #275). One that changed the lines beside an edit conflicts
             # with it, and is told as a conflict (*EditHeld*, card 48021480a0cb).
@@ -471,9 +471,10 @@ def is_held_by_a_hand(why: str) -> bool:
     return why.startswith(_OUTSIDE) or why == TAKEN_AWAY
 
 
-def _holds(edit: EditInLog, file: str, now: str) -> bool:
-    """Whether now, the text of file, holds what edit wrote there."""
-    writes = [write for write in edit.writes if write.file == file]
+def edits_held(edits: list[EditInLog], file: str, now: str) -> bool:
+    """Whether now, the text of file, holds what edits, made one after another, wrote there: held together, from the text
+    before the first to the text the last left, since a later edit may reword a line an earlier one put in (*EditHeld*)."""
+    writes = [write for edit in edits for write in edit.writes if write.file == file]
     return bool(writes) and EditHeld(writes[0].before, writes[-1].after).is_in(now)
 
 
