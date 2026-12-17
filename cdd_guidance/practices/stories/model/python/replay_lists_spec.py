@@ -26,6 +26,26 @@ DOMAIN_FILE = "story_tests/show-boards/open-boards/open-boards.story.domain.spec
 DOMAIN_TEXT = 'from space.kanban.story_test import load_shared, replay\n\nglobals().update(replay(load_shared(__file__, "open-boards"), DomainTier()))\n'
 
 
+# An outline of Open Any Board whose shared story file writes a scenario for each row of its Examples table, called by
+# the outline's name and the row's cells, and a server tier naming the whiteboard row's scenario by its path.
+OUTLINE = "show-boards/open-boards/open-any-board/open-a-board-by-its-kind"
+
+
+def _run(kind: str, outline: str = "Open a board by its kind") -> str:
+    return f'\n\n@shared_stories.scenario("Open Any Board", "{outline} | {kind}")\ndef _(s):\n    @s.when("the Person opens a {kind}")\n    def _(world):\n        world.open("{kind}")\n'
+
+
+OUTLINE_FILES = {
+    MAP_FILE: FILES[MAP_FILE],
+    SCENARIOS_FILE: (
+        "# Sub-epic: Open Boards\n\n## Story: Open Any Board\n\n#### Scenario Outline: Open a board by its kind\n\n"
+        "*When* the Person opens a {kind}\n\n#### Examples\n\n| kind |\n|---|\n| whiteboard |\n| drawing |\n"
+    ),
+    SHARED_FILE: f'shared_stories = SharedStories("Open Boards"){_run("whiteboard")}{_run("drawing")}\n',
+    SERVER_FILE: server_tier("    'open-any-board/open-a-board-by-its-kind-whiteboard',\n"),
+}
+
+
 with description("the replay lists of a spec file, one scenario a line") as self:
     with before.all:
         self.lists = ReplayLists(server_tier("    'open-any-board/open-a-board',\n    \"close-any-board/close-a-person-s-board\",  # by hand\n", '    "print-boards/print-a-board": (\n        "no tool prints, "\n        "so none is called"\n    ),\n'), "open-boards")
@@ -174,6 +194,43 @@ with description("a scenario a server tier's replay list names, edited from a ch
 
         with it("should be refused, naming the tier"):
             expect(str(self.refusal)).to(contain("no domain tier spec file replays"))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
+
+# Card 1ee90075b39c: an outline's rows are run as scenarios of their own, which a tier's list names by path too.
+with description("an outline whose rows a server tier's replay list names, edited from a chat") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with context("with a row's cell changed"):
+        with before.all:
+            self.project = BoardsProject(OUTLINE_FILES)
+            self.project.call_from_chat("example.edit_field", file=SCENARIOS_FILE, read_path=f"{OUTLINE}/example-1", field="kind", text="table")
+
+        with it("should name the row's scenario in the list by the path its new cells give it"):
+            expect(self.project.text_of(SERVER_FILE)).to(equal(server_tier("    'open-any-board/open-a-board-by-its-kind-table',\n")))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("with the outline renamed"):
+        with before.all:
+            self.project = BoardsProject(OUTLINE_FILES)
+            self.project.call_from_chat("scenario.rename", file=SCENARIOS_FILE, read_path=OUTLINE, name="Open a board of a kind")
+
+        with it("should name the row's scenario in the list under the outline's new name"):
+            expect(self.project.text_of(SERVER_FILE)).to(equal(server_tier("    'open-any-board/open-a-board-of-a-kind-whiteboard',\n")))
+
+        with it("should call each row's scenario by the outline's new name in the shared story file"):
+            expect(self.project.text_of(SHARED_FILE)).to(equal(f'shared_stories = SharedStories("Open Boards"){_run("whiteboard", "Open a board of a kind")}{_run("drawing", "Open a board of a kind")}\n'))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
 
     with after.all:
         made = getattr(self, "made_describe", None)
