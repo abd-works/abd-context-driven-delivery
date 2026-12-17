@@ -32,7 +32,7 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     source: { current: { session, paths: shown.paths } },
     hasRead: { current: true },
     branchReadsFailing: new Set(),
-    status: { failed: () => undefined } as unknown as LoadStatus,
+    status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,
   });
 }
 
