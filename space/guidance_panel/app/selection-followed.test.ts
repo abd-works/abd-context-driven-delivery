@@ -1,0 +1,38 @@
+// The open session's guidance selection as the guidance panel follows it (SelectionFollowed), on a fake page api the
+// generated session client posts through. The page tests of Toggle Stages prove the chips drawn; these prove that a press
+// draws the session's answer with the graph filter it narrows to, and that an answer older than the one drawn is dropped.
+import { describe, expect, it, vi } from 'vitest';
+
+import type { GuidanceSelectionData } from '@cdd/space/session/session';
+
+import type { PageApi } from './page-api';
+import { PanelCalls } from './panel-calls';
+import { SelectionFollowed } from './selection-followed';
+
+const selection = (version: number) => ({ version, practices: [], rules: [{ key: 'stories', violation_count: version }] }) as unknown as GuidanceSelectionData;
+
+// The session's server: each press answered by the next selection of answers, and the graph filter as Stories alone.
+function sessionServer(...answers: GuidanceSelectionData[]) {
+  const post = vi.fn(async (path: string) => (path.endsWith('/graph-filter') ? { practices: ['stories'] } : answers.shift() ?? null));
+  return { post } as unknown as PageApi;
+}
+
+describe("The guidance panel's selection", () => {
+  describe('with a stage pressed', () => {
+    it("should draw the session's answer with the graph filter and counts it narrows to", async () => {
+      const followed = new SelectionFollowed(sessionServer(selection(2)), new PanelCalls(() => undefined));
+      await followed.toggle('stage', 'Specification');
+      await followed.readMissing();
+      expect([followed.guidance?.version, followed.graphFilter, followed.graphCounted]).toEqual([2, '{"practices":["stories"]}', 'stories:2']);
+    });
+  });
+
+  describe('with an answer older than the selection drawn', () => {
+    it('should keep the selection drawn', async () => {
+      const followed = new SelectionFollowed(sessionServer(selection(3), selection(2)), new PanelCalls(() => undefined));
+      await followed.toggle('stage', 'Specification');
+      await followed.toggle('stage', 'Discovery');
+      expect(followed.guidance?.version).toBe(3);
+    });
+  });
+});
