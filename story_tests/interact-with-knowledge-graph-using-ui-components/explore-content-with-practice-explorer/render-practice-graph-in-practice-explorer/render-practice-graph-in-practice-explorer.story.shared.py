@@ -694,6 +694,13 @@ def _(s):
         world.ticket_id = node_id_of(world, "Ticket", LISTED)
         session_of(world).graph_branch(node_id=world.ticket_id, paths=LISTED_MANY)
 
+    # The lookups the graph makes whatever is listed, the baseline the last And compares with (from the review of card
+    # 8712105d8c54: opening it inside that And hid a second open in a check).
+    @s.and_("it has opened Ticket again with only Ticket's code listed, noting each file it looked up on the disk")
+    def _(world):
+        looked_up_on_disk(world, lambda: session_of(world).graph_branch(node_id=world.ticket_id, paths=[TICKET_CODE]))
+        world.looked_up_with_ticket_code = listed_among(world.looked_up)
+
     @s.when("the Knowledge Graph app opens Ticket again")
     def _(world):
         started = time.perf_counter()
@@ -710,9 +717,7 @@ def _(s):
     # names its tree from and the code file Ticket is read from, whatever is listed, so those count only beyond that.
     @s.and_("none of the listed files is looked up on the disk again")
     def _(world):
-        with_every_file = listed_among(world.looked_up)
-        looked_up_on_disk(world, lambda: session_of(world).graph_branch(node_id=world.ticket_id, paths=[TICKET_CODE]))
-        expect(with_every_file).to(equal(listed_among(world.looked_up)))
+        expect(listed_among(world.looked_up)).to(equal(world.looked_up_with_ticket_code))
 
 
 # The files of a project with no story map: Delete Ticket's scenarios and its story test, whose folders and names are
