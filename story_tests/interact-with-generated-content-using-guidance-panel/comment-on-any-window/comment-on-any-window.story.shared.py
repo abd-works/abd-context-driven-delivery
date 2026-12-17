@@ -228,7 +228,7 @@ def _(s):
 
 @shared_stories.scenario("Send Comments To Chat As Draft", "Keep the comment unsent when the chat is not connected")
 def _(s):
-    @s.given("ticket checkout-flow is assigned the chat checkout-chat")
+    @s.given("the Files app was opened from *checkout-chat*")
     def _(world):
         seed_checkout_flow(world)
         world.Ticket.load(CHECKOUT_FLOW.name).assign_chat(chat=CHECKOUT_CHAT)
@@ -260,7 +260,7 @@ def _(s):
 
 @shared_stories.scenario("Mark Comment Processed", "Mark a comment processed once the chat has worked on it")
 def _(s):
-    @s.given("checkout-flow's file comment order.py:L12-L14 is sent, as a message to checkout-chat")
+    @s.given("checkout-flow's file comment *order.py:L12-L14* is sent, as a message to *checkout-chat*")
     def _(world):
         seed_comment_shown_in_chat(world)
 
@@ -280,7 +280,7 @@ def _(s):
 
 @shared_stories.scenario("Mark Comment Processed", "Keep a comment sent while the chat still works on it")
 def _(s):
-    @s.given("checkout-flow's file comment order.py:L12-L14 is sent, as a message to checkout-chat")
+    @s.given("checkout-flow's file comment *order.py:L12-L14* is sent, as a message to *checkout-chat*")
     def _(world):
         seed_comment_shown_in_chat(world)
 
@@ -302,7 +302,7 @@ def _(s):
 
 @shared_stories.scenario("Show Changed File After Comment", "Show the agent's change to the open file")
 def _(s):
-    @s.given("the viewer shows order.py of checkout-flow, read-only")
+    @s.given("the Files app shows *order.py* of checkout-flow, read-only")
     def _(world):
         seed_comment_shown_in_chat(world)
 
@@ -310,7 +310,7 @@ def _(s):
     def _(world):
         world.project.seed_file(ORDER_FILE, ORDER_TEXT.replace(PLACE_LINES[2], EDITED_LINE_14))
 
-    @s.when("the file comment order.py:L12-L14 is marked processed")
+    @s.when("the file comment *order.py:L12-L14* is marked processed")
     def _(world):
         world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
         world.opened = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.read_file(path=ORDER_FILE))
@@ -328,7 +328,7 @@ def _(s):
 
 @shared_stories.scenario("Show AI Changes As Diff", "Mark the line the chat changed, with the line it replaced")
 def _(s):
-    @s.given("checkout-flow's file comment order.py:L12-L14 was sent while line 14 read raise EmptyCartError(cart.id)")
+    @s.given("checkout-flow's file comment *order.py:L12-L14* was sent while line 14 read *raise EmptyCartError(cart.id)*")
     def _(world):
         seed_comment_shown_in_chat(world)
 
@@ -351,7 +351,7 @@ def _(s):
 
 @shared_stories.scenario("Show AI Changes As Diff", "Mark the lines the chat added")
 def _(s):
-    @s.given("checkout-flow's file comment order.py:L12-L14 was sent")
+    @s.given("checkout-flow's file comment *order.py:L12-L14* was sent")
     def _(world):
         seed_comment_shown_in_chat(world)
 
@@ -374,7 +374,7 @@ def _(s):
 
 @shared_stories.scenario("Show AI Changes As Diff", "Mark nothing when the chat left the file as it was")
 def _(s):
-    @s.given("checkout-flow's file comment order.py:L12-L14 was sent")
+    @s.given("checkout-flow's file comment *order.py:L12-L14* was sent")
     def _(world):
         seed_comment_shown_in_chat(world)
 
