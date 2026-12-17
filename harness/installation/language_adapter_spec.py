@@ -298,6 +298,9 @@ with description("a language adapter"):
             with it("should call each operation on the client the page holds, not on the class"):
                 expect(self.graph).to(contain("  inventory(): Promise<InventoryData | null> {"))
 
+            with it("should type the edits graph.batch is sent as the edits each object's client builds"):
+                expect(self.graph).to(contain("  batch(edits: { tool: string; arguments: Record<string, unknown> }[]): Promise<BatchAnsweredData | null> {"))
+
         with context("that has no annotation"):
             with it("should write nothing"):
                 install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
@@ -510,6 +513,12 @@ with description("a language adapter"):
 
             with it("should keep its state when the page has already shown a failure"):
                 expect(self.ticket).to(contain("return answeredState ? this.changed(answeredState) : null"))
+
+            with it("should build each operation as the edit graph.batch is sent, naming its object and its arguments under their Python names"):
+                expect(self.ticket).to(contain("return { tool: 'ticket.move_to', arguments: { ticket: this.#ticket, stage, done } }"))
+
+            with it("should hand the page the edits of the object it holds"):
+                expect(self.ticket).to(contain("  get edits(): TicketEdits {\n    return new TicketEdits(this.#ticket)\n  }"))
 
             with context("for page code that knows only an object's name"):
                 with it("should act on that object before it has read it"):
