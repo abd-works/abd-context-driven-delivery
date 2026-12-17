@@ -104,8 +104,7 @@ describe('Toggle Pane On Or Off', () => {
       expect([isPressed('Story UI'), server.turnedOn(STORY_UI)]).toEqual(['false', [false]])
     })
 
-    // Fails on today's code: the pane layout keeps no share of the row (PaneData has none) and every pane is drawn at
-    // the same share (.pane { flex: 1 1 0 } in guidance-page.css).
+    // Each pane's share is its width as the pane layout answers it (PaneLayout.width_of), drawn as its flex grow (PaneView).
     it('And the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion', () => {
       expect(sharesShown()).toEqual([0.571, 0.429])
     })

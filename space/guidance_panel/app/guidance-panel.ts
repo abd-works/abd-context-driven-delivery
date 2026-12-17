@@ -248,12 +248,17 @@ export class GuidancePanel {
     if (isMade) await this.readPanes();
   }
 
-  // Turns the pane of kind on or off, for every checkout of the repository.
+  // Turns the pane of kind on or off, for every checkout of the repository, and draws it so at once; the layout is then
+  // read again, since a pane turned on or off changes every other pane's share of the row.
   async turnPaneOn(kind: string, isOn: boolean): Promise<void> {
+    let isTurned = false;
     await this.attempt(`Turning the ${kind} pane ${isOn ? 'on' : 'off'}`, async () => {
       const turned = await PaneClientGenerated.named(this.api, kind).turnOn(isOn);
-      if (turned) this.showPanes((this.shownPanes ?? []).map((pane) => (pane.kind === kind ? turned.toJSON() : pane)));
+      if (!turned) return;
+      isTurned = true;
+      this.showPanes((this.shownPanes ?? []).map((pane) => (pane.kind === kind ? turned.toJSON() : pane)));
     });
+    if (isTurned) await this.readPanes();
   }
 
   async togglePattern(pattern: string): Promise<void> {

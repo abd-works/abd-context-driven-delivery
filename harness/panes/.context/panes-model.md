@@ -30,6 +30,7 @@ The panes of one project, in their order from left to right, and the one that is
 	-> Session.changed
 + show(): PaneLayout
 	// an MCP tool, pane-layout.show: the layout as it is kept
++ width_of(pane: Pane): float
 ---<<tells>>--> Session
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter

@@ -7,7 +7,9 @@ from expects import be_false, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.installation.data_class import data_of
-from harness.panes.panes import Pane, PaneLayout, PaneNotFoundError, PaneNotInAppError
+from harness.installation.json_file import JsonFile
+from harness.mcp.cdd_home import CddHome
+from harness.panes.panes import PANE_LAYOUTS_FILE, Pane, PaneLayout, PaneNotFoundError, PaneNotInAppError
 from space.repo.mock_repo import MockGit
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ExampleHome
@@ -20,6 +22,21 @@ IN_APP = [KNOWLEDGE_GRAPH, "file-explorer", "content-viewer", "node-editor"]
 def shown_on(project: Path) -> list[str]:
     """The kinds of the panes on, as a page opened in project is answered them."""
     return [pane["kind"] for pane in data_of(PaneLayout.load(project=project).show())["panes"] if pane["is_on"]]
+
+
+def widths_of(project: Path) -> dict[str, float]:
+    """Each pane's share of the row, rounded to a thousandth, as a page opened in project is answered them."""
+    return {pane["kind"]: round(pane["width"], 3) for pane in data_of(PaneLayout.load(project=project).show())["panes"]}
+
+
+def widths_on(project: Path) -> dict[str, float]:
+    on = set(shown_on(project))
+    return {kind: width for kind, width in widths_of(project).items() if kind in on}
+
+
+def keep_layout(repository: Path, layout: dict) -> None:
+    """Seed the layout the CDD home keeps for repository, as a resize of its panes would leave it."""
+    JsonFile(CddHome().folder / PANE_LAYOUTS_FILE).write({str(repository): layout})
 
 
 with description("the panes of a guidance page") as self:
@@ -40,6 +57,23 @@ with description("the panes of a guidance page") as self:
     with context("that nobody has turned on or off"):
         with it("should have each pane on whose UI the master app has"):
             expect(shown_on(self.repo)).to(equal(IN_APP))
+
+        with it("should share the row equally among the panes on"):
+            expect(widths_on(self.repo)).to(equal({kind: 0.25 for kind in IN_APP}))
+
+        with it("should give each pane off no share of the row"):
+            expect({kind: width for kind, width in widths_of(self.repo).items() if kind not in IN_APP}).to(equal({"kanban": 0.0, "story-ui": 0.0, "story-explorer": 0.0}))
+
+    with context("with the Knowledge Graph kept at 0.4 of the row and the File Explorer at 0.3, the two panes on"):
+        with before.each:
+            keep_layout(self.repo, {"panes_on": [KNOWLEDGE_GRAPH, "file-explorer"], "widths": {KNOWLEDGE_GRAPH: 0.4, "file-explorer": 0.3}})
+
+        with it("should share the row between them in that proportion"):
+            expect(widths_on(self.repo)).to(equal({KNOWLEDGE_GRAPH: round(4 / 7, 3), "file-explorer": round(3 / 7, 3)}))
+
+        with it("should give a pane turned on beside them, with no width kept, an equal share before the row is shared out"):
+            Pane.load("content-viewer", project=self.repo).turn_on(True)
+            expect(widths_on(self.repo)).to(equal({KNOWLEDGE_GRAPH: 0.387, "file-explorer": 0.29, "content-viewer": 0.323}))
 
     with context("with the Knowledge Graph turned off"):
         with before.each:

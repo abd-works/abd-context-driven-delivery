@@ -50,8 +50,7 @@ describe('Show Panes Left To Right', () => {
       await waitFor(() => expect(titlesShown()).toEqual(['CDD Kanban', 'Story UI', 'Knowledge Graph']))
     })
 
-    // Fails on today's code: the pane layout keeps no share of the row (PaneData has none) and every pane is drawn at
-    // the same share (.pane { flex: 1 1 0 } in guidance-page.css).
+    // Each pane's share is its width as the pane layout answers it (PaneLayout.width_of), drawn as its flex grow (PaneView).
     it('And the board takes 0.4 of the row, the Story UI 0.3 and the Knowledge Graph app 0.3', () => {
       expect(sharesShown()).toEqual([0.4, 0.3, 0.3])
     })

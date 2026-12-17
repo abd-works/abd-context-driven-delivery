@@ -15,6 +15,7 @@ from space.repo.repo import Repo
 PANE_LAYOUTS_FILE = "pane-layouts.json"
 _PANES_ON = "panes_on"
 _PARENT = "parent"
+_WIDTHS = "widths"
 # The one pane that takes several formats at once: while another is the parent, a format pressed is chosen alone.
 FILE_EXPLORER = "file-explorer"
 # Every pane of the page in its order from left to right: its kind, which names its UI's folder in the master app
@@ -122,6 +123,17 @@ class PaneLayout:
         once (the person, 2026-12-07)."""
         return self.parent not in ("", FILE_EXPLORER)
 
+    def width_of(self, pane: Pane) -> float:
+        """Pane's share of the row: none while it is off; while it is on, the width the layout keeps for it, against the
+        widths of the other panes on, so the shares of the panes on add up to 1. A pane with no width kept, as every pane
+        has until panes are resized, takes an equal share of the panes on before the row is shared out."""
+        on = [each for each in self.panes_in_order if self.is_on(each)]
+        if pane not in on:
+            return 0.0
+        kept = self._kept().get(_WIDTHS) or {}
+        weights = {each.kind: float(kept.get(each.kind, 1 / len(on))) for each in on}
+        return weights[pane.kind] / sum(weights.values())
+
 
 @identity("kind")
 @language_adapter(language="typescript")
@@ -162,6 +174,12 @@ class Pane:
     @data_field
     def is_on(self) -> bool:
         return self._layout.is_on(self)
+
+    @property
+    @data_field
+    def width(self) -> float:
+        """Its share of the row, from 0 to 1; the shares of the panes on add up to 1, and a pane off has none."""
+        return self._layout.width_of(self)
 
     @property
     @data_field

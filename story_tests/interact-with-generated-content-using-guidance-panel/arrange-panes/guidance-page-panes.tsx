@@ -28,9 +28,19 @@ export const WORKTREE = 'C:/dev/abd-c-graph-fixes'
 export const GRAPH_FIXES = { name: 'graph-fixes', session_file: '.sessions/graph-fixes/session.json', title: 'graph-fixes', repo_name: 'abd-cdd', branch: 'graph-fixes', is_repository: false, root: WORKTREE, scope: '', parent: '', workpath: '', practices: {}, handoff: '' } as unknown as SessionData
 
 // Every pane of the page in the layout's one order, as PaneLayout._PANES lists them, each off; a test turns on those its
-// Given names. A pane's share of the row is what the scenarios say the layout keeps; the layout answers none today.
-export type LaidPane = PaneData & { share?: number }
-export const pane = (kind: string, title: string, is_on: boolean, is_in_app = true, share?: number): LaidPane => ({ kind, title, is_in_app, is_on, is_parent: false, ...(share === undefined ? {} : { share }) })
+// Given names. A pane's kept width is the share of the row the scenarios say the layout keeps for it, none until panes
+// are resized.
+export type LaidPane = Omit<PaneData, 'width'> & { kept?: number }
+export const pane = (kind: string, title: string, is_on: boolean, is_in_app = true, kept?: number): LaidPane => ({ kind, title, is_in_app, is_on, is_parent: false, ...(kept === undefined ? {} : { kept }) })
+
+// The panes as PaneLayout.width_of answers them: a pane off has no share of the row; each pane on has its kept width, or
+// an equal share of the panes on when it has none, shared out so the panes on add up to the whole row.
+function laidOut(panes: LaidPane[]): PaneData[] {
+  const on = panes.filter(({ is_on }) => is_on)
+  const weight = (each: LaidPane): number => (each.is_on ? (each.kept ?? 1 / on.length) : 0)
+  const whole = on.reduce((sum, each) => sum + weight(each), 0)
+  return panes.map(({ kept: _kept, ...each }) => ({ ...each, width: whole ? weight({ ...each, kept: _kept }) / whole : 0 }) as PaneData)
+}
 export const BOARD = 'kanban'
 export const STORY_UI = 'story-ui'
 export const KNOWLEDGE_GRAPH = 'knowledge-graph'
@@ -61,11 +71,11 @@ export class PanesServer implements CddApi {
     if (this.failing.has(path)) throw new Error('CDD did not answer')
     if (path === '/sessions/show') return { names: [this.sessionOpen.name], open_session: this.sessionOpen } as Result
     if (/^\/session\/[^/]+\/guidance-selection/.test(path)) return new Promise<Result | null>(() => undefined)
-    if (path === '/pane-layout/show') return { panes: this.panes } as Result
+    if (path === '/pane-layout/show') return { panes: laidOut(this.panes) } as Result
     const turned = /^\/pane\/(.+)\/turn-on$/.exec(path)
     if (turned) {
       this.panes = this.panes.map((each) => (each.kind === turned[1] ? { ...each, is_on: Boolean(body.is_on) } : each))
-      return this.panes.find(({ kind }) => kind === turned[1]) as Result
+      return laidOut(this.panes).find(({ kind }) => kind === turned[1]) as Result
     }
     return null
   }
@@ -106,7 +116,7 @@ export const rowShown = (): HTMLElement[] => Array.from(document.querySelectorAl
 export const titlesShown = (): string[] => rowShown().map((section) => section.getAttribute('aria-label') ?? '')
 
 // Each pane's share of the row, as the page draws it: its flex grow, out of the row's whole. A pane that sets no grow of
-// its own takes guidance-page.css's .pane { flex: 1 1 0 }, a grow of 1, which the test's page does not load.
+// its own would take guidance-page.css's .pane { flex: 1 1 0 }, a grow of 1, which the test's page does not load.
 const CSS_PANE_GROW = 1
 export function sharesShown(): number[] {
   const grows = rowShown().map((section) => (section.style.flexGrow ? Number.parseFloat(section.style.flexGrow) : CSS_PANE_GROW))
