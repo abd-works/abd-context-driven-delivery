@@ -6,10 +6,14 @@ alone, found none there, wrote nothing, and was then refused as left as it was: 
 Activate Ticket as it was before change 1853, and nothing there was written" (issue raised from session graph-fixes,
 2026-12-17)."""
 
+from unittest.mock import patch
+
 from expects import contain, equal, expect
-from mamba import after, before, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import Shop
+from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap
+from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 MAP = ".context/story-map.md"
@@ -53,30 +57,76 @@ FILES = {
 }
 TYPESCRIPT_CHOSEN = (("acceptance_tests", "typescript"),)
 
+OWN = f"{NEW_FOLDER}/activate-ticket/activate-ticket.story.ui.spec.ts"
+MOVED_SCENARIO = "steer-tickets/open-tickets/activate-ticket/open-a-ticket-in-its-own-worktree"
+
+
+def shop_read() -> Shop:
+    """The shop with TypeScript chosen, every story test of its sub-epics read, as a chat that shows them has."""
+    shop = Shop(FILES, chosen=TYPESCRIPT_CHOSEN)
+    shop.call("story-map.show", file=MAP)
+    shop.graph.reads.open_files([shop.root / file for file in FILES])
+    return shop
+
+
+def moved(shop: Shop) -> None:
+    shop.batch(("story.move_before", MOVED, {"other": {"file": MAP, "read_path": BEFORE}}))
+
+
+def left_unwritten(*_) -> list:
+    raise StoryTestLeft("left by a server that could not part a browser story test yet")
+
 
 with description("a story moved to another sub-epic, its block in its old sub-epic's browser story test") as self:
     with before.all:
         self.made = SPEC_FOLDERS.since()
-        self.shop = Shop(FILES, chosen=TYPESCRIPT_CHOSEN)
-        # A chat's graph has read every story test of the sub-epics by then, as one that shows them has.
-        self.shop.call("story-map.show", file=MAP)
-        self.shop.graph.reads.open_files([self.shop.root / file for file in FILES])
-        self.shop.batch(("story.move_before", MOVED, {"other": {"file": MAP, "read_path": BEFORE}}))
 
     with after.all:
         self.made.remove()
 
-    with it("should leave only the other story's block in the browser story test it shared"):
-        expect(self.shop.text(BROWSER)).to(equal(f"{HEADER}{MOVE_TICKET}"))
+    with context("moved from a chat"):
+        with before.all:
+            self.shop = shop_read()
+            moved(self.shop)
 
-    with it("should write its block in a browser story test of its own, in its new folder"):
-        moved = [file for file in self.shop.files if file.startswith(f"{NEW_FOLDER}/activate-ticket/") and file.endswith(".story.ui.spec.ts")]
-        expect([self.shop.text(file) for file in moved]).to(contain(contain(ACTIVATE_TICKET)))
+        with it("should leave only the other story's block in the browser story test it shared"):
+            expect(self.shop.text(BROWSER)).to(equal(f"{HEADER}{MOVE_TICKET}"))
 
-    with it("should have the graph hold its scenario in its own browser story test"):
-        stories = self.shop.graph.practices.named("stories").reading.in_graph
-        held = [node.places["typescript"].file for node in stories.nodes_at_path("steer-tickets/open-tickets/activate-ticket/open-a-ticket-in-its-own-worktree") if "typescript" in node.places]
-        expect(held).to(equal([f"{NEW_FOLDER}/activate-ticket/activate-ticket.story.ui.spec.ts"]))
+        with it("should write its block in a browser story test of its own, in its new folder"):
+            expect(self.shop.text(OWN)).to(contain(ACTIVATE_TICKET))
 
-    with it("should fail in TypeScript for nothing"):
-        expect(self.shop.graph.changes.failure_of("typescript")).to(equal(""))
+        with it("should have the graph hold its scenario in its own browser story test"):
+            stories = self.shop.graph.practices.named("stories").reading.in_graph
+            held = [node.places["typescript"].file for node in stories.nodes_at_path(MOVED_SCENARIO) if "typescript" in node.places]
+            expect(held).to(equal([OWN]))
+
+        with it("should fail in TypeScript for nothing"):
+            expect(self.shop.graph.changes.failure_of("typescript")).to(equal(""))
+
+    # Change 1853 of session graph-fixes: the move waited in TypeScript, and the browser story test, read again, gave its
+    # describe the story's old path, so the synch replays the move with the story's scenarios held there.
+    with context("whose move waited in TypeScript, the browser story test read again, then synched"):
+        with before.all:
+            self.shop = shop_read()
+            with patch.object(OpenedStoryMap, "_story_parted_on_screen", left_unwritten):
+                moved(self.shop)
+            self.waited = self.shop.graph.changes.failure_of("typescript")
+            self.shop.graph.reads.refresh([str(self.shop.root / BROWSER)], checks=False)
+            self.shop.answer("graph.synch")
+
+        with it("should have waited in TypeScript before the synch"):
+            expect(self.waited).to(contain("left by a server"))
+
+        with it("should leave only the other story's block in the browser story test it shared"):
+            expect(self.shop.text(BROWSER)).to(equal(f"{HEADER}{MOVE_TICKET}"))
+
+        with it("should write its block in a browser story test of its own, in its new folder"):
+            expect(self.shop.text(OWN)).to(contain(ACTIVATE_TICKET))
+
+        with it("should have the graph hold its scenario in its own browser story test"):
+            stories = self.shop.graph.practices.named("stories").reading.in_graph
+            held = [node.places["typescript"].file for node in stories.nodes_at_path(MOVED_SCENARIO) if "typescript" in node.places]
+            expect(held).to(equal([OWN]))
+
+        with it("should fail in TypeScript for nothing"):
+            expect(self.shop.graph.changes.failure_of("typescript")).to(equal(""))
