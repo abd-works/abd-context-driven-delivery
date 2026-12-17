@@ -10,6 +10,26 @@ import { graphRoutes } from '@cdd/harness/graph/graph';
 import { paneRoutes } from '@cdd/harness/panes/pane';
 import { paneLayoutRoutes } from '@cdd/harness/panes/pane-layout';
 import { windowsRoutes } from '@cdd/harness/windows/windows';
+import { contextRoutes } from '@cdd/practices/bdd/model/context';
+import { descriptionRoutes } from '@cdd/practices/bdd/model/description';
+import { observationRoutes } from '@cdd/practices/bdd/model/observation';
+import { specRoutes } from '@cdd/practices/bdd/model/spec';
+import { moduleRoutes } from '@cdd/practices/clean_engineering/model/module';
+import { ooadClassRoutes } from '@cdd/practices/clean_engineering/model/ooad-class';
+import { packageRoutes } from '@cdd/practices/clean_engineering/model/package';
+import { aggregateRoutes } from '@cdd/practices/ddd/model/aggregate';
+import { boundedContextRoutes } from '@cdd/practices/ddd/model/bounded-context';
+import { domainClassRoutes } from '@cdd/practices/ddd/model/domain-class';
+import { domainEventRoutes } from '@cdd/practices/ddd/model/domain-event';
+import { backgroundRoutes } from '@cdd/practices/stories/model/background';
+import { contentTypeRoutes } from '@cdd/practices/ux/model/content-type';
+import { controlRoutes } from '@cdd/practices/ux/model/control';
+import { interactionRoutes } from '@cdd/practices/ux/model/interaction';
+import { navComponentRoutes } from '@cdd/practices/ux/model/nav-component';
+import { regionRoutes } from '@cdd/practices/ux/model/region';
+import { screenRoutes } from '@cdd/practices/ux/model/screen';
+import { transitionRoutes } from '@cdd/practices/ux/model/transition';
+import { uxContextRoutes } from '@cdd/practices/ux/model/ux-context';
 import { epicRoutes } from '@cdd/practices/stories/model/epic';
 import { exampleRoutes } from '@cdd/practices/stories/model/example';
 import { incrementRoutes } from '@cdd/practices/stories/model/increment';
@@ -114,9 +134,12 @@ function unanswered(route: string, failure: unknown): void {
 
 // The Stories nodes' own routes, so the explorer edits a story map node through its generated client, and the file
 // manager's, which each node view's source field reads its file through.
-const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scenarioRoutes, ...stepRoutes, ...exampleRoutes, ...incrementRoutes, ...fileManagerRoutes];
+const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scenarioRoutes, ...stepRoutes, ...exampleRoutes, ...incrementRoutes, ...backgroundRoutes, ...fileManagerRoutes];
+// The nodes of every other practice the Knowledge Graph edits through their generated clients: UX, DDD, Clean Engineering
+// and BDD.
+const practiceNodeRoutes = [...screenRoutes, ...regionRoutes, ...controlRoutes, ...interactionRoutes, ...transitionRoutes, ...contentTypeRoutes, ...navComponentRoutes, ...uxContextRoutes, ...boundedContextRoutes, ...aggregateRoutes, ...domainClassRoutes, ...domainEventRoutes, ...moduleRoutes, ...packageRoutes, ...ooadClassRoutes, ...specRoutes, ...descriptionRoutes, ...contextRoutes, ...observationRoutes];
 const panelRoutes = [...paneLayoutRoutes, ...paneRoutes, ...sessionsRoutes.filter((route) => SESSIONS_ROUTES.includes(route.path))];
-const routes = [...graphRoutes, ...storiesRoutes, ...windowsRoutes, ...cddProgressRoutes, ...panelRoutes, ...filesRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
+const routes = [...graphRoutes, ...storiesRoutes, ...practiceNodeRoutes, ...windowsRoutes, ...cddProgressRoutes, ...panelRoutes, ...filesRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
 for (const route of routes) {
   app.post(`${API_ROOT}${route.path}`, (request, response) => {
     answer(route, request, response).catch((failure) => unanswered(route.path, failure));

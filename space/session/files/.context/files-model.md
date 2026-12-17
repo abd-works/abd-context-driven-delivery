@@ -80,11 +80,6 @@ List and read the files under a session's roots, the folders its practices work 
 
 The system's file browser and folder chooser on the machine the cdd server runs on, which is the person's own: Windows Explorer with a file selected, Finder revealing it on a Mac, and elsewhere its folder in the desktop's file manager.
 
-------
-----
-+ show(path: Path, is_folder: bool): None
-+ choose_folder(title: str): str
-
 ## FileEntry
 
 One file something declares, such as a fidelity's output, as a path from the project, and whether it is there yet.
@@ -110,11 +105,6 @@ The text of one file, with its path from the workpath; no text for a file that i
 ## LinkedFile
 
 The file a link in a diagram names, read beside the diagram: its path from the workpath, the heading its anchor names, and whether it is there to open.
-
-------
-+ path: str
-+ anchor: str
-+ exists: bool
 
 ## VersionControlPathRefused : PermissionError
 
@@ -176,7 +166,7 @@ A path outside every root of the session, which a page may name but never reach.
 ------
 ----
 
-## FileNotThere : FileNotFoundError
+## FileNotThere
 
 A path inside the session's roots that names no file or folder, so there is nothing to show in the system's file browser.
 

@@ -505,34 +505,3 @@ class FileManager:
     def linked_file(self, diagram: str, link: str) -> LinkedFile:
         raise NotImplementedError
 
-
-class LinkedFile:
-    """The file a diagram's link names, found inside the session's folders: its path from the project's top, the anchor after the link's #, and whether the file is there."""
-
-    @property
-    def path(self) -> str:
-        raise NotImplementedError
-
-    @property
-    def anchor(self) -> str:
-        raise NotImplementedError
-
-    @property
-    def exists(self) -> bool:
-        raise NotImplementedError
-
-
-class FileNotThere(FileNotFoundError):
-    """A path inside the session's roots that names no file or folder, so there is nothing to show in the system's file browser."""
-
-    pass
-
-
-class SystemFileBrowser:
-    """The system's file browser and folder chooser on the machine the cdd server runs on, which is the person's own: Windows Explorer with a file selected, Finder revealing it on a Mac, and elsewhere its folder in the desktop's file manager."""
-
-    def show(self, path: Path, is_folder: bool) -> None:
-        raise NotImplementedError
-
-    def choose_folder(self, title: str) -> str:
-        raise NotImplementedError

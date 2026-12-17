@@ -350,10 +350,6 @@ Mixed into *Session*: the published tools that list, read, and write a session's
 	-> SessionFiles.write
 + file(path: str, rules: bool = False, cross_file: bool = False, folds: bool = False, follows_selection: bool = False): SessionFile
 + add_to_chat_context(chat: str, path: str, start_line: int = 0, end_line: int = 0): Chat
-+ reveal_file(path: str): FolderEntry
-+ diagram_link(diagram: str, link: str): LinkedFile
-+ page_files_folder(): str
-+ choose_folder(title: str): str
 
 ## SessionGuidanceTools
 
@@ -606,10 +602,6 @@ Raised when a tool would close main, the default session, or a board tool would 
 ------
 + action: str
 ----
-
-## NoSessionWorksInError : PermissionError
-
-A project folder holding no .sessions folder and no clone, so no session works there and none of its files is served. It names the folder.
 
 ## UnknownSessionError : LookupError
 

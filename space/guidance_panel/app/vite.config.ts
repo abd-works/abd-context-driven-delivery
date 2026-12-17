@@ -22,6 +22,10 @@ const aliases = {
   '@session-app': resolved('../../session/app'),
   '@session-practices': resolved('../../session/practices/app'),
   '@stories-client': resolved('../../../cdd_guidance/practices/stories/client'),
+  '@ux-client': resolved('../../../cdd_guidance/practices/ux/client'),
+  '@ddd-client': resolved('../../../cdd_guidance/practices/ddd/client'),
+  '@clean-engineering-client': resolved('../../../cdd_guidance/practices/clean_engineering/client'),
+  '@bdd-client': resolved('../../../cdd_guidance/practices/bdd/client'),
   react: resolved('./node_modules/react'),
   // The story tests of the page's stories sit in story_tests, outside this package, and take its test libraries from here.
   '@testing-library/react': resolved('./node_modules/@testing-library/react'),
