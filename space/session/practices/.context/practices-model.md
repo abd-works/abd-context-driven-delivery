@@ -114,6 +114,22 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 
+## ViolationsReport
+
+The violations report of one collection of rules the guidance selection shows, a practice's shared rules or one fidelity's, as the right panel lists it: its title, each violation of the rules its count counts in the files the session lists for the fidelity (every fidelity of the practice the selection covers, for its shared rules), each file read in turn through the session's own read, so the report and the count agree, how many files it listed and read, and why each file that could not be read was not. A file listed but not there yet is not read.
+
++ ViolationsReport(session: Session, practice: str, fidelity: str = '')
+------
++ practice: str
++ fidelity: str
++ title: str
++ violations: list[Violation]
++ files_listed: int
++ files_read: int
++ problems: list[str]
+----
++ read(): ViolationsReport
+
 ## StageSelection
 
 One stage of the CDD approach in one session, such as Discovery or Specification, and whether it is chosen; choosing a stage shows the fidelities of every practice at that stage.

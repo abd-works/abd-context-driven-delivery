@@ -29,7 +29,7 @@ from space.session.files.session_file import RuleReads, SessionFile
 from space.session.files.session_files import SessionFiles
 from space.session.handoffs import HANDOFF_FORMAT_FILE, Handoffs
 from space.session.idea_file import IdeaFile
-from space.session.practices.guidance_selection import GuidanceSelection, SelectionPart
+from space.session.practices.guidance_selection import GuidanceSelection, SelectionPart, ViolationsReport
 from space.session.practices.rules_chosen import SessionRulesChosen
 from space.session.practices.practice_session_output import PracticeSessionOutput
 from space.session.practices.session_practices import SessionPractices
@@ -270,6 +270,15 @@ class SessionGuidanceTools:
         """Return the session's guidance selection once its version is past version, or, with changes_mark as the page last read it, once other files are changed since the last commit: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
         self.guidance.wait_past(version, changes_mark)
         return self.guidance
+
+    @idempotent
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def open_report(self, practice: str, fidelity: str = "") -> ViolationsReport:
+        """Return the violations report of practice's rules, a practice's key such as stories, for fidelity, such as story_map, or its shared rules with fidelity empty, as the guidance panel's count of them opens it in the right panel: each violation of the rules the count counts (every rule of the collection while it is off) in each file the session lists for the fidelity, every fidelity of the practice the selection covers for its shared rules, each read in turn with its rules through file, so the report lists what the count counts; its title; how many files it listed and read; and why each file it could not read was not. A file listed but not there yet is not read. It tells whoever listens to the call which file it reads."""
+        return ViolationsReport(self, practice, fidelity).read()
 
 
 @hosted_only

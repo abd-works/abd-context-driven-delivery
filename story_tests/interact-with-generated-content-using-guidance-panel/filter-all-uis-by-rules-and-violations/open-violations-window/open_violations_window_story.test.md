@@ -36,8 +36,8 @@ Requested (the person, 2026-11-26): "a right-click menu on the file viewer's fol
 
 #### Scenario: A fidelity's count opens its violations in the right panel
 
-*Given* the guidance panel shows a count of 2 on the Stories story map's rules, for Manage Tickets and Remove Tickets, each an epic with a single child  
+*Given* the guidance panel shows a count of 2 on the Stories story map's rules, for Manage Tickets and Remove Tickets, each an epic with a single child, while an older story map the session also lists, whose Run Old Layout holds a single child, is not read yet  
 *When* the Person opens the story map's violations from that count  
-*Then* the right panel opens at the right of the panes, the whole height under the guidance panel, listing the story map's two violations with their rule, file and lines, and the panes share the width it leaves  
+*Then* the right panel opens at the right of the panes, the whole height under the guidance panel, listing the three violations of the story map's rules with their rule, file and lines, the older map read in turn, and the panes share the width it leaves  
 *When* the Person closes the right panel  
-*Then* the panes take the whole width again
+*Then* the panes take the whole width again, and the count says 3, the violations the right panel listed
