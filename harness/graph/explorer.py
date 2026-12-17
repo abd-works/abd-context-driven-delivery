@@ -408,11 +408,6 @@ class ExplorerEntry(NodeAnswer):
             child.totalled(totals)
         return self
 
-    def standing_on(self, node: Node) -> ExplorerEntry:
-        """This entry drawn for node, the node the graph holds now in place of the one it was made for, as after a read
-        of its file replaced it: everything else it says kept."""
-        return ExplorerEntry(node, self._children, self._children_left_out, self._label, self._rules, self._metrics, self._edge, self._is_answer, self._warnings)
-
     @property
     def findings(self) -> list[RuleOnNode]:
         """The rules of its ``rules`` that found something on its node, each with what it found: what a chat is sent of
@@ -593,10 +588,13 @@ class MadeInTree:
     whole, with the path and file its tools name it by, so it can be moved, renamed or removed before the tree is read
     again, which took 10-18 s on this repository's graph (card 283f5dc7c4af)."""
 
-    def __init__(self, entry: ExplorerEntry, under: str, after: str) -> None:
+    def __init__(self, entry: ExplorerEntry, under: str, after: str, level: ExplorerLevel | None = None) -> None:
         self._entry = entry
         self._under = under
         self._after = after
+        # The level its entry was opened by, which opens it again for the node the graph holds now (``held_now``); none
+        # for a place whose entry is closed.
+        self._level = level
 
     @classmethod
     def of(cls, node: Node, level: ExplorerLevel) -> MadeInTree | None:
@@ -609,7 +607,7 @@ class MadeInTree:
         under, beside = _RootAreas(parent).holding_node(node)
         ids = [each.node_id for each in beside]
         place = ids.index(node.node_id) if node.node_id in ids else 0
-        return cls(entry, under.node_id, ids[place - 1] if place > 0 else "")
+        return cls(entry, under.node_id, ids[place - 1] if place > 0 else "", level)
 
     def closed(self) -> MadeInTree:
         """This place with its entry closed (``ExplorerEntry.closed``): the node's own facts, the entries below it left
@@ -637,12 +635,15 @@ class MadeInTree:
         """This place as the graph holds its node now, found by its id: a later edit of the same batch may read the
         node's file again and hold a new node under that id, and the one let go of has none above it, so its path was its
         name alone (``step-1`` for ``.../open-a-board/step-1/step-1``, card 223081c30dc0); this place as it is while the
-        graph still holds that node, or holds none of its id."""
+        graph still holds that node, or holds none of its id. Its entry is opened again for the node the graph holds, so
+        each entry below it is the node the graph holds there now: a later rename of a moved scenario's step held the step
+        under a new id, and the step let go of was answered at 'step-1' (from the review of 223081c30dc0)."""
         node = self._entry.node
         held = node.practice.reading.in_graph.node(node.node_id) if node.practice is not None else None
-        if held is None or held is node:
+        if held is None or self._level is None:
             return self
-        return MadeInTree(self._entry.standing_on(held), self._under, self._after)
+        again = MadeInTree.of(held, self._level)
+        return again if again is not None else self
 
     def for_chat(self) -> dict[str, object]:
         """This place as a chat's agent is sent it (``BatchAnswered.for_chat``): the node by its identity, the entry it

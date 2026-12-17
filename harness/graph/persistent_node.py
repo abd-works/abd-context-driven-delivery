@@ -301,13 +301,19 @@ class NodeGoneFromFile(Exception):
         self.file = file
 
 
-def _read_off_graph_node(field: property) -> property:
+def _read_off_graph_node(field: property, unread: Callable[[PersistentNode], Any] | None = None) -> property:
     """field, a data property every node sends (``Node._node_id_data``), read off the knowledge graph node a persistent
-    node stands on rather than off the persistent node itself, which holds none of its own (card 0a377c571e0e)."""
+    node stands on rather than off the persistent node itself, which holds none of its own (card 0a377c571e0e); for a
+    node that stands on none and holds none of its own, as a node an edit added to a model shown, what unread answers,
+    when given."""
     name = field.fget.__name__
 
     def read(instance: PersistentNode) -> Any:
-        return getattr(instance._graph_node, name)
+        node = instance._graph_node
+        value = getattr(node, name)
+        if value or unread is None or node.practice is not None:
+            return value
+        return unread(instance)
 
     read.__name__ = name
     read.__annotations__ = dict(field.fget.__annotations__)
@@ -332,7 +338,7 @@ class PersistentNode(ModelNode):
     # it was made on.
     kinds: dict[str, type[PersistentNode]] = {}
     # Its id and place, sent as its knowledge graph node's, as an edit's answer names the node it edited.
-    _node_id_data = _read_off_graph_node(ModelNode._node_id_data)
+    _node_id_data = _read_off_graph_node(ModelNode._node_id_data, lambda node: node.id_held_at_path)
     _source_data = _read_off_graph_node(ModelNode._source_data)
     # Whether the last level of its path is its name, as a story's is, so a rename gives it the path its new name gives
     # (``Graph.node_changed_by``); a kind whose path its place gives, as a step's ``step-2``, keeps its path through one.
@@ -416,6 +422,31 @@ class PersistentNode(ModelNode):
         return self.change_file
 
     @property
+    def id_held_at_path(self) -> str:
+        """The id of the node the knowledge graph holds at the path it is held at (``path_held``) in its file, sent as
+        the id of a node an edit added to a model the graph holds no node of, which no read gave an id of its own, such
+        as an And a batch chained onto a step of a story map shown (changes 1545-1549 answered it with none); empty when
+        the graph holds none there, or more than one."""
+        practice_class = getattr(type(self), "practice_class", None)
+        if practice_class is None:
+            return ""
+        nodes = self.persisted_on.practices.of(practice_class).reading.in_graph.nodes_at_path(self.path_held)
+        held = [node for node in nodes if _written_in(node, self.file)]
+        return held[0].node_id if len(held) == 1 else ""
+
+    @property
+    @data_field(key="read_path")
+    def read_path_held(self) -> str:
+        """The path its tools name it by, sent as its read_path (``read_path``); for a node an edit added to a model the
+        graph holds no node of, which its model kept at no path, as an And a batch chained onto a step of a story map
+        shown (changes 1545-1549 answered it at none), the path the graph gives it under its parent's
+        (``_path_under_held``)."""
+        kept = self.read_path
+        if kept or self._graph_node.practice is not None:
+            return kept
+        return self._path_under_held()
+
+    @property
     @data_field(key="path")
     def path_held(self) -> str:
         """The path the knowledge graph holds its node at, sent as its path, which a view and the next tool name it by:
@@ -440,7 +471,6 @@ class PersistentNode(ModelNode):
         return self.path_by(schema, {id(above): above.path_held})
 
     @property
-    @data_field
     def read_path(self) -> str:
         """The path the knowledge graph held its node at when it was read, which its tools name it by with its file:
         its node's path now, unless its model kept the path it was shown at (a story map shown in the Story UI)."""

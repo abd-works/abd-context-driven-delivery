@@ -55,6 +55,7 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 	// one build for each file, its text read and its nodes replaced in one hold of the graph, let go between files while a call waits
 	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).text_of(path)
 + load_practice_roots(call: ToolCall | None = None): GraphLoaded
++ made_in_tree(nodes: list[Node]): list[MadeInTree]
 
 // Keeping Changes
 + << composition >> changes: ChangeLog
@@ -94,6 +95,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + PersistentNode(name: str, sequential_order: int, graph: Graph | None = None)
 ------
 + moves_keeping_paths: frozenset[str] = frozenset({"move_before"})
++ id_held_at_path: str
++ read_path_held: str
 + path_held: str
 + child_labels: Mapping[str, str]
 + child_added_by: Mapping[str, AddedBy]
@@ -117,6 +120,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + added(kind: str, name: str, before: str, fields: Mapping[str, Any]): PersistentNode
 + child_written(add: NodeAdd): Node
 + for_chat(call: ToolCall): object
+- _drawings_from_before_marks_taken(): None
 + path_moved_to(edit: str, arguments: Mapping[str, Any]): str | None
 + refused_if_own_code_left(): None
 + {static} loaded_types(): tuple[str, ...]
@@ -573,6 +577,7 @@ A *HandEdit* is a change someone made to a format's file outside the tools: the 
 + file: Path
 + format: str
 + difference: str
++ carries_a_mark: bool = True
 
 ## JoinedText
 
