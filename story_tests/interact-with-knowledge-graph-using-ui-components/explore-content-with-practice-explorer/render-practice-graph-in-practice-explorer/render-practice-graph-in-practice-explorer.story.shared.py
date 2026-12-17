@@ -329,3 +329,41 @@ def _(s):
     @s.then("Delete Ticket holds its scenario and its steps, read from its scenarios file")
     def _(world):
         expect(world.names).to(contain("Delete Ticket", "a ticket is deleted", "given a ticket on the board"))
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The Knowledge Graph shows what it is reading until its trees show")
+def _(s):
+    @s.given("the guidance page opens on checkout-flow's session, and the guidance panel has not yet answered its chosen stages, practices and formats")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Knowledge Graph pane shows")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the pane shows it waits for the guidance panel's choice")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("once the panel has answered, it shows it reads the session's graph, with the time it has taken, until the Stories and Clean Engineering trees show")
+    def _(world):
+        raise NotImplementedError
+
+    @s.but_("the pane is never empty with no sign while it waits")
+    def _(world):
+        raise NotImplementedError
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "A tree read again for a new choice shows it is reading")
+def _(s):
+    @s.given("the Knowledge Graph pane shows checkout-flow's Stories and Clean Engineering trees")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person chooses another stage in the guidance panel")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the pane shows it reads the session's graph until the trees of the new choice show")
+    def _(world):
+        raise NotImplementedError

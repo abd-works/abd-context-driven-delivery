@@ -235,3 +235,19 @@ Requested 2026-12-01: "you only see things in the formats that are chosen": mark
 *Given* the session's format filter chooses the markdown and code formats, and the session reads checkout-flow's story map, Delete Ticket's scenarios and its story tests in code  
 *When* the Person opens the Knowledge Graph app  
 *Then* Delete Ticket holds the scenario its markdown holds and the scenarios only its story tests in code hold
+
+#### Scenario: The Knowledge Graph shows what it is reading until its trees show
+
+*Given* the guidance page opens on checkout-flow's session, and the guidance panel has not yet answered its chosen stages, practices and formats  
+*When* the Knowledge Graph pane shows  
+*Then* the pane shows it waits for the guidance panel's choice  
+  *And* once the panel has answered, it shows it reads the session's graph, with the time it has taken, until the Stories and Clean Engineering trees show  
+  *But* the pane is never empty with no sign while it waits
+
+Asked by the person on 2026-12-16 ("need some kind of indication when a ui is loading that was weird"): after a reload the pane showed no entry and no sign for about 9 s, so loading could not be told from empty. The pane waits on the guidance panel's choice, then on the files the page lists, then on the read of its trees; each wait shows the shared load view (`LoadProgressView`) saying what it waits on. Page test: `space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx`.
+
+#### Scenario: A tree read again for a new choice shows it is reading
+
+*Given* the Knowledge Graph pane shows checkout-flow's Stories and Clean Engineering trees  
+*When* the Person chooses another stage in the guidance panel  
+*Then* the pane shows it reads the session's graph until the trees of the new choice show
