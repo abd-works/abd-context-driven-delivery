@@ -81,3 +81,4 @@
 | class moved | a move to the module desk | ooad-class.move_to | the class shop > Shelf | the class desk > Shelf another file of desk declares |
 | UX map renamed | a rename to Shipping | ux-map.rename | the UX map ordering | the UX map shipping |
 | spec renamed | a rename to Cart | spec.rename | the spec shelf spec | the spec cart |
+| spec moved | a move to the file shop/ui/basket_spec.py | spec.move_to | the spec shelf spec | the spec basket spec of shop/basket.spec.ts |
