@@ -436,6 +436,10 @@ The *TypeScriptViews* writes one object's generated views: in Increment 3, one f
 // Whole View
 + whole_view(): Path
 
+## _NodeKind
+
+The *_NodeKind* writes what a practice node class declares in Python (`loaded_types`, `child_kinds`, `child_labels`, `movable_under`, `editable_fields`) as its `{object}Kind: NodeKind` beside its views, and *LanguageAdapters* lists each practice's kinds in `practices/{practice}/{practice}-node-kinds.tsx`, so the Knowledge Graph's tree and the Node Editor keep no list of their own of what a node adds or moves under (card b6c24c27fc18). A class is a kind when it names the graph node types its tools take, its tools name a node by its file and path, and it renames, removes or moves its nodes. Each child is built as the edit graph.batch is sent by the class's `{Object}Edits`; the parent of a move under is sent as the class's move_under takes it, a place or a path.
+
 ## SkippedTool : Exception
 
 One published tool, handler, or toolset a server skipped so it could serve the rest: its toolset could not be loaded, its name or arguments were wrong, or it raised while answering.

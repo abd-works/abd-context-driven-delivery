@@ -5,7 +5,12 @@ import type { TreeDrawing } from '../../shared/graph/drawn-edits';
 import { failures } from './graph-page';
 import type { TreePlace } from '../../shared/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
-import type { ChildAdding, NodeClient, NodePlace } from './node-graph-views';
+import type { NodeClient, NodeKind, NodePlace } from '@cdd/cdd-node-kinds';
+import { placeOf } from './node-graph-views';
+
+// One child the + of an entry or of the Node Editor offers to add: what a person calls it, and the edit graph.batch is
+// sent to add one called name.
+export type ChildAdding = { label: string; edit: (name: string) => BatchEdit };
 
 // A refusal the graph wrote for the person, such as a name the map already holds, which the page shows beside the +
 // rather than in the failure pane.
@@ -20,16 +25,16 @@ export function editFailed(failure: unknown, context: string): void {
   failures.failWith(failure, context);
 }
 
-// Adds a node of creation's kind called name under the entry of under, through graph.batch, as every + of the tree
+// Adds a node of adding's kind called name under the entry of under, through graph.batch, as every + of the tree
 // and the Node Editor adds one: drawn under it at once, last, by its name alone, then, once the graph answers, drawn
 // whole where the graph put it (EditAnswered.made), with the path and file its tools name it by, so it can be moved,
 // renamed or removed before the trees are read again. A tree gives shownUnder, told the entries to open so the new node
 // shows: the entry it is added under at once, and the one the graph put it under once it answers, which can be another,
 // as the Story Map is for an epic added through the + of the Stories practice. A refusal written for the person is
 // thrown as NodeEditRefused; any other failure by its kind.
-export function added(editing: NodeEditing, under: string, creation: NodeCreationData, name: string, shownUnder: (nodeIds: string[]) => void = () => undefined): Promise<BatchAnsweredData | null> {
-  const drawn = drawnEntry(under, creation.label, name);
-  const send = () => batchSent(editing, { tool: creation.tool, arguments: { ...creation.arguments, name } });
+export function added(editing: NodeEditing, under: string, adding: ChildAdding, name: string, shownUnder: (nodeIds: string[]) => void = () => undefined): Promise<BatchAnsweredData | null> {
+  const drawn = drawnEntry(under, adding.label, name);
+  const send = () => batchSent(editing, adding.edit(name));
   const drawing: TreeDrawing = (trees) => trees.withAdded(under, drawn, null);
   shownUnder([under]);
   return editing.sending.sent(drawing, send, (answer) => {
@@ -45,10 +50,10 @@ export function added(editing: NodeEditing, under: string, creation: NodeCreatio
 // what the page holds of it change too (NodeEditing.changed), so the Node Editor and the chosen nodes take the renamed
 // node. A refusal written for the person is thrown as NodeEditRefused; any other failure by its kind.
 export function renamed(editing: NodeEditing, node: NodeData, name: string): Promise<BatchAnsweredData | null> {
-  const views = editing.views.of(node);
-  if (!views) return Promise.resolve(null);
+  const edits = editing.views.of(node)?.client(editing.api, node.file_named_by_tools, node.path).edits;
+  if (!edits?.rename) return Promise.resolve(null);
   const send = async () => {
-    const answer = await batchSent(editing, views.client(editing.api, node.file_named_by_tools, node.path).edits.rename(name));
+    const answer = await batchSent(editing, edits.rename(name));
     const now = changedOf(answer)[0];
     if (now) editing.changed?.(node.node_id, now.entry.node);
     return answer;
@@ -66,23 +71,20 @@ export function renamed(editing: NodeEditing, node: NodeData, name: string): Pro
 // NodeEditRefused; any other failure by its kind; either throws before anything is told, so a remove that answers,
 // with or without anything in its answer, removed the node (card d0bd7ea6b8b4).
 export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsweredData | null> {
-  const views = editing.views.of(node);
-  if (!views) return Promise.resolve(null);
+  const edits = editing.views.of(node)?.client(editing.api, node.file_named_by_tools, node.path).edits;
+  if (!edits?.remove) return Promise.resolve(null);
   const send = async () => {
-    const answer = await batchSent(editing, views.client(editing.api, node.file_named_by_tools, node.path).edits.remove());
+    const answer = await batchSent(editing, edits.remove());
     editing.removed?.(node);
     return answer;
   };
   return editing.sending.sent((trees) => trees.withRemoved(node.node_id), send, undefined, toldOf);
 }
 
-// The move of the node client names through its tools' move_before, to just before the node at other's place, or its
-// move_under, last under the node at other's place, as its client's edits build it for graph.batch. The tree moves a
-// node under another only for the types its practice registers it moves under (NodeViews.movesUnder), whose move_under
-// names its parent by a place.
-export function moveEdit(client: NodeClient, how: 'before' | 'under', other: NodePlace): BatchEdit {
-  const edits = client.edits;
-  return how === 'before' ? edits.moveBefore!(other) : (edits.moveUnder as unknown as (parent: NodePlace) => BatchEdit)(other);
+// The move of the node client names through its tools' move_before, to just before the node at other's place, as its
+// client's edits build it for graph.batch.
+export function moveBeforeEdit(client: NodeClient, other: NodePlace): BatchEdit {
+  return client.edits.moveBefore!(other);
 }
 
 // Moves the node of nodeId with edits, sent through graph.batch in order, as a rename is: drawn where to says at once,
@@ -141,11 +143,17 @@ function changedOf(answer: BatchAnsweredData | null): MadeInTreeData[] {
   return answer?.edits.flatMap((each) => each.changed ?? []) ?? [];
 }
 
-// What the + of node offers to add under it: each child its practice registered, sent through graph.batch to the
-// node's own tool with the node's file and path.
-export function childCreations(node: NodeData, children: ChildAdding[]): NodeCreationData[] {
-  const file = node.file_named_by_tools;
-  return children.map((child): NodeCreationData => ({ label: child.label, tool: child.tool, arguments: child.byFileAlone ? { file } : { file, read_path: node.path } }));
+// What the + of node offers to add under it: each child its kind declares, sent through graph.batch to the node's own
+// tool, which its generated edits name with the node's place.
+export function childAddings(node: NodeData, kind: NodeKind): ChildAdding[] {
+  const place = placeOf(node);
+  return kind.childKinds.map((child) => ({ label: child.label, edit: (name) => child.edit(place, name) }));
+}
+
+// What the + of an entry no node stands on offers, such as the Stories practice's, which the graph answers with the
+// tool that adds each (PracticeReading.explorer_creations).
+export function creationAddings(creations: NodeCreationData[]): ChildAdding[] {
+  return creations.map((creation) => ({ label: creation.label, edit: (name) => ({ tool: creation.tool, arguments: { ...creation.arguments, name } }) }));
 }
 
 // The entry a node being added is drawn as until the graph answers it: its name, under the entry it is added to, and no

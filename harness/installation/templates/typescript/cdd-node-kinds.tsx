@@ -1,0 +1,48 @@
+import type { ReactNode } from 'react'
+import type { BatchEdit, CddApi } from './cdd-shared'
+
+// Where a practice node's tools find it: its file and the read path its node tools name it by.
+export type NodePlace = { file: string; read_path: string }
+
+// A node as the graph answers it, as far as its kind draws it: the file and the path its tools name it by.
+export type NodeNamed = { file_named_by_tools: string; path: string }
+
+// The base edits of a practice node as its generated client builds them for graph.batch ({Object}Edits), each naming
+// its own tool, so a page sends no tool's name itself. A node with no such tool has none, as a UX map has no remove.
+export type NodeEdits = {
+  rename?(name: string): BatchEdit
+  remove?(): BatchEdit
+  moveBefore?(other: NodePlace): BatchEdit
+}
+
+// What a page reads of a practice node's generated client: the edits it builds, and whether it moves its node before
+// another, which a node whose place its file gives it, such as an outline example's in its table, does not.
+export type NodeClient = {
+  readonly edits: NodeEdits
+  moveBefore?(other: NodePlace): Promise<unknown>
+}
+
+// One kind of child a node adds through its own node tool, such as an epic's story through epic.new_story, under what
+// a person calls it, built as the edit graph.batch is sent for the node at place and the name typed.
+export type ChildKind = { label: string; edit: (place: NodePlace, name: string) => BatchEdit }
+
+// What a practice node class declares in Python, generated beside its views: the name its tools are published under,
+// the types of graph node they take, how to build its client and draw its whole view, the children it adds, the types
+// it moves under with the edit that moves it there, sent as its move_under takes the parent, and the fields its
+// edit_field writes.
+export type NodeKind = {
+  tools: string
+  nodeTypes: string[]
+  client: (api: CddApi, file: string, readPath: string) => NodeClient
+  whole: (api: CddApi, node: NodeNamed) => ReactNode
+  childKinds: ChildKind[]
+  movableUnder: string[]
+  moveUnder?: (place: NodePlace, parent: NodePlace) => BatchEdit
+  editableFields: string[]
+}
+
+// Draws nothing in place of each operation a page already offers beside the view, such as the tree's rename, remove,
+// move and add of a child: two controls for one operation soon disagree.
+export function offeredBeside<Operation extends string>(...operations: Operation[]): Partial<Record<Operation, () => null>> {
+  return Object.fromEntries(operations.map((operation) => [operation, () => null])) as Partial<Record<Operation, () => null>>
+}

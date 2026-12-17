@@ -22,9 +22,6 @@
       "@guidance-app/*": [
         "../../../harness/guidance/app/*"
       ],
-      "@graph-app/*": [
-        "./knowledge-graph/*"
-      ],
       "@panes-app/*": [
         "../../../harness/panes/app/*"
       ],
@@ -33,21 +30,6 @@
       ],
       "@session-practices/*": [
         "../../session/practices/app/*"
-      ],
-      "@stories-client/*": [
-        "../../../cdd_guidance/practices/stories/client/*"
-      ],
-      "@ux-client/*": [
-        "../../../cdd_guidance/practices/ux/client/*"
-      ],
-      "@ddd-client/*": [
-        "../../../cdd_guidance/practices/ddd/client/*"
-      ],
-      "@clean-engineering-client/*": [
-        "../../../cdd_guidance/practices/clean_engineering/client/*"
-      ],
-      "@bdd-client/*": [
-        "../../../cdd_guidance/practices/bdd/client/*"
       ],
       "react": [
         "./node_modules/@types/react"
@@ -76,11 +58,6 @@
     "server",
     "../../../harness/panes/app",
     "../../../harness/guidance/app",
-    "../../session/app",
-    "../../../cdd_guidance/practices/stories/client",
-    "../../../cdd_guidance/practices/ux/client",
-    "../../../cdd_guidance/practices/ddd/client",
-    "../../../cdd_guidance/practices/clean_engineering/client",
-    "../../../cdd_guidance/practices/bdd/client"
+    "../../session/app"
   ]
 }

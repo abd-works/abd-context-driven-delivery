@@ -34,6 +34,7 @@ _TYPESCRIPT = "typescript"
 _CONNECTION_FILE = "cdd-connection.ts"
 _SHARED_FILE = "cdd-shared.ts"
 _VIEWS_FILE = "cdd-views.tsx"
+_NODE_KINDS_FILE = "cdd-node-kinds.tsx"
 _FILES_FILE = "cdd-files.tsx"
 # What a page a chat opened does with a failure: shows it and tells that chat, once each, through the chat's client.
 _PAGE_FAILURES_FILE = "cdd-page-failures.ts"
@@ -64,6 +65,12 @@ _REFERENCE = "reference"
 _READ_OPERATION = "show"
 # What each operation of a named object is built as for graph.batch (``AdapterMethod.edit_lines``), typed in the shared code.
 _BATCH_EDIT = "BatchEdit"
+# The operations a page offers beside a node's view, such as the Knowledge Graph's tree: its view draws none of them.
+_OFFERED_BESIDE = ("rename", "remove", "moveBefore", "moveUnder")
+# Where a node kind's place, the node the graph answered, and its client's arguments hold each field of its identity.
+_PLACE_HELD = {"file": ("place.file", "node.file_named_by_tools", "file"), "read_path": ("place.read_path", "node.path", "readPath")}
+# The folder every practice's toolsets are written under, whose next folder names the practice.
+_PRACTICES = "practices"
 
 
 class MissingIdentityError(ValueError):
@@ -295,6 +302,11 @@ class AdapterMethod:
         self.annotated_edits = DataClass.of(type(owner.toolset)).edited_by(tool.callable)
 
     @property
+    def adds_a_node(self) -> bool:
+        """Whether its tool adds a node, as every ``new_<type>`` does."""
+        return self.mcp_name.rpartition(".")[2].startswith("new_")
+
+    @property
     def returns_itself(self) -> bool:
         """An instance operation whose tool answers with the object's own data takes on that state."""
         return not self.is_static and self.result == self._owner.data_name
@@ -383,6 +395,8 @@ class TypeScriptToolset:
         self.name = type(toolset).__name__
         self.slug = toolset.slug
         self.identity_fields = DataClass.of(type(toolset)).identity
+        # The kind of practice node its class declares, once its files are rendered; none for any other class.
+        self.node_kind: _NodeKind | None = None
 
     @property
     def file_path(self) -> PurePosixPath:
@@ -432,7 +446,8 @@ class TypeScriptToolset:
         data = self._data_lines()
         base = self._base_class()
         classes = [*self._header(bool(edits)), "", *data, *base, "", *client, "", *edits, *adapter, "", *routes]
-        views = TypeScriptViews(self, operations).render()
+        self.node_kind = _NodeKind.of(self, operations, identity) if edits else None
+        views = TypeScriptViews(self, operations, self.node_kind).render()
         return {self.file_path: self._joined(classes), self.views_file_path: self._joined(views)}
 
     def _joined(self, lines: list[str]) -> str:
@@ -736,12 +751,96 @@ class TypeScriptToolset:
         return peer.data_name
 
 
+class _NodeKind:
+    """What a practice node class declares in Python (``loaded_types``, ``child_kinds``, ``child_labels``,
+    ``movable_under``, ``editable_fields``), written beside its views as the *NodeKind* a page draws and edits a node of
+    it by, so no page keeps its own list of what a node adds or moves under."""
+
+    def __init__(self, owner: TypeScriptToolset, operations: list[AdapterMethod], identity: tuple[str, ...]) -> None:
+        self._owner = owner
+        self._kind = type(owner.toolset)
+        self._operations = {operation.name: operation for operation in operations}
+        self._identity = identity
+
+    @classmethod
+    def of(cls, owner: TypeScriptToolset, operations: list[AdapterMethod], identity: tuple[str, ...]) -> _NodeKind | None:
+        """The kind of a class that names the graph node types its tools take, whose tools name a node by its file and
+        its path, and that renames, removes or moves its nodes, whose edits its client builds; none for any other, such
+        as a DDD context mapping, whose fields alone are edited."""
+        named = bool(identity) and identity[0] == "file" and set(identity) <= set(_PLACE_HELD)
+        edited = any(operation.name in _OFFERED_BESIDE for operation in operations)
+        if not callable(getattr(type(owner.toolset), "loaded_types", None)) or not named or not edited:
+            return None
+        return cls(owner, operations, identity)
+
+    @property
+    def name(self) -> str:
+        return f"{Name(self._owner.slug).camel}Kind"
+
+    @property
+    def practice(self) -> str:
+        """The practice whose folder the class's toolset is written in; none outside a practice."""
+        parts = self._owner.file_path.parts
+        return parts[1] if len(parts) > 2 and parts[0] == _PRACTICES else ""
+
+    def offered(self, shown: list[AdapterMethod]) -> list[str]:
+        """The operations of the view a page offers beside it: the base edits and each child's add."""
+        beside = {*_OFFERED_BESIDE, *(operation.name for _label, operation in self._children())}
+        return sorted(operation.name for operation in shown if operation.name in beside)
+
+    def lines(self, whole: str) -> list[str]:
+        owner = self._owner
+        mover = self._operations.get("moveUnder")
+        return [
+            "",
+            f"// The {owner.name} as the Knowledge Graph's tree and the Node Editor draw and edit it, as its Python class declares it.",
+            f"export const {self.name}: NodeKind = {{",
+            f"  tools: '{owner.slug}',",
+            f"  nodeTypes: [{self._quoted(self._kind.loaded_types())}],",
+            f"  client: ({', '.join(['api', *(_PLACE_HELD[name][2] for name in self._identity)])}) => {owner.client_name}.named({self._held(2)}),",
+            f"  whole: (api, node) => {whole},",
+            f"  childKinds: [{', '.join(self._child(label, operation) for label, operation in self._children())}],",
+            f"  movableUnder: [{self._quoted(getattr(self._kind, 'movable_under', ()) if mover else ())}],",
+            *([f"  moveUnder: (place, parent) => {self._edits()}.moveUnder({self._parent_sent(mover)}),"] if mover else []),
+            f"  editableFields: [{self._quoted(getattr(self._kind, 'editable_fields', {}))}],",
+            "}",
+        ]
+
+    def named_client(self) -> str:
+        """The client of the node the graph answered, named by its place."""
+        return f"{self._owner.client_name}.named(api, {', '.join(_PLACE_HELD[name][1] for name in self._identity)})"
+
+    def _held(self, where: int) -> str:
+        return ", ".join(["api", *(_PLACE_HELD[name][where] for name in self._identity)])
+
+    def _edits(self) -> str:
+        return f"new {self._owner.edits_name}({', '.join(_PLACE_HELD[name][0] for name in self._identity)})"
+
+    def _children(self) -> list[tuple[str, AdapterMethod]]:
+        """Each child kind the class declares whose add takes nothing but its name, under what a person calls it."""
+        labels = getattr(self._kind, "child_labels", {})
+        added = [(kind, self._operations.get(Name(f"new_{Name(kind).snake}").camel)) for kind in getattr(self._kind, "child_kinds", {})]
+        return [(labels.get(kind) or _PythonName(Name(kind).snake).label, operation) for kind, operation in added if operation and operation.required == ["name"]]
+
+    def _child(self, label: str, operation: AdapterMethod) -> str:
+        return f"{{ label: '{label}', edit: (place, name) => {self._edits()}.{operation.name}(name) }}"
+
+    def _parent_sent(self, mover: AdapterMethod) -> str:
+        """The parent as the move_under takes it: a path for one that names it by its path, else its place."""
+        parent = next(iter(mover.properties.values()), {})
+        return "parent.read_path" if parent.get("type") == "string" else "parent"
+
+    def _quoted(self, names: Iterable[str]) -> str:
+        return ", ".join(f"'{name}'" for name in names)
+
+
 class TypeScriptViews:
     """Starting-point React views of one object: never a finished page, always composed or copied by the application."""
 
-    def __init__(self, owner: TypeScriptToolset, operations: list[AdapterMethod]) -> None:
+    def __init__(self, owner: TypeScriptToolset, operations: list[AdapterMethod], kind: _NodeKind | None = None) -> None:
         self._owner = owner
         self._operations = operations
+        self._kind = kind
         self._fields = owner.data_fields()
         self._reader = next((operation for operation in operations if operation.name == _READ_OPERATION and operation.returns_itself and not operation.properties), None)
         self._edits = {field: edit for field in self._fields if (edit := self._edit_of(field))}
@@ -750,7 +849,22 @@ class TypeScriptViews:
         self._variable = _PythonName(owner.slug).parameter
 
     def render(self) -> list[str]:
-        return [*self._header(), "", *self._hook(), "", *self._view(), *self._new_view()]
+        return [*self._header(), "", *self._hook(), "", *self._view(), *self._new_view(), *self._kind_lines()]
+
+    @property
+    def _shown(self) -> list[AdapterMethod]:
+        """The operations the view draws itself: every one but its read and the edits drawn as editable fields."""
+        drawn_elsewhere = [self._reader, *(edit[0] for edit in self._edits.values())]
+        return [operation for operation in self._operations if not operation.is_static and operation not in drawn_elsewhere]
+
+    def _kind_lines(self) -> list[str]:
+        """The node's kind, drawing its whole view with the operations a page offers beside it left out."""
+        if self._kind is None:
+            return []
+        offered = self._kind.offered(self._shown)
+        named = ", ".join(f"'{name}'" for name in offered)
+        operations = f" operations={{offeredBeside({named})}}" if offered else ""
+        return self._kind.lines(f"<{self._owner.name}ViewGenerated client={{{self._kind.named_client()}}}{operations} />")
 
     def _header(self) -> list[str]:
         owner = self._owner
@@ -762,8 +876,14 @@ class TypeScriptViews:
             f"import type {{ CddApi }} from '{owner.relative(_SHARED_FILE)}'",
             f"import {{ EditableField, OperationForm, ReadOnlyField }} from '{owner.relative(_VIEWS_FILE.removesuffix('x'))}'",
             *([f"import {{ SourceField }} from '{owner.relative(_FILES_FILE.removesuffix('x'))}'"] if self._source_files else []),
-            f"import {{ {owner.client_name}, type {owner.name}, type {owner.data_name} }} from './{owner.slug}'",
+            *self._kind_imports(),
+            f"import {{ {owner.client_name}, {f'{owner.edits_name}, ' if self._kind else ''}type {owner.name}, type {owner.data_name} }} from './{owner.slug}'",
         ]
+
+    def _kind_imports(self) -> list[str]:
+        if self._kind is None:
+            return []
+        return [f"import {{ offeredBeside, type NodeKind }} from '{self._owner.relative(_NODE_KINDS_FILE.removesuffix('x'))}'"]
 
     def _hook(self) -> list[str]:
         name = self._owner.name
@@ -778,8 +898,7 @@ class TypeScriptViews:
 
     def _view(self) -> list[str]:
         owner = self._owner
-        drawn_elsewhere = [self._reader, *(edit[0] for edit in self._edits.values())]
-        shown = [operation for operation in self._operations if not operation.is_static and operation not in drawn_elsewhere]
+        shown = self._shown
         return [
             *self._view_props(shown),
             "// Each field is editable where a domain operation changes it and read-only elsewhere; every other operation is a button or a form.",
@@ -854,6 +973,9 @@ class TypeScriptViews:
         """A field as a person reads it: a reference by the one field that names the object it refers to, such as a
         ticket's column by its name."""
         value = f"{self._variable}.{Name(field).camel}"
+        listed = self._listed_by(hint)
+        if listed:
+            return f"{value}{'?' if get_origin(hint) is NotRequired else ''}.map((each) => each.{listed})"
         if not _FieldHint(hint).is_reference:
             return value
         target = _FieldHint(hint).unwrapped
@@ -864,6 +986,19 @@ class TypeScriptViews:
             return value
         may_be_none = is_union and type(None) in get_args(target)
         return f"{value}{'?' if may_be_none else ''}.{named[0]}"
+
+    def _listed_by(self, hint: TypeHint) -> str:
+        """The field a list of objects is drawn by, so a person reads them: each object's name, or, for objects sent by
+        their identity alone, the last field of it, which names one within the rest, as a story's read path within its
+        file; none for any other field."""
+        held = _FieldHint(hint).unwrapped
+        held = _FieldHint(get_args(held)[0]).unwrapped if get_origin(held) is list and get_args(held) else None
+        if not isinstance(held, type):
+            return ""
+        if _FieldHint(hint).is_reference:
+            named = DataClass.of(held).identity
+            return named[-1] if named else ""
+        return "name" if "name" in DataClass.of(held).fields else ""
 
     def _source(self, field: str) -> str:
         """A file field opens the shared source view at the line, or the range, the same data holds."""
@@ -947,7 +1082,10 @@ class TypeScriptViews:
         return None
 
     def _argument_for(self, operation: AdapterMethod, field: str) -> str | None:
-        if field in operation.properties:
+        """The argument of operation that carries field's new value: the one of its name, unless operation adds a node,
+        whose arguments say what it adds, as a story map's new_epic(name) names the epic; else the one argument of an
+        operation annotated ``@edits`` of the field."""
+        if field in operation.properties and not operation.adds_a_node:
             return field
         if field in operation.annotated_edits and len(operation.properties) == 1:
             return next(iter(operation.properties))
@@ -1002,9 +1140,34 @@ class LanguageAdapters(InstallPlace):
         for peer in peers.values():
             if DataClass.of(type(peer.toolset)).shares_file_views:
                 files[root / _FILES_FILE] = self._file_views(peer)
+        if any(peer.node_kind for peer in peers.values()):
+            files[root / _NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
+        files.update({root / path: text for path, text in self._practice_kinds(peers).items()})
         if _FIX_SENDING_CLASS in peers and _FAILURE_FIX_CLASS in peers:
             files[root / _PAGE_FAILURES_FILE] = self._page_failures(peers[_FIX_SENDING_CLASS], peers[_FAILURE_FIX_CLASS])
         return [self._written(path, text) for path, text in files.items()]
+
+    def _practice_kinds(self, peers: dict[str, TypeScriptToolset]) -> dict[str, str]:
+        """Each practice's list of the kinds of its node classes, which a page registers to draw and edit its nodes,
+        so no practice keeps a hand-written list."""
+        by_practice: dict[str, list[TypeScriptToolset]] = {}
+        for peer in peers.values():
+            if peer.node_kind is not None and peer.node_kind.practice:
+                by_practice.setdefault(peer.node_kind.practice, []).append(peer)
+        return {f"{_PRACTICES}/{practice}/{Name(practice).kebab}-node-kinds.tsx": self._kinds_of(practice, kinds) for practice, kinds in by_practice.items()}
+
+    def _kinds_of(self, practice: str, peers: list[TypeScriptToolset]) -> str:
+        folder = f"{_PRACTICES}/{practice}"
+        ordered = sorted(peers, key=lambda peer: peer.node_kind.name)
+        lines = [
+            _NOTE.format(source=f"the node classes of the {practice} practice"),
+            f"import type {{ NodeKind }} from '{os.path.relpath(_NODE_KINDS_FILE.removesuffix('.tsx'), folder).replace(chr(92), '/')}'",
+            *[f"import {{ {peer.node_kind.name} }} from './{os.path.relpath(peer.views_file_path.with_suffix('').as_posix(), folder).replace(chr(92), '/')}'" for peer in ordered],
+            "",
+            f"// The kinds of node of the {practice.replace('_', ' ')} practice, which a page registers to draw and edit each of its nodes.",
+            f"export const {practice.upper()}_NODE_KINDS: NodeKind[] = [{', '.join(peer.node_kind.name for peer in ordered)}]",
+        ]
+        return "\n".join(lines) + "\n"
 
     def _page_failures(self, fix_sending: TypeScriptToolset, failure_fix: TypeScriptToolset) -> str:
         """The shared page failures, importing the fix sending's client and the failure fix's from wherever their

@@ -725,9 +725,16 @@ with description("a language adapter"):
             with it("should draw the node with its view, leaving out each operation the tree offers beside it"):
                 expect(self.epic).to(contain("operations={offeredBeside('moveBefore', 'moveUnder', 'newEpic', 'newStory', 'remove', 'rename')}"))
 
+        with description("a view of a node whose add of a child answers the node itself"):
+            with it("should save no field through that add, whose name argument names the child it adds"):
+                expect(self.story_map).not_to(contain("storyMap.newEpic(value as string)"))
+
         with description("a view of a node holding a list of nodes"):
             with it("should draw the list by the nodes' names"):
                 expect(self.epic).to(contain('<ReadOnlyField label="Epics" value={epic.epics.map((each) => each.name)} />'))
+
+            with it("should draw a list of nodes sent by their identity by the field that names each in its file, which the data holds"):
+                expect(self.story_map).to(contain('value={storyMap.scope.map((each) => each.read_path)}'))
 
         with description("each practice's kinds"):
             with it("should list the kind of each node class of the practice"):

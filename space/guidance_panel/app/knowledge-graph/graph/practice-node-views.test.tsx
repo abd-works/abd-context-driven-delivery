@@ -47,3 +47,30 @@ describe('The node views the Knowledge Graph registers', () => {
     });
   }
 });
+
+// What each node class declares in Python (child_kinds, child_labels, movable_under), generated as its kind, so the tree
+// keeps no list of its own (card b6c24c27fc18).
+describe('The kinds every practice declares in Python', () => {
+  const MAP = '.context/ux-map.md';
+
+  it('should move a UX region under a screen named by its path, as region.move_under takes it', () => {
+    const region = NODE_VIEWS.ofType('Region')!;
+    const moved = region.moveUnder?.({ file: MAP, read_path: 'cart/items' }, { file: MAP, read_path: 'checkout' });
+    expect([region.movableUnder, moved]).toEqual([['Screen'], { tool: 'region.move_under', arguments: { file: MAP, read_path: 'cart/items', parent: 'checkout' } }]);
+  });
+
+  it('should move a story under an epic named by its place, as story.move_under takes it', () => {
+    const place = { file: '.context/story-map.md', read_path: 'sell/join' };
+    const epic = { file: '.context/story-map.md', read_path: 'buy' };
+    expect(NODE_VIEWS.ofType('Story')!.moveUnder?.(place, epic)).toEqual({ tool: 'story.move_under', arguments: { ...place, parent: epic } });
+  });
+
+  it('should add a sub-epic under an epic through epic.new_epic, under what a person calls it', () => {
+    const subEpic = NODE_VIEWS.ofType('SubEpic')!.childKinds[0];
+    expect([subEpic.label, subEpic.edit({ file: '.context/story-map.md', read_path: 'sell' }, 'Pay')]).toEqual(['Sub-epic', { tool: 'epic.new_epic', arguments: { file: '.context/story-map.md', read_path: 'sell', name: 'Pay' } }]);
+  });
+
+  it('should offer no remove on a UX map, which has no remove tool', () => {
+    expect(NODE_VIEWS.ofType('UxMap')!.client({ post: async () => null }, MAP, 'ux-map').edits.remove).toBeUndefined();
+  });
+});

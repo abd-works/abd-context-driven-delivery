@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DragEvent } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
-import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
+import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
 import { failures } from './graph-page';
 import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
@@ -22,7 +22,7 @@ const SLICE = '.context/thin-slice.md';
 
 // The Stories practice's own node views, as the Knowledge Graph app registers them, over an API that keeps each call.
 function editingThatKeeps(posted: { path: string; body: Record<string, unknown> }[]): NodeEditing {
-  return { views: registerStoriesNodeViews(new NodeGraphViews()), api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send() } };
+  return { views: new NodeGraphViews().registered(STORIES_NODE_KINDS), api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send() } };
 }
 
 const EDITING = editingThatKeeps([]);

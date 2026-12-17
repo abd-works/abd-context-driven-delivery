@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, createEvent, fireEvent, render } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
-import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
+import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
 import { GraphView } from './GraphView';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
 const FILE = '.context/story-map.md';
-const EDITING: NodeEditing = { views: registerStoriesNodeViews(new NodeGraphViews()), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send() } };
+const EDITING: NodeEditing = { views: new NodeGraphViews().registered(STORIES_NODE_KINDS), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send() } };
 
 function epic(name: string): ExplorerEntryData {
   const node = { node_id: `epic-${name}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: FILE, start_line: 1, end_line: 1 }, path: name.toLowerCase(), file_named_by_tools: FILE } as NodeData;

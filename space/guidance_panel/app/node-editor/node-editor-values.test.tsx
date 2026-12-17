@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { CddApi } from '@cdd/cdd-shared';
 import type { NodeData } from '@cdd/harness/graph/graph';
-import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
+import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
 import { NodeGraphViews } from '../knowledge-graph/graph/node-graph-views';
 
 // Card 8acdaf08f351, Edit A Node's Allowed Properties: the Node Editor drew a story from what the graph's tree answers of
@@ -31,7 +31,7 @@ function bookshop(posted: string[]): CddApi {
 }
 
 function storyEditor(posted: string[] = []) {
-  return render(<>{registerStoriesNodeViews(new NodeGraphViews()).ofType('Story')!.whole(bookshop(posted), NODE)}</>);
+  return render(<>{new NodeGraphViews().registered(STORIES_NODE_KINDS).ofType('Story')!.whole(bookshop(posted), NODE)}</>);
 }
 
 const fieldValue = (label: string) => screen.getByText(label, { selector: '.cdd-field-label' }).parentElement!;

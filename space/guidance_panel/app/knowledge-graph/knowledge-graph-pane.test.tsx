@@ -2049,11 +2049,11 @@ describe('the + on an entry of the tree', () => {
     expect([offered(), plus.getAttribute('aria-expanded')]).toEqual([['Sub-epic', 'Story'], 'true']);
   });
 
-  it('should offer a scenario alone on a story', async () => {
+  it('should offer on a story what its Python class declares it adds, a scenario and a background', async () => {
     const { user } = await openOnPlus();
     await expand(user, 'Onboard');
     await user.click(screen.getByRole('button', { name: 'Add to Create Account' }));
-    expect(screen.getAllByRole('button', { name: /^Add .+ to Create Account$/ }).map((choice) => choice.textContent)).toEqual(['Scenario']);
+    expect(screen.getAllByRole('button', { name: /^Add .+ to Create Account$/ }).map((choice) => choice.textContent)).toEqual(['Scenario', 'Background']);
   });
 
   it('should close when the mouse leaves it', async () => {

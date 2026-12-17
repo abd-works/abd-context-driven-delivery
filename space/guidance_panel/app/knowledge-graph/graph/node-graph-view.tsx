@@ -4,8 +4,9 @@ import type { NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
 import type { EditSending } from '../../shared/graph/drawn-edits';
 import type { TreePlace } from '../../shared/graph/explorer-trees';
 import { NodeAddView } from './node-add-view';
-import { added, childCreations, editFailed, moved, moveEdit, NodeEditRefused, removed } from './node-edits';
-import { placeOf, type NodeGraphViews, type NodePlace } from './node-graph-views';
+import type { NodePlace } from '@cdd/cdd-node-kinds';
+import { added, childAddings, creationAddings, editFailed, moved, moveBeforeEdit, NodeEditRefused, removed, type ChildAdding } from './node-edits';
+import { placeOf, type NodeGraphViews } from './node-graph-views';
 
 // What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
 // draws it on the trees at once and reads them again once it answers; where the tree offers the ✎ on an entry, what it
@@ -24,18 +25,19 @@ export function NodeGraphView({ node, editing, creations = [], shownUnder }: { n
   const views = editing.views.of(node);
   const [adding, setAdding] = useState('');
   if (!views) return creations.length > 0 ? <NodeCreationsView node={node} editing={editing} creations={creations} shownUnder={shownUnder} /> : null;
-  const childAdds = childCreations(node, views.children);
+  const childAdds = childAddings(node, views);
+  const removes = Boolean(views.client(editing.api, node.file_named_by_tools, node.path).edits.remove);
   return (
     <span className="node-edits" data-testid="node-edits">
       {editing.edit ? (
         <button type="button" className="node-edit" title={`Edit ${node.name} in the Node Editor`} aria-label={`Edit ${node.name}`} data-testid="node-edit" onClick={() => editing.edit?.(node)}>✎</button>
       ) : null}
-      <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void removed(editing, node).catch((error) => editFailed(error, `remove ${node.name}`)); }}>✕</button>
-      {views.children.length > 0 ? (
+      {removes ? <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void removed(editing, node).catch((error) => editFailed(error, `remove ${node.name}`)); }}>✕</button> : null}
+      {childAdds.length > 0 ? (
         adding ? (
           <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node.node_id, creation, name, shownUnder).catch((error) => editFailed(error, `add ${creation.label} to ${node.name}`)); }} />
         ) : (
-          <NodeAddView name={node.name} labels={views.children.map((child) => child.label)} onChoose={setAdding} />
+          <NodeAddView name={node.name} labels={childAdds.map((child) => child.label)} onChoose={setAdding} />
         )
       ) : null}
     </span>
@@ -64,7 +66,8 @@ function NodeCreationsView({ node, editing, creations, shownUnder }: { node: Nod
       document.removeEventListener('keydown', escaped);
     };
   }, [refusal]);
-  const create = async (creation: NodeCreationData, name: string) => {
+  const addings = creationAddings(creations);
+  const create = async (creation: ChildAdding, name: string) => {
     try {
       await added(editing, node.node_id, creation, name, shownUnder);
     } catch (error) {
@@ -76,7 +79,7 @@ function NodeCreationsView({ node, editing, creations, shownUnder }: { node: Nod
   return (
     <span className="node-edits" data-testid="node-edits">
       {adding ? (
-        <NameInput initial="" label={`New ${adding}`} onCancel={() => setAdding('')} onDone={(name) => { const creation = creations.find((each) => each.label === adding); setAdding(''); if (creation) void create(creation, name); }} />
+        <NameInput initial="" label={`New ${adding}`} onCancel={() => setAdding('')} onDone={(name) => { const creation = addings.find((each) => each.label === adding); setAdding(''); if (creation) void create(creation, name); }} />
       ) : (
         <NodeAddView name={node.name} labels={creations.map((each) => each.label)} onChoose={choose} />
       )}
@@ -176,10 +179,10 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
     if (dragged.read_path === node.path || node.path.startsWith(`${dragged.read_path}/`)) return {};
     const movedViews = editing.views.ofType(dragged.type);
     const client = movedViews?.client(editing.api, dragged.file, dragged.read_path);
-    const before = movedViews && client?.moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ edits: [moveEdit(client, 'before', placeOf(other))], to: { before: other.node_id } }) : null;
-    const under = (parent: NodeData | null | undefined): DropMove | undefined => (movedViews && client?.moveUnder && parent?.path && movedViews.movesUnder?.includes(parent.type) ? { edits: [moveEdit(client, 'under', placeOf(parent))], to: { under: parent.node_id } } : undefined);
+    const before = movedViews && client?.moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ edits: [moveBeforeEdit(client, placeOf(other))], to: { before: other.node_id } }) : null;
+    const under = (parent: NodeData | null | undefined): DropMove | undefined => (movedViews?.moveUnder && parent?.path && movedViews.movableUnder.includes(parent.type) ? { edits: [movedViews.moveUnder(dragged, placeOf(parent))], to: { under: parent.node_id } } : undefined);
     const next = around.next?.type === node.type ? around.next : null;
-    const back = moveEdit(views.client(editing.api, node.file_named_by_tools, node.path), 'before', besidePlace(dragged, node));
+    const back = moveBeforeEdit(views.client(editing.api, node.file_named_by_tools, node.path), besidePlace(dragged, node));
     const last = before ? under(around.parent) ?? { edits: [...before(node).edits, back], to: { after: node.node_id }, laterFailed: backFailed(node, dragged) } : undefined;
     return {
       before: before?.(node),
@@ -241,7 +244,7 @@ function areaDropping(children: NodeData[], editing: NodeEditing, show: (drop: N
     const first = dragged ? children.find((each) => each.type === dragged.type) : undefined;
     const movedViews = dragged && first && first.node_id !== dragged.node_id ? editing.views.ofType(dragged.type) : null;
     const client = dragged && movedViews?.client(editing.api, dragged.file, dragged.read_path);
-    return dragged && movedViews && client?.moveBefore && first ? { edits: [moveEdit(client, 'before', placeOf(first))], to: { before: first.node_id } } : null;
+    return dragged && movedViews && client?.moveBefore && first ? { edits: [moveBeforeEdit(client, placeOf(first))], to: { before: first.node_id } } : null;
   };
   return {
     onDragOver: (event: DragEvent) => {
