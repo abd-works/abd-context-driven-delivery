@@ -40,7 +40,7 @@
       }
     },
     "clean_engineering": {
-      "enabled": false,
+      "enabled": true,
       "fidelities": {
         "modules": {
           "formats": [
@@ -63,7 +63,7 @@
     }
   },
   "guidance": {
-    "version": 98,
+    "version": 99,
     "stages": [
       "hardening"
     ],
