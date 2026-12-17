@@ -14,7 +14,7 @@ export function SessionCommentsView({ comments }: { comments: SessionComments })
   useFileComments(comments.client)
   // Followed while the panel shows them, as no pane may be on to read them; asked for no more once it closes.
   useEffect(() => comments.follow(), [comments])
-  const { notSent, processed } = comments
+  const { notSentCount: notSent, processedCount: processed } = comments
   return (
     <div className="session-comments" role="group" aria-label="Comments" title="Right-click a node in any pane, or lines in the Content Viewer, to add a comment">
       <span className={notSent ? 'session-comments-count has-open' : 'session-comments-count'}>✎ {notSent ? `${commentsSaid(notSent)} not sent` : 'No comments not sent'}</span>

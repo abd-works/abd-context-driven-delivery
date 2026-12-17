@@ -164,7 +164,7 @@ class GuidancePageServer {
     if (path === '/pane-layout/show') return { panes: this.panes };
     if (path.startsWith('/fix-sending/')) return this.fixSending(path.slice('/fix-sending/'.length), body);
     // The session's comments, which the guidance panel counts and every pane shows (FileComments.show): none here.
-    if (path.startsWith('/file-comments/')) return { session_file: '', comments: [], subject_comments: [] };
+    if (path.startsWith('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 };
     // The project's windows (harness/windows): synchronized, with no window driving, as the hub starts.
     if (path === '/windows/since') return [];
     if (path.startsWith('/windows/')) return this.hub(path, body);

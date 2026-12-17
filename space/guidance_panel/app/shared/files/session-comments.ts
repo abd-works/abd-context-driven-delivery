@@ -1,5 +1,5 @@
 import type { NodeData } from '@cdd/harness/graph/graph'
-import { FileCommentsClientGenerated, type CommentSubjectData } from '@cdd/space/session/files/file-comments'
+import { FileCommentsClientGenerated } from '@cdd/space/session/files/file-comments'
 import type { CommentComposing, CommentHandling, CommentTarget, ShownComment } from '@comment-box/comment-box-view'
 
 import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
@@ -65,20 +65,19 @@ export class SessionComments implements CommentHandling {
     return [...this.client.comments, ...this.client.subjectComments]
   }
 
-  get notSent(): number {
-    return this.every.filter(comment => comment.state === 'not_sent').length
+  // How many comments are not sent, and how many the chat has worked on, as FileComments counts them; none until read.
+  get notSentCount(): number {
+    return this.client.isRead ? this.client.notSentCount : 0
   }
 
-  get processed(): number {
-    return this.every.filter(comment => comment.state === 'processed').length
+  get processedCount(): number {
+    return this.client.isRead ? this.client.processedCount : 0
   }
 
-  // What a comment on node is kept on: the node's path, which every pane names it by, and what the chat is told it is.
-  // A node with no path, such as an area of a tree, takes none.
-  subjectOf(node: NodeData): CommentSubjectData | undefined {
-    if (!node.path) return undefined
-    const where = node.source?.file ? `, in ${node.source.file}` : ''
-    return { anchor: node.path, about: `${node.practice} ${node.type_label} ${node.name}${where}` }
+  // Whether a comment can be kept on node: one is kept on the node's path, which every pane names it by, so a node with
+  // no path, such as an area of a tree, takes none.
+  takesComment(node: NodeData): boolean {
+    return Boolean(node.path)
   }
 
   // A node with no path is right-clicked: the person is told why it takes no comment.
@@ -86,20 +85,21 @@ export class SessionComments implements CommentHandling {
     this.page.notices.toast(`${node.name} takes no comment: a comment is kept on a node's path, and the graph gives it none`)
   }
 
-  // What the comment box on subject shows: its heading, and the comment already on it once the comments are read.
-  targetOn(subject: CommentSubjectData): CommentTarget {
-    const heading = `Comment on ${subject.anchor}`
+  // What the comment box on node shows: its heading, and the comment already on it once the comments are read.
+  targetOn(node: NodeData): CommentTarget {
+    const heading = `Comment on ${node.path}`
     if (!this.client.isRead) return { heading }
-    return { heading, comment: this.client.subjectComments.find(comment => comment.anchor === subject.anchor) }
+    return { heading, comment: this.client.subjectComments.find(comment => comment.anchor === node.path) }
   }
 
-  // Add keeps the comment on subject; Enter keeps it and sends it to the chat.
-  composingOn(subject: CommentSubjectData): CommentComposing {
-    const added = (text: string) => this.page.attempt(`The comment on ${subject.anchor} was not kept`, () => this.client.addAbout(subject.anchor, subject.about, text.trim()))
+  // Add keeps the comment on node, which the session finds by its practice and path and words for the chat
+  // (FileComments.add_on_node); Enter keeps it and sends it to the chat.
+  composingOn(node: NodeData): CommentComposing {
+    const added = (text: string) => this.page.attempt(`The comment on ${node.path} was not kept`, () => this.client.addOnNode(node.practice, node.path, text.trim()))
     return {
       add: added,
       addAndSend: async text => {
-        if (await added(text)) await this.send(subject.anchor)
+        if (await added(text)) await this.send(node.path)
       },
     }
   }

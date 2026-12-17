@@ -26,6 +26,10 @@ export const EMPTY_CART_COMMENT: FileCommentData = {
 // Interaction: the story Add Book To Cart as the Knowledge Graph's tree answers it, and the comment made on it there.
 export const ADD_BOOK_TO_CART = 'sell-books/fill-cart/add-book-to-cart'
 export const SPLIT_BY_PAYMENT = 'split this by payment'
+// What FileComments.add_on_node tells the chat the story is: its practice, kind, name and the file it is written in.
+export const ADD_BOOK_TO_CART_ABOUT = 'stories Story Add Book To Cart, in .context/story-map.md'
+// Seed: the nodes the session's graph holds, by practice and path, each with what the chat is told it is.
+const NODES_HELD: Record<string, string> = { [`stories:${ADD_BOOK_TO_CART}`]: ADD_BOOK_TO_CART_ABOUT }
 
 // Seed: order.py as the session answers it, lines 12 to 14 as the scenarios write them.
 const ORDER_LINES = ['    def place(self, cart: Cart) -> Order:', '        if not cart.items:', '            raise EmptyCartError(cart.id)']
@@ -84,7 +88,7 @@ export class SessionCommentsServer implements CddApi {
     const operation = path.slice(prefix.length)
     if (operation === 'show') await this.asked()
     if (operation === 'add') this.kept(this.onLines(String(body.path), Number(body.start_line), Number(body.end_line), String(body.text)))
-    if (operation === 'add-about') this.kept({ anchor: String(body.subject), text: String(body.text), state: 'not_sent', subject: { anchor: String(body.subject), about: String(body.about) } })
+    if (operation === 'add-on-node') this.kept(this.onNode(String(body.practice), String(body.path), String(body.text)))
     if (operation === 'send-open') this.sent(String(body.chat), this.comments.filter(comment => comment.state === 'not_sent'))
     if (operation === 'send') this.sent(String(body.chat), this.comments.filter(comment => comment.anchor === body.anchor))
     if (operation === 'clear-processed') this.comments = this.comments.filter(comment => comment.state !== 'processed')
@@ -100,6 +104,14 @@ export class SessionCommentsServer implements CddApi {
     if (!this.refusesNextShow) return
     this.refusesNextShow = false
     throw new Error(NOT_ANSWERING)
+  }
+
+  // A comment on the node of practice at path, kept on the path and worded as the session's graph says the node; a path
+  // no node is at is refused, as NoNodeAtPathError refuses it.
+  private onNode(practice: string, path: string, text: string): SubjectCommentData {
+    const about = NODES_HELD[`${practice}:${path}`]
+    if (!about) throw new Error(`NoNodeAtPathError: no node of ${practice} is at ${path}`)
+    return { anchor: path, text, state: 'not_sent', subject: { anchor: path, about } }
   }
 
   private onLines(path: string, start: number, end: number, text: string): FileCommentData {
@@ -127,6 +139,7 @@ export class SessionCommentsServer implements CddApi {
   }
 
   private answer(): FileCommentsData {
-    return { session_file: CHECKOUT_FLOW_SESSION, comments: this.fileComments, subject_comments: this.subjectComments }
+    const counted = (state: string) => this.comments.filter(comment => comment.state === state).length
+    return { session_file: CHECKOUT_FLOW_SESSION, comments: this.fileComments, subject_comments: this.subjectComments, not_sent_count: counted('not_sent'), processed_count: counted('processed') }
   }
 }

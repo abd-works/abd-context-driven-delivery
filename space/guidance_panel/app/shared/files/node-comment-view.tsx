@@ -11,12 +11,12 @@ import type { SessionComments } from './session-comments'
 export const SessionCommentsContext = createContext<SessionComments | null>(null)
 
 // A node any pane draws, commented on as the Content Viewer comments on lines: right-click, Add comment; the comment on
-// it shows as a marker by its state, which opens it to edit, send or delete. Kept on the node's path (FileComments.add_about),
+// it shows as a marker by its state, which opens it to edit, send or delete. Kept on the node's path (FileComments.add_on_node),
 // so the guidance panel counts and sends it with every other pane's.
 export function NodeCommentView({ node, children }: { node: NodeData; children: ReactNode }) {
   const comments = useContext(SessionCommentsContext)
   if (!comments) return <>{children}</>
-  if (!comments.subjectOf(node)) return <UncommentedNodeView comments={comments} node={node}>{children}</UncommentedNodeView>
+  if (!comments.takesComment(node)) return <UncommentedNodeView comments={comments} node={node}>{children}</UncommentedNodeView>
   return (
     <CommentedNodeView comments={comments} node={node}>
       {children}
@@ -43,10 +43,8 @@ function UncommentedNodeView({ comments, node, children }: { comments: SessionCo
 
 function CommentedNodeView({ comments, node, children }: { comments: SessionComments; node: NodeData; children: ReactNode }) {
   useFileComments(comments.client)
-  const subject = comments.subjectOf(node)
-  if (!subject) return <>{children}</>
   return (
-    <CommentableView target={comments.targetOn(subject)} composing={comments.composingOn(subject)} handling={comments}>
+    <CommentableView target={comments.targetOn(node)} composing={comments.composingOn(node)} handling={comments}>
       {children}
     </CommentableView>
   )
