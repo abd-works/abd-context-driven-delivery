@@ -25,11 +25,15 @@ const folderAddressOf = (path: string): string =>
 
 // The frames the Files app shows HTML pages in: each page runs its own scripts in a frame of no origin, apart from the
 // Files app, and finds the files it names in its project through the Files server, under the key the server made for
-// the project. The key is asked for once, when the first page shows, and again after an ask that failed.
+// the folder the session names. The key is asked for once, when the first page shows, and again after an ask that failed.
 export class PageFrames {
   private projectBase: Promise<string> | null = null
 
-  constructor(private readonly api: CddApi) {}
+  constructor(
+    private readonly api: CddApi,
+    // The session the page shows, by its session.json, which says which folder its pages' files come from.
+    private readonly session: string,
+  ) {}
 
   // The page of the file at path, as its frame shows it: with the address of its own folder in front of what it loads.
   async pageOf(path: string, html: string): Promise<string> {
@@ -38,7 +42,7 @@ export class PageFrames {
   }
 
   private baseOfProject(): Promise<string> {
-    this.projectBase ??= this.api.post<{ base: string }>(PAGE_FILES, {}).then(answer => {
+    this.projectBase ??= this.api.post<{ base: string }>(PAGE_FILES, { session: this.session }).then(answer => {
       if (!answer?.base) throw new Error(`${PAGE_FILES} answered no address for the project's files`)
       return answer.base
     })

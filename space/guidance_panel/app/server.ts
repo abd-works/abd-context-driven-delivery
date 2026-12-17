@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -99,13 +98,6 @@ async function answer(route: CddRoute, request: Request, response: Response): Pr
   }
 }
 
-// A folder dialog opens on this machine, which only the explorer's server can do; it is not a graph operation.
-function chooseFolder(title: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile(python, [path.join(here, '..', '..', 'session', 'files', 'choose_folder.py'), title], (failure, stdout) => (failure ? reject(failure) : resolve(stdout.trim())));
-  });
-}
-
 // This server can delete a session's files and put words into a live chat, so only this machine's own page may reach it. A
 // page of another site can post only a body that is no JSON without asking first, which this server never allows.
 function onlyThisMachinesPage(request: Request, response: Response, next: NextFunction): void {
@@ -145,14 +137,6 @@ for (const route of routes) {
     answer(route, request, response).catch((failure) => unanswered(route.path, failure));
   });
 }
-
-app.post(`${API_ROOT}/explorer/choose-folder`, async (request, response) => {
-  try {
-    response.json({ folder: await chooseFolder(String(request.body?.title ?? 'Select a folder')) });
-  } catch (failure) {
-    response.status(FAILED).json({ error: textOf(failure), diagnosis: textOf(failure) });
-  }
-});
 
 const explorerUi = process.env.EXPLORER_UI_URL || `http://localhost:${ports.app[0]}`;
 const port = Number(process.env.PORT || ports.web[0]);

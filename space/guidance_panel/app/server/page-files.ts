@@ -23,10 +23,11 @@ const anyOrigin = (_request: Request, response: Response, next: NextFunction): v
 // its own and works in either app's install.
 export type FolderServing = (folder: string, options: { fallthrough: boolean }) => RequestHandler
 
-// The files an HTML page in the Files app's frame asks for: its own scripts, styles and images, from its project, and
-// the Story Demo scripts of the CDD install. A project is reached only under a key this server made for it, handed to
-// the Files app's own page through a post no other site can read, so no other page in the browser reads a project's
-// files; a file outside the project or the Story Demo folder, or a dotfile such as .env, is never served.
+// The files an HTML page in the Files app's frame asks for: its own scripts, styles and images, from the folder its
+// session names (session.page_files_folder, which refuses a folder no session works in), and the Story Demo scripts of
+// the CDD install. A folder is reached only under a key this server made for it, handed to the Files app's own page
+// through a post no other site can read, so no other page in the browser reads a project's files; a file outside that
+// folder or the Story Demo folder, or a dotfile such as .env, is never served.
 export class PageFiles {
   private readonly keys = new Map<string, string>()
   private readonly served = new Map<string, RequestHandler>()
@@ -36,7 +37,7 @@ export class PageFiles {
     private readonly storyDemo: string = STORY_DEMO_FOLDER,
   ) {}
 
-  // Where a page of the project folder finds its files: its address, under the project's key, made once.
+  // Where a page finds its files in folder, which its session named: its address, under the folder's key, made once.
   baseOf(folder: string): string {
     let key = this.keys.get(folder)
     if (!key) {

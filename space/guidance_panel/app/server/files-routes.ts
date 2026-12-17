@@ -2,7 +2,7 @@ import type { Express, Request } from 'express'
 import { statSync } from 'node:fs'
 
 import type { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
-import { PROJECT_HEADER, type CddRoute } from '@cdd/cdd-shared'
+import { CddCallRefused, PROJECT_HEADER, type CddRoute } from '@cdd/cdd-shared'
 import { failureRoutes, type FailureData } from '@cdd/tools/error_display/failure'
 import { failureFixRoutes } from '@cdd/tools/error_display/failure-fix'
 import { formatAlignmentRoutes } from '@cdd/align/format-alignment'
@@ -11,13 +11,12 @@ import { ticketRoutes } from '@cdd/space/kanban/ticket'
 import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
 import { FixSendingAdapter, fixSendingRoutes } from '@cdd/space/session/fix-sending'
 import { practiceSessionOutputRoutes } from '@cdd/space/session/practices/practice-session-output'
-import { sessionRoutes } from '@cdd/space/session/session'
+import { SessionAdapter, sessionRoutes } from '@cdd/space/session/session'
+import { SessionsAdapter } from '@cdd/space/session/sessions'
 
-import { API_ROOT, DRAWIO_LINK, DRAWIO_PAGE, PAGE_FILES, REVEAL_PATH } from '../shared/files/files-paths'
-import { DrawioLink } from './drawio-link'
+import { API_ROOT, DRAWIO_LINK, DRAWIO_PAGE, PAGE_FILES, filesPageOf } from '../shared/files/files-paths'
 import type { DrawioViewer } from './drawio-viewer'
-import { FileExplorer } from './file-explorer'
-import { PageFiles } from './page-files'
+import type { PageFiles } from './page-files'
 
 const BAD_REQUEST = 400
 const NOT_FOUND = 404
@@ -74,12 +73,51 @@ export async function tellChat(cdd: CddConnection, request: Pick<Request, 'query
     .catch(reason => console.error(`The chat chosen for messages was not told "${failure.failure}": ${textOf(reason)}`))
 }
 
-// What the panes ask of their server that no cdd route answers: a .drawio file's editor and its links, a file shown in
-// the system's file browser, and the files an HTML page names. opener is the address the page itself is open at, which the
-// draw.io viewer sends a press on a diagram's link back to.
-export type FilesServing = { projects: ProjectConnections; drawio: DrawioViewer; opener: string; pageFiles: PageFiles; explorer?: FileExplorer }
+// A press on a link in a diagram the draw.io viewer shows, as the viewer sends it: the diagram, the link its cell carries,
+// the project whose diagram it is, the ticket whose session the Files app opens, and the chat that opened the diagram.
+export type DiagramLinkPress = { diagram: string; link: string; project: string; ticket: string; chat: string }
 
-export function serveFiles(app: Express, { projects, drawio, opener, pageFiles, explorer = new FileExplorer() }: FilesServing): void {
+export class LinkedFileNotThere extends Error {
+  constructor(press: Pick<DiagramLinkPress, 'diagram' | 'link'>, path: string) {
+    super(`The link ${press.link} in ${press.diagram} names ${path}, which is not there`)
+    this.name = 'LinkedFileNotThere'
+  }
+}
+
+const pressOf = (query: Request['query']): DiagramLinkPress => ({
+  diagram: String(query.diagram ?? ''),
+  link: String(query.link ?? ''),
+  project: String(query.project ?? ''),
+  ticket: String(query.ticket ?? ''),
+  chat: String(query.chat ?? ''),
+})
+
+// The session a press is read in: the ticket's the press names, or the one open in the project.
+async function sessionPressedIn(cdd: CddConnection, ticket: string): Promise<SessionAdapter> {
+  return new SessionAdapter(cdd, ticket || (await new SessionsAdapter(cdd).current()).session_file)
+}
+
+// The guidance page a press on a diagram's link opens: the Files app on the file the session says the link names, at the
+// heading its anchor names. The session refuses a link to a file outside its folders; a file not there is refused here.
+export async function pageLinkedFrom(cdd: CddConnection, press: DiagramLinkPress): Promise<string> {
+  const linked = await (await sessionPressedIn(cdd, press.ticket)).diagramLink(press.diagram, press.link)
+  if (!linked.exists) throw new LinkedFileNotThere(press, linked.path)
+  return filesPageOf(linked.path, { anchor: linked.anchor, project: press.project, ticket: press.ticket, chat: press.chat })
+}
+
+// Where an HTML page of session finds its own files: the address pageFiles serves the folder the session names under.
+export async function pageFilesBaseOf(cdd: CddConnection, session: string, pageFiles: Pick<PageFiles, 'baseOf'>): Promise<string> {
+  return pageFiles.baseOf(await new SessionAdapter(cdd, session).pageFilesFolder())
+}
+
+const isRefusal = (failure: unknown): boolean => [CddCallRefused, ProjectFolderMissingError, LinkedFileNotThere].some(refusal => failure instanceof refusal)
+
+// What the panes ask of their server that no cdd route answers: a .drawio file's editor and its links, and the files an
+// HTML page names. opener is the address the page itself is open at, which the draw.io viewer sends a press on a
+// diagram's link back to. Which file a link names and which folder a page's files come from are the session's to say.
+export type FilesServing = { projects: ProjectConnections; drawio: DrawioViewer; opener: string; pageFiles: PageFiles }
+
+export function serveFiles(app: Express, { projects, drawio, opener, pageFiles }: FilesServing): void {
   // A .drawio file's link: start the viewer on the file and send the tab on to it. A viewer that does not start is shown
   // in the tab and told to the chat chosen for messages, as the page tells every failure.
   app.get(`${API_ROOT}${DRAWIO_PAGE}`, async (request, response) => {
@@ -94,29 +132,24 @@ export function serveFiles(app: Express, { projects, drawio, opener, pageFiles, 
     }
   })
   // A press on a link in a diagram the draw.io viewer shows: the file it names opens in the Files app at the heading its
-  // anchor names. A file that is not there is shown in the tab and told to the chat, whose bar offers to fix it.
+  // anchor names. A link the session refuses, or to a file that is not there, is shown in the tab and told to the chat,
+  // whose bar offers to fix it.
   app.get(`${API_ROOT}${DRAWIO_LINK}`, async (request, response) => {
-    const link = new DrawioLink(String(request.query.diagram ?? ''), String(request.query.link ?? ''), String(request.query.project ?? '') || process.cwd())
-    if (link.isThere) return response.redirect(302, link.pageOf(String(request.query.ticket ?? ''), String(request.query.chat ?? '')))
-    response.status(NOT_FOUND).type('text/plain').send(`${link.missing}. The chat chosen for messages has been told, and its chat bar can fix the link.`)
-    await tellChat(projects.of(request), request, { failure: link.missing, context: `Pressing the link ${link.link} in the diagram ${link.diagram}, in the draw.io viewer` })
-  })
-  // A file or folder the page names, from the project its header names, shown in the system's file browser here, on the
-  // person's own machine, which only this machine's page reaches.
-  app.post(`${API_ROOT}${REVEAL_PATH}`, (request, response) => {
+    const press = pressOf(request.query)
+    const naming = { get: (name: string) => (name === PROJECT_HEADER ? press.project : undefined) }
     try {
-      explorer.reveal(request.get(PROJECT_HEADER) || process.cwd(), String(request.body?.path ?? ''))
-      response.json(null)
+      return response.redirect(302, await pageLinkedFrom(connectionOf(projects, naming), press))
     } catch (failure) {
-      response.status(FAILED).json({ error: textOf(failure) })
+      response.status(isRefusal(failure) ? NOT_FOUND : FAILED).type('text/plain').send(`${textOf(failure)}. The chat chosen for messages has been told, and its chat bar can fix the link.`)
+      await tellChat(projects.of(request), request, { failure: textOf(failure), context: `Pressing the link ${press.link} in the diagram ${press.diagram}, in the draw.io viewer` })
     }
   })
-  // Where an HTML page of the project the header names finds its own files, which the server then serves to its frame.
-  app.post(`${API_ROOT}${PAGE_FILES}`, (request, response) => {
+  // Where an HTML page of the session the body names finds its own files, which the server then serves to its frame.
+  app.post(`${API_ROOT}${PAGE_FILES}`, async (request, response) => {
     try {
-      response.json({ base: pageFiles.baseOf(connectionOf(projects, request).project) })
+      response.json({ base: await pageFilesBaseOf(connectionOf(projects, request), String(request.body?.session ?? ''), pageFiles) })
     } catch (failure) {
-      response.status(failure instanceof ProjectFolderMissingError ? BAD_REQUEST : FAILED).json({ error: textOf(failure) })
+      response.status(isRefusal(failure) ? BAD_REQUEST : FAILED).json({ error: textOf(failure) })
     }
   })
   pageFiles.serveOn(app)

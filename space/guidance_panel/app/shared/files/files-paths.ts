@@ -6,12 +6,12 @@ export const API_ROOT = '/api'
 export const DRAWIO_PAGE = '/drawio/page'
 export const DRAWIO_PORT = 8791
 // Where the draw.io viewer sends a press on a diagram's link to a file, such as a story's own file from the story map:
-// the Files server shows the file in the Files app at the heading the link names, or tells the chat it is not there.
+// the Files server asks the session which file it names (session.diagram_link) and shows it in the Files app at the
+// heading the link names, or tells the chat the session refused it or it is not there.
 export const DRAWIO_LINK = '/drawio/link'
-// The route that shows a file or folder in the system's file browser, on the machine the Files server runs on.
-export const REVEAL_PATH = '/reveal'
-// Where an HTML page of the page's project finds its own scripts, styles and images: the server serves each project
-// under a key of its own (app/page-files.ts), which a post to this route under the API root answers.
+// Where an HTML page of the page's session finds its own scripts, styles and images: the server serves the folder the
+// session names (session.page_files_folder) under a key of its own (server/page-files.ts), which a post to this route
+// under the API root, naming the session, answers.
 export const PAGE_FILES = '/page-files'
 // Where a generated UX mockup loads the Story Demo scripts from (cdd_guidance/practices/ux/templates/html/mockup_shell.html).
 export const STORY_DEMO_ROOT = '/practices/ux/story-demo'
@@ -44,6 +44,12 @@ const namedOnly = (named: Record<string, string | undefined>): URLSearchParams =
 // whose file it is, and its ticket.
 export const drawioPageOf = (path: string, opening: DrawioOpening = {}): string =>
   `${API_ROOT}${DRAWIO_PAGE}?${namedOnly({ path, chat: opening.chat, project: opening.project, ticket: opening.ticket }).toString()}`
+
+// The guidance page with file, named from the session's workpath, open in its Content Viewer at the heading anchor
+// names, as a press on a diagram's link opens it: on the ticket's session, or the one open in the project when none is
+// named, with the chat that opened the diagram chosen for its messages.
+export const filesPageOf = (file: string, opening: { anchor?: string; project?: string; ticket?: string; chat?: string }): string =>
+  `/?${namedOnly({ [PROJECT_QUERY]: opening.project, [PANES_QUERY]: FILES_PANES, [FILE_QUERY]: file, [SESSION_QUERY]: opening.ticket, [ANCHOR_QUERY]: opening.anchor, chat: opening.chat }).toString()}`
 
 const isWholePath = (path: string): boolean => /^([a-zA-Z]:)?[\\/]/.test(path)
 
