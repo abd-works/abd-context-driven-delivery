@@ -28,8 +28,9 @@ import { api, sync } from './graph/graph-page';
 // read again too when what the panel counts changes (rulesCounted), so each node's count stands beside the panel's;
 // its rules and violations show only as the panel's rules are on (rulesShownOf). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
-// onAskPanelAgain asks the guidance panel for its choice again, which Retry does once the pane stopped waiting for it.
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void }) {
+// onAskPanelAgain asks the guidance panel for what it has not answered, which Retry does once the pane stopped waiting for
+// it; panelFailure is the failure of the panel's last read of its choice, said beside Retry (GuidancePanel.choiceFailure).
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', panelFailure = '', rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; panelFailure?: string; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths }, rulesCounted ?? '');
@@ -60,7 +61,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
         </PaneActions>
         {panelWait.isOverdue ? (
           <p className="load-said" role="status">
-            {PANEL_UNANSWERED}{' '}
+            {PANEL_UNANSWERED}{panelFailure ? ` ${panelFailure}` : ''}{' '}
             <button type="button" className="btn-refresh" onClick={panelWait.retry}>
               Retry
             </button>
@@ -93,18 +94,22 @@ export const PANEL_WAIT_LIMIT_MS = 10_000;
 
 // The pane's wait for the guidance panel's choice, while isUnanswered: overdue once it has gone on for
 // PANEL_WAIT_LIMIT_MS, so a panel whose read failed or never answers leaves the pane saying so, its error shown and Retry
-// offered, never waiting for good (card f85f9a81dfdc). Retry asks the panel again and waits for it again.
+// offered, never waiting for good (card f85f9a81dfdc). Each wait is timed from its own start: one that ends clears the
+// mark, so the next, as when another session opens, gets its whole time, and Retry asks the panel again and starts a new
+// one (card c7d58f31ef90).
 function usePanelWait(isUnanswered: boolean, askAgain: () => void): { isWaiting: boolean; isOverdue: boolean; retry: () => void } {
   const [round, setRound] = useState(0);
-  const [overdueRound, setOverdueRound] = useState(-1);
+  const [isPastLimit, setPastLimit] = useState(false);
   useEffect(() => {
+    setPastLimit(false);
     if (!isUnanswered) return;
-    const timer = setTimeout(() => setOverdueRound(round), PANEL_WAIT_LIMIT_MS);
+    const timer = setTimeout(() => setPastLimit(true), PANEL_WAIT_LIMIT_MS);
     return () => clearTimeout(timer);
   }, [isUnanswered, round]);
-  const isOverdue = isUnanswered && overdueRound === round;
+  const isOverdue = isUnanswered && isPastLimit;
   const retry = () => {
     askAgain();
+    setPastLimit(false);
     setRound((count) => count + 1);
   };
   return { isWaiting: isUnanswered && !isOverdue, isOverdue, retry };

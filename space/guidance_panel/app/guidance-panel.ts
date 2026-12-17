@@ -38,8 +38,15 @@ export class GuidancePanel {
   // even while every file shows and a stage pressed leaves the filter as it was (card c77daee41733). Set with
   // graphFilter, so a press read again changes both at once and the trees are read once; null with it.
   graphCounted: string | null = null;
+  // Why the choice the panes that show the graph wait on is still missing: the failure of the last read of it, in the
+  // panel's own words, which the Knowledge Graph says beside Retry (card c7d58f31ef90); empty while none failed.
+  choiceFailure = '';
   // The version of the selection whose graph filter was asked for last, so an answer about an older one is dropped.
   private filterAskedFor = -1;
+  // The read of the graph filter under way, so a Retry waits on it rather than asking again; null while none runs.
+  private filterReading: Promise<void> | null = null;
+  // The read of what is missing under way (readMissingChoice), so two presses of Retry start one read; null while none runs.
+  private missingRead: Promise<void> | null = null;
   // The open session's patterns; null until a session is open.
   patterns: SessionPatterns | null = null;
   private patternsAsked: Promise<void> = Promise.resolve();
@@ -106,6 +113,24 @@ export class GuidancePanel {
     this.link.opened();
   }
 
+  // Reads again only what the panes that show the graph still wait on, one read at a time: a call while one runs waits on
+  // that one (the Knowledge Graph's Retry, card c7d58f31ef90). The session is opened when none is; the graph filter is
+  // read when it is missing, or waited on while its read runs. The stages and practices are left to follow, which reads
+  // them again every second while they fail, and the patterns to their own read, after which a failure counts as none
+  // on, so neither is ever asked twice at once.
+  readMissingChoice(): Promise<void> {
+    this.missingRead ??= this.readMissing().finally(() => {
+      this.missingRead = null;
+    });
+    return this.missingRead;
+  }
+
+  private async readMissing(): Promise<void> {
+    if (!this.openSession) return this.openSessionOf('');
+    if (!this.guidance || this.graphFilter !== null) return;
+    await (this.filterReading ?? this.readGraphFilter(this.guidance.version, this.generation));
+  }
+
   // Where every window's messages go; the chat that opened the page, the one its address names, is chosen for them while
   // no chat is chosen yet (FixSending.open_from).
   private readFixSending(openedFrom = ''): Promise<boolean> {
@@ -147,10 +172,10 @@ export class GuidancePanel {
 
   // Reads the page's own session again by its name when the person comes back to the page, so another page or chat
   // opening a session on the same checkout leaves this one as it is; a graph filter whose read failed is read again, since
-  // the panes that show the graph wait for it (the Knowledge Graph's Retry asks this).
+  // the panes that show the graph wait for it, once however often it is asked (readMissingChoice).
   async refresh(): Promise<void> {
     if (this.opening) return;
-    const filterUnread = this.guidance && this.graphFilter === null ? this.readGraphFilter(this.guidance.version, this.generation) : Promise.resolve();
+    const filterUnread = this.openSession ? this.readMissingChoice() : Promise.resolve();
     await Promise.all([this.readOwnSession(), this.openPanes([]), this.readFixSending(), filterUnread]);
     await this.readPatterns();
   }
@@ -248,6 +273,7 @@ export class GuidancePanel {
     this.guidance = null;
     this.graphFilter = null;
     this.graphCounted = null;
+    this.choiceFailure = '';
     this.generation += 1;
     this.patterns = new SessionPatterns(this.api, opened.name);
     void this.readPatterns();
@@ -272,7 +298,7 @@ export class GuidancePanel {
       const isRead = await this.attempt('Reading the stages and practices', async () => {
         const session = this.sessionClient();
         this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version) : await session.guidanceSelection(), generation);
-      });
+      }, (failure) => this.keepChoiceFailure(failure, generation));
       if (!isRead) await wait(RETRY_MILLISECONDS);
     }
   }
@@ -286,23 +312,40 @@ export class GuidancePanel {
   }
 
   // Reads what the selection of version narrows the graph to; working it out lists the session's files, so it is asked
-  // apart from the selection, whose presses draw at once.
-  private async readGraphFilter(version: number, generation: number): Promise<void> {
+  // apart from the selection, whose presses draw at once. The read under way is kept until it ends (filterReading).
+  private readGraphFilter(version: number, generation: number): Promise<void> {
     this.filterAskedFor = version;
-    await this.attempt('Reading what the stages, practices and formats show', async () => {
+    const reading = this.readFilterOf(version, generation).finally(() => {
+      if (this.filterReading === reading) this.filterReading = null;
+    });
+    this.filterReading = reading;
+    return reading;
+  }
+
+  private async readFilterOf(version: number, generation: number): Promise<void> {
+    const isRead = await this.attempt('Reading what the stages, practices and formats show', async () => {
       const filter = await this.sessionClient().graphFilter();
       if (generation !== this.generation || version !== this.filterAskedFor) return;
       this.graphFilter = JSON.stringify(filter ?? null);
       this.graphCounted = (this.guidance?.rules ?? []).map((rules) => `${rules.key}:${rules.violation_count}`).join('\n');
-    });
+    }, (failure) => this.keepChoiceFailure(failure, generation));
+    if (isRead && generation === this.generation) this.choiceFailure = '';
   }
 
-  private async attempt(what: string, work: () => Promise<void>): Promise<boolean> {
+  // A failure of a read about the session before says nothing of the choice the panes wait on now.
+  private keepChoiceFailure(failure: string, generation: number): void {
+    if (generation === this.generation) this.choiceFailure = failure;
+  }
+
+  // Each failure is told to failed, and to kept, which holds it where a view says it beside what it left missing.
+  private async attempt(what: string, work: () => Promise<void>, kept: (failure: string) => void = () => undefined): Promise<boolean> {
     try {
       await work();
       return true;
     } catch (cause) {
-      this.failed(`${what} failed: ${reasonOf(cause)}`, `${what} in the guidance panel`);
+      const failure = `${what} failed: ${reasonOf(cause)}`;
+      kept(failure);
+      this.failed(failure, `${what} in the guidance panel`);
       return false;
     } finally {
       this.changed();

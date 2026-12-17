@@ -82,6 +82,8 @@ The *GuidancePanel* is the view model of the panel's pane. It is made with the g
 	// the failures any pane met, newest first
 + showsGitSync: boolean
 	// shown only when the session works on a branch of its own, never on main
++ choiceFailure: string
+	// why the choice the panes that show the graph wait on is still missing, in the panel's own words: the failure of its last read; the Knowledge Graph says it beside Retry
 ----
 + refresh(): void
 	// reads the page's own session again by its name, kept in the page's address, so another page or chat opening a session on the same checkout leaves it as it is
@@ -91,6 +93,9 @@ The *GuidancePanel* is the view model of the panel's pane. It is made with the g
 + failed(failure: string, context: string, retry: () => Promise<unknown>): void
 	// the CddApi hands every call that failed here, so it shows under the panel
 	-> FailureClient.describe
++ readMissingChoice(): Promise<void>
+	// reads again only what the panes that show the graph still wait on, one read at a time: a call while one runs waits on that one (the Knowledge Graph's Retry, and refresh)
+	-> SessionClientGenerated.graphFilter
 
 ## GuidancePanelView
 

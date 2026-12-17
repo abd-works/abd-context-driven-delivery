@@ -83,10 +83,11 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
 
 // The Knowledge Graph on the page's files: it reads the page's session for the files the page lists, the nodes chosen
 // are the page's, and it shows the rules the guidance panel has on, as the File Explorer's graph list does, and reads
-// its trees again when what the panel counts changes (graphCounted), so its counts stand beside the chips.
+// its trees again when what the panel counts changes (graphCounted), so its counts stand beside the chips. Its Retry reads
+// again only what the panel has not answered (readMissingChoice), and says why beside it (choiceFailure).
 function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, graphCounted, files }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; graphCounted: string | null; files: FilesPage }) {
   useFilesState(files);
-  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesCounted={graphCounted} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} onAskPanelAgain={() => void panel.refresh()} />;
+  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesCounted={graphCounted} panelFailure={panel.choiceFailure} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} onAskPanelAgain={() => void panel.readMissingChoice()} />;
 }
 
 // A failure nothing caught is shown on the page and sent to the chat that opened it.
