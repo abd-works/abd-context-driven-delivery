@@ -43,7 +43,7 @@ from space.session import Session
 from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, JUDGED_COUNT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
 from space.session.session_log import LogLine, LogReading
 from space.session.practices.guidance_selection import GuidanceSelection
-from space.session.session_record import OwnedFields, SessionFields
+from space.session.session_record import OwnedFields, RecordChange, RecordChanges, SessionFields
 from space.session.files.file_comments import CommentSubject
 from space.session.files.file_manager import FileEntry
 
@@ -1101,11 +1101,22 @@ class TicketMoves:
             Card.move_before(beside, other)
             return beside
         closed = ticket.closing(leaving)
+        committing = f"sessions: close {ticket.name}"
         try:
             Card.move_before(closed, other)
-        finally:
-            ticket.board.sessions.saves.now(f"sessions: close {ticket.name}")
+        except Exception as unplaced:
+            self._close_committed_beside(committing, unplaced)
+            raise
+        ticket.board.sessions.saves.now(committing)
         return closed
+
+    def _close_committed_beside(self, committing: str, unplaced: Exception) -> None:
+        """Commit the close a place in Complete could not be kept for, since its git steps cannot be undone; a commit
+        refused too is said beside unplaced, the failure the person is told, never in its place."""
+        try:
+            self._ticket.board.sessions.saves.now(committing)
+        except Exception as uncommitted:
+            unplaced.add_note(f"The close was not committed either: {uncommitted}")
 
     def _beside(self, other: Ticket) -> Ticket:
         """Into the column and list other is in, when other is open or the ticket closed already: itself where it is
@@ -1120,15 +1131,21 @@ class TicketMoves:
         behind that place moved there first: a parent shows in the stage of its child furthest back, so it moves with
         them in one move, as a drag of the parent asks, and a child at or past that place stays where it is. Every
         session.json of the family is read before any is written, so one that cannot be read refuses the whole move and
-        the board stays as it was; the saves of the family are queued together, committed and pushed as one. leaving,
-        the change that takes a stacked child out of its parent's card, goes in the ticket's own write of its place."""
+        the board stays as it was; then the family's session.json files are written as one (*RecordChanges*), so a write
+        that fails puts back those written before it and no ticket of the family has moved. Only then are the moves
+        logged, and the saves of the family are queued together, committed and pushed as one. leaving, the change that
+        takes a stacked child out of its parent's card, goes in the ticket's own write of its place."""
         behind = self._family_behind(StagePlace(stage, done))
         for ticket in [*behind, self._ticket]:
             ticket.marks.refuse_unreadable()
         mark = StageMark.DONE if done else StageMark.IN_PROGRESS
-        for ticket in behind:
-            ticket.marks.place(stage, mark)
-        return self.reopened().marks.place(stage, mark, leaving)
+        moved = self.reopened()
+        family = [*behind, moved]
+        entering = [ticket.column is not stage for ticket in family]
+        RecordChanges([ticket.marks.placing(stage, mark, leaving if ticket is moved else None) for ticket in family]).write()
+        for ticket, entered in zip(family, entering):
+            ticket.marks.placed(stage, mark, entered)
+        return moved
 
     def _family_behind(self, target: StagePlace) -> list[Ticket]:
         """Each ticket of its open family (*TicketTree.open_family*) that stands behind target, its own children before it."""
@@ -1319,7 +1336,16 @@ class StageMarks:
         a stacked child out of its parent's card, when there is one: all of it is written or none. Its log says it
         entered stage, unless it was there, then the mark; one commit on main, pushed."""
         entered = self._ticket.column is not stage
-        self._fields.save_beside(leaving, **{_STAGE_FIELD: stage.name, _STAGE_MARK_FIELD: mark.value})
+        RecordChanges([self.placing(stage, mark, leaving)]).write()
+        return self.placed(stage, mark, entered)
+
+    def placing(self, stage: Stage, mark: StageMark, leaving: Callable[[SessionFields], None] | None = None) -> RecordChange:
+        """The write ``place`` makes of the ticket's session.json, not made yet, so a family's moves are written as one
+        (*RecordChanges*)."""
+        return self._fields.change_beside(leaving, {_STAGE_FIELD: stage.name, _STAGE_MARK_FIELD: mark.value})
+
+    def placed(self, stage: Stage, mark: StageMark, entered: bool) -> Ticket:
+        """Log a place written: that the ticket entered stage, when entered says it was not there before, then the mark."""
         for verb in [MOVED_INTO] * entered + [mark.value]:
             self._ticket.work.record(LogLine(verb, subject=stage.name))
         return self._ticket

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import copy
 import fnmatch
 import os
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Generic, Iterator, TypeVar
 
 from harness.installation.json_file import LEFT_BESIDE, HeldJsonFile, JsonFile
 from harness.process.answer_reads import ANSWER_READS, HeldForAnswer
+from harness.process.file_swap import FileSwap
 from harness.git.git_facts import local_branch_name
 
 if TYPE_CHECKING:
@@ -410,6 +412,16 @@ class OwnedFields:
         """Keep values under their keys in the one write of session.json that also makes change, one of the session's
         own changes such as a child leaving its parent's card as the board places it, so both are written or neither;
         none makes no change beside them. Committed on main."""
+        RecordChanges([self.change_beside(change, values)]).write()
+
+    def _owned(self, key: str) -> str:
+        if key in SessionFields.KEYS:
+            raise SessionFieldOwnedError(self._owner, key)
+        return key
+
+    def change_beside(self, change: Callable[[SessionFields], object] | None, values: dict[str, object]) -> RecordChange:
+        """The change ``save_beside`` writes, not written yet, so it can be written with the changes of other
+        session.json files as one (*RecordChanges*); a key that is one of the session's own fields is refused now."""
         for key in values:
             self._owned(key)
 
@@ -418,12 +430,95 @@ class OwnedFields:
                 change(fields)
             fields.raw.update(values)
 
-        self._record.update(both, ", ".join(f"{key} {value}" for key, value in values.items()))
+        return self._record.change(both, ", ".join(f"{key} {value}" for key, value in values.items()))
 
-    def _owned(self, key: str) -> str:
-        if key in SessionFields.KEYS:
-            raise SessionFieldOwnedError(self._owner, key)
-        return key
+
+class RecordChange:
+    """One change of one session.json, made with others as one write (*RecordChanges*): the file held, read and changed before any of them is written, and put back as it was when a later one cannot be written."""
+
+    def __init__(self, record: SessionRecord, file: JsonFile, change: Callable[[SessionFields], object], said: str) -> None:
+        self._record = record
+        self._file = file
+        self._change = change
+        self._said = said
+        # The file as it was before the change, its bytes as they were, so a put back leaves it as a person wrote it;
+        # none when there was no file. Read while the file is held.
+        self._before: bytes | None = None
+        # The fields as the change left them; none until it is made.
+        self._fields: SessionFields | None = None
+
+    @property
+    def path(self) -> Path:
+        return self._file.path
+
+    @contextmanager
+    def held(self) -> Iterator[None]:
+        """Hold the file from the change's read to its write (*JsonFile.held*)."""
+        with self._file.held():
+            yield
+
+    def made(self) -> None:
+        """Read the file as it is now, past what an earlier read kept, and make the change on what it holds: one that
+        cannot be read is refused by name (*JsonFileUnreadable*), and nothing is written."""
+        fields = SessionFields(self._file.read())
+        self._before = FileSwap(self.path).read_bytes() if self._file.exists() else None
+        self._change(fields)
+        self._fields = fields
+
+    def written(self) -> None:
+        self._file.write(self._fields.as_dict())
+
+    def put_back(self) -> None:
+        """Leave the file as it was before the change, byte for byte, or gone when there was none."""
+        if self._before is None:
+            self.path.unlink(missing_ok=True)
+            return
+        FileSwap(self.path).write_bytes(self._before)
+
+    def ended(self) -> None:
+        """Have the record read its file again on the next ask, whether the change was written or not."""
+        self._record.read_again()
+
+    def saved(self) -> None:
+        """Say in the session log what upgrading the file left out, and queue its save on main."""
+        self._record.changed(self._fields, self._said)
+
+
+class RecordChanges:
+    """Changes of several session.json files written as one, as a parent dragged with its children asks: each file held, read and changed before any is written, so a file that is busy, unreadable or refuses the change refuses them all; a write that fails puts back each file written before it."""
+
+    def __init__(self, changes: list[RecordChange]) -> None:
+        self._changes = changes
+
+    def write(self) -> None:
+        """Hold every file, in the order of their paths so two writers of the same files never wait on each other, make
+        every change, then write each; a write that fails puts back the files written before it and is raised. Each
+        record reads its file again afterwards, and only once all are written is each saved on main. It begins a new
+        answer, so no read in this process answers what the files held before."""
+        try:
+            with ExitStack() as holds:
+                for change in sorted(self._changes, key=lambda change: str(change.path)):
+                    holds.enter_context(change.held())
+                for change in self._changes:
+                    change.made()
+                self._written_or_put_back()
+        finally:
+            for change in self._changes:
+                change.ended()
+            ANSWER_READS.begin()
+        for change in self._changes:
+            change.saved()
+
+    def _written_or_put_back(self) -> None:
+        written: list[RecordChange] = []
+        try:
+            for change in self._changes:
+                change.written()
+                written.append(change)
+        except BaseException:
+            for change in reversed(written):
+                change.put_back()
+            raise
 
 
 class SessionFieldOwnedError(ValueError):
@@ -522,8 +617,10 @@ class SessionRecord:
         kept.read()
 
     def read_again(self) -> None:
-        """Forget what this answer read, so the next ask reads the file."""
+        """Forget what was read, in this answer and between answers, so the next ask reads the file."""
         self._fields.drop()
+        if self._kept is not None:
+            self._held = HeldJsonFile(self._kept)
 
     def extra(self, owner: str) -> OwnedFields:
         """The fields owner, a module outside the session such as the board's ticket, keeps in this session.json."""
@@ -537,18 +634,7 @@ class SessionRecord:
         change another chat or process makes to the same session at the same moment waits its turn and neither is lost.
         A session.json that is not a readable JSON object, such as one a killed writer left half written, is refused by
         name (*JsonFileUnreadable*) and left as it is, never read as empty and written over."""
-        file = self._file
-        try:
-            with self.held():
-                # Read from the file itself, past what a read before the hold kept, which another holder has since changed.
-                fields = SessionFields(file.read())
-                change(fields)
-                file.write(fields.as_dict())
-            self._left_out_said(fields)
-        finally:
-            self._forget_what_was_read()
-            ANSWER_READS.begin()
-        self.saved(self._shown(said))
+        RecordChanges([self.change(change, said)]).write()
 
     @contextmanager
     def held(self) -> Iterator[None]:
@@ -575,12 +661,6 @@ class SessionRecord:
         """Its session.json: in the folder it was given, else where the session's file will be once something is saved."""
         return self._kept if self._kept is not None else JsonFile(self._session.session_file)
 
-    def _forget_what_was_read(self) -> None:
-        """Read the file again on the next ask, in this answer and between answers."""
-        self._fields.drop()
-        if self._kept is not None:
-            self._held = HeldJsonFile(self._kept)
-
     def save(self) -> None:
         """Save the session's name and workpath, creating its folder, and keep the fields others store there, such as a
         board ticket's title, scope, and parent."""
@@ -603,3 +683,14 @@ class SessionRecord:
     def _shown(self, text: str) -> str:
         """A saved value as a commit message names it, cut short."""
         return text if len(text) <= _SHOWN_CHARACTERS * 3 else f"{text[:_SHOWN_CHARACTERS * 3]}…"
+
+    def change(self, change: Callable[[SessionFields], object], said: str) -> RecordChange:
+        """change, not made yet, of the fields as ``session.json`` will hold them once it is held: written alone by
+        ``update``, or with the changes of other sessions' files as one (*RecordChanges*). said names it in the commit."""
+        return RecordChange(self, self._file, change, said)
+
+    def changed(self, fields: SessionFields, said: str) -> None:
+        """After fields were written: say in the session log what upgrading the file left out, and queue the save of
+        the change said names on main."""
+        self._left_out_said(fields)
+        self.saved(self._shown(said))

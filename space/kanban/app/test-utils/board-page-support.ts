@@ -17,9 +17,6 @@ import type { TicketClient } from '@src/kanban/ticket/ticket-client'
 import { CddProject } from './behavior-test/cdd-project'
 import { openSession, STAMP, writeInto, writeSession, type Session } from './fixture-repo'
 
-// How often a chat refuses a message before it fails, as harness/chat/chat.py's MOST_REFUSALS says.
-const MOST_REFUSALS = 3
-
 // Windows holds a folder a moment after the process using it lets go.
 const REMOVE_RETRIES = 20
 const REMOVE_RETRY_MILLISECONDS = 250
@@ -117,14 +114,20 @@ export class TestChat {
     return (await this.take(isBusy)).map(({ kind, text }) => ({ kind, text }))
   }
 
-  // Takes the next command and says the chat could not show it as often as makes it fail (MOST_REFUSALS in
-  // harness/chat/chat.py): a message refused fewer times waits again for the chat. Each refusal is confirmed at once,
-  // as a mod confirms a message resent since, so the run does not wait out the five seconds before it is given again.
+  // Takes the next command and says the chat could not show it until the mailbox answers it failed: a message refused
+  // fewer times than Python allows waits again for the chat, so how many refusals fail it is read from Python's answer,
+  // never repeated here. Each refusal is confirmed at once, as a mod confirms a message resent since, so the run does
+  // not wait out the five seconds before it is given again.
   async failNext(reason: string): Promise<void> {
     const [command] = await this.take(false)
     if (!command) return
     const chat = ChatClientGenerated.named(this.board.api, this.id)
-    for (let refusal = 0; refusal < MOST_REFUSALS; refusal++) await chat.confirm(command.message, false, reason)
+    for (;;) {
+      await chat.confirm(command.message, false, reason)
+      const state = (await chat.messages())?.find(({ message }) => message === command.message)?.state
+      if (state === 'failed') return
+      if (state !== 'waiting' && state !== 'taken') throw new Error(`${command.message} is ${state ?? 'gone'} after a refusal, not waiting or failed`)
+    }
   }
 
   // Takes the next command, shows it, and finishes working on it, as the mod does once the chat's turn ends.

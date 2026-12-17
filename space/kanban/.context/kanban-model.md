@@ -573,7 +573,10 @@ The moves a person makes with one ticket, made once with the ticket in `ticket.p
 	// the ticket on a stage: itself, or, out of Complete, reopened on the stage it was closed from
 	-> SessionFolder.reopen
 + move_to(stage: str, done: bool): Ticket | BacklogItem
-	-> StageMarks.place
+	// a parent and each open child behind the stage are written as one (*RecordChanges*): all of them move, or none
+	-> StageMarks.placing
+	-> RecordChanges.write
+	-> StageMarks.placed
 	-> TicketMoves.reopened
 	-> Ticket.to_backlog
 + drop_in_stage(stage: str, done: bool, keeps_parent: bool): Ticket
@@ -584,6 +587,7 @@ The moves a person makes with one ticket, made once with the ticket in `ticket.p
 	-> SessionHierarchy.set_parent
 	-> TicketMoves._placed_with_children
 + move_before(other: Ticket, leaving: list[str]): Ticket
+	// beside a closed ticket the close is committed whether or not its place is kept; a failed place is raised, with a refused commit said in a note beside it
 - _beside(other: Ticket): Ticket
 
 ## TicketWork
@@ -701,6 +705,12 @@ The moves and marks a person made on one ticket's stages, made once with the tic
 + refuse_unreadable()
 	// refuses by name a session.json that cannot be read now, or is no longer there, so a move of a family checks each ticket before it writes any
 	-> SessionRecord.refuse_unreadable
++ placing(stage: Stage, mark: StageMark, leaving: Callable[[SessionFields], None] | None = None): RecordChange
+	// the write `place` makes of session.json, not made yet, so a parent's family is written as one
+	-> OwnedFields.change_beside
++ placed(stage: Stage, mark: StageMark, entered: bool): Ticket
+	// logs a place written: `move <stage>` when it entered stage, then the mark
+	-> TicketWork.record
 
 ## StageMark
 
