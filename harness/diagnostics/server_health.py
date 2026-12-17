@@ -9,8 +9,10 @@ from harness.apps.app import APPS, App
 from harness.release.test_runs import TestCadence, TestRun, TestRunRecord, default_record_folder, main_checkout
 from harness.e2e_review.e2e_review import E2eReview, E2eRunReview, ScheduledReview
 from harness.git.checkout import Checkout
+from harness.graph.graph_history import GRAPH_HISTORY_STARTS, GraphHistoryStart
 from harness.installation.data_class import data_field, language_adapter
 from harness.installation.repository_toolsets import RUNNING_CHECKOUT
+from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_annotations import mcp
 
 
@@ -22,8 +24,11 @@ class ServerHealth:
     # The server health band reads this after every cdd call and every prompt, so its tool stays out of the session log.
     # This tool answers only while the MCP host is up, so the band itself works out that the host is lost.
 
-    def __init__(self, repo_root: Path | str, cadence: TestCadence | None = None, e2e_review: E2eReview | None = None) -> None:
+    def __init__(self, repo_root: Path | str, cadence: TestCadence | None = None, e2e_review: E2eReview | None = None,
+                 graph_history: GraphHistoryStart | None = None) -> None:
         self._repo_root = Path(repo_root).resolve()
+        # Read after every call, so it is where the server notices main moved past the graph history (card 98eca488ab21).
+        self._graph_history = graph_history if graph_history is not None else GRAPH_HISTORY_STARTS.of(self._repo_root, CddHome().folder)
         self._cadence = cadence if cadence is not None else TestCadence(TestRunRecord(default_record_folder(), main_checkout(self._repo_root)))
         # The scheduled e2e run's screens are reviewed in the main checkout it runs in.
         self._e2e_review = e2e_review if e2e_review is not None else E2eReview(self._cadence.checkout or self._repo_root, ScheduledReview.RELEASE)
@@ -40,7 +45,9 @@ class ServerHealth:
     def report(self) -> ServerHealth:
         """Return each registered app with its status and the port it answers on, and the latest heavy and e2e runs.
         Reading it starts no test run: the slow tiers run only when someone asks for them, since a tier the server
-        started on its own took the machine from the people working on it."""
+        started on its own took the machine from the people working on it. It starts the catch-up of the project's graph
+        history, in the background, once main has moved past it (*GraphHistoryStart*)."""
+        self._graph_history.start_when_behind_in_background()
         return self
 
     @property

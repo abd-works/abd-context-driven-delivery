@@ -649,3 +649,11 @@ Spec support: one rule's findings over one practice's nodes, as the graph's own 
 + hits(): list[str]
 + node_hits(node): list[str]
 ---<<reads nodes through>>--> RuleCheckContext
+
+## GraphDelta
+
+What one main commit changed in the knowledge graph, read from git's diff of the two saves of graph.json the graph history keeps for it and the commit before: the nodes added and removed, the nodes only renumbered (a node whose id changed only by its line, card 6e1e48157140), each node's measures changed, and the violations added and removed by rule.
+
+------
+----
++ {static} read_from(history_commit: str, message: str, diff: list[str]): GraphDelta
