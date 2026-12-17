@@ -24,6 +24,7 @@ from cdd_guidance.practices.bdd.model.nodes import Context, Description, HoldsBl
 from cdd_guidance.practices.bdd.model.spec_source import has_signature_marker, is_developed
 from cdd_guidance.practices.source_code import CodeBody
 from harness.guidance.practice_formats import FormatAdapter, Written
+from harness.installation.data_class import language_adapter
 from harness.markdown.format import ContentNotHeld
 
 
@@ -40,6 +41,7 @@ class SpecBodiesNotKept(ContentNotHeld):
         self.tests = tests
 
 
+@language_adapter(language="typescript")
 @agent_toolset
 class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
     # Its node tools are a spec's, `spec.rename`.

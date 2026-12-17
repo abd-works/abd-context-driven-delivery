@@ -7,12 +7,14 @@ export type NodePlace = { file: string; read_path: string };
 
 // The base edits a practice node's generated client carries, which a tree entry offers on each node. A node whose place
 // its file gives it, such as an outline example's in its table, has no moveBefore, and its entry offers no move; a node
-// that cannot change its parent, such as a step, has no moveUnder.
+// that cannot change its parent, such as a step, has no moveUnder. The tree reads only whether a client moves its node:
+// the move itself goes through graph.batch, so moveUnder takes whatever its practice names a parent by, a place for a
+// story, a path for a UX control or a BDD context.
 export type NodeClient = {
   rename(name: string): Promise<unknown>;
   remove(): Promise<unknown>;
   moveBefore?(other: NodePlace): Promise<unknown>;
-  moveUnder?(parent: NodePlace): Promise<unknown>;
+  moveUnder?(parent: never, before?: never): Promise<unknown>;
 };
 
 // One child type a node of a type may hold, added through its practice's own node tool, such as epic.new_story, which
@@ -57,4 +59,11 @@ export class NodeGraphViews {
 
 export function placeOf(node: NodeData): NodePlace {
   return { file: node.file_named_by_tools, read_path: node.path };
+}
+
+// Draws nothing in place of each operation a node's entry in the tree, or the Node Editor around the view, already offers:
+// Rename in the Node Editor, the ✕ that removes a node and asks first, the drag that moves it, and Add Child To. Two
+// controls for one operation soon disagree.
+export function offeredBeside<Operation extends string>(...operations: Operation[]): Partial<Record<Operation, () => null>> {
+  return Object.fromEntries(operations.map((operation) => [operation, () => null])) as Partial<Record<Operation, () => null>>;
 }

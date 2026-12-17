@@ -50,7 +50,11 @@ _MANIFEST = '{\n  "private": true,\n  "type": "module"\n}\n'
 _OPEN_DATA = "Record<string, unknown>"
 _SCHEMA_TYPES = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean", "null": "null"}
 _SCALAR_TYPES = {str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
-_RESERVED_WORDS = frozenset({"default", "function", "class", "delete", "new", "in", "void", "with"})
+# The words a generated name may not take: JavaScript's, and those a module, always in strict mode, reserves besides,
+# such as package, a Clean Engineering node.
+_RESERVED_WORDS = frozenset({"default", "function", "class", "delete", "new", "in", "void", "with", "implements", "interface", "let", "package", "private", "protected", "public", "static", "yield"})
+# The state a browser call answers, before the object takes it on.
+_ANSWERED_STATE = "answeredState"
 _SCHEMA_INPUTS = {"string": "text", "integer": "number", "number": "number", "boolean": "check"}
 _HINT_INPUTS = {str: "text", int: "number", float: "number", bool: "check"}
 # Carried on a reference field's type, which TypeScript writes as the referenced object's identity fields alone.
@@ -328,7 +332,8 @@ class AdapterMethod:
     def _posted(self, signature: str, call: str) -> list[str]:
         """A browser call answers null once the page has shown its failure, and the object then keeps its state."""
         if self.returns_itself:
-            return ["", f"  async {signature}: Promise<this | null> {{", f"    const state = await {call}", "    return state ? this.changed(state) : null", "  }"]
+            # Named apart from every argument, as a UX control's new_interaction takes one called state.
+            return ["", f"  async {signature}: Promise<this | null> {{", f"    const {_ANSWERED_STATE} = await {call}", f"    return {_ANSWERED_STATE} ? this.changed({_ANSWERED_STATE}) : null", "  }"]
         return ["", f"  {signature}: Promise<{self.result} | null> {{", f"    return {call}", "  }"]
 
     def route_lines(self) -> list[str]:
@@ -699,7 +704,7 @@ class TypeScriptViews:
         self._edits = {field: edit for field in self._fields if (edit := self._edit_of(field))}
         self._source_files = [field for field, hint in self._fields.items() if _FieldHint(hint).is_source_file]
         # The name the view gives the object it draws, which every field and operation reads through.
-        self._variable = Name(owner.slug).camel
+        self._variable = _PythonName(owner.slug).parameter
 
     def render(self) -> list[str]:
         return [*self._header(), "", *self._hook(), "", *self._view(), *self._new_view()]

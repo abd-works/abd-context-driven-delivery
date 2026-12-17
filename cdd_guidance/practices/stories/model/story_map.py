@@ -2632,6 +2632,7 @@ def _code_written_in(blocks: List["StoryTestBlock"]) -> List[Tuple[str, List[Tup
     return [(file, sorted(lines.items())) for file, lines in written.items()]
 
 
+@language_adapter(language="typescript")
 @agent_toolset
 class Background(CodeHeld):
     """The state the scenarios of a story share, or one scenario starts from: its givens, each a step ``step.rename``

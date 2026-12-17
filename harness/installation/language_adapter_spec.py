@@ -68,6 +68,18 @@ with description("a language adapter"):
 
             expect(DataClass(Annotated).languages).to(equal(("typescript",)))
 
+        with context("whose base class is annotated for that language too"):
+            with it("should name that language once, as an aggregate that is a module is"):
+                @language_adapter(language="typescript")
+                class Base:
+                    pass
+
+                @language_adapter(language="typescript")
+                class Annotated(Base):
+                    pass
+
+                expect(DataClass(Annotated).languages).to(equal(("typescript",)))
+
         with it("should name the field of its data that holds an object's name"):
             @identity("name")
             class Named:
@@ -497,7 +509,7 @@ with description("a language adapter"):
                 expect(self.practice).to(contain("{ is_enabled: isEnabled }"))
 
             with it("should keep its state when the page has already shown a failure"):
-                expect(self.ticket).to(contain("return state ? this.changed(state) : null"))
+                expect(self.ticket).to(contain("return answeredState ? this.changed(answeredState) : null"))
 
             with context("for page code that knows only an object's name"):
                 with it("should act on that object before it has read it"):
@@ -578,7 +590,7 @@ with description("a language adapter"):
                 expect(self.views).not_to(contain('label="Show"'))
 
             with it("should take on the state its show operation answers, typed as the object's own data"):
-                expect(self.note).to(contain("  async show(): Promise<this | null> {\n    const state = await this.api.post<NoteData>("))
+                expect(self.note).to(contain("  async show(): Promise<this | null> {\n    const answeredState = await this.api.post<NoteData>("))
 
         with context("for an operation that edits a field"):
             with it("should not draw it again as a form"):
@@ -623,6 +635,36 @@ with description("a language adapter"):
 
         with it("should route the operation to the class, since it acts on no one object"):
             expect(self.session).to(contain("run: (cdd, request) => SessionAdapter.recordDecisionsSession(cdd) }"))
+
+    with description("the installation of a toolset whose object is named by a word a module reserves"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            out = Path(SPEC_FOLDERS.made(prefix="language-adapter-package-"))
+            _install(out, ["cdd_guidance.practices.clean_engineering.model.package:Package"])
+            self.views = (out / _ADAPTERS / "practices/clean_engineering/model/package-views.tsx").read_text(encoding="utf-8")
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
+
+        with it("should name the object its view draws apart from the word, so the view compiles"):
+            expect(self.views).to(contain("const packageValue = usePackage(client)"))
+
+    with description("the installation of a toolset with an operation that answers its own object and takes an argument called state"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            out = Path(SPEC_FOLDERS.made(prefix="language-adapter-control-"))
+            _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:FidelitySessionOutput"])
+            self.control = (out / _ADAPTERS / "practices/ux/model/control.ts").read_text(encoding="utf-8")
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
+
+        with it("should keep the state its browser call answers apart from the argument, so the client compiles"):
+            expect(self.control).to(contain("const answeredState = await this.api.post<ControlData>(`/control/${encodeURIComponent(this.#file)}/${encodeURIComponent(this.#readPath)}/new-interaction`, { name, when, thens, state })"))
 
     with description("a published schema"):
         with it("should keep only what checking a sent value needs"):

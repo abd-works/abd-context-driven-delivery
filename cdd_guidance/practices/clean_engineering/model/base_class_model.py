@@ -26,7 +26,7 @@ from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLine
 from harness.graph.rule_reach import ChangeSoFar
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph, Node
-from harness.installation.data_class import data_field
+from harness.installation.data_class import data_field, language_adapter
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
 
@@ -224,6 +224,7 @@ def companion_interface_name(class_name: str, known_names: Iterable[str]) -> str
     return None
 
 
+@language_adapter(language="typescript")
 @agent_toolset
 class OoadClass(OoadNode):
     _semantic_type_name = "OoadClass"
@@ -1867,6 +1868,7 @@ class ClassArrows:
 MODEL_DOCUMENT_ENDING = "-model.md"
 
 
+@language_adapter(language="typescript")
 @agent_toolset
 class Module(FolderNode):
     """A named module boundary grouping closely related classes. Its node tools write its module card
