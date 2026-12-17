@@ -36,12 +36,15 @@ from harness.graph.graph import Graph
 from harness.graph.memory_spec_support import ProcessMemory
 from harness.graph.node_filter import Filter
 from harness.graph.spec_support import saved_by_names_in
+from harness.installation.context_config import CONTEXT_FOLDER
 from harness.installation.data_class import data_of
 from harness.process.process import RunningProcess
 from space.session.files.session_explorer import SessionExplorer
 from space.session.files.working_copy_files import WorkingCopyFiles
+from space.session.session_graph import SessionGraph
 from space.session.session_paths import SessionPaths
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # How long one explorer answer may take: a view a person waits on.
@@ -108,11 +111,19 @@ class _SessionShowingEverything:
     graph shows, narrows by no guidance choice, and counts every violation the graph holds: its graph made current as
     *SessionGraph* ``current`` makes it (``Graph.load_json`` with the files a view shows), the filter of a view as
     *SessionGraph* ``viewed`` gives it with no stage, type, format or area chosen, and the violations counted as
-    *GuidanceSelection* ``violations_counted`` counts them with every rule on."""
+    *GuidanceSelection* ``violations_counted`` counts them with every rule on: through *SessionGraph*
+    ``violations_held`` of each practice, which asks the disk whether each violation's file is still there and leaves
+    out what a person accepted in this repository's ``.context/violations-accepted.json``, as the page's count does
+    (card 8712105d8c54). That *SessionGraph* holds this repository's graph and is made on a session of its parts alone,
+    as session_graph_spec's counting examples make it, so no *Session* opens and this repository's .sessions is not
+    read or written."""
 
     def __init__(self, graph: Graph, paths: SessionPaths) -> None:
         self._graph = graph
         self._paths = paths
+        session = SimpleNamespace(work_root=_REPOSITORY, checkout=SimpleNamespace(root=_REPOSITORY), paths=SimpleNamespace(resolved=lambda path: path), accepted_violations=AcceptedViolations(_REPOSITORY / CONTEXT_FOLDER / ACCEPTED_VIOLATIONS_FILE, [_REPOSITORY]))
+        self._held = SessionGraph(session, SimpleNamespace(working=list(graph.practices.opened)))
+        self._held._graph = graph
 
     def current(self, call, files: list[Path]):
         return self._graph.load_json(_REPOSITORY, call, None, files)
@@ -126,8 +137,7 @@ class _SessionShowingEverything:
 
     @property
     def violations_counted(self) -> list:
-        opened = self._graph.practices.opened.values()
-        return [violation for practice in opened for node in practice.reading.in_graph.ruled_nodes() for violation in node.violations if not violation.is_candidate]
+        return [violation for practice in self._graph.practices.opened for violation in self._held.violations_held(practice)]
 
 
 class _GraphAppCall(SessionExplorer):
@@ -232,9 +242,11 @@ with description("this repository's explorer trees, as the Graph and Files apps 
     with it("should answer each view within its budget"):
         expect({view: seconds for view, seconds in self.run.seconds.items() if seconds >= _ANSWER_BUDGET_SECONDS}).to(equal({}))
 
+    with it("should ask for the trees again while files wait to be read"):
+        expect(len(self.run.seconds_while_files_wait)).not_to(equal(0))
+
     with it("should answer each call of every file listed within its budget while files wait to be read"):
-        calls = self.run.seconds_while_files_wait
-        expect((len(calls) > 0, [seconds for seconds in calls if seconds >= _ANSWER_BUDGET_SECONDS])).to(equal((True, [])))
+        expect([seconds for seconds in self.run.seconds_while_files_wait if seconds >= _ANSWER_BUDGET_SECONDS]).to(equal([]))
 
     with it("should read every file waiting, as the Graph app asks again, until none waits"):
         expect(self.run.waiting).to(equal([]))

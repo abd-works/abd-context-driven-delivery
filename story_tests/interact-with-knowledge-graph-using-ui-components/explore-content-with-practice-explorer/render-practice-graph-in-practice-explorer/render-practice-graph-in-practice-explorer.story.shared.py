@@ -655,8 +655,17 @@ def _(s):
 # 9,000 files, 4,300 of them not tracked yet (a-project-of-9000-files-4300-untracked).
 MANY_NOTES = 3000
 LISTED_MANY = [*LISTED, *(f"notes/note-{number}.md" for number in range(MANY_NOTES))]
+# The most folders deep a listed file is named, so a path the disk was asked for is matched to the file listed by its end.
+LISTED_DEPTH = max(len(Path(listed).parts) for listed in LISTED_MANY)
 # The most a person waits for a node to open once the page has opened it before.
 NODE_OPENS_SECONDS = 1.0
+
+
+def listed_among(looked_up: list[Path]) -> list[str]:
+    """Each of looked_up that names a file of LISTED_MANY, by the name it is listed with, in order."""
+    listed = set(LISTED_MANY)
+    named = ("/".join(path.parts[-depth:]) for path in looked_up for depth in range(1, LISTED_DEPTH + 1))
+    return sorted(name for name in named if name in listed)
 
 
 def looked_up_on_disk(world, call):
@@ -696,9 +705,14 @@ def _(s):
         operations = [node_sent(child)["name"] for child in world.ticket["children"] if not child["edge"]]
         expect((operations, world.seconds < NODE_OPENS_SECONDS)).to(equal((["activate", "close", "delete"], True)))
 
+    # Every listed file, not the notes alone (from the review of card e82520a21492): a lookup made for the list shows as
+    # one the same open makes with only Ticket's code listed does not. The graph itself checks the story map Stories
+    # names its tree from and the code file Ticket is read from, whatever is listed, so those count only beyond that.
     @s.and_("none of the listed files is looked up on the disk again")
     def _(world):
-        expect([path.name for path in world.looked_up if path.name.startswith("note-")]).to(equal([]))
+        with_every_file = listed_among(world.looked_up)
+        looked_up_on_disk(world, lambda: session_of(world).graph_branch(node_id=world.ticket_id, paths=[TICKET_CODE]))
+        expect(with_every_file).to(equal(listed_among(world.looked_up)))
 
 
 # The files of a project with no story map: Delete Ticket's scenarios and its story test, whose folders and names are
