@@ -27,3 +27,9 @@ section: body
 *Given* the graph history of repository ++shop++ holds ++Add the cart++, then ++Add the checkout (card 0a1b2c3d4e5f)++  
 *When* the deltas naming card ++0a1b2c3d4e5f++ are read  
 *Then* one delta is read, for ++Add the checkout++, and the nodes it added include the class ++Checkout++
+
+#### Scenario: A card's runs are read with what its commits left in the graph
+
+*Given* the graph history of repository ++shop++ holds ++Add the checkout (card 0a1b2c3d4e5f)++, and the session's queue archive keeps one run on card ++0a1b2c3d4e5f++  
+*When* the trace of card ++0a1b2c3d4e5f++ is read  
+*Then* the trace holds the card's one run, and its outcome counts the nodes ++Add the checkout++ touched

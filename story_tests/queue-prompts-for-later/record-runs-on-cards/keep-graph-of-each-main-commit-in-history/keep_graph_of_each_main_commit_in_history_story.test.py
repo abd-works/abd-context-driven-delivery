@@ -5,6 +5,9 @@ from pathlib import Path
 from expects import contain, equal, expect, have_len
 
 from harness.diagnostics.server_health import ServerHealth
+from harness.evals.traces.card_trace import CardTrace
+from harness.evals.traces.run_log import RunLog
+from harness.evals.traces.run_record import RunRecord
 from harness.graph.graph_history import GraphHistoryCatchUp, GraphHistoryStart
 from harness.graph.graph_history_spec_support import CARD, CHECKOUT_CLASS, SHOP_PRACTICES, LauncherAsked, ShopRepository
 from story_test import and_, given, scenario, story, then, when
@@ -68,3 +71,16 @@ with story("Keep Graph Of Each Main Commit In History"):
         with then("one delta is read, for ++Add the checkout++, and the nodes it added include the class ++Checkout++"):
             expect([delta.source for delta in self.deltas]).to(equal([self.checkout]))
             expect(self.deltas[0].nodes_added).to(contain(CHECKOUT_CLASS))
+    with scenario("A card's runs are read with what its commits left in the graph"):
+        with given("the graph history of repository shop holds Add the checkout (card 0a1b2c3d4e5f), and the session's queue archive keeps one run on card 0a1b2c3d4e5f"):
+            self.shop = ShopRepository()
+            self.shop.history_holding(self.shop.cart)
+            self.shop.history_holding(self.shop.checkout_added())
+            self.runs = RunLog(self.shop.folder / ".sessions" / "graph-fixes" / "queue-archive")
+            self.runs.recorded(RunRecord("run-1", "robot", "graph-fixes", "chat", "agent", "Chronicle", [CARD], "2026-12-17T01:00:00", "2026-12-17T01:30:00", 1800, 0, 1000, 50000, "done", "card"))
+        with when("the trace of card 0a1b2c3d4e5f is read"):
+            # CardTrace.of -> RunLog.runs_of, Outcome.of -> GraphHistory.deltas_naming, GraphHistory.deltas_since
+            self.trace = CardTrace.of(CARD, self.runs, self.shop.history())
+        with then("the trace holds the card's one run, and its outcome counts the nodes Add the checkout touched"):
+            expect([run.run_id for run in self.trace.runs]).to(equal(["run-1"]))
+            expect(self.trace.outcome.nodes_touched).to(equal(len(self.shop.history().deltas_naming(CARD)[0].nodes_added)))

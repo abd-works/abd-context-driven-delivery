@@ -59,6 +59,8 @@ class GraphDelta:
         self.source = source
         self.subject = subject
         self.cards = cards
+        # When the source commit was made on main, which a card's outcome counts its window of rework from.
+        self.source_at: datetime | None = None
         self.nodes_added: list[str] = []
         self.nodes_removed: list[str] = []
         self.renumbered = 0
@@ -124,7 +126,8 @@ class GraphDelta:
                 if name not in self.PLACE and isinstance(value, (int, float)) and not isinstance(value, bool)}
 
     def to_json(self) -> dict:
-        return {"history": self.history_commit, "source": self.source, "subject": self.subject, "cards": self.cards,
+        return {"history": self.history_commit, "source": self.source, "source_at": self.source_at.isoformat() if self.source_at else "",
+                "subject": self.subject, "cards": self.cards,
                 "nodes_added": self.nodes_added, "nodes_removed": self.nodes_removed, "renumbered": self.renumbered,
                 "measures_changed": self.measures_changed, "violations_added": self.violations_added,
                 "violations_removed": self.violations_removed}
@@ -222,7 +225,15 @@ class GraphHistory:
             head, _, diff = entry.partition("\x02")
             commit, _, message = head.partition("\n")
             deltas.append(GraphDelta.read_from(commit, message, diff.splitlines()))
+        made = self._made_on_main()
+        for delta in deltas:
+            delta.source_at = made.get(delta.source)
         return deltas
+
+    def _made_on_main(self) -> dict[str, datetime]:
+        """When each commit of main was made, from one git call: a history names thousands of source commits."""
+        listed = self._git.run("log", "--format=%H %cI", self.main, timeout=120) if self._commit_of(self.main) else ""
+        return {commit: datetime.fromisoformat(when) for commit, when in (line.split(" ", 1) for line in listed.splitlines())}
 
     def written_within(self, seconds: float) -> bool:
         """Whether the history's last commit was made in the last seconds, as while another process catches it up."""
