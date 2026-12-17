@@ -15,7 +15,7 @@ import { blankExplorerEntryData, type BatchAnsweredData, type MadeInTreeData } f
 import type { StepData } from '@cdd/practices/stories/model/step'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import { EntriesCaughtBy, type NodeEntered } from '@cdd/harness/graph/node-view'
-import type { FormatStateData, StoryMapData } from '@cdd/practices/stories/model/story-map'
+import { StoryMapClientGenerated, type FormatStateData, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 
 import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 import { StoryMapClient } from './story-map-client'
@@ -2439,6 +2439,41 @@ describe('a long load or save on the page', () => {
     answerNow()
     await later(1_000)
     expect(progressShown()).toBeNull()
+  })
+
+  // Card 379d22e2346a: the steps are drawn by the generated progress view every page shares, not by a route the page
+  // posts to by hand.
+  it('should draw the step the server reports as the generated progress view draws it', async () => {
+    serverWith({ shown: false })
+    openedNow()
+    await later(2_000)
+    expect([...(progressShown()?.querySelectorAll('.cdd-progress .cdd-progress-step') ?? [])].map(step => step.textContent)).toEqual(['Loading saved stories nodes'])
+  })
+})
+
+// Card 379d22e2346a: the page's map holds the story map's generated client and composes it, never extends it
+// (cdd_architecture adapter-is-generated); the client it holds is the map as last answered.
+describe('the story map the page holds', () => {
+  it('should hold the generated client of the story map rather than be one', () => {
+    expect([mapOf(CHECKOUT_FLOW) instanceof StoryMapClientGenerated, mapOf(CHECKOUT_FLOW).client instanceof StoryMapClientGenerated]).toEqual([false, true])
+  })
+
+  it('should hold the map it was made with', () => {
+    expect(mapOf(CHECKOUT_FLOW).client.toJSON()).toEqual(CHECKOUT_FLOW)
+  })
+
+  it('should hold the map an edit answered', async () => {
+    const described: StoryMapData = { ...CHECKOUT_FLOW, description_text: 'Requested: the editor apps open on the ticket.' }
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-description': described })), CHECKOUT_FLOW)
+    await enteredDescription(storyNamed(client, 'Trace Story Through Artifacts'), 'Requested: one trace view.')
+    expect(client.client.descriptionText).toBe('Requested: the editor apps open on the ticket.')
+  })
+
+  it('should hold the map a read answered', async () => {
+    const read: StoryMapData = { ...CHECKOUT_FLOW, description_text: 'Read again.' }
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/show': read })), CHECKOUT_FLOW)
+    await client.show()
+    expect(client.client.descriptionText).toBe('Read again.')
   })
 })
 
