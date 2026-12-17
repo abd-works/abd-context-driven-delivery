@@ -87,6 +87,7 @@ The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 20
 + folder: Path
 	// .sessions/main of the checkout
 + changes: ChangeLog
++ dropped_once(): GraphRebuilt | None
 
 // Asking the Calling Session
 + working: list[str]

@@ -23,6 +23,7 @@ from space.work_state import SESSIONS_FOLDER
 
 if TYPE_CHECKING:
     from harness.graph.edits_taken_out import EditsTakenOutTold
+    from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
     from space.session.practices.practice_session_output import FidelitySessionOutput, PracticeSessionOutput
     from space.session.sessions import Sessions
@@ -60,6 +61,9 @@ class CheckoutGraph(WriteFailuresTold):
         # The session that last asked for the graph, which what is read or written outside any call answered, as a
         # spec or a script asks in process, is for: the main session until one asks (``asked_by``).
         self._last_asked_by: Session | None = None
+        # Why the graph last made was opened by names rather than held as saved, until a session's read takes it
+        # to its log (``dropped_once``).
+        self._dropped: GraphRebuilt | None = None
 
     # Making the Graph
 
@@ -158,10 +162,19 @@ class CheckoutGraph(WriteFailuresTold):
         # Laid before the graph opens, so it opens with them: laid after, they let go of the manifest of the files the
         # graph read by names (card a4f1ebb9cc14).
         graph.overlays = self._overlays_chosen
-        graph.reads.open_names(main.work_root)
+        self._dropped = graph.reads.open_names(main.work_root)
         graph.render_stamps.opened_on(DrawingsInGit(main.work_root))
         graph.render_stamps.places.opened_on(main.checkout.root, main.repo.main_clone.root, Path(SESSIONS_FOLDER) / MAIN_SESSION_NAME)
         return graph
+
+    def dropped_once(self) -> GraphRebuilt | None:
+        """Why the graph was opened by names rather than held as its saved file, such as a save cut short or in an older
+        shape, answered to the first read that asks after the graph was made, and none after: the graph is opened as it
+        is made, before any read, so the read that makes it current drops no save itself, and the session's log would
+        otherwise never say why the save was dropped (``SessionGraph.current``; card 7ea70c23e3e6)."""
+        with self._lock:
+            dropped, self._dropped = self._dropped, None
+        return dropped
 
     # Asking the Calling Session
 

@@ -457,7 +457,10 @@ class SessionGraph(WriteFailuresTold):
     def _made_current(self, call: ToolCall | None, practices: list[str] | None, files: list[Path] | None = None) -> GraphRebuilt | None:
         self._waited_for_warming()
         with self._first_read_marked():
-            return self._logged(call, self.graph.load_json(self._session.work_root, call, practices, files))
+            rebuilt = self.graph.load_json(self._session.work_root, call, practices, files)
+            checkout_graph = self._checkout_graph_asked
+            # The checkout's graph is opened as it is made, before this read: why it dropped its save is answered once.
+            return self._logged(call, rebuilt or (checkout_graph.dropped_once() if checkout_graph is not None else None))
 
     @contextmanager
     def _first_read_marked(self) -> Iterator[None]:
