@@ -4,6 +4,11 @@
  * panel's graph filter is {} before and after the press and only the rules the panel counts change. Run by the guidance
  * panel app's vitest, which this file's imports reach through the app's aliases.
  *
+ * It proves the page's part only: the pane reads its trees again when what the panel counts changes, and draws the
+ * totals the read answers. The totals here are written by the test as session.graph_trees would answer them; that the
+ * session counts them right, each violation once on its practice, is proven by the domain tier of this story
+ * (count-violations.story.domain.spec.py), which counts them on a real live graph.
+ *
  * Story: Count Violations (.context/story-map.md, Filter All UIs By Rules And Violations).
  */
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -32,9 +37,9 @@ const tree = (name: string, violationTotal: number) => ({
   label: name, children: [], rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: 1, violation_total: violationTotal,
 })
 
-// The cdd server as the pane reaches it: each read of the trees answers what the session counts at that moment, which
-// the test sets as the stages change; the windows the page joins answer at once, and the change log answers that nothing
-// changed, then waits.
+// The cdd server as the pane reaches it: each read of the trees answers the totals the test sets as the stages change,
+// standing in for what the session counts (the domain tier proves the counting); the windows the page joins answer at
+// once, and the change log answers that nothing changed, then waits.
 class CountingServer {
   totals: Record<string, number> = { stories: 2, clean_engineering: 0 }
   reads = 0
@@ -100,6 +105,7 @@ describe('Count Violations', () => {
     })
 
     it('And the practices count the 3 violations between them, each on the one practice whose node holds it, as the chips add up to', () => {
+      // The pane draws each total it was sent on its own root, none dropped or added; the domain tier proves the totals.
       expect(Number(totalOn('stories')) + Number(totalOn('clean_engineering'))).toBe(3)
     })
   })
