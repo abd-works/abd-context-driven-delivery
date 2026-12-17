@@ -105,14 +105,14 @@ Observed (`term_links_spec.py`).
 *Then* the When names no class for that link
   *And* it still names the root Book, whose link names a heading the model holds
 
-#### Scenario: Link a step to the one class its seed's package holds that declares the operation
+#### Scenario: Link nothing for a call on what a seed gave, though one class of its package declares the operation
 
-Observed (`cdd_guidance/practices/stories/model/step_call_reach_spec.py`). Source: the lead's card for Cog, second wave: where the receiver's class cannot be known and exactly one class the story file reaches declares the operation, link to it. The files are that spec's: `space/kanban/ticket.py`, `board.py` and `ticket_story_examples.py`, and `space/archive/archive.py`, which no story test imports.
+Observed (`cdd_guidance/practices/stories/model/step_call_reach_spec.py`, "on what its world holds, whose class no line of the file gives"). The lead's card for Cog, second wave, once linked the one class the story file reaches that declares the operation; that guess by name went with the graph identity rule (`graph-identity.md`): a call is joined only through what the file's own lines and imports say. The files are that spec's: `space/kanban/ticket.py`, `board.py` and `ticket_story_examples.py`, and `space/archive/archive.py`, which no story test imports.
 
 *Given* a story test imports only the seed `ticket_on_board` from `space/kanban/ticket_story_examples.py`
   *And* its When calls `world.ticket.reread()`, on a receiver no line of the file gives a class
 *When* the Knowledge Graph reads the files for Stories and Clean Engineering
-*Then* the When invokes `reread` of Board in `space/kanban/board.py`
+*Then* the When invokes no operation, not `reread` of Board in `space/kanban/board.py`
   *And* it invokes nothing in `space/archive/archive.py`
 
 #### Scenario: Link a step to the class the story file built the receiver as
@@ -139,6 +139,23 @@ Observed (`step_call_reach_spec.py`).
 *Given* a When links Cart to `domain-model.md#cart-aggregate-root-entity`, whose card writes the rule *a cart holds at most one line for each book*, which the domain model reads at the card's heading line  
 *When* the Knowledge Graph reads the bookshop project for Stories and DDD  
 *Then* the When names the root Cart and none of its rules, and an example that demonstrates Cart demonstrates none of them either
+
+#### Scenario: Link a step to the class its seed's return hint names
+
+Observed (`step_call_reach_spec.py`, "on a local its Given took from a seed whose return hint names its class").
+
+*Given* a story test imports Board and the seed `a_ticket` from `space/kanban/ticket_story_examples.py`, whose return hint is Ticket  
+  *And* its Given writes `ticket = a_ticket()` and its When calls `ticket.delete(Board())`  
+*When* the Knowledge Graph reads the files for Stories and Clean Engineering  
+*Then* the When invokes `delete` of Ticket in `space/kanban/ticket.py`
+
+#### Scenario: Link nothing for a call no import of the story test leads to
+
+Observed (`step_call_reach_spec.py`, "that no file its imports lead to declares").
+
+*Given* a story test imports nothing but `story_test`, and its When calls `self.ticket.delete(self.board)`, a call that names no class  
+*When* the Knowledge Graph reads the files for Stories and Clean Engineering  
+*Then* the When invokes no operation, though Ticket and Board in `space/kanban` both declare `delete`
 
 ## Story: Link Examples To Classes And Steps
 

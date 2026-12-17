@@ -2066,7 +2066,7 @@ Observed: a story step and a BDD observation each get an `invokes` edge to the o
 
 #### (S) Knowledge Graph --> [Find The Class A Step Calls](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link_steps_and_observations_to_operations_story.test.md#story-find-the-class-a-step-calls)
 
-Observed: a step's `invokes` edge goes to the class its linked domain term names, the one class its seed's package holds that declares the operation, or the class the story file built the receiver as; it links nothing when two classes in reach declare the operation and the receiver's class is not written, and a link to a heading the domain model does not hold gives no edge. Split from Link Steps And Observations To Operations on 2026-11-24.
+Observed: a step's `invokes` edge goes to the class its linked domain term names, the class the story file built the receiver as, or the class its seed's return hint names; it links nothing when the receiver's class is not written, even where one class in reach declares the operation, nor for a call no import of the story test leads to, and a link to a heading the domain model does not hold gives no edge. Split from Link Steps And Observations To Operations on 2026-11-24.
 
 #### (S) Knowledge Graph --> Link Markdown Steps To Model Operations
 
