@@ -64,6 +64,8 @@ List and read the files under a session's roots, the folders its practices work 
 + find(pattern: str): list[Path]
 + unfollowed(path: str): Path
 	// the path with its folders read through any link but not its last part, so a link names itself, as a delete needs; refused as read refuses
++ reveal(path: str): FolderEntry
++ linked_file(diagram: str, link: str): LinkedFile
 ---<<creates>>--> Folder
 ---<<creates>>--> FileText
 ---<<raises>>--> PathOutsideRootsError
@@ -73,6 +75,10 @@ List and read the files under a session's roots, the folders its practices work 
 ---<<annotated with>>--> AgentToolSetAnnotation
 ---<<annotated with>>--> Mcp
 ---<<annotated with>>--> NoSessionLog
+
+## SystemFileBrowser
+
+The system's file browser and folder chooser on the machine the cdd server runs on, which is the person's own: Windows Explorer with a file selected, Finder revealing it on a Mac, and elsewhere its folder in the desktop's file manager.
 
 ## FileEntry
 
@@ -95,6 +101,10 @@ The text of one file, with its path from the workpath; no text for a file that i
 + version: str
 + exists: bool
 ----
+
+## LinkedFile
+
+The file a link in a diagram names, read beside the diagram: its path from the workpath, the heading its anchor names, and whether it is there to open.
 
 ## VersionControlPathRefused : PermissionError
 
@@ -155,6 +165,10 @@ A path outside every root of the session, which a page may name but never reach.
 + PathOutsideRootsError(path: str)
 ------
 ----
+
+## FileNotThere
+
+A path inside the session's roots that names no file or folder, so there is nothing to show in the system's file browser.
 
 ## PathOutsideAreasError
 

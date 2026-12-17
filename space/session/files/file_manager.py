@@ -499,3 +499,9 @@ class FileManager:
         the ones an alignment rendered or an agent edited, which the kept listing does not hold."""
         self._listing.changed()
 
+    def reveal(self, path: str) -> FolderEntry:
+        raise NotImplementedError
+
+    def linked_file(self, diagram: str, link: str) -> LinkedFile:
+        raise NotImplementedError
+
