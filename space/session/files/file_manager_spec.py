@@ -11,17 +11,18 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be, contain, equal, expect, raise_error
+from expects import be, contain, equal, expect, raise_error, start_with
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.context_config import ContextConfig
 from space.session import Session, Sessions
-from space.session.files.file_manager import FileManager, FileNotThere, PathOutsideRootsError, SystemFileBrowser
+from space.session.files.file_manager import FileManager, FileNotThere, PathOutsideRootsError, SystemFileBrowser, VersionControlPathRefused
 from space.session.files.working_copy_files import WorkingCopyFiles
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from space.session.spec_support.outside_folder import OutsideFolder
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 ORDER = b"export class Order {}\n"
@@ -271,7 +272,49 @@ with description("a session's file manager"):
             with it("should be refused, naming the link"):
                 expect(lambda: self.files.linked_file(".context/story-map.drawio", "../../secrets.txt")).to(raise_error(PathOutsideRootsError, "../../secrets.txt is outside the session's roots"))
 
+        with context("that names a file inside a .git folder"):
+
+            with it("should be refused, naming the link"):
+                (self.workpath / ".git").mkdir()
+                (self.workpath / ".git" / "config").write_text("[core]\n", encoding="utf-8")
+                expect(lambda: self.files.linked_file(".context/story-map.drawio", "../.git/config")).to(raise_error(VersionControlPathRefused, start_with("../.git/config is inside a .git folder")))
+
+        with context("that names a file through a folder link leading outside every root"):
+
+            with before.each:
+                self.outside = OutsideFolder()
+                self.outside.link_from(self.workpath / "shared")
+
+            with after.each:
+                self.outside.close()
+
+            with it("should be refused, naming the link"):
+                expect(lambda: self.files.linked_file(".context/story-map.drawio", "../shared/win.ini")).to(raise_error(PathOutsideRootsError, "../shared/win.ini is outside the session's roots"))
+
     with context("that is asked to show a path in the system's file browser"):
+
+        with context("that is inside a .git folder"):
+
+            with it("should be refused, and start no browser"):
+                (self.workpath / ".git").mkdir()
+                (self.workpath / ".git" / "config").write_text("[core]\n", encoding="utf-8")
+                with patch.object(subprocess, "Popen") as started:
+                    expect(lambda: self.files.reveal(".git/config")).to(raise_error(VersionControlPathRefused))
+                expect(started.call_args_list).to(equal([]))
+
+        with context("that a folder link leads outside every root"):
+
+            with before.each:
+                self.outside = OutsideFolder()
+                self.outside.link_from(self.workpath / "shared")
+
+            with after.each:
+                self.outside.close()
+
+            with it("should be refused, and start no browser"):
+                with patch.object(subprocess, "Popen") as started:
+                    expect(lambda: self.files.reveal("shared/win.ini")).to(raise_error(PathOutsideRootsError))
+                expect(started.call_args_list).to(equal([]))
 
         with context("that names nothing"):
 
