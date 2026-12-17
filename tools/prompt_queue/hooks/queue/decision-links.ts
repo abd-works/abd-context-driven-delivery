@@ -95,6 +95,29 @@ export function readableLines(words: string): string {
   return words
     .replace(SECTION_START, '\n\n')
     .replace(NUMBERED_POINT, '\n• ')
+    .replace(DASH_POINT, '\n• ')
+}
+
+/** A dash point, " - " after the end of a sentence or a label, inside words written on one line. */
+const DASH_POINT = /(?<=[.:;])\s+-\s+(?=\S)/g
+
+/** Where a card's or a step's references start: the files, lines and commits it names, which the person reads last. */
+const REFERENCES_START = /\s*\bReferences?:\s/
+
+/** A card's or a step's words laid out to read, as a decision's are: a title line, then each section and point on a
+ * line of its own, and the references apart, so the band draws them last and dim. A robot writes a card or a step as
+ * one paragraph, which the person could not read in the band (2026-12-17). */
+export function laidOutText(words: string): { lines: string; references: string | null } {
+  const at = words.search(REFERENCES_START)
+  if (at < 0) return { lines: readableLines(words), references: null }
+  return { lines: readableLines(words.slice(0, at)), references: words.slice(at).trim() }
+}
+
+/** The first sentence of a step's words, or its first line when that comes sooner: what a decision's context lists for
+ * each step done, since the whole text of several steps buried the question under them. */
+export function firstSentence(words: string): string {
+  const line = words.split('\n', 1)[0]!.trim()
+  return /^.*?[.?!](?=\s|$)/.exec(line)?.[0] ?? line
 }
 
 /** The question's words from start to end as a run of parts, when there are any; the first run loses its leading spaces. */

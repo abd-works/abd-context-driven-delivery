@@ -60,7 +60,7 @@ import {
 } from './prompt-queue'
 import type { InPlaceEdit, PromptStep, QueuedPrompt, RobotSessionJson, SubAgentTask, WaitingDecision } from '../../types'
 import { progressOf } from './plan-steps'
-import { canvasHowTo, questionParts, readableLines, titleEndIn, type QuestionPart } from './decision-links'
+import { canvasHowTo, firstSentence, laidOutText, questionParts, readableLines, titleEndIn, type QuestionPart } from './decision-links'
 import { DirectionMarksView } from './direction-marks-view'
 import { RobotBriefView } from './brief-view'
 import type { RobotBriefClient } from './brief-client'
@@ -519,7 +519,20 @@ function CardTextView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue
   return (
     <Box key={`card-whole-text-${prompt.id}`} flexDirection="row" width="100%">
       {PressedWordsView($, e, `card-text-${prompt.id}`, prompt.text,
-        <Box flexShrink={1} minWidth={0}><Text wrap="wrap" dimColor={Boolean(prompt.is_done)}>{prompt.text}</Text></Box>, () => editPrompt($, prompt))}
+        LaidOutTextView($, e, `card-text-words-${prompt.id}`, prompt.text, Boolean(prompt.is_done)), () => editPrompt($, prompt))}
+    </Box>
+  )
+}
+
+/** A card's or a step's words as the person reads them: a title line, then each section and point on a line of its
+ * own, and its references last on a line of their own, dim, as `laidOutText` lays them out. */
+function LaidOutTextView($: EngineInterface, e: AbovePromptEvent, key: string, words: string, isDim: boolean) {
+  const { Box, Text } = $.ui.resolve(e)
+  const { lines, references } = laidOutText(words)
+  return (
+    <Box key={`${key}-laid-out`} flexDirection="column" flexShrink={1} minWidth={0}>
+      <Text key={key} wrap="wrap" dimColor={isDim}>{lines}</Text>
+      {references && <Box key={`${key}-references`}><Text wrap="wrap" dimColor>{references}</Text></Box>}
     </Box>
   )
 }
@@ -836,7 +849,7 @@ function DecisionContextView($: EngineInterface, e: AbovePromptEvent, key: strin
     <Box key={`${key}-context`} flexDirection="column" width="100%">
       <Text key={`${key}-context-card`} wrap="wrap" dimColor>{`Card: ${context.card}`}</Text>
       {context.follows && <Text key={`${key}-context-follows`} wrap="wrap" dimColor>{`You answered "${context.follows.answer}" to: ${context.follows.question}`}</Text>}
-      {done.length > 0 && <Text key={`${key}-context-done`} wrap="wrap" dimColor>{`Done so far:\n${done.map(step => `• ${step}`).join('\n')}`}</Text>}
+      {done.length > 0 && <Text key={`${key}-context-done`} wrap="wrap" dimColor>{`Done so far:\n${done.map(step => `• ${firstSentence(step)}`).join('\n')}`}</Text>}
     </Box>
   )
 }
@@ -1017,9 +1030,7 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
             </Box>
             <Box flexShrink={1} minWidth={0}>
               {PressedWordsView($, e, `step-text-${prompt.id}-${number}`, step.text,
-                <Box flexShrink={1} minWidth={0}>
-                  <Text key={`step-${prompt.id}-${number}`} wrap="wrap" dimColor={step.state === 'done'}>{step.text}</Text>
-                </Box>, () => editStep($, prompt, index))}
+                LaidOutTextView($, e, `step-${prompt.id}-${number}`, step.text, step.state === 'done'), () => editStep($, prompt, index))}
             </Box>
             {DirectionMarksView(elements, `step-direction-${prompt.id}-${number}`, step.direction, step.state === 'done')}
           </Box>}

@@ -1725,6 +1725,43 @@ test('a decision question breaks at its sections and numbered points', () => {
   expect(lines).toEqual('Safe to keep: the panel is right.\n\nProblems:\n• (1) One tool wrote nothing.\n• (2) The browser test has not run.\n\nChoices: run it first, or publish.')
 })
 
+// The person, 2026-12-17, of Board's card 997752a83274: "decision recaps and item description are very hard to read ...
+// queue needs to format so its readable eg bullet list line breaks". Scenarios 'Show a long step as a title and short
+// lines' and 'Show what a decision follows as short lines' (Show Prompt Steps In Queue).
+const LONG_STEP = 'Part 1, Ticket and Board clients. (1) TicketClient holds its client. (2) BoardClient waits on change 993. Choices: keep it; revert it. References: board-client.tsx:21, ticket-client.tsx:24'
+const textOf = (drawn: unknown) => JSON.stringify(drawn).replace(/\\n/g, '\n')
+
+test('a long step is drawn as a title and short lines, its references last and dim', async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', title: 'Write the scenarios', is_open: true, steps: [{ text: LONG_STEP, state: 'pending' }] }] as Prompt[])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const words = textOf(await ui.find({ type: 'Box', key: 'step-a-1-laid-out' }))
+  const references = await ui.find({ type: 'Box', key: 'step-a-1-references' })
+  await ui.unmount()
+
+  expect([
+    words.includes('Part 1, Ticket and Board clients.\n• (1) TicketClient holds its client.\n• (2) BoardClient waits on change 993.\n\nChoices: keep it; revert it.'),
+    words.split('References')[0]!.includes('ticket-client'),
+    textOf(references).includes('References: board-client.tsx:21, ticket-client.tsx:24'),
+    textOf(references).includes('"dimColor":true'),
+  ]).toEqual([true, false, true, true])
+})
+
+test("an opened decision lists each step done by its first sentence, and its card's text is laid out as a long step is", async ($, on) => {
+  const long = [{ id: 'a', text: LONG_STEP, title: 'Ticket and Board clients', is_open: true, open_decisions: [2], steps: [{ text: LONG_STEP, state: 'done' }, { text: '[human review] Keep it?', state: 'pending' }] }] as Prompt[]
+  seedQueue(on, true, '', long)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const done = textOf(await ui.find({ type: 'Box', key: 'card-decision-a-2-context' }))
+  const card = textOf(await ui.find({ type: 'Box', key: 'card-text-words-a-laid-out' }))
+  await ui.unmount()
+
+  expect([
+    done.includes('Done so far:\n• Part 1, Ticket and Board clients.'),
+    done.includes('(1)'),
+    card.includes('Part 1, Ticket and Board clients.\n• (1) TicketClient holds its client.'),
+    card.includes('clients.\n• (1)') && card.split('References')[0]!.includes('ticket-client'),
+  ]).toEqual([true, false, true, false])
+})
+
 test("a review summary is drawn only as its card's decision, like a human step, never among the card's steps", async ($, on) => {
   const summarised = [{ id: 'a', text: 'Write the scenarios', title: 'Write the scenarios', is_open: true, steps: [{ text: 'Read the epic', state: 'done' }, { text: '[review summary] No problems found.', title: 'No problems found', state: 'pending' }] }] as Prompt[]
   seedQueue(on, true, '', summarised)

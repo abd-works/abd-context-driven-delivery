@@ -174,6 +174,21 @@ Evidence: `prompt_queue_spec.py` "keeps only the person's words of a step sent f
 *When* the person opens the steps of ++Write the scenarios++
 *Then* ++Read the epic++ shows ticked, with no folded line
 
+#### Scenario: Show a long step as a title and short lines
+
+*Given* the open prompt queue holds ++Write the scenarios++ (a) whose step says "Part 1, Ticket and Board clients. (1) TicketClient holds its client. (2) BoardClient waits on change 993. Choices: keep it; revert it. References: board-client.tsx:21, ticket-client.tsx:24" in one line  
+*When* the person opens the steps of ++Write the scenarios++  
+*Then* the step shows "Part 1, Ticket and Board clients." on its first line  
+  *And* "(1) TicketClient holds its client.", "(2) BoardClient waits on change 993." and "Choices: keep it; revert it." each show on a line of their own under it  
+  *And* "References: board-client.tsx:21, ticket-client.tsx:24" shows last, dim, on a line of its own
+
+#### Scenario: Show what a decision follows as short lines
+
+*Given* ++Write the scenarios++ (a) waits on a decision, after a done step that says "Part 1, Ticket and Board clients. (1) TicketClient holds its client. (2) BoardClient waits on change 993."  
+*When* the person opens the decision  
+*Then* "Done so far" lists that step as "• Part 1, Ticket and Board clients." alone, not its whole text  
+  *And* the card's own text above it shows as a title and short lines, as a long step does
+
 ## Story: Edit Prompt Steps
 
 #### Scenario: Add the draft as a card's first step
