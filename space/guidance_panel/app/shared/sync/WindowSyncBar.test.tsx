@@ -10,18 +10,23 @@ import { WindowSyncBar } from './WindowSyncBar';
 
 const THIS_WINDOW = 'knowledge-graph-1';
 
-// The cdd server's windows hub: it holds each window's sync, as harness/windows *Windows* does, and records what a
-// window chose.
+// The cdd server's windows hub: it holds each window's sync, as harness/windows *Windows* does, records what a window
+// chose, and tells a window that asks once the windows changed (WINDOWS_CHANGED), so it joins again to read them.
 class FakeHub implements CddApi {
   syncs: Record<string, string> = { [THIS_WINDOW]: 'parent', 'file-explorer-1': 'child' };
   chosen: Record<string, unknown>[] = [];
   isDown = false;
+  isListChanged = false;
   // The sync the hub says each sync turns to next (OpenWindow.next_sync): Parent, Child, Off and round again.
   nextOf: Record<string, string> = { parent: 'child', child: 'off', off: 'parent' };
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     if (this.isDown) throw new Error('The cdd server is not connected');
-    if (path === '/windows/since') return [] as Result;
+    if (path === '/windows/since') {
+      const told = this.isListChanged ? [{ version: 0, window: '', kind: '', topic: 'windows', payload: '' }] : [];
+      this.isListChanged = false;
+      return told as Result;
+    }
     if (path === '/windows/choose-sync') {
       this.chosen.push(body);
       if (body.sync === 'parent') for (const window of Object.keys(this.syncs)) if (this.syncs[window] === 'parent') this.syncs[window] = 'child';
@@ -90,6 +95,7 @@ describe('the window sync bar', () => {
   // Card c4f072ef9c9d: the hub says which sync a press turns the window to, so the page keeps no order of its own.
   it('should turn to the sync the hub says comes next', async () => {
     hub.nextOf = { parent: 'off', child: 'parent', off: 'child' };
+    hub.isListChanged = true;
     await act(() => sync.followNow());
     await userEvent.setup().click(toggle());
     expect(hub.chosen.at(-1)?.sync).toBe('off');
@@ -127,6 +133,7 @@ describe('the window sync bar', () => {
   describe('with the parent handed to another window by the hub', () => {
     beforeEach(async () => {
       hub.syncs = { [THIS_WINDOW]: 'child', 'file-explorer-1': 'parent' };
+      hub.isListChanged = true;
       await act(() => sync.followNow());
     });
 

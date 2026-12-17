@@ -120,6 +120,15 @@ class GuidancePageServer {
   // The project's windows hub (harness/windows): each pane's window with its sync, the first to join the parent, one
   // parent at most.
   windows: { window: string; kind: string; title: string; sync: string }[] = [];
+  // The version of the windows themselves, raised when one joins or is synchronized anew, and the version each window
+  // read them at, by joining: since tells a window that read them earlier they changed (WINDOWS_CHANGED).
+  windowsVersion = 0;
+  private readonly windowsReadAt = new Map<string, number>();
+
+  // The hub changed the windows by itself, as when it hands the parent on.
+  windowsChanged(): void {
+    this.windowsVersion += 1;
+  }
   // The kind of the page's window the hub lists the parent once it joins; null, the first window to join, as the hub
   // makes it; an empty name, none of them, as while a window of another page drives.
   parentKind: string | null = null;
@@ -141,10 +150,19 @@ class GuidancePageServer {
     if (path === '/windows/new-window-id') return `${String(body.kind)}-${String(this.windows.length + 1).padStart(6, '0')}`;
     const window = String(body.window ?? '');
     const kept = this.windows.find((each) => each.window === window);
-    if (path === '/windows/join' && !kept) this.windows.push({ window, kind: String(body.kind), title: String(body.title), sync: this.syncOnJoining(String(body.kind)) });
+    if (path === '/windows/since') {
+      const readAt = this.windowsReadAt.get(window);
+      return readAt === undefined || readAt < this.windowsVersion ? [{ version: 0, window: '', kind: '', topic: 'windows', payload: '' }] : [];
+    }
+    if (path === '/windows/join' && !kept) {
+      this.windows.push({ window, kind: String(body.kind), title: String(body.title), sync: this.syncOnJoining(String(body.kind)) });
+      this.windowsChanged();
+    }
+    if (path === '/windows/join') this.windowsReadAt.set(window, this.windowsVersion);
     if (path === '/windows/choose-sync' && kept) {
       if (body.sync === 'parent') for (const each of this.windows) if (each.sync === 'parent') each.sync = 'child';
       kept.sync = String(body.sync);
+      this.windowsChanged();
     }
     // Each window with the sync a press turns it to (OpenWindow.next_sync): Parent, Child, Off and round again.
     const NEXT: Record<string, string> = { parent: 'child', child: 'off', off: 'parent' };
@@ -166,7 +184,6 @@ class GuidancePageServer {
     // The session's comments, which the guidance panel counts and every pane shows (FileComments.show): none here.
     if (path.startsWith('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 };
     // The project's windows (harness/windows): synchronized, with no window driving, as the hub starts.
-    if (path === '/windows/since') return [];
     if (path.startsWith('/windows/')) return this.hub(path, body);
     // The pane layout keeps a pane turned on or off for the next read of the panes (PaneLayout.keep).
     const pane = /^\/pane\/(.+)\/turn-on$/.exec(path);
@@ -1041,6 +1058,7 @@ describe("each pane's header", () => {
     await openPage();
     for (const title of PANE_TITLES) await syncToggle(title);
     server.windows = server.windows.map((each) => ({ ...each, sync: each.kind === 'file-explorer' ? 'parent' : 'child' }));
+    server.windowsChanged();
     await waitFor(() => expect(server.panes.filter((pane) => pane.is_parent).map((pane) => pane.kind)).toEqual(['file-explorer']), { timeout: 3_000 });
   });
 

@@ -5,19 +5,33 @@ import { FAILED_FOLLOWS_SHOWN, FOLLOW_EVERY_MILLISECONDS, WindowSync } from './w
 
 const NO_WINDOWS = { version: 0, windows: [] };
 
-// The cdd server's windows hub as the page's server answers it: each call is recorded, join fails while the server
-// restarts, and since answers what the test puts there.
+// The cdd server's windows hub as the page's server answers it: each call is recorded, every call fails while the
+// server restarts, join answers the windows at version, and since answers what the test puts there.
 class FakeHub implements CddApi {
   calls: { path: string; body: Record<string, unknown> }[] = [];
   isRestarting = false;
+  version = 4;
   waiting: { version: number; window: string; kind: string; topic: string; payload: string }[] = [];
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.calls.push({ path, body });
-    if (path === '/windows/join' && this.isRestarting) throw new Error('The cdd server is not connected');
+    if (this.isRestarting) throw new Error('The cdd server is not connected');
     if (path === '/windows/since') return this.waiting.splice(0) as Result;
     if (path === '/windows/new-window-id') return `${String(body.kind)}-a1b2c3` as Result;
-    return { ...NO_WINDOWS, version: 4 } as Result;
+    return { ...NO_WINDOWS, version: this.version } as Result;
+  }
+
+  // What the hub says when the windows changed since the window joined, or when it holds no such window.
+  windowsChanged(version: number): void {
+    this.waiting.push({ version, window: '', kind: '', topic: 'windows', payload: '' });
+  }
+
+  asks(): number {
+    return this.calls.filter((call) => call.path === '/windows/since').length;
+  }
+
+  lastAskedFrom(): unknown {
+    return this.calls.filter((call) => call.path === '/windows/since').at(-1)?.body.version;
   }
 
   said(topic: string): number {
@@ -74,6 +88,38 @@ describe('a window joining its project', () => {
       expect(hub.said('selection')).toBe(0);
     });
 
+    // The person, 2026-12-17: "why does KG keep refreshing": every pane joined again every second and asked what to
+    // follow from a version it never moved past (card ad6c6621f2ec).
+    it('should ask what to follow from the version its join answered', async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+      expect(hub.lastAskedFrom()).toBe(4);
+    });
+
+    it('should not join again while the hub says the windows did not change', async () => {
+      await vi.advanceTimersByTimeAsync(5 * FOLLOW_EVERY_MILLISECONDS);
+      expect(hub.joins()).toBe(1);
+    });
+
+    it('should ask from the version of what it followed last', async () => {
+      hub.waiting.push({ version: 6, window: 'file-explorer-1', kind: 'file-explorer', topic: 'filter', payload: '{}' });
+      await vi.advanceTimersByTimeAsync(2 * FOLLOW_EVERY_MILLISECONDS);
+      expect(hub.lastAskedFrom()).toBe(6);
+    });
+
+    it('should join again once the hub says the windows changed, showing them as it answers', async () => {
+      hub.version = 7;
+      hub.windowsChanged(7);
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+      expect([hub.joins(), sync.state?.version]).toEqual([2, 7]);
+    });
+
+    it('should join again when the hub holds no such window, as after the cdd server started again, and ask from its version', async () => {
+      hub.version = 1;
+      hub.windowsChanged(1);
+      await vi.advanceTimersByTimeAsync(2 * FOLLOW_EVERY_MILLISECONDS);
+      expect([hub.joins(), hub.lastAskedFrom()]).toEqual([2, 1]);
+    });
+
     it('should say a selection a person made', () => {
       sync.selected({ nodeIds: ['stories:Story:order'], files: [] });
       expect(hub.said('selection')).toBe(1);
@@ -93,7 +139,7 @@ describe('a window joining its project', () => {
 
     it('should ask the hub once a second, as one window', async () => {
       await vi.advanceTimersByTimeAsync(5 * FOLLOW_EVERY_MILLISECONDS);
-      expect(hub.joins()).toBe(5);
+      expect(hub.asks()).toBe(5);
     });
   });
 

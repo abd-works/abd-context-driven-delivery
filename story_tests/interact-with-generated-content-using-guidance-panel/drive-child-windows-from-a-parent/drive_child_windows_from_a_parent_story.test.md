@@ -183,6 +183,13 @@ The person names one pane as the parent; the panes that follow it show what is s
   *And* its sync toggle offers next the sync the hub names for it, Child after Parent, Off after Child and Parent after Off  
   *But* a window of a kind no UI is, such as board-view, is refused, naming the kinds of window there are
 
+#### Scenario: A window joins again only when the windows change
+
+*Given* the File Explorer, the Content Viewer and the Knowledge Graph app joined the windows of the repo abd-cdd, and the hub answered them at version 9  
+*When* each window asks every second what to follow, while no window joins, leaves or changes its sync  
+*Then* each asks from version 9, or the version of what it followed last, and joins no more, so no pane is drawn again  
+  *But* once a window joins, leaves or is synchronized anew, or the cdd server started again and holds none of them, the hub tells each window that asks, and it joins again once to read the windows
+
 
 ## Story: Sync All Panes With Parent
 

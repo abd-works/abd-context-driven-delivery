@@ -33,6 +33,9 @@ KEPT_MESSAGES = 500
 SELECTION = "selection"
 FILTER = "filter"
 TOPICS = (SELECTION, FILTER)
+# What the hub tells a window when the windows changed since it last read them, or when it holds no such window, as
+# after the cdd server started again: the window joins again to read them. No window publishes it.
+WINDOWS_CHANGED = "windows"
 # How a window is synchronized with the others. One window at most is the parent: the first to join, or the one a person
 # chose since; every other window joins as a child.
 PARENT = "parent"
@@ -91,6 +94,8 @@ class OpenWindow:
         # parent by a hand-over, only by a person's choice. A window a person made the parent, or one made a child
         # because another was made the parent, may take it again.
         self._is_chosen = False
+        # The version of the windows as this window last read them, by joining: it is told when they change past it.
+        self.read_at = 0
 
     @property
     @data_field
@@ -151,6 +156,7 @@ class OpenWindow:
         """The window as it is now, apart from the hub, so a caller reading the windows cannot change them."""
         copy = OpenWindow(self._window, self._kind, self._title, self._sync, self.seen)
         copy._is_chosen = self._is_chosen
+        copy.read_at = self.read_at
         return copy
 
 
@@ -203,6 +209,8 @@ class Windows:
         self._windows: dict[str, OpenWindow] = {}
         self._messages: list[WindowMessage] = []
         self._version = 0
+        # The version at the last change of the windows themselves: one joined, left or was synchronized anew.
+        self._windows_changed_at = 0
         # The parent that closed or left, and the child it handed the parent to: a page reloaded leaves then joins
         # again, and takes the parent back while no person made another window the parent meanwhile.
         self._left_parent = ""
@@ -265,9 +273,10 @@ class Windows:
             kept = opened.get(window)
             if kept is not None:
                 kept.joined_again(kind, title, self._clock())
-                return self
-            opened[window] = OpenWindow(window, kind, title, self._sync_on_joining(window), self._clock())
-            self._changed()
+            else:
+                kept = opened[window] = OpenWindow(window, kind, title, self._sync_on_joining(window), self._clock())
+                self._changed()
+            kept.read_at = self._windows_changed_at
             return self
 
     @mcp
@@ -302,14 +311,17 @@ class Windows:
     @noSessionLog
     def since(self, window: str, version: int) -> list[WindowMessage]:
         """What window follows of what the other windows said after version: nothing while it is off; a child, each
-        selection of the parent; and a window that is not off, every filter of another that is not off. Asking keeps
-        window open."""
+        selection of the parent; and a window that is not off, every filter of another that is not off. Last, once the
+        windows changed since window last joined, or when no such window is open, as after the cdd server started again,
+        a WINDOWS_CHANGED message, so it joins again to read them, and only then. Asking keeps window open."""
         with self._lock:
             asking = self._windows.get(window)
-            if asking is None or asking.sync == OFF:
-                return []
-            asking.seen = self._clock()
-            return [message for message in self._messages if message.version > version and self._follows(asking, message)]
+            if asking is not None:
+                asking.seen = self._clock()
+            if asking is None or window not in self._open():
+                return [self._windows_changed()]
+            followed = [] if asking.sync == OFF else [message for message in self._messages if message.version > version and self._follows(asking, message)]
+            return followed + [self._windows_changed()] if asking.read_at < self._windows_changed_at else followed
 
     @mcp
     @agent_tool
@@ -389,8 +401,13 @@ class Windows:
 
     def _changed(self) -> None:
         """A window joined, left or was synchronized anew: the version grows, so a page drops an answer that left the
-        hub before the change and arrives after it."""
+        hub before the change and arrives after it, and every window that read them before is told they changed."""
         self._version += 1
+        self._windows_changed_at = self._version
+
+    def _windows_changed(self) -> WindowMessage:
+        """The message that tells a window the windows changed since it read them."""
+        return WindowMessage(self._windows_changed_at, "", "", WINDOWS_CHANGED, "", PARENT)
 
 
 def _known(kind: str) -> None:
