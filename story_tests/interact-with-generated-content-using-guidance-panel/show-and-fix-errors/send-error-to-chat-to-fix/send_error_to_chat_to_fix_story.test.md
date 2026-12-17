@@ -24,34 +24,34 @@ Requested 2026-11-20, the person: "error in display or rendering / generation ac
 *Given* the session of ticket bookshop lists `.context/thin-slice.md`, and the chat lens-chat opened the Files app on it
 *And* `.context/thin-slice.md` was deleted on disk after the page listed it
 *When* the Person opens `.context/thin-slice.md`
-*Then* the failure band shows the failure with the context it failed in, opening `.context/thin-slice.md`, and a Fix button
+*Then* the guidance panel's error icon turns red, and the error list it opens shows the failure with the context it failed in, opening `.context/thin-slice.md`, and a Fix button, while the Content Viewer draws no failure
 *When* the Person asks for the failure to be fixed
-*Then* the failure band lists the most common causes of a file that cannot be shown, the first that the file was moved, renamed or deleted after the page listed it
+*Then* the error list lists the most common causes of a file that cannot be shown, the first that the file was moved, renamed or deleted after the page listed it
 *And* the fix command, whose details hold the failure, its context and each of those causes, is put in the prompt of the chat lens-chat, since the repository does not send fixes directly
-*And* the failure band says the fix waits in the chat's prompt to edit and send
+*And* the error list says the fix waits in the chat's prompt to edit and send
 
 #### Scenario: Send links that lead nowhere to be fixed
 
 *Given* the story map `.context/story-map.md` of ticket bookshop links to `returns-policy.md`, which is not there
 *When* the Person opens `.context/story-map.md`
-*Then* the failure band shows that `.context/story-map.md` has a link that leads nowhere, `.context/returns-policy.md` is not there, with a Fix button
+*Then* the error list the guidance panel's error icon opens shows that `.context/story-map.md` has a link that leads nowhere, `.context/returns-policy.md` is not there, with a Fix button
 *When* the Person asks for the failure to be fixed
-*Then* the failure band lists the most common causes of a link to a file or heading that is not there
+*Then* the error list lists the most common causes of a link to a file or heading that is not there
 *And* the fix command with those causes is put in the prompt of the chat lens-chat
 
 #### Scenario: Send the fix straight to the chat while fixes send directly
 
 *Given* the Person turned Send fixes directly on, in the Files app's head or the CDD Kanban's
-*And* the failure band shows that `.context/story-map.md` has a link that leads nowhere
+*And* the error list the guidance panel's error icon opens shows that `.context/story-map.md` has a link that leads nowhere
 *When* the Person asks for the failure to be fixed
 *Then* the chat lens-chat is sent the fix command with those causes, to run without editing
-*And* the failure band says the fix was sent to the chat
+*And* the error list says the fix was sent to the chat
 
 #### Scenario: Show the causes on a page no chat opened
 
 *Given* the Files app is opened by no chat on the files of a session that is not there, so the files did not list
 *When* the Person asks for the failure to be fixed
-*Then* the failure band lists the most common causes of a session's workpath that is wrong or missing
+*Then* the error list the guidance panel's error icon opens lists the most common causes of a session's workpath that is wrong or missing
 *And* it shows the fix command and says to copy it into a chat, since no chat opened the page
 *And* nothing is sent
 
@@ -59,14 +59,14 @@ Requested 2026-11-20, the person: "error in display or rendering / generation ac
 
 *Given* the chat that opened the Files app is no longer connected
 *When* the Person asks for a failure to be fixed
-*Then* the failure band lists the causes and says the fix did not reach the chat, with the reason the chat gave
+*Then* the error list the guidance panel's error icon opens lists the causes and says the fix did not reach the chat, with the reason the chat gave
 *And* the Person can ask for the fix again
 
 #### Scenario: Dismiss a failure
 
-*Given* the failure band shows a failure
+*Given* the error list the guidance panel's error icon opens shows a failure
 *When* the Person dismisses it
-*Then* the failure band no longer shows it
+*Then* the error list no longer shows it
 *And* reading the same file again does not bring it back
 
 #### Scenario: Refuse a kind no failure has

@@ -53,3 +53,16 @@ section: body
 | The Knowledge Graph app did not load | KG App | fixed | green | ✓ fixed |
 | The Story UI did not open | Story UI | reload | blue | ↻ reload the page |
 | The Story UI did not open | Story UI | reinstall | blue | ⬇ reinstall CDD |
+
+#### Scenario: An error raised in a window shows on the error icon alone
+
+*Given* the session of ticket bookshop holds no ++error++, and the KG App is open  
+*When* the KG App raises the error "The Knowledge Graph app did not load"  
+*Then* the ++error icon++ on the guidance panel turns red, with no words beside it  
+  *And* the KG App and every other window draw no error, and no ++error list++ is open  
+*When* the Person rests the pointer on the ++error icon++  
+*Then* a card beside the icon says "The Knowledge Graph app did not load"  
+*When* the Person presses the ++error icon++  
+*Then* the ++error list++ opens at the right of the windows and shows "The Knowledge Graph app did not load"  
+*When* the Person closes the ++error list++  
+*Then* the error list is gone and the ++error icon++ stays red, since the error is still raised

@@ -58,5 +58,5 @@ section: body
 
 *Given* checkout-flow's graph fails to load  
 *When* the Person opens the Knowledge Graph app  
-*Then* the Knowledge Graph app shows the server's reason and its traceback instead of loading forever  
-  *And* offers a copy of them for the chat
+*Then* the Knowledge Graph app stops loading and draws no error, and the guidance panel's error icon turns red  
+  *And* the error list the icon opens shows the server's reason and offers a copy of it for the chat
