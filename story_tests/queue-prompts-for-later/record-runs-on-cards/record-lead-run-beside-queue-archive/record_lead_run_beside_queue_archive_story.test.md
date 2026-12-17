@@ -26,3 +26,21 @@ section: body
 *Given* the lead's turn only answered the person's question and named no card  
 *When* the lead's turn ends and the queue mod records it  
 *Then* no run is added to the session's queue archive
+
+#### Scenario: A lead run and a robot run recorded at the same moment are both kept
+
+*Given* the session's queue archive holds runs, and Bolt's run and the lead's turn on ++Add the pause button++ end at the same moment  
+*When* the queue mod records Bolt's run and the lead's turn at once  
+*Then* the session's queue archive holds Bolt's run, the lead's run and every run it held before, each line whole
+
+#### Scenario: A lead turn after a cdd server restart reads on from the last recording
+
+*Given* the lead's turn on ++Add the pause button++ was recorded, and the cdd server then restarted  
+*When* the lead's next turn on the card ends and the queue mod records it  
+*Then* the run is read from where the last recording stopped, kept in the session's folder, and numbered after the run before it
+
+#### Scenario: A lead turn ends without waiting for its run to be recorded
+
+*Given* recording the lead's turn on ++Add the pause button++ is still reading its transcript  
+*When* the lead's turn ends  
+*Then* the queue band reads the queue again at once, before the recording ends
