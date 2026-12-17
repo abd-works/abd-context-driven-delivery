@@ -68,13 +68,23 @@ def practice_totals_of(trees: list[dict]) -> dict[str, int]:
 
 
 def chip_counts_of(selection: dict) -> dict[str, int]:
-    """The count the guidance panel shows on each practice's chip, by the practice's key: the counts of the practice's
-    shared rules and of each fidelity's rules it covers, added up, as PracticeRulesView adds them."""
-    counts: dict[str, int] = {}
-    for rules in selection["rules"]:
-        practice = rules["key"].split("/")[0]
-        counts[practice] = counts.get(practice, 0) + rules["violation_count"]
-    return counts
+    """The count the guidance panel shows on each practice's chip, by the practice's key, as the session answers it
+    (*PracticeSelection.violation_count*): each violation of the practice's shared rules and of each fidelity's rules it
+    covers, once, however many of those collections carry its rule."""
+    return {practice["key"]: practice["violation_count"] for practice in selection["practices"]}
+
+
+# Seed: ticket code whose Ticket.settings_of answers an empty dict for settings it cannot parse, the one violation of
+# refuse-unreadable-input, a rule the Clean Engineering model's rules and the code's both carry.
+TICKET_WITH_UNREADABLE_SETTINGS = "import json\n\n" + TICKET_TEXT + (
+    "\n"
+    "    def settings_of(self, text: str) -> dict:\n"
+    "        try:\n"
+    "            return json.loads(text)\n"
+    "        except json.JSONDecodeError:\n"
+    "            return {}\n"
+)
+SHARED_RULE = "refuse-unreadable-input"
 
 
 @shared_stories.scenario("Count Violations", "The guidance panel counts each fidelity's violations from the live graph")
@@ -217,6 +227,39 @@ def _(s):
         expect((world.totals_before, practice_totals_of(world.trees))).to(equal(({"stories": 2, "clean_engineering": 0}, {"stories": 2, "clean_engineering": 1})))
         expect(chip_counts_of(world.selection)).to(equal(practice_totals_of(world.trees)))
 
-    @s.and_("the practices count the 3 violations between them, each once, on the practice whose node holds it, as the chips add up to")
+    @s.and_("the practices count the 3 violations between them, each on the one practice whose node holds it, as the chips add up to")
     def _(world):
         expect((sum(practice_totals_of(world.trees).values()), sum(chip_counts_of(world.selection).values()))).to(equal((3, 3)))
+
+
+@shared_stories.scenario("Count Violations", "A violation of a rule two chosen fidelities carry counts once on its practice")
+def _(s):
+    @s.given("checkout-flow's live graph holds 1 violation of refuse-unreadable-input, a rule the Clean Engineering model's rules and the code's both carry, in Ticket.settings_of, which answers an empty dict for settings it cannot parse, and the Person chose the Specification and Implementation stages")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+        world.project.seed_file(TICKET_CODE, TICKET_WITH_UNREADABLE_SETTINGS)
+        session = session_of(world)
+        session.graph_trees(paths=LISTED)
+        for path in LISTED:
+            world.data_of(session.file(path=path, rules=True))
+        session.guidance.select(["specification", "implementation"], None, None)
+
+    @s.when("the Person opens checkout-flow's practice trees in the Knowledge Graph app")
+    def _(world):
+        world.trees = world.data_of(session_of(world).graph_trees(paths=LISTED))["trees"]
+        world.selection = world.data_of(session_of(world).guidance_selection())
+
+    @s.then("the Clean Engineering model's rules and the code's each count it, since it breaks a rule of each")
+    def _(world):
+        counted = {rules.key: [violation.rule for violation in rules.violations_counted] for rules in session_of(world).guidance.rules}
+        expect((counted["clean_engineering/model"].count(SHARED_RULE), counted["clean_engineering/code"].count(SHARED_RULE))).to(equal((1, 1)))
+
+    @s.and_("the Clean Engineering practice counts it once, the same count as its chip in the guidance panel")
+    def _(world):
+        # The model's rules count other violations of the seeded code too; the practice counts each of them once.
+        rules = [rules for rules in session_of(world).guidance.rules if rules.key.split("/")[0] == "clean_engineering"]
+        distinct = {violation for collection in rules for violation in collection.violations_counted}
+        practice_counted = [violation.rule for violation in session_of(world).guidance.violations_counted if violation.practice == "clean_engineering"]
+        expect((practice_totals_of(world.trees).get("clean_engineering"), chip_counts_of(world.selection).get("clean_engineering"), practice_counted.count(SHARED_RULE))).to(
+            equal((len(distinct), len(distinct), 1))
+        )

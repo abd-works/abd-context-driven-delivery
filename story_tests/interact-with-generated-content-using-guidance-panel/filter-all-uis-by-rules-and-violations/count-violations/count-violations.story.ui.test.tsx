@@ -99,7 +99,7 @@ describe('Count Violations', () => {
       expect(server.reads).toBe(2)
     })
 
-    it('And the practices count the 3 violations between them, each once, on the practice whose node holds it, as the chips add up to', () => {
+    it('And the practices count the 3 violations between them, each on the one practice whose node holds it, as the chips add up to', () => {
       expect(Number(totalOn('stories')) + Number(totalOn('clean_engineering'))).toBe(3)
     })
   })
