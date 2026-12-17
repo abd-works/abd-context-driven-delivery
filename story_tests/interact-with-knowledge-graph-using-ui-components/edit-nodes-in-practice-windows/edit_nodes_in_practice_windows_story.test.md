@@ -419,13 +419,15 @@ epic.move_under(holder)
 
 *Given* the Story Editor is drawn inside a page that catches what the person enters in every node view  
 *When* the Person picks *Then* as the keyword of a step of *Add Book To Cart*, or changes a cell of one of its examples  
-*Then* the page catches the entry on the step or the example, a node of the Stories practice, as it catches one entered in any node view
+*Then* the page catches the entry on the step or the example, a node of the Stories practice, as it catches one entered in any node view  
+  *And* an edit of the card the story map's tools refuse shows why it was not saved, with Retry, and the field keeps what the Person typed until Retry saves it or the Person dismisses the failure
 
 #### Scenario: A name or Delete entered on an epic lane or an increment reaches the page's catch as a Stories node
 
 *Given* the Story Editor shows the epic lane *Sell Books* and the increment *First Sales*, drawn inside a page that catches what the person enters in every node view  
 *When* the Person renames the lane *Sell Books* or the increment *First Sales*, or deletes either  
-*Then* the page catches the entry on the epic or the increment, a node of the Stories practice, as it catches one entered in any node view, and the Story Editor shows the new name the moment it is entered, before the rename answers
+*Then* the page catches the entry on the epic or the increment, a node of the Stories practice, as it catches one entered in any node view, and the Story Editor shows the new name the moment it is entered, before the rename answers  
+  *And* a rename the story map's tools refuse shows why it was not saved, with Retry, and the name field keeps the name the Person typed until Retry saves it or the Person dismisses the failure
 
 #### Scenario: An edit on the story map stays shown and is let go after a read of the map fails
 
