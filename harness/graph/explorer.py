@@ -127,11 +127,30 @@ class FormatsSynched:
     change a format could not write, so it still waits there (``waiting``): the fidelity's format, the change's position
     and what failed on its last write, empty when it waits behind no failure of its own."""
 
-    def __init__(self, written: int, last_position: int, waiting: list[dict[str, object]] | None = None, files_written: list[str] | None = None) -> None:
+    def __init__(self, written: int, last_position: int, waiting: list[dict[str, object]] | None = None, files_written: list[str] | None = None,
+                 stopped_waiting: list[str] | None = None, written_by_synch: list[str] | None = None) -> None:
         self._written = written
         self._last_position = last_position
         self._waiting = list(waiting or [])
         self._files_written = list(files_written or [])
+        self._stopped_waiting = list(stopped_waiting or [])
+        self._written_by_synch = list(written_by_synch or [])
+
+    def letting_go(self, stopped_waiting: list[str], written_by_synch: list[str]) -> FormatsSynched:
+        """This answer, of a discard in one format, with the files it had stop waiting and those the next synch writes."""
+        return FormatsSynched(self._written, self._last_position, self._waiting, self._files_written, stopped_waiting, written_by_synch)
+
+    @property
+    @data_field
+    def stopped_waiting(self) -> list[str]:
+        """Each file a discard in one format had stop waiting, as it is, since it holds the edit already."""
+        return list(self._stopped_waiting)
+
+    @property
+    @data_field
+    def written_by_synch(self) -> list[str]:
+        """Each file that waited only with one that stopped waiting, which the next graph.synch writes."""
+        return list(self._written_by_synch)
 
     @property
     @data_field

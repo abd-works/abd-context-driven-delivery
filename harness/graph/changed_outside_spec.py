@@ -108,6 +108,25 @@ with description("an edit of a file changed outside the session") as self:
         with it("should wait no more once both are written there by hand"):
             expect((self.settled, self.settled_shown)).to(equal((TASK_GO[CALLER].replace("second", "mine"), "def mine(job: Task) -> None:")))
 
+    # Card 7f62f1f11f3e, GitHub #275: a story test whose steps a robot wrote by hand, with their bodies, where the edit
+    # wrote its stubs, was told as having lost its edits while it held them, and waited for ever.
+    with context("in a line the edit writes, with the edit's words written there by hand"):
+        with before.all:
+            self.by_hand = TASK[CALLER].replace("-> None:", "-> None:  # by hand")
+            shop = _changed_outside(self.by_hand)
+            shop.renamed()
+            self.texts, self.told, self.shown = shop.project.texts, list(shop.told), shop.lines_shown
+            self.waiting = shop.project.graph.files_waiting.failures
+
+        with it("should wait for nothing, the file as that hand left it, and the edit in every other file"):
+            expect((self.texts, self.waiting)).to(equal(({**TASK, CALLER: self.by_hand}, [])))
+
+        with it("should tell the chat nothing"):
+            expect(self.told).to(equal([]))
+
+        with it("should show the file as it is"):
+            expect(self.shown).to(equal("def second(job: Task) -> None:  # by hand"))
+
     with context("that added an operation after the class's last, as the edit does"):
         with before.all:
             shop = _changed_outside(FILES[_JOB] + "\n    def early(self) -> None:\n        pass\n", _JOB)

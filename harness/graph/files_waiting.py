@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from harness.git.git_facts import GitFolder
+from harness.graph.edit_held import EditHeld
 from harness.graph.edit_in_log import LOSSLESS, EditInLog, same_text, with_endings_of
 from harness.graph.file_lines import bytes_on_disk, long_path
 from harness.graph.file_texts import FilesNoted, WritesWaiting
@@ -51,6 +52,8 @@ class _TextToWrite(NamedTuple):
     why: str = ""
     joined: JoinedText | None = None
     names_left: dict[str, list[int]] = {}
+    # Whether text is the file as somebody else wrote it, holding every edit it waited for already (*EditHeld*).
+    held: bool = False
 
 
 class FilesWaiting(TextsWaiting, WritesWaiting):
@@ -254,7 +257,7 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         for file, edits in waiting.items():
             path, edit, text = self._on_disk(file), edits[-1], texts[file]
             why = text.why or (f"{_TOGETHER} {held_back[file]}" if file in held_back else self._written_or_why(path, text, edits))
-            if not why and text.joined is not None:
+            if not why and (text.joined is not None or text.held):
                 changed.append(path)
             before = edit.waits.get(file, "")
             if why and why != before:
@@ -321,6 +324,10 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
             return _TextToWrite(text if now in known else with_endings_of(text, now))
         beginning = next(write.before for write in edits[0].writes if write.file == file)
         joined, why_not = joined_or_why(path, beginning, text, now)
+        if joined is None and all(_holds(edit, file, now) for edit in edits):
+            # Somebody wrote the edits there by hand, with their own words beside them: the file waits no more, as it is,
+            # and nobody is told (card 7f62f1f11f3e, GitHub #275).
+            return _TextToWrite(now, held=True)
         if joined is None:
             return _TextToWrite(why=f"{_OUTSIDE}, {why_not}")
         return _TextToWrite(with_endings_of(joined.text, now), joined=joined, names_left=joined.names_left(beginning, text))
@@ -461,6 +468,17 @@ def joined_or_why(path: Path, beginning: str | None, tools: str | None, now: str
 def is_held_by_a_hand(why: str) -> bool:
     """Whether why, what a file waits for, is what somebody else wrote there outside the session, or took away."""
     return why.startswith(_OUTSIDE) or why == TAKEN_AWAY
+
+
+def _holds(edit: EditInLog, file: str, now: str) -> bool:
+    """Whether now, the text of file, holds what edit wrote there."""
+    writes = [write for write in edit.writes if write.file == file]
+    return bool(writes) and EditHeld(writes[0].before, writes[-1].after).is_in(now)
+
+
+def waits_with(why: str, file: str) -> bool:
+    """Whether why, what a file waits for, is file, a code file written together with it."""
+    return why == f"{_TOGETHER} {file}"
 
 
 def text_on_disk(path: Path) -> str | None:

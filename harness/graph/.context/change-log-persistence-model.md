@@ -423,7 +423,7 @@ Such a change was never written there: its format was off, or failed. Its file m
 
 - **All or none.** Each file the edit wrote is looked at before one is written. The discard is refused, naming the file, when a later edit wrote in it, when somebody outside the session did, or when the edit was made on another branch whose files did not come along. The files are then put back as one edit of its own (*FilesOfEdit*), so one the system refuses puts the others back as the edit left them, and a server killed in the middle is followed by one that does the same and tells the chat that the change was not discarded. A file another program holds open waits to be put back, as with any edit.
 - **A file that waits** with somebody else's words in it, or that was taken away, only stops waiting. Nothing the edit wrote is in it.
-- **One format alone.** Named with a format, the discard writes no file: each fidelity of that format that has not written the change holds it from now on, and each file of that format that waits for the edit because somebody else wrote there or took it away stops waiting, as it is, and the graph reads it again (`ChangeLog.stops_waiting`). Its words may hold the edit already, put there by hand, which no join of the two texts can tell. The other code files that waited only with it are written by the next `graph.synch` (card 1b8045e1e563).
+- **One format alone.** Named with a format, the discard writes no file: each fidelity of that format that has not written the change holds it from now on, and each file of that format that waits for the edit because somebody else wrote there stops waiting, as it is, and the graph reads it again (`ChangeLog.stops_waiting`), once its text holds the edit (*EditHeld*): the hand that changed it wrote the edit there too, which no join of the two texts can tell. A file that lacks the edit's words, or was taken away, refuses the discard by its name, so no edit is lost without a word. The answer names the files that stopped waiting (`stopped_waiting`) and the other code files that waited only with them, which the next `graph.synch` writes (`written_by_synch`) (cards 1b8045e1e563, 7f62f1f11f3e).
 - **The log.** The edit and its changes leave the log in the one line that answers the discard, so no read of the log finds the files put back and the change still there.
 - **Drawings.** Each drawing that shows the edit is drawn again after the answer. Its cells get back the ids they had before the edit, so a card a person placed stays there. A card the edit took off is drawn anew, at a place of the layout's choosing. The line that answers the discard also keeps each of these drawings, with the ids its cells had (*DrawingUndone*), until it is drawn without the edit. So a drawing held open or changed by hand is told once, `graph.synch` draws it and names it under `waiting` while it cannot, and a server that ended before it was drawn is followed by one that draws it as the graph loads (`DrawingsCaughtUp.draw_next_undone`).
 
@@ -434,7 +434,7 @@ Such a change was never written there: its format was off, or failed. Its file m
 	-> FileTexts.put_back(path, before, wrote, folder_made)
 	-> [ChangeLog](change-log-persistence-model.md#changelog).drawings_show_undone(drawings)
 	-> DrawingsCaughtUp.draw_next_undone()
-+ in_format(format: str): None
++ in_format(format: str): FilesLetGo
 	-> [ChangeLog](change-log-persistence-model.md#changelog).wrote(written, position)
 	-> [ChangeLog](change-log-persistence-model.md#changelog).stops_waiting(file, edit)
 
@@ -547,6 +547,14 @@ This takes the place of two things: making a tool's edit again on the file as a 
 + not_written_of(edit: EditInLog): list[str]
 	// what the edit's own answer says, each time
 + changes_in(format: str): list[NodeChange]
+
+## EditHeld
+
+Whether a file's text holds what an edit changed in it, whoever wrote it there: the words of every line the edit put in, a stub body aside, and not every line it took out back again. The one check a waiting file is held to, by graph.discard with a format and by the try of a file changed outside the session, which ends the wait of a file that holds its edits without telling anyone (card 7f62f1f11f3e, GitHub #275).
+
+------
+----
++ is_in(now: str | None): bool
 
 ## HandEdit
 

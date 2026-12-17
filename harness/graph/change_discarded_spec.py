@@ -74,6 +74,31 @@ def _drawing(shop: Shop) -> str:
     return (shop.project.root / _DRAWING).read_text(encoding="utf-8")
 
 
+# The caller as somebody wrote it by hand after the graph read it: the rename's words, with a comment of their own on the
+# line the rename writes, so the two cannot be joined.
+_HELD = TASK[CALLER].replace("-> None:", "-> None:  # by hand")
+# The card as somebody wrote it by hand: the rename's heading, with a description put in just under it.
+_CARD_HELD = TASK[CARD].replace("## Task\n", "## Task\n\nA job to do.\n")
+
+
+def _held_by_hand(*edits: str) -> Shop:
+    """A shop whose caller somebody changed by hand without the rename's words before its class was renamed, and each of
+    edits made, so the caller waits for them; then wrote the rename's words there by hand, which the graph has not read."""
+    shop = Shop()
+    shop.callers
+    shop.write(MINE)
+    shop.renamed()
+    for each in edits:
+        getattr(shop, each)()
+    shop.write(_HELD)
+    return shop
+
+
+def _discard_answered(shop: Shop, **arguments: object) -> dict:
+    """What graph.discard of change 1 answers."""
+    return shop.called("graph.discard", position=1, **arguments)
+
+
 def _log_of(shop: Shop) -> ChangeLog:
     """The change log of the shop's project as its file says it."""
     return ChangeLog(shop.project.graph.changes.file)
@@ -272,26 +297,86 @@ with description("a change that waits, discarded") as self:
         # Card 1b8045e1e563: changes 1124-1128 waited on space/kanban/ticket.py, changed by hand where the edits wrote and
         # holding them already; graph.synch could not join the two and graph.discard with format python was refused,
         # "python does not wait for it", so every later edit of the file waited behind them.
-        with context("whose file of that format waits, changed outside the session where the edit wrote"):
+        with context("whose file of that format waits, changed outside the session where the edit wrote, holding its words"):
+            with before.all:
+                shop = _held_by_hand()
+                self.answered = _discard_answered(shop, format="python")
+                self.discarded, self.shown = shop.project.texts, shop.lines_shown
+                self.synched, self.texts = shop.called("graph.synch"), shop.project.texts
+                self.next = shop.next_server()
+                shop.member_renamed()
+                self.after_another = shop.project.texts[CALLER]
+
+            with it("should have that file stop waiting, its words as they are, with no file written"):
+                expect(self.discarded).to(equal({**FILES, CARD: TASK[CARD], CALLER: _HELD}))
+
+            with it("should answer that file, and the files that waited only with it, which the next synch writes"):
+                expect((self.answered["stopped_waiting"], sorted(self.answered["written_by_synch"]))).to(equal(([CALLER], ["use/first.py", "work/job.py"])))
+
+            with it("should have the next synch write the edit in the files that waited only with that one"):
+                expect((self.texts, self.synched["waiting"])).to(equal(({**TASK, CALLER: _HELD}, [])))
+
+            with it("should have the graph show that file as it is"):
+                expect(self.shown).to(equal("def second(job: Task) -> None:  # by hand"))
+
+            with it("should leave nothing waiting once the log is read again"):
+                expect((self.next.project.graph.files_waiting.failures, self.next.told)).to(equal(([], [])))
+
+            with it("should write a later edit onto that file's words"):
+                expect(self.after_another).to(equal(_HELD.replace("run(", "go(")))
+
+        # Card 7f62f1f11f3e: the discard let a file stop waiting whatever it held, so one without the edit's words, or
+        # taken away, never got the edit while every screen showed it.
+        with context("whose file of that format waits, changed outside the session without the edit's words"):
             with before.all:
                 shop = Shop()
                 shop.callers
                 shop.write(MINE)
                 shop.renamed()
-                self.refused, self.discarded, self.shown = _discarded(shop, format="python"), shop.project.texts, shop.lines_shown
-                self.synched, self.texts = shop.called("graph.synch"), shop.project.texts
+                self.refused, self.texts = _discarded(shop, format="python"), shop.project.texts
+                self.waiting = [each.file for each in shop.project.graph.files_waiting.failures]
 
-            with it("should have that file stop waiting, its words as they are, with no file written"):
-                expect((self.refused, self.discarded)).to(equal(("", {**FILES, CARD: TASK[CARD], CALLER: MINE})))
+            with it("should be refused, naming the file and the way out"):
+                expect(self.refused).to(contain(f"{CALLER} does not hold the edit's words, or was taken away, so it would never get the edit: put the edit's words there and discard it again, or discard the edit in every format"))
 
-            with it("should have the next synch write the edit in the files that waited only with that one"):
-                expect(self.texts).to(equal({**TASK, CALLER: MINE}))
+            with it("should leave every file as it was, that one still waiting"):
+                expect((self.texts, any(each.endswith("second.py") for each in self.waiting))).to(equal(({**FILES, CARD: TASK[CARD], CALLER: MINE}, True)))
 
-            with it("should have the graph show that file as it is"):
-                expect(self.shown).to(equal("def mine(job: Job) -> None:"))
+        with context("whose file of that format waits, taken away outside the session"):
+            with before.all:
+                shop = _held_by_hand()
+                (shop.project.root / CALLER).unlink()
+                self.refused, self.there = _discarded(shop, format="python"), (shop.project.root / CALLER).exists()
 
-            with it("should leave nothing waiting for a synch"):
-                expect(self.synched["waiting"]).to(equal([]))
+            with it("should be refused, naming the file"):
+                expect((self.refused, self.there)).to(equal((self.refused, False)))
+                expect(self.refused).to(contain(f"{CALLER} does not hold the edit's words, or was taken away"))
+
+        with context("whose file of that format waits for two edits, holding the first one's words"):
+            with before.all:
+                shop = _held_by_hand("member_renamed")
+                self.answered = _discard_answered(shop, format="python")
+                self.texts = shop.project.texts
+
+            with it("should have that file stop waiting for the first edit alone"):
+                expect(self.answered["stopped_waiting"]).to(equal([CALLER]))
+                expect([each["position"] for each in self.answered["waiting"]]).to(contain(2))
+
+            with it("should leave that file's words as they are"):
+                expect(self.texts[CALLER]).to(equal(_HELD))
+
+        with context("whose markdown file waits, changed outside the session where the edit wrote, holding its words"):
+            with before.all:
+                shop = Shop()
+                shop.callers
+                (shop.project.root / CARD).write_text(_CARD_HELD.replace("Task", "Work"), encoding="utf-8", newline="\n")
+                shop.renamed(file=CARD)
+                (shop.project.root / CARD).write_text(_CARD_HELD, encoding="utf-8", newline="\n")
+                self.answered = _discard_answered(shop, format="markdown")
+                self.card = shop.project.texts[CARD]
+
+            with it("should have the card stop waiting, as it is"):
+                expect((self.answered["stopped_waiting"], self.card)).to(equal(([CARD], _CARD_HELD)))
 
     with context("that nothing waits for"):
         with before.all:

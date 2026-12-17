@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from harness.agent_tools.tool_call import ToolCall
 from harness.graph.change_log import DrawingUndone, FidelityFormat, NodeChange
@@ -16,7 +16,8 @@ from harness.graph.drawn_ids import DrawnKeys
 from harness.graph.edit_in_log import EditInLog, FileWrite, same_text, text_mark, with_endings_of
 from harness.graph.edits_left_halfway import holds_still
 from harness.graph.files_of_edit import FilesOfEdit, edit_whole
-from harness.graph.files_waiting import is_held_by_a_hand, joined_or_why, text_on_disk
+from harness.graph.edit_held import EditHeld
+from harness.graph.files_waiting import is_held_by_a_hand, waits_with, joined_or_why, text_on_disk
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.graph_synch import GraphSynch
 from harness.graph.practice_drawings import PracticeDrawings
@@ -26,6 +27,14 @@ from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
+
+
+class FilesLetGo(NamedTuple):
+    """What a discard in one format let go of: each file that stopped waiting, as it is, and each other file that waited
+    only with one of them, which the next synch writes."""
+
+    stopped_waiting: list[str] = []
+    written_by_synch: list[str] = []
 
 
 class ChangeNotDiscarded(Exception):
@@ -53,22 +62,35 @@ class ChangeDiscarded:
         # in the log, beside the text it held when that was worked out.
         self._joined: dict[str, tuple[str, str]] = {}
 
-    def in_format(self, format: str) -> None:
-        """Have format alone stop waiting for the change, its files as they are: each fidelity that waits for it there
-        holds it from now on, and each file of format that waits for the edit that made it, because somebody else wrote
-        there outside the session or took it away, waits no more and is read as it is (card 1b8045e1e563). The other
-        files of format that waited only with that one are written by the next synch."""
+    def in_format(self, format: str) -> FilesLetGo:
+        """Have format alone stop waiting for the change, writing no file: each fidelity that waits for it there holds it
+        from now on, and each file of format that waits for the edit that made it, because somebody else wrote there
+        outside the session, waits no more and is read as it is, once its text holds the edit (*EditHeld*), since the
+        hand that changed it wrote the edit there too (card 1b8045e1e563). A file of format that lacks the edit, or was
+        taken away, refuses the discard by its name, nothing changed, so no edit is lost without a word (card
+        7f62f1f11f3e). Answer the files that stopped waiting and the other files that waited only with them, which the
+        next synch writes."""
         edit = self._log.edit_held(self._position)
         with self._graph.synch_turn():
             waiting = [each for each in self._waiting_formats(self._position) if each.format == format]
             held = [file for file, why in (edit.waits.items() if edit is not None else ()) if is_held_by_a_hand(why) and Format.from_extension(Path(file).suffix).name == format]
             if not waiting and not held:
                 raise self._refused(f"{format} does not wait for it. {self._what_waits}")
+            lacking = [file for file in held if not self._holds(edit, file)]
+            if lacking:
+                raise self._refused(f"{', '.join(lacking)} {'does' if len(lacking) == 1 else 'do'} not hold the edit's words, or {'was' if len(lacking) == 1 else 'were'} taken away, so {'it' if len(lacking) == 1 else 'they'} would never get the edit: put the edit's words there and discard it again, or discard the edit in every format, with no format named. {self._what_waits}")
+            together = [file for file, why in (edit.waits.items() if edit is not None else ()) if file not in held and any(waits_with(why, each) for each in held)]
             for each in waiting:
                 self._log.wrote(each, self._position)
             for file in held:
                 self._log.stops_waiting(file, edit)
         self._read_as_they_are(held)
+        return FilesLetGo(held, together)
+
+    def _holds(self, edit: EditInLog, file: str) -> bool:
+        """Whether file, as the disk has it, holds what edit wrote there."""
+        writes = dict(edit.files).get(file, [])
+        return bool(writes) and EditHeld(writes[0].before, writes[-1].after).is_in(text_on_disk(self._on_disk(file)))
 
     def _read_as_they_are(self, files: list[str]) -> None:
         """Have the graph read files again as the disk has them."""

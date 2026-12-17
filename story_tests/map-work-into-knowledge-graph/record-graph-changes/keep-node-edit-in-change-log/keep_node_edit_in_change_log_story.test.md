@@ -134,3 +134,9 @@ story.persist(change)
 *When* the Agent discards the edit in that code file's format alone  
 *Then* the discard is refused, naming the code file and telling the Agent to put the edit's words there or discard the edit in every format  
   *And* the code file still waits for the edit, so no edit is lost without a word
+
+#### Scenario: A file changed outside the session that holds the edit does not wait for it
+
+*Given* someone changed a story test by hand where an edit writes, writing the edit's steps there with bodies of their own  
+*When* the Agent makes the edit through its node tool  
+*Then* the story test waits for nothing, as the hand left it, and nobody is told it lost the edit

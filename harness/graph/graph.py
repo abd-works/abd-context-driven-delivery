@@ -2969,7 +2969,7 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def synch(self, call: ToolCall | None = None) -> FormatsSynched:
-        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written and, under files_written, each file it wrote or drew. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. A drawing changed by hand is left as it is, its changes waiting: make the hand edit in the model through the node tools, then render the drawing again, and call this again. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
+        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written and, under files_written, each file it wrote or drew. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it; one whose hand edit holds the waiting edits already, their words written there by hand, waits no more, as it is. One whose hand edit changed the lines the edit wrote, without its words, still waits: put the edit's words there, or discard the edit with graph.discard. A drawing changed by hand is left as it is, its changes waiting: make the hand edit in the model through the node tools, then render the drawing again, and call this again. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 
@@ -2983,7 +2983,7 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def discard(self, position: int, format: str = "", call: ToolCall | None = None) -> FormatsSynched:
-        """Undo the edit that made the change at position of the change log, while it waits somewhere, such as for a file changed outside this session or a format that could not write it, as a FailedWrite or a waiting file told: every file it wrote is put back as it was before it, those that hold it too, all or none, and the changes of one batch are undone together. Refused, with nothing written, when a later edit or somebody else wrote one of its files since, naming that file. With format, such as "python", only that format stops waiting for the change, and no file is written. An edit nothing waits for is undone with the node tools instead. Answers what still waits, as graph.synch does, and writes none of it: call graph.synch for that."""
+        """Undo the edit that made the change at position of the change log, while it waits somewhere, such as for a file changed outside this session or a format that could not write it, as a FailedWrite or a waiting file told: every file it wrote is put back as it was before it, those that hold it too, all or none, and the changes of one batch are undone together. Refused, with nothing written, when a later edit or somebody else wrote one of its files since, naming that file. With format, such as "python", only that format stops waiting for the change, and no file is written: a file of that format changed outside this session stops waiting, as it is, only when it holds the edit's words, and is named under stopped_waiting, with the files that waited only with it, which the next graph.synch writes, under written_by_synch; one that lacks them, or was taken away, refuses the discard by its name, so put the edit's words there, or discard the edit in every format. An edit nothing waits for is undone with the node tools instead. Answers what still waits, as graph.synch does, and writes none of it: call graph.synch for that."""
         # These modules import this one, and a call is read before the graph's module at start.
         from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
         from harness.graph.change_discarded import ChangeDiscarded
@@ -2991,11 +2991,11 @@ class Graph(GraphExplorer):
         call = call or CALLS_BEING_ANSWERED.current or ToolCall()
         with CALLS_BEING_ANSWERED.answering(call):
             discarded = ChangeDiscarded(self, position)
-            if format:
-                discarded.in_format(format)
-            else:
+            if not format:
                 discarded.whole(call)
-        return GraphSynch(self, call, None).formats_synched
+                return GraphSynch(self, call, None).formats_synched
+            let_go = discarded.in_format(format)
+        return GraphSynch(self, call, None).formats_synched.letting_go(let_go.stopped_waiting, let_go.written_by_synch)
 
     def synched_in_turn(self, synch: GraphSynch) -> bool:
         """Write the changes each active format has not written, as ``synch`` says, for one turn of synch, its passes
