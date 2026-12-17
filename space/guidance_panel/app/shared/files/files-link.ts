@@ -1,3 +1,4 @@
+import { projectOfPage } from '@cdd/cdd-shared'
 import type { SessionData } from '@cdd/space/session/session'
 
 import { ANCHOR_QUERY, FILE_QUERY, LINE_QUERY } from './files-paths'
@@ -10,16 +11,19 @@ export class FilesLink {
   // The session's name, which is its ticket's.
   readonly ticket: string
   readonly sessionFile: string
+  // The project the page is opened on (?project=), which every call of the page names: the File Explorer names a file
+  // from its top, so a diagram's link names it too, never the session's root, a sub-folder when the session works in
+  // one. Empty on a page opened without one, which shows the server's own project.
   readonly project: string
   readonly file: string
   readonly line: number | null
   readonly anchor: string
 
-  constructor(session: Pick<SessionData, 'name' | 'root' | 'session_file'>, search: string) {
+  constructor(session: Pick<SessionData, 'name' | 'session_file'>, search: string) {
     const query = new URLSearchParams(search)
     this.ticket = session.name
     this.sessionFile = session.session_file
-    this.project = session.root
+    this.project = projectOfPage(search)
     this.file = query.get(FILE_QUERY) ?? ''
     const line = Number(query.get(LINE_QUERY))
     this.line = this.file && Number.isInteger(line) && line > 0 ? line : null

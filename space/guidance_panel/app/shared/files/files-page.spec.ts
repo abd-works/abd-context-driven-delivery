@@ -468,12 +468,12 @@ describe('Open Diagram In Files App', () => {
     // from the project's top, so the diagram's link names that project, the one every call of the page names, and
     // never the sub-folder the session works in.
     it('should name the project the page is opened on, not the sub-folder its session works in', () => {
-      const link = new FilesLink({ name: 'release-2', root: 'C:/dev/shop/src', session_file: '.sessions/release-2/session.json' }, '?project=C%3A%2Fdev%2Fshop')
+      const link = new FilesLink({ name: 'release-2', session_file: '.sessions/release-2/session.json' }, '?project=C%3A%2Fdev%2Fshop')
       expect(link.project).toBe('C:/dev/shop')
     })
 
     it('should name no project on a page opened without one, which shows the server\'s own', () => {
-      expect(new FilesLink({ name: 'release-2', root: 'C:/dev/shop/src', session_file: '.sessions/release-2/session.json' }, '').project).toBe('')
+      expect(new FilesLink({ name: 'release-2', session_file: '.sessions/release-2/session.json' }, '').project).toBe('')
     })
 
     it("should open the viewer on the file's whole path in the page's project", () => {

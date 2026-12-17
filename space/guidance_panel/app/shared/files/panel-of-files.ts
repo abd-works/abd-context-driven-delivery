@@ -7,16 +7,16 @@ import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'
 
 // The files of the session called name, open in a guidance page whose address ends with search.
-export const linkTo = (name: string, search = '', root = ''): FilesLink => new FilesLink({ name, root, session_file: `.sessions/${name}/session.json` }, search)
+export const linkTo = (name: string, search = ''): FilesLink => new FilesLink({ name, session_file: `.sessions/${name}/session.json` }, search)
 
 // The page of the files of the session called name, on a guidance page whose address ends with search, as the guidance
 // panel makes it: where its messages go read as FixSending.open_from leaves it, the chat that opened the page chosen for
 // them, and none chosen on a page no chat opened.
-export function pageOf(api: CddApi, name: string, search = '', root = ''): FilesPage {
+export function pageOf(api: CddApi, name: string, search = ''): FilesPage {
   const chat = chatOfPage(search)
   const chosen = chat ? { id: chat, name: chat, is_busy: false, folder: '' } : null
   const fixSending = new FixSendingClientGenerated(api, { chat: chosen, chats: chosen ? [chosen] : [], sends_directly: false })
-  return new FilesPage(api, linkTo(name, search, root), undefined, undefined, fixSending)
+  return new FilesPage(api, linkTo(name, search), undefined, undefined, fixSending)
 }
 
 // Opens page as the guidance page does; answers what closes it.
