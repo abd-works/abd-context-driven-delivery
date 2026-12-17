@@ -89,7 +89,10 @@ story.add_under(parent)
 ```
 
 *Then* every pane shows *Change Quantity* under *Check Out*
-*But* not under *Fill Cart*
+*But* not under *Fill Cart*  
+*When* the Person then renames *Change Quantity* to *Adjust Quantity* in the Node Editor  
+*Then* the Knowledge Graph Explorer shows *Adjust Quantity* under *Check Out* within one second of the rename  
+  *And* the story map holds *Adjust Quantity* under *Check Out*, with no *Change Quantity* left anywhere
 
 #### Scenario: A node removed goes with every node under it
 

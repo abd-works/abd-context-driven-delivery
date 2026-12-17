@@ -145,9 +145,10 @@ class KnowledgeGraphPage:
         it for the node pressed (PressedNode.node.path)."""
         return next(path for names, path in self.paths.items() if names[-len(named):] == named)
 
-    def under(self, name: str) -> list[str]:
-        """The names of the entries the tree, read after the last edit, draws right under the entry called name."""
-        return [shown[-1] for shown in self.shown if len(shown) > 1 and shown[-2] == name]
+    def under(self, name: str, shown: list[tuple[str, ...]] | None = None) -> list[str]:
+        """The names of the entries the tree, read after the last edit or as shown, draws right under the entry called
+        name."""
+        return [each[-1] for each in (self.shown if shown is None else shown) if len(each) > 1 and each[-2] == name]
 
     def names(self) -> list[str]:
         """The name of every entry the tree, read after the last edit, draws."""
@@ -240,15 +241,34 @@ with story("Edit Node In Practice Explorer"):
             # story = graph.node(SelectionPath(stories, Sell Books, Fill Cart, Change Quantity))
             # parent = graph.node(SelectionPath(stories, Sell Books, Check Out))
             # story.add_under(parent)
-            self.page.edited("story.move_under", OTHER_STORY, parent={"file": MAP, "read_path": CHECK_OUT})
+            #   -> graph.batch([story.move_under]) -> EditAnswered.changed(story at its new path)
+            self.moved = self.page.answered("graph.batch", edits=[{"tool": "story.move_under", "arguments": {"file": MAP, "read_path": OTHER_STORY, "parent": {"file": MAP, "read_path": CHECK_OUT}}}])
+            # What the panes and the story map show once the drop answers, before the rename that follows it.
+            self.dropped, self.dropped_map = self.page.tree(), self.page.text(MAP)
         with then("every pane shows *Change Quantity* under *Check Out*"):
-            expect(self.page.under("Check Out")).to(contain("Change Quantity"))
-            check_out = self.page.text(MAP).split("## (E) Check Out")[1].split("## (E)")[0]
+            expect(self.page.under("Check Out", self.dropped)).to(contain("Change Quantity"))
+            check_out = self.dropped_map.split("## (E) Check Out")[1].split("## (E)")[0]
             expect(check_out).to(contain("Change Quantity"))
         with but_("not under *Fill Cart*"):
-            expect(self.page.under("Fill Cart")).not_to(contain("Change Quantity"))
-            fill_cart = self.page.text(MAP).split("## (E) Fill Cart")[1].split("## (E)")[0]
+            expect(self.page.under("Fill Cart", self.dropped)).not_to(contain("Change Quantity"))
+            fill_cart = self.dropped_map.split("## (E) Fill Cart")[1].split("## (E)")[0]
             expect(fill_cart).not_to(contain("Change Quantity"))
+        with when("the Person then renames *Change Quantity* to *Adjust Quantity* in the Node Editor"):
+            # story = the node the move answered, at the path it has under Check Out (EditAnswered.changed)
+            # graph.batch([story.rename("Adjust Quantity")])
+            moved = self.moved["edits"][0]["changed"][0]["entry"]["node"]
+            started = time.perf_counter()
+            self.answer = self.page.answered("graph.batch", edits=[{"tool": "story.rename", "arguments": {"file": moved["file_named_by_tools"], "read_path": moved["path"], "name": "Adjust Quantity"}}])
+            self.page.shown = self.page.tree()
+            self.page.seconds = time.perf_counter() - started
+        with then("the Knowledge Graph Explorer shows *Adjust Quantity* under *Check Out* within one second of the rename"):
+            renamed = self.answer["edits"][0]["changed"][0]["entry"]["node"]
+            expect((self.answer["failed"], renamed["name"], renamed["path"].startswith(f"{CHECK_OUT}/"))).to(equal((False, "Adjust Quantity", True)))
+            expect(self.page.under("Check Out")).to(contain("Adjust Quantity"))
+            expect(self.page.seconds).to(be_below(SHOWN_WITHIN_SECONDS))
+        with and_("the story map holds *Adjust Quantity* under *Check Out*, with no *Change Quantity* left anywhere"):
+            check_out = self.page.text(MAP).split("## (E) Check Out")[1].split("## (E)")[0]
+            expect(("Adjust Quantity" in check_out, "Change Quantity" in self.page.text(MAP), "Change Quantity" in self.page.names())).to(equal((True, False, False)))
             self.page.leave()
     with scenario("A node removed goes with every node under it"):
         with given("the story *Add Book To Cart* holds the scenario *Add one book* with its steps, in its scenarios file and in its story tests in Python, TypeScript and JavaScript, the languages the session keeps them in"):

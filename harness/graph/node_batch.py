@@ -318,7 +318,7 @@ class NodeBatch:
         told = edited.told_with_answer if isinstance(edited, PersistentNode) else None
         made = self._graph.made_in_tree(held.made())
         edited_id = _node_id_of(edited.as_answered()) if isinstance(edited, PersistentNode) else ""
-        changed = self._graph.changed_in_tree(edited_id) if edited_id and (not made or held.held_again(edited_id)) else []
+        changed = self._graph.changed_in_tree(edited_id) if edited_id and (not made or held.held_again(edited_id) or held.gave_a_new_path) else []
         return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told, made=made, changed=changed)
 
 
@@ -336,11 +336,22 @@ class _HeldBefore:
         self._graph = graph
         self._written = written
         self._marks: list[tuple[PracticeNodes, dict[str, Node]]] | None = None
+        self._gave_a_new_path = False
 
     def marked(self, change: NodeChange) -> None:
-        """Mark the ids each practice open holds, at the edit's first change."""
+        """Mark the ids each practice open holds, at the edit's first change, and whether any change of the edit gave
+        its node another path (``NodeChange.path_after``)."""
+        if change.path_after(change.node_path) not in (change.node_path, None):
+            self._gave_a_new_path = True
         if self._marks is None:
             self._marks = [(practice.reading.in_graph, practice.reading.in_graph.held_ids()) for practice in self._graph.practices.opened.values()]
+
+    @property
+    def gave_a_new_path(self) -> bool:
+        """Whether the edit moved or renamed a node, so the node it edited is answered as changed beside the nodes it
+        made: a story moved under another sub-epic keeps its id but not its path, and its scenarios file, moved with it,
+        holds nodes the move made, so without this the page kept the path the story no longer has (card dd2a52877138)."""
+        return self._gave_a_new_path
 
     def held_again(self, node_id: str) -> bool:
         """Whether the node held now as node_id was held at the edit's first change under another id, as a rename or a
