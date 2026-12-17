@@ -6,7 +6,6 @@ import type { ExplorerEntryData, FileEntryData, GuidanceSelectionData, RangeData
 import type { ShownFailure } from './failure-fixes'
 
 // One fidelity's files as the session answers them, each saying whether the page lists it.
-export type FidelityFiles = { slug: string; entries: FileEntryData[] }
 
 // A node a person chose, as the Content Viewer shows it: its own lines (source), the rules it runs with the one pressed,
 // the file they sit in as the page lists it, that file as the session answers it for its form, its comments and its links,
@@ -71,7 +70,9 @@ export type FilesState = {
   violations: { path: string; report: ReportData } | null
   // Every file under the session's workpath, each with its format and the fidelities it belongs to; none until read.
   workpathFiles: FileEntryData[] | null
-  byFidelity: FidelityFiles[]
+  // The formats chosen that left out a file the page would list, as the session answered with the list; none when no
+  // format left one out, so the empty list says why.
+  hiddenByFormats: string[]
   entries: FileEntryData[]
   isListing: boolean
   // What a change of the selection is filtering the files by while the session answers and the list is read again,
@@ -126,7 +127,7 @@ export const NO_FILES: FilesState = {
   everyFile: null,
   violations: null,
   workpathFiles: null,
-  byFidelity: [],
+  hiddenByFormats: [],
   entries: [],
   isListing: true,
   filtering: '',

@@ -121,17 +121,17 @@ class FakeFilesServer implements CddApi {
 
   private workpathFilesHeld: Promise<void> | null = null
 
-  // Holds the fidelities' files back until the answer it returns is called, as a long listing of the session's files does.
-  holdFidelityFiles(): () => void {
+  // Holds the files the page lists back until the answer it returns is called, as a long listing of the session's files does.
+  holdListedFiles(): () => void {
     let release: () => void = () => {}
-    this.fidelityFilesHeld = new Promise(resolve => (release = resolve))
+    this.listedFilesHeld = new Promise(resolve => (release = resolve))
     return () => {
-      this.fidelityFilesHeld = null
+      this.listedFilesHeld = null
       release()
     }
   }
 
-  private fidelityFilesHeld: Promise<void> | null = null
+  private listedFilesHeld: Promise<void> | null = null
 
   // Holds graph.source for the node with nodeId back until the answer it returns is called, as a slow call does.
   holdSource(nodeId: string): () => void {
@@ -153,8 +153,8 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
-    if (path.endsWith('/fidelity-files')) await this.fidelityFilesHeld
-    if (path.endsWith('/fidelity-files')) return {} as Result
+    if (path.endsWith('/listed-files')) await this.listedFilesHeld
+    if (path.endsWith('/listed-files')) return { files: this.workpathFiles().filter(file => file.is_listed), hidden_by_formats: [] } as Result
     if (path.endsWith('/files-under-workpath')) await this.workpathFilesHeld
     if (path.endsWith('/files-under-workpath')) return this.workpathFiles() as Result
     if (path.endsWith('/graph-trees')) return (await this.heldTrees(body.paths as string[])) as Result
@@ -682,7 +682,7 @@ describe('Show Graph Load Steps', () => {
   describe("with the graph view shown while the page still lists checkout-flow's files", () => {
     it('should say it reads the files, then the graph, until the trees show, and never that the graph holds no node', async () => {
       const server = new FakeFilesServer()
-      const releaseFiles = server.holdFidelityFiles()
+      const releaseFiles = server.holdListedFiles()
       server.holdTrees()
       const page = pageOf(server, 'checkout-flow', LINK)
       page.fileBar.show('graph')

@@ -23,7 +23,7 @@ import { FilesGraph } from './files-graph'
 import { FilesFoldKeys } from './files-fold-keys'
 import { FilesNotices } from './files-notices'
 import { isDrawio, isWhiteboard } from './files-paths'
-import { FilesStore, type ChosenNode, type FidelityFiles, type FilesScope, type SelectedNode } from './files-state'
+import { FilesStore, type ChosenNode, type FilesScope, type SelectedNode } from './files-state'
 import { formatGlyphOf } from '@session-practices/format-chips'
 import { ChosenRules } from './chosen-rules'
 import { GuidanceSelector } from './guidance-selector'
@@ -35,9 +35,6 @@ import { reasonOf } from './reason'
 // While a comment on the open file is with a chat, the file is read again this often, so the chat's change and the
 // comment's processed state show without a reload. Nothing else is read again: never the list, never a board.
 export const SENT_REFRESH_MILLISECONDS = 2_000
-
-// Each file once, in the order its fidelities and formats send them.
-const eachOnce = (entries: FileEntryData[]): FileEntryData[] => entries.filter((entry, index) => entries.findIndex(other => other.path === entry.path) === index)
 
 // The Files app's page: the files its link names, read once, and the one open, read when opened and again while a
 // comment on it is with a chat. A .drawio file shows in the draw.io editor instead, and a whiteboard file as its board.
@@ -224,8 +221,8 @@ export class FilesPage {
   private async list(): Promise<void> {
     const listedFor = this.state.guidance
     try {
-      const byFidelity = await this.filesByFidelity(this.asked)
-      this.store.change(state => ({ byFidelity, isListing: false, entries: this.shownFrom({ ...state, byFidelity }) }))
+      await this.showListed()
+      this.store.change(() => ({ isListing: false }))
       // A selection made while the files were read was not read for.
       if (this.state.guidance !== listedFor) void this.showSelected()
       // The file the link names opens as the link opened it, at the line or the heading it names; a link that names
@@ -243,13 +240,12 @@ export class FilesPage {
     return this.state.guidance?.fidelities ?? []
   }
 
-  // The files shown from state, each one the session says the page lists: the files of the fidelities asked for first,
-  // among them those not generated yet and a design canvas at its link; then every other file under the session's workpath.
-  // The file bar keeps the session's own work for This session.
-  private shownFrom(state: FilesPage['state']): FileEntryData[] {
-    const listed = (entries: FileEntryData[]) => entries.filter(entry => entry.is_listed)
-    const ofFidelities = listed(state.byFidelity.flatMap(each => each.entries))
-    return eachOnce([...ofFidelities, ...listed(state.workpathFiles ?? [])])
+  // The files the session says the page lists, shown in the order it answers them: the files of the fidelities asked
+  // for first, among them those not generated yet and a design canvas at its link; then every other file under the
+  // session's workpath, each once (session.listed_files). The file bar keeps the session's own work for This session.
+  private async showListed(): Promise<void> {
+    const listed = await this.session.listedFiles(this.asked)
+    if (listed) this.store.change(() => ({ entries: listed.files, hiddenByFormats: listed.hidden_by_formats }))
   }
 
   // Every file under the session's workpath, read once as the page opens: what All session files lists, and This session
@@ -257,18 +253,10 @@ export class FilesPage {
   private async readWorkpathFiles(): Promise<void> {
     try {
       const workpathFiles = (await this.ticket.filesUnderWorkpath(this.asked)) ?? []
-      this.store.change(state => ({ workpathFiles, entries: this.shownFrom({ ...state, workpathFiles }) }))
+      this.store.change(() => ({ workpathFiles }))
     } catch (failure) {
       this.notices.fail(`The Files app did not list the files under the session's workpath: ${reasonOf(failure)}`, 'Opening the Files app, calling ticket.files_under_workpath', { kind: 'session_workpath' })
     }
-  }
-
-  // The fidelities are kept apart, so a practice can hide its own.
-  private async filesByFidelity(slugs: string[]): Promise<FidelityFiles[]> {
-    if (!slugs.length) return []
-    // One call for every fidelity, which shares one look at what the branch changed.
-    const bySlug = (await this.ticket.fidelityFiles(slugs, slugs)) ?? {}
-    return slugs.map(slug => ({ slug, entries: Object.values(bySlug[slug] ?? {}).flat() }))
   }
 
   // A selection changed, here or anywhere: the session says again which files the page lists for it, so the list is
@@ -343,21 +331,19 @@ export class FilesPage {
   // The files of the fidelities the page asks for and every file under the session's workpath, read again and shown.
   private async listAgain(): Promise<void> {
     try {
-      const byFidelity = await this.filesByFidelity(this.asked)
-      this.store.change(state => ({ byFidelity, entries: this.shownFrom({ ...state, byFidelity }) }))
+      await this.showListed()
     } catch (failure) {
-      this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling ticket.fidelity_files', { kind: 'session_workpath' })
+      this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling session.listed_files', { kind: 'session_workpath' })
     }
     await this.readWorkpathFiles()
     if (this.state.scope === 'all') await this.listEveryFileAgain()
   }
 
-  // Why the list is empty: the formats chosen leave out files it would list, as the session says of each file it left out
+  // Why the list is empty: the formats chosen leave out files it would list, as the session says of the files it left out
   // for them alone, such as code at a stage whose fidelities write only documents and diagrams; else there are no files yet.
   get emptyReason(): string {
-    const answered = [...this.state.byFidelity.flatMap(each => each.entries), ...(this.state.workpathFiles ?? [])]
-    const hiding = answered.find(entry => entry.hidden_by_formats.length)?.hidden_by_formats
-    if (hiding) return `None of these files is in the formats chosen (${hiding.map(formatGlyphOf).join(' ')}): press a chosen format to show every format.`
+    const hiding = this.state.hiddenByFormats
+    if (hiding.length) return `None of these files is in the formats chosen (${hiding.map(formatGlyphOf).join(' ')}): press a chosen format to show every format.`
     return 'No files here yet.'
   }
 

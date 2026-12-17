@@ -63,7 +63,7 @@ class FakeFilesServer implements CddApi {
     if (path.startsWith('/session/') && path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
     if (path.endsWith('/guidance-selection')) return { version: 1, stages: [], practices: [], formats: [], fidelities: ['stories-story-map'] } as Result
     if (path.endsWith('/guidance-selection-after')) return new Promise(() => undefined)
-    if (path.endsWith('/fidelity-files')) return { 'stories-story-map': { markdown: [fileOf('.context/story-map.md')] } } as Result
+    if (path.endsWith('/listed-files')) return { files: WORKPATH_FILES.filter(file => file.is_listed), hidden_by_formats: [] } as Result
     if (path.endsWith('/files-under-workpath')) return WORKPATH_FILES as Result
     if (path.endsWith('/all-files')) return ALL_FILES as Result
     if (path.endsWith('/delete-file')) return body.path as Result
@@ -372,7 +372,7 @@ describe('List Every File In Session Folders', () => {
   describe('with the selection listing no file', () => {
     class NothingSelectedServer extends FakeFilesServer {
       override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-        if (path.endsWith('/fidelity-files')) return {} as Result
+        if (path.endsWith('/listed-files')) return { files: [], hidden_by_formats: [] } as Result
         if (path.endsWith('/files-under-workpath')) return [] as Result
         return super.post<Result>(path, body)
       }

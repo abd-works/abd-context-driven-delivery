@@ -42,14 +42,25 @@ class FakeFilesServer implements CddApi {
     if (path.startsWith('/session/') && path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
-    if (path.endsWith('/fidelity-files')) return this.fidelityFiles(body.fidelities as string[], (body.linked as string[] | null) ?? (body.fidelities as string[])) as Result
+    if (path.endsWith('/listed-files')) return this.listedFiles(body.fidelities as string[]) as Result
     if (path.endsWith('/files-under-workpath')) return this.workpathFilesFor((body.linked as string[] | null) ?? []) as Result
     // session.all_files answers the files under the root by the same rule, for every fidelity of the practices selected.
     if (path.endsWith('/all-files')) return this.workpathFilesFor(this.listed()) as Result
     return null
   }
 
-  // Each fidelity's markdown and drawio file, as ticket.fidelity_files answers them for the selection and the fidelities
+  // The files the page lists, as session.listed_files answers them: the fidelities' files first, then every other file
+  // under the workpath, each once and only those listed; with the formats that left out the first file they left out.
+  private listedFiles(slugs: string[]) {
+    const answered = [...Object.values(this.fidelityFiles(slugs, slugs)).flatMap(byFormat => Object.values(byFormat).flat()), ...this.workpathFilesFor(slugs)] as unknown as { path: string; is_listed: boolean; hidden_by_formats: string[] }[]
+    const listed = answered.filter(file => file.is_listed)
+    return {
+      files: listed.filter((file, index) => listed.findIndex(other => other.path === file.path) === index),
+      hidden_by_formats: answered.find(file => file.hidden_by_formats.length)?.hidden_by_formats ?? [],
+    }
+  }
+
+  // Each fidelity's markdown and drawio file, as the session finds them for the selection and the fidelities
   // the link names: listed while the fidelity is listed and its format selected, or none is; a file of a fidelity listed
   // that the formats selected leave out names them.
   private fidelityFiles(slugs: string[], linked: string[]) {
@@ -276,11 +287,11 @@ describe('Select Guidance In Files App', () => {
       it('should list no file again', async () => {
         const server = discovery()
         const { stop } = await following(server)
-        const listed = server.posted('/fidelity-files').length
+        const listed = server.posted('/listed-files').length
         server.waitRunsOut()
         await settled()
         stop()
-        expect(server.posted('/fidelity-files').length).toBe(listed)
+        expect(server.posted('/listed-files').length).toBe(listed)
       })
     })
 
@@ -851,7 +862,7 @@ describe('Send Files App Failures To Chat', () => {
   describe('with files that do not list', () => {
     class FailingFilesServer extends FakeFilesServer {
       override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-        if (path.endsWith('/fidelity-files')) throw new Error('cdd did not answer')
+        if (path.endsWith('/listed-files')) throw new Error('cdd did not answer')
         return super.post<Result>(path, body)
       }
     }
@@ -869,7 +880,7 @@ describe('Send Files App Failures To Chat', () => {
     class NoChatServer extends FakeFilesServer {
       override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
         if (path.endsWith('/fix-sending/tell-failure')) throw new Error('Pick the chat to send to in the chat list first.')
-        if (path.endsWith('/fidelity-files')) throw new Error('cdd did not answer')
+        if (path.endsWith('/listed-files')) throw new Error('cdd did not answer')
         return super.post<Result>(path, body)
       }
     }

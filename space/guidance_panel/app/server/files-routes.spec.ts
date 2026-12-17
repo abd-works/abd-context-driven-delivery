@@ -56,7 +56,7 @@ const addressed = (subject: string, prefix: string): string[] => {
 describe("the addresses the page's server answers", () => {
   it('should hold every address the page calls of a ticket', () => {
     const called = addressed('ticket', '/ticket/:ticket')
-    expect(called).toContain('/ticket/:ticket/fidelity-files')
+    expect(called).toContain('/ticket/:ticket/files-under-workpath')
     expect(called.filter(path => !filesRoutes.some(route => route.path === path))).toEqual([])
   })
 

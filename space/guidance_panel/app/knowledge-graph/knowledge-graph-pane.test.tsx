@@ -412,7 +412,7 @@ beforeEach(() => {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       calls.push({ operation, body, url: String(url) });
       const instead = answeredInstead.get(operation);
-      const payload = instead ? await instead(body, String(url)) : await answer(operation, body);
+      const payload = instead ? await instead(body, String(url)) : await answer(operation, body, String(url));
       const serialized = JSON.stringify(payload);
       return {
         ok: true,
@@ -1186,7 +1186,9 @@ function operationOf(url: string, init?: RequestInit): string {
 const WINDOW_OPERATIONS = ['join', 'leave', 'choose_sync', 'publish'];
 const hub = { sync: 'parent', joined: new Set<string>() };
 
-function answer(operation: string, body: Record<string, unknown>): unknown {
+function answer(operation: string, body: Record<string, unknown>, url = ''): unknown {
+  // The session's comments, as file_comments.show answers them for a session with none.
+  if (operation === 'show' && url.includes('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 };
   if (WINDOW_OPERATIONS.includes(operation)) {
     if (operation === 'join') hub.joined.add(body.window as string);
     return { version: 0, windows: [...hub.joined].map((window) => ({ window, kind: 'knowledge-graph', title: 'Knowledge Graph', sync: hub.sync })) };
@@ -1578,6 +1580,7 @@ describe('the Knowledge Graph with a branch open', () => {
   it('should keep the branch open when the guidance panel turns its rules on', async () => {
     const user = userEvent.setup();
     answeredInstead.set('files_under_workpath', () => [{ path: 'src', exists: true, is_changed: false, link: '', format: 'code', fidelities: [], is_listed: true, is_in_changes: true, hidden_by_formats: [] }]);
+    answeredInstead.set('listed_files', () => ({ files: [{ path: 'src', exists: true, is_changed: false, link: '', format: 'code', fidelities: [], is_listed: true, is_in_changes: true, hidden_by_formats: [] }], hidden_by_formats: [] }));
     const files = new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, () => undefined);
     const { rerender } = render(<PaneOnPageFiles files={files} selection={selectionWithRules(1, false)} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });

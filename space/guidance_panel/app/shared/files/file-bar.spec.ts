@@ -16,9 +16,11 @@ const ORDER = 'src/checkout/order.py'
 const CART = 'src/checkout/cart.py'
 const SKETCH = '.context/checkout-flow-sketch.md'
 
-// The files of each fidelity the page asks for, as ticket.fidelity_files answers them.
-const byFidelity = (body: Record<string, unknown> | undefined, files: Record<string, FileEntryData[]>) =>
-  Object.fromEntries(((body?.fidelities as string[] | undefined) ?? []).map(slug => [slug, files]))
+// The files the page lists, as session.listed_files answers them: each once, while the page asks for a fidelity.
+const listedOf = (body: Record<string, unknown> | undefined, files: FileEntryData[]) => ({
+  files: ((body?.fidelities as string[] | undefined) ?? []).length ? files.filter((file, index) => files.findIndex(other => other.path === file.path) === index) : [],
+  hidden_by_formats: [],
+})
 
 // The session's guidance selection, which covers the story map and never changes while the page shows.
 const selected = (path: string) => (path.endsWith('/guidance-selection') ? { version: 1, fidelities: ['stories-story-map'], stages: [], practices: [], formats: [] } : null)
@@ -34,7 +36,7 @@ class FakeFilesServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {} } as Result
     const changed = (named: string) => entry(named, !this.unchanged.includes(named))
-    if (path.endsWith('/fidelity-files')) return byFidelity(body, { markdown: [changed(STORY_MAP)], python: [changed(ORDER), changed(CART)] }) as Result
+    if (path.endsWith('/listed-files')) return listedOf(body, [changed(STORY_MAP), changed(ORDER), changed(CART)]) as Result
     return selected(path) as Result | null
   }
 }
@@ -47,7 +49,7 @@ class PlainFolderServer implements CddApi {
     if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {}, is_repository: false } as Result
     const work = (named: string) => ({ ...entry(named), is_in_changes: true })
     const missing = { ...entry(CART), exists: false }
-    if (path.endsWith('/fidelity-files')) return byFidelity(body, { markdown: [work(STORY_MAP)], python: [work(ORDER), missing] }) as Result
+    if (path.endsWith('/listed-files')) return listedOf(body, [work(STORY_MAP), work(ORDER), missing, work(SKETCH), entry('notes/plain.txt')]) as Result
     if (path.endsWith('/files-under-workpath')) return [{ ...work(STORY_MAP), fidelities: ['stories-story-map'] }, { ...work(SKETCH), fidelities: ['stories-story-map'] }, entry('notes/plain.txt')] as Result
     return selected(path) as Result | null
   }
@@ -449,7 +451,7 @@ describe('a whiteboard file in the file bar', () => {
 class NestedFilesServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {} } as Result
-    if (path.endsWith('/fidelity-files')) return byFidelity(body, { python: [entry('src/main.py', true), entry('src/checkout/order.py', true), entry('src/pay/card.py', true)] }) as Result
+    if (path.endsWith('/listed-files')) return listedOf(body, [entry('src/main.py', true), entry('src/checkout/order.py', true), entry('src/pay/card.py', true)]) as Result
     return selected(path) as Result | null
   }
 }

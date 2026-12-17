@@ -196,6 +196,7 @@ class GuidancePageServer {
     }
     if (name?.[2] === 'show') return this.sessions[name[1]];
     if (name?.[2] === 'all-files') return FILES[name[1]];
+    if (name?.[2] === 'listed-files') return { files: this.filesUnder(name[1]).filter((file) => file.is_listed), hidden_by_formats: [] };
     if (name?.[2] === 'file') return opened(String(body.path));
     if (name?.[2] === 'graph-members') return [];
     const ticket = /^\/ticket\/(.+)\/files-under-workpath$/.exec(path);
