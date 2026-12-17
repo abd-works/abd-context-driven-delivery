@@ -16,6 +16,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: E402,F401 - registers the patterns a graph applies as overlays
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberInherited  # noqa: E402
 from harness.graph.persistent_node import OwnLinesNotWritten  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
@@ -200,6 +201,17 @@ TS_CHOSEN = {"story_map": "markdown", "scenarios": "markdown", "acceptance_tests
 TS_GIVEN_HELD = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.ts holds the story Add Book and its scenarios Add one book and Add two books, a blank line between them, beside the scenarios file that names them"
 
 # A factory the aggregate's code declares and the domain model draws no card of, as the tactics fidelity adds one.
+# The change log whose ChangeLog extends Ledger, declared in the same file, as Ticket mixes in TicketMoveTools in
+# space/kanban/ticket.py; LEDGER_FLUSHED is the file once someone gave Ledger flush by hand (card cfdeb2b4f07b).
+LEDGER = """class Ledger:
+    \"\"\"What a change log keeps.\"\"\"
+
+    def kept(self) -> int:
+        return 0
+"""
+LEDGER_CODE_TEXT = CLASS_CODE_TEXT.replace("class ChangeLog:", f"{LEDGER}\n\nclass ChangeLog(Ledger):")
+LEDGER_FLUSHED_TEXT = LEDGER_CODE_TEXT.replace("        return 0\n", "        return 0\n\n    def flush(self) -> None:\n        pass\n", 1)
+
 ORDER_FACTORY = '''
 
 @factory
@@ -954,3 +966,26 @@ with story("Write Node Edit To Code"):
             for row, (_, _, at) in PAGE_EDITS.items():
                 written = (self.projects[row].root / at).read_text(encoding="utf-8").splitlines()
                 expect((row, len(written))).to(equal((row, len(PAGE_TEST_TEXT.splitlines()) + (3 if row == "example-4" else 0))))
+
+    with scenario("A member a class it extends was given by hand since the graph read it is refused"):
+        with given("the markdown format is active for the Clean Engineering practice's model, and python for its code, and harness/graph/change_log.py declares the class ChangeLog extending Ledger, declared in the same file, and harness/graph/.context/change-log-persistence-model.md holds the card of ChangeLog"):
+            self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_CODE: LEDGER_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "python"})
+            # The cdd server's graph reads the files before the hand edit, as it had when Board made the call.
+            self.project.call_from_chat("ooad-class.show", file=CLASS_MODEL, read_path="graph/change-log")
+        with given("someone then wrote the operation flush(self) -> None on Ledger by hand in harness/graph/change_log.py, a Hand Edit"):
+            (self.project.root / CLASS_CODE).write_text(LEDGER_FLUSHED_TEXT, encoding="utf-8")
+        with when("the Agent adds the operation flush(): None to the class ChangeLog through its node tool, naming it by its card"):
+            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> OoadClass.new_member -> MemberEdits.refused_if_inherited
+            #   -> FileTexts.of(change_log.py) -> FileChangedOutside -> PersistentNode._after_hand_edit -> GraphReads.refresh
+            #   -> OoadClass.new_member (again) -> MemberEdits.refused_if_inherited -> MemberInherited
+            try:
+                self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="graph/change-log", declaration="flush(): None")
+                self.refused = ""
+            except MemberInherited as refusal:
+                self.refused = str(refusal)
+        with then("the edit is refused, naming Ledger as the class ChangeLog inherits flush from and the line of harness/graph/change_log.py that declares it"):
+            line = LEDGER_FLUSHED_TEXT.splitlines().index("    def flush(self) -> None:") + 1
+            expect(self.refused).to(contain(f"ChangeLog inherits flush from Ledger, at {CLASS_CODE}:{line}"))
+        with then("harness/graph/change_log.py holds the hand edit and no flush on ChangeLog, and the card of ChangeLog is as it was"):
+            files = {file: (self.project.root / file).read_text(encoding="utf-8") for file in (CLASS_CODE, CLASS_MODEL)}
+            expect(files).to(equal({CLASS_CODE: LEDGER_FLUSHED_TEXT, CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT}))

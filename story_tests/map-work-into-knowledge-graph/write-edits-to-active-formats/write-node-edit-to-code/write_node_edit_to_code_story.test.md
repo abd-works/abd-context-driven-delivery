@@ -321,3 +321,11 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
 *Then* the edit is refused, naming typescript, the class and the file, and never answered as made  
 *Then* `board-client.tsx` is as it was, and the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps no change of it waiting
 
+#### Scenario: A member a class it extends was given by hand since the graph read it is refused
+
+*Given* the markdown format is active for the Clean Engineering practice's model, and python for its code, and `harness/graph/change_log.py` declares the class *ChangeLog* extending *Ledger*, declared in the same file, and `harness/graph/.context/change-log-persistence-model.md` holds the card of *ChangeLog*  
+*Given* someone then wrote the operation `flush(self) -> None` on *Ledger* by hand in `harness/graph/change_log.py`, a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++  
+*When* the **Agent** adds the operation `flush(): None` to the class *ChangeLog* through its node tool, naming it by its card  
+*Then* the edit is refused, naming *Ledger* as the class *ChangeLog* inherits `flush` from and the line of `harness/graph/change_log.py` that declares it  
+*Then* `harness/graph/change_log.py` holds the hand edit and no `flush` on *ChangeLog*, and the card of *ChangeLog* is as it was
+
