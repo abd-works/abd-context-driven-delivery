@@ -1,4 +1,3 @@
-import { GraphClientGenerated } from '@cdd/harness/graph/graph';
 import { TicketClientGenerated, type OverlayChoiceData } from '@cdd/space/kanban/ticket';
 import { SessionClientGenerated } from '@cdd/space/session/session';
 
@@ -31,23 +30,18 @@ export class SessionPatterns {
     return this.answered((await this.ticket.overlayChoices()) ?? []);
   }
 
+  // Turns pattern on beside those on, or off, as the session decides (Ticket.toggle_overlay).
   async toggled(pattern: string): Promise<SessionPatterns> {
-    const { chosen } = this;
-    return this.choose(chosen.includes(pattern) ? chosen.filter((each) => each !== pattern) : [...chosen, pattern]);
+    return this.answered((await this.ticket.toggleOverlay(pattern)) ?? []);
   }
 
   // Turns on the pattern kept in a folder the person picks in the folder chooser the session opens; this one again when they
-  // pick none. A pattern is named by its folder, and the session refuses a folder that is no pattern of its project.
+  // pick none. The session names the pattern by the folder, keeps one already on, and refuses a folder that is no pattern
+  // of its project (Ticket.add_overlay_folder).
   async withFolder(): Promise<SessionPatterns> {
     const picked = await SessionClientGenerated.named(this.api, this.session).chooseFolder('Select a pattern overlay folder (contains practices/)');
     if (!picked) return this;
-    const { overlay } = (await new GraphClientGenerated(this.api).overlayOf(picked)) ?? { overlay: picked };
-    const pattern = overlay.replace(/[/\\]+$/, '').split(/[/\\]/).pop() ?? overlay;
-    return this.chosen.includes(pattern) ? this : this.choose([...this.chosen, pattern]);
-  }
-
-  private async choose(patterns: string[]): Promise<SessionPatterns> {
-    return this.answered((await this.ticket.chooseOverlays(patterns)) ?? []);
+    return this.answered((await this.ticket.addOverlayFolder(picked)) ?? []);
   }
 
   private answered(choices: OverlayChoiceData[]): SessionPatterns {

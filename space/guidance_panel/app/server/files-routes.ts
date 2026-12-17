@@ -24,7 +24,7 @@ const FAILED = 500
 
 // The ticket routes the page lists its files through, every fidelity's files in one call, and reads the violations the
 // file menu displays through, and those the panel reads and turns the session's patterns through.
-const TICKET_ROUTES = ['/ticket/:ticket/fidelity-files', '/ticket/:ticket/files-under-workpath', '/ticket/:ticket/violations-of', '/ticket/:ticket/overlay-choices', '/ticket/:ticket/choose-overlays']
+const TICKET_ROUTES = ['/ticket/:ticket/fidelity-files', '/ticket/:ticket/files-under-workpath', '/ticket/:ticket/violations-of', '/ticket/:ticket/overlay-choices', '/ticket/:ticket/toggle-overlay', '/ticket/:ticket/add-overlay-folder']
 
 // The Files app reads a session's files, a fidelity's files, and the comments on them, follows the cdd server's progress
 // while its graph view reads the graph, turns the session's practices on or off, tells the chat chosen for messages,

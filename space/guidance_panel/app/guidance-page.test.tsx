@@ -156,7 +156,7 @@ class GuidancePageServer {
     const names = Object.keys(this.sessions);
     if (path === '/sessions/show') return { names, open_session: this.sessions[this.openInCheckout[project ?? '']] ?? Object.values(this.sessions).find(({ root }) => root === project) };
     if (path === '/sessions/open') return this.sessions[String(body.name)];
-    if (/^\/ticket\/.+\/(overlay-choices|choose-overlays)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: ((body.overlays as string[]) ?? ['cdd_architecture']).includes(pattern) }));
+    if (/^\/ticket\/.+\/(overlay-choices|toggle-overlay)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: (body.pattern ? ['cdd_architecture', String(body.pattern)] : ['cdd_architecture']).includes(pattern) }));
     if (path === '/pane-layout/show') return { panes: this.panes };
     if (path.startsWith('/fix-sending/')) return this.fixSending(path.slice('/fix-sending/'.length), body);
     // The session's comments, which the guidance panel counts and every pane shows (FileComments.show): none here.
