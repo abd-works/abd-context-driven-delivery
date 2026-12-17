@@ -183,7 +183,12 @@ class DeclaredTools:
         tool.__doc__ = f"{described} {details}".strip()
         tool.__module__ = self._kind.__module__
         tool.__qualname__ = f"{self._kind.__qualname__}.{tool.__name__}"
-        tool.__annotations__ = {**takes, "return": self._answers}
+        annotations = {**takes, "return": self._answers}
+        tool.__annotations__ = annotations
+        # A wrapper functools.wraps makes, as an edit's logging is (``persisted``), takes __annotate__ and not
+        # __annotations__ since Python 3.14; without it the wrapper's hints are empty, so an object argument such as
+        # move_before's other is never loaded and reaches the edit as the dict the call named it by.
+        tool.__annotate__ = lambda format: dict(annotations)
         given = defaults if defaults is not None else {name: each.default for name, each in inspect.signature(tool).parameters.items()}
         passed = inspect.Parameter.POSITIONAL_OR_KEYWORD
         tool.__signature__ = inspect.Signature(

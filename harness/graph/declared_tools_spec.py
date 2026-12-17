@@ -1,8 +1,10 @@
 """The edit tools a kind of persistent node gets by declaring what is edited: its fields, its links, the kinds it adds
 under it and the kinds it moves under, with no tool written by hand (card beaf0683a530)."""
 
+import functools
 import inspect
 from pathlib import Path
+from typing import get_type_hints
 
 from expects import be, contain, equal, expect, have_keys
 from mamba import before, context, description, it
@@ -110,6 +112,10 @@ with description("a kind of persistent node that declares what is edited of it")
 
     with it("should take the node it moves before as one of its own kind"):
         expect(inspect.signature(Shelf.move_before).parameters["other"].annotation).to(be(Shelf))
+
+    with it("should keep the kind of the node it moves before through a wrapper made with functools.wraps, as an edit's logging is"):
+        wrapped = functools.wraps(Shelf.move_before)(lambda *arguments, **named: None)
+        expect(get_type_hints(wrapped)["other"]).to(be(Shelf))
 
     with it("should remove the node it is called on"):
         expect(asked_by(Shelf, "remove")).to(equal(()))
