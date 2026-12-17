@@ -6,7 +6,7 @@
  *
  * Story: Render Practice Graph In Practice Explorer (.context/story-map.md, Explore Content With Practice Explorer).
  */
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { useEffect, useReducer, useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -89,15 +89,25 @@ class SlowTreesServer {
 
 // The cdd server as the guidance panel and the pane reach it: checkout-flow and billing to open, each choosing Stories and
 // Clean Engineering in the specification stage, with no pattern; the waiting read of a selection never answers, as
-// while nobody presses anything elsewhere. What the stages, practices and formats show (graph-filter) fails while
-// filterFailure says why, and waits while filterHeld until the test lets it answer. The trees are SlowTreesServer's.
+// while nobody presses anything elsewhere. The sessions a person can open wait while sessionsHeld until the test lets
+// them answer; the chosen stages and practices (guidance-selection) fail while selectionFailure says why; what they show
+// (graph-filter) fails while filterFailure says why, and waits while filterHeld until the test lets it answer. The trees
+// are SlowTreesServer's.
 class PanelServer {
   readonly trees = new SlowTreesServer()
+  sessionsHeld = false
+  selectionFailure = ''
   filterFailure = ''
   filterHeld = false
+  private readonly heldSessions: (() => void)[] = []
   private readonly heldFilters: (() => void)[] = []
   // Each path the panel asked, in order, so a test counts what a press read again.
   readonly asked: string[] = []
+
+  releaseSessions(): void {
+    this.sessionsHeld = false
+    this.heldSessions.splice(0).forEach((answer) => answer())
+  }
 
   releaseFilters(): void {
     this.filterHeld = false
@@ -114,6 +124,8 @@ class PanelServer {
     if (answer === undefined) return this.trees.fetch(url, init)
     this.asked.push(path)
     if (path.endsWith('/graph-filter')) return this.graphFilter()
+    if (path.endsWith('/guidance-selection') && this.selectionFailure) return answered({ error: this.selectionFailure }, 500)
+    if (path === '/sessions/show' && this.sessionsHeld) await new Promise<void>((answer) => this.heldSessions.push(answer))
     return answered(await answer)
   }
 
@@ -171,13 +183,22 @@ async function openedPanel(server: PanelServer): Promise<GuidancePanel> {
   return panel
 }
 
-// The fetch the page calls goes to server for one describe, with fake timers alone: the clock moves only when the test
+// The guidance page opening over server, while a read its panel opens with has not answered: the open runs on, and each
+// step lets what has answered be drawn with settled.
+function openingPanel(): GuidancePanel {
+  const panel = new GuidancePanel(pageApi, new PageLink(''), () => undefined)
+  render(<PaneOfPanel panel={panel} />)
+  void panel.open()
+  return panel
+}
+
+// The fetch the page calls goes to served for one describe, with fake timers alone: the clock moves only when the test
 // moves it, so a wait of 10 seconds is never reached by the time the test itself takes. Each step lets what the page
 // has started answer with settled, which waits on promises alone, since waitFor would wait on the faked clock.
-function panelServedBy(server: PanelServer): void {
+function servedBy(served: (url: string, init?: RequestInit) => Promise<Response>): void {
   beforeAll(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    vi.stubGlobal('fetch', vi.fn(server.fetch))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    vi.stubGlobal('fetch', vi.fn(served))
   })
   afterAll(() => {
     cleanup()
@@ -208,25 +229,15 @@ function PaneOfPage() {
 // The pane shown with the trees of the specification stage read.
 async function shownWithTrees(server: SlowTreesServer): Promise<void> {
   render(<PaneOfPage />)
-  choose('{"stage": "specification"}')
-  await waitFor(() => expect(server.readsWaiting).toBe(1))
+  await act(async () => choose('{"stage": "specification"}'))
+  await settled()
+  expect(server.readsWaiting).toBe(1)
   server.answerReads()
-  await screen.findByRole('button', { name: 'Expand stories' })
+  await settled()
+  expect(treeNamed('stories')).toBeTruthy()
 }
 
-// The fetch the page calls goes to server for one describe, its timers faked so a test moves the clock, which runs on
-// with real time too.
-function servedBy(server: SlowTreesServer): void {
-  beforeAll(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => server.fetch(url, init)))
-  })
-  afterAll(() => {
-    cleanup()
-    vi.unstubAllGlobals()
-    vi.useRealTimers()
-  })
-}
+const treesServedBy = (server: SlowTreesServer) => servedBy((url, init) => server.fetch(url, init))
 
 const treeNamed = (name: string) => screen.queryByRole('button', { name: `Expand ${name}` })
 const loadView = () => screen.queryByTestId('extraction-progress')
@@ -236,7 +247,7 @@ const loadView = () => screen.queryByTestId('extraction-progress')
 describe('Render Practice Graph In Practice Explorer', () => {
   describe('The Knowledge Graph shows what it is reading until its trees show', () => {
     const server = new SlowTreesServer()
-    servedBy(server)
+    treesServedBy(server)
 
     it("Given the guidance page opens on checkout-flow's session, and the guidance panel has not yet answered its chosen stages, practices and formats", () => {
       expect(server.readsWaiting).toBe(0)
@@ -247,17 +258,21 @@ describe('Render Practice Graph In Practice Explorer', () => {
     })
 
     it("Then the pane shows it waits for the guidance panel's choice", async () => {
-      await waitFor(() => expect(loadView()?.textContent ?? "").toContain("Waiting for the guidance panel's choice"))
+      await settled()
+      expect(loadView()?.textContent ?? '').toContain("Waiting for the guidance panel's choice")
     })
 
     it("And once the panel has answered, it shows it reads the session's graph, with the time it has taken, until the Stories and Clean Engineering trees show", async () => {
-      choose('{"stage": "specification"}')
-      await waitFor(() => expect(server.readsWaiting).toBe(1))
-      await waitFor(() => expect(loadView()?.textContent ?? "").toContain("Reading the session's graph"))
+      await act(async () => choose('{"stage": "specification"}'))
+      await settled()
+      expect(server.readsWaiting).toBe(1)
+      expect(loadView()?.textContent ?? '').toContain("Reading the session's graph")
       act(() => vi.advanceTimersByTime(2_000))
-      await waitFor(() => expect(loadView()?.textContent ?? "").toMatch(/Reading the session's graph.* · 0:0[2-9]/))
+      await settled()
+      expect(loadView()?.textContent ?? '').toMatch(/Reading the session's graph.* · 0:0[2-9]/)
       server.answerReads()
-      await screen.findByRole('button', { name: 'Expand stories' })
+      await settled()
+      expect(treeNamed('stories')).toBeTruthy()
       expect(loadView()).toBeNull()
     })
 
@@ -268,33 +283,31 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
   describe('A tree read again for a new choice shows it is reading', () => {
     const server = new SlowTreesServer()
-    servedBy(server)
+    treesServedBy(server)
 
     it("Given the Knowledge Graph pane shows checkout-flow's Stories and Clean Engineering trees", async () => {
-      render(<PaneOfPage />)
-      choose('{"stage": "specification"}')
-      await waitFor(() => expect(server.readsWaiting).toBe(1))
-      server.answerReads()
-      await screen.findByRole('button', { name: 'Expand stories' })
+      await shownWithTrees(server)
     })
 
     it('When the Person chooses another stage in the guidance panel', async () => {
-      choose('{"stage": "implementation"}')
-      await waitFor(() => expect(server.readsWaiting).toBe(1))
+      await act(async () => choose('{"stage": "implementation"}'))
+      await settled()
+      expect(server.readsWaiting).toBe(1)
     })
 
     it("Then the pane shows it reads the session's graph until the trees of the new choice show", async () => {
-      await waitFor(() => expect(loadView()?.textContent ?? "").toContain("Reading the session's graph"))
+      expect(loadView()?.textContent ?? '').toContain("Reading the session's graph")
       server.answerReads()
-      await waitFor(() => expect(screen.queryByRole('button', { name: 'Expand stories' })).toBeNull())
-      expect(screen.getByRole('button', { name: 'Expand clean_engineering' })).toBeTruthy()
+      await settled()
+      expect(treeNamed('stories')).toBeNull()
+      expect(treeNamed('clean_engineering')).toBeTruthy()
       expect(loadView()).toBeNull()
     })
   })
 
   describe('The Knowledge Graph stops waiting for a guidance panel that does not answer', () => {
     const server = new PanelServer()
-    panelServedBy(server)
+    servedBy(server.fetch)
 
     it("Given the guidance page opens on checkout-flow's session, and the guidance panel has not answered its chosen stages, practices and formats", async () => {
       server.filterFailure = FILTER_FAILED
@@ -334,7 +347,7 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
   describe('Retry reads again only what the guidance panel is missing', () => {
     const server = new PanelServer()
-    panelServedBy(server)
+    servedBy(server.fetch)
     let from = 0
 
     it("Given the guidance panel has read checkout-flow's chosen stages, practices and formats, but its read of what they show failed, and the pane says the panel has not answered", async () => {
@@ -374,7 +387,7 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
   describe('A new wait for the guidance panel gets its full 10 seconds', () => {
     const server = new PanelServer()
-    panelServedBy(server)
+    servedBy(server.fetch)
     let panel: GuidancePanel
 
     it("Given the pane said the guidance panel had not answered, and the panel has answered checkout-flow's choice since", async () => {
@@ -415,12 +428,13 @@ describe('Render Practice Graph In Practice Explorer', () => {
   describe('A read of the trees that ends without trees says what happened', () => {
     describe('read fails', () => {
       const server = new SlowTreesServer()
-      servedBy(server)
+      treesServedBy(server)
 
       it("Given the Knowledge Graph pane reads checkout-flow's graph for the guidance panel's choice", async () => {
         render(<PaneOfPage />)
-        choose('{"stage": "specification"}')
-        await waitFor(() => expect(server.readsWaiting).toBe(1))
+        await act(async () => choose('{"stage": "specification"}'))
+        await settled()
+        expect(server.readsWaiting).toBe(1)
       })
 
       it("When the read fails with the cdd server's error", () => {
@@ -428,7 +442,8 @@ describe('Render Practice Graph In Practice Explorer', () => {
       })
 
       it('Then the pane stops showing it reads', async () => {
-        await waitFor(() => expect(loadView()).toBeNull())
+        await settled()
+        expect(loadView()).toBeNull()
       })
 
       it("And it says the server's error, with Copy for AI", () => {
@@ -440,12 +455,13 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
     describe('read holds nothing', () => {
       const server = new SlowTreesServer()
-      servedBy(server)
+      treesServedBy(server)
 
       it("Given the Knowledge Graph pane reads checkout-flow's graph for the guidance panel's choice", async () => {
         render(<PaneOfPage />)
-        choose('{"stage": "specification"}')
-        await waitFor(() => expect(server.readsWaiting).toBe(1))
+        await act(async () => choose('{"stage": "specification"}'))
+        await settled()
+        expect(server.readsWaiting).toBe(1)
       })
 
       it('When the read answers no tree', () => {
@@ -453,35 +469,41 @@ describe('Render Practice Graph In Practice Explorer', () => {
       })
 
       it('Then the pane stops showing it reads', async () => {
-        await waitFor(() => expect(loadView()).toBeNull())
+        await settled()
+        expect(loadView()).toBeNull()
       })
 
       it("And it says the session's graph holds no node of the chosen stages, practices and formats in the files the page lists", async () => {
-        await waitFor(() => expect(screen.getByRole('status').textContent).toContain("The session's graph holds no node of the chosen stages, practices and formats in the 2 files the page lists."))
+        await settled()
+        expect(screen.getByRole('status').textContent).toContain("The session's graph holds no node of the chosen stages, practices and formats in the 2 files the page lists.")
       })
     })
   })
 
   describe('A read answered after a newer one never shows its trees', () => {
     const server = new SlowTreesServer()
-    servedBy(server)
+    treesServedBy(server)
 
     it("Given the Knowledge Graph pane reads checkout-flow's trees as it opens", async () => {
       render(<PaneOfPage />)
-      choose('{"stage": "specification"}')
-      await waitFor(() => expect(server.readsWaiting).toBe(1))
+      await act(async () => choose('{"stage": "specification"}'))
+      await settled()
+      expect(server.readsWaiting).toBe(1)
     })
 
     it('And before that read answers, an edit of a node at the top of a practice has the trees read whole again', async () => {
       server.changeGraph()
-      await waitFor(() => expect(server.readsWaiting).toBe(2))
+      await settled()
+      expect(server.readsWaiting).toBe(2)
     })
 
     it('When the read after the edit answers, then the read the pane opened with', async () => {
       server.answerRead(1, [tree('stories'), tree('ux')])
-      await screen.findByRole('button', { name: 'Expand ux' })
+      await settled()
+      expect(treeNamed('ux')).toBeTruthy()
       server.answerRead(0, [tree('stories'), tree('clean_engineering')])
-      await waitFor(() => expect(loadView()).toBeNull())
+      await settled()
+      expect(loadView()).toBeNull()
     })
 
     it('Then the pane shows the trees the read after the edit answered', () => {
@@ -495,7 +517,7 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
   describe('Trees read whole again after an edit stay shown while they are read', () => {
     const server = new SlowTreesServer()
-    servedBy(server)
+    treesServedBy(server)
 
     it("Given the Knowledge Graph pane shows checkout-flow's Stories and Clean Engineering trees", async () => {
       await shownWithTrees(server)
@@ -503,7 +525,8 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
     it('When an edit of a node at the top of a practice has the trees read whole again', async () => {
       server.changeGraph()
-      await waitFor(() => expect(server.readsWaiting).toBe(1))
+      await settled()
+      expect(server.readsWaiting).toBe(1)
     })
 
     it('Then the Stories and Clean Engineering trees stay shown while they are read', () => {
@@ -511,13 +534,112 @@ describe('Render Practice Graph In Practice Explorer', () => {
     })
 
     it('And the load steps show under them, with the time the read has taken, until it answers', async () => {
-      await waitFor(() => expect(loadView()?.textContent ?? '').toContain("Reading the session's graph"))
+      await settled()
+      expect(loadView()?.textContent ?? '').toContain("Reading the session's graph")
       act(() => vi.advanceTimersByTime(1_000))
-      await waitFor(() => expect(loadView()?.textContent ?? '').toMatch(/ · 0:0[1-9]/))
+      await settled()
+      expect(loadView()?.textContent ?? '').toMatch(/ · 0:0[1-9]/)
       expect(treeNamed('stories')!.compareDocumentPosition(loadView()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       server.answerReads()
-      await waitFor(() => expect(loadView()).toBeNull())
+      await settled()
+      expect(loadView()).toBeNull()
       expect(treeNamed('stories')).toBeTruthy()
+    })
+  })
+
+  describe('A failure the guidance panel has read past is not said', () => {
+    const server = new PanelServer()
+    servedBy(server.fetch)
+    const SELECTION_FAILED = 'Reading the stages and practices failed'
+    let from = 0
+
+    it("Given the guidance panel's read of checkout-flow's chosen stages and practices failed, and its read of what they show waits on the cdd server", async () => {
+      server.selectionFailure = FILTER_FAILED
+      server.filterHeld = true
+      await openedPanel(server)
+      await settled()
+      expect(server.askedSince(0, /guidance-selection$/)).toBe(1)
+    })
+
+    it('When the guidance panel reads the chosen stages and practices again and they answer', async () => {
+      server.selectionFailure = ''
+      from = server.asked.length
+      act(() => vi.advanceTimersByTime(1_000))
+      await settled()
+      expect(server.askedSince(from, /graph-filter$/)).toBe(1)
+    })
+
+    it('Then once 10 seconds pass with no answer of what they show, the pane says the guidance panel has not answered its choice of stages, practices and formats', async () => {
+      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS - 1_000))
+      await settled()
+      expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
+    })
+
+    it('But it does not say the failure of the read that has answered since', () => {
+      expect(statusSaid()).not.toContain(SELECTION_FAILED)
+    })
+  })
+
+  describe('Retry while the guidance panel reads the sessions asks for them once', () => {
+    const server = new PanelServer()
+    servedBy(server.fetch)
+    let panel: GuidancePanel
+
+    it("Given the guidance page opens on checkout-flow's session, and the guidance panel's read of the sessions has not answered for 10 seconds", async () => {
+      server.sessionsHeld = true
+      panel = openingPanel()
+      await settled()
+      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS))
+      await settled()
+      expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
+    })
+
+    it('When the Person retries', async () => {
+      await act(async () => retry()!.click())
+      await settled()
+    })
+
+    it('Then the guidance panel waits on the read of the sessions under way and asks for the sessions no second time', () => {
+      expect(server.askedSince(0, /^\/sessions\/show$/)).toBe(1)
+    })
+
+    it("And once the sessions answer, the guidance panel shows checkout-flow's session", async () => {
+      server.releaseSessions()
+      await settled()
+      expect(panel.session?.name).toBe('checkout-flow')
+    })
+  })
+
+  describe('Retry reads the chosen stages and practices again when the guidance panel has none', () => {
+    const server = new PanelServer()
+    servedBy(server.fetch)
+    let from = 0
+
+    it("Given the guidance panel opened checkout-flow's session, but its read of the chosen stages and practices failed, and the pane says the panel has not answered", async () => {
+      server.selectionFailure = FILTER_FAILED
+      await openedPanel(server)
+      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS))
+      await settled()
+      expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
+    })
+
+    it('When the Person retries', async () => {
+      server.selectionFailure = ''
+      from = server.asked.length
+      await act(async () => retry()!.click())
+      await settled()
+    })
+
+    it("Then the guidance panel reads checkout-flow's chosen stages and practices again at once", () => {
+      expect(server.askedSince(from, /\/guidance-selection$/)).toBe(1)
+    })
+
+    it("And once they answer, the pane reads checkout-flow's graph for the choice and shows its Stories and Clean Engineering trees", async () => {
+      expect(server.trees.readsWaiting).toBe(1)
+      server.trees.answerReads()
+      await settled()
+      expect(treeNamed('stories')).toBeTruthy()
+      expect(treeNamed('clean_engineering')).toBeTruthy()
     })
   })
 })
