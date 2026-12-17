@@ -36,7 +36,11 @@ import types
 from pathlib import Path
 from typing import Iterator
 
-from mamba import nodetransformers
+from harness.process.mamba_on_this_python import restore_constant_s
+
+restore_constant_s()
+
+from mamba import nodetransformers  # noqa: E402  Mamba reads the alias restore_constant_s gives back
 from mamba.example_collector import ExampleCollector
 
 # Stubs — replaced by AST transform when Mamba loads the spec (same as mamba.description / mamba.it).
