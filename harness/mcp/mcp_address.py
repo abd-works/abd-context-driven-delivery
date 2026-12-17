@@ -7,6 +7,7 @@ import http.client
 import json
 import os
 import socket
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -186,12 +187,14 @@ class McpAddress:
         except (json.JSONDecodeError, KeyError, TypeError, ValueError):
             return None
 
-    def send_lane_call(self, call: SentCall, reply_seconds: float) -> LaneReply:
+    def send_lane_call(self, call: SentCall, reply_seconds: float, handed: threading.Event) -> LaneReply:
         """Hand call to the server on this port and wait up to reply_seconds for its reply: the tool's answer, or the
-        failure that stopped it."""
+        failure that stopped it. handed is set once the server has the call, its request sent on a connection made,
+        so a wait before then is not told as the call's work on that server (card 999bee98868e)."""
         connection = http.client.HTTPConnection(self.HOST, self.port, timeout=reply_seconds)
         try:
             connection.request("POST", LANE_CALL_PATH, body=json.dumps(call.as_sent()), headers={"Content-Type": "application/json"})
+            handed.set()
             reply = connection.getresponse()
             return LaneReply.read(json.loads(reply.read().decode("utf-8")))
         except ConnectionResetError as reset:

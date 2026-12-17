@@ -6,6 +6,7 @@ from pathlib import Path
 
 from expects import be_empty, contain, equal, expect, have_len, raise_error
 
+from harness.annotations.name import Name
 from harness.mcp.server_lanes import LaneCallFailed
 from harness.mcp.examples.server_lanes_examples import DevLaneHoldingCalls, DevLaneInProcess, FEATURE_TOOL, LEDGER_FOLDER_TOOL, LEDGER_IS_LOCKED, LOCKED_LEDGER_TOOL, seed_feature_host, seed_host, seed_main_checkout, seed_stable_lane_routing, seed_ticket_worktree, told_past_its_limit
 from story_test import and_, but_, given, scenario, story, then, when
@@ -112,22 +113,30 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
             expect(self.dev_lane.handed_over).to(be_empty)
         with and_("the dev lane serves no feature"):
             expect(self.lanes.dev.home.is_installed).to(equal(False))
-    with scenario("Tell a slow call handed to the dev lane as the dev lane's work"):
+    with scenario("Tell what a slow call handed to the dev lane waits on"):
+        # examples: dev lane works on the call, dev lane not reached
+        # outline-examples: {"dev lane works on the call": {"example": "dev lane works on the call", "call on the dev lane": "has the call and works on it", "cause": "the work of that tool on the dev lane, never its own wait for the dev lane's answer"}, "dev lane not reached": {"example": "dev lane not reached", "call on the dev lane": "has not received the call yet", "cause": "the place in its own code it waits in, never the work of that tool on the dev lane"}}
         with given("the dev lane serves checkout-flow's worktree, and a chat in that worktree calls a tool the stable lane hands to the dev lane"):
             root = Path(SPEC_FOLDERS.made())
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root / "dev-side"))
-            self.dev_lane = DevLaneHoldingCalls(seed_host(self.worktree))
-            self.lanes, self.stable_host = seed_stable_lane_routing(root, self.dev_lane)
-            self.lanes.dev.home.serve_from(self.worktree)
-            calling = threading.Thread(target=self.stable_host.dispatch, args=(LEDGER_FOLDER_TOOL, {}, self.worktree), daemon=True)
-            calling.start()
-            self.dev_lane.holding.wait(5)
+            self.dev_lanes = {example: DevLaneHoldingCalls(seed_host(self.worktree), is_reached=is_reached) for example, is_reached in (("dev lane works on the call", True), ("dev lane not reached", False))}
+            self.calling = {}
+            for example, dev_lane in self.dev_lanes.items():
+                lanes, stable_host = seed_stable_lane_routing(root / Name(example).kebab, dev_lane)
+                lanes.dev.home.serve_from(self.worktree)
+                self.calling[example] = threading.Thread(target=stable_host.dispatch, args=(LEDGER_FOLDER_TOOL, {}, self.worktree), daemon=True)
+        with and_("the dev lane {call on the dev lane}"):
+            # DevLaneHoldingCalls holds the call in send_lane_call before the dev lane has it, or in _answered once it has
+            for example, calling in self.calling.items():
+                calling.start()
+                self.dev_lanes[example].holding.wait(5)
         with when("the call passes its limit while the stable lane waits for the dev lane's answer"):
-            # ServerWatch._found -> THREAD_WAITS.waits_behind(stable lane's thread) <- ServerLane._sent marks the lane's call
+            # ServerWatch._found -> THREAD_WAITS.waits_behind(stable lane's thread) <- ServerLane._sent marks the lane's call once handed
             try:
-                self.told = told_past_its_limit(LEDGER_FOLDER_TOOL, calling.ident)
+                self.told = {example: told_past_its_limit(LEDGER_FOLDER_TOOL, calling.ident).cause for example, calling in self.calling.items()}
             finally:
-                self.dev_lane.let_go()
-                calling.join(5)
-        with then("the stable lane names the work of that tool on the dev lane as the call's cause, never its own wait for the dev lane's answer"):
-            expect(self.told.cause).to(equal(f"the work of {LEDGER_FOLDER_TOOL} on the dev lane"))
+                for example, calling in self.calling.items():
+                    self.dev_lanes[example].let_go()
+                    calling.join(5)
+        with then("the stable lane names {cause} as the call's cause"):
+            expect(self.told).to(equal({"dev lane works on the call": f"the work of {LEDGER_FOLDER_TOOL} on the dev lane", "dev lane not reached": "it waited in DevLaneHoldingCalls.send_lane_call"}))

@@ -35,7 +35,7 @@ _WAIT_SECONDS = 0.01
 class _ResettingAddress(McpAddress):
     """The dev lane's port, whose server closes the connection of every call handed to it, as one restarting does."""
 
-    def send_lane_call(self, call, reply_seconds):
+    def send_lane_call(self, call, reply_seconds, handed):
         raise LaneConnectionReset(self.port, "[WinError 10054] An existing connection was forcibly closed by the remote host")
 
 
@@ -53,14 +53,14 @@ class _AnsweringDaemon:
 class _MissingToolAddress(McpAddress):
     """The dev lane's port, whose server runs code from before the tool asked for was added."""
 
-    def send_lane_call(self, call, reply_seconds):
+    def send_lane_call(self, call, reply_seconds, handed):
         return LaneReply(failure={"kind": "ToolNotEnrolled", "message": "ticket.files_under_workpath is not a tool the cdd server publishes"})
 
 
 class _SlowAnsweringAddress(McpAddress):
     """The dev lane's port, whose server takes a moment to answer every call handed to it."""
 
-    def send_lane_call(self, call, reply_seconds):
+    def send_lane_call(self, call, reply_seconds, handed):
         time.sleep(_WAIT_SECONDS)
         return LaneReply(answer="answered")
 

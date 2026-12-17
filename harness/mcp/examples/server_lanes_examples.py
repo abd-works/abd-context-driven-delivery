@@ -119,27 +119,41 @@ class DevLaneInProcess(McpAddress):
         would, without the seconds a real refused connection takes on Windows."""
         raise ConnectionRefusedError(f"no front door on port {self.port} in this process")
 
-    def send_lane_call(self, call: SentCall, reply_seconds: float) -> LaneReply:
+    def send_lane_call(self, call: SentCall, reply_seconds: float, handed: threading.Event) -> LaneReply:
         self.handed_over.append(call)
+        handed.set()
+        return self._answered(call)
+
+    def _answered(self, call: SentCall) -> LaneReply:
+        """The dev lane's reply to call, once it has the call."""
         return LaneReply.read(self._client.post(LANE_CALL_PATH, json=call.as_sent()).json())
 
 
 class DevLaneHoldingCalls(DevLaneInProcess):
     """The dev lane in this process, holding each call handed to it until the spec lets it go (``let_go``), as a dev lane
-    busy with an edit holds the stable lane's thread that waits for its answer."""
+    busy with an edit holds the stable lane's thread that waits for its answer. A dev lane not reached (is_reached
+    false) holds each call before it has it, as a connection to a dev lane not yet made does."""
 
-    def __init__(self, dev_host: McpHost) -> None:
+    def __init__(self, dev_host: McpHost, is_reached: bool = True) -> None:
         super().__init__(dev_host)
         self.holding = threading.Event()
         self._let_go = threading.Event()
+        self._is_reached = is_reached
 
     def let_go(self) -> None:
         self._let_go.set()
 
-    def send_lane_call(self, call: SentCall, reply_seconds: float) -> LaneReply:
-        self.holding.set()
-        self._let_go.wait(5)
-        return super().send_lane_call(call, reply_seconds)
+    def send_lane_call(self, call: SentCall, reply_seconds: float, handed: threading.Event) -> LaneReply:
+        if not self._is_reached:
+            self.holding.set()
+            self._let_go.wait(5)
+        return super().send_lane_call(call, reply_seconds, handed)
+
+    def _answered(self, call: SentCall) -> LaneReply:
+        if self._is_reached:
+            self.holding.set()
+            self._let_go.wait(5)
+        return super()._answered(call)
 
 
 def seed_stable_lane_routing(root: Path, dev_lane: DevLaneInProcess) -> tuple[ServerLanes, McpHost]:

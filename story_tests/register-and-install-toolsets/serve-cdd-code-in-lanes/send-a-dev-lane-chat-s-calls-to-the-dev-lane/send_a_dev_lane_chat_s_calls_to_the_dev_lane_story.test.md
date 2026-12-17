@@ -58,8 +58,16 @@ McpHost.tools_listed_for(worktree) -> ServerLane.tools -> dev McpHost.answer(cdd
   *And* nothing was handed to the dev lane  
   *And* the dev lane serves no feature
 
-#### Scenario: Tell a slow call handed to the dev lane as the dev lane's work
+#### Scenario Outline: Tell what a slow call handed to the dev lane waits on
 
 *Given* the dev lane serves checkout-flow's worktree, and a chat in that worktree calls a tool the stable lane hands to the dev lane  
+  *And* the dev lane {call on the dev lane}  
 *When* the call passes its limit while the stable lane waits for the dev lane's answer  
-*Then* the stable lane names the work of that tool on the dev lane as the call's cause, never its own wait for the dev lane's answer
+*Then* the stable lane names {cause} as the call's cause
+
+##### Examples
+
+| example | call on the dev lane | cause |
+| --- | --- | --- |
+| dev lane works on the call | has the call and works on it | the work of that tool on the dev lane, never its own wait for the dev lane's answer |
+| dev lane not reached | has not received the call yet | the place in its own code it waits in, never the work of that tool on the dev lane |

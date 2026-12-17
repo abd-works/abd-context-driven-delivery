@@ -197,7 +197,7 @@ class ServerLane:
         4a59321f0013). The lane's own watch names what the call waited for there."""
         try:
             with THREAD_WAITS.waiting(lambda: f"{call.request.tool} on the {self.name} lane"):
-                return self.daemon.address.send_lane_call(call, LANE_CALL_SECONDS)
+                return self.daemon.address.send_lane_call(call, LANE_CALL_SECONDS, threading.Event())
         except LaneConnectionReset as reset:
             raise LaneRestarted(self.name, call.request.tool, reset) from reset
 
