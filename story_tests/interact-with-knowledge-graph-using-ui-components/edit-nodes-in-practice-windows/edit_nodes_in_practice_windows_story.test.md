@@ -756,7 +756,8 @@ oldScenario.delete()
 *Given* the Knowledge Graph shows the scenario *Add One Book*, whose steps scenario.new_step adds, a step type at a time  
 *When* the Person opens Add Child To on the scenario's entry and adds a Then saying *the cart total is the book's price*  
 *Then* Add Child To offers Given, When and Then, as the scenario's class declares them  
-  *And* the Then is added through scenario.new_step with the step type then, after the scenario's last step
+  *And* the Then is added through scenario.new_step with the step type then, after the scenario's last step  
+*Then* a step type the scenario's class declares whose step tool would not be sent the name typed, is given an argument the tool does not take, or would go without an argument it needs stops the install, naming the class, the step type and that argument, so Add Child To never leaves a step type out or adds it short without a word
 
 ## Story: Edit A Node's Allowed Properties
 
