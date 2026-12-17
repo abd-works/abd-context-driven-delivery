@@ -27,19 +27,21 @@ class PythonTypes:
         """Each name the edit has the class read that the file neither imports, for its type checks or otherwise, nor
         declares, in the order of the alphabet. The name of a field the edit declares, and a parameter or a name of its
         own a function reads, are none of them: each was looked for in every file of the project, and imported from
-        one that had it."""
+        one that had it. Nor is a name the class's lines gave themselves before the edit, such as a parameter it took off
+        that a body still reads: `before` was imported from mamba once (card 3558b4728417)."""
         if self._was is None or self._tree is None:
             return []
-        added = (names_annotating(self._tree) | _run(self._tree)) - (names_annotating(self._was) | _run(self._was))
+        added = (names_annotating(self._tree) | self.names_run) - (names_annotating(self._was) | _run(self._was))
         return sorted(name for name in added if not self._imports.has(name) and name not in self._imports.names_for_types)
 
     @property
     def names_run(self) -> set[str]:
         """Each name the edit has the class read besides in its type annotations, such as one a body or a default value
-        names, which the file needs as it runs."""
+        names, which the file needs as it runs; none the class's lines set before the edit, as a parameter it took off
+        that a body still reads, which no import gives."""
         if self._was is None or self._tree is None:
             return set()
-        return _run(self._tree) - _run(self._was)
+        return _run(self._tree) - _run(self._was) - _set_in(self._was)
 
     @staticmethod
     def bound_by(line: str) -> str:

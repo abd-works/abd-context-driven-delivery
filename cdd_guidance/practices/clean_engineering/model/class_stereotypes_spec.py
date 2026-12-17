@@ -10,7 +10,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from cdd_guidance.practices.clean_engineering.model.class_stereotypes import DocComment  # noqa: E402
+from cdd_guidance.practices.clean_engineering.model.class_stereotypes import DocComment, paragraphs_joined  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.javascript.javascript_class_model import (  # noqa: E402
     JavaScriptCleanEngineeringModel,
@@ -164,3 +164,18 @@ with description("a class's doc comment"):
             expect((self.read.intent, self.read.module_path, dependency.target, dependency.details)).to(
                 equal(("Holds a shopper's lines.", ["Sales | custom", "Cart"], "Product", {"direction": "downstream"}))
             )
+
+
+with description("a doc comment written to the width of a line of code, read back (card 3558b4728417)"):
+    with it("should read a paragraph broken over lines as one line"):
+        expect(paragraphs_joined("The session's record of every edit, kept in the order the edits\nwere made.")).to(
+            equal("The session's record of every edit, kept in the order the edits were made.")
+        )
+
+    with it("should keep each list item a line of its own, its broken words joined to it"):
+        expect(paragraphs_joined("Two parts:\n- **Lines.** The cart adds a line for each book, after asking whether it is in\nstock.\n- **Total.** The sum.")).to(
+            equal("Two parts:\n- **Lines.** The cart adds a line for each book, after asking whether it is in stock.\n- **Total.** The sum.")
+        )
+
+    with it("should keep a blank line between paragraphs and a line set deeper apart"):
+        expect(paragraphs_joined("Use it so:\n\n    graph.batch(edits)\n    graph.synch()")).to(equal("Use it so:\n\n    graph.batch(edits)\n    graph.synch()"))

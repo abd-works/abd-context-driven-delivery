@@ -3,8 +3,6 @@ and no import of it, so the file no longer loaded (card e8ba6f4fecb3, from 26ea1
 
 from __future__ import annotations
 
-import typing
-from collections import Counter
 from pathlib import PurePosixPath
 from textwrap import dedent
 
@@ -82,12 +80,3 @@ class TypeImports(BaseImports):
         module = line.split()[1].replace(".", "/")
         file = f"{self._references.import_roots.root_of(module, self._file)}{module}.py"
         return self._written.loads(self._root).way(file, self._file) if (self._root / file).is_file() else []
-
-    def _module_imported_elsewhere(self, name: str) -> str:
-        """The module most of the project's files that import name import it from, as the read of the code keeps them;
-        `typing` for a name it has when none does, and none for any other."""
-        suffix = PurePosixPath(self._file).suffix
-        sources = Counter(source for file, references in self._references.imports_called(name).items() if file.endswith(suffix) for source, imported in references if imported == name)
-        if sources:
-            return sources.most_common(1)[0][0].replace("/", ".")
-        return "typing" if hasattr(typing, name) else ""

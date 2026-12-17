@@ -5,6 +5,8 @@ harness/graph/change_log.py wrote `class EditTurn(WaitedLock):` and no import, s
 
 from __future__ import annotations
 
+import typing
+from collections import Counter
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Optional
@@ -44,8 +46,9 @@ class BaseImports:
 
     def modules_of(self, bases: list[str]) -> dict[str, str]:
         """The module each of bases the code has not yet is imported from, by its name (``needs_import``): the one file
-        of the project other than this code the graph reads a class of that name from; none for a base no file declares,
-        such as a builtin, nor in a format whose code writes no import. Refused when a base is declared in several files,
+        of the project other than this code the graph reads a class of that name from, else the module the project's
+        files import it from, else `typing` (``_module_imported_elsewhere``); none for a builtin, nor in a format whose
+        code writes no import. Refused when a base is declared in several files,
         or in one that loads this code as it is imported, so neither would load (*BaseNotImportable*)."""
         held = self._held()
         modules: dict[str, str] = {}
@@ -56,7 +59,19 @@ class BaseImports:
             if files:
                 self._loads_nothing_back(name, files[0])
                 modules[name] = self._imported_as(files[0])
+            elif module := self._module_imported_elsewhere(name):
+                modules[name] = module
         return modules
+
+    def _module_imported_elsewhere(self, name: str) -> str:
+        """The module most of the project's files that import name import it from, as the read of the code keeps them;
+        `typing` for a name it has when none does, and none for any other (card 3558b4728417: ooad-class.set_bases to
+        TypedDict wrote no import, since no file of the project declares it)."""
+        suffix = PurePosixPath(self._file).suffix
+        sources = Counter(source for file, references in self._references.imports_called(name).items() if file.endswith(suffix) for source, imported in references if imported == name)
+        if sources:
+            return sources.most_common(1)[0][0].replace("/", ".")
+        return "typing" if hasattr(typing, name) else ""
 
     def _imported_as(self, file: str) -> str:
         """The module this code imports file, another of the project, as: `shop.ledger` for `src/shop/ledger.py` where

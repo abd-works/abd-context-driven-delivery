@@ -11,6 +11,9 @@ _IMPORTING = ["import threading", "", "from harness.graph.file_lines import long
 # A file of the module shop.report importing two classes of shop.ledger, one of them by another name, as a relative import.
 _RELATIVE = ["from .ledger import Journal as Book, Ledger", "", "", "def pages_of(book: Book, ledger: Ledger) -> int:", "    return book.pages"]
 
+# A file importing two classes of one module, as harness/graph/graph.py did when edit_member gave it BatchEdit.
+_BATCHED = ["from harness.graph.edge import Edge", "from harness.graph.node_batch import BatchAnswered, NodeBatch", "", "", "class Graph:", "    pass"]
+
 # A file importing one class under its type checks and in two functions, one of them as the function's only line.
 _IMPORTED_THRICE = [
     "from typing import TYPE_CHECKING, Optional", "", "if TYPE_CHECKING:", "    from shop.ledger import Ledger", "", "",
@@ -35,6 +38,29 @@ with description("an import put in a Python file"):
     with context("that imports the name already"):
         with it("should leave the file as it was"):
             expect(PythonImports(_IMPORTING, "harness/graph/edit_turn.py").with_import("harness.graph.file_lines", "long_path")).to(equal(_IMPORTING))
+
+    with context("that imports other names of its module already"):
+        with it("should put the name in that import, in the order isort gives its names"):
+            joined = PythonImports(_BATCHED, "harness/graph/graph.py").with_import("harness.graph.node_batch", "BatchEdit")
+            expect(joined).to(equal([_BATCHED[0], "from harness.graph.node_batch import BatchAnswered, BatchEdit, NodeBatch", *_BATCHED[2:]]))
+
+        with it("should put it last where the import names them in another order"):
+            unordered = ["from harness.graph.node_batch import NodeBatch, BatchAnswered", "", "", "class Graph:", "    pass"]
+            joined = PythonImports(unordered, "harness/graph/graph.py").with_import("harness.graph.node_batch", "BatchEdit")
+            expect(joined[0]).to(equal("from harness.graph.node_batch import NodeBatch, BatchAnswered, BatchEdit"))
+
+        with it("should write it on a line of its own in an import written over several lines"):
+            spread = ["from typing import (", "    Any,", "    Optional,  # what a caller may leave out", ")", "", "", "class Graph:", "    pass"]
+            joined = PythonImports(spread, "harness/graph/graph.py").with_import("typing", "TypedDict")
+            expect(joined[:5]).to(equal(["from typing import (", "    Any,", "    Optional,", "    TypedDict,", ")  # what a caller may leave out"]))
+
+        with it("should put it in the import of its module a relative import names"):
+            joined = PythonImports(_RELATIVE, "shop/report.py").with_import("shop.ledger", "Page")
+            expect(joined[0]).to(equal("from .ledger import Journal as Book, Ledger, Page"))
+
+        with it("should put a name for type checks alone in the import of its module under the type checks"):
+            joined = PythonImports(_IMPORTED_THRICE, "shop/report.py").with_type_lines(["from shop.ledger import Journal"])
+            expect(joined[:5]).to(equal(["from typing import TYPE_CHECKING, Optional", "", "if TYPE_CHECKING:", "    from shop.ledger import Journal, Ledger", ""]))
 
 
 with description("the import of a class moved to another module"):

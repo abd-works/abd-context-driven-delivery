@@ -64,6 +64,31 @@ def module_path_in(text: str) -> List[str]:
     return [part.strip() for part in text.split(_MODULE_PATH.strip()) if part.strip()]
 
 
+# A line that opens a part of a doc comment of its own, which the line above it never continues: a list item, a rule, a
+# heading, a table row, a fence, a module line, a mark, or a dependency's details.
+_OPENS_A_PART = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|---|#|\||```|<<|Module:|\t)")
+
+
+def paragraphs_joined(text: str) -> str:
+    """text with each line that only continues the one above it put back on that line: a line of words set at the margin
+    under another, that opens no part of its own (*_OPENS_A_PART*). A doc comment written to the width of a line of
+    code (*doc_comment_lines*) is so read back as the paragraphs and list items the card writes on one line each, while
+    a line set in from the margin, such as an example of code, stays apart (card 3558b4728417)."""
+    joined: list[str] = []
+    for line in text.split("\n"):
+        above = joined[-1] if joined else ""
+        if _at_margin(above) and _at_margin(line) and not _OPENS_A_PART.match(line):
+            joined[-1] = f"{above.rstrip()} {line.strip()}"
+        else:
+            joined.append(line)
+    return "\n".join(joined)
+
+
+def _at_margin(line: str) -> bool:
+    """Whether line holds words and starts at the margin."""
+    return bool(line.strip()) and not line[:1].isspace()
+
+
 def marked_intent(stereotypes: List[str], intent: str) -> str:
     """The intent with the stereotypes written as `<<Mark>>`s at the start of its first line."""
     marks = " ".join(f"<<{item}>>" for item in stereotypes)
@@ -101,10 +126,11 @@ class DocComment:
 
     def describe(self, oclass: "OoadClass") -> None:
         """Give oclass what the comment says beside its stereotypes: its intent, its module path, and its
-        dependencies."""
+        dependencies. A paragraph or list item the code wraps to the width of a line is read back on one line, as the
+        card writes it (*paragraphs_joined*)."""
         said = self._said()
         first, _, rest = said.partition("\n")
-        oclass.intent = "\n".join(part for part in (without_marks(first), rest.strip()) if part) if marks_in(first) else said
+        oclass.intent = paragraphs_joined("\n".join(part for part in (without_marks(first), rest.strip()) if part) if marks_in(first) else said)
         oclass.module_path = self._module_path()
         oclass.dependencies = Relationship.split_off(self._after_module_line())[1]
 

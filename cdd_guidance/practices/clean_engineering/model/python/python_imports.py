@@ -96,6 +96,9 @@ class PythonImports:
         named = self._names() | self.names_for_types
         if all(_bound(alias) in named for alias in statement.names):
             return list(self._lines)
+        joined = self._joined(statement, checked[0].body) if checked else None
+        if joined is not None:
+            return joined
         if checked:
             last = [each for each in checked[0].body if isinstance(each, (ast.Import, ast.ImportFrom))][-1:] or checked[0].body[:1]
             return [*self._lines[: last[0].end_lineno], f"{' ' * last[0].col_offset}{line}", *self._lines[last[0].end_lineno:]]
@@ -109,12 +112,35 @@ class PythonImports:
             return self._with_future(line)
         if all(self.has(_bound(alias)) for alias in statement.names):
             return list(self._lines)
+        joined = self._joined(statement, [each for each in self._tree.body if not _is_checking_types(each)])
+        if joined is not None:
+            return joined
         last = self._last_import()
         if last is None:
             at = self._after_preamble()
             return [*self._lines[:at], line, "", *self._lines[at:]] if at else [line, "", *self._lines]
         apart = [""] if _top_package(last) != _top_package(statement) else []
         return [*self._lines[:last.end_lineno], *apart, line, *self._lines[last.end_lineno:]]
+
+    def _joined(self, statement: ast.stmt, among: list[ast.stmt]) -> list[str] | None:
+        """The file's lines with the names statement imports put in the first `from` import of the same module among,
+        statements of the file, as one written by hand imports them, in the order isort gives them when that import has
+        them in it, else after its own; none when statement is no `from` import or among has no such import (card
+        3558b4728417: a second `from harness.graph.node_batch import BatchEdit` was written under the first)."""
+        if not isinstance(statement, ast.ImportFrom):
+            return None
+        module = self._absolute(statement)
+        held = next((each for each in among if _takes_names(each) and self._absolute(each) == module), None)
+        if held is None:
+            return None
+        bound = set(names_bound(held))
+        names = [_spelled(alias) for alias in held.names]
+        added = [_spelled(alias) for alias in statement.names if _bound(alias) not in bound]
+        names = sorted([*names, *added], key=_import_order) if names == sorted(names, key=_import_order) else [*names, *added]
+        indent = self._lines[held.lineno - 1][: held.col_offset]
+        head = f"{indent}from {_dotted(held)} import "
+        written = [f"{head}{', '.join(names)}"] if held.lineno == held.end_lineno else [f"{head}(", *(f"{indent}    {name}," for name in names), f"{indent})"]
+        return [*self._lines[: held.lineno - 1], *with_what_stood_beside(written, self._lines, held, indent), *self._lines[held.end_lineno:]]
 
     def _with_future(self, line: str) -> list[str]:
         """The file's lines with the `from __future__` import line put in after its doc comment; as they are when it has
@@ -298,6 +324,19 @@ def _is_doc(statement: ast.stmt) -> bool:
 def _bound(alias: ast.alias) -> str:
     """The name an import binds in the file: its alias, else the first part of what it imports."""
     return (alias.asname or alias.name).split(".")[0]
+
+
+def _takes_names(statement: ast.stmt) -> bool:
+    """Whether statement is a `from` import a name can be put in: not of `__future__`, and naming no star."""
+    return isinstance(statement, ast.ImportFrom) and statement.module != _FUTURE and all(alias.name != "*" for alias in statement.names)
+
+
+def _import_order(spelled: str) -> tuple[int, str]:
+    """Where isort puts a name among those a `from` import names: its constants, then its classes, then the rest, each
+    in the order of the alphabet."""
+    name = spelled.split(" as ")[0]
+    kind = 0 if name.isupper() and len(name) > 1 else 1 if name[:1].isupper() else 2
+    return kind, name.lower()
 
 
 def _spelled(alias: ast.alias) -> str:

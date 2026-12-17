@@ -12,6 +12,7 @@ from cdd_guidance.practices.clean_engineering.model.member_declaration import De
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.parameter_list import CodeText, HeldParameter, ParameterList, Span, Written
 from cdd_guidance.practices.clean_engineering.model.property import Property
+from cdd_guidance.practices.clean_engineering.model.python.doc_lines import LINE_WIDTH, doc_comment_lines
 from cdd_guidance.practices.source_code import PYTHON, BracketStructure
 from harness.annotations.name import Name
 
@@ -178,7 +179,7 @@ class PythonMemberHead(MemberHead):
         rest = self._plain[self._node.body[0].end_lineno:] if held else self._plain[head_end:]
         if not description.strip():
             return rest if any(line.strip() for line in rest) else ["    pass"]
-        return [*textwrap.indent(f'"""{description.strip()}"""', "    ").split("\n"), *rest]
+        return [*doc_comment_lines(description.strip(), "    ", LINE_WIDTH - len(self._indent)), *rest]
 
     def _decorators(self, declared: MemberDeclaration) -> List[str]:
         """The decorators, as written, but for the one that says the kind when declared names another, and the setter's,

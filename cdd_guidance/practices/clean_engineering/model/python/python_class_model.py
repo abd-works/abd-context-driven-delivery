@@ -24,6 +24,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import (
     ClassHead,
     DocComment,
+    paragraphs_joined,
     snake_case_decorator,
     stereotype_named,
 )
@@ -36,6 +37,7 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
     CodeProperty,
 )
 from cdd_guidance.practices.clean_engineering.model.member_head import PythonMemberHead
+from cdd_guidance.practices.clean_engineering.model.python.doc_lines import doc_comment_lines
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, module_of
 from cdd_guidance.practices.clean_engineering.model.python.python_loads import PythonLoads
 from cdd_guidance.practices.clean_engineering.model.python.python_types import PythonTypes
@@ -123,7 +125,7 @@ class PythonOperation(CodeOperation):
         body = function.body_text(lines)
         operation.source_facts.take_body(body, PYTHON)
         operation.take_comments(body)
-        operation.description = (ast.get_docstring(node) or "").strip() or operation.description
+        operation.description = paragraphs_joined((ast.get_docstring(node) or "").strip()) or operation.description
         operation.is_setter = any(isinstance(item, ast.Attribute) and item.attr == "setter" for item in node.decorator_list)
         operation.published_as_tool = any(operation._decorator_name(item) in _TOOL_DECORATORS for item in node.decorator_list)
         operation.measure(function)
@@ -171,7 +173,7 @@ class PythonOperation(CodeOperation):
         lines.append(definition)
         doc = self.doc_text()
         if doc:
-            lines.append(f'        """{doc}"""')
+            lines.extend(doc_comment_lines(doc, "        "))
         return lines
 
     def _parameter(self, parameter: Parameter) -> str:
@@ -222,10 +224,8 @@ class PythonClass(CodeClass):
         lines = ["", ""] + [f"@{snake_case_decorator(item)}" for item in self.stereotypes] + [heading]
         doc = self._doc_intent()
         if doc:
-            first, *rest = doc.splitlines()
-            set_in = "".join(f"\n    {line}" if line.strip() else "\n" for line in rest)
-            # One line for each line of the doc comment, so a line's place among the lines is its line in the file.
-            lines.extend([*f'    """{first}{set_in}"""'.split("\n"), ""])
+            # One line for each line written, so a line's place among the lines is its line in the file.
+            lines.extend([*doc_comment_lines(doc, "    "), ""])
         return lines
 
     def _doc_intent(self) -> str:
