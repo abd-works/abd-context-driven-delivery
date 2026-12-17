@@ -80,6 +80,15 @@ def comments_not_sent(world) -> int:
     return sum(1 for held in [*shown["comments"], *shown["subject_comments"]] if held["state"] == "not_sent")
 
 
+def chat_works_and_ends_its_turn(world) -> None:
+    """checkout-chat takes what was sent to it, shows it, works on it in a turn and ends that turn, so it is processed."""
+    chat = world.Chat.load(CHECKOUT_CHAT)
+    taken = world.data_of(chat.check_in(is_busy=False))
+    chat.confirm(message=taken[0]["message"], is_shown=True)
+    chat.check_in(is_busy=True)
+    chat.check_in(is_busy=False)
+
+
 def states_on_order(world) -> dict[str, str]:
     return {held["anchor"]: held["state"] for held in world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.on(path=ORDER_FILE))}
 
@@ -179,6 +188,30 @@ def _(s):
     @s.then("checkout-flow's file comments no longer hold order.py:L12-L14")
     def _(world):
         expect(states_on_order(world)).to(equal({}))
+
+
+@shared_stories.scenario("Edit And Delete Comment On Node Or Edge", "Open the session's comments in the right panel from the guidance panel's comment count")
+def _(s):
+    @s.given("checkout-flow's comments hold *order.py:L12-L14*, made in the Content Viewer and not sent, and *split this by payment* on *sell-books/fill-cart/add-book-to-cart*, made in the Knowledge Graph and processed")
+    def _(world):
+        seed_checkout_flow(world)
+        seed_connected_chat(world)
+        seed_add_book_to_cart(world)
+        comment_on_add_book_to_cart(world)
+        world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.send(anchor=ADD_BOOK_TO_CART, chat=CHECKOUT_CHAT)
+        chat_works_and_ends_its_turn(world)
+        seed_file_comments(world, EMPTY_CART_COMMENT)
+
+    @s.when("the Person presses the words of the guidance panel's comment count")
+    def _(world):
+        world.listed = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.show())
+
+    @s.then("the right panel lists checkout-flow's comments, *order.py:L12-L14* not sent and *split this by payment* on *Add Book To Cart* processed, each with what it is on and its state")
+    def _(world):
+        on_lines = [(held["anchor"], held["text"], held["state"]) for held in world.listed["comments"]]
+        on_nodes = [(held["subject"]["about"], held["text"], held["state"]) for held in world.listed["subject_comments"]]
+        expect(on_lines).to(equal([(EMPTY_CART_COMMENT.anchor, EMPTY_CART_COMMENT.text, "not_sent")]))
+        expect(on_nodes).to(equal([(f"stories Story Add Book To Cart, in {SELL_BOOKS_STORY_MAP_FILE}", SPLIT_BY_PAYMENT, "processed")]))
 
 
 @shared_stories.scenario("Add Comment To Node Or Edge In Any Window", "Keep file comments when the page reloads")

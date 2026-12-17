@@ -127,6 +127,14 @@ Requested 2026-12-02, the person: "can comments work in rendered mode as well, e
 *Then* no comment marker shows beside line 12
 *And* checkout-flow's file comments no longer hold *order.py:L12-L14*
 
+#### Scenario: Open the session's comments in the right panel from the guidance panel's comment count
+
+*Given* checkout-flow's comments hold *order.py:L12-L14*, made in the Content Viewer and not sent, and *split this by payment* on *sell-books/fill-cart/add-book-to-cart*, made in the Knowledge Graph and processed  
+*When* the Person presses the words of the guidance panel's comment count  
+*Then* the right panel lists checkout-flow's comments, *order.py:L12-L14* not sent and *split this by payment* on *Add Book To Cart* processed, each with what it is on and its state
+
+Requested (2026-12-16, the person, card 992fec96083f): "clicking a comment text --> show the comments list in the side panel". The mockup's right-panel card of the session's comments (`harness/.context/ux/design-canvas/version-6/project/screens/GuidancePage.dc.html`) is what opens.
+
 ## Story: Send Comments To Chat As Draft
 
 #### Scenario: Add a comment to the chat's queue
