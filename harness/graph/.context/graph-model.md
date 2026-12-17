@@ -52,6 +52,10 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 ---<<restores from>>--> SavedGraph
 ---<<reads the call's session from>>--> ToolCall
 
+## DrawnEdits
+
+The base every view that edits a node of the knowledge graph sends its edits through (EditSending), kept beside the graph's client: the installer writes it into the install's harness/graph beside graph.ts (drawn-edits.ts, with its views in node-edits-views.tsx), from the templates in harness/installation/templates/typescript/harness/graph, whenever it writes node kinds, so apps import it as @cdd/harness/graph/drawn-edits (card 2c07e4fa0690; the person, 2026-12-16: "Shouldn't these be in the same place base node exists and follow the same view architecture"). It holds what the view shows as the graph last read it, with every edit drawn on it that no read has shown yet, so each edit shows the moment it is sent and is kept or taken back by the graph's answer, and the view says Saving, Saved or 'Not saved: reason' with SavingView. A view sets what an edit draws (Drawing) and what its answer says beside Saved (AnswerSaid), each answer's note on a line of its own until the next edit is sent. Generic in what it draws on: the Knowledge Graph's trees (TreeDrawing, carryFirstIds, in the panel's explorer-trees.ts), which lend it to the Node Editor while they show; the Node Editor's own with no tree, which draws nothing (DRAWS_NOTHING); the Story UI's story map (StoryMapClient.edited); and every generated node view, which sends each field save and operation through useEditSending: the sending a page lends (EditsSentThrough), else its own, which draws nothing and shows SavingView under the view, so a practice's view with no hand code says Saving and Saved by itself. A refusal is said once, by the sending. A read that started before the one shown is dropped. No Python object stands behind it.
+
 ## GraphExplorer
 
 `@hosted_only`, extended by *Graph*: the explorer's queries, published as the graph's own tools under the toolset name `graph`. Each query makes a *Filter* for the *FilterRequest* its call sends, so no filter stays chosen on the server between calls.
