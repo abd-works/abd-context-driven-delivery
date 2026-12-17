@@ -10,6 +10,10 @@ export type CddApi = { post<Result>(path: string, body: Record<string, unknown>)
 // One tool's route, as plain data any server framework can mount.
 export type CddRoute = { path: string; run: (cdd: CddConnection, request: CddRequest) => Promise<unknown> }
 
+// One operation of one object as graph.batch is sent it: its tool's published name and its arguments, the object's
+// identity among them. Each object's client builds its own ({Object}Edits), so a page sends no tool's name itself.
+export type BatchEdit = { tool: string; arguments: Record<string, unknown> }
+
 // The repository a page shows, which its ?project= link names; every call the page makes names it in this header, so
 // the server answers the call on that repository's cdd connection (ProjectConnections), in the session open there.
 export const PROJECT_QUERY = 'project'

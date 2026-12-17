@@ -27,7 +27,7 @@ from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from harness.graph.drawn_file import DrawnFile
 from harness.graph.editable_facts import EditableFact, EditableFacts
 from harness.graph.edge import CAME, GATHERED, WENT, Edge, EdgeFacts, EdgeIndex, EdgeType
-from harness.graph.node_batch import BatchAnswered, NodeBatch
+from harness.graph.node_batch import BatchAnswered, BatchEdit, NodeBatch
 from harness.graph.explorer import ExplorerEntry, ExplorerLevel, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, MadeInTree, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.lines_reached import LinesReached
@@ -3036,7 +3036,7 @@ class Graph(GraphExplorer):
 
     @mcp
     @agent_tool
-    def batch(self, edits: list[dict[str, Any]], call: ToolCall | None = None) -> BatchAnswered:
+    def batch(self, edits: list[BatchEdit], call: ToolCall | None = None) -> BatchAnswered:
         """Make many node edits in one call, in order: each edit is {"tool": a node tool's published name, such as "story.rename", "epic.new_story" or "ooad-class.rename", "arguments": what that tool takes}. Each is made as its tool makes it alone, kept in the change log and written in every active format, but each file is written once, after the last edit. A failed edit stops the batch there, keeps the edits before it, and is answered by its failure. A file changed by hand while the batch ran is not written over: the hand edit is told, every other file is still written, and the file is named in files_waiting until graph.synch writes the batch's edits on top of it; a file another program holds open is named there too, and written once it can be. Answers each edit's change-log position or failure, the last edit's answer, the files and formats written, and the positions kept. Use it for more than one edit of a model, rather than one call per edit."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall

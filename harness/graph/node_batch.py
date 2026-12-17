@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format
@@ -201,7 +201,7 @@ class NodeBatch:
         self._graph = graph
         self._call = call
 
-    def answered(self, edits: list[dict[str, Any]]) -> BatchAnswered:
+    def answered(self, edits: list[BatchEdit]) -> BatchAnswered:
         """Make edits, each a tool's published name and its arguments, in order, and answer what each did. The
         drawings an earlier edit left to be drawn after its answer (*WritesAfterAnswer*) are not waited for: they are
         drawn apart, each while holding the turn the batch holds until its writes are in their files, so none is written
@@ -320,6 +320,14 @@ class NodeBatch:
         edited_id = _node_id_of(edited.as_answered()) if isinstance(edited, PersistentNode) else ""
         changed = self._graph.changed_in_tree(edited_id) if edited_id and (not made or held.held_again(edited_id) or held.gave_a_new_path) else []
         return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told, made=made, changed=changed)
+
+
+class BatchEdit(TypedDict):
+    """One edit graph.batch is sent: a node tool's published name, such as story.rename, and what that tool takes.
+    Each object's generated client builds its own ({Object}Edits), so a page names no tool itself."""
+
+    tool: str
+    arguments: dict[str, Any]
 
 
 class _HeldBefore:

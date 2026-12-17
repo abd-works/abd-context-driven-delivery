@@ -1,20 +1,30 @@
 import type { ReactNode } from 'react';
-import type { CddApi } from '@cdd/cdd-shared';
+import type { BatchEdit, CddApi } from '@cdd/cdd-shared';
 import type { NodeData } from '@cdd/harness/graph/graph';
 
 // Where a practice node's tools find it: its file and the read path its node tools name it by.
 export type NodePlace = { file: string; read_path: string };
 
+// The base edits of a practice node as its generated client builds them for graph.batch ({Object}Edits), each naming
+// its own tool, so the tree sends no tool's name itself. moveUnder takes whatever its practice names a parent by, a
+// place for a story, a path for a UX control or a BDD context.
+export type NodeEdits = {
+  rename(name: string): BatchEdit;
+  remove(): BatchEdit;
+  moveBefore?(other: NodePlace): BatchEdit;
+  moveUnder?(parent: never, before?: never): BatchEdit;
+};
+
 // The base edits a practice node's generated client carries, which a tree entry offers on each node. A node whose place
 // its file gives it, such as an outline example's in its table, has no moveBefore, and its entry offers no move; a node
 // that cannot change its parent, such as a step, has no moveUnder. The tree reads only whether a client moves its node:
-// the move itself goes through graph.batch, so moveUnder takes whatever its practice names a parent by, a place for a
-// story, a path for a UX control or a BDD context.
+// the edit itself goes through graph.batch, built by the client's edits.
 export type NodeClient = {
   rename(name: string): Promise<unknown>;
   remove(): Promise<unknown>;
   moveBefore?(other: NodePlace): Promise<unknown>;
   moveUnder?(parent: never, before?: never): Promise<unknown>;
+  readonly edits: NodeEdits;
 };
 
 // One child type a node of a type may hold, added through its practice's own node tool, such as epic.new_story, which
@@ -23,8 +33,8 @@ export type NodeClient = {
 export type ChildAdding = { label: string; tool: string; byFileAlone?: boolean };
 
 // What a practice registers for one of its node types: the name its node tools are published under, such as increment
-// for increment.rename, which graph.batch is sent an edit by when its answer tells the page what the edit changed; how
-// to build the generated client a tree entry edits the node through; the whole view of a node as the graph answered
+// for increment.rename; how to build the generated client a tree entry edits the node through, whose edits graph.batch
+// is sent when its answer tells the page what the edit changed; the whole view of a node as the graph answered
 // it; the children the + on its entry offers; and the node types its practice's schema lets it move under, which an
 // entry of one takes it dropped on (its moveUnder).
 export type NodeViews<Client extends NodeClient = NodeClient> = {

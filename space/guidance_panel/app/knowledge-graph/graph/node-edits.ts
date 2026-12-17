@@ -1,12 +1,10 @@
+import type { BatchEdit } from '@cdd/cdd-shared';
 import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
 import { GraphClientGenerated } from '@cdd/harness/graph/graph';
 import type { TreeDrawing } from '../../shared/graph/drawn-edits';
 import type { TreePlace } from '../../shared/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
-import type { ChildAdding, NodePlace } from './node-graph-views';
-
-// One edit as graph.batch is sent it: a node tool's published name and its arguments.
-export type BatchEdit = { tool: string; arguments: Record<string, unknown> };
+import type { ChildAdding, NodeClient, NodePlace } from './node-graph-views';
 
 // A refusal the graph wrote for the person, such as a name the map already holds, which the page shows beside the +
 // rather than in the failure pane.
@@ -31,7 +29,7 @@ export function added(editing: NodeEditing, under: string, creation: NodeCreatio
   }, toldOf);
 }
 
-// Renames node name through its own node tool's rename, sent through graph.batch: drawn under its new name at once,
+// Renames node name through its own node tool's rename, built by its client's edits and sent through graph.batch: drawn under its new name at once,
 // then, once the graph answers, drawn as the graph holds it now (EditAnswered.changed), with the id and path a rename
 // gives it, so its next edit names it where it is (GitHub #271: a second rename named the old path). The node's id and
 // what the page holds of it change too (NodeEditing.changed), so the Node Editor and the chosen nodes take the renamed
@@ -40,7 +38,7 @@ export function renamed(editing: NodeEditing, node: NodeData, name: string): Pro
   const views = editing.views.of(node);
   if (!views) return Promise.resolve(null);
   const send = async () => {
-    const answer = await batchSent(editing, { tool: `${views.tools}.rename`, arguments: { file: node.file_named_by_tools, read_path: node.path, name } });
+    const answer = await batchSent(editing, views.client(editing.api, node.file_named_by_tools, node.path).edits.rename(name));
     const now = changedOf(answer)[0];
     if (now) editing.changed?.(node.node_id, now.entry.node);
     return answer;
@@ -61,17 +59,20 @@ export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsw
   const views = editing.views.of(node);
   if (!views) return Promise.resolve(null);
   const send = async () => {
-    const answer = await batchSent(editing, { tool: `${views.tools}.remove`, arguments: { file: node.file_named_by_tools, read_path: node.path } });
+    const answer = await batchSent(editing, views.client(editing.api, node.file_named_by_tools, node.path).edits.remove());
     editing.removed?.(node);
     return answer;
   };
   return editing.sending.sent((trees) => trees.withRemoved(node.node_id), send, undefined, toldOf);
 }
 
-// The move of the node at place through its tools' move_before, to just before the node at other's place, or its
-// move_under, last under the node at other's place, as graph.batch is sent it.
-export function moveEdit(tools: string, place: NodePlace, how: 'before' | 'under', other: NodePlace): BatchEdit {
-  return how === 'before' ? { tool: `${tools}.move_before`, arguments: { ...place, other } } : { tool: `${tools}.move_under`, arguments: { ...place, parent: other } };
+// The move of the node client names through its tools' move_before, to just before the node at other's place, or its
+// move_under, last under the node at other's place, as its client's edits build it for graph.batch. The tree moves a
+// node under another only for the types its practice registers it moves under (NodeViews.movesUnder), whose move_under
+// names its parent by a place.
+export function moveEdit(client: NodeClient, how: 'before' | 'under', other: NodePlace): BatchEdit {
+  const edits = client.edits;
+  return how === 'before' ? edits.moveBefore!(other) : (edits.moveUnder as unknown as (parent: NodePlace) => BatchEdit)(other);
 }
 
 // Moves the node of nodeId with edits, sent through graph.batch in order, as a rename is: drawn where to says at once,

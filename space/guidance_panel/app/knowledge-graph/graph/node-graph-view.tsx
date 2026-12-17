@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import type { CddApi } from '@cdd/cdd-shared';
+import type { BatchEdit, CddApi } from '@cdd/cdd-shared';
 import type { NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
 import type { EditSending } from '../../shared/graph/drawn-edits';
 import type { TreePlace } from '../../shared/graph/explorer-trees';
 import { failures } from './graph-page';
 import { NodeAddView } from './node-add-view';
-import { added, childCreations, moved, moveEdit, NodeEditRefused, removed, type BatchEdit } from './node-edits';
+import { added, childCreations, moved, moveEdit, NodeEditRefused, removed } from './node-edits';
 import { placeOf, type NodeGraphViews, type NodePlace } from './node-graph-views';
 
 // What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
@@ -177,11 +177,10 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
     if (dragged.read_path === node.path || node.path.startsWith(`${dragged.read_path}/`)) return {};
     const movedViews = editing.views.ofType(dragged.type);
     const client = movedViews?.client(editing.api, dragged.file, dragged.read_path);
-    const from = { file: dragged.file, read_path: dragged.read_path };
-    const before = movedViews && client?.moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ edits: [moveEdit(movedViews.tools, from, 'before', placeOf(other))], to: { before: other.node_id } }) : null;
-    const under = (parent: NodeData | null | undefined): DropMove | undefined => (movedViews && client?.moveUnder && parent?.path && movedViews.movesUnder?.includes(parent.type) ? { edits: [moveEdit(movedViews.tools, from, 'under', placeOf(parent))], to: { under: parent.node_id } } : undefined);
+    const before = movedViews && client?.moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ edits: [moveEdit(client, 'before', placeOf(other))], to: { before: other.node_id } }) : null;
+    const under = (parent: NodeData | null | undefined): DropMove | undefined => (movedViews && client?.moveUnder && parent?.path && movedViews.movesUnder?.includes(parent.type) ? { edits: [moveEdit(client, 'under', placeOf(parent))], to: { under: parent.node_id } } : undefined);
     const next = around.next?.type === node.type ? around.next : null;
-    const back = moveEdit(views.tools, placeOf(node), 'before', besidePlace(dragged, node));
+    const back = moveEdit(views.client(editing.api, node.file_named_by_tools, node.path), 'before', besidePlace(dragged, node));
     const last = before ? under(around.parent) ?? { edits: [...before(node).edits, back], to: { after: node.node_id }, laterFailed: backFailed(node, dragged) } : undefined;
     return {
       before: before?.(node),
@@ -243,7 +242,7 @@ function areaDropping(children: NodeData[], editing: NodeEditing, show: (drop: N
     const first = dragged ? children.find((each) => each.type === dragged.type) : undefined;
     const movedViews = dragged && first && first.node_id !== dragged.node_id ? editing.views.ofType(dragged.type) : null;
     const client = dragged && movedViews?.client(editing.api, dragged.file, dragged.read_path);
-    return dragged && movedViews && client?.moveBefore && first ? { edits: [moveEdit(movedViews.tools, { file: dragged.file, read_path: dragged.read_path }, 'before', placeOf(first))], to: { before: first.node_id } } : null;
+    return dragged && movedViews && client?.moveBefore && first ? { edits: [moveEdit(client, 'before', placeOf(first))], to: { before: first.node_id } } : null;
   };
   return {
     onDragOver: (event: DragEvent) => {

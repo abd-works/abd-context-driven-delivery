@@ -62,6 +62,8 @@ _REFERENCE = "reference"
 # The operation that answers an object as Python holds it now, such as a ticket's or a practice node's: a view reads an
 # object it was handed by name alone through it, and reads the object again after an operation that answers another.
 _READ_OPERATION = "show"
+# What each operation of a named object is built as for graph.batch (``AdapterMethod.edit_lines``), typed in the shared code.
+_BATCH_EDIT = "BatchEdit"
 
 
 class MissingIdentityError(ValueError):
@@ -308,9 +310,18 @@ class AdapterMethod:
     def _arguments(self) -> list[str]:
         return [_PythonName(name).sent for name in self.properties]
 
-    def adapter_lines(self) -> list[str]:
+    @property
+    def _sent_with_identity(self) -> str:
+        """The arguments its tool is called with, the object's identity first, as an object literal."""
         held = [f"{name}: this.#{Name(name).camel}" for name in self.identity]
-        arguments = f"{{ {', '.join([*held, *self._arguments])} }}" if held or self.properties else "{}"
+        return f"{{ {', '.join([*held, *self._arguments])} }}" if held or self.properties else "{}"
+
+    def edit_lines(self) -> list[str]:
+        """The operation as the edit graph.batch is sent: its tool's published name and its arguments."""
+        return ["", f"  {self.name}({self._parameters}): {_BATCH_EDIT} {{", f"    return {{ tool: '{self.mcp_name}', arguments: {self._sent_with_identity} }}", "  }"]
+
+    def adapter_lines(self) -> list[str]:
+        arguments = self._sent_with_identity
         if self.is_static:
             parameters = ", ".join(filter(None, ["cdd: CddConnection", self._parameters]))
             return self._method(f"static {self.name}({parameters})", f"cdd.call<{self.result}>('{self.mcp_name}', {arguments})")
@@ -417,21 +428,23 @@ class TypeScriptToolset:
         adapter = self._adapter_class(operations, identity)
         routes = self._routes(operations)
         client = self._client_class(operations, identity)
+        edits = self._edits_class(operations, identity)
         data = self._data_lines()
         base = self._base_class()
-        classes = [*self._header(), "", *data, *base, "", *client, "", *adapter, "", *routes]
+        classes = [*self._header(bool(edits)), "", *data, *base, "", *client, "", *edits, *adapter, "", *routes]
         views = TypeScriptViews(self, operations).render()
         return {self.file_path: self._joined(classes), self.views_file_path: self._joined(views)}
 
     def _joined(self, lines: list[str]) -> str:
         return "\n".join(lines).rstrip() + "\n"
 
-    def _header(self) -> list[str]:
+    def _header(self, builds_edits: bool) -> list[str]:
         """The connection comes in only as a type, so a browser can load this file and runs nothing of Node."""
+        edit = f", type {_BATCH_EDIT}" if builds_edits else ""
         return [
             _NOTE.format(source=f"the @mcp operations of {self.name}"),
             f"import type {{ CddConnection }} from '{self.relative(_CONNECTION_FILE)}'",
-            f"import {{ CddNotReadError, readArguments, type CddApi, type CddRequest, type CddRoute }} from '{self.relative(_SHARED_FILE)}'",
+            f"import {{ CddNotReadError, readArguments{edit}, type CddApi, type CddRequest, type CddRoute }} from '{self.relative(_SHARED_FILE)}'",
             *self._peer_import_lines(),
         ]
 
@@ -629,8 +642,38 @@ class TypeScriptToolset:
             *[_PythonName(name).kept for name in identity],
             "  }",
             *self._named(identity),
+            *self._edits_getter(operations, identity),
             *[line for operation in operations for line in operation.client_lines()],
             "}",
+        ]
+
+    @property
+    def edits_name(self) -> str:
+        return f"{self.name}Edits"
+
+    def _edits_getter(self, operations: list[AdapterMethod], identity: tuple[str, ...]) -> list[str]:
+        """The edits of the object the client names, so a page sends graph.batch its operations by the client it holds."""
+        if not identity or not any(operation.identity for operation in operations):
+            return []
+        named = ", ".join(f"this.#{Name(name).camel}" for name in identity)
+        return ["", f"  get edits(): {self.edits_name} {{", f"    return new {self.edits_name}({named})", "  }"]
+
+    def _edits_class(self, operations: list[AdapterMethod], identity: tuple[str, ...]) -> list[str]:
+        """Each operation of one named object as the edit graph.batch is sent; an object no tool names by its identity
+        has none, since graph.batch sends each edit to the object its arguments name."""
+        named = [operation for operation in operations if operation.identity]
+        if not identity or not named:
+            return []
+        return [
+            f"// Each operation of one {self.name} as the edit graph.batch is sent: its tool's published name and its arguments.",
+            f"export class {self.edits_name} {{",
+            *self._private_identity(identity),
+            f"  constructor({', '.join(f'{Name(name).camel}: string' for name in identity)}) {{",
+            *[_PythonName(name).kept for name in identity],
+            "  }",
+            *[line for operation in named for line in operation.edit_lines()],
+            "}",
+            "",
         ]
 
     def _identity_path(self, field: str) -> str:
