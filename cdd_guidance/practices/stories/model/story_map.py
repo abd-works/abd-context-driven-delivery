@@ -33,7 +33,7 @@ from harness.markdown.format import Format
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, edits, identity, language_adapter
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import idempotent, mcp
 from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.source_code import CallGraph
@@ -4706,6 +4706,7 @@ class StoryMap(StoryNode, FormatAdapter):
         delivers or retires no more, what its bullet said besides its name; empty on every other answer."""
         return self.opened.text_taken
 
+    @idempotent
     @mcp
     @agent_tool
     def show(self) -> "StoryMap":

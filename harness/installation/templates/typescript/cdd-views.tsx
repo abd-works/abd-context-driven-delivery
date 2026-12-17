@@ -42,6 +42,27 @@ export function ReadOnlyField({ label, value }: { label: string; value: unknown 
   )
 }
 
+// Reads an object a view was handed by name alone, before the view draws it, and answers why the read failed, or ''.
+// The failure is caught here and drawn, so a server that cannot read the object is told on the page, never left as
+// a view reading for ever and a rejection nobody handles.
+export function useReadFirst(object: { isRead: boolean }, read: () => Promise<unknown>): string {
+  const [failure, setFailure] = useState('')
+  useEffect(() => {
+    setFailure('')
+    if (!object.isRead) read().catch((error: unknown) => setFailure(error instanceof Error ? error.message : String(error)))
+  }, [object])
+  return failure
+}
+
+// What a view shows in place of an object whose read failed: what it is and the reason the server gave.
+export function ReadFailedView({ what, reason }: { what: string; reason: string }): ReactNode {
+  return (
+    <p className="cdd-refusal" role="alert">
+      Could not read the {what}: {reason}
+    </p>
+  )
+}
+
 // A field a domain operation changes: saving calls that operation, which answers with the object's new state.
 export function EditableField({ label, kind, value, onSave }: { label: string; kind: InputKind; value: unknown; onSave: (value: unknown) => Promise<unknown> }): ReactNode {
   const [typed, setTyped] = useState(typedValue(kind, value))
