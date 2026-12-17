@@ -489,7 +489,7 @@ class TypeScriptToolset:
         data = self._data_lines()
         base = self._base_class()
         classes = [*self._header(bool(edits)), "", *data, *base, "", *client, "", *edits, *adapter, "", *routes]
-        self.node_kind = _NodeKind.of(self, operations, identity) if edits else None
+        self.node_kind = _NodeKind.of(self, operations, identity)
         self.repeatable_routes = [operation.route for operation in operations if operation.is_repeatable]
         views = TypeScriptViews(self, operations, self.node_kind).render()
         return {self.file_path: self._joined(classes), self.views_file_path: self._joined(views)}
@@ -827,6 +827,15 @@ class TypeScriptToolset:
             self._imports.add((name, peer.data_name))
         return peer.data_name
 
+    @property
+    def is_practice_node(self) -> bool:
+        """Whether the class is a practice node class, whose nodes the knowledge graph holds: it names the types of graph
+        node its tools take (``loaded_types``), as the base node model, *PersistentNode*, gives every one. Such a class
+        has the whole chain, its schema, the base node model, its practice's base model, its client and node kind, and a
+        view built on its practice's base view over the base node view; any other object has its client and a plain view
+        over it alone. This is the one fact that tells the two apart."""
+        return callable(getattr(type(self.toolset), "loaded_types", None))
+
 
 def practice_base_view(practice: str) -> str:
     """What a practice's generated base view is called, such as StoriesNodeViewGenerated."""
@@ -862,13 +871,13 @@ class _NodeKind:
 
     @classmethod
     def of(cls, owner: TypeScriptToolset, operations: list[AdapterMethod], identity: tuple[str, ...]) -> _NodeKind | None:
-        """The kind of a class that names the graph node types its tools take, whose tools name a node by its file and
-        its path, and that renames, removes or moves its nodes, whose edits its client builds; none for any other, such
-        as a DDD context mapping, whose fields alone are edited."""
-        named = bool(identity) and identity[0] == "file" and set(identity) <= set(_PLACE_HELD)
-        edited = any(operation.name in _OFFERED_BESIDE for operation in operations)
-        if not callable(getattr(type(owner.toolset), "loaded_types", None)) or not named or not edited:
+        """The kind of a practice node class (*TypeScriptToolset.is_practice_node*), whatever it edits, a DDD context
+        mapping, whose fields alone are edited, as much as an epic; none for any other object, whose view is a plain one.
+        A node class its tools do not name by its file and its path is refused (*NodeClassNotNamedByPlace*)."""
+        if not owner.is_practice_node:
             return None
+        if not identity or identity[0] != "file" or not set(identity) <= set(_PLACE_HELD):
+            raise NodeClassNotNamedByPlace(owner.name, identity)
         return cls(owner, operations, identity)
 
     @property
@@ -941,6 +950,23 @@ class _NodeKind:
     def _quoted(self, names: Iterable[str]) -> str:
         return ", ".join(f"'{name}'" for name in names)
 
+    @property
+    def builds_edits(self) -> bool:
+        """Whether the kind builds any edit with its class's edits for graph.batch: a move under or a child's add; a
+        node whose fields alone are edited, as a DDD context mapping, builds none."""
+        return "moveUnder" in self._operations or bool(self._children())
+
+
+class NodeClassNotNamedByPlace(ValueError):
+    """A practice node class, one whose nodes the knowledge graph holds, whose tools do not name a node by its file and
+    its path: its generated view could not be built on its practice's base view, so the install stops, naming the class,
+    rather than write it as a plain object's view."""
+
+    def __init__(self, name: str, identity: tuple[str, ...]) -> None:
+        super().__init__(f"{name} is a practice node class, but its tools name a node by {', '.join(identity) or 'nothing'}; annotate its class @identity('file', 'read_path') as the base node model's tools name a node")
+        self.name = name
+        self.identity = identity
+
 
 class TypeScriptViews:
     """Starting-point React views of one object: never a finished page, always composed or copied by the application."""
@@ -985,7 +1011,7 @@ class TypeScriptViews:
             f"import {{ {self._shared_views()} }} from '{owner.relative(_VIEWS_FILE.removesuffix('x'))}'",
             *([f"import {{ SourceField }} from '{owner.relative(_FILES_FILE.removesuffix('x'))}'"] if self._source_files else []),
             *self._kind_imports(),
-            f"import {{ {owner.client_name}, {f'{owner.edits_name}, ' if self._kind else ''}type {owner.name}, type {owner.data_name} }} from './{owner.slug}'",
+            f"import {{ {owner.client_name}, {f'{owner.edits_name}, ' if self._kind and self._kind.builds_edits else ''}type {owner.name}, type {owner.data_name} }} from './{owner.slug}'",
         ]
 
     def _shared_views(self) -> str:
@@ -998,8 +1024,9 @@ class TypeScriptViews:
         if self._kind is None:
             return []
         owner = self._owner
+        offered = "offeredBeside, " if self._kind.offered(self._shown) else ""
         return [
-            f"import {{ offeredBeside, type NodeKind }} from '{owner.relative(_NODE_KINDS_FILE.removesuffix('x'))}'",
+            f"import {{ {offered}type NodeKind }} from '{owner.relative(_NODE_KINDS_FILE.removesuffix('x'))}'",
             f"import type {{ EditOptions }} from '{owner.relative(_NODE_EDITS_VIEWS_FILE.removesuffix('.tsx'))}'",
             f"import {{ {self._kind.base_view} }} from '{owner.relative(self._kind.base_view_file.removesuffix('.tsx'))}'",
         ]

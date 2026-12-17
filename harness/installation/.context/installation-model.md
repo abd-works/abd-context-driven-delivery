@@ -413,6 +413,7 @@ The *TypeScriptToolset* writes one annotated class's generated client, adapter a
 
 + TypeScriptToolset(toolset: AgentToolSet)
 ------
++ is_practice_node: bool
 + render(): list[Path]
 
 ## TypeScriptViews
@@ -441,6 +442,16 @@ A practice node class's whole view is built on its practice's generated base vie
 ## _NodeKind
 
 The *_NodeKind* writes what a practice node class declares in Python (`loaded_types`, `child_kinds`, `child_labels`, `movable_under`, `editable_fields`) as its `{object}Kind: NodeKind` beside its views, and *LanguageAdapters* lists each practice's kinds in `practices/{practice}/{practice}-node-kinds.tsx`, so the Knowledge Graph's tree and the Node Editor keep no list of their own of what a node adds or moves under (card b6c24c27fc18). A class is a kind when it names the graph node types its tools take, its tools name a node by its file and path, and it renames, removes or moves its nodes. Each child is built as the edit graph.batch is sent by the class's `{Object}Edits`; the parent of a move under is sent as the class's move_under takes it, a place or a path.
+
+------
++ builds_edits: bool
+
+## NodeClassNotNamedByPlace : ValueError
+
+A practice node class, one whose nodes the knowledge graph holds, whose tools do not name a node by its file and its path: its generated view could not be built on its practice's base view, so the install stops, naming the class, rather than write it as a plain object's view.
+
++ NodeClassNotNamedByPlace(name: str, identity: tuple[str, ...])
+------
 
 ## SkippedTool : Exception
 
