@@ -55,7 +55,7 @@ export function GuidancePage() {
       <GuidancePanelView panel={panel} rightPanel={rightPanel} comments={shownFiles?.sessionComments ?? null} look={look} />
       <div className="guidance-page-body">
         <SessionCommentsContext.Provider value={shownFiles?.sessionComments ?? null}>
-          <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+          <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, panel.graphCounted, files) : null} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
         </SessionCommentsContext.Provider>
         <RightPanelView panel={rightPanel} files={shownFiles} />
         <FailuresPaneView failures={failures} files={shownFiles} />
@@ -67,14 +67,14 @@ export function GuidancePage() {
 
 // The UI of each pane the app has, by the pane's kind, on the session open in the page. A UI is made anew for another
 // session, so nothing of the session before stays in it.
-function paneUis(session: string, practicesOn: string | null, patternsOn: string | null, graphFilter: string | null, files: FilesPage): Record<string, ReactNode> {
+function paneUis(session: string, practicesOn: string | null, patternsOn: string | null, graphFilter: string | null, graphCounted: string | null, files: FilesPage): Record<string, ReactNode> {
   const bounded = (title: string, ui: ReactNode) => (
     <PaneErrorBoundary key={session} title={title} failed={failures.fail}>
       {ui}
     </PaneErrorBoundary>
   );
   return {
-    'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} files={files} />),
+    'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} graphCounted={graphCounted} files={files} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} />),
     'node-editor': bounded('Node Editor', <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />),
@@ -82,10 +82,11 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
 }
 
 // The Knowledge Graph on the page's files: it reads the page's session for the files the page lists, the nodes chosen
-// are the page's, and it shows the rules the guidance panel has on, as the File Explorer's graph list does.
-function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, files }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; files: FilesPage }) {
+// are the page's, and it shows the rules the guidance panel has on, as the File Explorer's graph list does, and reads
+// its trees again when what the panel counts changes (graphCounted), so its counts stand beside the chips.
+function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, graphCounted, files }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; graphCounted: string | null; files: FilesPage }) {
   useFilesState(files);
-  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} onAskPanelAgain={() => void panel.refresh()} />;
+  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesCounted={graphCounted} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} onAskPanelAgain={() => void panel.refresh()} />;
 }
 
 // A failure nothing caught is shown on the page and sent to the chat that opened it.

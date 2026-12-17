@@ -176,12 +176,14 @@ function filesNamed(count: number): string {
   return `${count} ${count === 1 ? 'file' : 'files'}`;
 }
 
-// panelFilter is the panel's filter as one text, null until the panel has read it, and source the page's session and the
-// files it lists: the trees are read again when either changes, the first answer too when a load read them before it
-// came, and a load under way or still to start reads them with it.
-export function useExplorerFilter(status: LoadStatus, panelFilter: string | null, source: SessionFiles): ExplorerFilter {
+// panelFilter is the panel's filter as one text, null until the panel has read it, rulesCounted what the panel counts
+// with it (GuidancePanel.graphCounted), and source the page's session and the files it lists: the trees are read again
+// when any of them changes, the first answer too when a load read them before it came, and a load under way or still to
+// start reads them with it. A stage chosen while every file shows leaves the filter as it was but changes the rules
+// counted, so the trees' counts are read again beside the panel's (card c77daee41733).
+export function useExplorerFilter(status: LoadStatus, panelFilter: string | null, source: SessionFiles, rulesCounted = ''): ExplorerFilter {
   const latest = useRef('null');
-  const readFor = useRef(`${panelFilter}\n${source.paths.join('\n')}`);
+  const readFor = useRef(`${panelFilter}\n${rulesCounted}\n${source.paths.join('\n')}`);
   const sourceNow = useRef(source);
   latest.current = panelFilter ?? 'null';
   const filesKey = source.paths.join('\n');
@@ -204,10 +206,10 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     status,
   });
   useEffect(() => {
-    const key = `${panelFilter}\n${filesKey}`;
+    const key = `${panelFilter}\n${rulesCounted}\n${filesKey}`;
     if (readFor.current === key) return;
     readFor.current = key;
     if (filter.hasRead && !status.loadingNow) void filter.showAgain();
-  }, [panelFilter, filesKey]);
+  }, [panelFilter, rulesCounted, filesKey]);
   return filter;
 }

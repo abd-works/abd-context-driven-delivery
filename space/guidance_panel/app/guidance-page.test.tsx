@@ -25,7 +25,7 @@ vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
   const { SiteNav } = await import('./knowledge-graph/SiteNav');
   const { sync } = await import('./knowledge-graph/graph/graph-page');
   return {
-    KnowledgeGraphPane: ({ practicesOn, nodeFilter, rulesShownOf, paths }: { practicesOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: unknown) => unknown[]; paths: string[] }) => {
+    KnowledgeGraphPane: ({ practicesOn, nodeFilter, rulesCounted, rulesShownOf, paths }: { practicesOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: unknown) => unknown[]; paths: string[] }) => {
       const [made] = useState(() => (graph.made += 1));
       useEffect(() => sync.start(), []);
       if (graph.fails) throw new Error('the tree has no root');
@@ -38,7 +38,7 @@ vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
           <PaneActions>
             <SiteNav canReload onReload={() => undefined} />
           </PaneActions>
-          <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(rulesShownOf(STORY_WITH_RULE).length)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>
+          <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-counted={rulesCounted ?? undefined} data-rules={String(rulesShownOf(STORY_WITH_RULE).length)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>
         </>
       );
     },
@@ -96,6 +96,10 @@ class GuidancePageServer {
   selections: Record<string, GuidanceSelectionData> = { main: selection(1, ['stories', 'ux']), 'graph-fixes': selection(41, ['stories', 'clean_engineering']) };
   // What each session's selection narrows the graph to, which a press in the panel changes.
   graphFilters: Record<string, Record<string, string[]> | null> = { main: { types: ['Epic'] }, 'graph-fixes': { types: ['Epic', 'Story'] } };
+  // What a press narrows the graph to, and how many violations of the Clean Engineering code's rules the selection
+  // counts after it.
+  filterAfterPress: Record<string, string[]> = { types: ['Epic', 'Story', 'Scenario'], written_in: ['story-map.md'] };
+  codeCountAfterPress = 0;
   // Where every window's messages go, as FixSending keeps it beside the board: Send directly, the chats checking in, and
   // the one chosen, which the chat that opened a page becomes while none is chosen (open_from).
   sendsDirectly = false;
@@ -173,12 +177,14 @@ class GuidancePageServer {
     const name = /^\/session\/(.+)\/(.+)$/.exec(path);
     if (name?.[2] === 'guidance-selection') return this.selections[name[1]];
     if (name?.[2] === 'toggle-guidance') {
-      this.graphFilters[name[1]] = { types: ['Epic', 'Story', 'Scenario'], written_in: ['story-map.md'] };
+      this.graphFilters[name[1]] = this.filterAfterPress;
       const named = String(body.name);
       if (body.part === 'rules') this.rulesOn = this.rulesOn.includes(named) ? this.rulesOn.filter((key) => key !== named) : [...this.rulesOn, named];
       if (body.part === 'cross_file') this.isCrossFile = !this.isCrossFile;
       this.presses += 1;
-      return { ...selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile), files_shown: body.part === 'files' ? body.name : 'session' };
+      const pressed = selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile);
+      const rules = pressed.rules.map((each) => (each.key === 'clean_engineering/code' ? { ...each, violation_count: this.codeCountAfterPress } : each));
+      return { ...pressed, rules, files_shown: body.part === 'files' ? body.name : 'session' };
     }
     if (name?.[2] === 'graph-filter') return this.graphFilters[name[1]];
     // The waiting read of the selection answers once the selection changes elsewhere (changedElsewhere).
@@ -301,6 +307,20 @@ describe('the guidance page opened on the session graph-fixes', () => {
     await screen.findByTestId('graph');
     await userEvent.click(within(screen.getByRole('group', { name: 'Stages' })).getByRole('button', { name: /Implementation/ }));
     await waitFor(() => expect(screen.getByTestId('graph').dataset.filter).toBe('{"types":["Epic","Story","Scenario"],"written_in":["story-map.md"]}'));
+  });
+
+  // Count Violations, The Knowledge Graph counts again when the Person chooses another stage (card c77daee41733): with
+  // every file shown the filter is {} whatever the stages, so the Knowledge Graph is handed what the panel counts too,
+  // and reads its trees again when that changes.
+  it('should give the Knowledge Graph what the panel counts once a stage is pressed, though every file shows and the filter stays {}', async () => {
+    server.graphFilters['graph-fixes'] = {};
+    server.filterAfterPress = {};
+    server.codeCountAfterPress = 1;
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.counted).toBe('stories/story_map:2\nclean_engineering/code:0'));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Stages' })).getByRole('button', { name: /Implementation/ }));
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.counted).toBe('stories/story_map:2\nclean_engineering/code:1'));
+    expect(screen.getByTestId('graph').dataset.filter).toBe('{}');
   });
 
   it('should say it reads the open session until the server answers it', async () => {

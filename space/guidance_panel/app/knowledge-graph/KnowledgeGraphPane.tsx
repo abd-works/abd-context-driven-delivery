@@ -24,14 +24,15 @@ import { api, sync } from './graph/graph-page';
 // read names that session (session) and the files the page lists (paths), as the File Explorer's graph view does, so
 // the tree shows the nodes of those files and never the session another page or chat opened on the same checkout.
 // The tree follows the guidance panel: it holds the practices and patterns the panel has on (practicesOn, patternsOn), loaded
-// once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter;
+// once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter,
+// read again too when what the panel counts changes (rulesCounted), so each node's count stands beside the panel's;
 // its rules and violations show only as the panel's rules are on (rulesShownOf). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
 // onAskPanelAgain asks the guidance panel for its choice again, which Retry does once the pane stopped waiting for it.
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
-  const filter = useExplorerFilter(status, nodeFilter, { session, paths });
+  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, rulesCounted ?? '');
   const graph = useGraphLoad(filter, status, practicesOn === null || patternsOn === null ? null : `${practicesOn};${patternsOn}`);
   const following = useWindowFollowing(filter, nodes);
   // An edit made anywhere, such as by a chat, reads again the entries it changed (GraphChangesFollowed).

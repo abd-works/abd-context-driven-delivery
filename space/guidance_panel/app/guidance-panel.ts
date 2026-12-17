@@ -33,6 +33,11 @@ export class GuidancePanel {
   // What the selection narrows every view of the graph to (session.graph_filter), as one text, so a pane that reads it
   // can tell when it changed; null until it is read for the selection drawn.
   graphFilter: string | null = null;
+  // What the selection whose graph filter is graphFilter counts, each collection of rules by its key with its count, one
+  // to a line: the Knowledge Graph reads its trees again when it changes, so each node's count stands beside the chips,
+  // even while every file shows and a stage pressed leaves the filter as it was (card c77daee41733). Set with
+  // graphFilter, so a press read again changes both at once and the trees are read once; null with it.
+  graphCounted: string | null = null;
   // The version of the selection whose graph filter was asked for last, so an answer about an older one is dropped.
   private filterAskedFor = -1;
   // The open session's patterns; null until a session is open.
@@ -242,6 +247,7 @@ export class GuidancePanel {
     this.openSession = opened;
     this.guidance = null;
     this.graphFilter = null;
+    this.graphCounted = null;
     this.generation += 1;
     this.patterns = new SessionPatterns(this.api, opened.name);
     void this.readPatterns();
@@ -287,6 +293,7 @@ export class GuidancePanel {
       const filter = await this.sessionClient().graphFilter();
       if (generation !== this.generation || version !== this.filterAskedFor) return;
       this.graphFilter = JSON.stringify(filter ?? null);
+      this.graphCounted = (this.guidance?.rules ?? []).map((rules) => `${rules.key}:${rules.violation_count}`).join('\n');
     });
   }
 
