@@ -5000,13 +5000,15 @@ class StoryTestScenarios:
 
     def _merged(self, held: List["Scenario"], read: List["Scenario"], file: str) -> List["Scenario"]:
         """held, a story's scenarios, with each of read, a story test's, merged into the one the map's markdown writes
-        of its name (``_same_scenario``), put in the place of one that writes no steps, or added after them. Two story files in code that
-        write one scenario, such as a shared story and its screen spec, each keep their own."""
+        of its name (``_same_scenario``), put in the place of one that writes no steps when the story test writes some,
+        or added after them. Where neither writes a step, as just after story.new_scenario, the markdown's is kept, so the
+        tools that name it by its scenarios file find it there (card 21d0ecf4fc85). Two story files in code that write one
+        scenario, such as a shared story and its screen spec, each keep their own."""
         for scenario in read:
             index = next((at for at, own in enumerate(held) if _written_in_markdown(own) and _same_scenario(own, scenario)), None)
             if index is None:
                 held.append(scenario)
-            elif not held[index].steps:
+            elif not held[index].steps and scenario.steps:
                 held[index] = scenario
             else:
                 held[index].take_code_of(scenario, file)
