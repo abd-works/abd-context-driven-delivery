@@ -368,7 +368,8 @@ _PLACE_ORDER_SCENARIOS = """## Story: Place Order
 *Then* the basket holds one book
 """
 # A page-tier story test, run by vitest on the page's own components with no browser: the story is the describe at its
-# top, the scenario the describe nested in it, and each of its its one step, as the board's browser story tests write them.
+# top, the scenario the describe nested in it, and each it inside that one step, as the board's browser story tests write
+# them.
 _PAGE_TEST_FILE = f"{_PLACE_ORDER_FOLDER}/place-order.story.ui.test.tsx"
 _PAGE_TEST = """import { describe, expect, it } from 'vitest'
 

@@ -21,8 +21,9 @@ _WORDS = r"(?P<q>['\"`])(?P<words>(?:\\.|(?!(?P=q)).)*)(?P=q)(?=\s*[,)])"
 _VALUE = re.compile(r"\$\{[^{}]*?(?P<column>\w+)\}")
 _COLUMN = re.compile(r"\{(?P<column>\w+)\}")
 # A story or a scenario, `test.describe('Open Any Board', `, or a scenario or a step of one, `test('Open a board', `;
-# in a page-tier story test, run by vitest, `describe('Open Any Board', ` and `it('Then the board shows', `.
-NAMED_CALL = re.compile(rf"\b(?:test(?:\.describe)?|describe|it)\(\s*{_WORDS}", re.S)
+# in a page-tier story test, run by vitest, `describe('Open Any Board', ` and `it('Then the board shows', `; never a
+# call of a member of that name on another object, `rows.it(`.
+NAMED_CALL = re.compile(rf"(?<![\w.$])(?:test(?:\.describe)?|describe|it)\(\s*{_WORDS}", re.S)
 # A step a test names, `step(page, 'When the Person opens it', `.
 STEP_CALL = re.compile(rf"\bstep\(\s*\w+\s*,\s*{_WORDS}", re.S)
 _STEP_KEYWORDS = ("given", "when", "then", "and", "but")

@@ -16,6 +16,9 @@ TIER_SUFFIXES: tuple[tuple[str, str], ...] = (
 # A story test's tier file, named `.story.<tier>.`: the server tier starts a real server and the Playwright tier drives
 # a browser; the shared and domain tiers run in memory.
 _STORY_TIERS = {"shared": "unit", "domain": "unit", "server": "heavy", "heavy": "heavy", "ui": "e2e", "playwright": "e2e", "e2e": "e2e"}
+# A page-tier story test, `{story}.story.ui.test.tsx`, draws the page's own components under vitest with no browser, so
+# it runs in the unit tier, though its name says ui as a browser story test's `.story.ui.spec.ts` does.
+_PAGE_TIER_STORY_TEST = re.compile(r"\.story\.ui\.test\.\w+$")
 # The tier of a module's record a story test's tier file is at: a module that publishes operations through a server has
 # server story tests, and one that shows a page has browser story tests.
 _RECORDED_STORY_TIERS = {"server": "server", "ui": "web", "playwright": "web"}
@@ -47,6 +50,8 @@ _STUB_WORDS = ("patch", "mock", "Mock", "spyOn", "stub", "Stub", "Fake")
 def tier_of(file: str) -> str | None:
     """The tier a spec file's name puts it in; none for a name no tier suffix ends."""
     name = PurePosixPath(file.replace("\\", "/")).name
+    if _PAGE_TIER_STORY_TEST.search(name):
+        return "unit"
     story_tier = re.search(r"\.story\.(\w+)\.", name)
     if story_tier:
         return _STORY_TIERS.get(story_tier.group(1), "unit")
@@ -55,11 +60,11 @@ def tier_of(file: str) -> str | None:
 
 def recorded_tier_of(file: str) -> str | None:
     """The tier of a module's record (unit, server or web) a test file is at: a story test's server tier file is server,
-    its browser tier file is web, and every other unit test is unit. None for a file that is no test, and for a heavy
+    its browser tier file is web, and every other unit test, a page-tier story test among them, is unit. None for a file that is no test, and for a heavy
     or end-to-end spec that is no story test, which the record does not keep."""
     name = PurePosixPath(file.replace("\\", "/")).name
     story_tier = re.search(r"\.story\.(\w+)\.", name)
-    if story_tier and story_tier.group(1) in _RECORDED_STORY_TIERS:
+    if story_tier and story_tier.group(1) in _RECORDED_STORY_TIERS and not _PAGE_TIER_STORY_TEST.search(name):
         return _RECORDED_STORY_TIERS[story_tier.group(1)]
     return "unit" if is_code_file(file) and tier_of(file) == "unit" else None
 

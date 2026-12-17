@@ -40,9 +40,10 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Scenario, Story
 
 # The call and its callback up to the `{` opening the callback's body: `test('Name', async ({ page }) => {`, or, in a
-# page-tier story test, `describe('Name', () => {` and `it('Name', async () => {`.
-_DESCRIBE = re.compile(r"\b(?:test\.)?describe\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
-_TEST = re.compile(r"\b(?:test|it)\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
+# page-tier story test, `describe('Name', () => {` and `it('Name', async () => {`. A call of a member of that name on
+# some other object, such as `rows.it('the first row', ...)`, is neither.
+_DESCRIBE = re.compile(r"(?<![\w.$])(?:test\.)?describe\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
+_TEST = re.compile(r"(?<![\w.$])(?:test|it)\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
 # What says a Playwright file is a screen spec, whatever its name.
 _PLAYWRIGHT_DESCRIBE = re.compile(r"\btest\.describe\(\s*(['\"`])(?P<name>.+?)\1\s*,.*?=>\s*\{", re.S)
 _CHECK = re.compile(r"\bexpect\s*\(")

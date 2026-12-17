@@ -4,6 +4,7 @@ markdown format, its links, and a story test's reader all find the same files.""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path, PurePosixPath
 from typing import Iterable, Iterator, List, Optional
 
@@ -39,13 +40,16 @@ STORY_TESTS_FOLDER = "story_tests"
 # against the real server (`.story.ui.spec`), or a page-tier story test, run by vitest on the page's own components
 # with no browser (`.story.ui.test`). Both say their story and scenarios by their describe names.
 SCREEN_SPEC_STEMS = (".story.ui.spec", ".story.ui.test")
+# A screen spec's name ends in its stem and its language's one extension, so a helper or a backup named after it, such
+# as `orders.story.ui.spec.ts.bak` or `place-order.story.ui.test.helpers.ts`, is no story test.
+_SCREEN_SPEC_NAME = re.compile(rf"(?:{'|'.join(re.escape(stem) for stem in SCREEN_SPEC_STEMS)})\.\w+$")
 
 
 def is_screen_spec_file(file: "str | Path") -> bool:
     """Whether the file at file is a story test that drives a screen, in a browser or on the page's own components: its
-    name holds one of SCREEN_SPEC_STEMS."""
+    name ends in one of SCREEN_SPEC_STEMS and its language's extension."""
     name = str(file).replace("\\", "/").rpartition("/")[2]
-    return any(stem in name for stem in SCREEN_SPEC_STEMS)
+    return bool(_SCREEN_SPEC_NAME.search(name))
 
 
 _MARKDOWN = ".md"
