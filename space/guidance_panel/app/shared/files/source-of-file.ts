@@ -19,23 +19,17 @@ export function sourceOf(file: SessionFileData, members: NodeSourceData[] = []):
   const lines = file.text.split('\n').length
   const headingFolds = file.folds.filter(fold => fold.kind === 'section').map(fold => ({ anchor: fold.name, start_line: fold.range.start_line, end_line: fold.range.end_line }))
   const node = { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, type_label: FILE_NODE, practice: '', path: '', file_named_by_tools: '', source: { file: file.path, start_line: 1, end_line: lines } }
-  return { node, owner: '', files: [file.path], text: file.text, members, heading_folds: headingFolds, reaches: file.reaches }
+  return { node, owner: '', files: [file.path], text: file.text, members, heading_folds: headingFolds, reaches: file.reaches, whole_part: null }
 }
 
 // The whole part of its markdown file a node is written in: where the graph names an epic, a sub-epic or a story by its
-// heading alone, everything below that heading up to the next as high or higher, as the session reads each heading's
-// section (SessionFile.sections). A node whose lines start at no heading,
-// or whose file changed since the graph read it, keeps the lines the graph names.
-export function wholePartOf(source: NodeSourceData, file: SessionFileData | null): NodeSourceData {
+// heading alone, everything below that heading up to the next as high or higher, as the graph answers it with the
+// node's source (NodeSource.whole_part); a node the graph answers no whole part for keeps the lines the graph names.
+export function wholePartOf(source: NodeSourceData): NodeSourceData {
+  const part = source.whole_part
   const lines = source.node.source
-  if (!lines || file?.rendered_form !== 'markdown') return source
-  const sections = file.sections.map(section => ({ anchor: section.name, start_line: section.range.start_line, end_line: section.range.end_line }))
-  const own = sections.find(section => section.start_line === lines.start_line)
-  if (!own || own.end_line <= lines.end_line) return source
-  const part = file.text.split(/\r?\n/).slice(own.start_line - 1, own.end_line)
-  if (part[0]?.trim() !== source.text?.split(/\r?\n/)[0]?.trim()) return source
-  const folds = sections.filter(section => section.start_line >= own.start_line && section.end_line <= own.end_line && section.end_line > section.start_line)
-  return { ...source, node: { ...source.node, source: { ...lines, end_line: own.end_line } }, text: part.join('\n'), heading_folds: folds }
+  if (!part || !lines) return source
+  return { ...source, node: { ...source.node, source: { ...lines, start_line: part.start_line, end_line: part.end_line } }, text: part.text, heading_folds: part.heading_folds }
 }
 
 // A callout as session.file answers it since links to whole files and missing targets carry one; a cdd server lane

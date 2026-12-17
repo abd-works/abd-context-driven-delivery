@@ -63,6 +63,23 @@ with description("a node's source"):
         with it("should name that file as the one it is written in"):
             expect(self.epic.written_files).to(equal([(self.root / STORY_MAP).resolve()]))
 
+        # The Content Viewer shows a chosen epic, sub-epic or story as everything below its heading (review of card
+        # c4f072ef9c9d): the graph answers that part, so the page neither slices the file nor matches a heading's text.
+        with it("should answer an epic's whole part, from its heading up to the next as high, as its section's lines"):
+            part = self.graph.source(self.epic.node_id).whole_part
+            expect((part.start_line, part.end_line)).to(equal((3, 11)))
+
+        with it("should answer the text of its whole part as the file holds it"):
+            expect(self.graph.source(self.epic.node_id).whole_part.text).to(equal("\n".join(STORY_MAP_TEXT.split("\n")[2:11])))
+
+        with it("should fold each heading of its whole part over its section"):
+            folds = self.graph.source(self.epic.node_id).whole_part.heading_folds
+            expect([(fold.anchor, fold.start_line, fold.end_line) for fold in folds]).to(equal([("e-move-work-on-board", 3, 11), ("e-display-board", 9, 11)]))
+
+        with it("should answer no whole part for a story whose lines already run to its section's end"):
+            story = next(node for node in self.graph.practices.opened["stories"].reading.in_graph.nodes() if node.name == "Open Board")
+            expect(self.graph.source(story.node_id).whole_part).to(equal(None))
+
         with context("that is read from a folder, as a module is"):
             with before.all:
                 self.epic.place(Location("board", 1))
@@ -73,6 +90,9 @@ with description("a node's source"):
     with context("that is read from a code file, whose comments open with #"):
         with it("should fold no heading"):
             expect(source_of("space/kanban/ticket.py", CODE_TEXT, 1).heading_folds).to(equal([]))
+
+        with it("should answer no whole part"):
+            expect(source_of("space/kanban/ticket.py", CODE_TEXT, 1).whole_part).to(equal(None))
 
 
 # Seed: Lamp.switch_on, in desk/lamp.py below the class Bulb on lines 1 to 3, calls Bulb.light on lines 14 and 15, and Lamp reaches the

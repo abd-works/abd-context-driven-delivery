@@ -87,7 +87,7 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
 // The files under each session's workpath, and what one of them says.
 const listed = (path: string) => ({ path, exists: true, is_changed: false, link: '', format: 'markdown', fidelities: [], is_listed: true, is_in_changes: true, hidden_by_formats: [] });
 const FILES: Record<string, ReturnType<typeof listed>[]> = { main: [listed('docs/shipping.md')], 'graph-fixes': [listed('docs/cart.md'), listed('docs/order.md')] };
-const opened = (path: string) => ({ path, text: `# What ${path} says\n`, language: 'markdown', rendered_form: 'markdown', comments: [], folds: [], violations: [], changes: [], callouts: [], steps: [], reaches: [], outline_fold_lines: [], sections: [] });
+const opened = (path: string) => ({ path, text: `# What ${path} says\n`, language: 'markdown', rendered_form: 'markdown', comments: [], folds: [], violations: [], changes: [], callouts: [], steps: [], reaches: [], outline_fold_lines: [] });
 
 // The server as the page meets it: abd-cdd with main in the repository and graph-fixes in a checkout of its own.
 class GuidancePageServer {

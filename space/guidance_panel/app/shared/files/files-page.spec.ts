@@ -1016,7 +1016,7 @@ describe("Show The Callouts The File View's Filters Select", () => {
 })
 
 describe('View File In Source View', () => {
-  const ORDER_PY = { path: 'src/order.py', text: 'class Order:\n    def place(self, cart: Cart) -> Order:\n        return self', language: 'python', rendered_form: '', comments: [], changes: [], folds: [], steps: [], callouts: [], reaches: [], violations: [], outline_fold_lines: [], sections: [] }
+  const ORDER_PY = { path: 'src/order.py', text: 'class Order:\n    def place(self, cart: Cart) -> Order:\n        return self', language: 'python', rendered_form: '', comments: [], changes: [], folds: [], steps: [], callouts: [], reaches: [], violations: [], outline_fold_lines: [] }
 
   // big.py is longer than the viewer shows, so session.file refuses it; order.py's source shows at once, while its folds
   // are still being read from the session's graph.

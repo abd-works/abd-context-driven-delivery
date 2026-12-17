@@ -35,6 +35,7 @@ const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
   members: [],
   heading_folds: [],
   reaches: [],
+  whole_part: null,
 })
 
 // A chosen node as an entry of a tree, so an edit's tree drawing, such as a rename's, is drawn on it as on the Knowledge

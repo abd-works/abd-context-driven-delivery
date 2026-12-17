@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Callable, Iterable, Iterator
 
 from harness.graph.edge import Edge
 from harness.graph.fidelities_disagree import FidelitiesDisagree, FidelityWarning
+from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_creation import NodeCreation
@@ -896,6 +897,42 @@ class HeadingFold:
         return self._end_line
 
 
+class NodePart:
+    """The whole part of its markdown file a node named by its heading alone is written in, such as an epic, a sub-epic
+    or a story of a story map: from its heading up to the next heading as high or higher, as the graph keeps the file's
+    sections, with its text and the heading folds in it, which the Content Viewer shows a chosen node as."""
+
+    def __init__(self, start_line: int, end_line: int, text: str, heading_folds: list[HeadingFold]) -> None:
+        self._start_line = start_line
+        self._end_line = end_line
+        self._text = text
+        self._heading_folds = list(heading_folds)
+
+    @property
+    @data_field
+    def start_line(self) -> int:
+        """The line of its heading, numbered as its file's are."""
+        return self._start_line
+
+    @property
+    @data_field
+    def end_line(self) -> int:
+        """The last line of its heading's section."""
+        return self._end_line
+
+    @property
+    @data_field
+    def text(self) -> str:
+        """Its lines as the file holds them, without their line endings."""
+        return self._text
+
+    @property
+    @data_field
+    def heading_folds(self) -> list[HeadingFold]:
+        """Each heading's section in it that runs past its heading, which the source view folds by."""
+        return list(self._heading_folds)
+
+
 class NodeSource(NodeAnswer):
     """A node's source: its file, text, and lines, and the class it belongs to when it is an operation or property. The
     node a person opens also lists every class, operation, and property the loaded graph holds, each as its own source,
@@ -946,13 +983,46 @@ class NodeSource(NodeAnswer):
         """Each heading's section of a node read from a markdown file that runs past its heading, within the node's lines,
         as the graph keeps them on the file's File node (*DocumentFiles*), so the source view folds by them; none for a
         node of any other file, where a line opening with # is a comment."""
-        source = self._node.source
-        if PurePosixPath(source.file or "").suffix.lower() not in _MARKDOWN_SUFFIXES:
-            return []
-        documents = self._node.graph.documents
-        file_node = documents.target(Path(source.root, source.file))
+        file_node = self._markdown_file_node
         if file_node is None:
             return []
-        start, end = source.start_line or 1, source.end_line or source.start_line or 1
-        within = ((section.anchor, section.start_line, min(section.end_line, end)) for section in documents.sections(file_node) if start <= section.start_line <= end)
+        start, end = self._lines
+        within = ((section.anchor, section.start_line, min(section.end_line, end)) for section in self._node.graph.documents.sections(file_node) if start <= section.start_line <= end)
         return [HeadingFold(anchor, first, last) for anchor, first, last in within if last > first]
+
+    @property
+    @data_field
+    def whole_part(self) -> NodePart | None:
+        """For a node of a markdown file whose lines start at a heading and stop before that heading's section ends, such
+        as an epic, a sub-epic or a story named by its heading alone, everything below the heading up to the next as high
+        or higher (*NodePart*): the section the graph keeps on the node's own File node from the same read as the node's
+        lines, with its text and folds, so a view shows the part without reading headings itself. None for a node of any
+        other file, one whose lines already run to its section's end, and one whose file changed by hand since the graph
+        read it, whose sections the graph no longer knows."""
+        file_node = self._markdown_file_node
+        if file_node is None:
+            return None
+        start, end = self._lines
+        sections = self._node.graph.documents.sections(file_node)
+        own = next((section for section in sections if section.start_line == start), None)
+        if own is None or own.end_line <= end:
+            return None
+        try:
+            lines = self._node.graph.file_texts.of(Path(self._node.source.root, self._node.source.file))[own.start_line - 1:own.end_line]
+        except FileChangedOutside:
+            return None
+        folds = [HeadingFold(section.anchor, section.start_line, section.end_line) for section in sections if own.start_line <= section.start_line and section.end_line <= own.end_line and section.end_line > section.start_line]
+        return NodePart(own.start_line, own.end_line, "\n".join(line.rstrip("\r\n") for line in lines), folds)
+
+    @property
+    def _lines(self) -> tuple[int, int]:
+        source = self._node.source
+        return source.start_line or 1, source.end_line or source.start_line or 1
+
+    @property
+    def _markdown_file_node(self) -> Node | None:
+        """The File node the graph keeps for the node's file when that file is markdown; none for any other file."""
+        source = self._node.source
+        if PurePosixPath(source.file or "").suffix.lower() not in _MARKDOWN_SUFFIXES:
+            return None
+        return self._node.graph.documents.target(Path(source.root, source.file))

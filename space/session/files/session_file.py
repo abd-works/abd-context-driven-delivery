@@ -23,7 +23,6 @@ from harness.graph.violation import FoundBy, FoundOn, Violation
 from harness.graph.violation_correction import ViolationCorrection
 from harness.graph.whole_check import files_left_said
 from harness.installation.data_class import SourceFile, data_field
-from harness.markdown.markdown import MarkdownText
 
 from space.session.files.file_comments import PROCESSED, FileComment
 from space.session.files.file_range import LineSpan, Range
@@ -318,18 +317,6 @@ class SessionFile:
         blocks = [fold.range for fold in folds if fold.kind == "block"]
         members = [block for block in blocks if any(_holds(holder, block) for holder in classes) and not any(_holds(outer, block) for outer in blocks)]
         return sorted({member.start_line for member in members})
-
-    @property
-    @data_field
-    def sections(self) -> list[Fold]:
-        """Each heading's section of a markdown file, read from its text as every reader of markdown reads headings
-        (``MarkdownText.sections``), with no folds asked and no graph read: from its heading through its last line
-        with text before the next heading as high or higher, named by the anchor a link names it by. The Content
-        Viewer shows a chosen epic or story down to the next as high by it. None for a file in another language,
-        where a line opening with # is a comment."""
-        if self.language != "markdown":
-            return []
-        return [Fold(self.range(section.start_line, section.end_line), "section", section.anchor) for section in MarkdownText(self.text).sections()]
 
     def _section_folds(self) -> list[Fold]:
         """A fold for each heading's section of a markdown file that runs past its heading, named by its anchor, as the

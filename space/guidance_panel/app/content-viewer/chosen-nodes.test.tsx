@@ -24,9 +24,9 @@ const TEXT: Record<string, string> = {
   [STORY_MAP]: MAP_LINES.join('\n'),
   [DATA]: '{\n  "items": [1]\n}',
 }
-// Each heading's section of a markdown file, as session.file answers them (SessionFile.sections): from the heading through
-// its last line with text before the next heading as high or higher, a # in a fenced block no heading.
-const sectionOf = (path: string, name: string, start_line: number, end_line: number) => ({ kind: 'section', name, range: { path, start_line, end_line, content: '', anchor: name } })
+// Each heading's section of a markdown file, as the graph keeps them on its File node: from the heading through its last
+// line with text before the next heading as high or higher, a # in a fenced block no heading.
+const sectionOf = (path: string, anchor: string, start_line: number, end_line: number) => ({ anchor, start_line, end_line })
 const SECTIONS: Record<string, ReturnType<typeof sectionOf>[]> = {
   [SCENARIOS]: [sectionOf(SCENARIOS, 'add-book-to-cart', 4, 12), sectionOf(SCENARIOS, 'scenario-add-a-book-in-stock', 5, 8), sectionOf(SCENARIOS, 'scenario-refuse-a-book-out-of-stock', 10, 12)],
   [STORY_MAP]: [
@@ -52,12 +52,22 @@ class FakeServer implements CddApi {
   private source(id: string) {
     const { file, start, end } = NODES[id]!
     const text = TEXT[file]!.split('\n').slice(start - 1, end).join('\n')
-    return { node: { node_id: id, name: id, type: '', type_label: '', practice: '', path: '', source: { file, start_line: start, end_line: end } }, owner: '', files: [file], text, members: [], heading_folds: [], reaches: [] }
+    return { node: { node_id: id, name: id, type: '', type_label: '', practice: '', path: '', source: { file, start_line: start, end_line: end } }, owner: '', files: [file], text, members: [], heading_folds: [], reaches: [], whole_part: this.wholePart(file, start, end) }
+  }
+
+  // The whole part the graph answers for a node whose lines start at a heading and stop before its section ends
+  // (NodeSource.whole_part): the section, its text and the folds in it; none for any other node.
+  private wholePart(file: string, start: number, end: number) {
+    const sections = SECTIONS[file] ?? []
+    const own = sections.find(section => section.start_line === start)
+    if (!own || own.end_line <= end) return null
+    const folds = sections.filter(section => section.start_line >= own.start_line && section.end_line <= own.end_line && section.end_line > section.start_line)
+    return { start_line: own.start_line, end_line: own.end_line, text: TEXT[file]!.split('\n').slice(own.start_line - 1, own.end_line).join('\n'), heading_folds: folds }
   }
 
   private file(path: string) {
     const comments = path === SCENARIOS ? [commentOn('C1', 8), commentOn('C2', 12)] : []
-    return { path, text: TEXT[path] ?? '', language: '', rendered_form: path === DATA ? 'json' : 'markdown', comments, folds: [], violations: [], changes: [], steps: [], callouts: CALLOUTS[path] ?? [], reaches: [], outline_fold_lines: [], sections: SECTIONS[path] ?? [] }
+    return { path, text: TEXT[path] ?? '', language: '', rendered_form: path === DATA ? 'json' : 'markdown', comments, folds: [], violations: [], changes: [], steps: [], callouts: CALLOUTS[path] ?? [], reaches: [], outline_fold_lines: [] }
   }
 }
 

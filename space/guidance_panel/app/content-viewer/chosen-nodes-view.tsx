@@ -85,7 +85,7 @@ function NodeBodyView({ page, node }: { page: FilesPage; node: ChosenNode }) {
   const { source: read, file, rule, nodeId, path } = node
   // The node's part with what its lines reach: what the graph answered for the node, then for its file.
   const members = page.members.of(path)
-  const source = useMemo(() => (read ? { ...wholePartOf(read, file), members: [...(read.members ?? []), ...members] } : null), [read, file, members])
+  const source = useMemo(() => (read ? { ...wholePartOf(read), members: [...(read.members ?? []), ...members] } : null), [read, members])
   const [isRendered, setRendered] = useState(!rule)
   useEffect(() => {
     if (rule) setRendered(false)

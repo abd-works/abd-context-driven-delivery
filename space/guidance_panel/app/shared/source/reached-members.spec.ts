@@ -22,6 +22,7 @@ const source = (node_id: string, name: string, type: string, owner: string, file
   text: `${name} body`,
   files: [file],
   heading_folds: [],
+  whole_part: null,
   members: [],
   reaches,
 })

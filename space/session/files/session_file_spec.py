@@ -142,39 +142,6 @@ with description("a session's file opened in the viewer with its folds, once the
                 expect(self.session.file("work/code/constants.py", folds=True).folds).to(equal([]))
 
 
-# Seed: a markdown file whose # Checkout, on line 1, holds ## Place an order on line 3 and ## Pay on line 6, and whose
-# code block on lines 8 to 10 holds a line that reads as a heading.
-_MARKDOWN_FILE = "work/README.md"
-_MARKDOWN_TEXT = "# Checkout\n\n## Place an order\nPick the books.\n\n## Pay\n\n```\n# not a heading\n```\nCard or invoice.\n"
-
-
-# Card c4f072ef9c9d: the Content Viewer read a markdown file's headings a second time to show a chosen epic down to the
-# next epic; the session answers each heading's section with the file's text, with no folds asked and no graph read.
-with description("a session's markdown file opened in the viewer with no folds") as self:
-    with before.all:
-        self.home = ExampleHome()
-        self.session = _session_of_code_files()
-        (Path(self.session.checkout.root) / _MARKDOWN_FILE).write_text(_MARKDOWN_TEXT, encoding="utf-8")
-        with patch.object(SavedGraph, "from_file", side_effect=AssertionError("read what the last validate saved")):
-            opened = self.session.file(_MARKDOWN_FILE)
-            self.sections = [(section.name, section.range.start_line, section.range.end_line) for section in opened.sections]
-            self.folds = opened.folds
-
-    with after.all:
-        shutil.rmtree(Path(self.session.checkout.root), ignore_errors=True)
-        self.home.close()
-
-    with it("should answer each heading's section, from its heading through its last line before the next as high"):
-        expect(self.sections).to(equal([("checkout", 1, 11), ("place-an-order", 3, 4), ("pay", 6, 11)]))
-
-    with it("should answer no fold, since none was asked"):
-        expect(self.folds).to(equal([]))
-
-    with context("that is a code file"):
-        with it("should answer no section, since a line opening with # is a comment there"):
-            expect(self.session.file(_OPENED_FILE).sections).to(equal([]))
-
-
 # Card ff6d88a35590: a session's graph opens by names (card baf9af6cecfc), so a file shown with the rules only the whole
 # working copy finds reads that file into the graph itself, or the view finds nothing of it there.
 _CROSS_FILE = "work/code/module_2.py"
