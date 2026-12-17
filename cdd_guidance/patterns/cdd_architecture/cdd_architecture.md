@@ -374,8 +374,11 @@ Every application ends up showing files: a ticket's outputs, a report's failing 
 |---|---|
 | `list(folder)` | `FolderData`: the folder's entries, each a name, its path, whether it is a folder, and its size |
 | `read(path)` | `FileTextData`: the file's path and text |
+| `reveal(path)` | the file or folder shown in the system's file browser, answered as its folder lists it |
+| `linked_file(diagram, link)` | `LinkedFileData`: the file a diagram's link names, read beside the diagram, its anchor, and whether it is there |
+| `choose_folder(title)` | the folder a person picks in the system's folder chooser; empty when they cancel |
 
-Both refuse a path outside every root with `PathOutsideRootsError`, because the page is open to whatever a request names, and so an application never loads files from outside the session's roots. `read` gives no text for a file that is not there, such as one deleted since a page listed it, because that is an ordinary moment on a page, not a failure. `FileManager` is annotated for TypeScript, so the installer generates its adapter, its routes, and `FileManagerClientGenerated` like any other object's.
+Each refuses a path outside every root with `PathOutsideRootsError`, because the page is open to whatever a request names, and so an application never loads, shows or links to files from outside the session's roots. The session publishes them as its own tools (`session.reveal_file`, `session.diagram_link`, `session.choose_folder`), beside `session.page_files_folder`, the folder an HTML page's own scripts and images are served from, which refuses a folder no session works in. An application's web server reaches them only through the generated `SessionAdapter` and the page through `SessionClientGenerated`: no server checks a path, starts a file browser or opens a dialog of its own, so the one check is never written twice. `read` gives no text for a file that is not there, such as one deleted since a page listed it, because that is an ordinary moment on a page, not a failure. `FileManager` is annotated for TypeScript, so the installer generates its adapter, its routes, and `FileManagerClientGenerated` like any other object's.
 
 **Two shared views come with it.** `FileListViewGenerated` lists a folder and opens what a person picks. `SourceViewGenerated` shows a file's text in Monaco, read-only, scrolled to a line or with a range of lines marked. As with every generated view, an application uses them, composes them, or ignores them; none writes its own file viewer.
 

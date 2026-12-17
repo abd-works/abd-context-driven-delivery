@@ -64,11 +64,11 @@ The *File Explorer* and the *Content Viewer* show the files of the session open 
 
 ### FileBrowser (`shared/files/file-browser.ts`)
 
-- The system's file browser on this machine: Explorer, Finder, or the desktop's file manager. `reveal(path)` has the Files server start it on the file or folder (`/reveal`, `server/file-explorer.ts`); a browser that does not open is a failure told to the chat.
+- The system's file browser on this machine: Explorer, Finder, or the desktop's file manager. `reveal(path)` has the session start it on the file or folder through the session client's `revealFile` (`session.reveal_file`, which refuses a path outside the session's folders); a browser that does not open, or a refused path, is a failure told to the chat.
 
 ### PageFrames (`shared/files/page-frames.ts`)
 
-- The frames an HTML page of the session shows in. `pageOf(path, html)` gives the page a base address in its own folder of the project, under the key the Files server made for the project (`/page-files`, asked once), so the scripts, styles and images it names, and a UX mockup's Story Demo scripts, come from the Files server; the frame runs them with no origin, apart from the page.
+- The frames an HTML page of the session shows in. `pageOf(path, html)` gives the page a base address in its own folder of the project, under the key the Files server made for the folder the session names (`/page-files`, asked once, naming the session; the server asks `session.page_files_folder`, which refuses a folder no session works in), so the scripts, styles and images it names, and a UX mockup's Story Demo scripts, come from the Files server; the frame runs them with no origin, apart from the page.
 
 ### ChatContext (`shared/files/chat-context.ts`)
 
