@@ -1631,7 +1631,43 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
 function sendTypedName(field: HTMLInputElement | HTMLTextAreaElement, node: StoryNodeOnPage, edited: NodeEdited): void {
   const name = field.value.replace(/\s*\n\s*/g, ' ').trim();
   if (!name) { field.value = node.name; return; }
-  if (name !== node.name) void edited.sent({ operation: 'rename', values: { name } }, () => node.saved((tools) => tools.rename(name)), false);
+  if (isNewEntry(name, node.name, node.typed('name'))) void edited.sent({ operation: 'rename', values: { name } }, () => node.saved((tools) => tools.rename(name)), false);
+}
+
+// Whether what a person left in a field is an edit to send: it differs from what the map holds and from what they typed
+// there in an edit that was refused, which the field shows until it saves and only Retry sends again, so leaving a
+// refused field untouched sends nothing. Escape in a field puts back what it showed (typed ?? held), the refused words
+// included, since it takes back only what is being typed now.
+const isNewEntry = (entered: string, held: string, refused: string | undefined): boolean => entered !== held && entered !== refused;
+
+// A text field the browser keeps what is typed into, showing shown, and shown anew whenever shown changes unless the
+// person is in it. A field keyed by what it shows was made anew at each change, the person's own entry drawn on the map
+// included, so the field they had just entered words in lost its focus and caret (card 023f562ce304).
+// A content-editable field holds its words as its text rather than a value, set the same way and drawn first from shown.
+type HoldsWords = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
+const wordsIn = (field: HoldsWords): string => ('value' in field ? field.value : field.textContent ?? '');
+const putWords = (field: HoldsWords, words: string) => { if ('value' in field) field.value = words; else field.textContent = words; };
+
+function useShownIn(shown: string): (field: HoldsWords | null) => void {
+  const held = useRef<HoldsWords | null>(null);
+  useEffect(() => {
+    const field = held.current;
+    if (field && field !== document.activeElement && wordsIn(field) !== shown) putWords(field, shown);
+  }, [shown]);
+  return useCallback((field: HoldsWords | null) => {
+    if (field && !held.current && !('value' in field)) field.textContent = shown;
+    held.current = field;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- shown is drawn once here; the effect draws it anew
+}
+
+type ShownFieldProps<Field> = { shown: string } & Omit<Field, 'defaultValue' | 'value' | 'ref'>;
+
+function ShownInput({ shown, ...props }: ShownFieldProps<React.InputHTMLAttributes<HTMLInputElement>>) {
+  return <input ref={useShownIn(shown)} defaultValue={shown} {...props} />;
+}
+
+function ShownTextArea({ shown, ...props }: ShownFieldProps<React.TextareaHTMLAttributes<HTMLTextAreaElement>>) {
+  return <textarea ref={useShownIn(shown)} defaultValue={shown} {...props} />;
 }
 
 // An epic's or a sub-epic's name, edited in place in its lane and saved on Enter or Tab or when the person leaves it,
@@ -1641,16 +1677,15 @@ function sendTypedName(field: HTMLInputElement | HTMLTextAreaElement, node: Stor
 function LaneNameEditor({ lane, edited }: { lane: EpicOnPage; edited: NodeEdited }) {
   const shown = lane.typed('name') ?? lane.name;
   return (
-    <textarea
-      key={shown}
+    <ShownTextArea
+      shown={shown}
       className="node-label"
       rows={1}
-      defaultValue={shown}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); sendTypedName(e.currentTarget, lane, edited); }
-        if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.value = lane.name; }
+        if (e.key === 'Escape') { e.stopPropagation(); e.currentTarget.value = shown; }
       }}
       onBlur={(e) => sendTypedName(e.currentTarget, lane, edited)}
     />
@@ -1681,18 +1716,17 @@ function IncrementLabel({
       <span className="drag-handle" aria-hidden="true">⠿</span>
       <FoldButton kind="increment" name={increment.name} isFolded={isFolded} onToggle={onToggleFold} glyphs={UPWARDS} />
       <FocusButton name={increment.name} onFocus={onFocus} />
-      <input
-        key={increment.typed('name') ?? increment.name}
+      <ShownInput
+        shown={increment.typed('name') ?? increment.name}
         className="increment-name-input"
         size={Math.max(1, (increment.typed('name') ?? increment.name).length)}
         aria-label={`Increment name for ${increment.name}`}
-        defaultValue={increment.typed('name') ?? increment.name}
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
         onInput={(e) => { e.currentTarget.size = Math.max(1, e.currentTarget.value.length); }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') { e.preventDefault(); sendTypedName(e.currentTarget, increment, edited); }
-          if (e.key === 'Escape') e.currentTarget.value = increment.name;
+          if (e.key === 'Escape') e.currentTarget.value = increment.typed('name') ?? increment.name;
         }}
         onBlur={(e) => sendTypedName(e.currentTarget, increment, edited)}
       />
@@ -1797,20 +1831,19 @@ function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeCli
 function StoryActorEditor({ story, edited }: { story: StoryOnPage; edited: NodeEdited }) {
   const save = (field: HTMLInputElement) => {
     const actor = field.value.trim();
-    if (actor !== story.actor) void edited.sent({ field: 'actor', value: actor }, () => story.saved((tools) => tools.changeActor(actor)), false);
+    if (isNewEntry(actor, story.actor, story.typed('actor'))) void edited.sent({ field: 'actor', value: actor }, () => story.saved((tools) => tools.changeActor(actor)), false);
   };
   return (
-    <input
-      key={story.typed('actor') ?? story.actor}
+    <ShownInput
+      shown={story.typed('actor') ?? story.actor}
       className="story-actor-input"
       aria-label={`Actor of ${story.name}`}
       placeholder="actor"
-      defaultValue={story.typed('actor') ?? story.actor}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') { e.preventDefault(); save(e.currentTarget); }
-        if (e.key === 'Escape') e.currentTarget.value = story.actor;
+        if (e.key === 'Escape') e.currentTarget.value = story.typed('actor') ?? story.actor;
       }}
       onBlur={(e) => save(e.currentTarget)}
     />
@@ -1819,32 +1852,33 @@ function StoryActorEditor({ story, edited }: { story: StoryOnPage; edited: NodeE
 
 // A story's name, edited in place and saved on Enter or when the person leaves it. The field shows the name the map
 // holds and the browser keeps what is typed into it: drawing each key's text back into the field would put the cursor
-// at its start, so the next key would go in before the last. A name the map renames draws the field anew.
+// at its start, so the next key would go in before the last. A name the map renames draws the field anew unless the person is in it.
 // A name as typed into a content-editable field, which gives a space at its end or beside another back as a
 // non-breaking space, made plain text: plain spaces, its ends trimmed, as the story map's file reads a name back.
 const plainName = (typed: string) => typed.replace(/\u00a0/g, ' ').trim();
 
 function StoryNameEditor({ story, edited }: { story: StoryOnPage; edited: NodeEdited }) {
+  const shownIn = useShownIn(story.typed('name') ?? story.name);
   // A content-editable field draws its text only when the story's name changes, so a cleared name is put back by hand.
   const saveName = (field: HTMLElement) => {
     const name = plainName(field.textContent || '');
     if (!name) field.textContent = story.name;
-    else if (name !== story.name) void edited.sent({ operation: 'rename', values: { name } }, () => story.saved((tools) => tools.rename(name)), false);
+    else if (isNewEntry(name, story.name, story.typed('name'))) void edited.sent({ operation: 'rename', values: { name } }, () => story.saved((tools) => tools.rename(name)), false);
   };
   return (
     <div
-      key={story.typed('name') ?? story.name}
+      ref={shownIn}
       className="story-name-input"
       contentEditable={true}
       suppressContentEditableWarning={true}
       onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectWholeName(e.currentTarget); }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); saveName(e.currentTarget); }
-        if (e.key === 'Escape') { e.currentTarget.textContent = story.name; e.currentTarget.blur(); }
+        if (e.key === 'Escape') { e.currentTarget.textContent = story.typed('name') ?? story.name; e.currentTarget.blur(); }
       }}
       onBlur={(e) => saveName(e.currentTarget)}
       onClick={(e) => e.stopPropagation()}
-    >{story.typed('name') ?? story.name}</div>
+    />
   );
 }
 
@@ -2053,19 +2087,18 @@ function ScenarioHeaderControls({ scenario }: { scenario: ScenarioOnPage }) {
       const save = (field: HTMLInputElement) => {
         const name = field.value.trim();
         if (!name) field.value = scenario.name;
-        else if (name !== scenario.name) void edited.sent({ operation: 'rename', values: { name } }, () => scenario.saved((tools) => tools.rename(name)), false);
+        else if (isNewEntry(name, scenario.name, scenario.typed('name'))) void edited.sent({ operation: 'rename', values: { name } }, () => scenario.saved((tools) => tools.rename(name)), false);
       };
       return (<>
-        <input
-          key={scenario.typed('name') ?? scenario.name}
+        <ShownInput
+          shown={scenario.typed('name') ?? scenario.name}
           className="scenario-name-input"
-          defaultValue={scenario.typed('name') ?? scenario.name}
           placeholder="Scenario name…"
           onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(e.currentTarget); }
-            if (e.key === 'Escape') e.currentTarget.value = scenario.name;
+            if (e.key === 'Escape') e.currentTarget.value = scenario.typed('name') ?? scenario.name;
           }}
           onBlur={(e) => save(e.currentTarget)}
         />
@@ -2087,7 +2120,7 @@ function StepEditor({ step }: { step: StepOnPage }) {
     <StoriesNodeViewGenerated node={step} kind="step">{(edited) => {
       const save = (field: HTMLInputElement) => {
         const text = field.value;
-        if (text !== step.text) void edited.sent({ field: 'text', value: text }, () => step.saved((tools) => tools.rename(text)), false);
+        if (isNewEntry(text, step.text, step.typed('text'))) void edited.sent({ field: 'text', value: text }, () => step.saved((tools) => tools.rename(text)), false);
       };
       const pick = (keyword: string) => {
         if (keyword.toLowerCase() !== step.keyword) void edited.sent({ field: 'keyword', value: keyword }, () => step.saved((tools) => tools.editKeyword(keyword)), false);
@@ -2097,11 +2130,10 @@ function StepEditor({ step }: { step: StepOnPage }) {
           <select className="step-type-select" aria-label="Step keyword" value={writtenKeyword(step.keyword)} onChange={(e) => pick(e.target.value)}>
             {step.keywordsTaken.map((each) => <option key={each} value={writtenKeyword(each)}>{each}</option>)}
           </select>
-          <input
-            key={step.typed('text') ?? step.text}
+          <ShownInput
+            shown={step.typed('text') ?? step.text}
             className="step-text-input"
-            defaultValue={step.typed('text') ?? step.text}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(e.currentTarget); } if (e.key === 'Escape') e.currentTarget.value = step.text; }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(e.currentTarget); } if (e.key === 'Escape') e.currentTarget.value = step.typed('text') ?? step.text; }}
             onBlur={(e) => save(e.currentTarget)}
           />
         </span>
@@ -2131,7 +2163,7 @@ function ExampleTableView({ scenario }: { scenario: ScenarioOnPage }) {
                 <td key={column}>
                   {!(column in example.row) ? null : !example.isEditable(column)
                     ? <span className="example-cell-read-only" aria-label={`${column} of ${example.name}`}>{example.row[column]}</span>
-                    : <StoriesNodeViewGenerated node={example} kind="example">{(edited) => <ExampleCellEditor key={example.typed(column) ?? example.row[column]} label={`${column} of ${example.name}`} value={example.row[column]!} shown={example.typed(column) ?? example.row[column]!} onSave={(text) => void edited.sent({ operation: 'editField', values: { field: column, text } }, () => example.saved((tools) => tools.editField(column, text)), false)} />}</StoriesNodeViewGenerated>}
+                    : <StoriesNodeViewGenerated node={example} kind="example">{(edited) => <ExampleCellEditor label={`${column} of ${example.name}`} value={example.row[column]!} shown={example.typed(column) ?? example.row[column]!} onSave={(text) => void edited.sent({ operation: 'editField', values: { field: column, text } }, () => example.saved((tools) => tools.editField(column, text)), false)} />}</StoriesNodeViewGenerated>}
                 </td>
               ))}
               <td><StoriesNodeViewGenerated node={example} kind="example">{(edited) => <RemoveNodeButton title="Delete Example" node={example} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, () => example.saved((tools) => tools.remove()), false)} />}</StoriesNodeViewGenerated></td>
@@ -2147,14 +2179,14 @@ function ExampleTableView({ scenario }: { scenario: ScenarioOnPage }) {
 // One cell of an example's row, saved when it changes and the person leaves it or presses Enter.
 // The cell shows shown, what the person typed in an edit that was refused, else value, what the row holds.
 function ExampleCellEditor({ label, value, shown, onSave }: { label: string; value: string; shown: string; onSave: (value: string) => void }) {
-  const save = (field: HTMLInputElement) => { if (field.value !== value) onSave(field.value); };
+  const save = (field: HTMLInputElement) => { if (isNewEntry(field.value, value, shown)) onSave(field.value); };
   return (
-    <input
+    <ShownInput
+      shown={shown}
       className="example-cell-input"
       aria-label={label}
-      defaultValue={shown}
       onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(e.currentTarget); } if (e.key === 'Escape') e.currentTarget.value = value; }}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(e.currentTarget); } if (e.key === 'Escape') e.currentTarget.value = shown; }}
       onBlur={(e) => save(e.currentTarget)}
     />
   );
@@ -2167,20 +2199,19 @@ function DescriptionEditor({ node, kind }: { node: StoryNodeOnPage<DescribedNode
     <StoriesNodeViewGenerated node={node} kind={kind}>{(edited) => {
       const save = (field: HTMLTextAreaElement) => {
         const text = field.value;
-        if (text.trim() !== node.description) void edited.sent({ field: 'descriptionText', value: text }, () => node.saved((tools) => tools.editDescription(text)), false);
+        if (isNewEntry(text.trim(), node.description, node.typed('descriptionText')?.trim())) void edited.sent({ field: 'descriptionText', value: text }, () => node.saved((tools) => tools.editDescription(text)), false);
       };
       return (
         <div className="description-section">
           <div className="section-heading"><span>Description</span></div>
-          <textarea
-            key={node.typed('descriptionText') ?? node.description}
+          <ShownTextArea
+            shown={node.typed('descriptionText') ?? node.description}
             className="description-input"
             aria-label={`Description of ${node.name}`}
-            defaultValue={node.typed('descriptionText') ?? node.description}
             placeholder="What the story map says about it…"
             onClick={(e) => e.stopPropagation()}
             onBlur={(e) => save(e.currentTarget)}
-            onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.value = node.description; }}
+            onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.value = node.typed('descriptionText') ?? node.description; }}
           />
         </div>
       );

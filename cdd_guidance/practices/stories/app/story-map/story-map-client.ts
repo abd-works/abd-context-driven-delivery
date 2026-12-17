@@ -47,13 +47,17 @@ const EDITS_OF: Record<Adding['kind'], (made: NodeReference) => { moveBefore(oth
   and: made => new StepEdits(made.file, made.read_path),
 }
 
-// What entry typed into the field of a node's view named field: a field's value, a rename's name, an example cell's text.
-function typedIn(entry: NodeEntry, field: string): string | undefined {
-  if ('field' in entry) return entry.field === field ? String(entry.value) : undefined
-  if (entry.operation === 'rename' && field === 'name') return String(entry.values.name)
-  if (entry.operation === 'editField' && entry.values.field === field) return String(entry.values.text)
-  return undefined
+// The field of a node's view entry was typed into, and what it typed there: a field's value, a rename's name, an
+// example cell's text; none for an entry typed in no field, such as a removal.
+function typedIn(entry: NodeEntry): { field: string; typed: string } | null {
+  if ('field' in entry) return { field: entry.field, typed: String(entry.value) }
+  if (entry.operation === 'rename') return { field: 'name', typed: String(entry.values.name) }
+  if (entry.operation === 'editField') return { field: String(entry.values.field), typed: String(entry.values.text) }
+  return null
 }
+
+// What a refused entry is kept by: its node's path and the field it was typed in, so each field of a node keeps its own.
+const keptAt = (path: string, field: string): string => `${path}\n${field}`
 
 // The node the first edit of answer made, named as its tools name it; none when it made none.
 function madeBy(answer: BatchAnsweredData): NodeReference | null {
@@ -105,10 +109,11 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // The new node the person is naming, shown where its add puts it with nothing sent yet: the edit that places it, and
   // the add that sends it under the name typed. One at a time; a second add pressed takes its place.
   private beingNamed: { shown: ShownEdit; add: (name: string) => Answer } | null = null
-  // What the person entered on each node in an edit the story map's tools refused, by the node's path: the drawing is
-  // taken back, but the field the person typed in keeps showing what they typed until Retry saves it or they dismiss the
-  // failure (typedRefused, forgetRefused), so a refusal never throws their words away.
-  private readonly refusedEntries = new Map<string, NodeEntry>()
+  // What the person typed in each field of a node in an edit the story map's tools refused, by the node's path and the
+  // field (keptAt): the drawing is taken back, but the field the person typed in keeps showing what they typed until
+  // Retry saves it or they dismiss the failure (typedRefused, forgetRefused), so a refusal never throws their words
+  // away, and a second field refused on the same node never takes away the first's.
+  private readonly refusedEntries = new Map<string, string>()
   // While an add is begun, what it would add is kept here rather than sent.
   private keptUnsent: ((added: Omit<Adding, 'read_path'>) => void) | null = null
 
@@ -142,25 +147,28 @@ export class StoryMapClient extends StoryMapClientGenerated {
   }
 
   // What the person entered on the node at path, drawn on the map at once (enteredOn) while send saves it; a refused
-  // entry is kept for the field it was typed in before its drawing is taken back, and let go once one saves.
+  // entry is kept for the field it was typed in before its drawing is taken back, and let go once it saves.
   async entered(path: string, entry: NodeEntry, send: () => Answer): Answer {
-    const answer = await this.edited(path, enteredOn(path, entry), async () => {
+    const typed = typedIn(entry)
+    const kept = (refused: boolean) => {
+      if (!typed) return
+      if (refused) this.refusedEntries.set(keptAt(path, typed.field), typed.typed)
+      else this.refusedEntries.delete(keptAt(path, typed.field))
+    }
+    return this.edited(path, enteredOn(path, entry), async () => {
       const answered = await send().catch((failure: unknown) => {
-        this.refusedEntries.set(path, entry)
+        kept(true)
         throw failure
       })
-      if (answered) this.refusedEntries.delete(path)
-      else this.refusedEntries.set(path, entry)
+      kept(!answered)
       return answered
     })
-    return answer
   }
 
   // What the person typed into field of the node at path in an edit that was refused; none once it saved or the
   // failure was dismissed.
   typedRefused(path: string, field: string): string | undefined {
-    const entry = this.refusedEntries.get(path)
-    return entry && typedIn(entry, field)
+    return this.refusedEntries.get(keptAt(path, field))
   }
 
   // The failure dismissed: each field shows what the map holds again.
@@ -363,7 +371,8 @@ export class StoryMapClient extends StoryMapClientGenerated {
     return this.sentAfterTheOthers(shown.read_path, placing, () => this.placingSent(shown), () => placing)
   }
 
-  // The move of the node added as shown sent; nothing when its add was refused, as the add said so already.
+  // The move of the node added as shown sent; nothing when its add was refused, as the add said so already. Whatever
+  // stops the move, the file holds the node last under its parent, so the map is read again.
   private async placingSent(shown: Adding): Promise<void> {
     const made = this.madeAs.get(shown.read_path)
     if (!made) return
@@ -372,8 +381,8 @@ export class StoryMapClient extends StoryMapClientGenerated {
     try {
       await this.batched(placing)
     } catch (failure) {
-      if (!(failure instanceof NotSaved)) throw failure
       await this.readAgain()
+      if (!(failure instanceof NotSaved)) throw failure
       throw new AddedButNotPlaced(failure.message, () => this.placed(shown))
     }
   }

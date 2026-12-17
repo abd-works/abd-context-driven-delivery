@@ -673,9 +673,10 @@ describe('a card or lane edit the story map tools refuse', () => {
     { field: "an example's cell", tool: '/edit-field', typed: 'not running', was: 'running', entered: typed => typedInto(screen.getByRole('textbox', { name: 'status of Story UI editor' }), typed), element: () => screen.getByRole('textbox', { name: 'status of Story UI editor' }), shows: () => (screen.getByRole('textbox', { name: 'status of Story UI editor' }) as HTMLInputElement).value },
     { field: "a sub-epic's lane name", tool: '/rename', typed: 'Open Editor Apps From Chat Bar', was: SUB_EPIC_NAME, entered: typed => typedInto(laneField(), typed), element: laneField, shows: () => laneField().value },
   ]
-  // Words typed over what a field shows, without leaving it: a content-editable field's text, else its value.
+  // Words typed over what a field shows, without leaving it: a content-editable field's text (jsdom has no
+  // isContentEditable), else its value.
   const retyped = (field: HTMLElement, typed: string) => {
-    if (field.isContentEditable) field.textContent = typed
+    if (field.getAttribute('contenteditable') === 'true') field.textContent = typed
     else fireEvent.change(field, { target: { value: typed } })
   }
   // The page opened on the map with its story open, the board's server refusing the first call to each of tools, then
@@ -696,7 +697,7 @@ describe('a card or lane edit the story map tools refuse', () => {
     return posted
   }
 
-  for (const { field, tool, typed, was, entered, shows } of fields) {
+  for (const { field, tool, typed, was, entered, element, shows } of fields) {
     describe(`in ${field}`, () => {
       it('should keep what the person typed in the field once the edit is refused', async () => {
         await openedRefusingOnce(tool)
@@ -736,8 +737,9 @@ describe('a card or lane edit the story map tools refuse', () => {
         await openedRefusingOnce(tool)
         entered(typed)
         await screen.findByRole('button', { name: 'Retry' })
-        retyped(element(), 'half typed')
-        fireEvent.keyDown(element(), { key: 'Escape' })
+        const field = element()
+        retyped(field, 'half typed')
+        fireEvent.keyDown(field, { key: 'Escape' })
         expect(shows()).toBe(typed)
       })
     })
@@ -764,6 +766,16 @@ describe('a card or lane edit the story map tools refuse', () => {
     typedInto(actorField(), 'Clerk', 'Enter')
     await screen.findByRole('button', { name: 'Retry' })
     expect(document.activeElement).toBe(actorField())
+  })
+
+  it("should keep the focus in a story's name field once its rename is refused", async () => {
+    await openedRefusingOnce('/rename')
+    const name = storyNameField()
+    name.focus()
+    name.textContent = 'Open Story UI Beside The Chat'
+    fireEvent.keyDown(name, { key: 'Enter' })
+    await screen.findByRole('button', { name: 'Retry' })
+    expect([document.activeElement, storyNameField().textContent]).toEqual([name, 'Open Story UI Beside The Chat'])
   })
 
   it('should keep the focus in a field the person moved to before the refusal of another field of the same story arrived', async () => {
