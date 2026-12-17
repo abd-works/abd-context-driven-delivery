@@ -612,6 +612,7 @@ class GuidanceSelection:
                 self._keep_master(fields, formats, master)
             try:
                 chosen_formats = self._format_fields(groups, formats or [])
+                self._followed_in_log(groups, chosen_formats)
             except Exception as failure:  # noqa: BLE001 - a fidelity's formats never stop the press; the failure is logged
                 not_followed.append(failure)
                 return
@@ -646,6 +647,15 @@ class GuidanceSelection:
         set on again it is not the master until made so again."""
         made = fields.guidance.master_format if master is None else master
         fields.guidance.master_format = made if made in formats else ""
+
+    def _followed_in_log(self, groups: dict[str, FormatGroup], chosen_formats: dict[tuple[str, str], list[str]]) -> None:
+        """Have the change log follow the formats each fidelity a group offers is about to keep chosen (chosen_formats,
+        by its practice and name), as its own toggle has it follow them (``FidelitySessionOutput.follow_in_log``), before
+        the session says so."""
+        offering = {(fidelity.practice_guidance.key, fidelity.name): fidelity.session_output for group in groups.values() for fidelity in group.offering}
+        for key, chosen in chosen_formats.items():
+            now = offering[key].chosen_formats
+            offering[key].follow_in_log([name for name in chosen if name not in now], [name for name in now if name not in chosen])
 
     def _format_fields(self, groups: dict[str, FormatGroup], formats: list[str]) -> dict[tuple[str, str], list[str]]:
         """The formats each fidelity offering a group keeps chosen once exactly the groups called formats are chosen,

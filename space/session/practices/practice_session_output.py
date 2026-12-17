@@ -317,9 +317,8 @@ class FidelitySessionOutput:
         if not names:
             return self
         changed = [name for name in names if (name in self.chosen_formats) != is_chosen]
-        if is_chosen and changed:
-            # Before the session says it is chosen, so no synch meanwhile writes it the changes it is not owed.
-            self._started_in_log(changed)
+        # Before the session says it is chosen, so no synch meanwhile writes it the changes it is not owed.
+        self.follow_in_log(changed if is_chosen else [], [] if is_chosen else changed)
         defaults = self.formats.switched_on
         # Decided before the change, from the formats and files as they were: once chosen, the formats are compared.
         drawn_from_nothing = bool(changed) and bool(self.drawn_from) and not self.is_compared
@@ -336,11 +335,20 @@ class FidelitySessionOutput:
                 fields.drawn_from = ""
 
         self._change(chosen, f"format {', '.join(names)} {'chosen' if is_chosen else 'left out'}")
-        if not is_chosen:
-            for name in changed:
-                self._session.session_graph.changes.keep_following(FidelityFormat.of(self._fidelity, name))
         self._session.guidance.changed()
         return self
+
+    def follow_in_log(self, chosen: list[str], left_out: list[str]) -> None:
+        """Keep the session's change log in step with formats this fidelity is about to have chosen or left out, before
+        the session says so, whatever chooses them, a fidelity's own toggle (``choose_formats``) or a format chip of
+        the guidance panel: each newly chosen whose files are there already starts where the log stands
+        (``_started_in_log``), and each left out keeps its place, so it is owed what is edited until it is chosen again.
+        A chip that chose Python for the scenarios of session graph-fixes without this left it no place, so it was
+        written 1,250 old changes from the log's start (GitHub #287)."""
+        if chosen:
+            self._started_in_log(chosen)
+        for name in left_out:
+            self._session.session_graph.changes.keep_following(FidelityFormat.of(self._fidelity, name))
 
     def _started_in_log(self, names: list[str]) -> None:
         """Have each format of names, newly chosen, start where the session's change log stands when its practice has a

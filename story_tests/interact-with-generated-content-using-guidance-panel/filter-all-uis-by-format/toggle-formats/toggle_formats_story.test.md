@@ -68,3 +68,17 @@ Intended (issue #144, 2026-12-06; issue #146, 2026-12-07): a chat bar chip, stag
   *And* the code chip shows Master  
 *When* the Person presses the code chip on the guidance panel  
 *Then* the code chip shows Off
+
+#### Scenario: Start a format chosen by its chip where the change log stands
+
+*Given* checkout-flow's scenarios are chosen in markdown alone and its story tests in Python, and a scenario was renamed since  
+*When* the Person presses the code chip on the guidance panel  
+*Then* the scenarios' Python starts where the change log stands, owed none of the edits made before  
+  *And* the next synch writes no story test
+
+#### Scenario: Pass the edits another fidelity wrote in the same story test
+
+*Given* checkout-flow's scenarios' Python stands behind a scenario removed and added again, which the story tests' Python wrote in the same story test  
+*When* graph.synch writes what each chosen format waits for  
+*Then* the scenarios' Python passes the removal and the addition, telling no failure  
+  *And* the story test keeps the scenario

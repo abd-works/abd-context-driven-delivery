@@ -25,7 +25,7 @@ class _Fidelity:
         self.practice_guidance = SimpleNamespace(key=practice)
         self.session_output = SimpleNamespace(
             offered_formats=list(offered), chosen_formats=list(offered),
-            formats=SimpleNamespace(wanted_from=lambda in_group: list(in_group)), is_compared=True,
+            formats=SimpleNamespace(wanted_from=lambda in_group: list(in_group)), is_compared=True, follow_in_log=lambda chosen, left_out: None,
         )
 
 

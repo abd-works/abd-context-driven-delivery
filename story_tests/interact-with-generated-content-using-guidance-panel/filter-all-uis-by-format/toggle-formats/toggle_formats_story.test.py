@@ -13,6 +13,10 @@ from space.session.practices.guidance_selection import UnknownSelectionName
 from space.session.session_record import SessionRecord
 from story_test import and_, but_, given, scenario, story, then, when
 
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import CHOSEN, EPIC, FILES, JAVASCRIPT, MAP, ONE_BOOK, PYTHON, SCENARIOS, STORY, Shop
+from harness.agent_tools.tool_call import ToolCall
+from harness.graph.change_log import FidelityFormat
+
 # Epic: Filter All UIs By Format
 
 
@@ -25,6 +29,31 @@ def open_panel() -> GuidancePageProject:
 def format_states(guidance: dict) -> dict[str, str]:
     """Each format chip of a guidance selection as the panel shows it: Off, On or Master."""
     return {group["label"]: "Master" if group["is_master"] else "On" if group["is_chosen"] else "Off" for group in guidance["formats"]}
+
+
+SCENARIOS_PYTHON = FidelityFormat("stories", "scenarios", "python")
+
+
+class EditedShop(Shop):
+    """The Bookshop with its story tests chosen in Python alone and its scenarios in markdown alone, a scenario renamed
+    and a story added since: what a format chosen later is or is not owed (GitHub #287)."""
+
+    @property
+    def session(self):
+        return ToolCall({}, self.project).session
+
+    def synched(self) -> tuple[list, list]:
+        """What a synch leaves waiting, and the files it wrote."""
+        before = {file: self.text(file) for file in self.files}
+        waiting = self.call("graph.synch")["waiting"]
+        return waiting, [file for file in self.files if self.text(file) != before.get(file)]
+
+
+def edited_shop() -> EditedShop:
+    shop = EditedShop({file: text for file, text in FILES.items() if file != JAVASCRIPT}, chosen=tuple(each for each in CHOSEN if each[1] not in ("typescript", "javascript")))
+    shop.call("scenario.rename", file=SCENARIOS, read_path=ONE_BOOK, name="Add a single Book")
+    shop.call("epic.new_story", file=MAP, read_path=f"{EPIC}/fill-cart", name="Wrap Book")
+    return shop
 
 
 # Story: Toggle Formats
@@ -104,3 +133,26 @@ with story("Toggle Formats"):
             self.page.press("format" if format_states(self.page.guidance())["code"] == "Master" else "master", "code")
         with then("the code chip shows Off"):
             expect(format_states(self.page.guidance())["code"]).to(equal("Off"))
+    with scenario("Start a format chosen by its chip where the change log stands"):
+        with given("checkout-flow's scenarios are chosen in markdown alone and its story tests in Python, and a scenario was renamed since"):
+            self.shop = edited_shop()
+            self.shop.session.guidance.select(["specification"], None, ["markdown"])
+        with when("the Person presses the code chip on the guidance panel"):
+            self.shop.session.toggle_guidance("format", "code")
+        with then("the scenarios' Python starts where the change log stands, owed none of the edits made before"):
+            expect(self.shop.graph.changes.behind(SCENARIOS_PYTHON)).to(equal(0))
+        with and_("the next synch writes no story test"):
+            expect(self.shop.synched()).to(equal(([], [])))
+    with scenario("Pass the edits another fidelity wrote in the same story test"):
+        with given("checkout-flow's scenarios' Python stands behind a scenario removed and added again, which the story tests' Python wrote in the same story test"):
+            self.shop = edited_shop()
+            self.shop.call("scenario.remove", file=SCENARIOS, read_path=f"{STORY}/add-a-single-book")
+            self.shop.call("story.new_scenario", file=SCENARIOS, read_path=STORY, name="Add a single Book")
+            # Chosen as the guidance panel chose it before #287: no place in the change log.
+            self.shop.session.record.update(lambda fields: setattr(fields.practice("stories").fidelity("scenarios"), "formats", ["markdown", "python"]), "python chosen for the scenarios by an older CDD")
+        with when("graph.synch writes what each chosen format waits for"):
+            self.synched = self.shop.synched()
+        with then("the scenarios' Python passes the removal and the addition, telling no failure"):
+            expect((self.synched, self.shop.graph.changes.waiting_for(SCENARIOS_PYTHON), self.shop.graph.changes.failure_of("python"))).to(equal((([], []), [], "")))
+        with and_("the story test keeps the scenario"):
+            expect("Add a single Book" in self.shop.text(PYTHON)).to(equal(True))

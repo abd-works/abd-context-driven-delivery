@@ -106,7 +106,7 @@ class _FiledGraph(_ShopGraph):
     def __init__(self, folder: Path) -> None:
         super().__init__(folder)
         shop = SimpleNamespace(reading=SimpleNamespace(in_graph=SimpleNamespace(nodes_at_path=lambda path: [])))
-        self.practices = SimpleNamespace(named=lambda practice: shop, roots_by_key={})
+        self.practices = SimpleNamespace(named=lambda practice: shop, roots_by_key={}, held={})
 
 
 class _BehindNode:
@@ -225,7 +225,7 @@ class _DrawnGraph(_ShopGraph):
         super().__init__(folder)
         self.reads = SimpleNamespace(unchanging=lambda practices: nullcontext())
         shop = SimpleNamespace(fidelities=[], reading=SimpleNamespace(in_graph=SimpleNamespace(source_root=str(folder))))
-        self.practices = SimpleNamespace(named=lambda practice: shop, roots_by_key={})
+        self.practices = SimpleNamespace(named=lambda practice: shop, roots_by_key={}, held={})
 
     @property
     def active_fidelity_formats(self) -> list[FidelityFormat]:

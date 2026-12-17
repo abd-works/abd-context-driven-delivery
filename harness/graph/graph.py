@@ -3126,7 +3126,7 @@ class Graph(GraphExplorer):
                 pass
             return len(behind) - len(self.changes.waiting_for(written))
         held = FilesHeldBack(self.changes, written, lambda: self.practices.named(written.practice).reading.in_graph)
-        for change in behind:
+        for change in self._left_unwritten_where_shared(written, behind):
             if synch.is_turn_over:
                 break
             if (written.key, change.position) in synch.failed or held.holds(change):
@@ -3141,6 +3141,37 @@ class Graph(GraphExplorer):
             else:
                 held.leave(change)
         return len(behind) - len(self.changes.waiting_for(written))
+
+    def _left_unwritten_where_shared(self, written: FidelityFormat, behind: list[NodeChange]) -> list[NodeChange]:
+        """Of behind, the changes a fidelity's format (written) waits for, those no other fidelity of its practice
+        writing every file of that format it declares (``_writing_its_files``) holds: those files hold the rest, which
+        written passes, or takes behind an earlier one that waits, without writing them again. Python, chosen for the
+        scenarios of session graph-fixes from the guidance panel with no place in the change log, went over 1,250
+        changes the story tests' Python had written into the same story tests, and told a scenario removed and added
+        again since as a failure (GitHub #287)."""
+        sharing = self._writing_its_files(written)
+        if not sharing:
+            return behind
+        log, left = self.changes, []
+        for change in behind:
+            if not any(log.holds(each, change.position) for each in sharing):
+                left.append(change)
+            elif left:
+                log.took(written, change.position)
+            else:
+                log.passed(written, change.position)
+        return left
+
+    def _writing_its_files(self, written: FidelityFormat) -> list[FidelityFormat]:
+        """Each other fidelity of written's practice whose files declared in written's format take in every file written
+        declares in it, as the story tests' Python takes in the scenarios' Python: a change one of them holds is in
+        written's files already."""
+        fidelities = [fidelity for practice in self.practices.held.values() for fidelity in practice.fidelities if fidelity.practice_guidance.key == written.practice]
+        own = next((fidelity for fidelity in fidelities if fidelity.name == written.fidelity), None)
+        declared = set(own.declared.paths_in(written.format)) if own is not None else set()
+        if not declared:
+            return []
+        return [FidelityFormat.of(fidelity, written.format) for fidelity in fidelities if fidelity is not own and declared <= set(fidelity.declared.paths_in(written.format))]
 
     def files_reached_by(self, change: NodeChange, written: FidelityFormat) -> None:
         """On a graph opened by names, read what change reaches before a fidelity's format (written) has it written, as
