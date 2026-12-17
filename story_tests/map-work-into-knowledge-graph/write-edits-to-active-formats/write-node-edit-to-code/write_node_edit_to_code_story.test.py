@@ -340,6 +340,51 @@ PAGE_WRITTEN = {
 }
 
 
+# The change log whose append takes a parameter `before` its body reads, beside a spec of the project that imports
+# `before` from mamba, and the graph that imports ChangeLog alone from it (card 3558b4728417): the Python code writer
+# imports what a base or a type names, joined to an import of its module the file has, wraps the doc comment it writes,
+# and imports no parameter it took off.
+CHANGE_LOG_BEFORE_TEXT = CLASS_CODE_TEXT.replace(
+    "    def append(self, change: NodeChange) -> NodeChange:\n        return self._write(change)\n",
+    "    def append(self, change: NodeChange, before: int = 0) -> NodeChange:\n        return self._write(change) if before >= 0 else change\n",
+)
+EDITED_GRAPH_TEXT = CLASS_USER_TEXT.replace("    def edited(self, change):\n", "    def edited(self, change) -> None:\n")
+IMPORTS_SPEC = "harness/graph/change_log_spec.py"
+IMPORTS_SPEC_TEXT = """from mamba import before, describe, it
+
+
+with describe("the change log"):
+    with before.each:
+        self.kept = 0
+
+    with it("should keep a change"):
+        pass
+"""
+IMPORTS_FILES = {CLASS_CODE: CHANGE_LOG_BEFORE_TEXT, CLASS_USER: EDITED_GRAPH_TEXT, IMPORTS_SPEC: IMPORTS_SPEC_TEXT}
+LONG_DESCRIPTION = (
+    "The session's record of every edit, kept in the order the edits were made, so each format writes them in that order "
+    "and a format that falls behind takes up the edits it has not written yet from the position it passed last."
+)
+# Each example's node tool and its arguments.
+IMPORTS_EDITS = {
+    "example-1": ("ooad-class.set_bases", {"file": CLASS_CODE, "read_path": "graph/change-log", "bases": ["TypedDict"]}),
+    "example-2": ("ooad-class.edit_member", {"file": CLASS_USER, "read_path": "graph/edited-graph", "member": "graph/edited-graph/edited", "declaration": "edited(change: NodeChange): None"}),
+    "example-3": ("ooad-class.edit_description", {"file": CLASS_CODE, "read_path": "graph/change-log", "description": LONG_DESCRIPTION}),
+    "example-4": ("ooad-class.edit_member", {"file": CLASS_CODE, "read_path": "graph/change-log", "member": "graph/change-log/append", "declaration": "append(change: NodeChange): NodeChange"}),
+}
+# What each example leaves its file holding.
+IMPORTS_WRITTEN = {
+    "example-1": CHANGE_LOG_BEFORE_TEXT.replace('"""The change log."""\n', '"""The change log."""\n\nfrom typing import TypedDict\n', 1).replace("class ChangeLog:", "class ChangeLog(TypedDict):"),
+    "example-2": EDITED_GRAPH_TEXT.replace("import ChangeLog\n", "import ChangeLog, NodeChange\n").replace("    def edited(self, change) -> None:", "    def edited(self, change: NodeChange) -> None:"),
+    "example-3": CHANGE_LOG_BEFORE_TEXT.replace(
+        '    """The session\'s record of every edit."""',
+        '    """The session\'s record of every edit, kept in the order the edits were made, so each format writes them in that\n'
+        '    order and a format that falls behind takes up the edits it has not written yet from the position it passed last."""',
+    ),
+    "example-4": CLASS_CODE_TEXT.replace("        return self._write(change)\n", "        return self._write(change) if before >= 0 else change\n", 1),
+}
+
+
 # Story: Write Node Edit To Code
 # Actor: Agent
 with story("Write Node Edit To Code"):
@@ -722,14 +767,14 @@ with story("Write Node Edit To Code"):
     with scenario("A class's member edit is written into its code by rendering the class through the code format's adapter | typescript | harness/graph/change-log.ts | takes off | operation | append(change: NodeChange): NodeChange | no method append"):
         with given("the markdown format is active for the Clean Engineering practice's model, and typescript for its code"):
             self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_TS_CODE: CLASS_TS_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "typescript"})
-        with and_("harness/graph/change-log.ts declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
+        with and_("graph/change-log.ts declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
             pass
         with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
             # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass.read_again_from_span
             #   -> PersistentNode.write_in("typescript", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("typescript")
             self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append")
-        with then("harness/graph/change-log.ts holds no method append, every other line as it was, as the typescript format's adapter renders the edited class"):
+        with then("graph/change-log.ts holds no method append, every other line as it was, as the typescript format's adapter renders the edited class"):
             expect((self.project.root / CLASS_TS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_TS_CODE_TEXT.replace('  append(change: NodeChange): NodeChange {\n    return this.write(change)\n  }\n\n', '')))
         with and_("the knowledge graph holds the class's members as a read of the files does now"):
             held = self.project.members_held("graph/change-log")
@@ -740,14 +785,14 @@ with story("Write Node Edit To Code"):
     with scenario("A class's member edit is written into its code by rendering the class through the code format's adapter | typescript | harness/graph/change-log.ts | renames to add | operation | append(change: NodeChange): NodeChange | add(change: NodeChange): NodeChange { in place of append(...) {"):
         with given("the markdown format is active for the Clean Engineering practice's model, and typescript for its code"):
             self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_TS_CODE: CLASS_TS_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "typescript"})
-        with and_("harness/graph/change-log.ts declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
+        with and_("graph/change-log.ts declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
             pass
         with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
             # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass.read_again_from_span
             #   -> PersistentNode.write_in("typescript", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("typescript")
             self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append", name="add")
-        with then("harness/graph/change-log.ts holds add(change: NodeChange): NodeChange { in place of append(...) {, every other line as it was, as the typescript format's adapter renders the edited class"):
+        with then("graph/change-log.ts holds add(change: NodeChange): NodeChange { in place of append(...) {, every other line as it was, as the typescript format's adapter renders the edited class"):
             expect((self.project.root / CLASS_TS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_TS_CODE_TEXT.replace('  append(', '  add(')))
         with and_("the knowledge graph holds the class's members as a read of the files does now"):
             held = self.project.members_held("graph/change-log")
@@ -1133,3 +1178,22 @@ with story("Write Node Edit To Code"):
         with and_("`harness/graph/change_log.py` holds the hand edit and *ChangeLog*'s `append` as it was, and the card of *ChangeLog* is as it was"):
             files = {file: (self.project.root / file).read_text(encoding="utf-8") for file in (CLASS_CODE, CLASS_MODEL)}
             expect(files).to(equal({CLASS_CODE: KEPT_CHANGE_TEXT, CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT}))
+    with scenario("A Python class edit writes the imports its code needs to load, joined to those it has, and wraps its doc comment"):
+        # examples: example-1, example-2, example-3, example-4
+        # outline-examples: {"example-1": {"edit": "gives the base `TypedDict`, which no file of the project declares, to", "class": "ChangeLog", "file": "harness/graph/change_log.py", "result": "from typing import TypedDict` after its doc comment, and `class ChangeLog(TypedDict):"}, "example-2": {"edit": "gives `edited(change: NodeChange)`, whose type comes from the module it imports *ChangeLog* from, to the operation `edited` of", "class": "EditedGraph", "file": "harness/graph/edited_graph.py", "result": "`from harness.graph.change_log import ChangeLog, NodeChange` as its one import of that module"}, "example-3": {"edit": "writes a description longer than a line of code, given on one line, of", "class": "ChangeLog", "file": "harness/graph/change_log.py", "result": "the doc comment of *ChangeLog* wrapped at 120 columns, its words as given"}, "example-4": {"edit": "takes the parameter `before`, which the body still reads, off the operation `append` of", "class": "ChangeLog", "file": "harness/graph/change_log.py", "result": "def append(self, change: NodeChange) -> NodeChange:` and no import of `before"}}
+        with given("the markdown format is active for the Clean Engineering practice's model, and python for its code, and `{file}` declares the class *{class}*, beside a spec of the project that imports `before` from mamba"):
+            self.projects = {row: CodeProject(IMPORTS_FILES, "clean_engineering", {"model": "markdown", "code": "python"}) for row in IMPORTS_EDITS}
+        with when("the Agent {edit} the class *{class}* through its node tool, naming it by its code"):
+            # Agent -> ooad-class.set_bases | edit_member | edit_description -> PersistentNode.persist(change)
+            #   -> OoadClass.span_edited -> BaseImports.modules_of | TypeImports.told -> PythonImports.with_lines
+            #   -> PythonClass.opening | PythonMemberHead (doc comment wrapped) -> NodeLines.rendered_over -> ChangeLog.passed("python")
+            for row, (tool, arguments) in IMPORTS_EDITS.items():
+                self.projects[row].call_from_chat(tool, **arguments)
+        with then("`{file}` holds {result}, every other line as it was, and Python loads it"):
+            written = {row: (self.projects[row].root / arguments["file"]).read_text(encoding="utf-8") for row, (_, arguments) in IMPORTS_EDITS.items()}
+            expect(written).to(equal(IMPORTS_WRITTEN))
+            for row, text in written.items():
+                compile(text, IMPORTS_EDITS[row][1]["file"], "exec")
+        with and_("the python format has passed the edit in the Change Log"):
+            for row, project in self.projects.items():
+                expect((row, project.passed("python"))).to(equal((row, project.last_change)))

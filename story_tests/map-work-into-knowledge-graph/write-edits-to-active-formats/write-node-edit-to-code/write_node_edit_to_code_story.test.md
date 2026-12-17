@@ -361,3 +361,19 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
 *Then* the edit is refused, naming *KeptChange* as a class that extends *NodeChange* and holds `append` already  
   *And* `harness/graph/change_log.py` holds the hand edit and *ChangeLog*'s `append` as it was, and the card of *ChangeLog* is as it was
 
+#### Scenario Outline: A Python class edit writes the imports its code needs to load, joined to those it has, and wraps its doc comment
+
+*Given* the markdown format is active for the Clean Engineering practice's model, and python for its code, and `{file}` declares the class *{class}*, beside a spec of the project that imports `before` from mamba  
+*When* the **Agent** {edit} the class *{class}* through its node tool, naming it by its code  
+*Then* `{file}` holds {result}, every other line as it was, and Python loads it  
+  *And* the python format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
+
+##### Examples
+
+| edit | class | file | result |
+| --- | --- | --- | --- |
+| gives the base `TypedDict`, which no file of the project declares, to | ChangeLog | harness/graph/change_log.py | `from typing import TypedDict` after its doc comment, and `class ChangeLog(TypedDict):` |
+| gives `edited(change: NodeChange)`, whose type comes from the module it imports *ChangeLog* from, to the operation `edited` of | EditedGraph | harness/graph/edited_graph.py | `from harness.graph.change_log import ChangeLog, NodeChange` as its one import of that module |
+| writes a description longer than a line of code, given on one line, of | ChangeLog | harness/graph/change_log.py | the doc comment of *ChangeLog* wrapped at 120 columns, its words as given |
+| takes the parameter `before`, which the body still reads, off the operation `append` of | ChangeLog | harness/graph/change_log.py | `def append(self, change: NodeChange) -> NodeChange:` and no import of `before` |
+
