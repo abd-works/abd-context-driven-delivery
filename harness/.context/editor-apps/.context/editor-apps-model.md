@@ -30,7 +30,7 @@ This increment adds **three new types and three named failures** and extends **t
 
 What an app is, how far it has got (installed, running), and how it is readied. Until this increment the chat bar worked this out in TypeScript (`board-server.ts`: `runningBoardUrl`, `openedBoard`) for the board only, and *BoardPage* rebuilt the board's page; both moved here, so the chat bar, the board and an agent ready every app the same way.
 
-Decided while coding (implementation, 2026-11-12): *App* lives in harness/diagnostics, beside *ServerHealth*, not in harness/installation, because `open` is an `@mcp` operation and harness/installation imports no harness/mcp (harness/mcp imports it). harness/graph sits below harness/diagnostics, so the Graph app is made and registered in `harness/apps/app.py` from `GRAPH_APP_PORTS`. An *App* takes its folder and its server's ports rather than an *AppPorts*: a ports file names several servers (the Graph app's `app` and `web`), and the Story UI editor's folder (`cdd_guidance/practices/stories/app`) is not the folder of the board's ports file that it answers on.
+Decided while coding (implementation, 2026-11-12): *App* lives in harness/diagnostics, beside *ServerHealth*, not in harness/installation, because `open` is an `@mcp` operation and harness/installation imports no harness/mcp (harness/mcp imports it). harness/graph sits below harness/diagnostics, so the Graph app is made and registered in `harness/apps/app.py` from `GRAPH_APP_PORTS`. An *App* takes its folder and its server's ports rather than an *AppPorts*: a ports file names several servers (the Graph app's `app` and `web`), and the Story UI editor's folder (`cdd_guidance/practices/stories/client/story_editor`) is not the folder of the board's ports file that it answers on.
 
 ### App
 
@@ -248,7 +248,7 @@ Its `rebuild` is `App.install` of the CDD Kanban's *App* (`KANBAN_APP`); `script
 
 ## cdd_guidance/practices/stories/model
 
-Canonical: `cdd_guidance/practices/stories/model/story_map.py`, `opened_story_map.py`; spec `story_map_edits_spec.py`. The story map's backend moves out of TypeScript: the Story UI's `StoryMapModel`, `EpicModel`, `SubEpicModel`, `StoryMap`, `ScenarioModel` and `StoryMapRepository` (`stories.ts`, `stories-server.ts`) are not carried into `cdd_guidance/practices/stories/app`, and the page uses the generated clients of these Python classes. No JSON story map is kept: an edit saves the map in the file it was read from and renders it to the chosen formats.
+Canonical: `cdd_guidance/practices/stories/model/story_map.py`, `opened_story_map.py`; spec `story_map_edits_spec.py`. The story map's backend moves out of TypeScript: the Story UI's `StoryMapModel`, `EpicModel`, `SubEpicModel`, `StoryMap`, `ScenarioModel` and `StoryMapRepository` (`stories.ts`, `stories-server.ts`) are not carried into `cdd_guidance/practices/stories/client/story_editor`, and the page uses the generated clients of these Python classes. No JSON story map is kept: an edit saves the map in the file it was read from and renders it to the chosen formats.
 
 Every edit answers the **story map**, not the node it changed (`standard-mutation-response`): the page redraws the whole map as its file now holds it.
 
