@@ -18,14 +18,15 @@ const TREES = new ExplorerTrees([entry('', [entry('sell-books', [entry('sell-boo
 
 const REMOVED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book/add-one', path_after: null }];
 
-// The pane's filter over trees, whose session reads each branch with read.
-function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>): ExplorerFilter {
-  const session = { graphBranch: read } as unknown as SessionClientGenerated;
+// The pane's filter over trees, whose session reads each branch with read, and the whole trees with readTrees; drawn
+// keeps the edits drawn on them.
+function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null): ExplorerFilter {
+  const session = { graphBranch: read, graphTrees: readTrees } as unknown as SessionClientGenerated;
   const shown = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map.md'] };
   return new ExplorerFilter({
     trees: [TREES, () => undefined],
     saving: [{ state: 'idle' }, () => undefined],
-    drawn: new DrawnEdits(TREES, () => undefined, carryFirstIds),
+    drawn,
     shown: { current: shown },
     panelFilter: { current: JSON.stringify(shown.filter) },
     source: { current: { session, paths: shown.paths } },
@@ -98,5 +99,74 @@ describe('a Knowledge Graph an edit is sent through', () => {
     await filter.sent((trees) => trees.withRenamed('id:sell-books', 'Sell Books Online'), async () => ({ edits: [] }));
     await new Promise((settled) => setTimeout(settled, 0));
     expect(graphTrees).not.toHaveBeenCalled();
+  });
+});
+
+// A read the test answers, or fails, when it chooses.
+function held<T>() {
+  let answer: (value: T) => void = () => undefined;
+  let fail: (reason: Error) => void = () => undefined;
+  const asked = new Promise<T>((resolve, reject) => { answer = resolve; fail = reject; });
+  return { asked, answer, fail };
+}
+
+const RENAMED = (trees: ExplorerTrees) => trees.withRenamed('id:sell-books', 'Sell Books Online');
+
+// Card 60dfd59f4774, from the review of card 38c7226e5cc5: a read of the trees that failed, answered nothing, or was
+// dropped for a filter changed while it was out never landed, so each edit answered after it started stayed kept for good
+// and was drawn again on every later read.
+describe('a Knowledge Graph whose read begun before an edit answered ends without landing', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('should let the edit go once a branch read fails', async () => {
+    vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
+    const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
+    const branch = held<ExplorerEntryData | null>();
+    const filter = filterReading(() => branch.asked, drawn);
+    const opened = filter.openBranch('id:sell-books');
+    await filter.sent(RENAMED, async () => null);
+    branch.fail(new Error('The server answered 500 to /session/graph_branch.'));
+    await opened;
+    expect(drawn.editsDrawn).toBe(0);
+  });
+
+  it('should let the edit go once a branch read answers that the graph no longer holds the node', async () => {
+    const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
+    const branch = held<ExplorerEntryData | null>();
+    const filter = filterReading(() => branch.asked, drawn);
+    const opened = filter.openBranch('id:sell-books');
+    await filter.sent(RENAMED, async () => null);
+    branch.answer(null);
+    await opened;
+    expect(drawn.editsDrawn).toBe(0);
+  });
+
+  it('should let the edit go once a read of the trees fails', async () => {
+    const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
+    const trees = held<unknown>();
+    const filter = filterReading(async () => null, drawn, () => trees.asked);
+    const shown = filter.show();
+    shown.catch(() => undefined);
+    await filter.sent(RENAMED, async () => null);
+    trees.fail(new Error('The server answered 500 to /session/graph_trees.'));
+    await expect(shown).rejects.toThrow('500');
+    expect(drawn.editsDrawn).toBe(0);
+  });
+
+  // The read made again for the new filter lands, and no read older than the one shown holds an edit, so this one lets
+  // the edit go already; kept so a change to how show() reads again does not bring the leak back.
+  it('should let the edit go once a read of the trees is dropped for a filter changed while it was out', async () => {
+    const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
+    const reads = [held<unknown>(), held<unknown>()];
+    const asked = [...reads];
+    const filter = filterReading(async () => null, drawn, () => asked.shift()!.asked);
+    const shown = filter.show();
+    await filter.sent(RENAMED, async () => null);
+    (filter as unknown as { state: { panelFilter: { current: string } } }).state.panelFilter.current = JSON.stringify({ stories: ['check-out'] });
+    reads[0].answer({ trees: [] });
+    await new Promise((settled) => setTimeout(settled, 0));
+    reads[1].answer({ trees: [] });
+    await shown;
+    expect(drawn.editsDrawn).toBe(0);
   });
 });

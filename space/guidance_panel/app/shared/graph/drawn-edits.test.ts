@@ -143,6 +143,47 @@ describe('Edits drawn on the Knowledge Graph trees', () => {
     });
   });
 
+  // Card 60dfd59f4774, from the review of card 38c7226e5cc5: a read that failed, or that its view dropped for a filter
+  // changed while it was out, never landed, so every edit answered after it started stayed kept for good.
+  describe('with a read begun before an edit answered that ends without landing', () => {
+    it('should let the edit go', async () => {
+      const { drawn } = editsOnTwoEpics();
+      drawn.read(mapOf('sell', 'ship'), drawn.reading());
+      const failed = drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.abandoned(failed);
+      expect(drawn.editsDrawn).toBe(0);
+    });
+
+    it('should still show the edit', async () => {
+      const { drawn, epics } = editsOnTwoEpics();
+      drawn.read(mapOf('sell', 'ship'), drawn.reading());
+      const failed = drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.abandoned(failed);
+      expect(epics()).toEqual(['sell', 'ship', 'gift']);
+    });
+
+    it('should keep the edit while another read begun before its answer is still out', async () => {
+      const { drawn } = editsOnTwoEpics();
+      drawn.read(mapOf('sell', 'ship'), drawn.reading());
+      const failed = drawn.reading();
+      drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.abandoned(failed);
+      expect(drawn.editsDrawn).toBe(1);
+    });
+
+    it('should change nothing once the read has landed', async () => {
+      const { drawn, epics } = editsOnTwoEpics();
+      const whole = drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.read(mapOf('sell', 'ship'), whole);
+      drawn.abandoned(whole);
+      expect(epics()).toEqual(['sell', 'ship', 'gift']);
+    });
+  });
+
   describe('with two edits sent quickly, the second answering first', () => {
     it('should draw both until a read shows them', async () => {
       const { drawn, epics } = editsOnTwoEpics();
