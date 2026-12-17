@@ -84,11 +84,11 @@ describe('the formats of a session in the Files app', () => {
     })
 
     describe('with a session that refuses', () => {
-      it('should say what the session said, and go back to waiting for a press', async () => {
-        const { session, formats } = alignment(new FakeSession(diagnosis()))
+      it("should hand the band what the session said, which the guidance panel's error icon tells of, and go back to waiting for a press", async () => {
+        const { session, band, formats } = alignment(new FakeSession(diagnosis()))
         session.refusal = 'no session at .sessions/checkout-flow/session.json'
         await formats.diagnose()
-        expect([formats.state.step, formats.state.problem]).toEqual(['idle', 'The formats were not diagnosed: no session at .sessions/checkout-flow/session.json'])
+        expect([formats.state.step, band.shown]).toEqual(['idle', [{ failure: 'The formats were not diagnosed: no session at .sessions/checkout-flow/session.json', context: 'Diagnosing the formats of the session, calling format-alignment.diagnose_alignment', kind: '' }]])
       })
     })
   })

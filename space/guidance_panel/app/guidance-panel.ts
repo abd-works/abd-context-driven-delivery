@@ -44,7 +44,6 @@ export class GuidancePanel {
   graphCounted: string | null = null;
   // The failure of each read of the choice the panes that show the graph wait on, by what the read is, the last failed
   // last: each read clears its own once its answer is used (card 95738975cad4).
-  private readonly choiceFailures = new Map<string, string>();
   // The version of the selection whose graph filter was asked for last, so an answer about an older one is dropped.
   private filterAskedFor = -1;
   // The read of the graph filter under way, so a Retry waits on it rather than asking again; null while none runs.
@@ -97,11 +96,6 @@ export class GuidancePanel {
   // The panes, each on or off; null until they are read.
   get panes(): PaneData[] | null {
     return this.shownPanes;
-  }
-
-  /** why the choice the panes that show the graph wait on is still missing, in the panel's own words: the failure of its last read that has not answered since, each read clearing its own once its answer is used; the Knowledge Graph says it beside Retry */
-  get choiceFailure(): string {
-    return [...this.choiceFailures.values()].at(-1) ?? '';
   }
 
   // The practices on, as one text, so a pane that reads them can tell when they changed; null until they are read.
@@ -304,7 +298,6 @@ export class GuidancePanel {
     this.guidance = null;
     this.graphFilter = null;
     this.graphCounted = null;
-    this.choiceFailures.clear();
     this.stagesReading = null;
     this.generation += 1;
     this.patterns = new SessionPatterns(this.api, opened.name);
@@ -334,13 +327,12 @@ export class GuidancePanel {
   }
 
   // Reads the open session's stages and practices, waiting for the next change once they are read; kept as the read under
-  // way until it ends (stagesReading). A read that answers about the session open says its failure no longer.
+  // way until it ends (stagesReading).
   private readStages(generation: number): Promise<boolean> {
     const reading = this.attempt(STAGES_READ, async () => {
       const session = this.sessionClient();
       this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version) : await session.guidanceSelection(), generation);
-      if (generation === this.generation) this.choiceFailures.delete(STAGES_READ);
-    }, (failure) => this.keepChoiceFailure(STAGES_READ, failure, generation)).finally(() => {
+    }).finally(() => {
       if (this.stagesReading === reading) this.stagesReading = null;
     });
     this.stagesReading = reading;
@@ -373,26 +365,17 @@ export class GuidancePanel {
       if (generation !== this.generation || version !== this.filterAskedFor) return;
       this.graphFilter = JSON.stringify(filter ?? null);
       this.graphCounted = (this.guidance?.rules ?? []).map((rules) => `${rules.key}:${rules.violation_count}`).join('\n');
-      this.choiceFailures.delete(FILTER_READ);
-    }, (failure) => this.keepChoiceFailure(FILTER_READ, failure, generation));
+    });
   }
 
-  // The failure of read, kept as the last; a failure of a read about the session before says nothing of the choice the
-  // panes wait on now.
-  private keepChoiceFailure(read: string, failure: string, generation: number): void {
-    if (generation !== this.generation) return;
-    this.choiceFailures.delete(read);
-    this.choiceFailures.set(read, failure);
-  }
-
-  // Each failure is told to failed, and to kept, which holds it where a view says it beside what it left missing.
-  private async attempt(what: string, work: () => Promise<void>, kept: (failure: string) => void = () => undefined): Promise<boolean> {
+  // Each failure is told to failed, which puts it on the guidance panel's error icon; no view says it beside what it left
+  // missing.
+  private async attempt(what: string, work: () => Promise<void>): Promise<boolean> {
     try {
       await work();
       return true;
     } catch (cause) {
       const failure = `${what} failed: ${reasonOf(cause)}`;
-      kept(failure);
       this.failed(failure, `${what} in the guidance panel`);
       return false;
     } finally {

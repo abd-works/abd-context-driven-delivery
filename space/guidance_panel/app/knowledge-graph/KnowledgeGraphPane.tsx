@@ -29,9 +29,9 @@ import { api, sync } from './graph/graph-page';
 // its rules and violations show only as the panel's rules are on (rulesShownOf). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
 // onAskPanelAgain asks the guidance panel for what it has not answered, which Retry does once the pane stopped waiting for
-// it; panelFailure is the failure of the panel's last read of its choice, said beside Retry (GuidancePanel.choiceFailure).
+// it; why the panel did not answer shows on the guidance panel's error icon, never in this pane.
 // onOpenViolations opens a practice's violations in the right panel, as a press on a count in the tree asks.
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', panelFailure = '', rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; panelFailure?: string; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths }, rulesCounted ?? '');
@@ -62,7 +62,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
         </PaneActions>
         {panelWait.isOverdue ? (
           <p className="load-said" role="status">
-            {PANEL_UNANSWERED}{panelFailure ? ` ${panelFailure}` : ''}{' '}
+            {PANEL_UNANSWERED}{' '}
             <button type="button" className="btn-refresh" onClick={panelWait.retry}>
               Retry
             </button>
@@ -137,7 +137,6 @@ function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShow
         loading={status.loading || waitingFor !== ''}
         loadingLabel={waitingFor || status.label}
         loadingLog={status.log}
-        error={status.error}
         selectedIds={ids}
         activeRule={rule}
         rulesShownOf={rulesShownOf}

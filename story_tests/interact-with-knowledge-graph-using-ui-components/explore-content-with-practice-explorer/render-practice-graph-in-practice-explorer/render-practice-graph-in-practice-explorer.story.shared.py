@@ -391,7 +391,7 @@ def _(s):
     def _(world):
         raise NotImplementedError
 
-    @s.and_("when the guidance panel's last read failed, it says that failure in the panel's own words")
+    @s.and_("when the guidance panel's last read failed, the pane draws no failure, and the failure shows on the guidance panel's error icon")
     def _(world):
         raise NotImplementedError
 
@@ -399,7 +399,7 @@ def _(s):
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "A read of the trees that ends without trees says what happened")
 def _(s):
     # examples: read fails, read holds nothing
-    # outline-examples: {"read fails": {"example": "read fails", "ends": "fails with the cdd server's error", "said": "the server's error, with Copy for AI"}, "read holds nothing": {"example": "read holds nothing", "ends": "answers no tree", "said": "the session's graph holds no node of the chosen stages, practices and formats in the files the page lists"}}
+    # outline-examples: {"read fails": {"example": "read fails", "ends": "fails with the cdd server's error", "said": "nothing of the failure, which shows on the guidance panel's error icon with the server's error"}, "read holds nothing": {"example": "read holds nothing", "ends": "answers no tree", "said": "the session's graph holds no node of the chosen stages, practices and formats in the files the page lists"}}
     @s.given("the Knowledge Graph pane reads checkout-flow's graph for the guidance panel's choice")
     def _(world):
         raise NotImplementedError

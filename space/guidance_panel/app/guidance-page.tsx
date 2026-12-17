@@ -52,7 +52,7 @@ export function GuidancePage() {
   const rightPanel = useMemo(() => (shownFiles ? new RightPanel(shownFiles) : null), [shownFiles]);
   return (
     <div className="guidance-page">
-      <GuidancePanelView panel={panel} rightPanel={rightPanel} comments={shownFiles?.sessionComments ?? null} look={look} />
+      <GuidancePanelView panel={panel} rightPanel={rightPanel} comments={shownFiles?.sessionComments ?? null} look={look} failures={failures} files={shownFiles} />
       <div className="guidance-page-body">
         <SessionCommentsContext.Provider value={shownFiles?.sessionComments ?? null}>
           <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, panel.graphCounted, files, (practice) => void rightPanel?.openPractice(practice, panel.fidelitiesCountedOf(practice))) : null} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
@@ -84,11 +84,11 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
 // The Knowledge Graph on the page's files: it reads the page's session for the files the page lists, the nodes chosen
 // are the page's, and it shows the rules the guidance panel has on, as the File Explorer's graph list does, and reads
 // its trees again when what the panel counts changes (graphCounted), so its counts stand beside the chips. Its Retry reads
-// again only what the panel has not answered (readMissingChoice), and says why beside it (choiceFailure). A press on a
+// again only what the panel has not answered (readMissingChoice); why it did not answer shows on the error icon. A press on a
 // count in its tree opens that practice's violations over every fidelity the panel counts in the right panel.
 function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, graphCounted, files, openViolations }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; graphCounted: string | null; files: FilesPage; openViolations: (practice: string) => void }) {
   useFilesState(files);
-  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesCounted={graphCounted} panelFailure={panel.choiceFailure} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} onAskPanelAgain={() => void panel.readMissingChoice()} onOpenViolations={openViolations} />;
+  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesCounted={graphCounted} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} onAskPanelAgain={() => void panel.readMissingChoice()} onOpenViolations={openViolations} />;
 }
 
 // A failure nothing caught is shown on the page and sent to the chat that opened it.

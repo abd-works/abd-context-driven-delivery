@@ -787,26 +787,23 @@ describe('Show A Graph Read That Failed', () => {
   const drawn = (page: FilesPage) => () => render(createElement(FilesGraphView, { page })).unmount()
 
   describe("with session.graph_trees answering a failure's text instead of the trees", () => {
-    it('should hold no tree and show the failure in place of the graph', async () => {
+    it("should hold no tree and put the failure on the page's failures, which the error icon tells of", async () => {
       const server = new FakeFilesServer()
       server.treesAnswer = LANE_FAILURE
       const { page, stop } = await showingGraph(server)
       stop()
-      expect([page.state.graph.trees, page.state.graph.isReading, page.state.graph.problem]).toEqual([[], false, expect.stringContaining(LANE_FAILURE)])
+      expect([page.state.graph.trees, page.state.graph.isReading, page.state.failures.map(shown => shown.failure)]).toEqual([[], false, [expect.stringContaining(LANE_FAILURE)]])
     })
 
-    it('should copy the failure for the chat when the Person presses Copy for AI', async () => {
+    it('should draw no failure in place of the graph', async () => {
       const server = new FakeFilesServer()
       server.treesAnswer = LANE_FAILURE
       const { page, stop } = await showingGraph(server)
       stop()
-      const copied: string[] = []
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void copied.push(text) }, configurable: true })
       const view = render(createElement(FilesGraphView, { page }))
-      fireEvent.click(view.getByRole('button', { name: 'Copy for AI' }))
-      await settled()
+      const drawn = view.container.textContent ?? ''
       view.unmount()
-      expect(copied).toEqual([page.state.graph.problem])
+      expect(drawn).not.toContain(LANE_FAILURE)
     })
 
     it('should name session.graph_trees in the failure when it answers an error', async () => {
@@ -814,7 +811,7 @@ describe('Show A Graph Read That Failed', () => {
       server.treesAnswer = { error: LANE_FAILURE }
       const { page, stop } = await showingGraph(server)
       stop()
-      expect(page.state.graph.problem).toContain('session.graph_trees')
+      expect(page.state.failures.map(shown => shown.failure)).toEqual([expect.stringContaining('session.graph_trees')])
     })
   })
 
@@ -826,7 +823,7 @@ describe('Show A Graph Read That Failed', () => {
       await page.graph.read()
       await page.graph.edits.sent(trees => trees, async () => null)
       stop()
-      expect([page.state.graph.trees, page.state.graph.problem]).toEqual([[], expect.stringContaining(LANE_FAILURE)])
+      expect([page.state.graph.trees, page.state.failures.map(shown => shown.failure)]).toEqual([[], [expect.stringContaining(LANE_FAILURE)]])
     })
   })
 

@@ -38,7 +38,6 @@ export function FormatAlignmentView({ page }: { page: FilesPage }) {
         ) : null}
       </div>
       </PaneActions>
-      {state.problem ? <p className="format-alignment-problem" role="alert">{state.problem}</p> : null}
       {state.aligned.length ? <AlignedFilesView aligned={state.aligned} /> : null}
       {state.failures.length ? <AlignmentFailuresView formats={formats} failures={state.failures} /> : null}
       {isShown && state.gaps.length ? <AlignmentGapsView formats={formats} gaps={state.gaps} /> : null}

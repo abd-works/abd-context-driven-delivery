@@ -4,8 +4,6 @@ import { ViolationCount, violationsSaid } from '@guidance-app/violation-count';
 import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees, labelOf, rowsBelow } from '../../shared/graph/explorer-trees';
 import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
-import { reasonOf } from '@cdd/cdd-page-failures';
-import { failures } from './graph-page';
 import { LoadProgressView } from '../../shared/graph/LoadProgressView';
 import { NodeCommentView } from '../../shared/files/node-comment-view';
 import { NodeGraphView, nodeDragging, useDragEndedWhenGone, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
@@ -15,7 +13,6 @@ type GraphViewProps = {
   loading: boolean;
   loadingLabel?: string;
   loadingLog?: string[];
-  error: string;
   selectedIds: string[];
   activeRule: string;
   // Whether the guidance panel's Rules is on: off, no entry shows its rules or is marked as breaking one.
@@ -65,18 +62,10 @@ class OpenEntries {
   }
 }
 
-export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedIds, activeRule, rulesShownOf, onSelect, onOpenBranch, editing, onOpenViolations }: GraphViewProps) {
+export function GraphView({ trees, loading, loadingLabel, loadingLog = [], selectedIds, activeRule, rulesShownOf, onSelect, onOpenBranch, editing, onOpenViolations }: GraphViewProps) {
   const opened = new OpenEntries(useState<ReadonlySet<string>>(() => new Set()));
   return (
     <div className="panel" data-testid="practice-graph-tree">
-      {error && !loading ? (
-        <div className="scan-error empty-state" data-testid="scan-error">
-          <button type="button" className="copy-diagnosis" onClick={() => void copyDiagnosis(error)}>
-            Copy for AI
-          </button>
-          <pre>{error}</pre>
-        </div>
-      ) : null}
       <ul className="tree">
         {trees.entries.map((node) => (
           <TreeNode key={node.node.node_id || node.node.name} node={node} around={aroundOf(trees.entries, node, null)} trees={trees} opened={opened} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} onOpenViolations={onOpenViolations} />
@@ -369,13 +358,4 @@ function TreeTwist({ opens, open, label, testId, onToggle }: { opens: boolean; o
       {open ? '▼' : '▶'}
     </button>
   );
-}
-
-// The diagnosis copied for a person to paste to an agent; a copy the browser refuses is shown and sent to the chat.
-async function copyDiagnosis(error: string) {
-  try {
-    await navigator.clipboard.writeText(error);
-  } catch (cause) {
-    failures.fail(`The diagnosis was not copied: ${reasonOf(cause)}`, 'Copy for AI in the Graph app');
-  }
 }

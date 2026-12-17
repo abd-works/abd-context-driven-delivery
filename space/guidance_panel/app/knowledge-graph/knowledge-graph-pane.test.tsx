@@ -13,6 +13,7 @@ import { ChosenNodes } from '../shared/files/chosen-nodes';
 import { linkTo } from '../shared/files/panel-of-files';
 import { ExplorerTrees } from '../shared/graph/explorer-trees';
 import { GraphView } from './graph/GraphView';
+import { failures } from './graph/graph-page';
 import type { BatchAnsweredData, ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
 import type { GuidanceSelectionData } from '@cdd/space/session/session';
 import { useFilesState } from '../shared/files/use-files-state';
@@ -838,7 +839,8 @@ it("should load the open session's graph as it opens and show its classes", asyn
   ]);
 });
 
-it('should show the backend traceback instead of loading forever', async () => {
+// The person, 2026-12-17: "fix errors SHOULD NOT DISPLAY IN KG OR ANY OF THE UI you need to notify the icon on the panel".
+it("should send the backend traceback to the page's failures instead of loading forever, drawing none in the pane", async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -860,12 +862,8 @@ it('should show the backend traceback instead of loading forever', async () => {
     }),
   );
   render(<PanesOfPage />);
-  const error = await screen.findByTestId('scan-error');
-  expect(error.textContent).toContain('I just encountered an error doing graph_trees');
-  expect(error.textContent).toContain('Please diagnose and fix');
-  expect(error.textContent).toContain('Traceback (most recent call last)');
-  expect(screen.getByRole('button', { name: 'Copy for AI' })).toBeTruthy();
-  expect(screen.queryByTestId('extraction-progress')).toBeNull();
+  await waitFor(() => expect(failures.shown.some((shown) => shown.failure.includes('Traceback (most recent call last)'))).toBe(true));
+  expect([document.body.textContent?.includes('Traceback'), screen.queryByTestId('extraction-progress')]).toEqual([false, null]);
 });
 
 it('should draw no theme toggle, the guidance panel having the one', async () => {
@@ -1040,7 +1038,7 @@ it('should show invokes, observes, and demonstrates on a step', async () => {
       },
     ],
   };
-  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand when the User enters valid account credentials' }));
   expect(document.querySelector('[data-relation="invokes"]')).toBeTruthy();
   expect(document.querySelector('[data-relation="observes"]')).toBeTruthy();
@@ -1056,7 +1054,7 @@ it("should show a node's metrics, each as the graph says it, under a metrics row
   const user = userEvent.setup();
   const total = sent({ type: 'Operation', name: 'total', node_id: 'op-total', children: [] }) as ExplorerEntryData;
   const measured = { ...total, metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }] };
-  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand total' }));
   await user.click(screen.getByRole('button', { name: 'Expand metrics' }));
   expect(screen.getByText('lines in a function: 62, limit 50, past the limit')).toBeTruthy();
@@ -1603,7 +1601,7 @@ describe('the Knowledge Graph with a branch open', () => {
       metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }],
       warnings: [{ fidelity: 'code', kept_in: 'src/old', message: 'code still keeps total in src/old' }],
     } as ExplorerEntryData;
-    const shown = (trees: ExplorerTrees) => <GraphView trees={trees} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />;
+    const shown = (trees: ExplorerTrees) => <GraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />;
     const { rerender } = render(shown(new ExplorerTrees([measured])));
     await user.click(screen.getByRole('button', { name: 'Expand total' }));
     for (const row of ['metrics', 'warnings', 'rules']) await user.click(screen.getByRole('button', { name: `Expand ${row}` }));

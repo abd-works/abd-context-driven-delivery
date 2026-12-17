@@ -772,10 +772,16 @@ describe('the guidance page switched to the main session', () => {
   });
 });
 
-// Every failure the page meets shows in one place, the failure pane at the right of the page, each with ✕ to take it
-// off; never in a line or a band at the top of the panel or of a pane (the person, 2026-12-16: "panels should not
-// display failures on the top panel and right most failure panel does that").
-const failurePane = () => screen.findByRole('complementary', { name: 'Failures' });
+// Every failure the page meets turns the guidance panel's error icon red, and shows in the failure list at the right of
+// the page once the person presses the icon, each with ✕ to take it off; never in a line or a band at the top of the
+// panel or of a pane (the person, 2026-12-16: "panels should not display failures on the top panel and right most
+// failure panel does that"; 2026-12-17: "you need to notify the icon on the panel and hover to see details, and click to
+// see error list").
+const failurePane = async () => {
+  const icon = await within(panel()).findByRole('button', { name: /^Failures/ });
+  if (icon.getAttribute('aria-expanded') !== 'true') await userEvent.click(icon);
+  return screen.findByRole('complementary', { name: 'Failures' });
+};
 describe('the guidance page that meets a failure', () => {
   it('should show a session that does not open in the failure pane, and nothing at the top of the panel', async () => {
     server.failing.set('/sessions/open', 'no session called main');
@@ -809,12 +815,20 @@ describe('the guidance page that meets a failure', () => {
     const failures = new GraphFailures({ post: async () => null }, '');
     failures.fail('Reading the progress failed: the server stopped', 'Reading the progress');
     failures.fail('Reading the progress failed: the server stopped', 'Reading the progress');
+    failures.toggleList();
     render(<FailuresPaneView failures={failures} files={null} />);
-    const pane = await failurePane();
+    const pane = await screen.findByRole('complementary', { name: 'Failures' });
     expect([within(pane).getAllByText('Reading the progress failed: the server stopped').length, within(pane).getByTitle('Met 2 times').textContent]).toEqual([1, '×2met 2 times']);
   });
 
-  it('should draw no failure pane while nothing failed', async () => {
+  it('should draw no failure list until the error icon is pressed', async () => {
+    server.failing.set('/ticket/graph-fixes/files-under-workpath', 'the workpath is gone');
+    await openPage();
+    await within(panel()).findByRole('button', { name: /^Failures/ });
+    expect(screen.queryByRole('complementary', { name: 'Failures' })).toBeNull();
+  });
+
+  it('should draw no failure list while nothing failed', async () => {
     await openPage();
     await waitFor(() => expect(screen.getByTestId('graph').textContent).toContain('with stories'));
     expect(screen.queryByRole('complementary', { name: 'Failures' })).toBeNull();

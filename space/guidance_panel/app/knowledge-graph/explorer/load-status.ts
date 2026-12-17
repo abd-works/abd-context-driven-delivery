@@ -12,7 +12,6 @@ interface LoadStatusState {
   loading: Held<boolean>;
   label: Held<string>;
   log: Held<string[]>;
-  error: Held<string>;
   // What the last load said it did.
   said: Held<string>;
   // Whether a load runs now, read by the progress loop, which outlives the render that started it.
@@ -22,8 +21,8 @@ interface LoadStatusState {
   reads: { current: number };
 }
 
-// What the graph pane says about the load in progress: whether one runs, its label, the steps the server reported,
-// and the error the last operation failed with.
+// What the graph pane says about the load in progress: whether one runs, its label and the steps the server reported.
+// A failure is never said in the pane: it goes to the page's failures, which the guidance panel's error icon tells of.
 export class LoadStatus {
   constructor(private readonly state: LoadStatusState) {}
 
@@ -37,10 +36,6 @@ export class LoadStatus {
 
   get log(): string[] {
     return this.state.log[0];
-  }
-
-  get error(): string {
-    return this.state.error[0];
   }
 
   // What the last load said it did, such as which files are not read yet; empty until a load ends.
@@ -59,7 +54,6 @@ export class LoadStatus {
     this.state.loadingNow.current = true;
     this.state.loading[1](true);
     this.state.label[1](label);
-    this.state.error[1]('');
     this.state.said[1]('');
   }
 
@@ -85,9 +79,8 @@ export class LoadStatus {
     if (labels && this.state.loadingNow.current) this.state.label[1](line);
   }
 
-  // A failure of an operation the graph pane shows: kept in the pane, and shown and sent to the opening chat.
+  // A failure of an operation of the graph pane: put on the guidance panel's error icon and sent to the opening chat.
   failed(cause: unknown, context: string): void {
-    this.state.error[1](reasonOf(cause));
     failures.fail(reasonOf(cause), context);
   }
 }
@@ -97,7 +90,7 @@ export function useLoadStatus(): LoadStatus {
   const loadingNow = useRef(false);
   const loading = useState(false);
   loadingNow.current = reads.current > 0;
-  return new LoadStatus({ loading, label: useState(LOADING_GRAPH), log: useState<string[]>([]), error: useState(''), said: useState(''), loadingNow, reads });
+  return new LoadStatus({ loading, label: useState(LOADING_GRAPH), log: useState<string[]>([]), said: useState(''), loadingNow, reads });
 }
 
 // How long reads of the cdd server's progress must keep failing before the page reports it: one read that the server

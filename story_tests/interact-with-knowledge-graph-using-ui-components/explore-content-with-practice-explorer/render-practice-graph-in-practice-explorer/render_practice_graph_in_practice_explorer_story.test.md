@@ -254,13 +254,13 @@ Asked by the person on 2026-12-16 ("need some kind of indication when a ui is lo
 
 #### Scenario: The Knowledge Graph stops waiting for a guidance panel that does not answer
 
-From the review of card 41f445872b18 (2026-12-16): the pane said it waited for the guidance panel's choice for as long as the choice was missing, so a panel whose read failed, such as its graph filter read while the cdd server restarted, left the pane waiting for good, its own error hidden and nothing to press. 10 seconds is about as long as a person keeps their attention on a wait (Work Priority, level 3). The panel's own failure still goes to the Failures pane and the chat that opened the page. Page test: this story's `.story.ui.test.tsx`.
+From the review of card 41f445872b18 (2026-12-16): the pane said it waited for the guidance panel's choice for as long as the choice was missing, so a panel whose read failed, such as its graph filter read while the cdd server restarted, left the pane waiting for good, its own error hidden and nothing to press. 10 seconds is about as long as a person keeps their attention on a wait (Work Priority, level 3). The panel's own failure goes to the guidance panel's error icon and the chat that opened the page, never into the pane (the person, 2026-12-17: "fix errors SHOULD NOT DISPLAY IN KG OR ANY OF THE UI"). Page test: this story's `.story.ui.test.tsx`.
 
 *Given* the guidance page opens on checkout-flow's session, and the guidance panel has not answered its chosen stages, practices and formats  
 *When* 10 seconds pass with no answer from the guidance panel  
 *Then* the pane stops showing it waits, and says the guidance panel has not answered its choice of stages, practices and formats  
   *And* it offers Retry, which asks the guidance panel for its choice again and shows the pane waits for it again  
-  *And* when the guidance panel's last read failed, it says that failure in the panel's own words
+  *And* when the guidance panel's last read failed, the pane draws no failure, and the failure shows on the guidance panel's error icon
 
 #### Scenario Outline: A read of the trees that ends without trees says what happened
 
@@ -273,7 +273,7 @@ From the review of card 41f445872b18 (2026-12-16): the pane said it waited for t
 
 | example | ends | said |
 | --- | --- | --- |
-| read fails | fails with the cdd server's error | the server's error, with Copy for AI |
+| read fails | fails with the cdd server's error | nothing of the failure, which shows on the guidance panel's error icon with the server's error |
 | read holds nothing | answers no tree | the session's graph holds no node of the chosen stages, practices and formats in the files the page lists |
 
 #### Scenario: A read answered after a newer one never shows its trees

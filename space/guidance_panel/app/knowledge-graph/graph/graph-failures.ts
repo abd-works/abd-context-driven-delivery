@@ -8,8 +8,8 @@ export type ShownPageFailure = { failure: string; count: number };
 
 type FailuresListener = (failures: ShownPageFailure[]) => void;
 
-// Every failure the guidance page meets outside its files: shown in the page's failure pane until the person takes it
-// off, and sent to the chat chosen for messages, which shows it on its chat bar as it shows its own, so the person can
+// Every failure the guidance page meets outside its files: shown on the guidance panel's error icon, and in the failure
+// list the icon opens, until the person takes it off, and sent to the chat chosen for messages, which shows it on its chat bar as it shows its own, so the person can
 // have the chat fix it. A failure met again while it shows, as the progress read every few hundred milliseconds meets
 // it, is counted on its line and not sent again; once the person takes it off, meeting it again shows it and sends it
 // again, since a fault that comes back is still broken. The pane keeps the latest MOST_FAILURES_SHOWN.
@@ -18,6 +18,10 @@ export class GraphFailures extends ChatToldFailures {
   // The failures taken off the pane after the chat was told of them, which the chat is told of again when they recur.
   private readonly toTellAgain = new Set<string>();
   private readonly listeners = new Set<FailuresListener>();
+  // Whether the person opened the failure list from the error icon; it opens only when they press the icon, never when
+  // a failure comes (the person, 2026-12-17: "you need to notify the icon on the panel and hover to see details, and
+  // click to see error list").
+  private listOpen = false;
 
   // api is the page's way to its server, which the chat is told through.
   constructor(
@@ -31,7 +35,23 @@ export class GraphFailures extends ChatToldFailures {
     return this.failures;
   }
 
-  // Calls listener with the failures shown each time they change; answers what stops it.
+  get isListOpen(): boolean {
+    return this.listOpen;
+  }
+
+  // The person pressed the error icon: the failure list opens, or closes when it was open.
+  toggleList(): void {
+    this.listOpen = !this.listOpen;
+    this.change(this.failures);
+  }
+
+  // The person closed the failure list; the icon stays while a failure is shown.
+  closeList(): void {
+    this.listOpen = false;
+    this.change(this.failures);
+  }
+
+  // Calls listener with the failures shown each time they or the list's opening change; answers what stops it.
   onChange(listener: FailuresListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

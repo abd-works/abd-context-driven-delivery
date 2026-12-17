@@ -484,10 +484,6 @@ ul.tree ul {
   font: inherit;
 }
 
-.copy-diagnosis {
-  justify-self: start;
-}
-
 .node-report[data-nested='true'] {
   margin-left: 1.25rem;
 }
@@ -537,7 +533,6 @@ ul.tree ul {
   color: var(--muted);
   margin-bottom: var(--space-md);
 }
-
 
 .rule-card {
   border: 1px solid var(--border);

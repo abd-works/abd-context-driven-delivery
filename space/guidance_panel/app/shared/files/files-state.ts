@@ -41,11 +41,10 @@ export type FilesGraphState = {
   selected: SelectedNode[]
   log: string[]
   isReading: boolean
-  problem: string
   saving: Saving
 }
 
-export const NO_GRAPH: FilesGraphState = { trees: null, readFor: '', openNodes: [], selected: [], log: [], isReading: false, problem: '', saving: { state: 'idle' } }
+export const NO_GRAPH: FilesGraphState = { trees: null, readFor: '', openNodes: [], selected: [], log: [], isReading: false, saving: { state: 'idle' } }
 
 // Which files the page lists, as the session's guidance selection keeps it (files_shown) for every pane: all, every file
 // in the session's folders; session, every file of the stages, practices and formats on; changes, those changed since

@@ -10,7 +10,9 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { useEffect, useReducer, useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { FailureIconView } from '../../../../space/guidance_panel/app/failure-icon-view'
 import { GuidancePanel } from '../../../../space/guidance_panel/app/guidance-panel'
+import { failures } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
 import { KnowledgeGraphPane, PANEL_WAIT_LIMIT_MS } from '../../../../space/guidance_panel/app/knowledge-graph/KnowledgeGraphPane'
 import { pageApi } from '../../../../space/guidance_panel/app/page-api'
 import { PageLink } from '../../../../space/guidance_panel/app/page-link'
@@ -166,18 +168,24 @@ const CHOSEN = {
 }
 
 // The Knowledge Graph pane as the guidance page draws it over the page's real guidance panel: what the panel has read is
-// handed to the pane each time the panel changes, and Retry asks the panel for what the pane still waits on.
+// handed to the pane each time the panel changes, and Retry asks the panel for what the pane still waits on. The panel's
+// error icon is drawn beside it, telling of each failure of the panel's reads, as the page draws it.
 function PaneOfPanel({ panel }: { panel: GuidancePanel }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, () => undefined))
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   useEffect(() => panel.onChanged(redraw), [panel])
-  return <KnowledgeGraphPane practicesOn={panel.practicesOn} patternsOn={panel.patterns?.on ?? null} nodeFilter={panel.graphFilter} rulesCounted={panel.graphCounted} panelFailure={panel.choiceFailure} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} session={files.session} paths={PAGE_FILES} onAskPanelAgain={() => void panel.readMissingChoice()} />
+  return (
+    <>
+      <FailureIconView failures={failures} />
+      <KnowledgeGraphPane practicesOn={panel.practicesOn} patternsOn={panel.patterns?.on ?? null} nodeFilter={panel.graphFilter} rulesCounted={panel.graphCounted} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} session={files.session} paths={PAGE_FILES} onAskPanelAgain={() => void panel.readMissingChoice()} />
+    </>
+  )
 }
 
 // The guidance page opened over server: its panel opens checkout-flow and the pane shows beside it. The panel's failures
-// are kept, as the page shows them in its Failures pane.
+// go to the page's failures, as the page sends them, which its error icon tells of.
 async function openedPanel(server: PanelServer): Promise<GuidancePanel> {
-  const panel = new GuidancePanel(pageApi, new PageLink(''), () => undefined)
+  const panel = new GuidancePanel(pageApi, new PageLink(''), (failure, context) => failures.fail(failure, context))
   render(<PaneOfPanel panel={panel} />)
   await act(() => panel.open())
   return panel
@@ -186,7 +194,7 @@ async function openedPanel(server: PanelServer): Promise<GuidancePanel> {
 // The guidance page opening over server, while a read its panel opens with has not answered: the open runs on, and each
 // step lets what has answered be drawn with settled.
 function openingPanel(): GuidancePanel {
-  const panel = new GuidancePanel(pageApi, new PageLink(''), () => undefined)
+  const panel = new GuidancePanel(pageApi, new PageLink(''), (failure, context) => failures.fail(failure, context))
   render(<PaneOfPanel panel={panel} />)
   void panel.open()
   return panel
@@ -337,11 +345,11 @@ describe('Render Practice Graph In Practice Explorer', () => {
       expect(retry()).toBeNull()
     })
 
-    it("And when the guidance panel's last read failed, it says that failure in the panel's own words", async () => {
+    it("And when the guidance panel's last read failed, the pane draws no failure, and the failure shows on the guidance panel's error icon", async () => {
       act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS))
       await settled()
-      expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
-      expect(statusSaid()).toContain(`Reading what the stages, practices and formats show failed: ${FILTER_FAILED}`)
+      const icon = screen.getByRole('button', { name: /^Failures/ })
+      expect([statusSaid().includes(PANEL_UNANSWERED_SAID), statusSaid().includes(FILTER_FAILED), icon.getAttribute('aria-label')?.includes(`Reading what the stages, practices and formats show failed: ${FILTER_FAILED}`)]).toEqual([true, false, true])
     })
   })
 
@@ -446,10 +454,8 @@ describe('Render Practice Graph In Practice Explorer', () => {
         expect(loadView()).toBeNull()
       })
 
-      it("And it says the server's error, with Copy for AI", () => {
-        const error = screen.getByTestId('scan-error')
-        expect(error.textContent).toContain('the cdd server did not answer session.graph_trees')
-        expect(screen.getByRole('button', { name: 'Copy for AI' })).toBeTruthy()
+      it("And it says nothing of the failure, which shows on the guidance panel's error icon with the server's error", () => {
+        expect([document.body.textContent?.includes('the cdd server did not answer session.graph_trees'), failures.shown.some((shown) => shown.failure.includes('the cdd server did not answer session.graph_trees'))]).toEqual([false, true])
       })
     })
 

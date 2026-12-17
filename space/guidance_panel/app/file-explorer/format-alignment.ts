@@ -17,16 +17,16 @@ export type AlignmentState = {
   gaps: AlignmentGapData[]
   aligned: AlignedFileData[]
   failures: AlignmentFailureData[]
-  problem: string
 }
 
-const NOTHING: AlignmentState = { step: 'idle', fidelities: [], gaps: [], aligned: [], failures: [], problem: '' }
+const NOTHING: AlignmentState = { step: 'idle', fidelities: [], gaps: [], aligned: [], failures: [] }
 
 // Diagnose and Align on the Files app: Diagnose asks the session for every gap between its formats and shows them as
 // the session worded them; Align asks it to render the files a render brings in step and shows what it rendered, each
 // failure it met, and the gaps still there. Which gaps there are, which a render closes and which file it reads from
 // are all the session's answers; the page decides none of it. A gap or a failure goes to the band of failures, whose
-// Fix sends it to the chat.
+// Fix sends it to the chat; a diagnosis or an alignment the session refuses goes there at once, told on the guidance
+// panel's error icon, since no window draws a failure itself.
 export class FormatAlignment {
   private held: AlignmentState = NOTHING
   private readonly listeners = new Set<() => void>()
@@ -60,20 +60,22 @@ export class FormatAlignment {
       const diagnosis = await this.session.diagnoseAlignment()
       this.change({ ...NOTHING, step: 'diagnosed', fidelities: diagnosis?.fidelities ?? [], gaps: diagnosis?.gaps ?? [] })
     } catch (failure) {
-      this.change({ ...NOTHING, problem: `The formats were not diagnosed: ${reasonOf(failure)}` })
+      this.change(NOTHING)
+      this.band.show(`The formats were not diagnosed: ${reasonOf(failure)}`, 'Diagnosing the formats of the session, calling format-alignment.diagnose_alignment', '')
     }
   }
 
   async align(): Promise<void> {
     if (!this.canAlign) return
     const before = this.held
-    this.change({ ...before, step: 'aligning', problem: '' })
+    this.change({ ...before, step: 'aligning' })
     try {
       const result = await this.session.alignFormats()
       const after = result?.diagnosis
-      this.change({ step: 'aligned', fidelities: after?.fidelities ?? [], gaps: after?.gaps ?? [], aligned: result?.aligned ?? [], failures: result?.failures ?? [], problem: '' })
+      this.change({ step: 'aligned', fidelities: after?.fidelities ?? [], gaps: after?.gaps ?? [], aligned: result?.aligned ?? [], failures: result?.failures ?? [] })
     } catch (failure) {
-      this.change({ ...before, step: 'diagnosed', problem: `The formats were not aligned: ${reasonOf(failure)}` })
+      this.change({ ...before, step: 'diagnosed' })
+      this.band.show(`The formats were not aligned: ${reasonOf(failure)}`, 'Aligning the formats of the session, calling format-alignment.align_formats', 'render')
     }
   }
 

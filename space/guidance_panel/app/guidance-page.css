@@ -3,9 +3,19 @@
 .guidance-page-body { display: flex; min-height: 0; }
 .guidance-page-body > :first-child { flex: 1 1 auto; min-width: 0; }
 .right-panel { flex: 0 0 min(28rem, 35%); overflow: auto; border-left: 1px solid var(--border); background: var(--surface); padding: var(--space-xs) var(--space-md); font-size: var(--text-sm); }
-/* The failure pane, the right-most column: every failure the page met, the one place a failure shows. */
+/* The failure list, the right-most column: every failure the page met, opened from the guidance panel's error icon. */
 .failures-pane { flex: 0 0 min(24rem, 30%); overflow: auto; border-left: 1px solid var(--border); border-top: 2px solid var(--error); background: var(--surface); font-size: var(--text-sm); }
-.failures-pane-head { padding: 2px var(--space-md); background: var(--raised); border-bottom: 1px solid var(--border); font-weight: 600; color: var(--error); }
+.failures-pane-head { padding: 2px var(--space-md); background: var(--raised); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: var(--error); }
+.failures-pane-close { font: inherit; color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 0 2px; }
+/* The guidance panel's error icon: the triangle alone in the colour of how far the newest failure's fix has come, its
+   words in the card resting the pointer on it shows, underlined while the failure list is open (GuidancePanelView.dc.html). */
+.guidance-panel .failure-icon { position: relative; display: inline-flex; }
+.guidance-panel .failure-icon-button { background: transparent; border: 0; border-radius: var(--radius-sm); padding: 0 5px; font-size: 16px; line-height: 22px; }
+.guidance-panel .failure-icon-button.is-red { color: var(--error); }
+.guidance-panel .failure-icon-button.is-yellow { color: var(--warning); }
+.guidance-panel .failure-icon-button.is-green { color: var(--success); }
+.guidance-panel .failure-icon-button.is-open { text-decoration: underline; text-underline-offset: 3px; }
+.guidance-panel .failure-icon-card { position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 5; display: grid; gap: var(--space-2xs); width: max-content; max-width: 360px; white-space: normal; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 8px; color: var(--text); font-size: var(--text-xs); text-align: left; }
 .right-panel-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-xs); font-weight: 600; }
 .right-panel button { font: inherit; color: inherit; background: transparent; border: none; cursor: pointer; text-align: left; }
 .right-panel ul { margin: 0; padding-left: var(--space-md); }

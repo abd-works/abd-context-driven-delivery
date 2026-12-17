@@ -43,7 +43,7 @@ describe('The Knowledge Graph tree, an epic dragged over another', () => {
   });
 
   function tree(names: string[]) {
-    return <GraphView trees={new ExplorerTrees(names.map(epic))} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />;
+    return <GraphView trees={new ExplorerTrees(names.map(epic))} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />;
   }
 
   function shown() {
@@ -139,7 +139,7 @@ describe('The Knowledge Graph tree, an epic dragged over an example, which its t
   }
 
   it('should draw no cue on it, and fail nowhere', () => {
-    render(<GraphView trees={new ExplorerTrees([epic('One'), example('Two')])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />);
+    render(<GraphView trees={new ExplorerTrees([epic('One'), example('Two')])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />);
     dragged('dragStart', rowOf('One'));
     dragged('dragOver', rowOf('Two'), 0.9);
     expect([...rowOf('Two').classList].filter((each) => each.startsWith('is-drop'))).toEqual([]);
