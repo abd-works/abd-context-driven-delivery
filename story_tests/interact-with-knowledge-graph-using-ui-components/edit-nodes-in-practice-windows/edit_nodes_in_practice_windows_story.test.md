@@ -188,6 +188,22 @@ graph.batch([cart.remove])
 *Then* the Knowledge Graph Explorer shows *Cart* where it was and says why the graph refused to remove it  
   *And* the Node Editor still edits the class *Cart*
 
+#### Scenario Outline: A node of any practice is renamed in the Node Editor through its practice's client
+
+*Given* the Knowledge Graph Explorer shows the <kind> *<node>* of the <practice> practice  
+*When* the Person opens *<node>* in the Node Editor and renames it to *<renamed>*  
+*Then* the Node Editor draws *<node>* with the <practice> practice's generated view and renames it through its generated client, which calls <tool>.rename
+
+##### Examples
+
+| example | practice | kind | node | renamed | tool |
+| --- | --- | --- | --- | --- | --- |
+| screen | UX | screen | Cart | Shopping Cart | screen |
+| aggregate | DDD | aggregate | Cart | Basket | aggregate |
+| class | Clean Engineering | class | Shelf | Bookshelf | ooad-class |
+| context | BDD | context | with an empty cart | with no books in the cart | context |
+| background | Stories | background | A full cart | A cart of two books | background |
+
 ## Story: Edit Stories Graph In Practice Explorer
 
 The Story Explorer's edits of a story's scenarios, steps and examples, each through the Stories node tool for that node.
