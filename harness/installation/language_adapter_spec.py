@@ -36,7 +36,8 @@ from harness.installation.language_adapter import (  # noqa: E402
     NodeClassNotNamedByPlace,
     PublishedSchema,
 )
-from harness.agent_tools import agent_toolset  # noqa: E402
+from harness.agent_tools import agent_tool, agent_toolset  # noqa: E402
+from harness.mcp.mcp_annotations import mcp  # noqa: E402
 from harness.agent_tools.agent_tools import tool_subject  # noqa: E402
 from harness.agent_tools.tool_call import ToolCall  # noqa: E402
 from harness.graph.declared_tools import AddedBy  # noqa: E402
@@ -823,6 +824,45 @@ with description("a language adapter"):
                         child_added_by = {"Then": AddedBy("new_steps", "text", step_type="then")}
 
                     expect(lambda: _install_made_up(StepToolMisnamed)).to(raise_error(ChildNotAddedByItsTool, contain("StepToolMisnamed", "Then", "new_steps")))
+
+            # From the review of card 59b066c258c3: a name typed as an argument the tool does not take, or an argument
+            # given that it does not take, sent the child short with no refusal, and an optional argument nothing gave
+            # ended the check, so a required one after it was never looked at.
+            with context("with a child whose name typed is given as an argument its tool does not take"):
+                with it("should stop the install, naming the kind, the child and the argument"):
+                    from cdd_guidance.practices.stories.model.story_map import Scenario
+
+                    @agent_toolset
+                    class StepTypedAsWords(Scenario):
+                        child_added_by = {"Then": AddedBy("new_step", "words", step_type="then", text="then")}
+
+                    expect(lambda: _install_made_up(StepTypedAsWords)).to(raise_error(ChildNotAddedByItsTool, contain("StepTypedAsWords", "Then", "words")))
+
+            with context("with a child given an argument its tool does not take"):
+                with it("should stop the install, naming the kind, the child and the argument"):
+                    from cdd_guidance.practices.stories.model.story_map import Scenario
+
+                    @agent_toolset
+                    class StepGivenKeyword(Scenario):
+                        child_added_by = {"Then": AddedBy("new_step", "text", step_type="then", keyword="and")}
+
+                    expect(lambda: _install_made_up(StepGivenKeyword)).to(raise_error(ChildNotAddedByItsTool, contain("StepGivenKeyword", "Then", "keyword")))
+
+            with context("with a child whose tool takes an argument it cannot go without after one nothing gives that it can"):
+                with it("should stop the install, naming the kind, the child and the argument it cannot go without"):
+                    from cdd_guidance.practices.stories.model.story_map import Scenario, StoryMap
+
+                    @agent_toolset
+                    class NoteAfterTone(Scenario):
+                        child_added_by = {"Note": AddedBy("new_note", "text")}
+
+                        @mcp
+                        @agent_tool
+                        def new_note(self, text: str, tone: str = "", *, mood: str) -> StoryMap:
+                            """Add a note saying text, in tone and mood."""
+                            raise NotImplementedError
+
+                    expect(lambda: _install_made_up(NoteAfterTone)).to(raise_error(ChildNotAddedByItsTool, contain("NoteAfterTone", "Note", "mood")))
 
         with description("a view of a node whose add of a child answers the node itself"):
             with it("should save no field through that add, whose name argument names the child it adds"):
