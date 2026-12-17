@@ -11,7 +11,7 @@ import { WindowSyncBar } from './WindowSyncBar';
 const THIS_WINDOW = 'knowledge-graph-1';
 
 // The cdd server's windows hub: it holds each window's sync, as harness/windows *Windows* does, records what a window
-// chose, and tells a window that asks once the windows changed (WINDOWS_CHANGED), so it joins again to read them.
+// chose, and tells a window that asks once the windows changed (WindowMessage.tells_windows_changed), so it joins again to read them.
 class FakeHub implements CddApi {
   syncs: Record<string, string> = { [THIS_WINDOW]: 'parent', 'file-explorer-1': 'child' };
   chosen: Record<string, unknown>[] = [];
@@ -23,7 +23,7 @@ class FakeHub implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     if (this.isDown) throw new Error('The cdd server is not connected');
     if (path === '/windows/since') {
-      const told = this.isListChanged ? [{ version: 0, window: '', kind: '', topic: 'windows', payload: '' }] : [];
+      const told = this.isListChanged ? [{ version: 0, window: '', kind: '', topic: 'windows', payload: '', tells_windows_changed: true }] : [];
       this.isListChanged = false;
       return told as Result;
     }

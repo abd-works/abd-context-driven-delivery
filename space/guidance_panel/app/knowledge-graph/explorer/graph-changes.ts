@@ -43,6 +43,11 @@ export function entryAbove(trees: ExplorerTrees, nodeId: string): ExplorerEntryD
   return search(trees.entries, null) ?? null;
 }
 
+// The root of each practice the trees show, the top entry of its tree, never an entry a relationship shows.
+export function practiceRoots(trees: ExplorerTrees): string[] {
+  return trees.entries.filter((entry) => !entry.edge).map((entry) => entry.node.node_id);
+}
+
 // The root of practice the trees show, the top entry of its tree.
 function rootOf(entries: ExplorerEntryData[], practice: string): ExplorerEntryData | null {
   return entries.find((entry) => !entry.edge && entry.node.practice === practice) ?? null;
@@ -70,16 +75,19 @@ function placedAt(entries: ExplorerEntryData[], practice: string, path: string):
   return null;
 }
 
-// What the pane does with the nodes an edit changed: reads again the entries that show them.
+// What the pane does with the nodes an edit changed: reads again the entries that show them; and, when the change log
+// cannot say which nodes changed, the root of each practice it shows.
 export interface ChangesShown {
   changedAt(changed: ChangedNodeData[]): Promise<void>;
-  showAgain(): Promise<void>;
+  rootsChanged(): Promise<void>;
 }
 
 // The pane's one call held open on the session's graph (session.graph_changes_after), so a node a chat edits shows in an
 // open Knowledge Graph in a fraction of a second, where it showed only once the person read the graph again by hand (card
 // ba34e08d0c61). It first asks where the change log stands, then waits past that position, and tells shown each node
-// changed after it; a log that went back, or no longer holds those edits, has the trees read whole again.
+// changed after it; a log that went back, as after the cdd server started again, or that names no node past it, has the
+// root of each practice read again, never the trees whole, which closed every open entry (from the review of card
+// ad6c6621f2ec).
 export class GraphChangesFollowed {
   #isStopped = false;
   #hasFailed = false;
@@ -102,7 +110,7 @@ export class GraphChangesFollowed {
       position = answer.position;
       if (was < 0) continue;
       if (answer.position === was) await waited(QUIET_MILLISECONDS);
-      else if (answer.position < was || answer.changed.length === 0) await this.shown().showAgain();
+      else if (answer.position < was || answer.changed.length === 0) await this.shown().rootsChanged();
       else await this.shown().changedAt(answer.changed);
     }
   }

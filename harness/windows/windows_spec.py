@@ -258,6 +258,12 @@ with describe(Windows):
             self.windows.publish("explorer-1", "selection", "{}")
             expect(told(self.windows.since("viewer-1", 0))).to(equal([("explorer-1", "selection"), ("", WINDOWS_CHANGED)]))
 
+        # From the review of card ad6c6621f2ec: the page knew the notice by its topic's word, written again in TypeScript.
+        with it("should be told it in the one message marked as telling the windows changed"):
+            self.windows.join("story-1", "practice-explorer", "Story Explorer")
+            self.windows.publish("explorer-1", "selection", "{}")
+            expect([message.tells_windows_changed for message in self.windows.since("viewer-1", 0)]).to(equal([False, True]))
+
     with describe("a window that stopped asking while another asks"):
         with it("should drop from the windows open, telling the one that asks"):
             self.clock.now = WINDOW_CLOSED_AFTER_SECONDS + 1

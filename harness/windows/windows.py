@@ -196,6 +196,13 @@ class WindowMessage:
     def payload(self) -> str:
         return self._payload
 
+    @property
+    @data_field
+    def tells_windows_changed(self) -> bool:
+        """Whether this is the hub's notice that the windows changed since the asking window joined, or that the hub holds
+        no such window, so the window joins again to read them; a page reads this and never the topic's word."""
+        return self._topic == WINDOWS_CHANGED
+
 
 @language_adapter(language="typescript")
 @agent_toolset

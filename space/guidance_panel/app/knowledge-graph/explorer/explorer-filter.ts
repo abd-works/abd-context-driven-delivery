@@ -7,7 +7,7 @@ import { ExplorerTrees, carryFirstIds, type TreeDrawing, type TreeSending } from
 import { DrawnEdits, type AnswerSaid, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
-import { entriesToReadAgain, entryAbove, type ChangesShown } from './graph-changes';
+import { entriesToReadAgain, entryAbove, practiceRoots, type ChangesShown } from './graph-changes';
 
 // What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
 // node is in it.
@@ -37,9 +37,12 @@ interface ExplorerFilterState {
   source: MutableRefObject<SessionFiles>;
   // Whether a load has read the trees yet, so a filter the panel answers after it is read on its own.
   hasRead: MutableRefObject<boolean>;
-  // The entries whose last read again after an edit failed, so each entry's run of failures is told once, as the call
-  // that follows the edits tells its own (GraphChangesFollowed).
-  branchReadsFailing: Set<string>;
+  // The entries whose last read again after an edit failed: each is read again at the next edit, though that edit does
+  // not name it, until a read of it answers or the trees are read whole, and each entry's run of failures is told once,
+  // as the call that follows the edits tells its own (GraphChangesFollowed).
+  staleEntries: Set<string>;
+  // The read again of each entry under way, so two entries that walk up to the same entry above them read it once.
+  readsUnderWay: Map<string, Promise<boolean>>;
   status: LoadStatus;
 }
 
@@ -85,6 +88,7 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
         if (asked !== this.state.panelFilter.current || paths !== this.state.source.current.paths) continue;
         this.state.shown.current = wanted && { filter: wanted, paths };
         this.state.drawn.read(new ExplorerTrees(trees), started);
+        this.state.staleEntries.clear();
         const waiting = answered?.files_waiting?.length ?? 0;
         if (rebuiltBecause) return `The session's graph was read whole again: ${rebuiltBecause}`;
         if (waiting) return `${waiting} files are not read yet`;
@@ -137,12 +141,24 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
   }
 
   // Reads again the entries that show the nodes an edit changed in the session's graph (session.graph_changes_after),
-  // such as a node a chat removed, each put in place of the entry shown: an entry open stays open, and each open below
-  // it reads its children again, so the tree keeps its open entries and where it is scrolled to. An entry the graph no
-  // longer holds has the entry above it read again in its place; the trees are read whole only once no entry above it
-  // is held either (card ad6c6621f2ec).
+  // such as a node a chat removed, each put in place of the entry shown, with every entry whose read again failed
+  // before: an entry open stays open, and each open below it reads its children again, so the tree keeps its open
+  // entries and where it is scrolled to. An entry the graph no longer holds has the entry above it read again in its
+  // place; the trees are read whole only once no entry above it is held either (card ad6c6621f2ec).
   async changedAt(changed: ChangedNodeData[]): Promise<void> {
-    const read = await Promise.all(entriesToReadAgain(this.trees, changed).map((nodeId) => this.#readAgainOrAbove(nodeId)));
+    const stale = [...this.state.staleEntries].filter((nodeId) => this.trees.nodeOf(nodeId));
+    await this.#readEachAgain([...entriesToReadAgain(this.trees, changed), ...stale]);
+  }
+
+  // Reads again the root of each practice the trees show, for a change log that cannot say which nodes changed, as one
+  // that went back after the cdd server started again: the trees read whole closed every open entry (from the review of
+  // card ad6c6621f2ec).
+  async rootsChanged(): Promise<void> {
+    await this.#readEachAgain(practiceRoots(this.trees));
+  }
+
+  async #readEachAgain(nodeIds: string[]): Promise<void> {
+    const read = await Promise.all([...new Set(nodeIds)].map((nodeId) => this.#readAgainOrAbove(nodeId)));
     if (read.includes(false)) await this.showAgain();
   }
 
@@ -155,23 +171,34 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
     return false;
   }
 
+  // Reads the entry of nodeId again, sharing a read of it already under way, as two entries the graph no longer holds
+  // reach the same entry above them (from the review of card ad6c6621f2ec).
+  #readAgain(nodeId: string): Promise<boolean> {
+    const underWay = this.state.readsUnderWay.get(nodeId);
+    if (underWay) return underWay;
+    const reading = this.#readOnce(nodeId).finally(() => this.state.readsUnderWay.delete(nodeId));
+    this.state.readsUnderWay.set(nodeId, reading);
+    return reading;
+  }
+
   // Reads the entry of nodeId again and puts it in place, dropped as openBranch drops a branch read with an older
-  // filter or before the trees shown now; false when the graph no longer holds the node. The first failure of each
-  // entry's run of them is told, since every edit any chat makes reads again, and a server that keeps failing would tell
-  // one each time; one entry's read answering leaves another entry's run as it was.
-  async #readAgain(nodeId: string): Promise<boolean> {
+  // filter or before the trees shown now; false when the graph no longer holds the node. A read that fails goes to the
+  // page's failures and leaves the entry stale, read again at the next edit, with nothing read above it or whole; the
+  // first failure of each entry's run of them is told, since every edit any chat makes reads again, and a server that
+  // keeps failing would tell one each time; one entry's read answering leaves another entry's run as it was.
+  async #readOnce(nodeId: string): Promise<boolean> {
     const started = this.state.drawn.reading();
     try {
       const { current } = this.state.shown;
       const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
-      this.state.branchReadsFailing.delete(nodeId);
+      this.state.staleEntries.delete(nodeId);
       if (current !== this.state.shown.current) return true;
       if (!branch) return current === null;
       this.state.drawn.readInto((trees) => trees.withReplaced(nodeId, branch), started);
       return true;
     } catch (cause) {
-      if (!this.state.branchReadsFailing.has(nodeId)) failures.fail(reasonOf(cause), `Reading ${nodeId} again in the Graph app's tree after an edit of the graph`);
-      this.state.branchReadsFailing.add(nodeId);
+      if (!this.state.staleEntries.has(nodeId)) failures.fail(reasonOf(cause), `Reading ${nodeId} again in the Graph app's tree after an edit of the graph`);
+      this.state.staleEntries.add(nodeId);
       return true;
     } finally {
       this.state.drawn.abandoned(started);
@@ -210,7 +237,8 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     panelFilter: latest,
     source: sourceNow,
     hasRead: useRef(false),
-    branchReadsFailing: useRef(new Set<string>()).current,
+    staleEntries: useRef(new Set<string>()).current,
+    readsUnderWay: useRef(new Map<string, Promise<boolean>>()).current,
     status,
   });
   useEffect(() => {

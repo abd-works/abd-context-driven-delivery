@@ -19,10 +19,6 @@ export const FOLLOW_EVERY_MILLISECONDS = 1_000;
 // restarts it, refuses the asks made while it is down, and the ask a second after it answers again. Ten failed in a row
 // is a server that is not coming back, as the chat bar counts its check-ins.
 export const FAILED_FOLLOWS_SHOWN = 10;
-// What the hub says when the windows changed since this window joined, or when it holds no such window (harness/windows
-// WINDOWS_CHANGED): the window joins again to read them.
-const WINDOWS_CHANGED = 'windows';
-
 // What a window does with what another said, and the id of the window that said it.
 type Follower<Payload> = (payload: Payload, window: string) => Promise<void> | void;
 
@@ -147,14 +143,15 @@ export class WindowSync {
   // Reads what to follow now, rather than at the next second: a spec, or a window coming back into view. Asking tells
   // the hub this window is still open; the window joins again, to read which others are open and how each is
   // synchronized, only when the hub says they changed since it joined, or that it holds no such window, as after the cdd
-  // server started again (WINDOWS_CHANGED). A join on every ask drew the window again every second and never moved the
-  // version it asked from (the person, 2026-12-17: "why does KG keep refreshing"; card ad6c6621f2ec).
+  // server started again, in the message it marks as telling so (WindowMessage.tells_windows_changed). A join on every
+  // ask drew the window again every second and never moved the version it asked from (the person, 2026-12-17: "why does
+  // KG keep refreshing"; card ad6c6621f2ec).
   async followNow(): Promise<void> {
     if (!this.hasJoined) return this.rejoin();
     const messages = await this.asked();
     let isListChanged = false;
     for (const message of messages) {
-      if (message.topic === WINDOWS_CHANGED) isListChanged = true;
+      if (message.tells_windows_changed) isListChanged = true;
       else await this.follow(message);
     }
     if (isListChanged) await this.rejoin();
@@ -173,13 +170,15 @@ export class WindowSync {
     }
   }
 
-  // The first join answers the version the window starts from, so it follows only what is said after it opened. A join
-  // again keeps the version the window followed to, so it misses nothing said in between, unless the hub answers an older
-  // one: a cdd server started again numbers from none.
+  // Each join answers the version the window follows from, so it follows only what is said after it joined. A join
+  // again asks on from the version that join answered, never the one it followed to: what the hub held then was read
+  // with the notice that sent it to join, and a cdd server started again numbers from none, so a version the window
+  // kept is a number of the old server, which the new one may have passed with what it held from before the window
+  // joined again (from the review of card ad6c6621f2ec).
   private async rejoin(): Promise<void> {
     const joined = await this.answered(this.withId((id) => this.windows.join(id, this.kind, this.title)));
     if (!joined) return;
-    this.version = this.hasJoined ? Math.min(this.version, joined.version) : joined.version;
+    this.version = joined.version;
     this.hasJoined = true;
   }
 

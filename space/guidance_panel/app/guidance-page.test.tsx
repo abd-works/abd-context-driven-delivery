@@ -121,7 +121,7 @@ class GuidancePageServer {
   // parent at most.
   windows: { window: string; kind: string; title: string; sync: string }[] = [];
   // The version of the windows themselves, raised when one joins or is synchronized anew, and the version each window
-  // read them at, by joining: since tells a window that read them earlier they changed (WINDOWS_CHANGED).
+  // read them at, by joining: since tells a window that read them earlier they changed (WindowMessage.tells_windows_changed).
   windowsVersion = 0;
   private readonly windowsReadAt = new Map<string, number>();
 
@@ -152,7 +152,7 @@ class GuidancePageServer {
     const kept = this.windows.find((each) => each.window === window);
     if (path === '/windows/since') {
       const readAt = this.windowsReadAt.get(window);
-      return readAt === undefined || readAt < this.windowsVersion ? [{ version: 0, window: '', kind: '', topic: 'windows', payload: '' }] : [];
+      return readAt === undefined || readAt < this.windowsVersion ? [{ version: 0, window: '', kind: '', topic: 'windows', payload: '', tells_windows_changed: true }] : [];
     }
     if (path === '/windows/join' && !kept) {
       this.windows.push({ window, kind: String(body.kind), title: String(body.title), sync: this.syncOnJoining(String(body.kind)) });
