@@ -90,7 +90,7 @@ class ChangeDiscarded:
     def _holds(self, edit: EditInLog, file: str) -> bool:
         """Whether file, as the disk has it, holds what edit wrote there."""
         writes = dict(edit.files).get(file, [])
-        return bool(writes) and EditHeld(writes[0].before, writes[-1].after).is_in(text_on_disk(self._on_disk(file)))
+        return bool(writes) and EditHeld(writes[0].before, writes[-1].after, file).is_in(text_on_disk(self._on_disk(file)))
 
     def _read_as_they_are(self, files: list[str]) -> None:
         """Have the graph read files again as the disk has them."""

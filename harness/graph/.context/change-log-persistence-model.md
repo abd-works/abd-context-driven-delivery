@@ -567,8 +567,9 @@ This takes the place of two things: making a tool's edit again on the file as a 
 
 ## EditHeld
 
-Whether a file's text holds what an edit changed in it, whoever wrote it there: the words of every line the edit put in, a stub body aside, and not every line it took out back again. The one check a waiting file is held to, by graph.discard with a format and by the try of a file changed outside the session, which ends the wait of a file that holds its edits without telling anyone (card 7f62f1f11f3e, GitHub #275).
+Whether a file's text holds what an edit changed in it, whoever wrote it there: every line the edit put in, a stub body aside, each held by a whole line with the same words and signs, spacing aside, and not every line it took out back again. The file's name says whether its lines are markdown, whose `code`, *term* and **actor** marks a hand may leave out, or code, where only a string's words carry marks and a comment ending a line is no part of it, so `foo()  # x = 1` never holds `x = 1`, nor `return x + 1` hold `return x`. The one check a waiting file is held to, by graph.discard with a format and by the try of a file changed outside the session, which ends the wait of a file that holds its edits without telling anyone (card 7f62f1f11f3e, GitHub #275; card af2a92927b9e).
 
++ EditHeld(before: str | None, after: str | None, file: str)
 ------
 ----
 + is_in(now: str | None): bool

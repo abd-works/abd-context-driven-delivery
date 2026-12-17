@@ -475,7 +475,7 @@ def edits_held(edits: list[EditInLog], file: str, now: str) -> bool:
     """Whether now, the text of file, holds what edits, made one after another, wrote there: held together, from the text
     before the first to the text the last left, since a later edit may reword a line an earlier one put in (*EditHeld*)."""
     writes = [write for edit in edits for write in edit.writes if write.file == file]
-    return bool(writes) and EditHeld(writes[0].before, writes[-1].after).is_in(now)
+    return bool(writes) and EditHeld(writes[0].before, writes[-1].after, file).is_in(now)
 
 
 def waits_with(why: str, file: str) -> bool:
