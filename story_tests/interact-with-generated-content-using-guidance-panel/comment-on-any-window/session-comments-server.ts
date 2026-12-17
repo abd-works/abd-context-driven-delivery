@@ -2,8 +2,10 @@
  * Comment On Any Window: the cdd server's file-comments routes as the guidance page calls them, for the page-tier story
  * tests beside this file. It keeps one session's comments as FileComments (space/session/files/file_comments.py) keeps
  * them: a comment on lines of a file or on a subject, such as a node by its path, one to each anchor, not sent, sent or
- * processed, and every operation answers every comment. Each other route answers nothing, as a server with nothing to
- * say does.
+ * processed, and every operation answers every comment; and the session's file the Content Viewer draws, order.py, with
+ * the comments on its lines. It counts each ask for the comments, can hold one ask until it is let go, and can
+ * refuse the next ask, as a cdd server that stops answering does. Each other route answers nothing, as a server with
+ * nothing to say does.
  */
 import type { CddApi } from '@cdd/cdd-shared'
 import type { FileCommentData, FileCommentsData, SubjectCommentData } from '@cdd/space/session/files/file-comments'
@@ -25,15 +27,46 @@ export const EMPTY_CART_COMMENT: FileCommentData = {
 export const ADD_BOOK_TO_CART = 'sell-books/fill-cart/add-book-to-cart'
 export const SPLIT_BY_PAYMENT = 'split this by payment'
 
+// Seed: order.py as the session answers it, lines 12 to 14 as the scenarios write them.
+const ORDER_LINES = ['    def place(self, cart: Cart) -> Order:', '        if not cart.items:', '            raise EmptyCartError(cart.id)']
+export const ORDER_TEXT = [...Array.from({ length: 11 }, (_, at) => `# line ${at + 1}`), ...ORDER_LINES, ...Array.from({ length: 30 }, (_, at) => `# line ${at + 15}`)].join('\n')
+
+// Reason: what the page is told when the cdd server does not answer.
+export const NOT_ANSWERING = 'the cdd server did not answer'
+
 type Comment = FileCommentData | SubjectCommentData
 
 export class SessionCommentsServer implements CddApi {
   private comments: Comment[] = []
   // The chat each send went to, in the order sent.
   readonly sentTo: string[] = []
+  // How many times the page asked for every comment (file-comments.show).
+  shows = 0
+  private refusesNextShow = false
+  private heldShow: Promise<void> | null = null
+  private letGo: () => void = () => undefined
 
   seed(...comments: Comment[]): void {
     this.comments = [...this.comments, ...comments]
+  }
+
+  // The next ask for every comment fails, as a server that stopped answering fails it.
+  refuseNextShow(): void {
+    this.refusesNextShow = true
+  }
+
+  // The next ask for every comment waits until letShowGo, as an ask still on its way does.
+  holdNextShow(): void {
+    this.heldShow = new Promise(resolve => (this.letGo = resolve))
+  }
+
+  letShowGo(): void {
+    this.letGo()
+  }
+
+  // The chat has worked on the comment at anchor.
+  process(anchor: string): void {
+    this.comments = this.comments.map(comment => (comment.anchor === anchor ? { ...comment, state: 'processed' } : comment))
   }
 
   get subjectComments(): SubjectCommentData[] {
@@ -45,15 +78,41 @@ export class SessionCommentsServer implements CddApi {
   }
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+    if (path.startsWith('/session/') && path.endsWith('/file')) return this.file(String(body.path)) as Result
     const prefix = `/file-comments/${encodeURIComponent(CHECKOUT_FLOW_SESSION)}/`
     if (!path.startsWith(prefix)) return null
     const operation = path.slice(prefix.length)
+    if (operation === 'show') await this.asked()
+    if (operation === 'add') this.kept(this.onLines(String(body.path), Number(body.start_line), Number(body.end_line), String(body.text)))
     if (operation === 'add-about') this.kept({ anchor: String(body.subject), text: String(body.text), state: 'not_sent', subject: { anchor: String(body.subject), about: String(body.about) } })
     if (operation === 'send-open') this.sent(String(body.chat), this.comments.filter(comment => comment.state === 'not_sent'))
     if (operation === 'send') this.sent(String(body.chat), this.comments.filter(comment => comment.anchor === body.anchor))
     if (operation === 'clear-processed') this.comments = this.comments.filter(comment => comment.state !== 'processed')
     if (operation === 'remove') this.comments = this.comments.filter(comment => comment.anchor !== body.anchor)
     return this.answer() as Result
+  }
+
+  private async asked(): Promise<void> {
+    this.shows += 1
+    const held = this.heldShow
+    this.heldShow = null
+    if (held) await held
+    if (!this.refusesNextShow) return
+    this.refusesNextShow = false
+    throw new Error(NOT_ANSWERING)
+  }
+
+  private onLines(path: string, start: number, end: number, text: string): FileCommentData {
+    const anchor = `${path}:L${start}-L${end}`
+    const content = ORDER_TEXT.split('\n').slice(start - 1, end).join('\n')
+    return { anchor, text, state: 'not_sent', range: { path, start_line: start, end_line: end, content, anchor } }
+  }
+
+  // order.py as session.file answers it, with the comments on its lines; no other file is there.
+  private file(path: string) {
+    if (path !== ORDER_FILE) return null
+    const comments = this.fileComments.filter(comment => comment.range.path === path)
+    return { path, text: ORDER_TEXT, language: 'python', rendered_form: '', comments, folds: [], violations: [], changes: [], steps: [], callouts: [], reaches: [] }
   }
 
   private kept(added: Comment): void {

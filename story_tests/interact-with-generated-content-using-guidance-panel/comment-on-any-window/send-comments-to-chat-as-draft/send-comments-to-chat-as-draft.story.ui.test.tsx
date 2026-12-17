@@ -1,17 +1,20 @@
 /**
  * Send Comments To Chat As Draft, 'Send the open comments of every pane from the guidance panel' (card fa8c963155b0):
  * the guidance panel's comments and the Knowledge Graph's tree, drawn as the guidance page draws them on one session's
- * comments, one made in the Content Viewer and one in the Knowledge Graph, sent with the panel's one Send all. Run by
- * the guidance panel app's vitest, which this file's imports reach through the app's aliases.
+ * comments, the Content Viewer showing order.py and the Knowledge Graph's tree: the Person comments on order.py's lines
+ * in the Content Viewer and on a story in the Knowledge Graph, and both go to the chat in the panel's one Send all.
+ * Monaco is stood in for by its text and its right-click menu (monaco-stand-in.tsx). Run by the guidance panel app's
+ * vitest, which this file's imports reach through the app's aliases.
  *
  * Story: Send Comments To Chat As Draft (.context/story-map.md, Comment On Any Window).
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 
+import { ContentViewerPane } from '../../../../space/guidance_panel/app/content-viewer/content-viewer-pane'
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
 import { SessionCommentsContext } from '../../../../space/guidance_panel/app/shared/files/node-comment-view'
@@ -19,7 +22,10 @@ import { SessionCommentsView } from '../../../../space/guidance_panel/app/shared
 import { ExplorerTrees } from '../../../../space/guidance_panel/app/shared/graph/explorer-trees'
 import { GraphView } from '../../../../space/guidance_panel/app/knowledge-graph/graph/GraphView'
 import { NodeGraphViews } from '../../../../space/guidance_panel/app/knowledge-graph/graph/node-graph-views'
-import { ADD_BOOK_TO_CART, CHECKOUT_CHAT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
+import { selectLines } from '../monaco-stand-in'
+import { ADD_BOOK_TO_CART, CHECKOUT_CHAT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, ORDER_FILE, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
+
+vi.mock('@monaco-editor/react', () => import('../monaco-stand-in'))
 
 const STORY_MAP = '.context/story-map.md'
 
@@ -41,6 +47,7 @@ describe('Send Comments To Chat As Draft', () => {
       render(
         <SessionCommentsContext.Provider value={page.sessionComments}>
           <SessionCommentsView comments={page.sessionComments} />
+          <ContentViewerPane page={page} />
           <GraphView trees={new ExplorerTrees([ADD_BOOK_TO_CART_ENTRY])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={{ views: new NodeGraphViews(), api: server, sending: { sent: async (_drawing, send) => send() } }} />
         </SessionCommentsContext.Provider>,
       )
@@ -52,9 +59,18 @@ describe('Send Comments To Chat As Draft', () => {
     })
 
     it("And checkout-flow's comments hold *order.py:L12-L14*, made in the Content Viewer, and *split this by payment* on *sell-books/fill-cart/add-book-to-cart*, made in the Knowledge Graph, both not sent", async () => {
-      server.seed(EMPTY_CART_COMMENT, { anchor: ADD_BOOK_TO_CART, text: SPLIT_BY_PAYMENT, state: 'not_sent', subject: { anchor: ADD_BOOK_TO_CART, about: 'Stories Story Add Book To Cart, in .context/story-map.md' } })
-      await page.sessionComments.read()
-      expect((await screen.findByLabelText('Comments')).textContent).toContain('2 comments not sent')
+      await page.open(ORDER_FILE)
+      selectLines(12, 14)
+      fireEvent.contextMenu(await screen.findByTestId('source-text'))
+      fireEvent.click(within(screen.getByRole('menu', { name: 'Source menu' })).getByRole('menuitem', { name: 'Add comment' }))
+      fireEvent.change(screen.getByLabelText('Comment'), { target: { value: EMPTY_CART_COMMENT.text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      await waitFor(() => expect(server.fileComments.length).toBe(1))
+      fireEvent.contextMenu(screen.getByText('Add Book To Cart', { selector: '.node-name' }))
+      fireEvent.click(await within(rowOf('Add Book To Cart')).findByRole('menuitem', { name: 'Add comment' }))
+      fireEvent.change(screen.getByLabelText('Comment'), { target: { value: SPLIT_BY_PAYMENT } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      await waitFor(() => expect(screen.getByLabelText('Comments').textContent).toContain('2 comments not sent'))
     })
 
     it("When the Person sends checkout-flow's open comments from the guidance panel", async () => {

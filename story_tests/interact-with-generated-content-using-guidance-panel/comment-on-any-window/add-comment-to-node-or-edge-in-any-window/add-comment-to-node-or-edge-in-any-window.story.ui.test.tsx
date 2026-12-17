@@ -28,6 +28,15 @@ const ADD_BOOK_TO_CART_ENTRY = {
   label: 'Add Book To Cart', children: [], creations: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: 0, files_changed_since_check: 0, edge: null, children_left_out: 0, violation_total: 0,
 } as unknown as ExplorerEntryData
 
+// The area Stories of the tree, which the graph gives no path.
+const STORIES_AREA_ENTRY = {
+  ...ADD_BOOK_TO_CART_ENTRY,
+  node: { node_id: 'stories:Practice:.:stories', name: 'Stories', type: 'Practice', type_label: 'Practice', practice: 'stories', source: null, path: '', file_named_by_tools: '' } as unknown as NodeData,
+  label: 'Stories',
+} as unknown as ExplorerEntryData
+
+const NO_COMMENT_ON_STORIES = "Stories takes no comment: a comment is kept on a node's path, and the graph gives it none"
+
 const rowOf = (name: string) => screen.getByText(name, { selector: '.node-name' }).closest('.tree-row') as HTMLElement
 
 describe('Add Comment To Node Or Edge In Any Window', () => {
@@ -69,6 +78,37 @@ describe('Add Comment To Node Or Edge In Any Window', () => {
 
     it('And the guidance panel counts 1 comment not sent', async () => {
       expect((await screen.findByLabelText('Comments')).textContent).toContain('1 comment not sent')
+    })
+  })
+
+  describe('A node with no path takes no comment', () => {
+    const server = new SessionCommentsServer()
+    let page: FilesPage
+
+    beforeAll(() => {
+      page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
+      render(
+        <SessionCommentsContext.Provider value={page.sessionComments}>
+          <GraphView trees={new ExplorerTrees([STORIES_AREA_ENTRY])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={{ views: new NodeGraphViews(), api: server, sending: { sent: async (_drawing, send) => send() } }} />
+        </SessionCommentsContext.Provider>,
+      )
+    })
+    afterAll(cleanup)
+
+    it('Given the Knowledge Graph shows the area *Stories* of checkout-flow, which the graph gives no path', () => {
+      expect(rowOf('Stories')).toBeTruthy()
+    })
+
+    it('When the Person right-clicks *Stories*', () => {
+      fireEvent.contextMenu(screen.getByText('Stories', { selector: '.node-name' }))
+    })
+
+    it("Then the page says *Stories takes no comment: a comment is kept on a node's path, and the graph gives it none*", () => {
+      expect([page.state.toasts, screen.queryByRole('menuitem', { name: 'Add comment' })]).toEqual([[NO_COMMENT_ON_STORIES], null])
+    })
+
+    it("And checkout-flow's comments hold no comment", () => {
+      expect([...server.fileComments, ...server.subjectComments]).toEqual([])
     })
   })
 })
