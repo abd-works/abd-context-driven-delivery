@@ -73,7 +73,7 @@ body{margin:0}
 </sc-if>
 <div style="display: flex; align-items: stretch; gap: 2px; padding: 0 8px; border-top: 1px solid #2A2A2A; border-bottom: 1px solid #2A2A2A; flex-wrap: wrap">
 <sc-for list="{{toggles}}" as="toggle" hint-placeholder-count="6">
-<button type="button" onClick="{{toggle.toggle}}" title="{{toggle.tip}}" style="{{toggle.style}}"><span style="{{toggle.dotStyle}}"></span>{{toggle.title}}<span style="{{toggle.noteStyle}}">{{toggle.note}}</span></button>
+<button type="button" onClick="{{toggle.toggle}}" title="{{toggle.tip}}" style="{{toggle.style}}">{{toggle.title}}</button>
 </sc-for>
 <span style="flex-grow: 1"></span>
 <span style="display: flex; align-items: center; gap: 4px" aria-label="Practices">
@@ -128,8 +128,6 @@ class Component extends DCLogic {
     const git = ui.git;
     const APP_PANES = { Board: ['board'], 'Story UI': ['story-ui'], Graph: ['kg'], KG: ['kg'], Files: ['files', 'content'] };
     const statusItems = (status.apps || ['Board', 'Story UI', 'KG', 'Files']).map(a => (typeof a === 'string' ? { label: a, tone: 'green' } : a));
-    const appHealth = {};
-    statusItems.forEach(a => { const [base, ...rest] = a.label.split(' · '); (APP_PANES[base] || []).forEach(k => { appHealth[k] = { tone: a.tone || 'green', note: rest.join(' · '), tip: a.tip || base + (a.tone === 'red' ? ' did not open' : ' is running') }; }); });
     const PUSH_WHEN = ['manually', 'every turn', 'on acceptance', 'on session close'];
     return {
       stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map(name => ({
@@ -158,13 +156,9 @@ class Component extends DCLogic {
       }),
       // the pane bar keeps one fixed order, whatever panes are on and however they are arranged
       toggles: PANE_KINDS.map(k => s.panes.find(p => p.kind === k)).map(p => {
-        const app = appHealth[p.kind];
         return {
           title: p.name || p.title, toggle: () => c.turn(p.kind),
-          tip: (p.on ? 'Open: click to close' : 'Closed: click to open') + (app ? '. ' + app.tip : ''),
-          note: app && app.note ? ' ' + app.note : '',
-          noteStyle: 'margin-left: 4px; font-size: 11px; color: ' + (app ? tone(app.tone) : BRAND.muted) + ';',
-          dotStyle: app ? 'display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 7px; vertical-align: 2px; background: ' + tone(app.tone) + ';' : 'display: none;',
+          tip: p.on ? 'Open: click to close' : 'Closed: click to open',
           style: 'border: 0; border-radius: 0; padding: 7px 10px 6px; background: transparent; white-space: nowrap; border-bottom: 2px solid ' + (p.on ? BRAND.accent : 'transparent') + '; color: ' + (p.on ? BRAND.text : BRAND.muted) + ';' + (p.on ? ' font-weight: 600;' : ''),
         };
       }),

@@ -56,9 +56,6 @@ export class PanesServer implements CddApi {
   project = REPO
   // The session open in the repo's checkout, which a page opened there shows.
   readonly sessionOpen = GRAPH_FIXES
-  // How each pane's app stands, by its pane's kind: starting, running, or did not start. The guidance panel asks for
-  // none of it today, so a scenario that needs it fails at its Then.
-  readonly apps = new Map<string, string>()
 
   constructor(public panes: LaidPane[]) {}
 

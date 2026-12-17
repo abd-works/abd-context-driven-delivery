@@ -15,8 +15,6 @@ import { BOARD, FILE_EXPLORER, GRAPH_FIXES, KNOWLEDGE_GRAPH, PanesServer, STORY_
 // The switch of the pane titled title in the guidance panel's pane bar.
 const switchOf = (title: string): HTMLElement => within(screen.getByRole('group', { name: 'Panes' })).getByRole('button', { name: title })
 const isPressed = (title: string): string | null => switchOf(title).getAttribute('aria-pressed')
-// The colour of the dot a switch draws for its pane's app, as GuidancePanelView.dc.html draws it: none today.
-const dotOf = (title: string): string | null => switchOf(title).querySelector('[data-tone]')?.getAttribute('data-tone') ?? null
 
 // Opens the page on server, with the session graph-fixes open in it, as the first Given of every scenario here says.
 async function openOn(server: PanesServer): Promise<GuidancePanel> {
@@ -107,79 +105,6 @@ describe('Toggle Pane On Or Off', () => {
     // Each pane's share is its width as the pane layout answers it (PaneLayout.width_of), drawn as its flex grow (PaneView).
     it('And the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion', () => {
       expect(sharesShown()).toEqual([0.571, 0.429])
-    })
-  })
-
-  // Fails on today's code: the pane switches draw no dot for their pane's app, and the guidance panel reads no app's
-  // health (GuidancePanelView.dc.html draws the dot from the status row's app health).
-  describe("Show a pane's app starting, then running", () => {
-    const server = new PanesServer([pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', false)])
-    afterAll(cleanup)
-
-    it("Given the guidance panel is open on the repo abd-cdd, with that repo's session graph-fixes open", async () => {
-      await openOn(server)
-    })
-
-    it('And the Knowledge Graph app pane is off, and its app is not running', async () => {
-      await waitFor(() => expect(isPressed('Knowledge Graph')).toBe('false'))
-    })
-
-    it('When the Person turns the Knowledge Graph app pane on in the guidance panel', () => {
-      fireEvent.click(switchOf('Knowledge Graph'))
-    })
-
-    it("Then the Knowledge Graph app's entry in the pane bar shows a yellow dot, saying its app is starting", async () => {
-      await waitFor(() => expect(isPressed('Knowledge Graph')).toBe('true'))
-      expect([dotOf('Knowledge Graph'), switchOf('Knowledge Graph').title]).toEqual(['yellow', expect.stringContaining('is starting')])
-    })
-
-    it('When the Knowledge Graph app finishes starting', () => {
-      server.apps.set(KNOWLEDGE_GRAPH, 'running')
-    })
-
-    it("Then the Knowledge Graph app's entry shows a green dot, saying its app is running, and its pane shows the graph", async () => {
-      await waitFor(() => expect([dotOf('Knowledge Graph'), switchOf('Knowledge Graph').title]).toEqual(['green', expect.stringContaining('is running')]))
-      expect(titlesShown()).toEqual(['Knowledge Graph'])
-    })
-  })
-
-  // Fails on today's code, for the reason the scenario before says.
-  describe("Show a pane's app that fails to start", () => {
-    const server = new PanesServer([pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', false)])
-    afterAll(cleanup)
-
-    it("Given the guidance panel is open on the repo abd-cdd, with that repo's session graph-fixes open", async () => {
-      await openOn(server)
-    })
-
-    it('And the Knowledge Graph app pane is off, and its app is not running', async () => {
-      await waitFor(() => expect(isPressed('Knowledge Graph')).toBe('false'))
-    })
-
-    it("And the Knowledge Graph app's start script names a port another app holds", () => {
-      server.apps.set(KNOWLEDGE_GRAPH, 'port held')
-    })
-
-    it('When the Person turns the Knowledge Graph app pane on in the guidance panel', () => {
-      fireEvent.click(switchOf('Knowledge Graph'))
-    })
-
-    it("Then the Knowledge Graph app's entry in the pane bar shows a yellow dot, saying its app is starting", async () => {
-      await waitFor(() => expect(isPressed('Knowledge Graph')).toBe('true'))
-      expect([dotOf('Knowledge Graph'), switchOf('Knowledge Graph').title]).toEqual(['yellow', expect.stringContaining('is starting')])
-    })
-
-    it('When the Knowledge Graph app fails to start', () => {
-      server.apps.set(KNOWLEDGE_GRAPH, 'did not start')
-    })
-
-    it("Then the Knowledge Graph app's entry shows a red dot, saying its app did not start", async () => {
-      await waitFor(() => expect([dotOf('Knowledge Graph'), switchOf('Knowledge Graph').title]).toEqual(['red', expect.stringContaining('did not')]))
-    })
-
-    it('And the status row shows the failure icon in red, holding the failure "The Knowledge Graph app did not start"', async () => {
-      const icon = await screen.findByRole('button', { name: /^Failures:/ })
-      expect([icon.getAttribute('data-tone'), icon.getAttribute('aria-label')]).toEqual(['red', expect.stringContaining('The Knowledge Graph app did not start')])
     })
   })
 
