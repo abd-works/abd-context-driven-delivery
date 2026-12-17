@@ -141,3 +141,11 @@
 *Then* the model card holds Receipt's card just after Ledger's  
   *And* shop/ledger.py declares Receipt just after Ledger, its description as its doc comment  
   *And* the Agent is answered Receipt at shop/receipt, the one path the graph holds it at
+
+#### Scenario: A step added after a step of its own type is written as an And of that step
+
+*Given* the scenario Open a board of the story Open Any Board ends with the Then saying the board opens  
+*When* the Agent adds a Then saying the board shows its tickets to Open a board through scenario.new_step  
+*Then* the scenarios file holds the board shows its tickets as an And line under the board opens  
+  *And* the story test of Open Any Board writes it as an And after the board opens  
+  *And* the knowledge graph holds it at show-boards/open-boards/open-any-board/open-a-board/step-3/step-1, chained onto the board opens, as step.new_continuation places it

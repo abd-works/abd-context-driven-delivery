@@ -370,3 +370,15 @@ with story("Add Edit Delete And Move Practice Graph Node"):
         with and_("the Agent is answered Receipt at shop/receipt, the one path the graph holds it at"):
             held = [node.path for node in self.shop.graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass") if node.name == "Receipt"]
             expect((self.answered["path"], held)).to(equal(("shop/receipt", ["shop/receipt"])))
+    with scenario("A step added after a step of its own type is written as an And of that step"):
+        with given("the scenario Open a board of the story Open Any Board ends with the Then saying the board opens"):
+            self.project = BoardsProject()
+        with when("the Agent adds a Then saying the board shows its tickets to Open a board through scenario.new_step"):
+            self.project.call_from_chat("scenario.new_step", file=SCENARIOS_FILE, read_path=_OPEN_A_BOARD, step_type="then", text="the board shows its tickets")
+        with then("the scenarios file holds the board shows its tickets as an And line under the board opens"):
+            expect(self.project.text_of(SCENARIOS_FILE)).to(equal(f"{BOARD_FILES[SCENARIOS_FILE][:-1]}  \n  *And* the board shows its tickets\n"))
+        with and_("the story test of Open Any Board writes it as an And after the board opens"):
+            expect(self.project.steps[-2:]).to(equal(['then("the board opens")', 'and_("the board shows its tickets")']))
+        with and_("the knowledge graph holds it at show-boards/open-boards/open-any-board/open-a-board/step-3/step-1, chained onto the board opens, as step.new_continuation places it"):
+            shown = self.project.call_from_chat("step.show", file=SCENARIOS_FILE, read_path=f"{_OPEN_A_BOARD}/step-3/step-1")
+            expect((shown["keyword"], shown["text"])).to(equal(("And", "the board shows its tickets")))
