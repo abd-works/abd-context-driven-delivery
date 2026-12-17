@@ -9,8 +9,8 @@ import { callTool } from '../shared/cdd-tool'
 import type { ChatBarClient } from './chat-bar-client'
 
 // The pattern overlays beside the fidelity dots: Python's ticket.overlay_choices answers every pattern with its icon and
-// whether the session chose it, and ticket.choose_overlays keeps a new choice in the session and applies it to its
-// graph. The bar keeps only those answers and whether its + list box is open. Atom overlayChoices, declared in
+// whether the session chose it, and ticket.toggle_overlay turns one pattern on or off in the session and applies it to
+// its graph. The bar keeps only those answers and whether its + list box is open. Atom overlayChoices, declared in
 // pane/types/index.d.ts.
 const overlayChoices = atom({ plugin: 'cdd-board', key: 'overlayChoices' } as const, { ticket: '', choices: [], isOpen: false } as OverlayChoicesJson)
 
@@ -55,15 +55,16 @@ export async function closeOverlayList($: EngineInterface): Promise<void> {
   await update($, overlayChoices, held => ({ ...(held ?? { ticket: '', choices: [] }), isOpen: false }))
 }
 
-// A press on a pattern in the list box adds it to the session's overlays or takes it out; the list stays open so a
-// person can pick several. A refusal shows on the failure line and leaves the choices as they were.
+// A press on a pattern in the list box adds it to the session's overlays or takes it out: ticket.toggle_overlay turns that
+// pattern alone, so a list older than the session's, as after the guidance panel chose another, never undoes that other
+// choice. The list stays open so a person can pick several. A refusal shows on the failure line and leaves the choices
+// as they were.
 export async function toggleOverlay($: EngineInterface, chips: OverlayChips, pattern: string): Promise<void> {
-  const chosen = chips.chosen.map(choice => choice.pattern)
-  const overlays = chosen.includes(pattern) ? chosen.filter(each => each !== pattern) : [...chosen, pattern]
+  const isChosen = chips.chosen.some(choice => choice.pattern === pattern)
   try {
-    const choices = await callTool<OverlayChoiceData[]>($, 'ticket.choose_overlays', { ticket: chips.ticket, overlays })
+    const choices = await callTool<OverlayChoiceData[]>($, 'ticket.toggle_overlay', { ticket: chips.ticket, pattern })
     await update($, overlayChoices, held => ({ ...(held ?? { isOpen: true }), ticket: chips.ticket, choices }))
   } catch (failure) {
-    await shownAsFailure($, `The overlay ${pattern} was not ${chosen.includes(pattern) ? 'removed' : 'added'}`, `Pressing ${pattern} in the overlay list, calling ticket.choose_overlays`)(failure)
+    await shownAsFailure($, `The overlay ${pattern} was not ${isChosen ? 'removed' : 'added'}`, `Pressing ${pattern} in the overlay list, calling ticket.toggle_overlay`)(failure)
   }
 }
