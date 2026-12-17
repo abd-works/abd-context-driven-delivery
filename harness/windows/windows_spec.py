@@ -10,6 +10,8 @@ from harness.windows.windows import (
     WINDOW_CLOSED_AFTER_SECONDS,
     UnknownSyncError,
     UnknownTopicError,
+    UnknownWindowKindError,
+    WINDOW_KINDS,
     WindowNotOpenError,
     Windows,
 )
@@ -280,3 +282,36 @@ with describe(Windows):
     with describe("a topic no window follows"):
         with it("should be refused"):
             expect(lambda: self.windows.publish("explorer-1", "zoom", "{}")).to(raise_error(UnknownTopicError))
+
+    # Card c4f072ef9c9d: the page listed the kinds of window and made each window's id itself; the hub answers both.
+    with describe("a window opening in a tab that has not opened it before"):
+        with before.each:
+            self.id = self.windows.new_window_id("knowledge-graph")
+
+        with it("should be given an id named by its kind"):
+            expect(self.id.startswith("knowledge-graph-")).to(equal(True))
+
+        with it("should be given an id no open window has"):
+            expect(self.id in [window.window for window in self.windows.windows]).to(equal(False))
+
+        with it("should be given another id than the window opened before it"):
+            expect(self.windows.new_window_id("knowledge-graph")).not_to(equal(self.id))
+
+    with describe("the kinds of window"):
+        with it("should be the UIs that open as windows of their own"):
+            expect(self.windows.kinds).to(equal(list(WINDOW_KINDS)))
+
+        with it("should hold the node editor"):
+            expect("node-editor" in self.windows.kinds).to(equal(True))
+
+    with describe("a window of a kind no UI is"):
+        with it("should be refused an id"):
+            expect(lambda: self.windows.new_window_id("board-view")).to(raise_error(UnknownWindowKindError))
+
+        with it("should be refused a join"):
+            expect(lambda: self.windows.join("board-1", "board-view", "Board")).to(raise_error(UnknownWindowKindError))
+
+    with describe("a window's sync toggle"):
+        with it("should offer Child next to the parent, Off next to a child and Parent next to a window that is off"):
+            self.windows.choose_sync("graph-1", OFF)
+            expect([window.next_sync for window in self.windows.windows]).to(equal([CHILD, OFF, PARENT]))

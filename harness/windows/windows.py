@@ -10,6 +10,7 @@ every filter of another that is not off, since a filter is global across the win
 """
 from __future__ import annotations
 
+import secrets
 import threading
 import time
 from pathlib import Path
@@ -38,6 +39,18 @@ PARENT = "parent"
 CHILD = "child"
 OFF = "off"
 SYNCS = (PARENT, CHILD, OFF)
+# The kinds of UI that open as windows of their own and follow each other.
+WINDOW_KINDS = ("file-explorer", "content-viewer", "knowledge-graph", "node-editor", "practice-explorer")
+# How many hex digits follow the kind in an id the hub gives a window, as knowledge-graph-3f9a1c.
+_ID_DIGITS = 6
+
+
+class UnknownWindowKindError(ValueError):
+    """A window of a kind no UI is asked for an id or joined, which names it and the kinds there are."""
+
+    def __init__(self, kind: str) -> None:
+        super().__init__(f"No UI opens as a window of the kind {kind}: the kinds are {', '.join(WINDOW_KINDS)}")
+        self.kind = kind
 
 
 class UnknownTopicError(ValueError):
@@ -87,7 +100,7 @@ class OpenWindow:
     @property
     @data_field
     def kind(self) -> str:
-        """file-explorer, content-viewer, knowledge-graph or practice-explorer."""
+        """One of WINDOW_KINDS: file-explorer, content-viewer, knowledge-graph, node-editor or practice-explorer."""
         return self._kind
 
     @property
@@ -104,6 +117,12 @@ class OpenWindow:
     @sync.setter
     def sync(self, sync: str) -> None:
         self._sync = sync
+
+    @property
+    @data_field
+    def next_sync(self) -> str:
+        """The sync a press on the window's toggle chooses next: child after parent, off after child, parent after off."""
+        return SYNCS[(SYNCS.index(self._sync) + 1) % len(SYNCS)]
 
     def joined_again(self, kind: str, title: str, seen: float) -> None:
         """Say the window is still open, as the kind and title it joined with now, keeping its sync."""
@@ -204,6 +223,27 @@ class Windows:
 
     @property
     @data_field
+    def kinds(self) -> list[str]:
+        """The kinds of UI that open as windows of their own and follow each other."""
+        return list(WINDOW_KINDS)
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def new_window_id(self, kind: str) -> str:
+        """An id for a window of kind opening in a tab that has not opened it before: the kind and six hex digits, such
+        as knowledge-graph-3f9a1c, that no open window has. The tab keeps it while it is open, so a reload joins as the
+        same window and the hub does not count it twice. A kind no UI is is refused (*UnknownWindowKindError*)."""
+        _known(kind)
+        with self._lock:
+            taken = set(self._open())
+        while True:
+            made = f"{kind}-{secrets.token_hex(_ID_DIGITS // 2)}"
+            if made not in taken:
+                return made
+
+    @property
+    @data_field
     def windows(self) -> list[OpenWindow]:
         """The windows open, in the order they joined, as copies: the hub alone changes them."""
         with self._lock:
@@ -213,11 +253,13 @@ class Windows:
     @agent_tool
     @noSessionLog
     def join(self, window: str, kind: str, title: str) -> Windows:
-        """Open window, a UI of kind (file-explorer, content-viewer, knowledge-graph or practice-explorer) titled title,
+        """Open window, a UI of kind (file-explorer, content-viewer, knowledge-graph, node-editor or practice-explorer),
+        titled title,
         among the project's windows, or say it is still open, keeping its sync. A window that opens while no window is
         the parent opens as the parent, so one window drives the others from the start; the parent that left joins as
         the parent again, as a page reloaded does, while the window it handed the parent to still holds it; any other
-        opens as a child. Answers the windows as they are now."""
+        opens as a child. A kind no UI is is refused (*UnknownWindowKindError*). Answers the windows as they are now."""
+        _known(kind)
         with self._lock:
             opened = self._open()
             kept = opened.get(window)
@@ -349,6 +391,12 @@ class Windows:
         """A window joined, left or was synchronized anew: the version grows, so a page drops an answer that left the
         hub before the change and arrives after it."""
         self._version += 1
+
+
+def _known(kind: str) -> None:
+    """Refuse kind unless a UI opens as a window of it."""
+    if kind not in WINDOW_KINDS:
+        raise UnknownWindowKindError(kind)
 
 
 class OpenProjects:

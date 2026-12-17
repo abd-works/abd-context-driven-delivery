@@ -175,6 +175,14 @@ The person names one pane as the parent; the panes that follow it show what is s
 *When* the Person makes the Knowledge Graph app the parent  
 *Then* its children keep what they show, following only what it selects from then on
 
+#### Scenario: A window opens with an id the hub gives it, of a kind the hub knows
+
+*Given* the Person opens the Knowledge Graph app as a window of the repo abd-cdd, in a tab that has not opened it before  
+*When* the Knowledge Graph app joins the windows  
+*Then* the hub gives it an id no open window has, named by its kind, such as knowledge-graph-3f9a1c, which the tab keeps while it is open, so a reload joins as the same window  
+  *And* its sync toggle offers next the sync the hub names for it, Child after Parent, Off after Child and Parent after Off  
+  *But* a window of a kind no UI is, such as board-view, is refused, naming the kinds of window there are
+
 
 ## Story: Sync All Panes With Parent
 
