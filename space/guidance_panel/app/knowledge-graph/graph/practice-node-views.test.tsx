@@ -3,6 +3,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import type { NodeEditing } from './node-graph-view';
+import type { NodeKind } from '@cdd/cdd-node-kinds';
+import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
+import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
+import { NodeGraphViews } from './node-graph-views';
 import { NODE_VIEWS } from './practice-node-views';
 
 // A node of each practice as the graph answers it, named by its tools by its file and its path: each row of the outline
@@ -85,5 +89,31 @@ describe('The kinds every practice declares in Python', () => {
 
   it('should offer no remove on a UX map, which has no remove tool', () => {
     expect(NODE_VIEWS.ofType('UxMap')!.client({ post: async () => null }, MAP, 'ux-map').edits.remove).toBeUndefined();
+  });
+});
+
+// Every *_NODE_KINDS list the install generates for a practice, found by its file name, so a practice added in Python
+// is checked here without anyone listing it (card a79996ef07d3).
+const GENERATED_KINDS = import.meta.glob<Record<string, unknown>>('@cdd/practices/*/*-node-kinds.tsx', { eager: true });
+
+// The kinds of each generated list that views draw no node of: a node type none of them registers, or registers as
+// another kind, which the tree, the Node Editor, the File Explorer and the Content Viewer would draw as a plain row.
+function unregisteredIn(views: NodeGraphViews): string[] {
+  const lists = Object.values(GENERATED_KINDS).flatMap((module) => Object.entries(module).filter(([name]) => name.endsWith('_NODE_KINDS')));
+  return lists.flatMap(([name, kinds]) => (kinds as NodeKind[]).filter((kind) => kind.nodeTypes.some((nodeType) => views.ofType(nodeType) !== kind)).map((kind) => `${name} ${kind.tools}`));
+}
+
+describe('The generated node kinds of every practice', () => {
+  it('should be found, one list for each practice the install generates', () => {
+    expect(Object.keys(GENERATED_KINDS).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('should each be registered in NODE_VIEWS, so no practice is drawn as plain rows', () => {
+    expect(unregisteredIn(NODE_VIEWS)).toEqual([]);
+  });
+
+  it("should name a practice's kinds when its list is left out of the views", () => {
+    const withoutBdd = new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated);
+    expect(unregisteredIn(withoutBdd)).toContain('BDD_NODE_KINDS spec');
   });
 });
