@@ -359,11 +359,11 @@ From the review of card c7d58f31ef90 (card 95738975cad4, 2026-12-16): Retry with
 
 #### Scenario: A node opens at once with every file of a large project listed
 
-From card 789435d8660d (2026-12-17): the Knowledge Graph app sends every file the page lists with each node it opens, and again for each entry an edit reads again. On this repository (9,052 files listed) session.graph_branch took 5.5-9.9 s where the same branch with one file listed took 0.56 s, and the server log counted 139 calls of 10 s or more, every robot's edits waiting behind them. A py-spy profile put 78% of the time in looking up each listed file on the disk (Path.resolve), twice a call. 10 seconds is about as long as a person keeps their attention on a wait (Work Priority, level 3). Heavy test: session_graph_heavy_spec.py.
+From card 789435d8660d (2026-12-17): the Knowledge Graph app sends every file the page lists with each node it opens, and again for each entry an edit reads again. On this repository (9,052 files listed) session.graph_branch took 5.5-9.9 s where the same branch with one file listed took 0.56 s, and the server log counted 139 calls of 10 s or more, every robot's edits waiting behind them. A py-spy profile put 78% of the time in looking up each listed file on the disk (Path.resolve), twice a call. 10 seconds is about as long as a person keeps their attention on a wait (Work Priority, level 3). The story test lists checkout-flow's files and 3,000 notes not on the disk, with no git; the heavy test session_graph_heavy_spec.py times the same call on a git project of 9,000 files, 4,300 of them not tracked yet (dataset a-project-of-9000-files-4300-untracked).
 
 *Given* the session lists every file of a project of thousands of files, and the Knowledge Graph app has opened Ticket once  
 *When* the Knowledge Graph app opens Ticket again  
-*Then* Ticket shows its operations within 1 second on dataset a-project-of-9000-files-4300-untracked  
+*Then* Ticket shows its operations within 1 second on dataset checkout-flow-and-3000-listed-notes-not-on-disk  
   *And* none of the listed files is looked up on the disk again
 
 #### Scenario: The Stories tree of a project with no story map holds the epics and stories of its story files

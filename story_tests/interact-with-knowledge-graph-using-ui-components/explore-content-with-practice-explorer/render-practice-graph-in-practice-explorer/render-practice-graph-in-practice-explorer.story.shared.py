@@ -650,7 +650,9 @@ def _(s):
 
 
 # The notes a large project lists beside checkout-flow's files, none of them on the disk: the Knowledge Graph app sends
-# every file the page lists with each node it opens, 9,052 of them on this repository (card 789435d8660d).
+# every file the page lists with each node it opens, 9,052 of them on this repository (card 789435d8660d). Dataset
+# checkout-flow-and-3000-listed-notes-not-on-disk; session_graph_heavy_spec times the same call on a git project of
+# 9,000 files, 4,300 of them not tracked yet (a-project-of-9000-files-4300-untracked).
 MANY_NOTES = 3000
 LISTED_MANY = [*LISTED, *(f"notes/note-{number}.md" for number in range(MANY_NOTES))]
 # The most a person waits for a node to open once the page has opened it before.
@@ -689,7 +691,7 @@ def _(s):
         world.ticket = world.data_of(looked_up_on_disk(world, lambda: session_of(world).graph_branch(node_id=world.ticket_id, paths=LISTED_MANY)))
         world.seconds = time.perf_counter() - started
 
-    @s.then("Ticket shows its operations within 1 second on dataset a-project-of-9000-files-4300-untracked")
+    @s.then("Ticket shows its operations within 1 second on dataset checkout-flow-and-3000-listed-notes-not-on-disk")
     def _(world):
         operations = [node_sent(child)["name"] for child in world.ticket["children"] if not child["edge"]]
         expect((operations, world.seconds < NODE_OPENS_SECONDS)).to(equal((["activate", "close", "delete"], True)))

@@ -85,7 +85,8 @@ with description("a session's graph, read for a chat's page"):
 # Seed: a git project of many code files, each of several classes with two operations, so the session's graph holds tens
 # of thousands of nodes, as this repository's does, beside thousands of files no practice of the session reads, some git
 # tracks and some it does not yet, as this repository held 9,052 when its Graph app sent them all with each call (card
-# 789435d8660d). The Files app's All files lists every one of them, and the Graph app sends that list.
+# 789435d8660d). The Files app's All files lists every one of them, and the Graph app sends that list. Dataset
+# a-project-of-9000-files-4300-untracked: 400 code files and 8,600 others, 4,300 of them not tracked yet.
 MANY_FILES = 400
 CLASSES_IN_A_FILE = 10
 OTHER_FILES = 8600
