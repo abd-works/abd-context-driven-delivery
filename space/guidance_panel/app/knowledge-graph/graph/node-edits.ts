@@ -51,13 +51,14 @@ export function renamed(editing: NodeEditing, node: NodeData, name: string): Pro
 // and once the graph answers, what holds the node lets it go (NodeEditing.removed), and what the remove left for the
 // person is said beside Saved (toldOf), such as a story test in a language the session did not choose that still holds
 // the scenario, so a node that stays says why (card 087f5bcfa356). A refusal written for the person is thrown as
-// NodeEditRefused; any other failure by its kind. A refused remove that answers nothing tells nothing.
+// NodeEditRefused; any other failure by its kind; either throws before anything is told, so a remove that answers,
+// with or without anything in its answer, removed the node (card d0bd7ea6b8b4).
 export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsweredData | null> {
   const views = editing.views.of(node);
   if (!views) return Promise.resolve(null);
   const send = async () => {
     const answer = await batchSent(editing, { tool: `${views.tools}.remove`, arguments: { file: node.file_named_by_tools, read_path: node.path } });
-    if (answer) editing.removed?.(node);
+    editing.removed?.(node);
     return answer;
   };
   return editing.sending.sent((trees) => trees.withRemoved(node.node_id), send, undefined, toldOf);

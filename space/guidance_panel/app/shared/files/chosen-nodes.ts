@@ -8,7 +8,7 @@ import { DRAWS_NOTHING, DrawnEdits, type EditSending, type Saving } from '../gra
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
 import type { SyncedSelection, WindowSync } from '../sync/window-sync'
 import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
-import type { ChosenNode, EditedNode, FilesStore } from './files-state'
+import type { ChosenNode, EditedNode, FilesStore, PressedPlace } from './files-state'
 import { partKeyOf } from './open-files'
 import { listAnswered, reasonOf } from './reason'
 
@@ -20,7 +20,10 @@ const OPEN_PARTS = 10
 // any, and the node as the tree holds it, which the Node Editor edits; a pane that holds no more than its id leaves it out.
 export type PressedNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule?: string; node?: NodeData }
 
-const started = ({ nodeId, name, rules, rule = '' }: PressedNode): ChosenNode => ({ nodeId, name, rules, rule, path: '', source: null, file: null, isReadingFile: true, note: '' })
+const started = ({ nodeId, name, rules, rule = '', node }: PressedNode): ChosenNode => ({ nodeId, name, rules, rule, path: '', nodePath: node?.path ?? '', source: null, file: null, isReadingFile: true, note: '' })
+
+// Where a node pressed stands, for the pane it was pressed in to mark.
+const placeOf = ({ nodeId, node }: PressedNode): PressedPlace => ({ nodeId, nodePath: node?.path ?? '' })
 
 // Lines of a file a folder's node covers, as a source of that node.
 const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
@@ -115,26 +118,27 @@ export class ChosenNodes {
   }
 
   // The node nodeId as an edit changed it, such as a rename, which gives it another name, id and path: the Node Editor
-  // edits it as it is now, and the chosen and pressed nodes take its new id, so the next edit names it where it is
-  // (GitHub #271: a second rename from the Node Editor named the old path).
+  // edits it as it is now, and the chosen and pressed nodes take its new id and path, so the next edit names it where it
+  // is (GitHub #271: a second rename from the Node Editor named the old path).
   nodeChanged(nodeId: string, node: NodeData): void {
-    const now = (id: string) => (id === nodeId ? node.node_id : id)
+    const now = (place: PressedPlace): PressedPlace => (place.nodeId === nodeId ? { nodeId: node.node_id, nodePath: node.path } : place)
     this.store.change(({ edited, nodes, pressed }) => ({
       edited: edited?.nodeId === nodeId ? { nodeId: node.node_id, name: node.name, node } : edited,
-      nodes: nodes.map(each => (each.nodeId === nodeId ? { ...each, nodeId: node.node_id, name: node.name } : each)),
-      pressed: Object.fromEntries(Object.entries(pressed).map(([window, nodeIds]) => [window, nodeIds.map(now)])),
+      nodes: nodes.map(each => (each.nodeId === nodeId ? { ...each, nodeId: node.node_id, name: node.name, nodePath: node.path } : each)),
+      pressed: Object.fromEntries(Object.entries(pressed).map(([window, places]) => [window, places.map(now)])),
     }))
   }
 
   // The node an edit removed, with every node under it: the Node Editor edits none of them, showing that none is
-  // chosen, and no pane shows or marks them (card 7cb68d2b7fa1: a node removed with the tree's ✕ stayed in the Node
-  // Editor until another was chosen). A node is under it when its path starts with the removed node's path.
+  // chosen, and no pane shows or marks them, a node still being read included, by the path it was pressed with (card
+  // 7cb68d2b7fa1: a node removed with the tree's ✕ stayed in the Node Editor until another was chosen; card
+  // d0bd7ea6b8b4: the nodes under it stayed marked). A node is under it when its path starts with the removed node's path.
   nodeRemoved(removed: Pick<NodeData, 'node_id' | 'path'>): void {
     const isGone = (nodeId: string, path = '') => nodeId === removed.node_id || (!!removed.path && path.startsWith(`${removed.path}/`))
     this.store.change(({ edited, nodes, pressed }) => ({
       edited: edited && isGone(edited.nodeId, edited.node?.path) ? null : edited,
-      nodes: nodes.filter(each => !isGone(each.nodeId, each.source?.node.path)),
-      pressed: Object.fromEntries(Object.entries(pressed).map(([window, nodeIds]) => [window, nodeIds.filter(nodeId => nodeId !== removed.node_id)])),
+      nodes: nodes.filter(each => !isGone(each.nodeId, each.nodePath)),
+      pressed: Object.fromEntries(Object.entries(pressed).map(([window, places]) => [window, places.filter(place => !isGone(place.nodeId, place.nodePath))])),
     }))
   }
 
@@ -164,9 +168,10 @@ export class ChosenNodes {
   // parent, not a child or off) and the Content Viewer is not off, and the Node Editor takes it unless it is off; otherwise the Content Viewer stays as it is and the pane alone marks the
   // node. The project's other windows hear of it either way, and their hub decides whether they follow.
   async chooseIn(window: WindowSync, pressed: PressedNode, also = false): Promise<void> {
-    const before = also ? (this.page.state.pressed[window.id] ?? []).filter(nodeId => nodeId !== pressed.nodeId) : []
-    const nodeIds = [...before, pressed.nodeId]
-    this.store.change(({ pressed: inPanes }) => ({ pressed: { ...inPanes, [window.id]: nodeIds } }))
+    const before = also ? (this.page.state.pressed[window.id] ?? []).filter(place => place.nodeId !== pressed.nodeId) : []
+    const places = [...before, placeOf(pressed)]
+    const nodeIds = places.map(place => place.nodeId)
+    this.store.change(({ pressed: inPanes }) => ({ pressed: { ...inPanes, [window.id]: places } }))
     if (!this.page.editorSync.isOff) this.chooseToEdit(pressed)
     if (!window.drives(window.id) || this.page.viewerSync.isOff) return window.selected({ nodeIds, files: [] })
     await this.choose(pressed, also)
@@ -176,7 +181,7 @@ export class ChosenNodes {
   // The nodes the pane that joins the project's windows as window marks: while it drives the Content Viewer, those the
   // Content Viewer shows, else those pressed in it.
   markedIn(window: WindowSync): string[] {
-    return window.drives(window.id) ? this.ids : (this.page.state.pressed[window.id] ?? [])
+    return window.drives(window.id) ? this.ids : (this.page.state.pressed[window.id] ?? []).map(place => place.nodeId)
   }
 
   // The nodes the File Explorer's graph list marks.
@@ -296,7 +301,7 @@ export class ChosenNodes {
       const source = await this.graph.source(nodeId)
       if (!source?.text || !source.node.source) return await this.readBelow(nodeId)
       const path = this.pathOf(source.node.source.file)
-      this.change(nodeId, node => ({ ...node, name: source.node.name, path, source, note: '' }))
+      this.change(nodeId, node => ({ ...node, name: source.node.name, path, nodePath: source.node.path || node.nodePath, source, note: '' }))
       await this.readFile(path)
     } catch (failure) {
       this.tell(nodeId, failure)

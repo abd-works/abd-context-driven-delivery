@@ -32,7 +32,8 @@ const NODES: Record<string, { file: string; start: number; end: number }> = { sc
 
 class FakeServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    if (path === '/graph/source') return this.source(String(body.node_id)) as Result
+    // A node called reading is one whose lines the graph has not answered yet.
+    if (path === '/graph/source') return (body.node_id === 'reading' ? new Promise(() => {}) : this.source(String(body.node_id))) as Result
     if (path.endsWith('/graph-members')) return [] as Result
     if (path.endsWith('/file')) return this.file(String(body.path)) as Result
     return null
@@ -220,6 +221,38 @@ describe('Show Node Editor As Pane', () => {
     it('should keep the node it edits when another node is removed', async () => {
       await removedAfterEdit({ node_id: 'items', path: '' })
       expect(page.nodes.edited?.nodeId).toBe('scenario')
+    })
+  })
+
+  // Card d0bd7ea6b8b4: a node removed took only itself out of what each pane marks, by its id, and a node chosen under it
+  // that was still being read had no path to be found by; each keeps the path it was pressed with.
+  describe('with a node removed while nodes under it are chosen', () => {
+    const STORY_PATH = 'sell-books/fill-cart/add-book-to-cart'
+    const nodeAt = (nodeId: string, path: string) => ({ nodeId, name: nodeId, rules: [], node: { node_id: nodeId, name: nodeId, type: 'Scenario', type_label: 'Scenario', practice: 'stories', path, source: null, file_named_by_tools: SCENARIOS } as never })
+    // A pane that does not drive the Content Viewer, which marks the nodes pressed in it.
+    const behind = { id: 'knowledge-graph', drives: () => false, selected: () => undefined } as never
+    const pressedBehind = async (...nodes: ReturnType<typeof nodeAt>[]) => {
+      for (const [at, node] of nodes.entries()) await act(() => page.nodes.chooseIn(behind, node, at > 0))
+    }
+    const storyRemoved = () => act(() => page.nodes.nodeRemoved({ node_id: 'story', path: STORY_PATH }))
+
+    it('should leave none of them marked in a pane that does not drive the Content Viewer', async () => {
+      await pressedBehind(nodeAt('scenario', `${STORY_PATH}/add-one-book`), nodeAt('step', `${STORY_PATH}/add-one-book/step-1`))
+      storyRemoved()
+      expect(page.nodes.markedIn(behind)).toEqual([])
+    })
+
+    it('should keep a node beside it marked', async () => {
+      await pressedBehind(nodeAt('scenario', `${STORY_PATH}/add-one-book`), nodeAt('other', 'sell-books/fill-cart/change-quantity'))
+      storyRemoved()
+      expect(page.nodes.markedIn(behind)).toEqual(['other'])
+    })
+
+    it('should show none of them, one still being read included', async () => {
+      void page.nodes.choose(nodeAt('reading', `${STORY_PATH}/add-one-book/step-1`))
+      await waitFor(() => expect(page.nodes.ids).toEqual(['reading']))
+      storyRemoved()
+      expect(page.nodes.ids).toEqual([])
     })
   })
 

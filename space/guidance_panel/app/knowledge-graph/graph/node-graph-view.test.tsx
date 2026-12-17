@@ -56,25 +56,39 @@ const moved = (type: string, path: string, how: string) => `/${type}/${encodeURI
 describe('A tree entry of the Knowledge Graph', () => {
   afterEach(cleanup);
 
-  // Card 7cb68d2b7fa1: a node removed with the tree's ✕ stayed in the Node Editor until another was chosen.
+  // Card 7cb68d2b7fa1: a node removed with the tree's ✕ stayed in the Node Editor until another was chosen. Card
+  // d0bd7ea6b8b4: the graph's answer decides it plainly, as graph.batch answers it (BatchAnswered); a refusal or a failure
+  // throws before anything is told, so an answer with nothing in it still removed the node.
   describe('whose node is removed', () => {
-    const removedWith = async (answer: unknown) => {
+    const removedWith = async (post: () => Promise<unknown>) => {
       const removed = vi.fn();
       const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
-      const editing = { ...EDITING, api: { post: async () => answer as never }, removed };
+      const told = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      const editing = { ...EDITING, api: { post: post as never }, removed };
       render(<NodeGraphView node={nodeOf('Story', 'sell/checkout')} editing={editing} />);
       fireEvent.click(screen.getByTestId('node-remove'));
       await new Promise((settled) => setTimeout(settled, 0));
       confirmed.mockRestore();
+      told.mockRestore();
       return removed;
     };
+    const answered = (edit: Record<string, unknown>) => async () => ({ edits: [{ tool: 'story.remove', position: 7, failure: '', refusal: '', told: {}, made: [], changed: [], ...edit }], failed: !!(edit.failure || edit.refusal) });
 
-    it('should tell what holds the node that it was removed once the remove answers', async () => {
-      expect((await removedWith({})).mock.calls.map(([node]) => node.node_id)).toEqual(['sell/checkout']);
+    it('should tell the node removed once the graph answers the remove', async () => {
+      expect((await removedWith(answered({}))).mock.calls.map(([node]) => node.node_id)).toEqual(['sell/checkout']);
     });
 
-    it('should tell nothing of a remove refused', async () => {
-      expect((await removedWith(null)).mock.calls).toEqual([]);
+    it('should tell the node removed when the remove answers nothing', async () => {
+      expect((await removedWith(async () => null)).mock.calls.map(([node]) => node.node_id)).toEqual(['sell/checkout']);
+    });
+
+    it('should tell nothing of a remove the graph refused', async () => {
+      const refusal = 'sell/checkout is the only root of sell, which still holds sell/line';
+      expect((await removedWith(answered({ failure: `AggregateRuleBroken: ${refusal}`, refusal }))).mock.calls).toEqual([]);
+    });
+
+    it('should tell nothing of a remove that failed', async () => {
+      expect((await removedWith(async () => { throw new Error('graph.batch did not answer'); })).mock.calls).toEqual([]);
     });
   });
 
