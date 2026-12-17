@@ -72,6 +72,18 @@ _BOARDS = {
     SCENARIOS_FILE: f"{BOARD_FILES[SCENARIOS_FILE]}\n#### Scenario: Shut a board\n\n*When* the Person shuts the board\n",
 }
 _OPEN_ANY_BOARD = "show-boards/open-boards/open-any-board"
+# Open Any Board with a story test of its own, in its story's folder, in place of the shared story file: a scenario added to
+# the story is written there with nothing in it (card 21d0ecf4fc85).
+_OPEN_ANY_BOARD_TEST = "story_tests/show-boards/open-boards/open-any-board/open_any_board_story.test.py"
+_OWN_STORY_TEST = {
+    MAP_FILE: BOARD_FILES[MAP_FILE],
+    SCENARIOS_FILE: BOARD_FILES[SCENARIOS_FILE],
+    _OPEN_ANY_BOARD_TEST: (
+        'from story_test import given, scenario, story, then, when\n\n# Story: Open Any Board\nwith story("Open Any Board"):\n'
+        '    with scenario("Open a board"):\n        with given("the session holds a board"):\n            pass\n'
+        '        with when("the Person presses the board"):\n            pass\n        with then("the board opens"):\n            pass\n'
+    ),
+}
 _UX_MAP = JsonUxMap().parse((Path(cdd_guidance.practices.__file__).parent / "ux" / "model" / "_examples" / "trip" / "ordering-ux-map.json").read_text(encoding="utf-8")).save()
 _UX_FILES = {"ux/ux.json": _UX_MAP, "shipping/ux.json": _UX_MAP.replace('"name": "ordering"', '"name": "shipping"', 1)}
 
@@ -325,3 +337,24 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             expect(len(json.dumps(self.renames.sent)) < 10_000).to(equal(True))
         with and_("the Knowledge Graph, sending the same batch, is answered each step's tree entry with the rules it runs, as its tree draws it"):
             expect([[bool(each["entry"]["rules"]) for each in [*edit["made"], *edit["changed"]]] for edit in self.renames.viewed["edits"]]).to(equal([[True]] * 10))
+    with scenario("A scenario added on its own is given its steps once its files are read again"):
+        with given("the Agent added the scenario Close the board to the story Open Any Board through story.new_scenario, so its scenarios file holds its heading with no steps and its story test holds it with nothing in it"):
+            self.project = BoardsProject(_OWN_STORY_TEST)
+            self.project.call_from_chat("story.new_scenario", file=SCENARIOS_FILE, read_path=_OPEN_ANY_BOARD, name="Close the board")
+        with when("the graph reads the scenarios file and the story test again"):
+            self.project.call_from_chat("graph.refresh", paths=[SCENARIOS_FILE, _OPEN_ANY_BOARD_TEST])
+        with and_("the Agent adds a Given to Close the board through scenario.new_step, naming it by its scenarios file"):
+            self.refused = refusal_of(lambda: self.project.call_from_chat("scenario.new_step", file=SCENARIOS_FILE, read_path=f"{_OPEN_ANY_BOARD}/close-the-board", step_type="given", text="the board is open"))
+        with then("the scenarios file holds that Given under the heading of Close the board"):
+            expect((self.refused, self.project.text_of(SCENARIOS_FILE).endswith("#### Scenario: Close the board\n\n*Given* the board is open\n"))).to(equal(("", True)))
+    with scenario("A scenario added again under a name its story holds is refused before anything is written"):
+        with given("the scenarios file of the story Open Any Board holds the scenario Close the board with no steps, its story test holds it with nothing in it, and the graph has read both again"):
+            self.project = BoardsProject(_OWN_STORY_TEST)
+            self.project.call_from_chat("story.new_scenario", file=SCENARIOS_FILE, read_path=_OPEN_ANY_BOARD, name="Close the board")
+            self.project.call_from_chat("graph.refresh", paths=[SCENARIOS_FILE, _OPEN_ANY_BOARD_TEST])
+        with when("the Agent adds a scenario named Close the board to Open Any Board through story.new_scenario"):
+            self.refused = refusal_of(lambda: self.project.call_from_chat("story.new_scenario", file=SCENARIOS_FILE, read_path=_OPEN_ANY_BOARD, name="Close the board"))
+        with then("the Agent receives a refusal saying Open Any Board already holds Close the board"):
+            expect(self.refused).to(contain("Open Any Board already holds a scenario called Close the board"))
+        with and_("the scenarios file holds the heading of Close the board once"):
+            expect(self.project.text_of(SCENARIOS_FILE).count("#### Scenario: Close the board")).to(equal(1))

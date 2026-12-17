@@ -119,3 +119,17 @@
   *And* the answer names no rule a step runs that found nothing on it, the Agent asking graph.return_nodes for them  
   *And* the whole answer holds fewer than 10,000 characters, where each edit took about 3,000 before  
   *And* the Knowledge Graph, sending the same batch, is answered each step's tree entry with the rules it runs, as its tree draws it
+
+#### Scenario: A scenario added on its own is given its steps once its files are read again
+
+*Given* the Agent added the scenario Close the board to the story Open Any Board through story.new_scenario, so its scenarios file holds its heading with no steps and its story test holds it with nothing in it  
+*When* the graph reads the scenarios file and the story test again  
+  *And* the Agent adds a Given to Close the board through scenario.new_step, naming it by its scenarios file  
+*Then* the scenarios file holds that Given under the heading of Close the board
+
+#### Scenario: A scenario added again under a name its story holds is refused before anything is written
+
+*Given* the scenarios file of the story Open Any Board holds the scenario Close the board with no steps, its story test holds it with nothing in it, and the graph has read both again  
+*When* the Agent adds a scenario named Close the board to Open Any Board through story.new_scenario  
+*Then* the Agent receives a refusal saying Open Any Board already holds Close the board  
+  *And* the scenarios file holds the heading of Close the board once
