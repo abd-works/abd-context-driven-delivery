@@ -22,6 +22,7 @@ import { StoryMapClient } from './story-map-client'
 import type { DescribedNodeTools, StoryNodeOnPage } from './story-map-nodes'
 import { EnteredEdits } from './story-map-entered-edits'
 import { StoryMapFailures } from './story-map-failures'
+import { ScenariosFilesOpened } from './story-map-scenarios-files'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
 
 const FILE = '.context/story-map.md'
@@ -945,6 +946,43 @@ describe('a story map read and edited at once', () => {
     await enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
     answerRead()
     client.takeOn((await read)!, started)
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain(RENAMED)
+  })
+
+  // From the review of 379d22e2346a: the map's own read, as Retry asks it (StoryMapClient.show) and as an opened
+  // scenarios file reads its map, was numbered when it answered, so one begun before a rename and answered after it was
+  // drawn over the rename.
+  const readHeldUntil = () => {
+    let answerRead: () => void = () => {}
+    const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
+    const api = new StoryMapApi(() => {}, async (path: string) => (path.endsWith('/show') ? readAnswered.then(() => json(CHECKOUT_FLOW)) : json(renamedIn(CHECKOUT_FLOW))))
+    return { api, answerRead }
+  }
+
+  it("should keep a rename drawn when the map's own read, begun before it, answers after it", async () => {
+    const { api, answerRead } = readHeldUntil()
+    const client = new StoryMapClient(api, CHECKOUT_FLOW)
+    const read = client.show()
+    await enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    answerRead()
+    await read
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain(RENAMED)
+  })
+
+  it("should keep a rename drawn when an opened scenarios file's read, begun before it, answers after it", async () => {
+    let reads = 0
+    let answerRead: () => void = () => {}
+    const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
+    const api = new StoryMapApi(() => {}, async (path: string) => {
+      if (!path.endsWith('/show')) return json(renamedIn(CHECKOUT_FLOW))
+      return ++reads === 1 ? json(CHECKOUT_FLOW) : readAnswered.then(() => json(CHECKOUT_FLOW))
+    })
+    const opened = new ScenariosFilesOpened(api)
+    const client = (await opened.read(FILE))!
+    const read = opened.read(FILE)
+    await enteredRename(storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
+    answerRead()
+    await read
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain(RENAMED)
   })
 
@@ -2441,13 +2479,24 @@ describe('a long load or save on the page', () => {
     expect(progressShown()).toBeNull()
   })
 
-  // Card 379d22e2346a: the steps are drawn by the generated progress view every page shares, not by a route the page
-  // posts to by hand.
-  it('should draw the step the server reports as the generated progress view draws it', async () => {
+  // Save Story Map Edit Through Domain, 'A long save shows the step the cdd server is on in one line' (from the review of
+  // 379d22e2346a): the band is one line, the step the server reported last in place of what the page waits for.
+  it('should show the step the server reports in place of what the page waits for, in one line', async () => {
     serverWith({ shown: false })
     openedNow()
     await later(2_000)
-    expect([...(progressShown()?.querySelectorAll('.cdd-progress .cdd-progress-step') ?? [])].map(step => step.textContent)).toEqual(['Loading saved stories nodes'])
+    expect([progressShown()?.textContent, progressShown()?.querySelectorAll('li').length]).toEqual(['Loading saved stories nodes · 2 s', 0])
+  })
+
+  it('should show a step the server reports later in place of the one before it', async () => {
+    const reported = [{ tool: 'epic.rename', message: 'Saving the graph' }]
+    serverWith({ reported })
+    openedNow()
+    await renamed()
+    await later(2_000)
+    reported.splice(0, 1, { tool: 'epic.rename', message: 'Writing the drawio' })
+    await later(1_000)
+    expect(progressShown()?.textContent).toBe('Writing the drawio · 3 s')
   })
 })
 

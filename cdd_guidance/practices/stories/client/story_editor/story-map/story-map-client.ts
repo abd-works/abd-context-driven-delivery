@@ -206,10 +206,24 @@ export class StoryMapClient {
     return this.taken(client => client.show())
   }
 
-  // call made on a generated client of the map's file, and the map it answered taken on; null when it was refused.
+  // call made on a generated client of the map's file, and the map it answered taken on; null when it was refused. A
+  // map already read numbers the call as a read when it starts, so one begun before an edit and answered after it is
+  // dropped (readAt), not drawn over the edit's answer; a map not read yet holds no edit for it to draw over.
   private async taken(call: (client: StoryMapClientGenerated) => Promise<StoryMapClientGenerated | null>): Answer {
-    const answered = await call(StoryMapClientGenerated.named(this.api, this.file))
-    return answered ? this.tookOn(answered.toJSON()) : null
+    if (!this.#client.isRead) {
+      const first = await call(StoryMapClientGenerated.named(this.api, this.file))
+      return first ? this.tookOn(first.toJSON()) : null
+    }
+    const started = this.readStarting()
+    const answered = await call(StoryMapClientGenerated.named(this.api, this.file)).catch((failure: unknown) => {
+      this.drawnEdits.abandoned(started)
+      throw failure
+    })
+    if (!answered) {
+      this.drawnEdits.abandoned(started)
+      return null
+    }
+    return this.readAt(answered.toJSON(), started)
   }
 
   // The map answered held as the map last answered, without telling the views.
@@ -259,7 +273,7 @@ export class StoryMapClient {
     if (!answer) throw new NotSaved(this.whyRefused)
     const failed = answer.edits.find(each => each.failure)
     if (failed) throw refused(failed.refusal || failed.failure)
-    if (answer.files_waiting.length) await this.readAgain()
+    if (answer.files_waiting.length) await this.show()
     return answer
   }
 
@@ -427,7 +441,7 @@ export class StoryMapClient {
     try {
       await this.batched(placing)
     } catch (failure) {
-      await this.readAgain()
+      await this.show()
       if (!(failure instanceof NotSaved)) throw failure
       throw new AddedButNotPlaced(failure.message, () => this.placed(shown))
     }
@@ -442,14 +456,6 @@ export class StoryMapClient {
       ...(before && before !== made.read_path ? [EDITS_OF[shown.kind](made).moveBefore({ file: made.file, read_path: before })] : []),
       ...(increment ? [new IncrementEdits(this.file, increment).addStory(made)] : []),
     ]
-  }
-
-  // The map read again as its file holds it now, taken on over the edits still saving.
-  private async readAgain(): Promise<void> {
-    const started = this.readStarting()
-    const read = await StoryMapClientGenerated.named(this.api, this.file).show()
-    if (read) this.readAt(read.toJSON(), started)
-    else this.drawnEdits.abandoned(started)
   }
 
   // An add pressed on the page: the new node is shown at once where add puts it, under the path BEING_NAMED, its name
