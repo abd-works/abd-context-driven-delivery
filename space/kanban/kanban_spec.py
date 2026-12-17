@@ -13,6 +13,7 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.installation.json_file import JsonFile
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
@@ -645,6 +646,12 @@ def family_board(*relatives: tuple):
     return sessions.root, Board(Sessions.of_project(sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
 
 
+def family_files(root: Path, name: str) -> tuple[str, str]:
+    """The text of name's session.json and of its session log, as they are on disk; a log not written yet reads as empty."""
+    log = root / name / "session.log"
+    return (root / name / "session.json").read_text(encoding="utf-8"), log.read_text(encoding="utf-8") if log.is_file() else ""
+
+
 def column_of(board, name: str) -> str:
     """The column name is in, read afresh, as the next board read finds it."""
     board.placement.reread()
@@ -996,13 +1003,36 @@ with description("a ticket") as self:
             self.saved = []
             patch.object(SessionSaves, "later", lambda saves, message: self.saved.append(("later", message))).start()
             patch.object(SessionSaves, "now", lambda saves, message: self.saved.append(("now", message))).start()
-            board.placement.ticket("checkout").move_before(closed_other)
+            self.drop = lambda: board.placement.ticket("checkout").move_before(closed_other)
 
         with after.each:
             patch.stopall()
 
         with it("should keep its place in Complete before the commit that saves its close, so one commit holds both"):
+            self.drop()
             expect(self.saved[-2:]).to(equal([("later", "sessions: move checkout before order-history in Complete"), ("now", "sessions: close checkout")]))
+
+        # Card 0f86563fb02f: the commit ran in a finally, so its own failure took the place of the one that stopped the
+        # place being kept, and the person was told only that git refused.
+        with context("with a place in Complete that cannot be kept and a commit that fails"):
+            with before.each:
+                def kept_or_refused(saves, message):
+                    if message.startswith("sessions: move"):
+                        raise OSError("the order of Complete is held open by another program")
+                    self.saved.append(("later", message))
+
+                def refused(saves, message):
+                    raise OSError("git refused the commit")
+
+                patch.object(SessionSaves, "later", kept_or_refused).start()
+                patch.object(SessionSaves, "now", refused).start()
+                self.refusal = refusal_of(self.drop)
+
+            with it("should refuse the drop with the failure that kept its place from being kept"):
+                expect(str(self.refusal)).to(equal("the order of Complete is held open by another program"))
+
+            with it("should say beside it why the close was not committed"):
+                expect(" ".join(getattr(self.refusal, "__notes__", []))).to(contain("git refused the commit"))
 
     # A parent moves only with its children, so it closes only once they have; a close or a drop above a closed card
     # that went through left each open child drawn twice, as a card of its own and inside the closed parent.
@@ -1193,6 +1223,34 @@ with description("a ticket") as self:
             with it("should write no stage for either child"):
                 stages = [json.loads((self.root / name / "session.json").read_text(encoding="utf-8")).get("stage") for name in ("pet-visits", "pet-walks")]
                 expect(stages).to(equal([None, None]))
+
+        # Card 0f86563fb02f: each child was written before the parent, so a parent write that failed left the children
+        # moved and the parent where it was.
+        with context("with a parent whose session.json cannot be written after its children passed the check"):
+            with before.each:
+                self.root, self.board = family_board(("pet-walks", {"parent": "pawplace"}))
+                parent = self.board.placement.ticket("pawplace")
+                parent.children
+                self.children = ("pet-visits", "pet-walks")
+                self.before = {name: family_files(self.root, name) for name in self.children}
+                held_open, written = (self.root / "pawplace" / "session.json").resolve(), JsonFile.write
+
+                def write(file, json_object):
+                    if Path(file.path).resolve() == held_open:
+                        raise PermissionError(f"{file.path} is held open by another program")
+                    return written(file, json_object)
+
+                with patch.object(JsonFile, "write", write):
+                    self.refusal = refusal_of(lambda: parent.move_to("Implementation"))
+
+            with it("should refuse the move, saying why the parent's file could not be written"):
+                expect(str(self.refusal)).to(contain("held open by another program"))
+
+            with it("should leave each child's session.json as it was"):
+                expect([family_files(self.root, name)[0] for name in self.children]).to(equal([self.before[name][0] for name in self.children]))
+
+            with it("should write no move into any child's session log"):
+                expect([family_files(self.root, name)[1] for name in self.children]).to(equal([self.before[name][1] for name in self.children]))
 
     # A stacked child is no card of its own in any column, so a drop above or below it orders nothing; the drop once
     # moved the ticket into the other's stage first, and kept that move while answering the refusal.
