@@ -187,13 +187,15 @@ class MemberEdits:
         """Refuse member, about to be added to the class, when a class it extends, at any depth, declares one of its name
         (*MemberInherited*), naming the nearest such class and the line that declares it: the member would be added with
         no body, so it would hide the one inherited as the program runs (issue 270). A constructor is each class's own.
-        The classes are read as their code is now (``_hand_edits_refused``): a member given a base by hand since the
-        graph read it was not seen, and the stub hid it (card cfdeb2b4f07b)."""
+        The classes it extends are read as their code is now (``_hand_edits_refused``): a member given a base by hand
+        since the graph read it was not seen, and the stub hid it (card cfdeb2b4f07b). The class's own code is not
+        refused here: its write takes a hand edit in as the file holds it (``WritesWaiting.edited_as_read``), where a
+        refusal had the edit made again on the file as read and wrote a member the person had written there a second
+        time (card 34030b28e0a1)."""
         from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberInherited
 
         if self._class.is_constructor(member):
             return
-        self._hand_edits_refused([self._node])
         extended = self._extended()
         self._hand_edits_refused(extended)
         local = Name(member.name).kebab

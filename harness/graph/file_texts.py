@@ -560,7 +560,7 @@ class FileTexts:
         own after (``WritesWaiting.edited_as_read``): an edit that decides from what the graph holds of a file, such as
         a member a class's base declares, is then made again once the graph has read what the file holds now."""
         resolved = whole_path(path)
-        if self._is_changed(resolved):
+        if self._is_changed(resolved) and not self._as_read(resolved):
             raise FileChangedOutside(resolved, list(self._lines.get(resolved, [])), _read(resolved) if _stamp(resolved) is not None else [])
 
 
