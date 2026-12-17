@@ -12,10 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 import type { StepData } from '@cdd/practices/stories/model/step'
+import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
+import { EntriesCaughtBy, type NodeEntered } from '@cdd/harness/graph/node-view'
 import type { FormatStateData, StoryMapData } from '@cdd/practices/stories/model/story-map'
 
 import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 import { StoryMapClient } from './story-map-client'
+import { EnteredEdits } from './story-map-entered-edits'
 import { StoryMapFailures } from './story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
 
@@ -204,15 +207,19 @@ describe('an edit through the story map tools', () => {
   })
 
   it("should change a story's actor through its own tool", async () => {
-    const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/change-actor': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
-    await storyNamed(client, 'Trace Story Through Artifacts').changeActor('Product Owner')
-    expect(posted).toEqual([{ path: toolPath('story', TRACE_STORY, 'change-actor'), body: { actor: 'Product Owner' } }])
+    const posted = await openedPage({ '/change-actor': WITH_EXAMPLES }, CHAT)
+    const actor = screen.getByRole('textbox', { name: 'Actor of Open Story UI Side Panel From Chat Bar' })
+    fireEvent.change(actor, { target: { value: 'Product Owner' } })
+    fireEvent.blur(actor)
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('story', OPEN_STORY_UI, 'change-actor'), body: { actor: 'Product Owner' } }))
   })
 
-  it("should show a story's new actor before its change answers", () => {
+  it("should show a story's new actor, as it was entered, before its change answers", () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, () => new Promise(() => {})), CHECKOUT_FLOW)
-    void storyNamed(client, 'Trace Story Through Artifacts').changeActor('Product Owner')
+    const story = storyNamed(client, 'Trace Story Through Artifacts')
+    const sending = new EnteredEdits(client, change => void change())
+    sending.entered({ node: story, kind: 'story', practice: 'stories', entry: { field: 'actor', value: 'Product Owner' } })
+    void sending.sent(DRAWS_NOTHING, () => story.saved(tools => tools.changeActor('Product Owner')))
     expect(storyNamed(client, 'Trace Story Through Artifacts').actor).toBe('Product Owner')
   })
 
@@ -323,18 +330,11 @@ describe('an edit through the story map tools', () => {
     expect(posted.map(each => [each.path, each.body])).toEqual([[toolPath('story', second, 'move-before'), { other: { file: FILE, read_path: first } }]])
   })
 
-  it("should change a cell of an example's row through that example's own tool", async () => {
-    const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-field': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
-    await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.examples[0]!.editField('status', 'not running')
-    expect(posted).toEqual([{ path: toolPath('example', EXAMPLE, 'edit-field'), body: { field: 'status', text: 'not running' } }])
-  })
-
   it("should remove an example through its own tool", async () => {
-    const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/remove': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
-    await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.examples[0]!.remove()
-    expect(posted).toEqual([{ path: toolPath('example', EXAMPLE, 'remove'), body: {} }])
+    const posted = await openedPage({ '/remove': WITH_EXAMPLES }, CHAT)
+    fireEvent.click(screen.getByTitle('Delete Example'))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete Example dialog' })).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolPath('example', EXAMPLE, 'remove'), body: {} }))
   })
 
   it("should change an epic's description through its own tool", async () => {
@@ -410,13 +410,6 @@ describe('an edit through the story map tools', () => {
     expect(posted).toEqual([{ path: toolPath('scenario', SCENARIO, 'new-step'), body: { step_type: 'given', text: 'the editor shows' } }])
   })
 
-  it("should change a step's keyword alone through that step's own tool", async () => {
-    const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-keyword': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
-    await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.editKeyword('when')
-    expect(posted).toEqual([{ path: toolPath('step', STEP, 'edit-keyword'), body: { keyword: 'When' } }])
-  })
-
   it('should offer a step of its scenario Given, When and Then', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({})), WITH_EXAMPLES)
     expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.keywordsTaken).toEqual(['given', 'when', 'then'])
@@ -452,6 +445,44 @@ describe('an edit through the story map tools', () => {
 
 // The Story UI says Saving and Saved, or why an edit was not saved, through the shared sending every node view uses
 // (DrawnEdits), as the Knowledge Graph and the Node Editor say it.
+// A story card's editors are built on the Stories practice's base node view, so what the person enters in them reaches
+// the page's one catch (EntriesCaughtBy) as it does from every other node view, named by the node's kind and practice.
+describe('an edit made in a story card', () => {
+  const caughtOnPage = async (answers: Record<string, unknown>): Promise<NodeEntered[]> => {
+    const caught: NodeEntered[] = []
+    vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_EXAMPLES, ...answers }))
+    render(
+      <EntriesCaughtBy onEntered={entered => caught.push(entered)}>
+        <StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />
+      </EntriesCaughtBy>,
+    )
+    fireEvent.click((await screen.findAllByText('Open Story UI Side Panel From Chat Bar'))[0]!.closest('.story-card-header')!)
+    return caught
+  }
+
+  it("should reach the page's one catch as the story's actor entered", async () => {
+    const caught = await caughtOnPage({ '/change-actor': WITH_EXAMPLES })
+    const actor = screen.getByRole('textbox', { name: 'Actor of Open Story UI Side Panel From Chat Bar' })
+    fireEvent.change(actor, { target: { value: 'Clerk' } })
+    fireEvent.blur(actor)
+    await waitFor(() => expect(caught.map(each => [each.kind, each.practice, each.entry])).toEqual([['story', 'stories', { field: 'actor', value: 'Clerk' }]]))
+  })
+
+  it("should reach the page's one catch as a step's keyword entered", async () => {
+    const caught = await caughtOnPage({ '/edit-keyword': WITH_EXAMPLES })
+    fireEvent.change(screen.getAllByRole('combobox', { name: 'Step keyword' })[0]!, { target: { value: 'Then' } })
+    await waitFor(() => expect(caught.map(each => [each.kind, each.practice, each.entry])).toEqual([['step', 'stories', { field: 'keyword', value: 'Then' }]]))
+  })
+
+  it("should reach the page's one catch as an example's cell entered", async () => {
+    const caught = await caughtOnPage({ '/edit-field': WITH_EXAMPLES })
+    const cell = screen.getByRole('textbox', { name: 'status of Story UI editor' })
+    fireEvent.change(cell, { target: { value: 'not running' } })
+    fireEvent.blur(cell)
+    await waitFor(() => expect(caught.map(each => [each.kind, each.practice, each.entry])).toEqual([['example', 'stories', { operation: 'editField', values: { field: 'status', text: 'not running' } }]]))
+  })
+})
+
 describe('the saying of an edit in the Story UI', () => {
   const RENAMED = 'Trace Story Across Artifacts'
 
