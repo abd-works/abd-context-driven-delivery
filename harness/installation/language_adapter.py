@@ -969,7 +969,10 @@ class NodeClassNotNamedByPlace(ValueError):
 
 
 class TypeScriptViews:
-    """Starting-point React views of one object: never a finished page, always composed or copied by the application."""
+    """Starting-point React views of one object: never a finished page, always composed or copied by the application.
+    A practice node class's view is built on its practice's base view over the base node view; any other object's is a
+    plain view over its client that reads the object itself. Which one is decided by TypeScriptToolset.is_practice_node
+    alone, through the node kind it is handed."""
 
     def __init__(self, owner: TypeScriptToolset, operations: list[AdapterMethod], kind: _NodeKind | None = None) -> None:
         self._owner = owner
