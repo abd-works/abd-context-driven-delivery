@@ -91,7 +91,7 @@ with description("a member added to a class of many members"):
         expect(len(self.from_chat)).to(be_below(_SMALL_ANSWER))
 
     with it("should answer as made only the members the batch added, not the class the edit read to know what it inherits"):
-        expect([made["entry"]["node"]["name"] for made in _made(self.from_chat)]).to(equal(["load", "unload"]))
+        expect([made["node"]["name"] for made in _made(self.from_chat)]).to(equal(["load", "unload"]))
 
     with it("should answer a view's batch in a few thousand characters"):
         expect(len(self.from_view)).to(be_below(_SMALL_ANSWER))

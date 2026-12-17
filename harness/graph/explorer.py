@@ -18,7 +18,7 @@ from harness.graph.node_creation import NodeCreation
 from harness.graph.node_metric import NodeMetric
 from harness.graph.unchecked_files import UncheckedFiles
 from harness.graph.violation import Violation
-from harness.installation.data_class import blank_data, data_field
+from harness.installation.data_class import blank_data, data_field, data_of
 from harness.markdown.markdown import link_words
 
 if TYPE_CHECKING:
@@ -377,6 +377,12 @@ class ExplorerEntry(NodeAnswer):
         of its file replaced it: everything else it says kept."""
         return ExplorerEntry(node, self._children, self._children_left_out, self._label, self._rules, self._metrics, self._edge, self._is_answer, self._warnings)
 
+    @property
+    def findings(self) -> list[RuleOnNode]:
+        """The rules of its ``rules`` that found something on its node, each with what it found: what a chat is sent of
+        them, since the rest of a node's rules are the same on every node of its kind and say nothing about this one."""
+        return [RuleOnNode(rule) for rule in self._rules if rule.violations]
+
 
 def answered_rules(node: Node) -> GraphRulesCollection:
     """node's rules as an answer sends them: those it holds when its rules were made, else made for the answer alone and
@@ -601,6 +607,14 @@ class MadeInTree:
         if held is None or held is node:
             return self
         return MadeInTree(self._entry.standing_on(held), self._under, self._after)
+
+    def for_chat(self) -> dict[str, object]:
+        """This place as a chat's agent is sent it (``BatchAnswered.for_chat``): the node by its identity, the entry it
+        sits under and the one before it, and only the rules that found something on it (``ExplorerEntry.findings``).
+        The whole entry, every rule its node runs with each one's status, is what a view draws, about 3,000 characters
+        a node, and a batch of 13 edits sent it whole filled much of a robot's context (card d2118d625561); a chat asks
+        graph.return_nodes for a node's rules."""
+        return {**data_of(NodeAnswer(self._entry.node)), "under": self._under, "after": self._after, "findings": data_of(self._entry.findings)}
 
 
 class _RootAreas:

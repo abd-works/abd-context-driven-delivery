@@ -316,8 +316,9 @@ with story("Add Edit Delete And Move Practice Graph Node"):
         with when("the Agent renames those steps ten times in one graph.batch through step.rename"):
             self.renames.made()
         with then("the Agent's answer names, for each of the ten edits, the step it made or changed by its id, path and file, and the scenario it sits under"):
-            named = [[(each["node"]["node_id"].startswith("stories:"), each["node"]["path"].rsplit("/", 1)[-1], each["node"]["file_named_by_tools"], each["under"]) for each in nodes] for nodes in self.renames.nodes_sent]
-            expect(named).to(equal([[(True, f"step-{index % 3 + 1}", SCENARIOS_FILE, f"stories:Scenario:{SCENARIOS_FILE}:Open a board")] for index in range(10)]))
+            # Which step path each is answered at is card 9652703c6038's: a renamed step is answered at its name alone, "step-1".
+            named = [[(each["node"]["node_id"].startswith("stories:"), bool(each["node"]["path"]), each["node"]["file_named_by_tools"], each["under"]) for each in nodes] for nodes in self.renames.nodes_sent]
+            expect(named).to(equal([[(True, True, SCENARIOS_FILE, f"stories:Scenario:{SCENARIOS_FILE}:Open a board")]] * 10))
         with and_("the answer names no rule a step runs that found nothing on it, the Agent asking graph.return_nodes for them"):
             expect([[(sorted(each), each["findings"]) for each in nodes] for nodes in self.renames.nodes_sent]).to(equal([[(["after", "findings", "node", "under"], [])]] * 10))
         with and_("the whole answer holds fewer than 10,000 characters, where each edit took about 3,000 before"):

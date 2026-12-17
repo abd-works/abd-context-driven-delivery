@@ -121,6 +121,11 @@ class EditAnswered:
         no node, or that failed, and none for a node the graph holds no more, as after a removal."""
         return list(self._changed)
 
+    def for_chat(self) -> dict[str, object]:
+        """This edit as a chat's agent is sent it: what it did, and each node it made or changed as a chat is sent a
+        node's place (``MadeInTree.for_chat``), never its tree entry whole."""
+        return {**data_of(self), "made": [each.for_chat() for each in self.made], "changed": [each.for_chat() for each in self._changed]}
+
 
 class BatchAnswered:
     """What a batch did: each edit it made, in order, up to and with the one that failed, if one did; the formats of
@@ -187,6 +192,13 @@ class BatchAnswered:
     def last_position(self) -> int:
         """The change-log position of the last change the batch kept; 0 when it kept none."""
         return self._last_position
+
+    def for_chat(self, call: ToolCall) -> dict[str, object]:
+        """What a chat's agent is sent in this answer's place (``McpHost._sent_to``): the batch with each edit as a chat
+        is sent it (``EditAnswered.for_chat``), each node it made or changed named by its identity and where it sits,
+        and only the rules that found something on it. A view, which draws each node's entry with every rule it runs,
+        is sent the answer whole."""
+        return {**data_of(self), "edits": [edit.for_chat() for edit in self._edits]}
 
 
 class NodeBatch:
