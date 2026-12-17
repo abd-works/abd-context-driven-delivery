@@ -188,6 +188,35 @@ _READ_ONLY_SHOP = {
     _LEDGER_CODE: "class Ledger:\n    @property\n    def owner(self) -> str:\n        return self._owner\n\n    @property\n    def note(self) -> str:\n        return self._note\n",
 }
 
+# Ledger's read-only property owner answering a field of another name, _held_by.
+_HELD_BY_SHOP = {
+    **_READ_ONLY_SHOP,
+    _SHOP_CARD: "# shop\n\n## Ledger\n\n------\n+ owner: str {property}\n----\n",
+    _LEDGER_CODE: "class Ledger:\n    @property\n    def owner(self) -> str:\n        return self._held_by\n",
+}
+# Ledger's read-only property label, which joins two fields and answers no one of them.
+_JOINED_LABEL_SHOP = {
+    **_READ_ONLY_SHOP,
+    _SHOP_CARD: "# shop\n\n## Ledger\n\n------\n+ label: str {property}\n----\n",
+    _LEDGER_CODE: "class Ledger:\n    @property\n    def label(self) -> str:\n        return f\"{self._owner}: {self._note}\"\n",
+}
+# Ledger extending Record, whose read-only property owner answers the field _owner.
+_INHERITED_OWNER_SHOP = {
+    **_READ_ONLY_SHOP,
+    _SHOP_CARD: "# shop\n\n## Record\n\n------\n+ owner: str {property}\n----\n\n## Ledger : Record\n\n----\n",
+    _LEDGER_CODE: "class Record:\n    @property\n    def owner(self) -> str:\n        return self._owner\n\n\nclass Ledger(Record):\n    pass\n",
+}
+
+
+def _brace_shop(code: str, fields: str) -> dict[str, str]:
+    """The shop with Ledger written in code, a TypeScript or JavaScript file, declaring fields, its card listing owner
+    and note."""
+    return {
+        "shop/.context/module-context.md": "# shop\n",
+        _SHOP_CARD: "# shop\n\n## Ledger\n\n------\n+ owner\n+ note\n----\n",
+        code: f"export class Ledger {{\n  {fields}\n}}\n",
+    }
+
 # The story Close Any Board beside Open Any Board, its scenario Close a board in a scenarios file of its own in its
 # story's folder, which story.move_scenarios_to moves into the scenarios file of Open Boards.
 _CLOSE_SCENARIOS = "story_tests/show-boards/open-boards/close-any-board/close_any_board_story.test.md"
@@ -580,3 +609,48 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             exec(self.shop.texts[_LEDGER_CODE], made)
             ledger = made["Ledger"]("Pat")
             expect((ledger.owner, ledger.note)).to(equal(("Pat", "")))
+    with scenario("A constructor added on the card of a class whose read-only property answers a field of another name sets that field"):
+        with given("the model card of the module shop holds the class Ledger, whose code in shop/ledger.py reads owner through a read-only property answering the private field _held_by"):
+            self.shop = EditedProject(_HELD_BY_SHOP)
+        with when("the Agent adds the constructor Ledger(owner: str) on Ledger's card through ooad-class.new_member"):
+            self.shop.call("ooad-class.new_member", file=_SHOP_CARD, read_path="shop/ledger", declaration="Ledger(owner: str)")
+        with then("the constructor in shop/ledger.py sets the private field _held_by to owner"):
+            expect(self.shop.texts[_LEDGER_CODE]).to(contain("    def __init__(self, owner: str) -> None:\n        self._held_by = owner\n"))
+        with and_("a Ledger made from that code with the owner Pat answers Pat as its owner"):
+            made: dict = {}
+            exec(self.shop.texts[_LEDGER_CODE], made)
+            expect(made["Ledger"]("Pat").owner).to(equal("Pat"))
+    with scenario("A constructor added on the card of a class whose read-only property answers no one field is refused, naming the property"):
+        with given("the model card of the module shop holds the class Ledger, whose code in shop/ledger.py reads label through a read-only property that joins the private fields _owner and _note"):
+            self.shop = EditedProject(_JOINED_LABEL_SHOP)
+        with when("the Agent adds the constructor Ledger(label: str) on Ledger's card through ooad-class.new_member"):
+            self.refusal = self.shop.refusal("ooad-class.new_member", file=_SHOP_CARD, read_path="shop/ledger", declaration="Ledger(label: str)")
+        with then("the Agent receives a refusal naming Ledger's read-only property label, which answers no one field the constructor could set"):
+            expect(self.refusal).to(contain("FieldBehindPropertyUnknown", "Ledger", "label"))
+        with and_("shop/ledger.py holds the same lines it held before"):
+            expect(self.shop.texts[_LEDGER_CODE]).to(equal(_JOINED_LABEL_SHOP[_LEDGER_CODE]))
+    with scenario("A constructor added on the card of a class sets the field behind a read-only property the class it extends declares"):
+        with given("the model card of the module shop holds the classes Record and Ledger, and Ledger's code in shop/ledger.py extends Record, whose owner is a read-only property answering the private field _owner"):
+            self.shop = EditedProject(_INHERITED_OWNER_SHOP)
+        with when("the Agent adds the constructor Ledger(owner: str) on Ledger's card through ooad-class.new_member"):
+            self.shop.call("ooad-class.new_member", file=_SHOP_CARD, read_path="shop/ledger", declaration="Ledger(owner: str)")
+        with then("Ledger's constructor in shop/ledger.py sets the private field _owner to owner"):
+            expect(self.shop.texts[_LEDGER_CODE]).to(contain("class Ledger(Record):\n    def __init__(self, owner: str) -> None:\n        self._owner = owner\n"))
+        with and_("a Ledger made from that code with the owner Pat answers Pat as its owner"):
+            made = {}
+            exec(self.shop.texts[_LEDGER_CODE], made)
+            expect(made["Ledger"]("Pat").owner).to(equal("Pat"))
+    with scenario("A constructor added on the card of a TypeScript class writes each parameter's default"):
+        with given("the model card of the module shop holds the class Ledger, whose code in shop/ledger.ts declares the fields owner and note"):
+            self.shop = EditedProject(_brace_shop("shop/ledger.ts", "owner: string;\n  note: string;"), formats=("markdown", "typescript"))
+        with when("the Agent adds the constructor Ledger(owner: string, note: string = \"\") on Ledger's card through ooad-class.new_member"):
+            self.shop.call("ooad-class.new_member", file=_SHOP_CARD, read_path="shop/ledger", declaration='Ledger(owner: string, note: string = "")')
+        with then("shop/ledger.ts declares the constructor with note's default as the card writes it"):
+            expect(self.shop.texts["shop/ledger.ts"]).to(contain('  constructor(owner: string, note: string = "") {\n'))
+    with scenario("A constructor added on the card of a JavaScript class writes each parameter's default"):
+        with given("the model card of the module shop holds the class Ledger, whose code in shop/ledger.js declares the fields owner and note"):
+            self.shop = EditedProject(_brace_shop("shop/ledger.js", "owner;\n  note;"), formats=("markdown", "javascript"))
+        with when("the Agent adds the constructor Ledger(owner, note = \"\") on Ledger's card through ooad-class.new_member"):
+            self.shop.call("ooad-class.new_member", file=_SHOP_CARD, read_path="shop/ledger", declaration='Ledger(owner, note = "")')
+        with then("shop/ledger.js declares the constructor with note's default as the card writes it"):
+            expect(self.shop.texts["shop/ledger.js"]).to(contain('  constructor(owner, note = "") {\n'))

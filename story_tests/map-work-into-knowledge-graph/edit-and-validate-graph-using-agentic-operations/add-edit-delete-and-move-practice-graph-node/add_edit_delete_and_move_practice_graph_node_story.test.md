@@ -214,3 +214,36 @@
 *When* the Agent adds the constructor Ledger(owner: str, note: str = "") on Ledger's card through ooad-class.new_member  
 *Then* shop/ledger.py declares the constructor with note's default as the card writes it, setting the private fields _owner and _note  
   *And* a Ledger made from that code with the owner Pat alone answers Pat as its owner and an empty note
+
+#### Scenario: A constructor added on the card of a class whose read-only property answers a field of another name sets that field
+
+*Given* the model card of the module shop holds the class Ledger, whose code in shop/ledger.py reads owner through a read-only property answering the private field _held_by  
+*When* the Agent adds the constructor Ledger(owner: str) on Ledger's card through ooad-class.new_member  
+*Then* the constructor in shop/ledger.py sets the private field _held_by to owner  
+  *And* a Ledger made from that code with the owner Pat answers Pat as its owner
+
+#### Scenario: A constructor added on the card of a class whose read-only property answers no one field is refused, naming the property
+
+*Given* the model card of the module shop holds the class Ledger, whose code in shop/ledger.py reads label through a read-only property that joins the private fields _owner and _note  
+*When* the Agent adds the constructor Ledger(label: str) on Ledger's card through ooad-class.new_member  
+*Then* the Agent receives a refusal naming Ledger's read-only property label, which answers no one field the constructor could set  
+  *And* shop/ledger.py holds the same lines it held before
+
+#### Scenario: A constructor added on the card of a class sets the field behind a read-only property the class it extends declares
+
+*Given* the model card of the module shop holds the classes Record and Ledger, and Ledger's code in shop/ledger.py extends Record, whose owner is a read-only property answering the private field _owner  
+*When* the Agent adds the constructor Ledger(owner: str) on Ledger's card through ooad-class.new_member  
+*Then* Ledger's constructor in shop/ledger.py sets the private field _owner to owner  
+  *And* a Ledger made from that code with the owner Pat answers Pat as its owner
+
+#### Scenario: A constructor added on the card of a TypeScript class writes each parameter's default
+
+*Given* the model card of the module shop holds the class Ledger, whose code in shop/ledger.ts declares the fields owner and note  
+*When* the Agent adds the constructor Ledger(owner: string, note: string = "") on Ledger's card through ooad-class.new_member  
+*Then* shop/ledger.ts declares the constructor with note's default as the card writes it
+
+#### Scenario: A constructor added on the card of a JavaScript class writes each parameter's default
+
+*Given* the model card of the module shop holds the class Ledger, whose code in shop/ledger.js declares the fields owner and note  
+*When* the Agent adds the constructor Ledger(owner, note = "") on Ledger's card through ooad-class.new_member  
+*Then* shop/ledger.js declares the constructor with note's default as the card writes it
