@@ -4181,13 +4181,7 @@ class Story(Grounded):
         if change.operation in ("remove", "move_scenarios_to"):
             return True
         if change.operation == "rename":
-            opened = self.story_map.opened
-            now = opened.path_now(self)
-            names = opened.story_names_in(format)
-            for file in names.files_naming(now):
-                names.story_replayed_as(file, change.node_path, now)
-            named = names.named(now, self.name)
-            return self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
+            return self._renamed_in_code(format, change)
         if change.operation == "change_actor":
             return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": self.actor})
         if change.operation in ("change_kind", "edit_field"):
@@ -4202,6 +4196,29 @@ class Story(Grounded):
         if change.operation == "write_missing_scenarios":
             return all([self._missing_put_in_code(format, scenario) for scenario in self.scenarios if not scenario.tested_apart_from(format)])
         return super().code_edit_written(format, change)
+
+    def _renamed_in_code(self, format: str, change: NodeChange) -> bool:
+        """Write the story's new name, which change, its rename, gave it, in each list beside a story test of format that
+        names its scenarios, on the blocks of its scenarios there that name it and on its own block; whether each was
+        written. The lists are written first, so a tier file never names the story by a name its shared story file
+        lacks once the rename is written, and put back as they were when the rename is not written, as a scenario's
+        rename puts them back (``OpenedStoryMap._save_renamed_in_code``): a list naming scenarios the shared file does not
+        hold stops the whole tier file loading (card 1ee90075b39c)."""
+        opened = self.story_map.opened
+        now = opened.path_now(self)
+        names = opened.story_names_in(format)
+        files = names.files_naming(now)
+        for file in files:
+            names.story_replayed_as(file, change.node_path, now)
+        written = False
+        try:
+            named = names.named(now, self.name)
+            written = self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
+        finally:
+            if not written:
+                for file in files:
+                    names.story_replayed_as(file, now, change.node_path)
+        return written
 
     @property
     def moves_its_folder(self) -> bool:

@@ -4,6 +4,7 @@ file while a list still named it left the whole spec file failing to load with a
 never by its title, so two scenarios of one name under two stories are two (card f6b2bb738018)."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
@@ -16,7 +17,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES, MAP_FILE, RENAMED_FILES, SCENARIO, SCENARIOS_FILE, SHARED_FILE, STORY, BoardsProject, scenario_removed, server_tier  # noqa: E402
 from cdd_guidance.practices.stories.model.python.replay_lists import ReplayLists  # noqa: E402
-from cdd_guidance.practices.stories.model.story_names_in_code import TierNotFound  # noqa: E402
+from cdd_guidance.practices.stories.model.story_names_in_code import StoryNamesInCode, TierNotFound  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 
 SERVER_FILE = "story_tests/show-boards/open-boards/open-boards.story.server.spec.py"
@@ -139,6 +140,17 @@ with description("a scenario a server tier's replay list names, edited from a ch
 
         with it("should fail in Python for nothing"):
             expect(self.project.python_failure).to(equal(""))
+
+    # Card 1ee90075b39c: a story rename wrote the lists under the new name before it named the story on the scenarios'
+    # blocks, and left them so when that failed, so the tier file named scenarios the shared file did not hold.
+    with context("with its story renamed while Python cannot name the story on its scenarios' blocks"):
+        with before.all:
+            self.project = BoardsProject(self.files)
+            with patch.object(StoryNamesInCode, "named", return_value=False):
+                self.project.call_from_chat("story.rename", file=MAP_FILE, read_path=STORY, name="Open Every Board")
+
+        with it("should leave the list naming the scenario under the story's old name"):
+            expect(self.project.text_of(SERVER_FILE)).to(equal(self.files[SERVER_FILE]))
 
     with context("with the scenario left out of the domain tier, the page tier alone running it"):
         with before.all:
