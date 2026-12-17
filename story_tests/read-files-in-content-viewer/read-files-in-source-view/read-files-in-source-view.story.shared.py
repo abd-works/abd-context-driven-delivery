@@ -17,6 +17,7 @@ each: the file's text and language, the comments and their state, and the chat's
 
 from __future__ import annotations
 
+from pathlib import Path
 
 from expects import be_a, contain, equal, expect
 
@@ -31,7 +32,9 @@ from space.kanban.session_board_examples import (
     seed_checkout_flow,
 )
 from space.kanban.story_test import SharedStories, refusal_of
+from space.session import Sessions
 from space.session.files.file_manager import FileChangedSinceReadError, VersionControlPathRefused
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 shared_stories = SharedStories("Read Files In Source View")
 
@@ -79,15 +82,16 @@ def _(s):
 def _(s):
     @s.given("a request to the Files server names *C:/Windows* as its project, a folder no session works in")
     def _(world):
-        raise NotImplementedError
+        # The example's C:/Windows: a folder of its own, holding no sessions and no clone.
+        world.unworked = Path(SPEC_FOLDERS.made(prefix="unworked-"))
 
     @s.when("it asks where an HTML page's files are served from")
     def _(world):
-        raise NotImplementedError
+        world.refused = refusal_of(lambda: setattr(world, "served", Sessions.of_project(world.unworked).open_session.page_files_folder()))
 
     @s.then("it is refused, and no file of *C:/Windows* is served")
     def _(world):
-        raise NotImplementedError
+        expect((type(world.refused).__name__, getattr(world, "served", None))).to(equal(("NoSessionWorksInError", None)))
 
 
 @shared_stories.scenario("Save Edited File", "Save the edited text to the file on disk")
