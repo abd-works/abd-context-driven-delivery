@@ -73,7 +73,6 @@ _SESSION_FILE = f".sessions/{_SESSION}/session.json"
 # The domain model with a second aggregate, Payment, after Book in the Catalog context: both are read from the model
 # alone, so a move puts Payment before Book and a removal takes it out.
 _DOMAIN_MODEL_TEXT = DOMAIN_MODEL_TEXT + "\n### Payment\n\nTaking the money for a book.\n\n#### Payment <<Aggregate Root>> <<Entity>>\n\n+ amount: int\n"
-_CHANGE_LOG = f".sessions/{_SESSION}/change-log.jsonl"
 # A class model of classes no code declares yet, each read from its card alone, after one of which a class is added.
 _LEDGER_MODEL = "ledger/.context/ledger-model.md"
 _LEDGER_MODEL_TEXT = "# Ledger Model\n\n## Ledger\n\nEvery entry, in order.\n\n## Entry\n\nOne amount moved.\n"
@@ -157,8 +156,10 @@ class _SizedProject:
         return _Renamed(took, json.dumps(answered, default=data_of), self.logged_since(before))
 
     def logged_since(self, position: int) -> list[str]:
-        """The operation of each change the change log file holds after position, in the order its lines write them."""
-        lines = (json.loads(line) for line in (self.root / _CHANGE_LOG).read_text(encoding="utf-8").splitlines() if line.strip())
+        """The operation of each change the change log file holds after position, in the order its lines write them: the
+        file of the checkout's one graph, kept in its main session's folder whichever session made the edit."""
+        file = ToolCall({}, self.root).session.graph.changes.file
+        lines = (json.loads(line) for line in file.read_text(encoding="utf-8").splitlines() if line.strip())
         return [line["operation"] for line in lines if "operation" in line and line["position"] > position]
 
     def restarted(self, edits: list[tuple[str, dict[str, str]]]) -> dict[str, float]:
@@ -195,19 +196,22 @@ class _SizedProject:
         log = ToolCall({}, self.root).session.graph.changes
         renamed = f"{story['name']}{_NAMED_AGAIN}"
         files = {Format.from_extension(Path(drawing).suffix).name: self.root / drawing for drawing in _drawings_beside(_STORY_MAP)}
-        with log.taking_turns:
-            watching = _DrawingsWatched(log, files)
-            self._answered_for_the_story_editor("story.rename", file=story["file"], read_path=story["read_path"], name=renamed)
-            started = time.perf_counter()
-            answered = self._answered_for_the_story_editor("story.rename", file=story["file"], read_path=f"{story['read_path'].rpartition('/')[0]}/{Name(renamed).kebab}", name=story["name"])
-            took = time.perf_counter() - started
-            behind = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
-            watching.look()
-        watching.start()
-        WRITES_AFTER_ANSWER.of(log).write_waiting()
-        watching.stop()
+        with _WritesMade(WRITES_AFTER_ANSWER.of(log), log) as made:
+            with log.taking_turns:
+                watching = _DrawingsWatched(log, files)
+                self._answered_for_the_story_editor("story.rename", file=story["file"], read_path=story["read_path"], name=renamed)
+                renames = [log.last_position]
+                started = time.perf_counter()
+                answered = self._answered_for_the_story_editor("story.rename", file=story["file"], read_path=f"{story['read_path'].rpartition('/')[0]}/{Name(renamed).kebab}", name=story["name"])
+                took = time.perf_counter() - started
+                renames.append(log.last_position)
+                behind = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
+                watching.look()
+            watching.start()
+            WRITES_AFTER_ANSWER.of(log).write_waiting()
+            watching.stop()
         drawn = {format: file.read_text(encoding="utf-8") for format, file in files.items()}
-        return _NamedBack(took, json.dumps(answered), behind, drawn, watching)
+        return _NamedBack(took, json.dumps(answered), behind, drawn, watching, renames, made.positions)
 
     def _answered_for_the_story_editor(self, tool: str, **arguments: str) -> Any:
         return self._host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True, from_a_view=True)), None)
@@ -255,12 +259,49 @@ class _NamedBack:
     its JSON, how many changes each story map drawing had still to write when it answered (behind), and the text of
     each drawing, by its format, once the writes after both answers were made (drawn)."""
 
-    def __init__(self, seconds: float, answer: str, behind: dict[str, int], drawn: dict[str, str], watched: "_DrawingsWatched") -> None:
+    def __init__(self, seconds: float, answer: str, behind: dict[str, int], drawn: dict[str, str], watched: "_DrawingsWatched", renames: list[int], made: list[int]) -> None:
         self.seconds = seconds
         self.answer = answer
         self.behind = behind
         self.drawn = drawn
         self.watched = watched
+        # The change log's position of each rename, in the order they were made, and of the edit each write after the
+        # answers was for, in the order the writes were made.
+        self.renames = renames
+        self.made = made
+
+
+class _WritesMade:
+    """A spy on the writes after edits' answers of one change log (*WritesAfterAnswer*) while the block runs: each
+    drawing added (``add``) is noted with the change log's last position as it is added, the position of the edit that
+    just added it, and each write made (``_made``) with the position of the edit it was added for, in the order the
+    writes are made. A drawing is drawn from the graph as it stands, so its text and the changes still waiting can look
+    the same whichever edit's write ran first: the order of the writes made is what tells a queue that writes the second
+    edit's drawings before the first's."""
+
+    def __init__(self, writes: Any, log: Any) -> None:
+        self._writes = writes
+        self._log = log
+        self._added: dict[Any, int] = {}
+        self.positions: list[int] = []
+
+    def __enter__(self) -> "_WritesMade":
+        add, made = self._writes.add, self._writes._made
+
+        def added(drawn: Any) -> None:
+            self._added[drawn] = self._log.last_position
+            add(drawn)
+
+        def made_now(asking: str, write: Any) -> None:
+            if write in self._added:
+                self.positions.append(self._added[write])
+            made(asking, write)
+
+        self._writes.add, self._writes._made = added, made_now
+        return self
+
+    def __exit__(self, *raised: object) -> None:
+        del self._writes.add, self._writes._made
 
 
 class _DrawingsWatched:
@@ -620,6 +661,9 @@ with description("a single node edit, made from the Story editor on a project th
 
         with it("writes the first rename into the Claude artifact drawing, leaving the second waiting, before the second"):
             expect(_named_back().watched.waiting["claude_artifact"][1:2]).to(equal([_named_back().watched.waiting["claude_artifact"][0][1:]]))
+
+        with it("makes the writes of the first rename's drawings before those of the second, once each"):
+            expect(_named_back().made).to(equal(_named_back().renames))
 
         with it("ends the drawio drawing with no change waiting, each written once and in order"):
             expect((_named_back().watched.waiting["drawio"][-1], _named_back().watched.written_in_order("drawio"))).to(equal(((), True)))
