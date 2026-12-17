@@ -3,8 +3,8 @@ from expects import contain, equal, expect
 
 from mamba import description, it
 
-from harness.apps.app import APPS
-from space.kanban.board_app import APP_FOLDER, BOARD_APP_PORTS, BOARD_SERVER, KANBAN_APP, SHARED_GRAPH_FOLDER, STORY_UI_APP, STORY_UI_FOLDER
+from harness.apps.app import APPS, LANGUAGE_ADAPTER_FOLDER
+from space.kanban.board_app import APP_FOLDER, BOARD_APP_PORTS, BOARD_SERVER, KANBAN_APP, STORY_UI_APP, STORY_UI_FOLDER
 
 
 with description("the session board's apps"):
@@ -25,7 +25,8 @@ with description("the session board's apps"):
     with it("should open the Story UI editor on the board's port at /story-map, from the Stories practice's app folder"):
         expect((STORY_UI_APP.folder, STORY_UI_APP.server, STORY_UI_APP.page)).to(equal((STORY_UI_FOLDER, BOARD_SERVER, "/story-map")))
 
-    # The Story UI page imports the shared sending every node view draws its edits with (vite's @graph-shared), so an
-    # install builds the page again when it changes; else the page installed keeps the sending it was first built with.
-    with it("should build the Story UI page again when the shared sending it imports changes"):
-        expect(STORY_UI_APP.package.imports).to(contain(SHARED_GRAPH_FOLDER))
+    # The Story UI page imports the base node view and its sending from the install (@cdd/harness/graph), where the
+    # installer writes them beside the graph's client, so an install builds the page again when they change; else the
+    # page installed keeps the base it was first built with.
+    with it("should build the Story UI page again when the base node view it imports from the install changes, and from nowhere else"):
+        expect(STORY_UI_APP.package.imports).to(equal((LANGUAGE_ADAPTER_FOLDER,)))

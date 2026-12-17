@@ -419,6 +419,8 @@ The *TypeScriptToolset* writes one annotated class's generated client, adapter a
 
 The *TypeScriptViews* writes one object's generated views: in Increment 3, one field part for each data field, one control part for each operation, and the whole view composed of those parts, written to its practice's `client/` on every install and never edited. A field a domain operation changes is editable and saves through that operation; any other field is read-only. *ModelNode*'s views are written once, and a practice node's views hold only the fields and operations its own class adds.
 
+A practice node class's whole view is built on its practice's generated base view (`{Practice}NodeViewGenerated`, which *LanguageAdapters* writes once for each practice into `practices/<practice>/<practice>-node-view.tsx`), which builds on the base node view, *NodeView*, written by hand beside the graph's client (card 602de6204bc1): the base reads the node, sends each field save and operation run the view hands it with what the person entered (`edited.sent(entry, call)`), says Saving and Saved and reads the node back, so the node's view draws only its own fields and operations.
+
 - **Field Parts.** The TypeScriptViews writes `{Object}{Field}FieldGenerated` for each data field, editable where an operation changes it.
 - **Control Parts.** The TypeScriptViews writes `{Object}{Operation}ControlGenerated` for each operation, calling only that operation on the client.
 - **Whole View.** The TypeScriptViews writes `{Object}ViewGenerated`, drawing each field part and each control part.
