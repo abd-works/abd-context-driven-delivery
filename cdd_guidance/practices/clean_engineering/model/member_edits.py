@@ -366,7 +366,7 @@ class MemberEdits:
             return
         held = members_called(read, arguments["named_before"]["member"])
         if operation == "edit_member":
-            declared = MemberDeclaration.read(arguments["declaration"])
+            declared = MemberDeclaration.read(arguments["declaration"], arguments.get("description", ""))
             for member in (held or members_called(read, declared.name))[:1]:
                 CardMember(read, member).declared(declared)
         elif operation == "move_member_before":
@@ -400,7 +400,8 @@ class MemberEdits:
 
 class CardMember:
     """*CardMember* is member as oclass, a class read from its card, holds it, declared again or moved in its place: its
-    notes, its calls and its concept stay its own."""
+    calls and its concept stay its own, and its notes too unless the declaration gives it a description, written in
+    their place."""
 
     def __init__(self, oclass: "OoadClass", member: "Property | Operation") -> None:
         self._class = oclass
@@ -419,6 +420,8 @@ class CardMember:
             self._property_declared(member, declared)
         if isinstance(member, Property):
             self._constructor_follows(name, declared)
+        if declared.description:
+            member.described(declared.description)
 
     def _operation_declared(self, member: Operation, declared: MemberDeclaration) -> None:
         held = {each.name.rstrip("?"): each for each in member.parameters}

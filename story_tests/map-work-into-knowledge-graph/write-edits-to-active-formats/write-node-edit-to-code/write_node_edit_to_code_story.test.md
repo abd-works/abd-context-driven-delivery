@@ -377,3 +377,11 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
 | writes a description longer than a line of code, given on one line, of | ChangeLog | harness/graph/change_log.py | the doc comment of *ChangeLog* wrapped at 120 columns, its words as given |
 | takes the parameter `before`, which the body still reads, off the operation `append` of | ChangeLog | harness/graph/change_log.py | `def append(self, change: NodeChange) -> NodeChange:` and no import of `before` |
 
+#### Scenario: A member's description edited on its card is written under the member there and as its doc comment
+
+*Given* the markdown format is active for the Clean Engineering practice's model, and python for its code  
+  *And* `harness/graph/change_log.py` declares the class *ChangeLog* with its operation `append(change: NodeChange): NodeChange`, and `harness/graph/.context/change-log-persistence-model.md` holds its card  
+*When* the **Agent** declares the operation `append(change: NodeChange): NodeChange` of the class *ChangeLog* again with the description *Keep the change at the end of the log* through its node tool, naming the class by its card  
+*Then* the card holds `// Keep the change at the end of the log` under `+ append(change: NodeChange): NodeChange`, in place of the notes it had there  
+  *And* `harness/graph/change_log.py` holds *Keep the change at the end of the log* as the doc comment of `append`
+

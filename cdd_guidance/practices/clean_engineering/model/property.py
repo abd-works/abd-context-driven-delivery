@@ -47,6 +47,14 @@ class InvariantHolder:
         self.invariants.append(Invariant(cleaned, len(self.invariants) + 1))
         self.description = "\n".join(item.text for item in self.invariants)
 
+    def described(self, description: str) -> None:
+        """Write description in place of the `//` lines it has, one line of it to each, as an edit that gives a member
+        a new description writes it on the member's card."""
+        self.invariants = []
+        for line in description.splitlines():
+            self.add_invariant(line)
+        self.description = "\n".join(item.text for item in self.invariants)
+
     def take_words_from(self, earlier: "InvariantHolder") -> None:
         """Keep the calls and the `//` lines it has, and take earlier's where it has none, as a render from a drawing
         that writes neither gives a member back what its document held."""

@@ -1199,3 +1199,16 @@ with story("Write Node Edit To Code"):
         with and_("the python format has passed the edit in the Change Log"):
             for row, project in self.projects.items():
                 expect((row, project.passed("python"))).to(equal((row, project.last_change)))
+    with scenario("A member's description edited on its card is written under the member there and as its doc comment"):
+        with given("the markdown format is active for the Clean Engineering practice's model, and python for its code"):
+            self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "python"})
+        with and_("`harness/graph/change_log.py` declares the class *ChangeLog* with its operation `append(change: NodeChange): NodeChange`, and `harness/graph/.context/change-log-persistence-model.md` holds its card"):
+            pass
+        with when("the Agent declares the operation `append(change: NodeChange): NodeChange` of the class *ChangeLog* again with the description *Keep the change at the end of the log* through its node tool, naming the class by its card"):
+            # Agent -> ooad-class.edit_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> MemberEdits.made_on
+            #   -> CardMember.declared -> PersistentNode.write_in("python", change) -> MemberLines.redeclared
+            self.project.call_from_chat("ooad-class.edit_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append", declaration="append(change: NodeChange): NodeChange", description="Keep the change at the end of the log")
+        with then("the card holds `// Keep the change at the end of the log` under `+ append(change: NodeChange): NodeChange`, in place of the notes it had there"):
+            expect((self.project.root / CLASS_MODEL).read_text(encoding="utf-8")).to(contain("+ append(change: NodeChange): NodeChange\n\t// Keep the change at the end of the log\n"))
+        with and_("`harness/graph/change_log.py` holds *Keep the change at the end of the log* as the doc comment of `append`"):
+            expect((self.project.root / CLASS_CODE).read_text(encoding="utf-8")).to(contain('    def append(self, change: NodeChange) -> NodeChange:\n        """Keep the change at the end of the log"""\n'))
