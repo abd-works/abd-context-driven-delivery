@@ -23,7 +23,7 @@ from harness.installation.ide_layout import IdeLayout  # noqa: E402
 from harness.installation.install_target import InstallTarget  # noqa: E402
 from harness.installation.context_config import ContextConfig  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
-from harness.installation.json_file import JsonFileUnreadable  # noqa: E402
+from harness.installation.json_file import JsonFile, JsonFileUnreadable  # noqa: E402
 from space.kanban.format_choice import FormatChoice
 from space.session.practices.guidance_selection import FormatGroup
 from space.kanban.backlog_item import BacklogItem  # noqa: E402
@@ -617,6 +617,28 @@ with description("the board tools") as self:
                 expect(self.refusal).to(be_a(SessionRecordMissingError))
                 expect(str(self.refusal)).to(contain("loyalty-points"))
 
+        # (S) Person --> Detach Child Ticket: a drop is written whole or not at all (card adee78d3af14). A child's
+        # pull-out was written before its stage, so a stage that could not be saved left it pulled out but not moved.
+        with context("that drops a stacked child into another stage while its session.json cannot take the stage"):
+            with before.each:
+                self.project.ticket("checkout-flow", title="Checkout flow")
+                self.child_record = self.project.ticket("enter-card-details", title="Enter card details", parent="checkout-flow", scope="story") / "session.json"
+                held_open, written = self.child_record.resolve(), JsonFile.write
+
+                def write(file: JsonFile, json_object):
+                    if Path(file.path).resolve() == held_open and json_object.get("stage"):
+                        raise PermissionError(f"{file.path} is held open by another program")
+                    return written(file, json_object)
+
+                patch.object(JsonFile, "write", write).start()
+                self.refusal = refusal_of(lambda: self.project.call("ticket.drop_in_stage", ticket="enter-card-details", stage="Specification"))
+
+            with it("should refuse the drop, saying why the file could not be written"):
+                expect(str(self.refusal)).to(contain("held open by another program"))
+
+            with it("should leave the child in its parent's card, not pulled out"):
+                expect(json.loads(self.child_record.read_text(encoding="utf-8")).get("pulled_out", False)).to(be_false)
+
         # (S) Person --> Edit Ticket Text, Tag Ticket: main is the default session, which the page offers neither for.
         with context("that edits the text of main, the default session"):
             with it("should refuse it, naming main"):
@@ -1151,7 +1173,7 @@ with description("the board tools") as self:
 
             # One chip shape: the chat bar's chip (FormatGroup) and how many fidelities have made a file in it.
             with it("should send each chip as the format group the chat bar shows, with what it has made"):
-                expect((issubclass(FormatChoice, FormatGroup), sorted(self.chips[0]))).to(equal((True, ["formats", "is_chosen", "label", "made", "offered"])))
+                expect((issubclass(FormatChoice, FormatGroup), sorted(self.chips[0]))).to(equal((True, ["formats", "is_chosen", "is_master", "label", "made", "master_at", "offered"])))
 
             with context("that turns the diagram chip on"):
                 with before.all:
@@ -1770,10 +1792,10 @@ with description("the board tools") as self:
             expect(names).to(equal({
                 "board.show", "board.overview", "board.help", "board.folders", "board.save_again", "stage.set_wip_limit",
                 "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
-                "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before",
+                "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before", "ticket.drop_in_stage",
                 "fidelity-progress.report", "fidelity-progress.accept_violation", "fidelity-progress.reopen_violation", "fidelity-progress.files", "fidelity-progress.help",
                 "sessions.current", "sessions.switch", "sessions.open", "sessions.show", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
-                "session.choose_workpath", "session.all_files", "session.graph_filter", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.file_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas",
+                "session.choose_workpath", "session.all_files", "session.graph_filter", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_changes_after", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.file_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas",
                 "session.guidance_selection", "session.toggle_guidance", "session.guidance_selection_after", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
                 "practice-session-output.enable", "fidelity-session-output.choose_format",
@@ -1870,6 +1892,7 @@ CARD_TOOL_CALLS = {
     "ticket.move_to into the Backlog": [("ticket.move_to", {"ticket": "billing-report", "stage": "Backlog"})],
     "ticket.move_previous out of Discovery": [("ticket.move_previous", {"ticket": "billing-report"}), ("ticket.move_previous", {"ticket": "billing-report"})],
     "ticket.move_before": [("ticket.move_before", {"ticket": "billing-report", "other": "checkout-flow"})],
+    "ticket.drop_in_stage": [("ticket.drop_in_stage", {"ticket": "card-form", "stage": "Specification"})],
     "ticket.close": [("ticket.close", {"ticket": "billing-report", "leaving": []})],
     "ticket.archive": [("ticket.archive", {"ticket": "billing-report"})],
     "ticket.show": [("ticket.show", {"ticket": "checkout-flow"})],

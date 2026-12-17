@@ -27,6 +27,7 @@ from space.work_state import WorkState
 from space.kanban.board_practices import BoardPractices  # noqa: E402
 from space.session.session_log import ParsedLog  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
+from space.session.session_saves import SessionSaves  # noqa: E402
 from harness.guidance.guidance import FidelityGuidance  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.process.answer_reads import ANSWER_READS  # noqa: E402
@@ -983,6 +984,25 @@ with description("a ticket") as self:
 
         with it("should have its folder in closed"):
             expect((self.root / "_complete" / "pet-visits" / "session.log").is_file()).to(be_true)
+
+    # Card adee78d3af14: a drop above a closed card closed the ticket and committed that close before its place in
+    # Complete was kept, which went in a second commit, so a place that could not be kept left it closed and unplaced.
+    with context("that is an open ticket dropped above a closed ticket"):
+        with before.each:
+            self.root, board = board_with([GENERATE_STORY_MAP])
+            board.sessions.create("order-history", self.root.parent, title="Order history")
+            board.sessions.create("checkout", self.root.parent, title="Checkout")
+            closed_other = board.placement.ticket("order-history").close()
+            self.saved = []
+            patch.object(SessionSaves, "later", lambda saves, message: self.saved.append(("later", message))).start()
+            patch.object(SessionSaves, "now", lambda saves, message: self.saved.append(("now", message))).start()
+            board.placement.ticket("checkout").move_before(closed_other)
+
+        with after.each:
+            patch.stopall()
+
+        with it("should keep its place in Complete before the commit that saves its close, so one commit holds both"):
+            expect(self.saved[-2:]).to(equal([("later", "sessions: move checkout before order-history in Complete"), ("now", "sessions: close checkout")]))
 
     # A parent moves only with its children, so it closes only once they have; a close or a drop above a closed card
     # that went through left each open child drawn twice, as a card of its own and inside the closed parent.
