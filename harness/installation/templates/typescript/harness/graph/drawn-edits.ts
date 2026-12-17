@@ -54,6 +54,9 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
   #answers = 0;
   #readsStarted = 0;
   #readShown = 0;
+  // The reads started and not landed yet, by number, with how many edits had answered when each started: an answered
+  // edit stays drawn while one of them started before its answer, since that read lands without it.
+  #readsOut = new Map<number, number>();
   #saving: Saving = { state: 'idle' };
   // What the answers of the edits sent since the pane last said Saved or why one failed said beside Saved (AnswerSaid).
   #notes: string[] = [];
@@ -75,28 +78,51 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
 
   // A read of the trees starting now, given back to read with the trees it answers.
   reading(): ReadStarted {
-    return { number: ++this.#readsStarted, answersBefore: this.#answers };
+    const started = { number: ++this.#readsStarted, answersBefore: this.#answers };
+    this.#readsOut.set(started.number, started.answersBefore);
+    return started;
   }
 
-  // The trees the read started answered: the drawings it shows are no longer drawn; those of edits answered since it
-  // started are drawn on it, and those still unanswered over it. A read that started before the one shown now is dropped.
+  // How many edits are drawn over what the reads show: those not answered yet, and those answered that a read still
+  // out started before.
+  get editsDrawn(): number {
+    return this.#drawn.length;
+  }
+
+  // The trees the read started answered: the edits answered since it started are drawn on it, and those still
+  // unanswered over it. A read that started before the one shown now is dropped.
   read(read: Shown, started: ReadStarted): void {
+    this.#readsOut.delete(started.number);
     if (started.number < this.#readShown) return;
     this.#readShown = started.number;
-    const kept = this.#drawn.filter((each) => each.answeredAt === null || each.answeredAt > started.answersBefore);
-    const answeredSince = kept.filter((each) => each.answeredAt !== null).reduce((shown, each) => each.draw(shown), read);
-    this.#read = this.carried(answeredSince, this.#drawnOnRead());
-    this.#drawn = kept;
+    this.#read = this.carried(this.#answeredSince(read, started), this.#drawnOnRead());
+    this.#letGo();
     this.#show();
   }
 
-  // The trees last read, changed, as a branch read into them is; the drawings stay drawn on them. A branch read is
-  // numbered as a whole read is: one that started before the read shown now is dropped, since its children are older
-  // than those trees and would take away a node an answered edit added (card bb0bf9742c04).
+  // The trees last read, changed, as a branch read into them is; the edits answered since it started are drawn on it
+  // again, since its entries are older than their answers (card 38c7226e5cc5), and the drawings still unanswered stay
+  // drawn over it. A branch read is numbered as a whole read is: one that started before the read shown now is dropped,
+  // since its children are older than those trees and would take away a node an answered edit added (card bb0bf9742c04).
   readInto(change: Drawing<Shown>, started: ReadStarted): void {
+    this.#readsOut.delete(started.number);
     if (started.number < this.#readShown) return;
-    this.#read = change(this.#read);
+    this.#read = this.#answeredSince(change(this.#read), started);
+    this.#letGo();
     this.#show();
+  }
+
+  // read with every edit answered since started drawn on it, in the order they were sent.
+  #answeredSince(read: Shown, started: ReadStarted): Shown {
+    return this.#drawn.filter((each) => each.answeredAt !== null && each.answeredAt > started.answersBefore).reduce((shown, each) => each.draw(shown), read);
+  }
+
+  // Lets go of each answered edit no read still out started before: every read to land holds it, and the read shown
+  // has it drawn already. A read that started before the read shown now is dropped when it lands, so it holds none.
+  #letGo(): void {
+    for (const number of this.#readsOut.keys()) if (number < this.#readShown) this.#readsOut.delete(number);
+    const oldest = Math.min(...this.#readsOut.values());
+    this.#drawn = this.#drawn.filter((each) => each.answeredAt === null || each.answeredAt > oldest);
   }
 
   async sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>, said?: AnswerSaid<T>): Promise<T> {
@@ -112,6 +138,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
       // The read shown holds the edit as answered from now on, so it is not drawn again on every change of what shows,
       // however long no read comes; a read started before the answer draws it again (read).
       this.#read = drawn.draw(this.#read);
+      this.#letGo();
       const note = said?.(answer);
       if (note) this.#notes.push(note);
       // A failure stays said until the next edit is sent, so an edit answering after it never hides it.

@@ -70,6 +70,79 @@ describe('Edits drawn on the Knowledge Graph trees', () => {
     });
   });
 
+  // Card 38c7226e5cc5: no whole read comes after an edit any more, only reads of the entries it changed, so a branch
+  // read begun before an edit answered and landing after it put the older entry back over the edit, and the drawings of
+  // answered edits stayed kept until a whole read that never came.
+  describe('with a branch read started before an edit answered, landing after it', () => {
+    it('should keep the edit drawn over the older branch', async () => {
+      const { drawn, epics } = editsOnTwoEpics();
+      drawn.read(mapOf('sell', 'ship'), drawn.reading());
+      const branch = drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.readInto(() => mapOf('sell', 'ship'), branch);
+      expect(epics()).toEqual(['sell', 'ship', 'gift']);
+    });
+
+    it('should let the edit go once that branch read has landed', async () => {
+      const { drawn } = editsOnTwoEpics();
+      drawn.read(mapOf('sell', 'ship'), drawn.reading());
+      const branch = drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.readInto(() => mapOf('sell', 'ship'), branch);
+      expect(drawn.editsDrawn).toBe(0);
+    });
+  });
+
+  describe('with a whole read started before an edit answered, landing after it', () => {
+    it('should keep the edit drawn over the older read', async () => {
+      const { drawn, epics } = editsOnTwoEpics();
+      const whole = drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.read(mapOf('sell', 'ship'), whole);
+      expect(epics()).toEqual(['sell', 'ship', 'gift']);
+    });
+  });
+
+  describe('with an edit answered and a branch read started after it shown', () => {
+    it('should let the edit go', async () => {
+      const { drawn } = editsOnTwoEpics();
+      drawn.read(mapOf('sell', 'ship'), drawn.reading());
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.readInto(() => mapOf('sell', 'ship', 'gift'), drawn.reading());
+      expect(drawn.editsDrawn).toBe(0);
+    });
+  });
+
+  describe('with an edit answered and a whole read started after it shown', () => {
+    it('should let the edit go', async () => {
+      const { drawn } = editsOnTwoEpics();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.read(mapOf('sell', 'ship', 'gift'), drawn.reading());
+      expect(drawn.editsDrawn).toBe(0);
+    });
+  });
+
+  describe('with a branch read begun before an edit answered still out when a newer branch read shows the edit', () => {
+    it('should keep the edit until the older branch read lands', async () => {
+      const { drawn } = editsOnTwoEpics();
+      drawn.read(mapOf('sell', 'ship'), drawn.reading());
+      drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.readInto(() => mapOf('sell', 'ship', 'gift'), drawn.reading());
+      expect(drawn.editsDrawn).toBe(1);
+    });
+
+    it('should still show the edit once the older branch read lands', async () => {
+      const { drawn, epics } = editsOnTwoEpics();
+      drawn.read(mapOf('sell', 'ship'), drawn.reading());
+      const older = drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.readInto(() => mapOf('sell', 'ship', 'gift'), drawn.reading());
+      drawn.readInto(() => mapOf('sell', 'ship'), older);
+      expect(epics()).toEqual(['sell', 'ship', 'gift']);
+    });
+  });
+
   describe('with two edits sent quickly, the second answering first', () => {
     it('should draw both until a read shows them', async () => {
       const { drawn, epics } = editsOnTwoEpics();

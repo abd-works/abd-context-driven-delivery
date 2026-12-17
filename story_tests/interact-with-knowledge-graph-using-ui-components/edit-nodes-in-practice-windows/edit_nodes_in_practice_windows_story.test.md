@@ -61,7 +61,8 @@ epic.rename("Sell Books Online")
 
 *Then* the Knowledge Graph Explorer shows the epic *Sell Books Online* within one second of the rename
 *And* the Story Editor shows *Sell Books Online*
-*And* the story map and its drawing hold *Sell Books Online* in place of *Sell Books* once they are written after the answer
+*And* the story map and its drawing hold *Sell Books Online* in place of *Sell Books* once they are written after the answer  
+*Then* no read of every tree comes after the rename: only the entries it changed are read again, and *Sell Books Online* stays shown over a read of them begun before the rename answered
 
 #### Scenario: A node dragged before a sibling moves there
 
