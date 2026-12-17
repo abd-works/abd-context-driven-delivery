@@ -10,7 +10,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 
 from expects import be_below, contain, equal, expect
 
-from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import DRAWIO, EPIC, FILES, JAVASCRIPT, MAP, ONE_BOOK, OTHER_STORY, PYTHON, SCENARIOS, SESSION, STORY, TOOLSETS, TYPESCRIPT
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import DRAWIO, EPIC, FILES, JAVASCRIPT, MAP, MODEL, ONE_BOOK, OTHER_STORY, PYTHON, SCENARIOS, SESSION, STORY, TOOLSETS, TYPESCRIPT
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -32,9 +32,13 @@ FILL_CART = f"{EPIC}/fill-cart"
 CHECK_OUT = f"{EPIC}/check-out"
 SESSION_NAME = "shop"
 CHAT = "knowledge-graph-chat"
-# The toolsets the cdd server serves beside the Bookshop's: the session's, and the ticket's, whose board says which stage
-# a session's ticket stands in, the stage its guidance selection shows before anyone chooses one.
-SERVED_BESIDE = ("space.session.session:Session", "space.kanban.ticket:Ticket")
+# The toolsets the cdd server serves beside the Bookshop's: the session's, the ticket's, whose board says which stage
+# a session's ticket stands in, the stage its guidance selection shows before anyone chooses one, and DDD's, whose
+# domain model of the shop holds the aggregate Cart.
+_DDD = "cdd_guidance.practices.ddd.model"
+SERVED_BESIDE = ("space.session.session:Session", "space.kanban.ticket:Ticket", f"{_DDD}.building_blocks:DomainClass", f"{_DDD}.nodes:Aggregate", f"{_DDD}.nodes:BoundedContext")
+# The class Cart of the shop's domain model, the only root of its aggregate, which holds CartLine too.
+CART = "ordering/cart/cart"
 # The stage chips pressed on the guidance panel, in order, each with whether it is pressed alone: Specification alone,
 # then Discovery beside it, so the panes show the story map's nodes and the scenarios' whatever stage the ticket is in.
 SHOWN_STAGES = (("specification", True), ("discovery", False))
@@ -73,6 +77,7 @@ class KnowledgeGraphPage:
         self.chat = _ChatSentTo()
         self.refused = ""
         self.answer: dict = {}
+        self.paths: dict[tuple[str, ...], str] = {}
         self._chat_reached = patch("space.session.session_graph.Chat.load", return_value=self.chat)
         self._chat_reached.start()
         self.answered("sessions.switch", name=SESSION_NAME, create=True)
@@ -117,17 +122,28 @@ class KnowledgeGraphPage:
     def tree(self) -> list[tuple[str, ...]]:
         """Every entry of the Stories tree the Knowledge Graph app draws of the story map and the scenarios file, each
         opened, by the names from its root down to it, in the order drawn."""
-        paths = [MAP, SCENARIOS]
-        trees = self.answered("session.graph_trees", session=SESSION_NAME, paths=paths, node_filter={"practices": ["stories"]})["trees"]
+        return self.tree_of("stories", MAP, SCENARIOS)
+
+    def tree_of(self, practice: str, *paths: str) -> list[tuple[str, ...]]:
+        """Every entry of practice's tree the Knowledge Graph app draws of the files at paths, each opened, by the names
+        from its root down to it, in the order drawn; the path its tools name each by is kept (path_of)."""
+        node_filter = {"practices": [practice]}
+        trees = self.answered("session.graph_trees", session=SESSION_NAME, paths=list(paths), node_filter=node_filter)["trees"]
         shown, closed = [], [(entry, ()) for entry in trees]
         while closed:
             entry, above = closed.pop(0)
             if entry["children_left_out"]:
-                entry = self.answered("session.graph_branch", session=SESSION_NAME, node_id=entry["node"]["node_id"], paths=paths, node_filter={"practices": ["stories"]})
+                entry = self.answered("session.graph_branch", session=SESSION_NAME, node_id=entry["node"]["node_id"], paths=list(paths), node_filter=node_filter)
             named = (*above, entry["node"]["name"])
             shown.append(named)
+            self.paths[named] = entry["node"]["path"]
             closed[0:0] = [(child, named) for child in entry["children"]]
         return shown
+
+    def path_of(self, *named: str) -> str:
+        """The path the tools name the entry drawn last under the names named by, from its root down, as the page keeps
+        it for the node pressed (PressedNode.node.path)."""
+        return next(path for names, path in self.paths.items() if names[-len(named):] == named)
 
     def under(self, name: str) -> list[str]:
         """The names of the entries the tree, read after the last edit, draws right under the entry called name."""
@@ -321,4 +337,52 @@ with story("Edit Node In Practice Explorer"):
         with and_("the Knowledge Graph Explorer says Saved with the TypeScript and JavaScript story tests that still hold *Add one book* under it"):
             told = "\n".join(self.answer["edits"][0]["told"].get("code_left", []))
             expect([file in told for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([False, True, True]))
+            self.page.leave()
+    # The page's side, the Node Editor and every pane's marks letting the removed node and the nodes under it go, by the
+    # path each was pressed with, once graph.batch answers, is proven in node-graph-view.test.tsx ("should tell the
+    # node removed") and chosen-nodes.test.tsx ("with a node removed while nodes under it are chosen"); here the remove
+    # as the tree sends it, and the paths the page clears by.
+    with scenario("A node removed leaves the Node Editor and the marks of every pane"):
+        with given("the Knowledge Graph Explorer shows the scenario *Add one book* of the story *Add Book To Cart*, with its steps"):
+            self.page = KnowledgeGraphPage()
+            self.page.keep_story_tests_in(*STORY_TEST_LANGUAGES)
+            self.page.shown = self.page.tree()
+            expect(self.page.under("Add one book")[:3]).to(equal(ONE_BOOK_STEPS))
+        with and_("the Node Editor edits the first step of *Add one book*"):
+            self.edited = self.page.path_of("Add one book", ONE_BOOK_STEPS[0])
+        with and_("the File Explorer's graph list marks *Add one book* and its first step, which the Content Viewer is still reading"):
+            self.marked = [self.page.path_of("Add one book"), self.edited]
+            expect([path.startswith(f"{ONE_BOOK}/") for path in self.marked]).to(equal([False, True]))
+        with when("the Person removes *Add one book* from its entry in the Knowledge Graph Explorer"):
+            # scenario = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+            # graph.batch([scenario.remove])
+            #   -> ChosenNodes.nodeRemoved(scenario)
+            self.answer = self.page.answered("graph.batch", edits=[{"tool": "scenario.remove", "arguments": {"file": SCENARIOS, "read_path": ONE_BOOK}}])
+        with then("the Node Editor edits no node and asks for one to be chosen"):
+            expect((self.answer["failed"], self.answer["edits"][0]["refusal"])).to(equal((False, "")))
+        with and_("no pane marks or shows *Add one book* or any of its steps"):
+            self.page.shown = self.page.tree()
+            expect([name for name in ("Add one book", *ONE_BOOK_STEPS[1:]) if name in self.page.names()]).to(equal([]))
+            self.page.leave()
+    # The page's side, the class drawn back where it was and the Node Editor still editing it, is proven in
+    # node-graph-view.test.tsx ("should tell nothing of a remove the graph refused"); here the refusal graph.batch answers.
+    with scenario("A remove the graph refuses leaves the node in the Node Editor"):
+        with given("the domain model holds the aggregate *Cart*, whose only root, the class *Cart*, holds other classes"):
+            self.page = KnowledgeGraphPage()
+            self.page.shown = self.page.tree_of("ddd", MODEL)
+            expect(self.page.under("Cart")).to(contain("CartLine"))
+        with and_("the Node Editor edits the class *Cart*"):
+            self.edited = self.page.path_of("Cart", "Cart")
+            expect(self.edited).to(equal(CART))
+        with when("the Person removes the class *Cart* from its entry in the Knowledge Graph Explorer"):
+            # cart = graph.node(SelectionPath(ddd, Ordering, Cart, Cart))
+            # graph.batch([cart.remove])
+            #   -> AggregateParts.let_go refused: AggregateRuleBroken
+            self.answer = self.page.answered("graph.batch", edits=[{"tool": "domain-class.remove", "arguments": {"file": MODEL, "read_path": CART}}])
+        with then("the Knowledge Graph Explorer shows *Cart* where it was and says why the graph refused to remove it"):
+            said = self.answer["edits"][0]["refusal"] or self.answer["edits"][0]["failure"]
+            self.page.shown = self.page.tree_of("ddd", MODEL)
+            expect((self.answer["failed"], "is the only root of" in said, self.page.path_of("Cart", "Cart"))).to(equal((True, True, CART)))
+        with and_("the Node Editor still edits the class *Cart*"):
+            expect(self.page.under("Cart")).to(equal(["Cart", "CartLine"]))
             self.page.leave()

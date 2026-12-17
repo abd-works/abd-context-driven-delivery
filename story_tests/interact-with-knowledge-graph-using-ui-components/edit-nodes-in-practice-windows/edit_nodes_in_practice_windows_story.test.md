@@ -154,6 +154,37 @@ graph.batch([scenario.remove])
 *Then* the scenarios file and the Python story test of *Add Book To Cart* no longer hold *Add one book*  
   *And* the Knowledge Graph Explorer says Saved with the TypeScript and JavaScript story tests that still hold *Add one book* under it
 
+#### Scenario: A node removed leaves the Node Editor and the marks of every pane
+
+*Given* the Knowledge Graph Explorer shows the scenario *Add one book* of the story *Add Book To Cart*, with its steps  
+  *And* the Node Editor edits the first step of *Add one book*  
+  *And* the File Explorer's graph list marks *Add one book* and its first step, which the Content Viewer is still reading  
+*When* the Person removes *Add one book* from its entry in the Knowledge Graph Explorer  
+
+```realization
+scenario = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+graph.batch([scenario.remove])
+  -> ChosenNodes.nodeRemoved(scenario)
+```
+
+*Then* the Node Editor edits no node and asks for one to be chosen  
+  *And* no pane marks or shows *Add one book* or any of its steps
+
+#### Scenario: A remove the graph refuses leaves the node in the Node Editor
+
+*Given* the domain model holds the aggregate *Cart*, whose only root, the class *Cart*, holds other classes  
+  *And* the Node Editor edits the class *Cart*  
+*When* the Person removes the class *Cart* from its entry in the Knowledge Graph Explorer  
+
+```realization
+cart = graph.node(SelectionPath(ddd, Ordering, Cart, Cart))
+graph.batch([cart.remove])
+  -> AggregateParts.let_go refused: AggregateRuleBroken
+```
+
+*Then* the Knowledge Graph Explorer shows *Cart* where it was and says why the graph refused to remove it  
+  *And* the Node Editor still edits the class *Cart*
+
 ## Story: Edit Stories Graph In Practice Explorer
 
 The Story Explorer's edits of a story's scenarios, steps and examples, each through the Stories node tool for that node.
