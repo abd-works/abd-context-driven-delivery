@@ -703,6 +703,46 @@ with description("a session's graph"):
         with it("should name each file still waiting by its own path"):
             expect((len(self.unread) > 0, self.waiting)).to(equal((True, self.unread)))
 
+    # From the review of card 99925a1a339f: the waiting files were tested only with some of the listed files left to be
+    # read when their story opens; none and all of them left so are the edges (card 7c6ffce8fefd).
+    with context("asked for the trees of more code files than a call reads at once, with no story's scenarios among them"):
+        with before.all:
+            _session_of_its_own(self)
+            root = Path(self.session.checkout.root)
+            desks = [f"work/desks/desk_{number}.py" for number in range(FILES_OPENED_AT_ONCE + 2)]
+            for number, desk in enumerate(desks):
+                (root / desk).parent.mkdir(parents=True, exist_ok=True)
+                (root / desk).write_text(f"class Desk{number}:\n    def open(self) -> None:\n        return None\n", encoding="utf-8")
+            self.waiting = self.session.graph_trees(desks).files_waiting
+            self.unread = [desk for desk in desks if not self.session.graph.reads.has_read(root / desk)]
+
+        with after.all:
+            self.home.close()
+
+        with it("should name each file still waiting by its own path"):
+            expect((len(self.unread) > 0, self.waiting)).to(equal((True, self.unread)))
+
+    with context("asked for the trees of a story's scenarios alone"):
+        with before.all:
+            from space.kanban.graph_view_examples import SCENARIOS, SCENARIOS_TEXT, STORY_MAP, STORY_MAP_TEXT
+
+            _session_of_its_own(self)
+            root = Path(self.session.checkout.root)
+            scenarios = f"work/{SCENARIOS}"
+            for path, text in ((f"work/{STORY_MAP}", STORY_MAP_TEXT), (scenarios, SCENARIOS_TEXT)):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.session.own_practices["stories"].enable(True)
+            self.session.guidance.select(["specification", "implementation"], None, None)
+            self.waiting = self.session.graph_trees([scenarios]).files_waiting
+            self.scenarios_read = self.session.graph.reads.has_read(root / scenarios)
+
+        with after.all:
+            self.home.close()
+
+        with it("should name no file waiting"):
+            expect((self.scenarios_read, self.waiting)).to(equal((False, [])))
+
     with context("asked for the trees of no file"):
         with before.all:
             _session_of_its_own(self)
