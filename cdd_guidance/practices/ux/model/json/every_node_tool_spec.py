@@ -14,11 +14,17 @@ from harness.annotations.name import Name
 NODE_TOOLSETS = [toolset for toolset in TOOLSETS if toolset.startswith("cdd_guidance.practices.ux")]
 
 
+# Every node's show reads it and changes nothing, so it has no call here: *every_node_tool_heavy_spec* holds each call to
+# changing the map, and PersistentNode's own specs prove show.
+_READ = "show"
+
+
 def _published() -> set[str]:
     return {
         f"{Name(reference.toolset_class.__name__).kebab}.{tool}"
         for reference in map(ToolsetReference.parsed, NODE_TOOLSETS)
         for tool in reference.made().tools
+        if tool != _READ
     }
 
 

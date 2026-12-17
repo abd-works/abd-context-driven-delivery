@@ -6,7 +6,6 @@ leaves the graph a whole read of the same files leaves: the same nodes, edges, a
 import re
 import shutil
 import sys
-import tempfile
 from pathlib import Path, PurePath
 
 from expects import be_above, be_below, equal, expect
@@ -21,6 +20,7 @@ from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
 from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _ORDER = "src/bookshop/order.py"
 _PARCEL = "src/bookshop/parcel.py"
@@ -549,7 +549,7 @@ def _used_by(graph: Graph) -> list:
 
 with description("an epic whose step comes to call into another module after a refresh"):
     with before.all:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         root = Path(self.folder.name) / "sample"
         shutil.copytree(_SAMPLE, root)
         (root / "src/customer/till.ts").write_text("export class Till {\n  reset(): void {}\n}\n", encoding="utf-8")

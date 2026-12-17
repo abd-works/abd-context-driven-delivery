@@ -24,7 +24,7 @@ ROW_LAYOUT = {"panes on, left to right, with their share of the row": "Story UI 
 # of one of its steps; the one guidance page screen hands it no opening state of its own ('none')
 CHOOSE_WORKPATH = "interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-workpath-and-areas/choose-the-session-s-workpath"
 HEAL = "interact-with-generated-content-using-guidance-panel/show-and-fix-errors/heal-errors-with-healing-instructions/"
-HEALTH = "move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/"
+HEALTH = "move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/"
 RIGHT_PANEL = "interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/"
 # The acts that change what their scenario's Givens set up, such as a failure the chat bar holds or the pane an outline's
 # row names, each with that scenario and row: over the plain page there is nothing for them to change.

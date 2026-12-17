@@ -146,7 +146,7 @@ class Component extends DCLogic {
         // boxes, stick them on the practice list already there")
         count: String(((ui.practiceCounts || { Stories: 2 })[name]) || 0),
         countTip: String(((ui.practiceCounts || { Stories: 2 })[name]) || 0) + ' violations of the ' + name + ' rules: press to list them, each fidelity\'s with its switch and count',
-        countStyle: 'border: 0; background: transparent; padding: 0 3px; font-size: 11px; color: ' + (((ui.practiceCounts || { Stories: 2 })[name]) ? '#EF4444; font-weight: 600;' : BRAND.muted + ';'),
+        countStyle: 'border: 0; background: transparent; padding: 0 3px; font-size: 11px; color: ' + (((ui.practiceCounts || { Stories: 2 })[name]) ? BRAND.error + '; font-weight: 600;' : BRAND.muted + ';'),
         style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? ('color: ' + BRAND.muted + '; opacity: 0.5; text-decoration: line-through;') : s.practiceOn[name] ? ('color: ' + BRAND.text + ';') : ('color: ' + BRAND.muted + ';')),
       })),
       // the patterns laid over the session's graph, beside its practices

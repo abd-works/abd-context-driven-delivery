@@ -100,9 +100,11 @@ with story("Edit A Node's Allowed Properties"):
             # useReadFirst(story, () => story.show())
             self.view = self.views[self.views.index("export function StoryViewGenerated"):]
         with then("the Node Editor says the story could not be read, with the reason the server gave, instead of reading it for ever"):
-            # The story's view is drawn on the base node view, which reads the story and says a failed read.
+            # The story's view is drawn on the base node view, which reads the story and says a failed read through its
+            # read view, the base's own unless a practice or an application sets one.
             expect(self.view).to(contain('<StoriesNodeViewGenerated node={story} kind="story" read={() => story.show()}'))
-            expect(self.node_view).to(contain("if (failure) return <ReadFailedView what={kind.replace(/-/g, ' ')} reason={failure}"))
+            expect(self.node_view).to(contain("if (failure) return readView({ state: 'failed', kind, reason: failure, tryAgain: readAgain })"))
+            expect(self.node_view).to(contain("if (read.state === 'failed') return <ReadFailedView what={what} reason={read.reason} tryAgain={read.tryAgain} />"))
         with and_("the failed read reaches the page as nothing else, so no failure goes unhandled"):
             expect(self.node_view).to(contain("read().catch((error: unknown) => isCurrent && setFailure("))
     with scenario("A read of the node that failed is tried again"):
@@ -110,7 +112,7 @@ with story("Edit A Node's Allowed Properties"):
         # installer writes is read, and the story read as the Node Editor's second read reads it.
         with given("the Node Editor says the story *Add Book To Cart* could not be read, because the cdd server was restarting"):
             self.node_view = _story_views(_NODE_VIEW)
-            expect(self.node_view).to(contain("tryAgain={readAgain}"))
+            expect(self.node_view).to(contain("tryAgain: readAgain"))
         with when("the Person tries the read of the story again, once the cdd server answers"):
             # readAgain() -> story.show()
             expect(self.node_view).to(contain("}, [node, tries])"))

@@ -166,8 +166,8 @@ with description("a module holding a value object"):
 
 
 # The tools a module publishes that a context and an aggregate publish too: a tool added to a module is left out of both,
-# unless it is added here.
-_SHARED_WITH_A_MODULE = {"edit_description", "edit_field", "move_under", "remove", "rename", "set_dependencies", "set_stereotypes"}
+# unless it is added here. Every practice node reads itself with show (PersistentNode.show), so all three publish it.
+_SHARED_WITH_A_MODULE = {"edit_description", "edit_field", "move_under", "remove", "rename", "set_dependencies", "set_stereotypes", "show"}
 
 
 # The tools a context and an aggregate publish of what a module card says: what it keeps true, and what it depends on.
