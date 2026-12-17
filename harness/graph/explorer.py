@@ -18,7 +18,7 @@ from harness.graph.node_creation import NodeCreation
 from harness.graph.node_metric import NodeMetric
 from harness.graph.unchecked_files import UncheckedFiles
 from harness.graph.violation import Violation
-from harness.installation.data_class import data_field
+from harness.installation.data_class import blank_data, data_field
 from harness.markdown.markdown import link_words
 
 if TYPE_CHECKING:
@@ -202,6 +202,7 @@ class RuleOnNode:
         return self._rule.violations
 
 
+@blank_data
 class ExplorerEntry(NodeAnswer):
     """One node at one place in the explorer tree, with the entries written below it there, the rules its node runs, its
     metrics and its warnings. A node sits at many places (under its home parent and under every relationship that names it) but only

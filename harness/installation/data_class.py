@@ -141,6 +141,19 @@ class DataFields(Annotation):
 data_fields = DataFields
 
 
+class BlankData(Annotation):
+    """Annotate a class whose properties are its data when a page draws one of its objects before the server answers
+    with it, such as the node a + adds to the Knowledge Graph's tree: its language adapter also writes
+    `blank{Class}Data()`, the data with every field empty, which the page spreads and sets only what it knows, so a
+    field added in Python is never missing from what it draws."""
+
+    flag = "_blank_data"
+    copied = False
+
+
+blank_data = BlankData
+
+
 def attribute_data(name: str, hint: Any) -> property:
     """A property reading the attribute name, typed hint, annotated as data: how a dataclass field, or a field a class
     keeps as a plain attribute, such as a graph node's ``name``, is read and typed as an annotated property is, under
@@ -285,7 +298,9 @@ class DataClass(Generic[Described]):
 
     @property
     def is_drawn_blank(self) -> bool:
-        raise NotImplementedError
+        """Whether a page draws an object of the class before the server answers with it (`@blank_data`), so its
+        language adapter writes a blank of its data."""
+        return BlankData.annotates(self.data_class)
 
 
 # The types data_of sends as they are, matched exactly.

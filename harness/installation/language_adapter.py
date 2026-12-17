@@ -51,6 +51,8 @@ _MANIFEST = '{\n  "private": true,\n  "type": "module"\n}\n'
 _OPEN_DATA = "Record<string, unknown>"
 _SCHEMA_TYPES = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean", "null": "null"}
 _SCALAR_TYPES = {str: "string", int: "number", float: "number", bool: "boolean", type(None): "null"}
+# The empty value of each scalar, as a blank of a class's data writes it.
+_BLANK_SCALARS = {str: "''", int: "0", float: "0", bool: "false", type(None): "null"}
 # The words a generated name may not take: JavaScript's, and those a module, always in strict mode, reserves besides,
 # such as package, a Clean Engineering node.
 _RESERVED_WORDS = frozenset({"default", "function", "class", "delete", "new", "in", "void", "with", "implements", "interface", "let", "package", "private", "protected", "public", "static", "yield"})
@@ -261,6 +263,22 @@ class _DataShape:
     def lines(self) -> list[str]:
         """Its `export type` declaration, one line for each field."""
         return [f"export type {self.name} = {{", *(self._field_line(name, hint) for name, hint in self.fields.items()), "}", ""]
+
+    def blank_lines(self) -> list[str]:
+        """`blank{Class}Data()`, its data with every field empty, for a class annotated `@blank_data`: a page that
+        draws one of its objects before the server answers spreads it and sets only what it knows. None for any other
+        class."""
+        if not DataClass.of(self._shape).is_drawn_blank:
+            return []
+        fields = [f"    {name}: {self._owner.blank_of(hint)}," for name, hint in self.fields.items() if get_origin(hint) is not NotRequired]
+        return [f"export function blank{self.name}(): {self.name} {{", "  return {", *fields, "  }", "}", ""]
+
+    @property
+    def blank(self) -> str:
+        """Its data with every field empty, on one line, as a blank writes a nested shape; an optional field is left
+        out."""
+        fields = [f"{name}: {self._owner.blank_of(hint)}" for name, hint in self.fields.items() if get_origin(hint) is not NotRequired]
+        return f"{{ {', '.join(fields)} }}"
 
     @property
     def reference(self) -> str:
@@ -487,7 +505,8 @@ class TypeScriptToolset:
         while unwritten := [name for name in self._shapes if name not in written]:
             for name in unwritten:
                 written.add(name)
-                lines.extend(self.shape_of(self._shapes[name]).lines())
+                shape = self.shape_of(self._shapes[name])
+                lines.extend([*shape.lines(), *shape.blank_lines()])
         return lines
 
     def shape_of(self, shape: type) -> _DataShape:
@@ -528,6 +547,38 @@ class TypeScriptToolset:
             # A string of a kind of its own, such as a board element's id, is sent as the string it is.
             return "string"
         return _SCALAR_TYPES.get(hint, "unknown")
+
+    def blank_of(self, hint: TypeHint) -> str:
+        """The empty value of a field's hint, as a blank of its data writes it (``_DataShape.blank_lines``): null where
+        it may be null, an empty list, record or string, zero, false, the first of a few named words or of an
+        enumeration's values, and a nested shape with each of its own fields empty."""
+        field = _FieldHint(hint)
+        held = field.unwrapped
+        origin = get_origin(held)
+        if origin in (Union, types.UnionType):
+            options = get_args(held)
+            return "null" if type(None) in options else self.blank_of(options[0])
+        if origin is list:
+            return "[]"
+        if origin is dict:
+            return "{}"
+        if origin is Literal:
+            return json.dumps(get_args(held)[0]).replace('"', "'")
+        if isinstance(held, type) and issubclass(held, Enum):
+            return json.dumps(next(iter(held)).value).replace('"', "'")
+        if isinstance(held, type) and issubclass(held, str):
+            return "''"
+        if isinstance(held, type) and DataClass.of(held).fields:
+            return self._blank_shape(held, field.is_reference)
+        return _BLANK_SCALARS.get(held, "null")
+
+    def _blank_shape(self, shape: type, is_reference: bool) -> str:
+        """A nested shape with every field empty: its identity fields alone for a reference, as it is sent."""
+        if not is_reference:
+            return self.shape_of(shape).blank
+        fields = DataClass.of(shape).fields
+        named = [f"{name}: {self.blank_of(self.shape_of(shape).field_hint(fields[name]))}" for name in DataClass.of(shape).identity]
+        return f"{{ {', '.join(named)} }}"
 
     def _reference_type(self, hint: TypeHint) -> str:
         """The identity fields alone of the object a reference field names, such as `{ name: string }` for a column, and

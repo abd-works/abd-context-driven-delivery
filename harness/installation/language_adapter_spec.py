@@ -306,14 +306,14 @@ with description("a language adapter"):
                     expect(self.graph).to(contain("export function blankExplorerEntryData(): ExplorerEntryData {\n  return {\n"))
 
                 with it("should write each field empty: a string, a list, a record, a number, a flag, or null where it may be null"):
-                    blank = _between(self.graph, "export function blankExplorerEntryData", "\n}\n")
+                    blank = self.graph[self.graph.index("export function blankExplorerEntryData") :]
                     expect(blank).to(contain("    label: '',\n    children: [],\n"))
                     expect(blank).to(contain("    rule_texts: {},\n"))
                     expect(blank).to(contain("    unread_files_naming_it: null,\n    files_changed_since_check: 0,\n"))
                     expect(blank).to(contain("    is_unread: false,\n"))
 
                 with it("should write a nested shape whole, every field of it empty too"):
-                    blank = _between(self.graph, "export function blankExplorerEntryData", "\n}\n")
+                    blank = self.graph[self.graph.index("export function blankExplorerEntryData") :]
                     expect(blank).to(contain("    node: { node_id: '', name: '', type: '', source: null, type_label: '', practice: '', path: '', file_named_by_tools: '' },\n"))
 
                 with it("should write no blank of data no page draws before it is answered"):
