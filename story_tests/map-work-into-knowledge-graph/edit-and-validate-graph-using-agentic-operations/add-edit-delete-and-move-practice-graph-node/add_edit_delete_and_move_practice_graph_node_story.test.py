@@ -274,3 +274,12 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             expect(self.made[0]).to(equal([f"{_OPEN_A_BOARD}/step-1/step-1"]))
         with and_("the batch answers the second line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-2"):
             expect(self.made[1]).to(equal([f"{_OPEN_A_BOARD}/step-1/step-2"]))
+    with scenario("A node moved under the top of the map is refused, saying where to drop it"):
+        with given("the story map holds the epic Sell Books with the sub-epic Fill Cart"):
+            self.project = checkout()
+        with when("the Agent moves Fill Cart under the Story Map, the top of the map, through epic.move_under"):
+            self.refused = refusal_of(lambda: self.project.call_from_chat('epic.move_under', file=MAP_FILE, read_path=FILL_CART, parent={"file": MAP_FILE, "read_path": ""}))
+        with then("the Agent receives a refusal saying the Story Map is the top of the map, not an epic, and to drop Fill Cart on an epic"):
+            expect(self.refused).to(equal("move_under on Fill Cart refused: Story Map is the top of the map, not an epic: drop it on an epic"))
+        with and_("`.context/story-map.md` holds the same lines it held before"):
+            expect(self.project.text_of(MAP_FILE)).to(equal(CHECKOUT))

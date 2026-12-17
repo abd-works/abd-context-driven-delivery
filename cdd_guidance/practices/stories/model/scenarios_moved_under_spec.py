@@ -6,8 +6,8 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import BARE_STORY, COPIES, FILES, MAP, ONE_BOOK, OPENED, OTHER_STORY, PAYING, PYTHON, SCENARIOS, SESSION, STORY, TYPESCRIPT, Shop
 from cdd_guidance.practices.stories.model.fixtures.moved_in_bookshop import Moved
-from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused
 from cdd_guidance.practices.stories.model.story_map import StoryNodeNotFound
+from harness.graph.node_move import NodeNotMovable
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 UNDER, BEFORE = "scenario.move_under", "scenario.move_before"
@@ -220,11 +220,11 @@ with description("a scenario moved to another story") as self:
             self.shop = Shop({**FILES, PAYING_SCENARIOS: WRITTEN[PAYING_SCENARIOS].replace("Pay by card", "Add one book")})
             try:
                 self.shop.call(UNDER, file=SCENARIOS, read_path=ONE_BOOK, parent={"file": MAP, "read_path": PAYING})
-            except StoryMapEditRefused as refused:
+            except NodeNotMovable as refused:
                 self.refused = str(refused)
 
-        with it("should be refused, saying why, and change no file"):
-            expect(self.refused).to(contain("Pay For Cart has a scenario called Add one book already: rename one of them first"))
+        with it("should be refused, naming the scenario it holds, and change no file"):
+            expect(self.refused).to(contain(f"it already holds {PAYING}/add-one-book; rename one of them first"))
             expect(self.shop.text(SCENARIOS)).to(equal(FILES[SCENARIOS]))
 
     with context("while Python is off, renamed there, and Python chosen again"):

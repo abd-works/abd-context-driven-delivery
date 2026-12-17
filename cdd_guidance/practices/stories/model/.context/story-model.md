@@ -55,6 +55,9 @@ Each of its edits, `rename`, `edit_description`, `move_before`, `moved_to_end_of
 	-> ModelNode.move_before(other)
 + moved_to_end_of(parent: Epic): StoryMap
 	// this epic or story the last of its kind under parent; refused when parent is no epic, or is under it
++ path_moved_to(edit: str, arguments: Mapping[str, Any]): str | None
+	// as PersistentNode's, once a move under the top of the map (the Story Map) is refused saying where to drop it, before the base node reads the top's empty path as no parent
+	-> PersistentNode.path_moved_to(edit, arguments)
 + remove(): StoryMap
 	// refused when it is the story map itself
 	-> ModelNode.remove()

@@ -103,3 +103,10 @@
 *When* the Agent chains two And lines onto that step in one graph.batch through step.new_continuation  
 *Then* the batch answers the first line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-1  
   *And* the batch answers the second line it made at show-boards/open-boards/open-any-board/open-a-board/step-1/step-2
+
+#### Scenario: A node moved under the top of the map is refused, saying where to drop it
+
+*Given* the ++story map++ holds the epic ++Sell Books++ with the sub-epic ++Fill Cart++  
+*When* the Agent moves ++Fill Cart++ under the Story Map, the top of the map, through epic.move_under  
+*Then* the Agent receives a refusal saying the Story Map is the top of the map, not an epic, and to drop ++Fill Cart++ on an epic  
+  *And* `.context/story-map.md` holds the same lines it held before

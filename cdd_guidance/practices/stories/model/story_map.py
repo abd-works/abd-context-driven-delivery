@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
+from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Set, Tuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -717,6 +717,16 @@ class StoryNode(PersistentNode, ABC):
         chosen; generate writes the others once chosen): a scenario's (*Scenario*) and a step's (*Step*); none of any
         other node yet."""
         return []
+
+    def path_moved_to(self, edit: str, arguments: Mapping[str, Any]) -> str | None:
+        """The path a move gives this node, as any node's (``PersistentNode.path_moved_to``), once a move under the top
+        of the map, which the Knowledge Graph shows as the Story Map, is refused saying where to drop it instead
+        (*StoryMapEditRefused*): no node moves under the top, and its path is empty, which the base node's check reads
+        as a move naming no parent."""
+        parent = arguments.get("parent")
+        if edit == "move_under" and isinstance(parent, StoryNode) and parent.semantic_type() == "StoryMap":
+            raise StoryMapEditRefused(self, "move_under", _missing("", self.movable_under[0]))
+        return super().path_moved_to(edit, arguments)
 
     def moved_to_end_of(self, parent: "StoryNode") -> "StoryMap":
         """Move this epic or story to be the last of its kind under parent, its ``move_under`` tool; save the map and
