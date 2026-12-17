@@ -131,14 +131,15 @@ const madeInTree = (path: string, name: string, type: string, file = FILE): Made
   return { entry: { ...blank, node: { ...blank.node, node_id: `stories:${type}:${file}:${name}`, name, type, practice: 'stories', path, file_named_by_tools: file }, label: name }, under: '', after: '' }
 }
 
-// The graph's answer to the edits of one graph.batch: each made in order; the one whose tool made names makes that node.
-function batchAnswered(edits: BatchEdit[], made: Record<string, MadeInTreeData> = {}): BatchAnsweredData {
-  const answered = edits.map((edit, at) => ({ tool: edit.tool, position: at + 1, failure: '', refusal: '', told: {}, made: made[edit.tool] ? [made[edit.tool]!] : [], changed: [] }))
+// The graph's answer to the edits of one graph.batch: each made in order; the one whose tool made names makes that node,
+// and the one whose tool changed names leaves that node where the graph holds it now, as a move to another parent does.
+function batchAnswered(edits: BatchEdit[], made: Record<string, MadeInTreeData> = {}, changed: Record<string, MadeInTreeData> = {}): BatchAnsweredData {
+  const answered = edits.map((edit, at) => ({ tool: edit.tool, position: at + 1, failure: '', refusal: '', told: {}, made: made[edit.tool] ? [made[edit.tool]!] : [], changed: changed[edit.tool] ? [changed[edit.tool]!] : [] }))
   return { edits: answered, answer: null, failed: false, files_written: [FILE], files_waiting: [], formats_written: ['markdown'], first_position: 1, last_position: edits.length }
 }
 
 // graph.batch as the board's server answers it, each add making the node made names for its tool.
-const graphAnswering = (made: Record<string, MadeInTreeData> = {}) => (sent: { edits: BatchEdit[] }) => batchAnswered(sent.edits, made)
+const graphAnswering = (made: Record<string, MadeInTreeData> = {}, changed: Record<string, MadeInTreeData> = {}) => (sent: { edits: BatchEdit[] }) => batchAnswered(sent.edits, made, changed)
 
 // Each edit sent through graph.batch, in order: its tool and its arguments.
 const editsSent = (posted: Posted[]): [string, Record<string, unknown>][] => posted.filter(each => each.path.endsWith('/graph/batch')).flatMap(each => (each.body.edits as BatchEdit[]).map(edit => [edit.tool, edit.arguments] as [string, Record<string, unknown>]))
@@ -250,30 +251,39 @@ describe('an edit through the story map tools', () => {
     expect(storyNamed(client, 'Trace Story Through Artifacts').actor).toBe('Product Owner')
   })
 
-  it("should give a story to an increment through the increment's own tool", async () => {
+  it("should give a story to an increment through graph.batch, with the increment's own edit", async () => {
     const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/add-story': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() }, posted)), CHECKOUT_FLOW)
     await client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
-    expect(posted).toEqual([{ path: toolPath('increment', INCREMENT, 'add-story'), body: { story: { file: FILE, read_path: TRACE_STORY } } }])
+    expect(editsSent(posted)).toEqual([['increment.add_story', { file: FILE, read_path: INCREMENT, story: { file: FILE, read_path: TRACE_STORY } }]])
   })
 
   describe('that a drop on an increment is still saving', () => {
 
     it('should show the story in the increment it was dropped on before the save answers', () => {
-      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const server = savingUntilAnswered(batchAnswered([]))
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
       void client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
       expect(storyNamed(client, 'Trace Story Through Artifacts').increment?.id).toBe(INCREMENT)
     })
 
     it('should mark the story as saving until the save answers', async () => {
-      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const server = savingUntilAnswered(batchAnswered([]))
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
       const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
       const whileSaving = storyNamed(client, 'Trace Story Through Artifacts').isSaving
       server.answerNow()
       await saved
       expect([whileSaving, storyNamed(client, 'Trace Story Through Artifacts').isSaving]).toEqual([true, false])
+    })
+
+    it('should keep the story shown in the increment once the save answers, before the map is read again', async () => {
+      const server = savingUntilAnswered(batchAnswered([]))
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      server.answerNow()
+      await saved
+      expect(storyNamed(client, 'Trace Story Through Artifacts').increment?.id).toBe(INCREMENT)
     })
 
     it('should show the story where it was again when the save fails', async () => {
@@ -286,7 +296,7 @@ describe('an edit through the story map tools', () => {
     })
 
     it('should show a story taken out of its increment as delivered by none before the save answers', () => {
-      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const server = savingUntilAnswered(batchAnswered([]))
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
       const story = rowsOf(client)[0]!.stories.find(each => each.id === OPEN_STORY_UI)!
       void client.incrementsOnPage[0]!.stopDelivering(story)
@@ -349,12 +359,62 @@ describe('an edit through the story map tools', () => {
     expect(posted).toEqual([{ path: toolPath('story', TRACE_STORY, 'rename'), body: { name: 'Trace Story Across Artifacts' } }])
   })
 
-  it('should move a story dropped first before the story it was dropped on', async () => {
+  it('should move a story dropped first before the story it was dropped on, through graph.batch', async () => {
     const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/move-before': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() }, posted)), CHECKOUT_FLOW)
     const [first, second] = [OPEN_STORY_UI, TRACE_STORY]
     await client.reorder(rowsOf(client)[0]!.stories, [second, first])
-    expect(posted.map(each => [each.path, each.body])).toEqual([[toolPath('story', second, 'move-before'), { other: { file: FILE, read_path: first } }]])
+    expect(editsSent(posted)).toEqual([['story.move_before', { file: FILE, read_path: second, other: { file: FILE, read_path: first } }]])
+  })
+
+  it('should keep a story dropped first where it was dropped once its move answers, before the map is read again', async () => {
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() })), CHECKOUT_FLOW)
+    await client.reorder(rowsOf(client)[0]!.stories, [TRACE_STORY, OPEN_STORY_UI])
+    expect(rowsOf(client)[0]!.stories.map(each => each.id)).toEqual([TRACE_STORY, OPEN_STORY_UI])
+  })
+
+  // Card b8d37dd83b62: a move to another parent gives the node another path, which the graph's answer names (changed),
+  // so the next edit made on it names it where it is, as the Knowledge Graph's moves do.
+  describe('with a story moved into another sub-epic', () => {
+    const OTHER_LANE = 'ep-subep9'
+    const OTHER_STORY = 'st-other1'
+    const MOVED_TO = 'ep-subep9/st-trace1'
+    const TWO_LANES: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [...CHECKOUT_FLOW.epics[0]!.epics, { ...node(OTHER_LANE, 'Close Editor Apps In Chat Bar', 'Epic'), epics: [], stories: [story(OTHER_STORY, 'Close Story UI Side Panel')] }] }] }
+    const answers = (posted: Posted[] = []) => serverAnswering({ '/graph/batch': graphAnswering({}, { 'story.move_before': madeInTree(MOVED_TO, 'Trace Story Through Artifacts', 'Story') }), '/rename': TWO_LANES }, posted)
+    const otherLane = (client: StoryMapClient) => rowsOf(client).find(lane => lane.id === OTHER_LANE)!
+
+    it("should send it through graph.batch as the story's own move before the story it was dropped on", async () => {
+      const posted: Posted[] = []
+      const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), TWO_LANES)
+      await storyNamed(client, 'Trace Story Through Artifacts').moveInto(otherLane(client).stories, storyNamed(client, 'Close Story UI Side Panel'))
+      expect(editsSent(posted)).toEqual([['story.move_before', { file: FILE, read_path: TRACE_STORY, other: { file: FILE, read_path: OTHER_STORY } }]])
+    })
+
+    it('should draw it at the path the graph moved it to, once the move answers', async () => {
+      const client = new StoryMapClient(new StoryMapApi(() => {}, answers()), TWO_LANES)
+      await storyNamed(client, 'Trace Story Through Artifacts').moveInto(otherLane(client).stories, storyNamed(client, 'Close Story UI Side Panel'))
+      expect(otherLane(client).stories.map(each => each.id)).toEqual([MOVED_TO, OTHER_STORY])
+    })
+
+    it('should name it at its new path in an edit made on it before the move answered', async () => {
+      const posted: Posted[] = []
+      const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), TWO_LANES)
+      const moved = storyNamed(client, 'Trace Story Through Artifacts')
+      const moving = moved.moveInto(otherLane(client).stories, storyNamed(client, 'Close Story UI Side Panel'))
+      const renamed = enteredRename(moved, 'Trace Story Across Artifacts')
+      await Promise.all([moving, renamed])
+      expect(posted.at(-1)!.path).toBe(toolPath('story', MOVED_TO, 'rename'))
+    })
+
+    it('should move it last in two batches, the second naming it at its new path', async () => {
+      const posted: Posted[] = []
+      const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), TWO_LANES)
+      await storyNamed(client, 'Trace Story Through Artifacts').moveInto(otherLane(client).stories)
+      expect(posted.filter(each => each.path.endsWith('/graph/batch')).map(each => (each.body.edits as BatchEdit[]).map(edit => [edit.tool, edit.arguments]))).toEqual([
+        [['story.move_before', { file: FILE, read_path: TRACE_STORY, other: { file: FILE, read_path: OTHER_STORY } }]],
+        [['story.move_before', { file: FILE, read_path: OTHER_STORY, other: { file: FILE, read_path: MOVED_TO } }]],
+      ])
+    })
   })
 
   it("should remove an example through its own tool", async () => {
@@ -1905,7 +1965,7 @@ describe('an epic dragged onto another epic on the page', () => {
     .sort((one, other) => Number.parseInt(one.style.gridColumn) - Number.parseInt(other.style.gridColumn))
     .map(lane => (lane.querySelector('.node-label') as HTMLTextAreaElement).value)
   const opened = async (posted: Posted[]) => {
-    vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_TWO_EPICS, '/move-before': WITH_TWO_EPICS }, posted))
+    vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_TWO_EPICS, '/graph/batch': graphAnswering() }, posted))
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
     await screen.findAllByText('Display CDD Version Badge')
   }
@@ -1914,8 +1974,8 @@ describe('an epic dragged onto another epic on the page', () => {
     fireEvent.dragOver(laneOf('Move Work Forward From Chat Bar'), { clientX: 0 })
     fireEvent.drop(laneOf('Move Work Forward From Chat Bar'), { clientX: 0 })
   }
-  const movesSent = (posted: Posted[]) => posted.filter(each => each.path.endsWith('/move-before')).map(each => [each.path, each.body])
-  const MOVED = [[toolPath('epic', VERSION_EPIC, 'move-before'), { other: { file: FILE, read_path: 'ep-epic01' } }]]
+  const movesSent = (posted: Posted[]) => editsSent(posted).filter(([tool]) => tool.includes('.move_'))
+  const MOVED = [['epic.move_before', { file: FILE, read_path: VERSION_EPIC, other: { file: FILE, read_path: 'ep-epic01' } }]]
 
   // Seen on main, 2026-12-08: an epic dragged over another epic's place to drop inside it was taken out of the epics
   // the layout placed while the page still drew it as an epic, so the page failed to draw: "Cannot read properties of
@@ -1973,13 +2033,13 @@ describe('an epic dragged onto another epic on the page', () => {
   // The save answers after the drop, so the epic is drawn where it was dropped at once, outlined
   // until it answers, and the map's answer draws it from then on; a refused save puts it back.
   describe('with the move still saving', () => {
-    const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
-    const savingUntilAnswered = async (answer: StoryMapData | null) => {
+    const MOVED_FIRST = batchAnswered([])
+    const savingUntilAnswered = async (answer: BatchAnsweredData | null) => {
       let answerNow = () => {}
       const answered = new Promise<void>(resolve => { answerNow = resolve })
       const show = serverAnswering({ '/show': WITH_TWO_EPICS })
       vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-        if (!path.endsWith('/move-before')) return show(path, init)
+        if (!path.endsWith('/graph/batch')) return show(path, init)
         await answered
         return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
       })
@@ -2048,16 +2108,21 @@ describe('an epic dragged onto another epic on the page', () => {
 
   // A refused move is not repeated by itself, but its failure offers Retry, which shows the map again and repeats it.
   describe('with the move refused', () => {
-    const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
-    const NOT_READ_BACK = { error: 'cdd epic.move_before failed: the markdown does not read it back: Keep CDD Version Current In Chat Bar' }
-    // The board's server answering each move from moves in turn, the map from the show, and recording each call.
-    const answeringMovesInTurn = async (moves: (StoryMapData | typeof NOT_READ_BACK)[], posted: Posted[]) => {
-      const show = serverAnswering({ '/show': WITH_TWO_EPICS }, posted)
+    const MOVED_FIRST = batchAnswered([])
+    const refusedWith = (refusal: string): BatchAnsweredData => {
+      const answer = batchAnswered([{ tool: 'epic.move_before', arguments: {} }])
+      return { ...answer, failed: true, edits: [{ ...answer.edits[0]!, failure: refusal, refusal }] }
+    }
+    const NOT_READ_BACK = refusedWith('cdd epic.move_before failed: the markdown does not read it back: Keep CDD Version Current In Chat Bar')
+    // The board's server answering each move from moves in turn, the map from the show, the map shownAfter once a move
+    // was sent, and recording each call.
+    const answeringMovesInTurn = async (moves: BatchAnsweredData[], posted: Posted[], shownAfter: StoryMapData = WITH_TWO_EPICS) => {
+      let moved = false
       vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-        if (!path.endsWith('/move-before')) return show(path, init)
+        if (!path.endsWith('/graph/batch')) return serverAnswering({ '/show': moved ? shownAfter : WITH_TWO_EPICS }, posted)(path, init)
         posted.push({ path, body: JSON.parse(String(init.body)) })
-        const answer = moves.shift()!
-        return new Response(JSON.stringify(answer), { status: 'error' in answer ? 500 : 200, headers: { 'content-type': 'application/json' } })
+        moved = true
+        return new Response(JSON.stringify(moves.shift()!), { status: 200, headers: { 'content-type': 'application/json' } })
       })
       render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
       await screen.findAllByText('Display CDD Version Badge')
@@ -2074,7 +2139,7 @@ describe('an epic dragged onto another epic on the page', () => {
       await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], posted)
       dropVersionEpicOnFirst()
       await screen.findByRole('button', { name: 'Retry' })
-      expect(posted.filter(each => each.path.endsWith('/move-before')).length).toBe(1)
+      expect(posted.filter(each => each.path.endsWith('/graph/batch')).length).toBe(1)
     })
 
     it('should show the map again and repeat the move from Retry', async () => {
@@ -2084,33 +2149,34 @@ describe('an epic dragged onto another epic on the page', () => {
       const retry = await screen.findByRole('button', { name: 'Retry' })
       const before = posted.length
       fireEvent.click(retry)
-      await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
+      await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'batch']))
     })
 
-    // A move its own format could not take, as on a file changed by hand, waits in the change log: the server answers
-    // the Story UI with the map as the graph holds it, its markdown badge red with the hand edit, so the page says the
-    // move waits and offers no Retry, which would make the move twice.
+    // A move its own format could not take, as on a file changed by hand, waits in the change log: graph.batch names the
+    // file waiting, so the page reads the map again, its markdown badge red with the hand edit, and says the move waits
+    // and offers no Retry, which would make the move twice.
     describe('because the file was changed by hand, so it waits in the change log', () => {
+      const WAITING: BatchAnsweredData = { ...batchAnswered([{ tool: 'epic.move_before', arguments: {} }]), files_waiting: [FILE] }
       const WAITS: StoryMapData = { ...WITH_TWO_EPICS, format_states: [
         { format: 'markdown', active: true, behind: 1, failure: '.context/story-map.md was changed by hand since the graph kept its text, so markdown did not write change 1 (move_before on keep-cdd-version-current-in-chat-bar) over it' },
         { format: 'drawio', active: true, behind: 0, failure: '' },
       ] }
 
       it('should say the move waits in the change log', async () => {
-        await answeringMovesInTurn([WAITS], [])
+        await answeringMovesInTurn([WAITING], [], WAITS)
         dropVersionEpicOnFirst()
         expect(await screen.findByText(/waits in the change log/)).toBeTruthy()
       })
 
       it('should not say it is saved', async () => {
-        await answeringMovesInTurn([WAITS], [])
+        await answeringMovesInTurn([WAITING], [], WAITS)
         dropVersionEpicOnFirst()
         await screen.findByText(/waits in the change log/)
         expect(screen.queryByText('Saved')).toBeNull()
       })
 
       it('should offer no Retry', async () => {
-        await answeringMovesInTurn([WAITS], [])
+        await answeringMovesInTurn([WAITING], [], WAITS)
         dropVersionEpicOnFirst()
         await screen.findByText(/waits in the change log/)
         expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
@@ -2158,7 +2224,7 @@ describe('an epic dragged onto another epic on the page', () => {
       const increment = screen.getByDisplayValue('Integrate Practice Content Editor Apps').closest('.increment-row') as HTMLElement
       fireEvent.dragOver(increment)
       fireEvent.drop(increment)
-      await waitFor(() => expect(posted.filter(each => each.path.endsWith('/add-story')).map(each => each.path)).toEqual([toolPath('increment', INCREMENT, 'add-story')]))
+      await waitFor(() => expect(editsSent(posted)).toEqual([['increment.add_story', { file: FILE, read_path: INCREMENT, story: { file: FILE, read_path: TRACE_STORY } }]]))
     })
   })
 })
@@ -3064,7 +3130,7 @@ describe('a sub-epic holding sub-epics on the page', () => {
     const otherEpic = () => placeOf(screen.getByDisplayValue('Keep CDD Version Current In Chat Bar').closest('.epic-lane') as HTMLElement)
     const droppedWhileSaving = async (posted: Posted[]) => {
       const show = serverAnswering({ '/show': WITH_TWO_EPICS }, posted)
-      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/move-before') ? (posted.push({ path, body: JSON.parse(String(init.body)) }), new Promise(() => {})) : show(path, init)))
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/graph/batch') ? (posted.push({ path, body: JSON.parse(String(init.body)) }), new Promise(() => {})) : show(path, init)))
       render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
       await screen.findAllByText('Display CDD Version Badge')
       const lane = (name: string) => screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement
@@ -3073,10 +3139,10 @@ describe('a sub-epic holding sub-epics on the page', () => {
       fireEvent.drop(lane(VERSION), { clientX: 0 })
     }
 
-    it('should move it before that sub-epic through its own tool', async () => {
+    it("should move it before that sub-epic through graph.batch, with the sub-epic's own edit", async () => {
       const posted: Posted[] = []
       await droppedWhileSaving(posted)
-      await waitFor(() => expect(posted.filter(each => each.path.endsWith('/move-before'))).toEqual([{ path: toolPath('epic', SUB_EPIC, 'move-before'), body: { other: { file: FILE, read_path: 'ep-subep2' } } }]))
+      await waitFor(() => expect(editsSent(posted)).toEqual([['epic.move_before', { file: FILE, read_path: SUB_EPIC, other: { file: FILE, read_path: 'ep-subep2' } }]]))
     })
 
     it('should draw its sub-epics in the row under it, its lane spanning them', async () => {
@@ -3128,12 +3194,12 @@ describe('a sub-epic holding sub-epics on the page', () => {
     })
 
     it('should add a sub-epic after a sub-epic nested in it, under it rather than under the top epic', async () => {
-      const posted = await openedPage({ '/show': NESTED, '/graph/batch': graphAnswering({ 'epic.new_epic': madeInTree('ep-new0001', 'Pause Ticket Sessions', 'Epic') }), '/move-before': NESTED }, CHAT)
+      const posted = await openedPage({ '/show': NESTED, '/graph/batch': graphAnswering({ 'epic.new_epic': madeInTree('ep-new0001', 'Pause Ticket Sessions', 'Epic') }) }, CHAT)
       expect(await added(posted, OPEN, 'Add SubEpic')).toEqual(['epic.new_epic', { file: FILE, read_path: SUB_EPIC, name: 'Pause Ticket Sessions' }])
     })
 
     it('should add a sub-epic at the head of the row of sub-epics nested in it, under it', async () => {
-      const posted = await openedPage({ '/show': NESTED, '/graph/batch': graphAnswering({ 'epic.new_epic': madeInTree('ep-new0001', 'Pause Ticket Sessions', 'Epic') }), '/move-before': NESTED }, CHAT)
+      const posted = await openedPage({ '/show': NESTED, '/graph/batch': graphAnswering({ 'epic.new_epic': madeInTree('ep-new0001', 'Pause Ticket Sessions', 'Epic') }) }, CHAT)
       expect(await added(posted, OPEN, 'Add SubEpic at beginning')).toEqual(['epic.new_epic', { file: FILE, read_path: SUB_EPIC, name: 'Pause Ticket Sessions' }])
     })
 
@@ -3174,13 +3240,13 @@ describe('an epic or sub-epic dropped inside another epic on the page', () => {
     fireEvent.dragOver(insideOf(holder))
     fireEvent.drop(insideOf(holder))
   }
-  const movesSent = (posted: Posted[]) => posted.filter(each => /\/move-(under|before)$/.test(each.path))
+  const movesSent = (posted: Posted[]) => editsSent(posted).filter(([tool]) => tool.includes('.move_'))
 
   describe('with an epic dropped inside an epic holding no sub-epics', () => {
     it('should send one move of it naming the epic it went under', async () => {
       const posted: Posted[] = []
       await droppedInside(posted, VERSION, CUSTOMIZE_BOARD)
-      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', VERSION_EPIC, 'move-under'), body: { parent: { file: FILE, read_path: CUSTOMIZE } } }]))
+      await waitFor(() => expect(movesSent(posted)).toEqual([['epic.move_under', { file: FILE, read_path: VERSION_EPIC, parent: { file: FILE, read_path: CUSTOMIZE } }]]))
     })
 
     it('should draw it at once as a sub-epic of that epic, its sub-epic in the row under it', async () => {
@@ -3193,7 +3259,7 @@ describe('an epic or sub-epic dropped inside another epic on the page', () => {
     it('should send one move of it naming the epic it went under', async () => {
       const posted: Posted[] = []
       await droppedInside(posted, SHOW_VERSION, CUSTOMIZE_BOARD)
-      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', 'ep-subep2', 'move-under'), body: { parent: { file: FILE, read_path: CUSTOMIZE } } }]))
+      await waitFor(() => expect(movesSent(posted)).toEqual([['epic.move_under', { file: FILE, read_path: 'ep-subep2', parent: { file: FILE, read_path: CUSTOMIZE } }]]))
     })
 
     it('should draw it at once under that epic, with its stories', async () => {
@@ -3230,7 +3296,7 @@ describe('increments reordered on the page that are still saving', () => {
   const incrementsOf = (client: StoryMapClient) => client.incrementsOnPage.map(each => each.name)
 
   it('should show the increment before the other before its save answers', () => {
-    const { client } = savingClient(TWO_INCREMENTS)
+    const { client } = savingClient(batchAnswered([]))
     void client.reorder(client.incrementsOnPage, [LATER, INCREMENT])
     expect(incrementsOf(client)).toEqual(['Maybe Later', 'Integrate Practice Content Editor Apps'])
   })
