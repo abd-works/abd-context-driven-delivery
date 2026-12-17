@@ -42,3 +42,43 @@ with story("Open Diagram In Files App"):
         with and_("the Files app does not open, so nothing of that file is shown"):
             expect(isinstance(self.answer, Exception)).to(equal(True))
             self.project.close()
+    with scenario("Refuse a diagram's link into a .git folder"):
+        with given("*story-map.drawio* holds a link to *.git/config*, inside the .git folder of the repository the session works in"):
+            raise NotImplementedError
+        with when("the Person presses that link in the draw.io editor"):
+            raise NotImplementedError
+        with then("the tab says the link names a file inside a .git folder"):
+            raise NotImplementedError
+        with and_("the Files app does not open, so nothing of that file is shown"):
+            raise NotImplementedError
+    with scenario("Refuse a diagram's link through a folder link that leads outside the session's folders"):
+        with given("the folder *notes*, in the folder the session works in, is a link to a folder outside every folder the session works in, which holds *win.ini*"):
+            raise NotImplementedError
+        with and_("*story-map.drawio* holds a link to *notes/win.ini*"):
+            raise NotImplementedError
+        with when("the Person presses that link in the draw.io editor"):
+            raise NotImplementedError
+        with then("the tab says the link names a file outside the session's roots, judged where the folder link leads"):
+            raise NotImplementedError
+        with and_("the Files app does not open, so nothing of that file is shown"):
+            raise NotImplementedError
+    with scenario("Refuse to open a diagram outside the session's folders in the draw.io editor"):
+        with given("a request to the Files server asks for the draw.io editor on *C:/Users/Public/plan.drawio*, outside every folder the session works in"):
+            raise NotImplementedError
+        with when("the Files server answers it"):
+            raise NotImplementedError
+        with then("it is refused, saying *C:/Users/Public/plan.drawio* is outside the session's roots"):
+            raise NotImplementedError
+        with and_("the draw.io viewer is not started"):
+            raise NotImplementedError
+    with scenario("Refuse a diagram the draw.io viewer is asked for outside a session's folders or inside .git"):
+        # examples: example-1, example-2, example-3, example-4
+        # outline-examples: {"example-1": {"request": "open", "diagram": "C:/Users/Public/plan.drawio", "refusal": "is in no folder a session works in"}, "example-2": {"request": "save", "diagram": "C:/Users/Public/plan.drawio", "refusal": "is in no folder a session works in"}, "example-3": {"request": "open", "diagram": ".git/plan.drawio", "refusal": "is inside a .git folder"}, "example-4": {"request": "save", "diagram": ".git/plan.drawio", "refusal": "is inside a .git folder"}}
+        with given("the draw.io viewer serves the project the session works in"):
+            raise NotImplementedError
+        with when("a request asks it to <request> *<diagram>*"):
+            raise NotImplementedError
+        with then("it is refused, saying *<diagram>* <refusal>"):
+            raise NotImplementedError
+        with and_("the diagram is neither read nor written"):
+            raise NotImplementedError

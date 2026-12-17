@@ -182,6 +182,44 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: 
 *Then* the tab says the link names a file outside the session's roots  
   *And* the Files app does not open, so nothing of that file is shown
 
+#### Scenario: Refuse a diagram's link into a .git folder
+
+*Given* *story-map.drawio* holds a link to *.git/config*, inside the .git folder of the repository the session works in  
+*When* the Person presses that link in the draw.io editor  
+*Then* the tab says the link names a file inside a .git folder  
+  *And* the Files app does not open, so nothing of that file is shown
+
+#### Scenario: Refuse a diagram's link through a folder link that leads outside the session's folders
+
+*Given* the folder *notes*, in the folder the session works in, is a link to a folder outside every folder the session works in, which holds *win.ini*  
+  *And* *story-map.drawio* holds a link to *notes/win.ini*  
+*When* the Person presses that link in the draw.io editor  
+*Then* the tab says the link names a file outside the session's roots, judged where the folder link leads  
+  *And* the Files app does not open, so nothing of that file is shown
+
+#### Scenario: Refuse to open a diagram outside the session's folders in the draw.io editor
+
+*Given* a request to the Files server asks for the draw.io editor on *C:/Users/Public/plan.drawio*, outside every folder the session works in  
+*When* the Files server answers it  
+*Then* it is refused, saying *C:/Users/Public/plan.drawio* is outside the session's roots  
+  *And* the draw.io viewer is not started
+
+#### Scenario Outline: Refuse a diagram the draw.io viewer is asked for outside a session's folders or inside .git
+
+*Given* the draw.io viewer serves the project the session works in  
+*When* a request asks it to <request> *<diagram>*  
+*Then* it is refused, saying *<diagram>* <refusal>  
+  *And* the diagram is neither read nor written
+
+##### Examples
+
+| request | diagram | refusal |
+| --- | --- | --- |
+| open | C:/Users/Public/plan.drawio | is in no folder a session works in |
+| save | C:/Users/Public/plan.drawio | is in no folder a session works in |
+| open | .git/plan.drawio | is inside a .git folder |
+| save | .git/plan.drawio | is inside a .git folder |
+
 ## Story: Open File In File Browser
 
 Requested (the person, 2026-11-15): "add right click to file and folder -> open in explorer (windows) or whatever mac is based on os".
@@ -214,6 +252,21 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays.
 *Given* a request to the Files server names *C:/Windows/win.ini*, outside every folder the session works in  
 *When* it asks to show that file in the system's file browser  
 *Then* it is refused, saying *C:/Windows/win.ini* is outside the session's roots  
+  *And* no file browser starts
+
+#### Scenario: Refuse to show a file a link leads to outside the session's folders
+
+*Given* the folder *notes*, in the folder the session works in, is a link to a folder outside every folder the session works in, which holds *win.ini*  
+  *And* a request to the Files server names *notes/win.ini*  
+*When* it asks to show that file in the system's file browser  
+*Then* it is refused, saying *notes/win.ini* is outside the session's roots, judged where the link leads  
+  *And* no file browser starts
+
+#### Scenario: Refuse to show a path inside a .git folder
+
+*Given* a request to the Files server names *.git/config*, inside the .git folder of the repository the session works in  
+*When* it asks to show that file in the system's file browser  
+*Then* it is refused, saying *.git/config* is inside a .git folder  
   *And* no file browser starts
 
 ## Story: Switch File Bar Between Folders And List

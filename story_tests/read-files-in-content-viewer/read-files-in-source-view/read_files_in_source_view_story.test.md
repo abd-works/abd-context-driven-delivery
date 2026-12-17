@@ -210,6 +210,13 @@ Round 3 of exploratory testing (r3-pixel-07): a BDD realization nests its states
 *When* it asks where an HTML page's files are served from  
 *Then* it is refused, and no file of *C:/Windows* is served
 
+#### Scenario: Serve no page files for a session kept outside the project's .sessions folder
+
+*Given* a request to the Files server names as its session *notes/session.json*, a session.json kept in the project but outside its .sessions folder  
+*When* it asks where an HTML page's files are served from  
+*Then* it is refused, saying no session *notes/session.json* is found  
+  *And* no file of the project is served
+
 ## Story: Lay Out Lines In Source View
 
 #### Scenario: Scroll a long line sideways

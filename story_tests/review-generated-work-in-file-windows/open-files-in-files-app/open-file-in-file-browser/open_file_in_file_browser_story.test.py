@@ -56,3 +56,23 @@ with story("Open File In File Browser"):
         with and_("no file browser starts"):
             expect(self.started).to(equal([]))
             self.project.close()
+    with scenario("Refuse to show a file a link leads to outside the session's folders"):
+        with given("the folder *notes*, in the folder the session works in, is a link to a folder outside every folder the session works in, which holds *win.ini*"):
+            raise NotImplementedError
+        with and_("a request to the Files server names *notes/win.ini*"):
+            raise NotImplementedError
+        with when("it asks to show that file in the system's file browser"):
+            raise NotImplementedError
+        with then("it is refused, saying *notes/win.ini* is outside the session's roots, judged where the link leads"):
+            raise NotImplementedError
+        with and_("no file browser starts"):
+            raise NotImplementedError
+    with scenario("Refuse to show a path inside a .git folder"):
+        with given("a request to the Files server names *.git/config*, inside the .git folder of the repository the session works in"):
+            raise NotImplementedError
+        with when("it asks to show that file in the system's file browser"):
+            raise NotImplementedError
+        with then("it is refused, saying *.git/config* is inside a .git folder"):
+            raise NotImplementedError
+        with and_("no file browser starts"):
+            raise NotImplementedError

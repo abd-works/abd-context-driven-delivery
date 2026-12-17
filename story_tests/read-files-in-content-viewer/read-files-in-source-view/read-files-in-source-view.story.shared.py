@@ -94,6 +94,25 @@ def _(s):
         expect((type(world.refused).__name__, getattr(world, "served", None))).to(equal(("NoSessionWorksInError", None)))
 
 
+@shared_stories.scenario("Render File As A Page", "Serve no page files for a session kept outside the project's .sessions folder")
+def _(s):
+    @s.given("a request to the Files server names as its session *notes/session.json*, a session.json kept in the project but outside its .sessions folder")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("it asks where an HTML page's files are served from")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("it is refused, saying no session *notes/session.json* is found")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("no file of the project is served")
+    def _(world):
+        raise NotImplementedError
+
+
 @shared_stories.scenario("Save Edited File", "Save the edited text to the file on disk")
 def _(s):
     @s.given("the Files app shows *order.py* of checkout-flow, read with its version")
