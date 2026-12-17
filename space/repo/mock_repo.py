@@ -5,11 +5,13 @@ import hashlib
 import re
 import shutil
 import threading
+from collections import Counter
 from pathlib import Path
 
 from harness.git.checkout import Checkout
+from harness.git.git import RepoConnectError
 from harness.git.git_facts import GitFacts
-from space.repo.origin import Merges, Origin
+from space.repo.origin import MergeRefusedError, Merges, Origin
 from space.repo.repo import SERVED_CHECKOUTS, Branch, Publishing, Refs, Repo, WorkingTree
 from space.repo.worktree import Worktrees
 
@@ -25,7 +27,16 @@ class MockGitUsed(AssertionError):
 
 
 class _NoGit:
+    """The git command line of a mocked repository, which answers only ``git push -u origin <branch>``, the one command
+    *Origin* runs itself to push, as git would: the *MockGit*'s origin takes the push or refuses it."""
+
+    def __init__(self, held: MockGit | None = None) -> None:
+        self._held = held
+
     def run(self, *args: str, **_: object) -> str:
+        if self._held is not None and args[:3] == ("push", "-u", "origin") and len(args) == 4:
+            self._held.origin.take_push(args[3])
+            return ""
         raise MockGitUsed(args)
 
     def succeeds(self, *args: str) -> bool:
@@ -62,6 +73,8 @@ class HeldOrigin(HeldTrees):
     def __init__(self, held: MockGit) -> None:
         super().__init__(held)
         self.is_present = False
+        # git's own words for a push origin refuses whatever it holds, such as one the person has no permission for.
+        self.refusal = ""
 
     def add(self) -> None:
         """An origin holding main as it is."""
@@ -78,6 +91,30 @@ class HeldOrigin(HeldTrees):
     def needs_push(self, branch: str) -> bool:
         return self.logs.get(branch) != self._held.branches.logs.get(branch, [])
 
+    def take_push(self, branch: str) -> None:
+        """Take a push of branch, as git push does, or refuse it with git's words: every push while origin refuses
+        them, and a push of a branch that lacks commits origin's copy holds."""
+        if self.refusal:
+            raise RepoConnectError(self.refusal)
+        if self.missing_from(branch):
+            raise RepoConnectError(f"! [rejected] {branch} -> {branch} (fetch first): Updates were rejected because the remote contains work that you do not have locally.")
+        self.push(branch)
+
+    def missing_from(self, branch: str) -> list[str]:
+        """The messages of the commits origin's copy of branch holds that the branch itself lacks."""
+        lacking = Counter(self.logs.get(branch, [])) - Counter(self._held.branches.logs.get(branch, []))
+        return [message for message in self.logs.get(branch, []) if lacking[message] > 0]
+
+    def commit(self, branch: str, path: str, text: str, message: str) -> None:
+        """A commit of path holding text on origin's copy of branch alone, as another checkout pushed it."""
+        held = self._held
+        content = text.encode("utf-8")
+        digest = hashlib.sha1(content).hexdigest()
+        with held.lock:
+            held.contents[digest] = content
+            self.trees.setdefault(branch, {})[path] = digest
+            self.logs.setdefault(branch, []).append(message)
+
     def delete_branch(self, name: str) -> None:
         with self._held.lock:
             if self._drop(name):
@@ -92,6 +129,8 @@ class HeldBranches(HeldTrees):
         super().__init__(held)
         # The files a branch held when it was made, which tell what it changed since.
         self.forks: dict[str, dict[str, str]] = {}
+        # git's own words for each merge of a branch into another that conflicts, by (branch, into).
+        self.conflicts: dict[tuple[str, str], str] = {}
 
     def add(self, name: str, start_point: str = "") -> None:
         """A branch made from start_point, the main clone's checked-out branch when none is named."""
@@ -287,7 +326,7 @@ class MockRepo(Repo):
         self._held = held
         self.root = Path(root).resolve()
         self.checkout = MockCheckout(self.root, held)
-        self.git = _NoGit()
+        self.git = _NoGit(held)
         self.worktrees = MockWorktrees(self, SERVED_CHECKOUTS)
         self.refs = Refs(self)
         self.working_tree = MockWorkingTree(self)
@@ -409,13 +448,25 @@ class MockWorkingTree(WorkingTree):
 
 
 class MockOrigin(Origin):
-    """Our Origin on a *MockRepo*: the origin the *MockGit* keeps, which takes every push."""
-
-    def push_upstream(self) -> None:
-        self._repo.held.origin.push(self._repo.held.branch_of(self._repo.root))
+    """Our Origin on a *MockRepo*: the origin the *MockGit* keeps. Pushing is *Origin*'s own, run through the mocked
+    repository's git, which the *MockGit*'s origin answers; catching up merges in the commits origin's copy holds that
+    the branch lacks, their files written into the checkout as git's merge writes them."""
 
     def merge_copy(self) -> None:
-        return None
+        held = self._repo.held
+        branch = held.branch_of(self._repo.root)
+        missing = held.origin.missing_from(branch)
+        if not missing:
+            return
+        with held.lock:
+            copy = held.origin.trees.get(branch, {})
+            for path, digest in copy.items():
+                if held.branches.trees.get(branch, {}).get(path) != digest:
+                    (self._repo.root / path).parent.mkdir(parents=True, exist_ok=True)
+                    (self._repo.root / path).write_bytes(held.contents[digest])
+            held.branches.trees.setdefault(branch, {}).update(copy)
+            held.branches.logs.setdefault(branch, []).extend([*missing, f"Merge origin/{branch} into {branch}"])
+            held.calls.append(("merge", f"origin/{branch}", branch))
 
     def needs_push(self) -> bool:
         return self._repo.held.origin.needs_push(self._repo.held.branch_of(self._repo.root))
@@ -429,6 +480,9 @@ class MockMerges(Merges):
 
     def merge_from(self, other: Branch, message: str = "") -> str:
         current = self._repo.held.branch_of(self._repo.root)
+        refusal = self._repo.held.branches.conflicts.get((other.name, current))
+        if refusal:
+            raise MergeRefusedError(other.name, current, refusal)
         if other.name != current:
             self._repo.held.branches.merge(current, other.name, message)
         return self._repo.current_commit

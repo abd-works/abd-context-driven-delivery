@@ -97,6 +97,23 @@ Intended: today work is pushed only when the Person presses Push.
 *Then* *order.py* stays uncommitted  
   *And* origin's checkout-flow stays on the commit it had
 
+#### Scenario: Catch up with origin before pushing the session's work
+
+*Given* origin's checkout-flow holds a [commit](../../../space/repo/.context/repo-model.md#commit) *Billing totals* that ++checkout-flow's worktree++ lacks  
+  *And* checkout-flow's [working tree](../../../space/repo/.context/repo-model.md#workingtree) holds a change to *src/checkout/order.py*, not committed  
+*When* the **Person** pushes the session's work with the message *Place order refuses an empty cart*  
+*Then* the branch checkout-flow holds *Billing totals* and the new commit *Place order refuses an empty cart*  
+  *And* origin's checkout-flow holds both
+
+#### Scenario: Say why origin refused the push
+
+*Given* origin refuses every push from ++checkout-flow's worktree++, saying *Permission to shop.git denied*  
+  *And* checkout-flow's [working tree](../../../space/repo/.context/repo-model.md#workingtree) holds a change to *src/checkout/order.py*, not committed  
+*When* the **Person** pushes the session's work with the message *Place order refuses an empty cart*  
+*Then* the guidance panel shows the failure, with git's own words *Permission to shop.git denied*  
+  *And* the branch checkout-flow keeps the new [commit](../../../space/repo/.context/repo-model.md#commit) *Place order refuses an empty cart*, so a later push sends it  
+  *But* origin's checkout-flow stays on the commit it had
+
 ## Story: Push Session To Main
 
 ### Evidence
@@ -159,6 +176,14 @@ Intended: today work is pushed only when the Person presses Push.
 *When* the **Person** pushes checkout-flow to main from the guidance panel and confirms  
 *Then* the guidance panel shows *The push to main failed*, with the reason *checkout-flow does not merge into main; the merge was undone and nothing changed. Merge main into checkout-flow where checkout-flow is checked out, settle what they disagree on there, and try again.* and git's own words  
   *But* main is not changed
+
+#### Scenario: Say why origin refused the push to main
+
+*Given* origin refuses every push from ++checkout-flow's worktree++, saying *Permission to shop.git denied*  
+  *And* checkout-flow holds a change to *src/checkout/order.py* not committed  
+*When* the **Person** pushes checkout-flow to main from the guidance panel and confirms  
+*Then* the guidance panel shows *The push to main failed*, with git's own words *Permission to shop.git denied*  
+  *But* main is not changed, in the ++main clone++ or on origin
 
 ## Story: Pull Latest
 
