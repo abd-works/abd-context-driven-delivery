@@ -4,6 +4,8 @@ import { ZodError } from 'zod'
 import { CddNotConnectedError, CddToolError } from '@cdd/cdd-connection'
 import { CddCallRefused, CddRequestError } from '@cdd/cdd-shared'
 
+import { RESTARTING_KINDS } from './board-server-paths'
+
 const BAD_REQUEST = 400
 const INTERNAL_ERROR = 500
 const BAD_GATEWAY = 502
@@ -20,9 +22,9 @@ export class HttpException extends Error {
 }
 
 // The kinds of a tool's error that say the cdd server is not ready to answer yet, though nothing failed: the story map
-// catching up with edits while other calls hold its graph (StoryMapCatchingUp, shown_maps.py). Each is answered 503,
-// with its kind, so the page knows it by that kind and says so, rather than showing a failure.
-const NOT_READY_YET = ['StoryMapCatchingUp']
+// catching up with edits while other calls hold its graph (StoryMapCatchingUp, shown_maps.py), or the server restarting
+// (RESTARTING_KINDS). Each is answered 503, with its kind, so the page knows it by that kind, rather than showing a failure.
+const NOT_READY_YET = ['StoryMapCatchingUp', ...RESTARTING_KINDS]
 
 const notReadyKindOf = (failure: unknown): string | undefined =>
   failure instanceof CddToolError ? NOT_READY_YET.find(kind => failure.message.includes(`${kind}: `)) : undefined

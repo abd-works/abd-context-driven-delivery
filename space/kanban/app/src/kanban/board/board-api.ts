@@ -1,6 +1,6 @@
 import { PROJECT_HEADER, projectOfPage, type CddApi } from '@cdd/cdd-shared'
 
-import { API_ROOT } from '@src/session-board/board-server-paths'
+import { API_ROOT, RESTARTING_KINDS } from '@src/session-board/board-server-paths'
 
 import type { BoardStore } from '../shared/board-store'
 
@@ -10,6 +10,14 @@ const NOT_CONNECTED = 503
 const SLOW_CALL_MILLISECONDS = 8_000
 // How much of a body that is not JSON the failure quotes.
 const SHOWN_BODY_CHARACTERS = 200
+// How long a call that finds a server restarting waits before each call again, about half a minute in all, the time an
+// install takes to restart the cdd server and the board's own; still restarting after that, it is said as down.
+const RESTART_WAITS_MILLISECONDS = [1_000, 2_000, 4_000, 8_000, 15_000]
+
+const pause = (milliseconds: number): Promise<void> => new Promise(done => setTimeout(done, milliseconds))
+
+// What one call met: no server answering at all, or the server's answer as text.
+type Reached = { response: Response; text: string } | null
 
 export type Send = (path: string, init?: RequestInit) => Promise<Response>
 
@@ -27,6 +35,17 @@ export type Failures = {
   answered(context: string): void
 }
 
+
+// No server answered, or the cdd server answered that it is restarting, by the kind the board's server names.
+const isRestarting = (reached: Reached): boolean => {
+  if (!reached) return true
+  if (reached.response.status !== NOT_CONNECTED) return false
+  try {
+    return RESTARTING_KINDS.includes((JSON.parse(reached.text) as { kind?: string }).kind ?? '')
+  } catch {
+    return false
+  }
+}
 
 // Every call the page makes to its server, so a failure goes to one place, the page's failures, which show it and tell
 // the chat that opened the page. A failed call answers null. The generated clients post through it.
@@ -50,19 +69,34 @@ export class BoardApi implements CddApi {
 
   private async call<T>(path: string, init: RequestInit): Promise<T | null> {
     const slow = !this.saysWhenSlow ? undefined : setTimeout(() => this.waitingOn(path), SLOW_CALL_MILLISECONDS)
-    // fetch rejects only when no server answered at all, which is what BOARD_SERVER_DOWN says.
-    const response = await this.send(`${API_ROOT}${path}`, init)
-      .catch(() => null)
-      .finally(() => clearTimeout(slow))
-    if (!response) {
+    const reached = await this.reachThroughRestart(path, init).finally(() => clearTimeout(slow))
+    if (!reached) {
       this.failures.serverDown(BOARD_SERVER_DOWN, this.contextOf(path))
       return null
     }
-    const body = this.parsed<T & { error?: string }>(await response.text(), path)
+    const { response, text } = reached
+    const body = this.parsed<T & { error?: string }>(text, path)
     if (body === undefined) return null
     if (response.ok) return this.accepted(body, path)
     this.refused(response.status, body?.error ?? `The server answered ${response.status}.`, path)
     return null
+  }
+
+  // An install restarts the cdd server and the board's own, so a call that finds either restarting waits and calls again
+  // quietly, and says nothing unless it is still restarting once the waits are over.
+  private async reachThroughRestart(path: string, init: RequestInit): Promise<Reached> {
+    for (const wait of RESTART_WAITS_MILLISECONDS) {
+      const reached = await this.reach(path, init)
+      if (!isRestarting(reached)) return reached
+      await pause(wait)
+    }
+    return this.reach(path, init)
+  }
+
+  // fetch rejects only when no server answered at all, which is what BOARD_SERVER_DOWN says.
+  private async reach(path: string, init: RequestInit): Promise<Reached> {
+    const response = await this.send(`${API_ROOT}${path}`, init).catch(() => null)
+    return response ? { response, text: await response.text() } : null
   }
 
   // A tool that answers nothing sends an empty body, which is null; a body that is not JSON is a failure the page shows,

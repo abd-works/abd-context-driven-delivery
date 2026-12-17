@@ -185,6 +185,67 @@ describe('Send A Board Failure To The Chosen Chat', () => {
     })
   })
 
+  // Issue 279: an install restarts the cdd server and the board's own server; the two-second read cut off by the restart
+  // (ToolCallStopped), refused while the server stops (ServerStopping), or finding the board's server not yet answering
+  // was shown as a failure and told to the chat, though nothing failed. The call waits and calls again quietly.
+  describe.each(['ToolCallStopped', 'ServerStopping'])('with the cdd server restarting (%s), then answering', kind => {
+    const restartingFor = (calls: number, posted: Posted[]): Send => {
+      let refused = 0
+      return async (path, init) => {
+        if (path === TELL_FAILURE) return serverRefusing(posted)(path, init)
+        posted.push({ path, body: {} })
+        if (refused++ < calls) return Response.json({ error: `cdd board.show failed: ${kind}: restarting for an install`, kind }, { status: NOT_CONNECTED })
+        return Response.json({ shown: true })
+      }
+    }
+
+    it('should tell the chat nothing and show no failure, and answer once the server is back', async () => {
+      vi.useFakeTimers()
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      const send = restartingFor(2, posted)
+      const read = new BoardApi(store, new PageFailures(store, send, CHAT), send, '', false).post('/board/show')
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
+      expect([await read, failuresSent(posted), store.state.toasts.filter(toast => toast.isFailure), store.state.serverFailure]).toEqual([{ shown: true }, [], [], null])
+    })
+  })
+
+  describe("with the board's own server restarting, then answering", () => {
+    it('should tell the chat nothing and show no server down, and answer once the server is back', async () => {
+      vi.useFakeTimers()
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      let unreachable = 2
+      const send: Send = async (path, init) => {
+        if (path === TELL_FAILURE) return serverRefusing(posted)(path, init)
+        if (unreachable-- > 0) throw new TypeError('Failed to fetch')
+        return Response.json({ shown: true })
+      }
+      const call = new BoardApi(store, new PageFailures(store, send, CHAT), send).post('/fix-sending/show')
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
+      expect([await call, failuresSent(posted), store.state.serverFailure]).toEqual([{ shown: true }, [], null])
+    })
+  })
+
+  describe('with the cdd server restarting for longer than the page waits', () => {
+    it('should call again while it waits, then tell the chat once', async () => {
+      vi.useFakeTimers()
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      const send = serverAnsweringWhile({ refusing: true }, posted, NOT_CONNECTED)
+      const restarting: Send = async (path, init) => {
+        if (path === TELL_FAILURE) return send(path, init)
+        posted.push({ path, body: {} })
+        return Response.json({ error: 'cdd board.show failed: ServerStopping: restarting', kind: 'ServerStopping' }, { status: NOT_CONNECTED })
+      }
+      const read = new BoardApi(store, new PageFailures(store, restarting, CHAT), restarting, '', false).post('/board/show')
+      await vi.advanceTimersByTimeAsync(5 * ONE_MINUTE)
+      await read
+      const reads = posted.filter(post => post.path.endsWith('/board/show')).length
+      expect([reads > 1, failuresSent(posted).length]).toEqual([true, 1])
+    })
+  })
+
   // Card 327a0824dc2a: a board no chat opened told no chat, though the person had chosen one for every window.
   describe('with a page no chat opened', () => {
     it('should send the failure to the chat chosen for messages', async () => {

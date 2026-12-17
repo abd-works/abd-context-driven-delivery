@@ -30,6 +30,23 @@ describe('A failure the board server answers', () => {
     })
   })
 
+  // Issue 279: the board's two-second read cut off by the cdd server restarting for an install was answered 502, so the
+  // page showed it as a failure and told the chat. A call refused or cut off by a restart failed nothing.
+  describe.each([
+    ['ToolCallStopped', 'board.show was cut off before it finished, because the cdd server restarted for a repin or an install.'],
+    ['ServerStopping', 'The cdd server is stopping for a restart and takes no new call.'],
+  ])('that is the cdd server restarting (%s)', (kind, said) => {
+    const failure = new CddToolError('board.show', `${kind}: ${said}`)
+
+    it('should be answered as the service not available yet', () => {
+      expect(answered(failure).status).toBe(503)
+    })
+
+    it('should say it in the same words, with its kind', () => {
+      expect(answered(failure).body).toEqual({ error: failure.message, kind })
+    })
+  })
+
   describe('that is any other failure of a tool', () => {
     it('should be answered as a bad gateway, with no kind', () => {
       expect(answered(new CddToolError('story-map.open_in_session', 'KeyError: epic'))).toEqual({ status: 502, body: { error: 'cdd story-map.open_in_session failed: KeyError: epic' } })
