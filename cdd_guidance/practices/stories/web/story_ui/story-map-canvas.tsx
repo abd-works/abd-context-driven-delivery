@@ -155,12 +155,12 @@ function CatchingUpView({ said }: { said: string }) {
   return <div className="catching-up" role="status" aria-label="The story map is catching up"><span className="status-dot pending" />{said}</div>;
 }
 
-// What the page says of the edits sent, as every node view says it (SavingView), and, while a format active for the
-// map could not write, as on a file changed by hand, that the edits wait in the change log, whether the page has sent an
-// edit since it opened or one is saving or was refused: Python tells the chat and answers the map with that format's
-// badge red, so the page says the edits wait there, and never that they are saved.
+// What the page says of the edits sent, as every node view says it (SavingView), and, while the map answers that the
+// edits wait in the change log (StoryMap.edits_wait: a format active for it could not write, as on a file changed by
+// hand), that they wait there, whether the page has sent an edit since it opened or one is saving or was refused: Python
+// tells the chat and answers the map with that format's badge red, so the page never says they are saved.
 function MapSavingView({ map }: { map: StoryMapClient }) {
-  const waits = map.client.formatStates.some(state => state.active && state.failure);
+  const waits = map.client.editsWait;
   const saving = map.saving;
   const framing = useContext(PageFramingContext);
   // Framed as a pane of the guidance page, an edit not saved goes to that page's error icon and is not drawn here.

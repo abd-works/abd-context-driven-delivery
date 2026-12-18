@@ -22,6 +22,7 @@ const SELL_BOOKS: StoryMapData = {
   ...node('', 'StoryMap', 'StoryMap'),
   pages_open_nodes: [],
   refusal: '',
+  edits_wait: false,
   position: 0,
   text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
   scope: [],

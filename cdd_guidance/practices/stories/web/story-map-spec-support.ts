@@ -72,6 +72,7 @@ export const CHECKOUT_FLOW: StoryMapData = {
   increments: [{ ...node(INCREMENT, 'Integrate Practice Content Editor Apps', 'Increment', '**Outcome:** the editor apps open on the ticket.'), stories: [{ file: FILE, read_path: OPEN_STORY_UI }] }],
   formats: { session_file: '.sessions/checkout-flow/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown', 'drawio'] },
   format_states: [{ format: 'markdown', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'markdown holds every change. Click to turn it off.' }, { format: 'drawio', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'drawio holds every change. Click to turn it off.' }],
+  edits_wait: false,
   epics: [
     {
       ...node('ep-epic01', 'Move Work Forward From Chat Bar', 'Epic'),

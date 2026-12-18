@@ -1179,7 +1179,7 @@ describe("a story map's format badges", () => {
   // A red badge clicked while the hand edit still conflicts writes nothing: the server answers the map with the badge
   // still red, saying how to clear the conflict, and the page says the edit still waits.
   it('should say the edit still waits once a red badge clicked is answered still red', async () => {
-    const red = standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {})
+    const red = { ...standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {}), edits_wait: true }
     vi.stubGlobal('fetch', serverAnswering({ '/show': red, '/activate-format': red }, []))
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
     await screen.findAllByText('Move Work Forward From Chat Bar')
@@ -1188,12 +1188,12 @@ describe("a story map's format badges", () => {
   })
 
   it('should say edits wait in the change log while an active format failed, before any edit is sent', async () => {
-    await badgesOf(standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {}))
+    await badgesOf({ ...standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {}), edits_wait: true })
     expect(screen.getByText(/waits in the change log/)).toBeTruthy()
   })
 
   it('should say saved once a red badge clicked is answered caught up', async () => {
-    const red = standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {})
+    const red = { ...standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {}), edits_wait: true }
     vi.stubGlobal('fetch', serverAnswering({ '/show': red, '/activate-format': standing({}, {}) }, []))
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
     await screen.findAllByText('Move Work Forward From Chat Bar')
@@ -2266,7 +2266,7 @@ describe('an epic dragged onto another epic on the page', () => {
       const WAITS: StoryMapData = { ...WITH_TWO_EPICS, format_states: [
         { format: 'markdown', active: true, behind: 1, failure: '.context/story-map.md was changed by hand since the graph kept its text, so markdown did not write change 1 (move_before on keep-cdd-version-current-in-chat-bar) over it', standing: 'failed', said: '.context/story-map.md was changed by hand since the graph kept its text, so markdown did not write change 1 (move_before on keep-cdd-version-current-in-chat-bar) over it. Click to write it again.' },
         { format: 'drawio', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'drawio holds every change. Click to turn it off.' },
-      ] }
+      ], edits_wait: true }
 
       it('should say the move waits in the change log', async () => {
         await answeringMovesInTurn([WAITING], [], WAITS)
@@ -2279,6 +2279,14 @@ describe('an epic dragged onto another epic on the page', () => {
         dropVersionEpicOnFirst()
         await screen.findByText(/waits in the change log/)
         expect(screen.queryByText('Saved')).toBeNull()
+      })
+
+      // Card cb64efdd777e item 3: the page decided this itself from each format's state; Python answers it (edits_wait).
+      it('should say nothing waits while the map answers that no edit waits, whatever its formats say', async () => {
+        await answeringMovesInTurn([WAITING], [], { ...WAITS, edits_wait: false })
+        dropVersionEpicOnFirst()
+        await screen.findByText('Saved')
+        expect(screen.queryByText(/waits in the change log/)).toBeNull()
       })
 
       it('should offer no Retry', async () => {

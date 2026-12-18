@@ -4944,6 +4944,14 @@ class StoryMap(StoryNode, FormatAdapter):
 
     @property
     @data_field
+    def edits_wait(self) -> bool:
+        """Whether the edits made wait in the session graph's change log, a format switched on for the map having failed
+        its last write, as on a file changed by hand: a page says they wait there until a press on that format's badge
+        writes them, and never that they are saved."""
+        return any(state.active and state.failure for state in self.format_states)
+
+    @property
+    @data_field
     def refusal(self) -> str:
         """Why an edit to it is not saved, such as a scenario file opened to be read, or two of its stories a person
         gave one name (``same_named_stories``); empty when edits are saved."""

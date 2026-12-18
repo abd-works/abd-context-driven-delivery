@@ -68,7 +68,7 @@ function bookshop(increments: IncrementData[]): StoryMapData {
   return {
     ...node('', 'StoryMap', 'StoryMap'),
     pages_open_nodes: [],
-    refusal: '', position: 0, text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
+    refusal: '', edits_wait: false, position: 0, text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
     scope: [],
     increments,
     formats: { session_file: '.sessions/bookshop/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown'], chosen_formats: ['markdown'] },
