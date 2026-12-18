@@ -220,6 +220,20 @@ describe('A read a page makes again and again, in turn', () => {
     });
   });
 
+  // Card 17d7688e8ff0: a page that read once as it opened, such as where the guidance panel's messages go, reads on
+  // after the wait, never twice at once.
+  describe('started after the wait, a read made already', () => {
+    it('should make its first read once the wait has passed, and the next after its answer', async () => {
+      let started = 0;
+      const reads = new ReadInTurn(async () => { started += 1; return true; }, 2_000);
+      reads.later();
+      await vi.advanceTimersByTimeAsync(1_999);
+      const beforeTheWait = started;
+      await vi.advanceTimersByTimeAsync(2_001);
+      expect([beforeTheWait, started]).toEqual([0, 2]);
+    });
+  });
+
   describe('given no wait after a read that answered, whose reads all failed', () => {
     it('should go on reading again after the last failed wait', async () => {
       let started = 0;

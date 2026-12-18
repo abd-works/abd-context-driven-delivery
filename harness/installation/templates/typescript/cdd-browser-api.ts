@@ -111,6 +111,14 @@ export class ReadInTurn {
     return this.owed.read
   }
 
+  // The first read made after the wait a read that answered gives, as for a page that read once as it opened: none at
+  // once, and none on a hidden page until it is shown again.
+  later(): void {
+    if (this.stopped || this.out || this.next) return
+    if (this.answeredWaitMs === null) return
+    this.next = setTimeout(() => this.timedRead(), this.answeredWaitMs)
+  }
+
   // Reads no more, as when the page that read is closed.
   stop(): void {
     this.stopped = true
