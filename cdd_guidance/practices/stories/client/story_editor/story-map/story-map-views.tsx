@@ -48,7 +48,6 @@ import {
   idsWithin,
   isBeingNamed,
   lanes,
-  ShownInput,
   ShownTextArea,
   StepLine,
   storiesShown as storiesWithin,
@@ -67,6 +66,9 @@ import {
   StoryNameField,
   IncrementLabelShown,
   IncrementControls,
+  ScenarioNameField,
+  ScenarioPanelShown,
+  type StepRowShown,
 } from '@practices/stories/web/story_ui';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
@@ -1811,82 +1813,40 @@ function NewNodeNameField(drawn: { kind: string; placeholder: string; className:
   return <NewNameField {...drawn} onNamed={(name) => void naming.finish(name)} onDropped={() => naming.cancel()} />;
 }
 
+// A scenario on an opened story, drawn by the Story UI's presentation (ScenarioPanelShown): a dragged step reorders the
+// steps of its scenario, and an And or But line those chained onto its own step only, so each keeps a ref of its own.
 function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit: Edit }) {
   const map = useOnMap();
   const stepDragRef = useRef<string | null>(null);
-  // An And or But step is dragged among the steps chained onto its own step only, so it keeps a ref of its own.
   const andDragRef = useRef<string | null>(null);
-
+  const rowOf = (step: StepData, among: StepData[], dragRef: { current: string | null }, chained: boolean): StepRowShown => ({
+    key: step.read_path,
+    drag: makeDragHandlers(dragRef, step.read_path, () => among.map((s) => s.read_path), (ids) => edit(() => map.reorder(among, ids))),
+    line: <StepEditor step={step} chained={chained} />,
+    chained: chained ? [] : step.ands.map((and) => rowOf(and, step.ands, andDragRef, true)),
+  });
   return (
-    <div className="scenario-panel">
-      <div className="scenario-header">
-        <span className="drag-handle" aria-hidden="true">⠿</span>
-        <ScenarioHeaderControls scenario={scenario} />
-      </div>
-
-      <div className="steps-section">
-        <div className="section-heading indent">
-          <span>Steps</span>
-          <button className="node-btn plus-btn" title="Add Step" onClick={() => edit(() => map.added({ ...newStep(scenario, 'given'), name: NEW_NAMES.step }))}>+</button>
-        </div>
-        <ol className="step-list">
-          {scenario.steps.map((step) => (
-            <li
-              key={step.read_path}
-              className="step-row"
-              {...makeDragHandlers(stepDragRef, step.read_path, () => scenario.steps.map((s) => s.read_path), (ids) => edit(() => map.reorder(scenario.steps, ids)))}
-            >
-              <span className="drag-handle" aria-hidden="true">⠿</span>
-              <StepEditor step={step} chained={false} />
-              {step.ands.length > 0 && (
-                <ol className="step-list step-ands">
-                  {step.ands.map((chained) => (
-                    <li
-                      key={chained.read_path}
-                      className="step-row"
-                      {...makeDragHandlers(andDragRef, chained.read_path, () => step.ands.map((s) => s.read_path), (ids) => edit(() => map.reorder(step.ands, ids)))}
-                    >
-                      <span className="drag-handle" aria-hidden="true">⠿</span>
-                      <StepEditor step={chained} chained={true} />
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </li>
-          ))}
-        </ol>
-      </div>
-
-      <ExampleTableView scenario={scenario} />
-    </div>
+    <ScenarioPanelShown
+      header={<ScenarioHeaderControls scenario={scenario} />}
+      onAddStep={() => edit(() => map.added({ ...newStep(scenario, 'given'), name: NEW_NAMES.step }))}
+      steps={scenario.steps.map((step) => rowOf(step, scenario.steps, stepDragRef, false))}
+      examples={<ExampleTableView scenario={scenario} />}
+    />
   );
 }
 
-// A scenario's name, edited in place, and its Delete, built on the Stories practice's base node view. A name cleared to
-// nothing saves nothing and the field shows the scenario's name again.
+// A scenario's name, drawn by ScenarioNameField, and its Delete, built on the Stories practice's base node view; the
+// name is sent through the scenario's rename when it is new.
 function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
   const map = useOnMap();
   return (
     <StoriesNodeViewGenerated node={onMap(map, scenario)} kind="scenario">{(edited) => {
       const typed = edited.refused('name');
-      const save = (field: HTMLInputElement) => {
-        const name = field.value.trim();
-        if (!name) field.value = typed ?? scenario.name;
-        else if (isNewEntry(name, scenario.name, typed)) void edited.sent({ operation: 'rename', values: { name } }, savedOn(map, ScenarioEdits, scenario, (edits) => edits.rename(name)), false);
+      const named = (name: string) => {
+        if (isNewEntry(name, scenario.name, typed)) void edited.sent({ operation: 'rename', values: { name } }, savedOn(map, ScenarioEdits, scenario, (edits) => edits.rename(name)), false);
       };
       return (<>
-        <ShownInput
-          shown={typed ?? scenario.name}
-          className="scenario-name-input"
-          placeholder="Scenario name…"
-          onClick={(e) => e.stopPropagation()}
-          onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(e.currentTarget); }
-            if (e.key === 'Escape') e.currentTarget.value = typed ?? scenario.name;
-          }}
-          onBlur={(e) => save(e.currentTarget)}
-        />
+        <ScenarioNameField shown={typed ?? scenario.name} onNamed={named} />
         <RemoveButton title="Delete Scenario" node={scenario} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ScenarioEdits, scenario, (edits) => edits.remove()), false)} />
       </>);
     }}</StoriesNodeViewGenerated>
