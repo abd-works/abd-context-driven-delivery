@@ -2941,11 +2941,29 @@ class Graph(GraphExplorer):
         holds the graph saved after the write does not take the graph's own write for a hand edit, and have the graph
         saved before its file is read or the process ends (``GraphReads.changed_unsaved``): a server started after
         it then opens the graph with the write, and reads none of the files its edits wrote again."""
+        self._texts_forgotten(path)
         if self.manifest is not None:
             self.manifest = self.manifest.read_again([path])
             self.reads.changed_unsaved()
             self.reads.whole_check.file_written(path)
             self.reads.written_by_edit(path)
+
+    def _texts_forgotten(self, path: Path) -> None:
+        """Have each node of every practice that names a line of the file at path, which the graph's nodes just wrote,
+        read its text again when next asked (``Source.forget_text``). The edit already moved each node's lines to where
+        the file now holds them (*NodeLines*), but a node kept the text its lines held when it was first asked, so a
+        renamed or described node answered its old lines as its source (card 17d7688e8ff0)."""
+        for practice in self.practices.opened.values():
+            in_graph = practice.reading.in_graph
+            if in_graph is None or not in_graph.source_root:
+                continue
+            try:
+                file = whole_path(path).relative_to(whole_path(in_graph.source_root)).as_posix()
+            except ValueError:
+                continue
+            for node in in_graph.naming_lines_of(file):
+                if node.source is not None:
+                    node.source.forget_text()
 
     def _about_to_write(self, path: Path, before: str | None, after: str | None, folder_made: Path | None) -> None:
         """Keep in the change log what the file at path holds before and after the write an edit is about to make of it

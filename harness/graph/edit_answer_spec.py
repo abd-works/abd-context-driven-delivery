@@ -121,8 +121,9 @@ with description("a node an edit changed, answered to the chat") as self:
         with before.all:
             self.sent = _sent(BoardsProject(), "story-map.new_epic", file=MAP_FILE, name="Keep Boards")
 
-        with it("should answer the story map as no practice's node, by no id"):
-            expect((self.sent["practice"], self.sent["node_id"])).to(equal(("", "")))
+        # Card 17d7688e8ff0 (237c2c3e5): the map says the Stories practice, so a page matches each edit's practice to it.
+        with it("should answer the story map as the Stories practice's, by no id"):
+            expect((self.sent["practice"], self.sent["node_id"])).to(equal(("stories", "")))
 
         with it("should answer the story map at its own path, the top no path under it names"):
             expect(self.sent["read_path"]).to(equal("story-map"))
@@ -149,8 +150,8 @@ with description("a node an edit changed, answered to the chat") as self:
             WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
             self.epics = [(each["name"], each["practice"], each["node_id"]) for each in whole.get("epics", [])]
 
-        with it("should send the Stories epic as no practice's node, by no id"):
-            expect(self.epics).to(equal([("Stories", "", "")]))
+        with it("should send the Stories epic as the Stories practice's, by no id"):
+            expect(self.epics).to(equal([("Stories", "stories", "")]))
 
 
 with description("a node a view's batch renamed, answered to the view, as the Knowledge Graph's Node Editor renames it") as self:

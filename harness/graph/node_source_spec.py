@@ -18,7 +18,9 @@ from harness.graph.saved_graph import NodeIdentity
 from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, SHARED_FILE, TWO_STORIES, BoardsProject
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
 # Seed: a story map Stories reads: the epic on line 3 holds a code block with a line that reads as a heading, and the
 # sub-epic on line 9.
@@ -108,6 +110,68 @@ with description("a node's source"):
 
         with it("should answer no whole part"):
             expect(source_of("space/kanban/ticket.py", CODE_TEXT, 1).whole_part).to(equal(None))
+
+
+# Card 17d7688e8ff0: after a chat renamed an epic, graph.source answered the line it had read before the rename, so the
+# Content Viewer showed the new name over the old heading. Each edit below is made by a chat on the board map, after
+# the source of both stories was read once, as a page showing them reads it.
+_OPEN, _CLOSE = "show-boards/open-boards/open-any-board", "show-boards/open-boards/close-any-board"
+_CLOSED_EVERY = "show-boards/open-boards/close-every-board"
+
+
+def _text_at(project, path: str) -> str:
+    return project.call_from_chat("graph.source_at", practice="stories", path=path)["text"]
+
+
+def _lines_of(project, story: str) -> str:
+    """The lines of the board map the story called story is written on: its heading and the lines under it, up to the
+    next heading, the blank lines at their end left out."""
+    lines = project.text_of(MAP_FILE).splitlines()
+    start = next(at for at, line in enumerate(lines) if line.startswith("### (S) Person --> ") and story in line)
+    end = next((at for at in range(start + 1, len(lines)) if lines[at].startswith("#")), len(lines))
+    return "\n".join(lines[start:end]).rstrip("\n")
+
+
+with description("a node's source after a chat's edit of its file") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.project = BoardsProject({file: text for file, text in TWO_STORIES.items() if file != SHARED_FILE})
+        self.read_before = (_text_at(self.project, _OPEN), _text_at(self.project, _CLOSE))
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        self.made.remove()
+
+    with context("that renamed it"):
+        with before.all:
+            self.project.call_from_chat("story.rename", file=MAP_FILE, read_path=_CLOSE, name="Close Every Board")
+
+        with it("should be its lines as the file now holds them, with its new name"):
+            expect(_text_at(self.project, _CLOSED_EVERY)).to(equal(_lines_of(self.project, "Close Every Board")))
+
+    with context("that described it"):
+        with before.all:
+            self.project.call_from_chat("story.edit_description", file=MAP_FILE, read_path=_CLOSED_EVERY, description="Closes the board shown.")
+
+        with it("should be its lines as the file now holds them, with its description"):
+            expect(_text_at(self.project, _CLOSED_EVERY)).to(equal(_lines_of(self.project, "Close Every Board")))
+
+    with context("that moved it before its sibling"):
+        with before.all:
+            self.project.call_from_chat("story.move_before", file=MAP_FILE, read_path=_CLOSED_EVERY, other={"file": MAP_FILE, "read_path": _OPEN})
+
+        with it("should be its lines where the file now holds them"):
+            expect(_text_at(self.project, _CLOSED_EVERY)).to(equal(_lines_of(self.project, "Close Every Board")))
+
+        with it("should leave its sibling's lines as the file now holds them"):
+            expect(_text_at(self.project, _OPEN)).to(equal(_lines_of(self.project, "Open Any Board")))
+
+    with context("that removed the sibling above it"):
+        with before.all:
+            self.project.call_from_chat("story.remove", file=MAP_FILE, read_path=_CLOSED_EVERY)
+
+        with it("should be its lines as the file now holds them"):
+            expect(_text_at(self.project, _OPEN)).to(equal(_lines_of(self.project, "Open Any Board")))
 
 
 # Seed: Lamp.switch_on, in desk/lamp.py below the class Bulb on lines 1 to 3, calls Bulb.light on lines 14 and 15, and Lamp reaches the
