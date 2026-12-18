@@ -6,7 +6,7 @@ import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { addedAfter, epicsWithin, headedBy, holderOf, insertedBefore, movedBefore, movedInOrder, renamed, reorderIds } from './stories-on-the-map'
+import { addedAfter, epicsWithin, headedBy, holderOf, insertedBefore, movedBefore, movedInOrder, renamed } from './stories-on-the-map'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, epics, stories: stories.map(story => ({ read_path: story }) as StoryData) }) as EpicData
@@ -57,14 +57,6 @@ describe('an edit drawn on the story map at once', () => {
 })
 
 describe('an order a drag gives siblings', () => {
-  it('should put the node dragged before the node it was dropped on', () => {
-    expect(reorderIds(['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b'])
-  })
-
-  it('should leave the order as it was for a drop on the node itself', () => {
-    expect(reorderIds(['a', 'b', 'c'], 'b', 'b')).toEqual(['a', 'b', 'c'])
-  })
-
   it('should name the node moved and the one now after it', () => {
     expect([movedInOrder(['a', 'b', 'c'], ['c', 'a', 'b']), movedInOrder(['a', 'b', 'c'], ['b', 'c', 'a'])]).toEqual([{ moved: 'c', before: 'a' }, { moved: 'a', before: undefined }])
   })

@@ -222,15 +222,6 @@ export function shownAdded(adding: Adding, file: string): ShownEdit {
   return (map, saved) => inIncrement(placed(map, saved), saved)
 }
 
-// The order a drag gives siblings (ids, their paths): the node dragged put just before the node it was dropped on; as it
-// was for a drop on the node itself or on a node not among them.
-export function reorderIds(ids: string[], draggedId: string, dropTargetId: string): string[] {
-  if (draggedId === dropTargetId || !ids.includes(draggedId) || !ids.includes(dropTargetId)) return ids
-  const next = ids.filter(id => id !== draggedId)
-  next.splice(next.indexOf(dropTargetId), 0, draggedId)
-  return next
-}
-
 // The node a drag moved among siblings, whose paths stood in order before, and the node now after it, none when it went
 // last; none at all when order moves no node.
 export function movedInOrder(before: string[], order: string[]): { moved: string; before: string | undefined } | undefined {
@@ -240,8 +231,9 @@ export function movedInOrder(before: string[], order: string[]): { moved: string
   return { moved, before: order[order.indexOf(moved) + 1] }
 }
 
-// The order a drop gives siblings (ids, their paths): the node dropped put before the edge it lands on (beforeId), last
-// on no edge; as it was for a node dropped before itself.
+// The order a drag gives siblings (ids, their paths): the node dropped put just before the node or edge it lands on
+// (beforeId), last on no edge; as it was for a node dropped on or before itself. A node dragged in from another list
+// joins this one there, which reorder then moves nowhere, since it is none of the siblings.
 export function insertedBefore(ids: string[], draggedId: string, beforeId: string | null): string[] {
   if (beforeId === draggedId && ids.includes(draggedId)) return ids;
   const next = ids.filter((i) => i !== draggedId);

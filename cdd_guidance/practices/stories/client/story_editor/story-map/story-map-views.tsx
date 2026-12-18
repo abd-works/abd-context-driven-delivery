@@ -26,7 +26,7 @@ import { StoryEdits, type StoryData } from '@practices/stories/web/generated/mod
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map';
 import type { BatchEdit } from '@cdd/cdd-shared';
 import { canMoveUnder, delivers, epicsShown, incrementOf, isEditable, keywordOf, keywordsTaken, newStep } from './story-map-node-reading';
-import { addedAfter, headedBy, holderOf, insertedBefore, reorderIds, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, headedBy, holderOf, insertedBefore, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import {
   AcceptanceTestsView,
@@ -363,7 +363,7 @@ function makeDragHandlers(
       const draggedId = dragRef.current ?? e.dataTransfer?.getData('text/plain') ?? null;
       dragRef.current = null;
       if (!draggedId) return;
-      onReorder(reorderIds(getIds(), draggedId, id));
+      onReorder(insertedBefore(getIds(), draggedId, id));
     },
   };
 }
