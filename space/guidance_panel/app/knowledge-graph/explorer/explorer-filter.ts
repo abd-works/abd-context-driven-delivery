@@ -262,7 +262,7 @@ export class ExplorerFilter implements ChangesShown {
   // place; the trees are read whole only once no entry above it is held either (card ad6c6621f2ec).
   async changedAt(changed: ChangedNodeData[]): Promise<void> {
     const stale = [...this.state.staleEntries].filter((nodeId) => this.trees.nodeOf(nodeId));
-    await this.#readEachAgain([...entriesToReadAgain(this.trees, changed), ...stale]);
+    await this.#readEachAgain([...entriesToReadAgain(this.trees, changed, this.state.drawn.places), ...stale]);
   }
 
   // Reads again the root of each practice the trees show, for a change log that cannot say which nodes changed, as one

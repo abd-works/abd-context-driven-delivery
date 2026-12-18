@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blankExplorerEntryData, type BatchAnsweredData } from '@cdd/harness/graph/graph';
-import { DrawnEdits, NodeNotAdded, NodePlaces } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, NodeNotAdded, NodePlaces, PageSending } from '@cdd/harness/graph/drawn-edits';
 
 // Card f997629e01a8: every page names a node's next edit by the path graph.batch's answer gave it, kept once in the base
 // (NodePlaces), where the Story UI kept its own record of paths (madeAs, namedNow, pathNow) and the trees their own.
@@ -98,14 +98,14 @@ describe('the places kept once the page reads the tree again', () => {
   it('should name a node where the read put it, holding none of the places kept before it', () => {
     const places = new NodePlaces();
     places.answered(PICK_BOOKS, answered('changed', 'sell-books/fill-cart/choose-books'));
-    places.readAgain();
+    places.letGoThrough(places.given);
     expect(places.pathNow(`${PICK_BOOKS}/add-book-to-cart`)).toBe(`${PICK_BOOKS}/add-book-to-cart`);
   });
 
   it('should still refuse a node whose add was refused, since the read holds no node of the page\'s own path', () => {
     const places = new NodePlaces();
     places.notMade('adding-1', 'A story of that name is on the map already.');
-    places.readAgain();
+    places.letGoThrough(places.given);
     expect(() => places.named({ file: FILE, read_path: 'adding-1' })).toThrow(NodeNotAdded);
   });
 });
@@ -141,5 +141,36 @@ describe('the places of a page that made a thousand edits since it read the tree
     const started = performance.now();
     for (let each = 0; each < 1000; each += 1) places.pathNow(`adding-${each}/story-${each}`);
     expect({ named: places.pathNow('adding-999/story-1'), fast: performance.now() - started < 20 }).toEqual({ named: 'sell-books/epic-999/story-1', fast: true });
+  });
+});
+
+// Fault 1 of the second judge of card 5257b958bc64: the tree and the File Explorer's graph list share one record of
+// places but read on their own, and one pane's read let every place go while the other still showed the old paths, so an
+// edit made there named a path that was gone. A place is let go only once every pane joined to the page has read it.
+describe('the places of a page with two panes joined to its sending, an epic renamed', () => {
+  const twoPanes = async () => {
+    const page = new PageSending<string>();
+    const tree = new DrawnEdits<string>('read', () => undefined, undefined, page);
+    const list = new DrawnEdits<string>('read', () => undefined, undefined, page);
+    tree.joined();
+    list.joined();
+    await tree.sent((shown) => shown, async () => {
+      const answer = answered('changed', 'sell-books/fill-cart/choose-books');
+      page.places.answered(PICK_BOOKS, answer);
+      return answer;
+    });
+    tree.read('read again', tree.reading());
+    return { page, list };
+  };
+
+  it('should name a story under the epic at its new path in the pane that has not read again', async () => {
+    const { page } = await twoPanes();
+    expect(page.places.named({ file: FILE, read_path: ADD_BOOK }).read_path).toBe('sell-books/fill-cart/choose-books/add-book-to-cart');
+  });
+
+  it('should let the place go once the other pane has read again too', async () => {
+    const { page, list } = await twoPanes();
+    list.read('read again', list.reading());
+    expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
   });
 });

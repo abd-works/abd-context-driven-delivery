@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
+import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
 import { GraphChangesFollowed, entriesToReadAgain, practiceRoots, type ChangesShown } from './graph-changes';
 
@@ -26,34 +27,42 @@ function changed(path: string, path_after: string | null, practice = 'stories'):
 }
 
 describe('the entries an edit of the graph has read again', () => {
+  // Fault 1 of the second judge of card 5257b958bc64: the trees draw a renamed node's children as they were read, so the
+  // change log, naming a node at the path the graph gives it now, finds its entry through the page's record of places.
+  it('should read the entry above a node the change log names under a sub-epic renamed since the tree read it', () => {
+    const places = new NodePlaces();
+    places.movedTo('sell-books/fill-cart', { file: '', read_path: 'sell-books/choose-books' });
+    expect(entriesToReadAgain(TREES, [changed('sell-books/choose-books/add-book/add-one', null)], places)).toEqual(['id:sell-books/fill-cart/add-book']);
+  });
+
   it('should read the entry above a node removed', () => {
-    expect(entriesToReadAgain(TREES, [changed('sell-books/fill-cart/add-book/add-one', null)])).toEqual(['id:sell-books/fill-cart/add-book']);
+    expect(entriesToReadAgain(TREES, [changed('sell-books/fill-cart/add-book/add-one', null)], new NodePlaces())).toEqual(['id:sell-books/fill-cart/add-book']);
   });
 
   it('should read the entry of a node edited where it stands, which may hold a new child', () => {
-    expect(entriesToReadAgain(TREES, [changed('sell-books/fill-cart', 'sell-books/fill-cart')])).toEqual(['id:sell-books/fill-cart']);
+    expect(entriesToReadAgain(TREES, [changed('sell-books/fill-cart', 'sell-books/fill-cart')], new NodePlaces())).toEqual(['id:sell-books/fill-cart']);
   });
 
   it('should read the entries above a node moved, where it was and where it is now', () => {
-    expect(entriesToReadAgain(TREES, [changed('sell-books/fill-cart/add-book', 'sell-books/check-out/add-book')])).toEqual(['id:sell-books/fill-cart', 'id:sell-books/check-out']);
+    expect(entriesToReadAgain(TREES, [changed('sell-books/fill-cart/add-book', 'sell-books/check-out/add-book')], new NodePlaces())).toEqual(['id:sell-books/fill-cart', 'id:sell-books/check-out']);
   });
 
   it('should read none for a node the trees do not show', () => {
-    expect(entriesToReadAgain(TREES, [changed('return-books/refund', null)])).toEqual([]);
+    expect(entriesToReadAgain(TREES, [changed('return-books/refund', null)], new NodePlaces())).toEqual([]);
   });
 
   it('should read none for a node of another practice at the same path', () => {
-    expect(entriesToReadAgain(TREES, [changed('sell-books/fill-cart/add-book/add-one', null, 'ux')])).toEqual([]);
+    expect(entriesToReadAgain(TREES, [changed('sell-books/fill-cart/add-book/add-one', null, 'ux')], new NodePlaces())).toEqual([]);
   });
 
   // The person, 2026-12-17: "why does KG keep refreshing": a node at the top of a practice read the whole trees again,
   // closing every open entry, where the practice's root shows it (card ad6c6621f2ec).
   it("should read the root of its practice for a node at the top of a practice", () => {
-    expect(entriesToReadAgain(TREES, [changed('sell-books', null)])).toEqual(['id:']);
+    expect(entriesToReadAgain(TREES, [changed('sell-books', null)], new NodePlaces())).toEqual(['id:']);
   });
 
   it('should read none for a node at the top of a practice the trees do not show', () => {
-    expect(entriesToReadAgain(TREES, [changed('checkout', null, 'ux')])).toEqual([]);
+    expect(entriesToReadAgain(TREES, [changed('checkout', null, 'ux')], new NodePlaces())).toEqual([]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import type { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
 import { reasonOf } from '@cdd/cdd-page-failures';
@@ -16,12 +17,14 @@ const QUIET_MILLISECONDS = 1000;
 // where it stood and where it stands now; above a node at the top of a practice, the practice's root. An entry the trees
 // do not show needs no read, since the tree reads it when it is opened. Each entry is found by its practice and its path,
 // the identity the change log keeps, and only where it is placed under its parent, never where a relationship shows it.
-// The trees are never read whole for an edit the log names, which closed every open entry (card ad6c6621f2ec).
-export function entriesToReadAgain(trees: ExplorerTrees, changed: ChangedNodeData[]): string[] {
+// The trees are never read whole for an edit the log names, which closed every open entry (card ad6c6621f2ec). The trees
+// draw a renamed or moved node's children as they were read, so an entry is found at the path the page's record of
+// places (places, NodePlaces) names it by now, the path the change log gives it.
+export function entriesToReadAgain(trees: ExplorerTrees, changed: ChangedNodeData[], places: NodePlaces): string[] {
   const found = new Set<string>();
   for (const node of changed) {
     for (const path of pathsToReadAgain(node)) {
-      const entry = path ? placedAt(trees.entries, node.practice, path) : rootOf(trees.entries, node.practice);
+      const entry = path ? placedAt(trees.entries, node.practice, path, places) : rootOf(trees.entries, node.practice);
       if (entry) found.add(entry.node.node_id);
     }
   }
@@ -65,11 +68,11 @@ function parentOf(path: string): string {
   return path.slice(0, Math.max(path.lastIndexOf('/'), 0));
 }
 
-function placedAt(entries: ExplorerEntryData[], practice: string, path: string): ExplorerEntryData | null {
+function placedAt(entries: ExplorerEntryData[], practice: string, path: string, places: NodePlaces): ExplorerEntryData | null {
   for (const entry of entries) {
     if (entry.edge) continue;
-    if (entry.node.path === path && entry.node.practice === practice) return entry;
-    const below = placedAt(entry.children, practice, path);
+    if (entry.node.practice === practice && places.pathNow(entry.node.path) === path) return entry;
+    const below = placedAt(entry.children, practice, path, places);
     if (below) return below;
   }
   return null;

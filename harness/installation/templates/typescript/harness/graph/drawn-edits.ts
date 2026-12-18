@@ -66,10 +66,16 @@ export interface DrawnEdit<Shown> {
 // names a node by the one record of where the graph names it now (places), so an edit made in one pane is drawn in the
 // others showing the node and the next edit in any of them names it where it is (card 5257b958bc64, B10: each pane had a
 // sending of its own, and an edit made in the Node Editor showed in the Knowledge Graph's tree only after a read). The
-// pane that made an edit says Saving and Saved for it (saidBy), as the person looks where they made it.
+// pane that made an edit says Saving and Saved for it (saidBy), as the person looks where they made it. Each pane reads
+// on its own, so a place is let go only once every pane joined has read it (read): one pane's read let every place go
+// while another still showed the old paths, and an edit made there named a path that was gone (second judge of card
+// 5257b958bc64, fault 1).
 export class PageSending<Shown> {
   readonly places = new NodePlaces();
   #panes = new Set<EditDrawer<Shown>>();
+  // Each pane joined, with how many places were given when the last read it shows started: every place given by then
+  // it shows where the graph names it; a pane that has shown no read since it joined holds every place.
+  #readThrough = new Map<EditDrawer<Shown>, number>();
   // The edits sent so far, one after another, when they are sent in order: the next is sent once this settles.
   #sending: Promise<unknown> = Promise.resolve();
 
@@ -79,9 +85,25 @@ export class PageSending<Shown> {
   // pane draws every edit the page sends from now on, until the call answered is made, as a pane taken off the page does.
   join(pane: EditDrawer<Shown>): () => void {
     this.#panes.add(pane);
+    this.#readThrough.set(pane, 0);
     return () => {
       this.#panes.delete(pane);
+      this.#readThrough.delete(pane);
+      this.#letGoWhatEveryPaneRead();
     };
+  }
+
+  // pane shows a read that started once placesGiven places had been given, with no edit drawn over it: every place
+  // given by then that every other pane joined has read too is let go, since each pane names those nodes where the
+  // graph does.
+  read(pane: EditDrawer<Shown>, placesGiven: number): void {
+    if (!this.#readThrough.has(pane)) return;
+    this.#readThrough.set(pane, Math.max(this.#readThrough.get(pane) ?? 0, placesGiven));
+    this.#letGoWhatEveryPaneRead();
+  }
+
+  #letGoWhatEveryPaneRead(): void {
+    if (this.#readThrough.size) this.places.letGoThrough(Math.min(...this.#readThrough.values()));
   }
 
   // A sending of the page whose edits say is told Saving, Saved and why one failed of: a pane's, or a node view's.
@@ -175,8 +197,9 @@ export class SaidSending<Shown> implements EditSending<Shown> {
 }
 
 
-// A read of the trees, numbered when it starts, with how many edits had answered then: each of them it shows.
-export type ReadStarted = { number: number; answersBefore: number };
+// A read of the trees, numbered when it starts, with how many edits had answered then, each of them it shows, and how
+// many places the page's record had given then (NodePlaces.given), each of them it shows where the graph names it.
+export type ReadStarted = { number: number; answersBefore: number; placesGiven: number };
 
 // What a view shows as the graph last read it, with every edit drawn on it that no read has shown yet: the Knowledge
 // Graph's trees, the Node Editor's node with no tree beside it, and the Story UI's story map, so each draws an edit at
@@ -231,7 +254,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
 
   // A read of the trees starting now, given back to read with the trees it answers.
   reading(): ReadStarted {
-    const started = { number: ++this.#readsStarted, answersBefore: this.#answers };
+    const started = { number: ++this.#readsStarted, answersBefore: this.#answers, placesGiven: this.places.given };
     this.#readsOut.set(started.number, started.answersBefore);
     return started;
   }
@@ -248,12 +271,13 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
     if (started.number < this.#readShown) return this.abandoned(started);
     this.#readsOut.delete(started.number);
     this.#readShown = started.number;
-    // A read holding every edit names every node where the graph does, so the places the answers gave are let go; while
-    // an edit is drawn on it, one unanswered or answered after the read started, they stay.
+    // A read holding every edit names every node where the graph does, so the page lets go the places given before it
+    // started once every other pane has read them too; while an edit is drawn on it, one unanswered or answered after the
+    // read started, they stay.
     const holdsEveryEdit = this.#drawn.every((each) => each.answeredAt !== null && each.answeredAt <= started.answersBefore);
     this.#read = this.carried(this.#answeredSince(read, started), this.#drawnOnRead());
     this.#letGo();
-    if (holdsEveryEdit) this.places.readAgain();
+    if (holdsEveryEdit) this.page.read(this, started.placesGiven);
     this.#show();
   }
 
@@ -353,6 +377,15 @@ export class NodePlaces {
   #notAddedBecause = new Map<string, string>();
   // The page's own paths of the nodes it added, each named by the place its add made.
   #madeAt = new Set<string>();
+  // How many places had been given when each path kept was given its place, in the order given, so the places let go
+  // are taken from the front and the rest are never asked (letGoThrough).
+  #givenAt = new Map<string, number>();
+  #given = 0;
+
+  // How many places have been given so far: a read started now shows each of them where the graph names it.
+  get given(): number {
+    return this.#given;
+  }
 
   // A node of the graph as a tree or a pane shows it, as its tools name it now (named).
   placeOf(node: { file_named_by_tools: string; path: string }): NamedNode {
@@ -378,13 +411,25 @@ export class NodePlaces {
     return path;
   }
 
-  // The tree read again: it shows every node where the graph names it, so no place a rename or a move gave is kept any
-  // more. A node added keeps the place its add made at the page's own path, and an add refused stays refused, since no
+  // Every pane of the page read again after the given-th place was given: each shows every node placed by then where the
+  // graph names it, so no place a rename or a move gave by then is kept any more. A node added keeps the place its add made at the page's own path, and an add refused stays refused, since no
   // node read has the page's own path it was shown at, and a Retry of the add's move still names it by that path. The
-  // page's sending calls it once a read lands holding every edit (DrawnEdits.read), since an edit still drawn over the
-  // read would name its node by a place the read does not hold.
-  readAgain(): void {
-    for (const [path, now] of this.#now) if (now && !this.#madeAt.has(path)) this.#now.delete(path);
+  // page's sending calls it once every pane joined has shown a read holding every edit (PageSending.read), since an edit
+  // still drawn over a read, or a pane not read again, would name its node by a place the read does not hold.
+  letGoThrough(given: number): void {
+    for (const [path, at] of this.#givenAt) {
+      if (at > given) return;
+      this.#givenAt.delete(path);
+      const now = this.#now.get(path);
+      if (now && !this.#madeAt.has(path)) this.#now.delete(path);
+    }
+  }
+
+  // path placed at now, kept last among the places given.
+  #place(path: string, now: NamedNode | null): void {
+    this.#now.set(path, now);
+    this.#givenAt.delete(path);
+    this.#givenAt.set(path, ++this.#given);
   }
 
   // The path a new node is placed by, such as the node it is added before: none when that node's add was refused.
@@ -412,7 +457,7 @@ export class NodePlaces {
     const from = this.pathNow(path);
     if (from === to.read_path) return null;
     for (const [shown, now] of this.#now) if (now) this.#now.set(shown, now.read_path === from ? to : now.read_path.startsWith(`${from}/`) ? { file: now.file, read_path: `${to.read_path}${now.read_path.slice(from.length)}` } : now);
-    this.#now.set(path, to);
+    this.#place(path, to);
     return { from, to: to.read_path };
   }
 
@@ -421,14 +466,14 @@ export class NodePlaces {
     const made = answer.edits[0]?.made?.[0]?.entry.node;
     if (!made) return null;
     const node = { file: made.file_named_by_tools, read_path: made.path };
-    this.#now.set(path, node);
+    this.#place(path, node);
     this.#madeAt.add(path);
     return node;
   }
 
   // The add shown at path refused, why saying why: nothing is named by that path from now on.
   notMade(path: string, why: string): void {
-    this.#now.set(path, null);
+    this.#place(path, null);
     this.#notAddedBecause.set(path, why);
   }
 }
