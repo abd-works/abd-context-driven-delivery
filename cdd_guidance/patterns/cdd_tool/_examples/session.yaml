@@ -81,13 +81,16 @@ space.session:
         Switch Session:
           type: story                         # the Stories node; its tests sit in its folder, mirroring the story map
           path: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/
-          invokes: -> space.session.Session operations
+          scenarios:
+            Work on the ticket from a chat in its worktree:
+              type: scenario
+              invokes: -> space.session.Sessions.current   # as the test's comment names it; the step bodies are still empty
           storyTests:
             switch_session_story.test.py:
               type: cddStoryTest              # Python, one for the story, no tiers: runs the agentic operations directly.
                                               # This is the tool's unit test: fast, on the domain class, no server
               exists: true
-              runs: -> space.session.Session operations
+              runs: -> space.session.Sessions.current    # named in a comment only: every step body is `pass` today
             switch-session.story.shared.ts:
               type: cddSharedStoryTest        # states each scenario once: Given, When, Then; names no route and no tool
               exists: false

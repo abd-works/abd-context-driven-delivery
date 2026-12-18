@@ -26,6 +26,8 @@ space.session  (cddDomainModule)  space/session/
    │
    ├─ testedBy                                   required: story tests only (a Mamba spec is optional)
    │  └─ Switch Session  (story)  story_tests/…/work-in-a-session/switch-session/
+   │     ├─ scenario  Work on the ticket from a chat in its worktree
+   │     │  └─ invokes  → Sessions.current   (named in a comment; the step bodies are empty today)
    │     ├─ switch_session_story.test.py  (cddStoryTest)  Python, no tiers; the tool's unit test       exists
    │     └─ switch-session.story.shared.ts  (cddSharedStoryTest)  states each scenario once            not written
    │        ├─ executedBy  switch-session.story.ui.test.tsx  (cddPageStoryTest)  unit

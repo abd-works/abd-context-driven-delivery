@@ -13,13 +13,18 @@
 
 story:
   # from Stories: the base story, with what the overlay adds to it
-  - invokes: cddAgenticOperation | cddDataField [0..*]    # from story: narrowed, what its steps call on a CDD tool
   - storyTest: cddStoryTest [1]    # the Python story test of the story
   - sharedStoryTest: cddSharedStoryTest [0..1]    # the TypeScript statement of the story's scenarios
   where:
-    - storyTest is required of every story that invokes an operation of a cddDomainClass
-    - sharedStoryTest is required when a cddDomainClass the story invokes has a languageAdapter, so an app shows it;
+    - storyTest is required of every story one of whose scenarios invokes an operation of a cddDomainClass
+    - sharedStoryTest is required when a cddDomainClass its scenarios invoke has a languageAdapter, so an app shows it;
       a story of a class no other language reads has none
+
+scenario:
+  # from Stories: the base scenario, with what the overlay narrows on it
+  - invokes: cddAgenticOperation | cddDataField [0..*]    # from scenario: narrowed, what its steps call on a CDD tool
+  where:
+    - a scenario's steps name the operations and data fields; the story names none itself
 
 cddStoryTest:
   # recognised by: a file named {story}_story.test.py in the story's folder
