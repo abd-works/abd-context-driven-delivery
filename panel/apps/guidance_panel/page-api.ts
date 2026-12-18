@@ -20,7 +20,7 @@ const GRAPH_APP = 'Graph';
 
 // How the page's app is started again when its server is gone: opening the app starts its server.
 const startedAgain = (app: string): string =>
-  `If its server is not running, open the ${app} app again (the app.open tool with app "${app}"), which starts it, then reload this page.`;
+  `If its server is not running, open the ${app} app again from a chat, which starts it, then reload this page.`;
 
 const pageAddress = (): string => globalThis.location?.origin ?? "this page's address";
 
@@ -38,7 +38,7 @@ export const serverUpdated = (app: string): string => `The ${app} app was update
 // where the browser says only "Failed to fetch".
 const serverNotRunning = (app: string, path: string, unanswered: TypeError): string =>
   `The ${app} app's server at ${pageAddress()} did not answer ${path}: it is not running. ` +
-  `Open the ${app} app again (the app.open tool with app "${app}"), which starts its server, then reload this page. (${unanswered.message})`;
+  `Open the ${app} app again from a chat, which starts its server, then reload this page. (${unanswered.message})`;
 
 // A call sent once whose answer never came: the server may have stopped, or the connection closed after it ran the call,
 // so the page cannot tell whether an edit was made, and says to check before sending it again rather than make it twice.

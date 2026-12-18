@@ -2,6 +2,7 @@
 import { useEffect, useReducer } from 'react';
 
 import type { WindowSync, WindowSyncChoice } from './window-sync';
+import './window-sync-bar.css';
 
 // The pane the toggle is drawn in, as the page that lays out its panes hands it: whether its layout marks the pane the
 // parent, and how the toggle makes it the parent the others follow, or a parent no longer.
@@ -27,7 +28,7 @@ const UNREACHABLE = 'The other windows cannot be reached';
 // the guidance panel's formats read, follows the hub's answer, so the pane marked Parent is always the window the others
 // follow, a hand-over the hub made when a parent window closed included. While the hub cannot be reached the toggle
 // shows how the window was synchronized last, and offers no press. It is drawn the same in every page, so it is the
-// base's; each page styles its class, window-sync-bar, and hands it the pane it sits in.
+// base's, styled once beside it (window-sync-bar.css); each page hands it the pane it sits in.
 export function WindowSyncBar({ sync, pane = NO_PANE }: { sync: WindowSync; pane?: PaneParent }) {
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   useEffect(() => sync.onChanged(redraw), [sync]);

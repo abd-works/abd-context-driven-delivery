@@ -13,10 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { READ_AGAIN_AFTER_FAILURES_MS } from '@cdd/cdd-browser-api'
 import { PROJECT_HEADER, type BatchEdit } from '@cdd/cdd-shared'
 import type { BatchAnsweredData, MadeInTreeData } from '@cdd/harness/graph/graph'
-import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import { EntriesCaughtBy, removalAsked, type NodeEntered } from '@cdd/harness/graph/node-view'
-import type { FormatStateData, StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { shownAdding } from '@practices/stories/web/stories-on-the-map'
 import { insertedBefore } from '@cdd/harness/graph/sibling-drag'
 
@@ -30,8 +28,12 @@ import { FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_SCENARIOS_SHOWN, 
 import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed'
 import type { ChangedNodeData } from '@cdd/space/session/session'
 import {
-  json, FILE, node, SUB_EPIC, story, OPEN_STORY_UI, TRACE_STORY, INCREMENT, CHECKOUT_FLOW, SCENARIO, STEP, EXAMPLE, STORY_TEST, CHAT, step, WITH_EXAMPLES, type Posted, rowsOf, storyNamed, epicsOf, incrementsOf, incrementOfStory, enteredRename, enteredDescription, enteredRemove, newStory, newSubEpic, newStepOf, serverAnswering, savingUntilAnswered, madeInTree, batchAnswered, graphAnswering, editsSent, calledFor, toolsSent,
+  json, FILE, node, SUB_EPIC, story, OPEN_STORY_UI, TRACE_STORY, INCREMENT, CHECKOUT_FLOW, SCENARIO, STEP, EXAMPLE, STORY_TEST, CHAT, step, WITH_EXAMPLES, type Posted, rowsOf, storyNamed, epicsOf, incrementsOf, incrementOfStory, enteredRename, enteredDescription, enteredRemove, newStory, newSubEpic, newStepOf, actorSaved, serverAnswering, savingUntilAnswered, madeInTree, batchAnswered, graphAnswering, editsSent, calledFor, toolsSent,
 } from '@practices/stories/web/story-map-spec-support'
+
+// The story map's data and a format's standing on it, as the shared examples type them.
+type StoryMapData = typeof CHECKOUT_FLOW
+type FormatStateData = StoryMapData['format_states'][number]
 
 // The graph's following of the page's session, faked (card 17d7688e8ff0, B2): edited tells the page a node of its map was
 // edited elsewhere, as a chat's edit is, at the next position of the change log; goneDown, that the call it holds open
@@ -86,7 +88,7 @@ describe('an edit through the story map tools', () => {
     const story = storyNamed(client, 'Trace Story Through Artifacts')
     const sending = new EnteredEdits(client, change => void change())
     sending.entered({ node: onRoot(client, story), kind: 'story', practice: 'stories', entry: { field: 'actor', value: 'Product Owner' } })
-    void sending.sent(DRAWS_NOTHING, () => client.saved(StoryEdits, story, edits => edits.changeActor('Product Owner')))
+    void sending.sent(DRAWS_NOTHING, () => actorSaved(client, story, 'Product Owner'))
     expect(storyNamed(client, 'Trace Story Through Artifacts').actor).toBe('Product Owner')
   })
 
@@ -178,7 +180,7 @@ describe('an edit through the story map tools', () => {
       const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), CHECKOUT_FLOW)
       const story = rowsOf(client)[0]!.stories.find(each => each.read_path === OPEN_STORY_UI)!
       await client.stopDelivering(incrementsOf(client)[0]!, story)
-      await client.saved(StoryEdits, story, edits => edits.changeActor('Librarian'))
+      await actorSaved(client, story, 'Librarian')
       expect(editsSent(posted).at(-1)).toEqual(['story.change_actor', { file: FILE, read_path: OPEN_STORY_UI, actor: 'Librarian' }])
     })
 

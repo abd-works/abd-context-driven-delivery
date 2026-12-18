@@ -97,9 +97,9 @@ export function pathAfter(changed: readonly NodeChanged[], practice: string, pat
 // A node a pane shows: the id it was read with, and its place, the practice it is of and its path.
 export type ShownNode = { nodeId: string; practice: string; path: string };
 
-// Where the node at a place is read: the graph's source of the node it holds there, none when it holds none
-// (graph.source_at).
-export interface NodeSourcesAt {
+// The read of the graph's source of the node it holds at a place, as its generated client makes it, none when it holds
+// none (graph.source_at), beside the reads of the session's graph (SessionGraphRead).
+export interface GraphSourceRead {
   sourceAt(practice: string, path: string): Promise<NodeSourceData | null>;
 }
 
@@ -118,7 +118,7 @@ export interface ShownNodeFollowing {
 // no path, as a folder's, is not followed.
 export class ShownNodesFollowed {
   constructor(
-    private readonly sources: NodeSourcesAt,
+    private readonly sources: GraphSourceRead,
     private readonly pane: ShownNodeFollowing,
   ) {}
 
@@ -286,7 +286,7 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
     try {
       const answer = await this.asked().graphChangesAfter(position);
       if (answer === null) return this.#failed(null, running);
-      if (typeof answer?.position !== 'number' || !Array.isArray(answer.changed)) throw new Error(`session.graph_changes_after answered no position and no nodes changed: ${JSON.stringify(answer)}`);
+      if (typeof answer?.position !== 'number' || !Array.isArray(answer.changed)) throw new Error(`The session's graph answered no position and no nodes changed: ${JSON.stringify(answer)}`);
       this.#hasFailed = false;
       this.#failedInARow = 0;
       return answer;
@@ -300,7 +300,7 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
   #failed(cause: unknown, running: { isStopped: boolean }): null {
     this.#failedInARow += 1;
     const waitsLast = cause instanceof ReadFailed && this.#failedInARow <= this.failedWaitsMs.length;
-    if (cause !== null && !waitsLast && !running.isStopped && !this.#hasFailed) this.fail(cause instanceof Error ? cause.message : String(cause), `Following the edits of the session's graph in ${this.app}, calling session.graph_changes_after`);
+    if (cause !== null && !waitsLast && !running.isStopped && !this.#hasFailed) this.fail(cause instanceof Error ? cause.message : String(cause), `Following the edits of the session's graph in ${this.app}`);
     if (cause !== null && !waitsLast) this.#hasFailed = true;
     return null;
   }

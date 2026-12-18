@@ -68,7 +68,7 @@ describe('A call to an app server that does not answer', () => {
     it('should name the app server, the call, and how to start it again', async () => {
       vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
       await expect(new PageApi('', 'Graph', NO_WAIT).post('/cdd/progress')).rejects.toThrow(
-        /The Graph app's server .* did not answer \/cdd\/progress: it is not running\. Open the Graph app again .*app\.open.*Graph/,
+        /The Graph app's server .* did not answer \/cdd\/progress: it is not running\. Open the Graph app again from a chat, which starts its server/
       );
     });
   });
@@ -111,7 +111,7 @@ describe('A call to an app server that does not answer', () => {
   describe('with a page of another app', () => {
     it('should name that app and how to open it', async () => {
       vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
-      await expect(new PageApi('', 'Kanban', NO_WAIT).post('/cdd/progress')).rejects.toThrow(/The Kanban app's server .*app\.open.*"Kanban"/);
+      await expect(new PageApi('', 'Kanban', NO_WAIT).post('/cdd/progress')).rejects.toThrow(/The Kanban app's server .*Open the Kanban app again from a chat/);
     });
   });
 

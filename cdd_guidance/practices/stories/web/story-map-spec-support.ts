@@ -135,6 +135,8 @@ export const editsOf = (node: NodeShown) => EDITS_OF[node.type]!
 // generated edits save it through graph.batch (StoryMapClient.entered, StoryMapClient.saved).
 export const enteredRename = (client: StoryMapClient, node: NodeShown, name: string) => client.entered(node.read_path, { operation: 'rename', values: { name } }, () => client.saved(editsOf(node), node, edits => edits.rename(name)))
 export const enteredDescription = (client: StoryMapClient, node: NodeShown, description: string) => client.entered(node.read_path, { field: 'descriptionText', value: description }, () => client.saved(editsOf(node) as new (file: string, readPath: string) => DescribedEdits, node, edits => edits.editDescription(description)))
+// A story's actor changed through its own edit, as the card's actor field saves it.
+export const actorSaved = (client: StoryMapClient, story: NodeShown, actor: string) => client.saved(StoryEdits, story, edits => edits.changeActor(actor))
 export const enteredRemove = (client: StoryMapClient, node: NodeShown) => client.entered(node.read_path, { operation: 'remove', values: {} }, () => client.saved(editsOf(node), node, edits => edits.remove()))
 
 // A node added as the views' add buttons add it, named at once.

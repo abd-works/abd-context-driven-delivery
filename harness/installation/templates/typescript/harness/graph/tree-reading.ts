@@ -78,7 +78,7 @@ const NOTHING_HELD: TreeReadSaid = Object.freeze({ trees: [], rebuiltBecause: ''
 export function treesAnswered(answer: unknown, page = ''): TreeReadSaid {
   if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '', filesWaiting: 0, page, openNodeIds: null };
   const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown; files_waiting?: unknown; open_node_ids?: unknown };
-  if (!Array.isArray(answered.trees)) throw new Error(`session.graph_trees answered no trees: ${JSON.stringify(answer)}`);
+  if (!Array.isArray(answered.trees)) throw new Error(`The session's graph answered no trees: ${JSON.stringify(answer)}`);
   const rebuiltBecause = typeof answered.rebuilt_because === 'string' ? answered.rebuilt_because : '';
   const filesWaiting = Array.isArray(answered.files_waiting) ? answered.files_waiting.length : 0;
   const openNodeIds = page ? (Array.isArray(answered.open_node_ids) ? (answered.open_node_ids as string[]) : []) : null;

@@ -2,7 +2,9 @@
 imports a practice's presentation, never its generated files (``app-imports-the-presentation``), reads no node and names
 no tool. A read of a node written in an app behaves differently from the same read in every other app, and a generated
 file imported there ties the app to the generated layer, so a change to it is made in more than one place (card
-cb64efdd777e). Test files and test support are left out: they may reach any layer to set up what they test."""
+cb64efdd777e). An app's test files import no generated file either: a test of a generated or practice class sits beside
+that class, in the practice's web package or beside the base template, where a change to the class finds it. Test files
+may name tools and read nodes: their fakes answer as the cdd server does, which names each tool it ran."""
 
 import re
 from pathlib import Path
@@ -23,14 +25,26 @@ NODE_READ = re.compile(r"\.(graphNodeRanges|graphMembers|fileNodes|graphBranch|g
 # The name of a cdd tool written as text, alone or inside a longer string or template, such as 'session.graph_node_ranges'
 # or `Opening a file, calling session.file`: the objects whose tools a page calls, a dot, and a snake_case operation; not
 # a field read in code inside the text, such as `${session.root}`, nor a path such as session.json.
-TOOL_NAME = re.compile(r"""['"`][^'"`\n]*(?<![{.\w$/])(?:session|graph|story|epic|scenario|step|ticket|queue|windows|file-manager)\.[a-z]+(?:_[a-z]+)*\b(?![.(\w/-])|\bcalling [a-z][a-z-]*\.[a-z]+(?:_[a-z]+)*\b""")
+TOOL_OBJECTS = (
+    "session|sessions|graph|story|story-map|epic|scenario|step|example|background|increment|ticket|backlog-item|queue|item"
+    "|item-step|windows|file-manager|file-comments|fix-sending|failure-fix|render|repo|repos|app|board|bot|chat|chats"
+    "|domain-class|ooad-class|module|package|aggregate|bounded-context|ux-map|screen|region|control|interaction|transition"
+    "|spec|stage|pane|pane-layout|robot-brief|server-health|fidelity-progress|format-alignment|cdd"
+)
+# A file's extension after a name, such as ticket.py or app.tsx, which is a file, not a tool.
+FILE_EXTENSION = r"(?:ts|tsx|js|mjs|py|md|json|css|html|drawio|whiteboard|log|yaml|yml|txt|toml)\b"
+TOOL_NAME = re.compile(
+    rf"""['"`][^'"`\n]*(?<![{{.\w$/-])(?:{TOOL_OBJECTS})\.(?!{FILE_EXTENSION})[a-z]+(?:_[a-z]+)*\b(?![.(\w/-])"""
+    rf"""|\bcalling [a-z][a-z-]*\.[a-z]+(?:_[a-z]+)*\b"""
+)
 
 
-def _app_sources(apps: Path) -> list[Path]:
-    """Every source file of an app under apps that is neither a test nor test support."""
+def _app_files(apps: Path, are_tests: bool) -> list[Path]:
+    """Every source file of an app under apps, its test files when are_tests, else those that are neither a test nor
+    test support."""
     return sorted(
         path for path in apps.rglob("*")
-        if path.suffix in SOURCE_SUFFIXES and not any(part in LEFT_OUT for part in path.parts) and not any(mark in path.name for mark in TEST_MARKS)
+        if path.suffix in SOURCE_SUFFIXES and not any(part in LEFT_OUT for part in path.parts) and any(mark in path.name for mark in TEST_MARKS) == are_tests
     )
 
 
@@ -50,7 +64,8 @@ def _breaking(sources: list[Path], rule: re.Pattern[str], root: Path) -> list[st
 
 with description("the apps in panel/apps") as self:
     with before.all:
-        self.sources = _app_sources(APPS)
+        self.sources = _app_files(APPS, are_tests=False)
+        self.tests = _app_files(APPS, are_tests=True)
 
     with it("should import no generated file of a practice"):
         expect(_breaking(self.sources, GENERATED_IMPORT, REPO)).to(equal([]))
@@ -60,6 +75,9 @@ with description("the apps in panel/apps") as self:
 
     with it("should name no cdd tool"):
         expect(_breaking(self.sources, TOOL_NAME, REPO)).to(equal([]))
+
+    with it("should import no generated file of a practice in their tests"):
+        expect(_breaking(self.tests, GENERATED_IMPORT, REPO)).to(equal([]))
 
 
 with description("an app's source as the check reads it") as self:
@@ -86,3 +104,12 @@ with description("an app's source as the check reads it") as self:
 
     with it("should find a read of the session's graph filter"):
         expect(bool(NODE_READ.search("await this.session.graphFilter()"))).to(equal(True))
+
+    with it("should find a render tool named as text"):
+        expect(bool(TOOL_NAME.search("notices.fail(reason, 'render.render did not answer')"))).to(equal(True))
+
+    with it("should find a repository tool named as text"):
+        expect(bool(TOOL_NAME.search("'repo.push_commit'"))).to(equal(True))
+
+    with it("should find a file's name clean"):
+        expect(bool(TOOL_NAME.search("'Ticket (ticket.py)'"))).to(equal(False))

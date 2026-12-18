@@ -213,7 +213,7 @@ describe("a page following the edits of its session's graph", () => {
     const joined = followed.join(shownRecorded([]));
     await settled();
     joined.leave();
-    expect(failed).toEqual(["Following the edits of the session's graph in the Graph app, calling session.graph_changes_after: the cdd server is not running"]);
+    expect(failed).toEqual(["Following the edits of the session's graph in the Graph app: the cdd server is not running"]);
   });
 });
 

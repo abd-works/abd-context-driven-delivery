@@ -115,7 +115,7 @@ const WAIT_AFTER_GIVING_UP_MILLISECONDS = 5 * 60_000
 // connect script again only once its wait is over.
 export class CddServerWillNotStartError extends CddNotConnectedError {
   constructor(tries: number, lastFailure: string, triesAgainAt: Date) {
-    super(`the cdd server did not start after ${tries} tries, the last failing with: ${lastFailure}. This connection tries again at ${triesAgainAt.toLocaleTimeString()}; restart the cdd server (cdd.restart) to have it start sooner.`)
+    super(`the cdd server did not start after ${tries} tries, the last failing with: ${lastFailure}. This connection tries again at ${triesAgainAt.toLocaleTimeString()}; restart the cdd server with /cdd-restart in a chat to have it start sooner.`)
     this.name = 'CddServerWillNotStartError'
   }
 }

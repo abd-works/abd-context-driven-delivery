@@ -91,10 +91,10 @@ describe('Rendered Callouts', () => {
       })
 
       it("should say so inside the scenario when the session does not answer its file's callouts", async () => {
-        const { page } = drawn(STORY_MAP, STORY_MAP_TEXT, [ADD_BOOK], { calloutsIn: async () => Promise.reject(new Error('session.file answered no file')) })
+        const { page } = drawn(STORY_MAP, STORY_MAP_TEXT, [ADD_BOOK], { calloutsIn: async () => Promise.reject(new Error('the file is not in the session folders')) })
         marks(page)[0]?.click()
         await settled()
-        expect(page.querySelector('.callout-section .callout-unread')?.textContent).toEqual(`The callouts of ${SCENARIOS} did not read: session.file answered no file`)
+        expect(page.querySelector('.callout-section .callout-unread')?.textContent).toEqual(`The callouts of ${SCENARIOS} did not read: the file is not in the session folders`)
       })
 
       it('should not open the story map again inside its own scenario', async () => {

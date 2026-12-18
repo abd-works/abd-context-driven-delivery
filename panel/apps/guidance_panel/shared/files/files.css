@@ -12,10 +12,3 @@
 .files-ui .copy-prompt { align-self: center; }
 .files-ui .toasts { position: fixed; right: var(--space-md); bottom: var(--space-md); display: grid; gap: var(--space-xs); max-width: 28rem; }
 .files-ui .toast { padding: var(--space-xs) var(--space-sm); background: var(--text); color: var(--surface); border-radius: var(--radius-sm); }
-/* The Parent, Child and Off toggle every window shows in its head. */
-.files-ui .window-sync-bar {
-  display: inline-flex;
-  gap: 0;
-  align-items: center;
-  font-size: 0.8rem;
-}

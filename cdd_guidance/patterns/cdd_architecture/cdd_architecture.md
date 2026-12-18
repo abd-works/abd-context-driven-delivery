@@ -26,13 +26,15 @@ The chain and the folders below are the same for every practice that has nodes i
 
 | Practice | Web package | Presentation folders |
 |---|---|---|
-| Stories | `cdd_guidance/practices/stories/web/` | `story_ui/`, `knowledge_graph/`, `story_explorer/` (drawn into the design canvas by Python, `ux.render_story_canvas`), `content_viewer/`, `file_explorer/` |
+| Stories | `cdd_guidance/practices/stories/web/` | `story_ui/`, `knowledge_graph/`, `content_viewer/`, `file_explorer/` |
 | DDD | `cdd_guidance/practices/ddd/web/` | `knowledge_graph/`, `content_viewer/`, `file_explorer/`, and one for each app that shows its nodes |
 | UX | `cdd_guidance/practices/ux/web/` | the same |
 | BDD | `cdd_guidance/practices/bdd/web/` | the same |
 | Clean Engineering | `cdd_guidance/practices/clean_engineering/web/` | the same |
 
 An app that shows several practices, as the Knowledge Graph, the File Explorer and the Content Viewer do, takes each practice's nodes from that practice's own presentation folder for it. A practice added later gets the same folders from its first install.
+
+The story explorer is no app of `panel/apps/` and has no presentation folder: the UX practice's design canvas draws it, rendered by Python (`ux.render_story_canvas`, `cdd_guidance/practices/ux/model/claude_design/`), and reads no practice's `web/` package.
 
 ### Folders of a practice's web package (Stories as the example)
 
@@ -41,7 +43,6 @@ An app that shows several practices, as the Knowledge Graph, the File Explorer a
 | `cdd_guidance/practices/stories/web/generated/` | The generated files for Stories nodes, in a sub-package of their own so they are easy to see. Each install writes them and git ignores them. |
 | `web/story_ui/` | The Story UI's presentation of Stories nodes. |
 | `web/knowledge_graph/` | The Knowledge Graph's presentation of Stories nodes, possibly only the order of children or the icon. |
-| `web/story_explorer/` | The story explorer's presentation. The story explorer is no app of `panel/apps/`: Python renders it into the UX practice's design canvas (`ux.render_story_canvas`), with each practice's `web/story_explorer/` saying how its nodes look there. |
 | `web/content_viewer/` | The Content Viewer's presentation, when it needs its own. |
 | `web/file_explorer/` | The File Explorer's presentation, when it needs its own. |
 
@@ -62,7 +63,7 @@ Every presentation is built from the start, even when empty, so adding bespoke r
 
 ### Where today's code differs
 
-- A practice's layer 4 files and its generated base view are in its web package's `generated/` folder, `cdd_guidance/practices/stories/web/generated/`, which git ignores; the practice's web package imports them as `./generated/...`, never an app, and they reach what every practice shares (the base node view, the connection, the shared views) in `.claude/language-adapters/typescript/` as `@cdd/...`. The presentation folders of every app are there, each holding an empty `index.ts`, but no app imports them yet. An app's server takes each practice's node routes from the practice's `web/served.ts` (`STORIES_NODE_ROUTES` and the like, which the installer lists in `generated/{practice}-node-routes.ts`), and every page follows the windows hub through the base's `@cdd/harness/windows/window-sync`. `apps_hold_only_their_page_spec.py`, beside this document, fails when an app imports a generated file, reads a node of the session's graph or names a cdd tool.
+- A practice's layer 4 files and its generated base view are in its web package's `generated/` folder, `cdd_guidance/practices/stories/web/generated/`, which git ignores; the practice's web package imports them as `./generated/...`, never an app, and they reach what every practice shares (the base node view, the connection, the shared views) in `.claude/language-adapters/typescript/` as `@cdd/...`. The presentation folders of every app are there, each holding an empty `index.ts`, but no app imports them yet. An app's server takes each practice's node routes from the practice's `web/served.ts` (`STORIES_NODE_ROUTES` and the like, which the installer lists in `generated/{practice}-node-routes.ts`), and every page follows the windows hub through the base's `@cdd/harness/windows/window-sync`. `apps_hold_only_their_page_spec.py`, beside this document, fails when an app imports a generated file, reads a node of the session's graph or names a cdd tool, and when an app's test imports a generated file: a test of a base component sits beside its template in `harness/installation/templates/typescript/` (run by the guidance panel's vitest), and a test of a practice's generated or hand-written classes in that practice's `web/` (run by the Story UI's).
 - The apps in `panel/apps/` so far: the Story UI (`panel/apps/story_ui/`), whose presentation of Stories nodes is in `cdd_guidance/practices/stories/web/story_ui/`; the guidance page (`panel/apps/guidance_panel/`), one served page with its server and what its panes share; and its panes, the Knowledge Graph (`panel/apps/knowledge_graph/`), the File Explorer (`panel/apps/file_explorer/`), the Content Viewer (`panel/apps/content_viewer/`) and the Node Editor (`panel/apps/node_editor/`), each in a folder of its own, built, served and tested with that page: its `vite.config.ts` and `tsconfig.json` take them in, and they reach what the page shares by `@guidance-panel/`.
 - Loading, expanding and collapsing are written in each app (`graph-load.ts` and the explorer classes in the Knowledge Graph; `story-map-client.ts` and `story-map-node-reading.ts` in the Story UI), not in the base.
 - The base's override points (`NodeViewParts`) cover only the saving view, the read view and what the person entered.

@@ -599,11 +599,11 @@ describe("Share The Knowledge Graph's Tree", () => {
       await settled()
       page.tree.wantChecked()
       await settled()
-      server.treesAnswer = "the server's lane cannot run session.graph_trees"
+      server.treesAnswer = "the server's lane cannot read the trees"
       await page.graph.read()
       stop()
       joined.leave()
-      expect([page.tree.trees.entries.length > 0, page.state.failures.map(shown => shown.failure)]).toEqual([true, [expect.stringContaining("the server's lane cannot run session.graph_trees")]])
+      expect([page.tree.trees.entries.length > 0, page.state.failures.map(shown => shown.failure)]).toEqual([true, [expect.stringContaining("the server's lane cannot read the trees")]])
     })
   })
 
@@ -1091,12 +1091,12 @@ describe('Show A Graph Read That Failed', () => {
       expect(drawn).not.toContain(LANE_FAILURE)
     })
 
-    it('should name session.graph_trees in the failure when it answers an error', async () => {
+    it('should say the trees were not answered, naming no tool, when it answers an error', async () => {
       const server = new FakeFilesServer()
       server.treesAnswer = { error: LANE_FAILURE }
       const { page, stop } = await showingGraph(server)
       stop()
-      expect(page.state.failures.map(shown => shown.failure)).toEqual([expect.stringContaining('session.graph_trees')])
+      expect(page.state.failures.map(shown => shown.failure)).toEqual([expect.stringContaining("The session's graph answered no trees")])
     })
   })
 

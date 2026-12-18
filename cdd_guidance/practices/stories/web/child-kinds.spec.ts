@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeKind } from '@cdd/cdd-node-kinds';
-import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
+import { STORIES_NODE_KINDS } from './generated/stories-node-kinds';
 
 // Card 5257b958bc64, B7: a page added a node last and then moved it to its place, two edits and two writes of the
 // file. A kind's child is added at its place in one edit: its new_<type> tool takes the sibling it goes before.

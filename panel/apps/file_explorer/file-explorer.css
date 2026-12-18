@@ -86,7 +86,6 @@
 .file-explorer :is(.file-bar-view, .format-alignment-button):hover { color: var(--text); }
 .file-explorer .file-bar-view[aria-pressed='true'] { border-color: transparent transparent var(--accent); border-bottom-width: 2px; background: transparent; color: var(--text); font-weight: 600; }
 .file-explorer .file-entry.is-open { border-color: transparent; background: color-mix(in srgb, var(--select) 12%, transparent); }
-.file-explorer .window-sync-bar { display: flex; flex-wrap: wrap; gap: 0; padding-top: var(--space-2xs); font-size: var(--text-xs); color: var(--muted); }
 .file-explorer .format-alignment { margin: 0 var(--space-md); font-size: var(--text-xs); }
 .file-explorer .format-alignment-button { margin-left: calc(-1 * var(--space-2xs)); color: var(--select); }
 .file-explorer .format-alignment-button.is-align { background: transparent; color: var(--accent); }
