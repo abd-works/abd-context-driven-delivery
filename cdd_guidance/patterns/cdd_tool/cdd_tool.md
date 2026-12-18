@@ -237,7 +237,7 @@ The guidance panel, `panel/apps/guidance_panel/guidance-panel.ts`, imports `Sess
 
 ### Realizations
 
-Two flows through the participants, written as realizations: one statement for each thing the code does, in the order it runs, with `->` for what a call sets off.
+The first flow shows how a domain class written in Python becomes MCP tools, slash commands and TypeScript when it is installed. The second shows how an app loads a session and changes it, from the browser down to Python and back.
 
 #### 1. A domain class is written, annotated, generated and published
 
