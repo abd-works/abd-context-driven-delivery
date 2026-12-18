@@ -4,29 +4,29 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 
 ## The architecture is mandatory
 
-**The layers, in order** (the person, 2026-12-18: "show the layers in the instriucitns pelase soimple a--> b_> c"). Each layer talks only to the one beside it; a change goes in the layer that owns it.
+**The layers, and who writes each** (the person, 2026-12-18: "show the layers in the instriucitns pelase soimple a--> b_> c"; then, of the first version, "this shoews you dont udnersnd the archgitucre look into the practice areas to see what isd gneerated and what snt"). Three kinds of file: **[Python]** written by hand in the practice or module; **[generated]** written by the installer on every install into `<install>/language-adapters/typescript/`, imported as `@cdd/...`, never committed and never edited; **[kept]** TypeScript written by hand and committed.
 
-A call from a page to the domain, and the answer back the same way:
+Where each lives, for Stories (every practice is the same):
+- [Python] `cdd_guidance/practices/stories/`: `stories.py`, `stories.md`, `model/schema.yaml`, `model/*.py` (the node classes, whose `@agent_tool` operations are the MCP tools), `stories_formats.py`, `model/graph_reading.py`.
+- [generated] for each node class, `@cdd/practices/stories/model/story.ts` (`StoryData`, `Story`, `StoryAdapter`, `StoryClientGenerated`, `StoryEdits`, `storyRoutes`) and `story-views.tsx` (`useStory`, `StoryViewGenerated`, `storyKind`); for the practice, `stories-node-view.tsx` (the practice's base view) and `stories-node-kinds.tsx`.
+- [generated from a template] the base every practice shares, `@cdd/harness/graph/node-view.tsx`, `drawn-edits.ts` (`DrawnEdits`, `EditSending`), `node-edits-views.tsx` (`SavingView`), and `cdd-connection.ts`, `cdd-shared.ts`, `cdd-views.tsx`. Their source is `harness/installation/templates/typescript/`: change the template, then install.
+- [kept] `cdd_guidance/practices/stories/client/stories-node-view-parts.tsx` (what Stories replaces in the base view; the installer copies it as it is) and each app's folder, `client/story_editor/`. The Knowledge Graph, File Explorer and Content Viewer are kept too, in `space/guidance_panel/app/`.
 
-```
-page (draws only) --> generated view --> generated client (browser) --> generated route (server) --> generated adapter (server) --> MCP tool --> Python domain class --> knowledge graph
-```
+A practice node drawn on a page, each view built on the next:
+app's view of the node [kept] --> `{Node}ViewGenerated` [generated] --> `{Practice}NodeViewGenerated` [generated], with `{practice}NodeViewParts` [kept] --> base node view [template]: reads the node, sends each edit, says Saving and Saved
 
-A practice node on a page, each view built on the one after it:
+An edit of a node, from any page:
+`client.edits.rename(...)` (`{Node}Edits`) [generated] --> `EditSending.sent` (`DrawnEdits`) [template]: draws it at once --> `graph.batch` [Python MCP tool] --> the node's Python class --> change log --> every format's file; the answer gives the node's path and file, and the view takes them
 
-```
-the page's own drawing --> the node's generated view --> the practice's generated base view --> the base node view (reads the node, sends each edit, says Saving and Saved) --> generated client and its edits --> graph.batch --> the node's Python class --> change log --> every format's file
-```
+A call on a plain object (session, ticket, queue), which has no node chain:
+app's view [kept] --> `{Object}ClientGenerated` (browser) [generated] --> `{object}Routes` --> `{Object}Adapter` --> `CddConnection` (server) [generated] --> MCP tool --> Python class
 
-A practice file into the graph, and back out:
-
-```
+A practice file into the graph and back out, all [Python]:
 file (markdown, drawio, whiteboard, code) --> practice formats --> practice model --> graph reading --> knowledge graph --> views, renders, validate
-```
 
-- Rules, decisions and state live in the Python domain class and the graph, never to the left of the MCP tool.
-- Everything named "generated" is written by the installer from the Python; change the Python or the installer's template, then install, never the generated copy.
-- A page skips no layer: no tool called by name, no file parsed, no path built, no state kept that Python holds.
+- An app's own code is only its composition, layout and its view of each node, built on the generated view. It holds no client, route, adapter, tool name, path building, node reading or Saving and Saved of its own: those are generated or in the template.
+- What every node of every practice needs goes in the template; what one practice's nodes need goes in its `client/{practice}-node-view-parts.tsx` or its Python; what one object needs goes in its Python class, and the install writes it into the generated client and view.
+- Rules, decisions and state live in the Python class and the graph. A view holds only the generated client of the object it shows.
 
 - **Every fix in this repository follows CDD and must use the CDD architecture** (the person, 2026-12-16). No exception for a small fix, a test or a review follow-up: work it through CDD in its strategy's order (the story and scenario first, then the failing story test, then the code, with node tools for model and context changes), and build every piece of code and every test on the CDD architecture below, whose overlay is chosen on this repository's tickets.
 - **The whole architecture:** `cdd_guidance/patterns/cdd_architecture/cdd_architecture.md` (Components and Edges, One way to load, save, and render, Reaching the domain from outside Python, Shared rules) and its drawing `cdd_architecture.drawio`. See it as nodes with the `cdd_architecture` graph overlay. A change that does not fit it goes to the lead as a design question. It is chosen as an overlay on this repository's tickets (`ticket.overlay_choices`), so its rules (`.claude/rules/patterns/cdd-architecture.md`) bind every piece of code and every test you write: name the components your change touches before you write it.
