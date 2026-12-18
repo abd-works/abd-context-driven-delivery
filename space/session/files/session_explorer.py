@@ -87,7 +87,7 @@ class SessionExplorer:
             if branch is None:
                 return None
             if opened_on:
-                self.open_nodes_of(opened_on).opened([OpenNode(branch.node.practice.key, branch.node.path)])
+                self.open_nodes_of(opened_on).opened([OpenNode.of(branch.node)])
             return branch.totalled(self._violation_totals())
 
     @mcp
@@ -118,7 +118,7 @@ class SessionExplorer:
         return self.work_folder / "open-nodes" if self.work_folder is not None else None
 
     def _open_nodes_named(self, node_ids: list[str]) -> list[OpenNode]:
-        return [OpenNode(node.practice.key, node.path) for node in (self.graph.node(node_id) for node_id in node_ids) if node is not None]
+        return [OpenNode.of(node) for node in (self.graph.node(node_id) for node_id in node_ids) if node is not None]
 
     def _open_node_ids(self, page: str) -> list[str]:
         """The id of each node page shows open that the graph holds now, found by its practice and path."""
@@ -130,8 +130,21 @@ class SessionExplorer:
         in_graph = practice.reading.in_graph if practice is not None else None
         if in_graph is None or not in_graph.is_open:
             return None
+        group = open_node.group_under
+        if group is not None:
+            return self._group_held_at(open_node, OpenNode(open_node.practice, group[0]))
         # The practice's root is at no path of its nodes, so a page's open root is found as the root.
         return in_graph.root if in_graph.root.path == open_node.path else in_graph.node_at_path(open_node.path)
+
+    def _group_held_at(self, open_node: OpenNode, under: OpenNode) -> Node | None:
+        """The group the explorer tree makes under the node at under that a page keeps open at open_node (OpenNode.of):
+        an area of a practice's root, such as the Story Map, or a group of a node's relationships among its children."""
+        parent = self._node_held_at(under)
+        if parent is None:
+            return None
+        in_graph = parent.practice.reading.in_graph
+        groups = [in_graph.area(name) for name, _ in parent.practice.reading.explorer_areas] if parent is in_graph.root else [child for child in parent.children if child.is_group]
+        return next((group for group in groups if OpenNode.of(group) == open_node), None)
 
     @idempotent
     @mcp

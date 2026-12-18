@@ -325,6 +325,45 @@ with description("a session's graph"):
         with it("should answer no node open among the trees read for that page once it was closed"):
             expect(self.open_after).to(equal([]))
 
+    # The person found it live (card 17d7688e8ff0): the Story Map area, at its root's path, was kept open as the stories
+    # root, so a reload showed it closed with every epic under it hidden, and closing it closed the root.
+    with context("asked for the trees again for a page that opened the Story Map area of the stories root down to a sub-epic"):
+        with before.all:
+            from space.kanban.graph_view_examples import STORY_MAP, STORY_MAP_TEXT
+
+            _session_of_its_own(self)
+            session = self.session
+            root = Path(session.checkout.root)
+            (root / f"work/{STORY_MAP}").parent.mkdir(parents=True, exist_ok=True)
+            (root / f"work/{STORY_MAP}").write_text(STORY_MAP_TEXT, encoding="utf-8")
+            session.own_practices["stories"].enable(True)
+            session.own_practices["clean_engineering"].enable(False)
+            paths = [f"work/{STORY_MAP}"]
+            sub_epic = _entry_opened_on(session, session.graph_trees(paths).trees, paths, "Remove Tickets", "knowledge-graph")
+            session.graph_branch(sub_epic.node.node_id, paths, opened_on="knowledge-graph")
+            stories = next(entry for entry in session.graph_trees(paths).trees if entry.node.name == "stories")
+            self.area_id = session.graph_branch(stories.node.node_id, paths).children[0].node.node_id
+            self.root_id = stories.node.node_id
+            reloaded = session.graph_trees(paths, page="knowledge-graph")
+            self.open_on_reload, self.shown_on_reload = reloaded.open_node_ids, _held_below_open(reloaded.trees, set())
+            session.graph_nodes_shown("knowledge-graph", [], [self.area_id])
+            self.open_once_closed = session.graph_trees(paths, page="knowledge-graph").open_node_ids
+
+        with after.all:
+            self.home.close()
+
+        with it("should answer the area open beside its root"):
+            expect(self.open_on_reload).to(contain(self.root_id, self.area_id))
+
+        with it("should answer the area with the epics in it, open down to the sub-epic"):
+            expect(self.shown_on_reload).to(contain("Manage Tickets", "Remove Tickets", "Delete Ticket"))
+
+        with it("should answer the root still open once the area is closed"):
+            expect(self.open_once_closed).to(contain(self.root_id))
+
+        with it("should answer the area closed once it is closed"):
+            expect(self.open_once_closed).not_to(contain(self.area_id))
+
     # Card 5133940082ce: the Files app's graph view read the trees after the call let the graph's reads go, while a read
     # of other files on another thread, such as the read of every file, could hold a node read and not yet placed.
     with context("asked for the trees of a code file and a branch of them"):

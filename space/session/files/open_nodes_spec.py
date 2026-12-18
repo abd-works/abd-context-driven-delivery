@@ -1,6 +1,7 @@
 import json
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
@@ -14,6 +15,12 @@ MAP = ".context/story-map.md"
 
 def _open(*paths: str) -> list[OpenNode]:
     return [OpenNode("stories", path) for path in paths]
+
+
+def _node(path: str, parent=None, name: str = "", is_group: bool = False):
+    """A node as the graph holds it, for what OpenNode reads of it: its practice, path, name, whether it is a group the
+    explorer tree makes, such as an area of a practice's root, and the node it sits under."""
+    return SimpleNamespace(practice=SimpleNamespace(key="stories"), path=path, name=name, is_group=is_group, parent=parent)
 
 
 def _edit(log: ChangeLog, path: str, operation: str, arguments: dict[str, str] | None = None) -> None:
@@ -131,3 +138,33 @@ with description("the nodes one page of a session shows open"):
             _edit(self.log, "returns", "rename", {"name": "Refunds"})
             self.pages.of("knowledge-graph").opened(_open("returns"))
             expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("returns")))
+
+    # The person found it live (card 17d7688e8ff0): an area of a practice's root, such as the Story Map, names no level
+    # of a path, so it was kept open at its root's path and taken for the root: after a reload the area showed closed with
+    # every epic under it hidden, and closing it closed the root.
+    with context("with the Story Map area of the stories root opened with the root"):
+        with before.each:
+            self.root = _node("")
+            self.area = _node("", self.root, "Story Map", is_group=True)
+            self.pages.of("knowledge-graph").opened([OpenNode.of(self.root), OpenNode.of(self.area)])
+
+        with it("should keep the area open at a place of its own, under its root's path by the name the graph gives it"):
+            expect(self.pages.of("knowledge-graph").open_nodes).to(equal([OpenNode("stories", ""), OpenNode("stories", "/@story-map")]))
+
+        with it("should keep the area open once the root is closed"):
+            expect(self.pages.of("knowledge-graph").closed([OpenNode.of(self.root)]).open_nodes).to(equal([OpenNode.of(self.area)]))
+
+        with it("should keep the root open once the area is closed"):
+            expect(self.pages.of("knowledge-graph").closed([OpenNode.of(self.area)]).open_nodes).to(equal([OpenNode.of(self.root)]))
+
+        with it("should keep the area where it is once an epic in it is renamed"):
+            _edit(self.log, "orders", "rename", {"name": "Purchases"})
+            expect(self.pages.of("knowledge-graph").open_nodes).to(equal([OpenNode.of(self.root), OpenNode.of(self.area)]))
+
+        with it("should keep the area apart from an epic named like it"):
+            expect(OpenNode.of(_node("story-map", self.root, "Story Map"))).not_to(equal(OpenNode.of(self.area)))
+
+    with context("with a group the explorer tree makes under a node opened, such as the examples demonstrating a class"):
+        with it("should keep it open under the node's path, never at its kind's name alone"):
+            group = _node("demonstrates", _node("kanban/ticket", _node("")), "demonstrates", is_group=True)
+            expect(OpenNode.of(group)).to(equal(OpenNode("stories", "kanban/ticket/@demonstrates")))

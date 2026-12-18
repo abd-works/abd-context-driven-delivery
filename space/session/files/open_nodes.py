@@ -9,14 +9,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.annotations.name import Name
 from harness.installation.data_class import data_field, data_fields
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
+    from harness.graph.graph import Node
 
 # A page's name, as the page sends it: the Knowledge Graph, the File Explorer, the Story UI. Kept to letters, digits and
 # dashes, since it names the file the page's open nodes are kept in.
 PAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+# What sets a group's own name apart in the path it is kept open at, such as ``/@story-map`` for the Story Map area of the
+# stories root: no node's local name holds an @, so a group is never taken for a node, nor for the node it sits under.
+GROUP_IN_PATH = "/@"
 
 
 class PageNameRefused(ValueError):
@@ -35,6 +41,25 @@ class OpenNode:
 
     practice: str
     path: str
+
+    @classmethod
+    def of(cls, node: Node) -> OpenNode:
+        """node as a page keeps it open: its practice and its path. A group the explorer tree makes names no level of a
+        path, so it has no path of its own: an area of a practice's root, such as the Story Map, is at its root's path,
+        and a group of a node's relationships, such as the examples demonstrating a class, at its kind's name alone.
+        Each is kept at the place of the node it sits under with its own name as the graph names it (``GROUP_IN_PATH``),
+        never its label, so an area open is never taken for its root, closing one never closes the other, and a rename
+        or move of the node above it carries it along."""
+        if node.is_group and node.parent is not None:
+            return cls(node.practice.key, f"{cls.of(node.parent).path}{GROUP_IN_PATH}{Name(node.name).kebab}")
+        return cls(node.practice.key, node.path)
+
+    @property
+    def group_under(self) -> tuple[str, str] | None:
+        """For a group kept open (``of``), the path of the node it sits under and its own name, as it is kept; none for
+        any other node."""
+        under, mark, name = self.path.rpartition(GROUP_IN_PATH)
+        return (under, name) if mark else None
 
     def after(self, change) -> OpenNode | None:
         """This node as change leaves it: under the path a rename or a move of it, or of a node above it, gives it; none
