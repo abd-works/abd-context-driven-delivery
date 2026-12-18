@@ -28,7 +28,7 @@ const placeOf = ({ nodeId, node }: PressedNode): PressedPlace => ({ nodeId, node
 
 // Lines of a file a folder's node covers, as a source of that node.
 const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
-  node: { node_id: node.nodeId, name: node.name, type: '', type_label: '', practice: '', path: '', file_named_by_tools: '', source: { file: range.path, start_line: range.start_line, end_line: range.end_line } },
+  node: { node_id: node.nodeId, name: node.name, type: '', type_label: '', removal_question: '', practice: '', path: '', file_named_by_tools: '', source: { file: range.path, start_line: range.start_line, end_line: range.end_line } },
   owner: '',
   files: [range.path],
   text: range.content,

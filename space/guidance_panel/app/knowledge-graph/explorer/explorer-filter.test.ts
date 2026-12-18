@@ -10,7 +10,7 @@ import type { LoadStatus } from './load-status';
 // An entry of the stories practice at path, as the explorer sends it, with the entries below it.
 function entry(path: string, children: ExplorerEntryData[] = []): ExplorerEntryData {
   const name = path.split('/').pop() || 'stories';
-  return { node: { node_id: `id:${path}`, name, type: 'Node', type_label: 'Node', source: null, practice: 'stories', path, file_named_by_tools: '' }, label: name, children, rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: null, files_changed_since_check: 0, edge: null, children_left_out: 0, creations: [], violation_total: 0 };
+  return { node: { node_id: `id:${path}`, name, type: 'Node', type_label: 'Node', removal_question: '', source: null, practice: 'stories', path, file_named_by_tools: '' }, label: name, children, rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: null, files_changed_since_check: 0, edge: null, children_left_out: 0, creations: [], violation_total: 0 };
 }
 
 // The stories tree: the epic sell-books with the story add-book holding the scenario add-one.
