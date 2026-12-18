@@ -1,7 +1,7 @@
 // The Files app's acceptance tests for what only the page shows, story by story as
 // story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md writes them; what the
 // session answers is proved by story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.domain.spec.py.
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import type { GuidanceSelectionData, RulesCollectionData } from '@cdd/space/session/session'
@@ -40,6 +40,8 @@ class FakeFilesServer implements CddApi {
   // What session.file answers for the file open, when a test gives it, and the session's comments.
   openFile: object | null = null
   comments: object[] = []
+  // The graph's nodes, as graph.source answers each by its id and graph.source_at by its practice and path.
+  nodes: { node_id: string; name: string; practice: string; path: string; text: string }[] = []
 
   // An edit a chat made, told to the page's held call: the nodes it changed, each with the files it wrote.
   told(changed: { practice: string; path: string; path_after: string | null; files: string[] }[]): void {
@@ -52,6 +54,8 @@ class FakeFilesServer implements CddApi {
     // The session's change log, which no edit moves here: where it stands, then a call held open, as the server holds it.
     if (path.endsWith('/graph-changes-after')) return (Number(body.position) < 0 ? { position: this.logPosition, changed: [] } : new Promise(told => this.heldChanges.push(told))) as Result
     if (path.endsWith('/file') && this.openFile) return { ...this.openFile, path: String(body.path) } as Result
+    if (path === '/graph/source') return this.sourceOf(this.nodes.find(node => node.node_id === body.node_id)) as Result
+    if (path === '/graph/source-at') return this.sourceOf(this.nodes.find(node => node.practice === body.practice && node.path === body.path)) as Result
     if (path.includes('/file-comments/') && path.endsWith('/show')) return { session_file: '', comments: this.comments, subject_comments: [], not_sent_count: 0, processed_count: 0 } as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
     if (path.startsWith('/session/') && path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
@@ -62,6 +66,13 @@ class FakeFilesServer implements CddApi {
     // session.all_files answers the files under the root by the same rule, for every fidelity of the practices selected.
     if (path.endsWith('/all-files')) return this.workpathFilesFor(this.listed()) as Result
     return null
+  }
+
+  // A node's source as the graph answers it, its lines in the story map; none for a node the graph does not hold.
+  private sourceOf(node: { node_id: string; name: string; practice: string; path: string; text: string } | undefined) {
+    if (!node) return null
+    const lines = { file: '.context/stories-story-map.md', start_line: 1, end_line: 1 }
+    return { node: { ...node, type: 'Epic', type_label: 'Epic', removal_question: '', file_named_by_tools: lines.file, source: lines }, owner: '', files: [lines.file], text: node.text, members: [], heading_folds: [], reaches: [], whole_part: null }
   }
 
   // The files the page lists, as session.listed_files answers them: the fidelities' files first, then every other file
@@ -1374,6 +1385,74 @@ describe('Follow The Open File As The Graph Changes', () => {
       await settled()
       stop()
       expect(reads(server)).toBe(before + 1)
+    })
+  })
+})
+
+// Card 17d7688e8ff0: a chat renamed the epic chosen in the Content Viewer (epic.rename Customize Board to Customise
+// Board); the tree showed the new name in 1.6 s, but the Content Viewer kept the old epic, since it held the node by an
+// id that names it as it was and read it again by that id. A chosen node is followed by its path, as the change log tells.
+describe('Follow A Chosen Node Edited Elsewhere', () => {
+  const CUSTOMIZE = { node_id: 'stories:Epic:.context:Customize Board', name: 'Customize Board', practice: 'stories', path: 'customize-board', text: '# (E) Customize Board' }
+  const CUSTOMISE = { node_id: 'stories:Epic:.context:Customise Board', name: 'Customise Board', practice: 'stories', path: 'customise-board', text: '# (E) Customise Board' }
+
+  async function chosen(): Promise<{ page: FilesPage; server: FakeFilesServer; stop: () => void }> {
+    const server = new FakeFilesServer()
+    server.workpathFiles = WORKPATH_FILES
+    server.nodes = [CUSTOMIZE]
+    const page = pageOf(server, 'release-2', STAGE_LINK)
+    const stop = openedInPanel(page)
+    await settled()
+    await page.nodes.edit({ nodeId: CUSTOMIZE.node_id, name: CUSTOMIZE.name, rules: [] })
+    await page.nodes.choose({ nodeId: CUSTOMIZE.node_id, name: CUSTOMIZE.name, rules: [] })
+    return { page, server, stop }
+  }
+
+  describe("that a chat renamed", () => {
+    let page: FilesPage
+    beforeAll(async () => {
+      const opened = await chosen()
+      page = opened.page
+      opened.server.nodes = [CUSTOMISE]
+      opened.server.told([{ practice: 'stories', path: CUSTOMIZE.path, path_after: CUSTOMISE.path, files: ['.context/stories-story-map.md'] }])
+      await new Promise(resolve => setTimeout(resolve, 50))
+      opened.stop()
+    })
+
+    it('should show its new name in the Content Viewer', () => {
+      expect(page.nodes.shown.map(node => node.name)).toEqual([CUSTOMISE.name])
+    })
+
+    it('should show its content as the graph holds it now', () => {
+      expect(page.nodes.shown.map(node => node.source?.text)).toEqual([CUSTOMISE.text])
+    })
+
+    it('should be marked in every tree by the id the graph gives it now', () => {
+      expect(page.nodes.ids).toEqual([CUSTOMISE.node_id])
+    })
+
+    it('should be edited in the Node Editor under its new name', () => {
+      expect(page.nodes.edited?.name).toBe(CUSTOMISE.name)
+    })
+  })
+
+  describe('that a chat removed', () => {
+    let page: FilesPage
+    beforeAll(async () => {
+      const opened = await chosen()
+      page = opened.page
+      opened.server.nodes = []
+      opened.server.told([{ practice: 'stories', path: CUSTOMIZE.path, path_after: null, files: ['.context/stories-story-map.md'] }])
+      await new Promise(resolve => setTimeout(resolve, 50))
+      opened.stop()
+    })
+
+    it('should no longer show it, nor its old content, in the Content Viewer', () => {
+      expect(page.nodes.shown).toEqual([])
+    })
+
+    it('should no longer be edited in the Node Editor', () => {
+      expect(page.nodes.edited).toBeNull()
     })
   })
 })

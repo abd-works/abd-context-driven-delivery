@@ -80,6 +80,21 @@ with description("a node's source"):
             story = next(node for node in self.graph.practices.opened["stories"].reading.in_graph.nodes() if node.name == "Open Board")
             expect(self.graph.source(story.node_id).whole_part).to(equal(None))
 
+        # Card 17d7688e8ff0: a page follows a node it shows by the practice and path the change log names each node an
+        # edit changed by, and reads it where a chat's rename or move put it, since its old id names it as it was.
+        with context("read at its practice and path"):
+            with it("should be the source of the node at that path"):
+                expect(self.graph.source_at("stories", "move-work-on-board/display-board").node.name).to(equal("Display Board"))
+
+            with it("should be the source of the practice's root at no path"):
+                expect(self.graph.source_at("stories", "").node.node_id).to(equal(self.graph.practices.opened["stories"].reading.in_graph.root.node_id))
+
+            with it("should be none at a path no node is at, as once the node was removed"):
+                expect(self.graph.source_at("stories", "move-work-on-board/gone")).to(equal(None))
+
+            with it("should be none for a practice the graph does not hold"):
+                expect(self.graph.source_at("ddd", "move-work-on-board")).to(equal(None))
+
         with context("that is read from a folder, as a module is"):
             with before.all:
                 self.epic.place(Location("board", 1))

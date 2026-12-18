@@ -30,8 +30,10 @@ export class ShownContentFollowed implements PaneReadAgain<ChangedNodeData> {
     return this.page.nodes.all.some(node => !!node.nodePath && !!node.source && changesAtOrUnder(changed, node.source.node.practice, node.nodePath))
   }
 
-  readAgain(): void {
-    void this.page.readShownAgain()
+  // Read again what the edits told changed, a chosen node a chat renamed, moved or removed first followed to where they
+  // left it (ChosenNodes.followed), so it is read where it is now and never by an id that names it as it was.
+  readAgain(_upTo: number, changed: ChangedNodeData[] | null): void {
+    void this.page.nodes.followed(changed ?? []).then(() => this.page.readShownAgain())
   }
 
   // An edit the page sent was answered: its positions are its own, and a file shown it wrote is read again, the chosen

@@ -1504,6 +1504,19 @@ class GraphExplorer:
         return NodeSource(node, members=self._sources_of(reached.members_from([node]), reached), reached=reached)
 
     @idempotent
+    @long_call
+    @mcp
+    @agent_tool
+    def source_at(self, practice: str, path: str) -> NodeSource | None:
+        """Return the source of the node of practice at path, as source answers it for a node's id: the practice's root at the path '', any other node at its path exactly. A page that shows a node follows it by the practice and path the change log names each changed node by, and reads it here where another chat's rename or move put it, since its old id names it as it was. None when no node of practice is there, as once the node was removed, or when the graph has no such practice open."""
+        opened = self.practices.opened.get(practice)
+        if opened is None:
+            return None
+        in_graph = opened.reading.in_graph
+        node = in_graph.root if in_graph.root.path == path else in_graph.node_at_path(path)
+        return self.source(node.node_id) if node is not None else None
+
+    @idempotent
     @mcp
     @agent_tool
     def editable_facts(self, node_id: str) -> list[EditableFact] | None:

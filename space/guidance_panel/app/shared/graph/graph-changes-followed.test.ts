@@ -3,7 +3,7 @@ import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
-import { ChangesMadeHere, GraphChangesFollowed, type ChangesShown, type ChangesSpan } from '@cdd/harness/graph/graph-changes-followed';
+import { ChangesMadeHere, EditsMadeElsewhere, GraphChangesFollowed, pathAfter, type ChangesShown, type ChangesSpan, type PaneReadAgain } from '@cdd/harness/graph/graph-changes-followed';
 import { entriesToReadAgain, practiceRoots } from '@cdd/harness/graph/tree-reading';
 
 // An entry of the stories practice at path, as the explorer sends it, with the entries below it.
@@ -262,5 +262,54 @@ describe('a pane told the positions of the change log its edits were made at', (
     made.made({ first_position: 8, last_position: 8 });
     made.holdsAll({ after: 7, upTo: 8 });
     expect(made.holdsAll({ after: 7, upTo: 8 })).toBe(false);
+  });
+});
+
+// Card 17d7688e8ff0: a chat renamed the epic chosen in the Content Viewer, and the viewer kept the old epic, since it held
+// the node by an id that names it as it was. A pane follows a node it shows by its path, as the change log tells it.
+describe('a node a pane shows, followed through the edits the change log tells', () => {
+  it('should stand where a rename of it put it', () => {
+    expect(pathAfter([changed('customize-board', 'customise-board')], 'stories', 'customize-board')).toBe('customise-board');
+  });
+
+  it('should stand under the new path of a node above it that was renamed', () => {
+    expect(pathAfter([changed('sell-books', 'sell-online')], 'stories', 'sell-books/fill-cart')).toBe('sell-online/fill-cart');
+  });
+
+  it('should stand where the last of several edits put it, each taken in turn', () => {
+    expect(pathAfter([changed('sell-books', 'sell-online'), changed('sell-online/fill-cart', 'sell-online/fill-basket')], 'stories', 'sell-books/fill-cart')).toBe('sell-online/fill-basket');
+  });
+
+  it('should stand nowhere once it was removed', () => {
+    expect(pathAfter([changed('sell-books/fill-cart', null)], 'stories', 'sell-books/fill-cart')).toBeNull();
+  });
+
+  it('should stand nowhere once a node above it was removed', () => {
+    expect(pathAfter([changed('sell-books', null)], 'stories', 'sell-books/fill-cart')).toBeNull();
+  });
+
+  it('should stay where it is for an edit of a node beside it whose name starts the same', () => {
+    expect(pathAfter([changed('sell-books/fill', 'sell-books/empty')], 'stories', 'sell-books/fill-cart')).toBe('sell-books/fill-cart');
+  });
+
+  it('should stay where it is for an edit of a node of another practice at the same path', () => {
+    expect(pathAfter([changed('sell-books', null, 'ux')], 'stories', 'sell-books')).toBe('sell-books');
+  });
+
+  it('should be handed, with the read again, the edits made elsewhere that changed what the pane shows', async () => {
+    const asked: { upTo: number; changes: ChangedNodeData[] | null }[] = [];
+    const renamed = changed('customize-board', 'customise-board');
+    const pane: PaneReadAgain<ChangedNodeData> = { shows: (each) => each.path === 'customize-board', madeHere: new ChangesMadeHere(), isSaving: false, readAgain: (upTo, changes) => void asked.push({ upTo, changes }) };
+    await new EditsMadeElsewhere(pane).changedAt([renamed, changed('check-out', 'check-out')], { after: 7, upTo: 8 });
+    await new Promise((weighed) => setTimeout(weighed, 0));
+    expect(asked).toEqual([{ upTo: 8, changes: [renamed, changed('check-out', 'check-out')] }]);
+  });
+
+  it('should be handed no edits with the read again when the change log could not say which nodes changed', async () => {
+    const asked: (ChangedNodeData[] | null)[] = [];
+    const pane: PaneReadAgain<ChangedNodeData> = { shows: () => true, madeHere: new ChangesMadeHere(), isSaving: false, readAgain: (_upTo, changes) => void asked.push(changes) };
+    await new EditsMadeElsewhere(pane).rootsChanged();
+    await new Promise((weighed) => setTimeout(weighed, 0));
+    expect(asked).toEqual([null]);
   });
 });

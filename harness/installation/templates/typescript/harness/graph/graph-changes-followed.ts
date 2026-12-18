@@ -78,14 +78,32 @@ export function changesAtOrUnder(changed: NodeChanged, practice: string, path: s
   return changed.practice === practice && (atOrUnder(changed.path) || atOrUnder(changed.path_after));
 }
 
+// Where the node of practice at path stands after the edits changed, taken in the order they were made: at path when
+// none moved it, where a rename or a move of it, or of a node above it, put it, and nowhere (null) once one removed it or
+// a node above it. A pane holds a node it shows by its path, which the change log tells, never by an id that names the
+// node as it was, so a node a chat renamed is read where it is now (card 17d7688e8ff0: the Content Viewer kept an epic a
+// chat renamed, since it read it again by its old id).
+export function pathAfter(changed: readonly NodeChanged[], practice: string, path: string): string | null {
+  let now: string | null = path;
+  for (const each of changed) {
+    if (now === null) return null;
+    if (each.practice !== practice || each.path === each.path_after) continue;
+    if (now !== each.path && !now.startsWith(`${each.path}/`)) continue;
+    now = each.path_after === null ? null : `${each.path_after}${now.slice(each.path.length)}`;
+  }
+  return now;
+}
+
 // A pane that reads its content again for the edits the graph's following tells it of: which changed nodes it shows,
 // the positions of its own edits (none while it shows nothing), whether one of its own is still saving, how it reads
-// again, given the last position told, -1 when the log could not say, and what it lets go of when the log went back.
+// again, given the last position told, -1 when the log could not say, with every node the edits made elsewhere changed,
+// in the order they were made, so a node it shows is read where they put it (pathAfter), none when the log could not
+// say; and what it lets go of when the log went back.
 export interface PaneReadAgain<Changed> {
   shows(changed: Changed): boolean;
   readonly madeHere: ChangesMadeHere | null;
   readonly isSaving: boolean;
-  readAgain(upTo: number): void;
+  readAgain(upTo: number, changed: Changed[] | null): void;
   wentBack?(): void;
 }
 
@@ -129,7 +147,9 @@ export class EditsMadeElsewhere<Changed> implements ChangesShown<Changed> {
     if (this.pane.isSaving) return this.#lookAfter(OWN_EDITS_LOOKED_AT_MILLISECONDS);
     const elsewhere = this.#told.filter(({ changed, span }) => !changed || !span || this.#isElsewhere(changed, span));
     this.#told = [];
-    if (elsewhere.length) this.pane.readAgain(Math.max(-1, ...elsewhere.map(({ span }) => span?.upTo ?? -1)));
+    if (!elsewhere.length) return;
+    const changed = elsewhere.some((told) => !told.changed) ? null : elsewhere.flatMap((told) => told.changed ?? []);
+    this.pane.readAgain(Math.max(-1, ...elsewhere.map(({ span }) => span?.upTo ?? -1)), changed);
   }
 
   // Whether span holds an edit not the pane's own that changed a node it shows; its own spans are let go of either way.
