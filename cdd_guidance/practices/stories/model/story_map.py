@@ -38,7 +38,7 @@ from harness.mcp.mcp_annotations import idempotent, mcp
 from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.source_code import CallGraph
-from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEMS, StoryMapFiles, is_screen_spec_file, is_story_map_file, map_files_beside, story_path_in
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEMS, StoryMapFiles, is_screen_spec_file, is_story_map_file, map_files_beside, story_paths_in
 from cdd_guidance.practices.stories.model.term_links import ModelLinkText, term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
@@ -5162,15 +5162,16 @@ class StoryTestScenarios:
         return held
 
     def _same_stories(self, stories: List["Story"], file: str) -> List[tuple]:
-        """Each read story beside each Story of the map at its path (``story_path_in``); its scenarios placed in file at
-        the lines they were read from."""
+        """Each read story beside each Story of the map at the first of its paths the map holds (``story_paths_in``); its
+        scenarios placed in file at the lines they were read from."""
         for read in stories:
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
         # Each read story is at one path, so it is looked up there rather than compared with every story of the map.
         by_path = self._stories_by_path()
-        return [(read, story) for read in stories if (path := story_path_in(file, read.name)) for story in by_path.get(path, [])]
+        held = (next((path for path in story_paths_in(file, read.name) if path in by_path), "") for read in stories)
+        return [(read, story) for read, path in zip(stories, held) if path for story in by_path[path]]
 
     def _stories_by_path(self) -> Dict[str, List["Story"]]:
         """The map's stories by their path, worked out again only when the map holds other stories than when it was last

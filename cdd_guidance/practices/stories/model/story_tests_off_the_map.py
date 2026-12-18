@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.names_in_text import NameInText, names_found
 from cdd_guidance.practices.stories.model.story_folders import StoryFolders
-from cdd_guidance.practices.stories.model.story_map_files import story_path_in
+from cdd_guidance.practices.stories.model.story_map_files import story_paths_in
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -35,9 +35,10 @@ class StoryTestsOffTheMap:
         return [file for file in files if self._holds_story_not_held(file)]
 
     def _holds_story_not_held(self, file: Path) -> bool:
-        """Whether a story the text of file names sits at a path, its folders and its name give, the graph holds none at."""
+        """Whether a story the text of file names sits at no path, of those its folders and its name give
+        (``story_paths_in``), the graph holds a story at."""
         relative = file.relative_to(self._stories.root).as_posix() if file.is_relative_to(self._stories.root) else file.as_posix()
-        return any(story_path_in(relative, found.name) not in self._held_stories for found in self._stories.names_in_text.of(file))
+        return any(self._held_stories.isdisjoint(story_paths_in(relative, found.name)) for found in self._stories.names_in_text.of(file))
 
 
 def story_names_in(reader, file: Path, text: str) -> list[NameInText]:

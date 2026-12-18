@@ -36,11 +36,28 @@ FILES = {
 }
 
 
+# A browser story test one folder too high: in the folder of the sub-epic Gift Wrap, not in the folder of its story Gift
+# Wrap, as the board's Move Ticket test was (2026-12-18).
+WRAP_GIFTS = "story_tests/sell-books/gift-wrap/wrap-gifts.story.ui.spec.ts"
+# What a story taken off the map left in its own folder, Gift Card: its story test with no scenario, and a shared tier
+# file whose scenarios name Add Book, the story they were moved to, as Start Backlog Item's folder held (2026-12-18).
+GIFT_CARD_TEST = "story_tests/sell-books/fill-cart/gift-card/gift_card_story.test.py"
+GIFT_CARD_SHARED = "story_tests/sell-books/fill-cart/gift-card/gift-card.story.shared.py"
+LEFT_BEHIND = {
+    ".context/story-map.md": "# Story Map - Bookshop\n\n# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book\n\n## (E) Gift Wrap\n\n### (S) Shopper --> Gift Wrap\n",
+    ADD_BOOK: FILES[ADD_BOOK],
+    WRAP_GIFTS: "import { test } from '@playwright/test'\n\ntest.describe('Gift Wrap', () => {\n  test('Wrap one book', async () => {})\n})\n",
+    GIFT_CARD_TEST: 'from story_test import story\n\n# Story: Gift Card\nwith story("Gift Card"):\n    pass\n',
+    GIFT_CARD_SHARED: 'from story_tests.shared_stories import SharedStories\n\nshared_stories = SharedStories("Gift Card")\n\n\n'
+    '@shared_stories.scenario("Add Book", "Add a book as a gift")\ndef _(s):\n    @s.when("the Shopper adds a book as a gift")\n    def _(world):\n        pass\n',
+}
+
+
 class _Page:
     """The Graph app's page opened on the bookshop, by its names alone."""
 
-    def __init__(self) -> None:
-        self.project = EditedProject(FILES, formats=("markdown", "python", "typescript"), is_read=False)
+    def __init__(self, files: dict[str, str] = FILES) -> None:
+        self.project = EditedProject(files, formats=("markdown", "python", "typescript"), is_read=False)
         self.trees = {each["node"]["node_id"].split(":")[0]: each for each in self.project.call("graph.explorer_trees", filter={})}
 
     def opened(self, node_type: str, path: str) -> dict[str, Any]:
@@ -97,3 +114,27 @@ with description("a story only its story test holds, on the Graph app's page ope
         reading = self.page.project.graph.practices.named("stories").reading
         names = [node.name for node in reading.in_graph.nodes("Story")]
         expect([name for name in names if names.count(name) > 1]).to(be_empty)
+
+
+with description("story tests a story's own folder does not hold, on the Graph app's page opened by names") as self:
+    with before.all:
+        self.page = _Page(LEFT_BEHIND)
+        self.page.opened("Epic", "sell-books")
+        self.page.opened("SubEpic", "sell-books/fill-cart")
+        self.page.opened("SubEpic", "sell-books/gift-wrap")
+        self.reading = self.page.project.graph.practices.named("stories").reading
+
+    with after.all:
+        projects_closed()
+
+    with it("should give a browser story test in its sub-epic's folder to the story of the sub-epic's name, not a second story"):
+        expect([node.path for node in self.reading.in_graph.nodes("Story") if node.name == "Gift Wrap"]).to(equal(["sell-books/gift-wrap/gift-wrap"]))
+
+    with it("should give the story the scenarios of that browser story test"):
+        expect(_names(self.page.opened("Story", "sell-books/gift-wrap/gift-wrap"))).to(contain("Wrap one book"))
+
+    with it("should draw no sub-epic of the folder a story taken off the map left"):
+        expect([node.path for node in self.reading.in_graph.nodes("SubEpic")]).not_to(contain("sell-books/fill-cart/gift-card"))
+
+    with it("should draw no second story for the story on the map a scenario left in that folder names"):
+        expect([node.path for node in self.reading.in_graph.nodes("Story") if node.name == "Add Book"]).to(equal(["sell-books/fill-cart/add-book"]))

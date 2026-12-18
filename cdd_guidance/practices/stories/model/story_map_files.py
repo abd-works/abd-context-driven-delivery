@@ -275,3 +275,30 @@ def story_path_in(file: str, name: str) -> str:
     if under and under[-1] == own:
         under.pop()
     return "/".join([*under, own])
+
+
+# Where a story file's own name ends and the kind of story file it is begins: `move_ticket_story.test.md`,
+# `move-ticket.story.shared.py`.
+_STORY_FILE_KIND = re.compile(r"(?:_story\.|\.story\.)")
+
+
+def story_paths_in(file: str, name: str) -> list[str]:
+    """Each path the story called name in the story file file may have, the one ``story_path_in`` gives first. A last
+    folder named as the story is the story's own folder, or the folder of a sub-epic of the story's name holding a story
+    file one folder too high, as the board's Move Ticket browser test sat: the second path is the story of that name
+    under the sub-epic. A last folder named as the file is a story's own folder, so a story the file names that is not
+    the folder's, such as one its scenarios were moved to, is under the sub-epic above it. A join takes the first path
+    the map holds, so a story file never draws a second story of a name the map holds."""
+    first = story_path_in(file, name)
+    if not first:
+        return []
+    folders = PurePosixPath(file.replace("\\", "/")).parent.parts
+    last = folders[-1] if folders and folders[-1] != STORY_TESTS_FOLDER else ""
+    own = Name(name.strip()).kebab
+    stem = Name(_STORY_FILE_KIND.split(PurePosixPath(file.replace("\\", "/")).name, maxsplit=1)[0]).kebab
+    paths = [first]
+    if last == own:
+        paths.append(f"{first}/{own}")
+    elif last and last == stem:
+        paths.append(f"{first.rsplit('/', 2)[0]}/{own}" if first.count("/") >= 2 else own)
+    return paths

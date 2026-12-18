@@ -20,6 +20,7 @@ from cdd_guidance.practices.stories.model.story_map_files import (
     is_story_map_file,
     path_from,
     story_path_in,
+    story_paths_in,
 )
 from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_recording import StorySource, StorySources
@@ -146,7 +147,7 @@ class ProjectStoryFiles:
         # up there, never compared with every story of the map, 6 s of a whole read of this repository's story tests.
         paths = {own.path_by(None) for own in held}
         for story in self._story_map_of_code_unheard(tests).descendants.stories():
-            if story.source is None or story_path_in(story.source.file, story.name) not in paths - {""}:
+            if story.source is None or (paths - {""}).isdisjoint(story_paths_in(story.source.file, story.name)):
                 self._epic_along(merged, story).stories.append(story)
                 if from_a_map:
                     story.set_fact(NOT_ON_STORY_MAP, True)
