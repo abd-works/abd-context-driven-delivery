@@ -1,0 +1,28 @@
+{
+  "open_nodes": [],
+  "closed_nodes": [
+    {
+      "practice": "stories",
+      "path": "work-in-session/work-in-session/open-session-in-chat"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/work-in-session/show-open-session"
+    },
+    {
+      "practice": "stories",
+      "path": "read-files-in-content-viewer/read-files-in-source-view/lay-out-lines-in-source-view"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/select-repo/choose-repos-folder"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session/work-in-session/create-work-session"
+    }
+  ],
+  "open_entries": [],
+  "closed_entries": [],
+  "position": 3636
+}

@@ -1,0 +1,159 @@
+{
+  "open_nodes": [
+    {
+      "practice": "stories",
+      "path": "work-in-session/select-repo"
+    }
+  ],
+  "closed_nodes": [
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-the-tickets-on-the-board"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-ticket-and-hand-off-session"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/customize-board-workflow/define-board-workflow"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/customize-board-workflow/run-tickets-through-customized-workflow"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board/work-fidelity-outputs-on-board/integrate-practice-content-editor-apps-on-board"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/keep-cdd-version-current-in-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/generate-fidelity-outputs-in-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/review-fidelity-outputs-in-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/integrate-practice-content-editor-apps-in-chat-bar"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/capture-session-knowledge"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward"
+    },
+    {
+      "practice": "stories",
+      "path": "build-guideline"
+    },
+    {
+      "practice": "stories",
+      "path": "register-and-install-toolsets"
+    },
+    {
+      "practice": "stories",
+      "path": "draw-practice-models-on-claude-whiteboard"
+    },
+    {
+      "practice": "stories",
+      "path": "review-end-to-end-screens"
+    },
+    {
+      "practice": "stories",
+      "path": "customize-board"
+    },
+    {
+      "practice": "stories",
+      "path": "queue-prompts-for-later"
+    },
+    {
+      "practice": "stories",
+      "path": "deliver-work-with-context-guidance"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-generated-content-using-guidance-panel"
+    },
+    {
+      "practice": "stories",
+      "path": "interact-with-knowledge-graph-using-ui-components"
+    },
+    {
+      "practice": "stories",
+      "path": "map-work-into-knowledge-graph"
+    },
+    {
+      "practice": "stories",
+      "path": "review-generated-work-in-file-windows"
+    },
+    {
+      "practice": "stories",
+      "path": "connect-sessions-across-channels-and-apps"
+    },
+    {
+      "practice": "stories",
+      "path": "read-files-in-content-viewer"
+    },
+    {
+      "practice": "stories",
+      "path": "author-story-maps"
+    },
+    {
+      "practice": "stories",
+      "path": "explore-stories-in-story-ui"
+    },
+    {
+      "practice": "stories",
+      "path": "build-design-canvas-screens"
+    },
+    {
+      "practice": "stories",
+      "path": "work-in-session"
+    }
+  ],
+  "open_entries": [
+    "unassigned"
+  ],
+  "closed_entries": [],
+  "position": 3636
+}

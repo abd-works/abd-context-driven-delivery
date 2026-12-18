@@ -1,0 +1,34 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:13:09.641497+00:00",
+  "prompts": [
+    {
+      "id": "4179c12a1bb5",
+      "text": "Strategy: bug-fix, cause first, with a design the person accepted\nLevel 1: slice 1 of card df2c3ae5d212, part of the person's highest priority (9b39e3b56078); after the audit e98ca1956197 and ahead of a13c661c3073 and f04b6f7d2c2b. The person, 2026-12-18: \"Yes, edits first\"; \"the code should be EXACTLY THE SAME AND RREUSED FROMA COMMON UI NODE VIEW\"; \"MUST USE THE VIEWS\".\nKnown (card df2c3ae5d212, step 5): both pages send edits through the shared DrawnEdits, but each works out the edited node's path its own way: the Story UI keeps namedNow from graph.batch's answer (story-map-client.ts 337-409); the Knowledge Graph uses placeOf (node-graph-views.tsx 45) and guesses a dragged node's new place with besidePlace (node-graph-view.tsx 161), the likely source of the short path show-board-quickly (card 24d27808cefb, TestFixes: read its commits and report first and do not redo its fix). Read the audit's list (.context/cdd-architecture-exceptions.md, letter d) for every other place a page builds a path or file for an edit.\nGoal: the generated base node view (harness/installation/templates/typescript/harness/graph/node-view.tsx with drawn-edits.ts) holds the one way an edit is named: by the path and file the graph last answered for that node, kept current from each edit's answer and each graph change. The Knowledge Graph, the Story UI, the File Explorer and the Content Viewer send rename, add, remove and move through it and keep no path keeping, path building or guess of their own; the old code (namedNow, placeOf's own building, besidePlace) is removed in the same change with every caller moved, no alias left. A move's new place comes from the graph's answer, never from the page. Add the rule in one paragraph to cdd_architecture.md under Node edits are drawn at once.\nDone: scenarios for it through the node tools under Generate Base UI Components For Knowledge Graph Nodes; failing page tests first on a fixture with an epic nested two deep (rename, remove and move from the Knowledge Graph and from the Story UI name the same whole path); the fix; npx vitest run on the touched tests in space/guidance_panel/app and cdd_guidance/practices/stories/client/story_editor passing; the generated copies made again by the installer's writer, not by hand; commit only your paths, push. Never touch the person's browser tab; do not restart the cdd server.\nCode area: harness/installation/templates/typescript/harness/graph, space/guidance_panel/app (knowledge-graph, file-explorer, content-viewer, shared/graph), cdd_guidance/practices/stories/client/story_editor.",
+      "steps": [
+        {
+          "text": "Read the architecture, the audit's letter d list and TestFixes' commits for 24d27808cefb",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios through the node tools, then failing page tests on a twice-nested epic",
+          "state": "pending"
+        },
+        {
+          "text": "Move path keeping into the generated base view; all four pages send through it",
+          "state": "pending"
+        },
+        {
+          "text": "Remove namedNow, placeOf's building and besidePlace with every caller",
+          "state": "pending"
+        },
+        {
+          "text": "Architecture paragraph, tests passing, commit only own paths, push, report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Refactor",
+      "title": "Every page names an edit by the path the graph gave, through the generated base view"
+    }
+  ]
+}

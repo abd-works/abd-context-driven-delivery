@@ -164,6 +164,9 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 // Moving Among Its Siblings
 + moved_after(other: PersistentNode): Any
 
+//
++ child_saved(child: ModelNode): Any
+
 ## FieldText
 
 *FieldText* is the text an edit gives one field of a node, read as the type the node's kind says the field holds (`PersistentNode.editable_fields`): text as it is, a list, a mapping, a number or a yes or no as JSON. It refuses a field the kind does not write (*FieldNotEditable*), saying which tool edits it or why none does, and text that writes no value of the field's type (*FieldTextUnreadable*), before any line is written.

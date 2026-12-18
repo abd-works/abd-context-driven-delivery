@@ -1,0 +1,190 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:11:10.137943+00:00",
+  "prompts": [
+    {
+      "id": "ea3fcbc64ee2",
+      "text": "Strategy: bug-fix. Level 5 (nothing is broken; weaknesses the review of card 3df325369ff6 found, one cause: how a card's strategy is read and said). From the review of 89f2e0f8c, ea2102dc9, 015e11306, ab2a413fe.\nGoal:\n(1) Once a chat was given a strategy's Cards and Rules, a later card of the same strategy cut by that chat is answered with the strategy's name and file only, until the strategy's file changes or the chat starts again; today Queue._cut moves _LAST_CARD_CUT on every cut, so a lead cutting cards one call at a time gets the whole text on every card.\n(2) queue.hand_out says, for a card whose named strategy CDD does not keep (such as 'bugfix'), that the strategy was not found and lists the ones there are, so the robot does not work without one.\n(3) A card's strategy is read only from a line that starts with 'Strategy:', never from those words inside a sentence (card_strategy.py _STRATEGY_NAMED).\n(4) The scenarios of Cut Cards With Strategy In Hand write the name as 'bug-fix', through the node tools.\n(5) A robot's other_cards leave out cards waiting on the person or another chat.\nDone: a failing unit example first for 1, 2, 3 and 5 in tools/prompt_queue/strategy_in_hand_spec.py, the fixes, the examples passing with scripts/test.ps1 -Path; the mod's tests pass if prompt-queue.ts changes; commit only your paths, push; name what needs a reinstall or restart without doing either.\nCode area: tools/prompt_queue (card_strategy.py, prompt_queue.py, hooks/queue/prompt-queue.ts), cdd_guidance/practices/kanban/strategy.py, story_tests/queue-prompts-for-later/plan-queue-with-strategy/cut-cards-with-strategy-in-hand/.",
+      "steps": [
+        {
+          "text": "Correct the scenarios of Cut Cards With Strategy In Hand through node tools\n(1) the strategy's name written bug-fix\n(2) a strategy given once stays in hand until its file changes or the chat starts again\n(3) a hand-out names a strategy not found and lists those there are\n(4) a strategy is read only from a line starting Strategy:\n(5) other cards leave out cards waiting on the person or another chat",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing examples first in tools/prompt_queue/strategy_in_hand_spec.py for (1), (2), (3) and (5)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix, done.\n(1) StrategyReadings.is_in_hand: read or given since the strategy's file last changed (Strategy.changed_at) and since the chat started; forget() at the chat's start, called by the band through the new queue.chat_started. Giving Cards and Rules counts as read. _LAST_CARD_CUT and Queue._keep's beside are gone.\n(2) CardStrategy reads only a line of its own starting Strategy:; not_found says a name no strategy file has and lists those kept; hand_out carries strategy_not_found, and the band's words say it (\"Card's strategy not found\").\n(3) other_cards keeps only Item.is_to_do cards.\n(4) Model cards through ooad-class node tools (stubs filled by hand, graph.synch clean); card prose by hand, since no node tool writes a card's paragraph.\nReferences: card_strategy.py, strategy.py, prompt_queue.py, prompt-queue.ts, queue-client.ts, tools-model.md, kanban-model.md.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[interruption] The person, 2026-12-18, after answering in chat \"Do you accept the five-point design as written, or do you want it changed?\" for card 100e3cb8b7f8: \"YES and why wasnt this an approval message?\". The robot TestFixes stopped for the person's answer on its design and the lead asked it only in chat prose, three times, so it never showed among the decisions the band lists.\nGoal: when a robot's report stops on a question for the person (a design to accept, a choice), the queue's words (queue-instructions.md, the robot brief, the hand-out and report rules) tell the lead to file it at once as a [human review] step on that card with item.add_step, in the review form, and the robot brief tells the robot to file it itself before it stops; the chat reply only points to it.",
+          "state": "done",
+          "title": "A robot's question for the person is filed as a decision, never only asked in chat"
+        },
+        {
+          "text": "Run the touched specs and the mod's tests, commit only my paths, push, report",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: the code does what the commit messages say, and every new behaviour has an example that would fail without it. The reviewer read the commits and specs and ran nothing.\n\nProblems, all small:\n- The queue marks a strategy as given before the lead has seen the answer. If that reply is lost (a failed call, a chat restart at that moment), the lead never gets that strategy's Cards and Rules and has to read it with queue-planning.strategy. Affects the lead only, rarely.\n- The band calls queue.chat_started when it reads the queue at its start. If that also runs on a window reload, the lead gets the Cards and Rules again on each reload: extra text, not wrong behaviour. Not checked how often it runs.\n- \"In hand\" ends on any touch of the strategy file, such as a branch switch. The effect is only a repeat of the Cards and Rules.\n- No example shows the queue.chat_started tool itself ending the hand; it is covered only through StrategyReadings.forget and the band's test.\n- Old queue files may keep an unused last_card_cut key. It does no harm, and nothing removes it.\n- The query StrategyInHand._strategy_part also writes the reading, which is easy to miss when reading the code.\n\nChoices:\n1. Keep as is, and add one example that calls queue.chat_started and then cuts a card (recommended: cheap, closes the one gap in proof; queued as a card for robot Queue).\n2. Also record the reading only after the answer is returned. This closes the lost-reply gap but tangles Queue._cut.\n3. Keep as is with nothing more.\n\nReferences: commits fee8f609e, bc22c613d, 924bb787b, 273761e5f. tools/prompt_queue/card_strategy.py (StrategyInHand._strategy_part, CardStrategy.not_found); cdd_guidance/practices/kanban/strategy.py (StrategyReadings.is_in_hand, forget, Strategy.changed_at); tools/prompt_queue/prompt_queue.py (Queue._cut, Queue.chat_started, Queue._keep); tools/prompt_queue/hooks/queue/prompt-queue.ts:603 (readQueueAtStart); tools/prompt_queue/strategy_in_hand_spec.py; tools/prompt_queue/hooks/queue/register.test.tsx:638.",
+          "state": "done",
+          "title": "Safe to keep: a strategy is given once and kept in hand; five small gaps, none causes wrong work"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Strategy in hand: say it once, and say when a card's strategy is not found"
+    },
+    {
+      "id": "f2385e23f49f",
+      "text": "Strategy: bug-fix\nLevel 5 (nothing is broken; a gap in proof the review of card ea3fcbc64ee2 found in fee8f609e, bc22c613d).\nGoal: (1) one example in tools/prompt_queue/strategy_in_hand_spec.py that calls the tool Queue.chat_started and then cuts a card, showing the strategy's Cards and Rules are given whole again; today only StrategyReadings.forget and the band's test (register.test.tsx:638) cover it. (2) Say in the report, from the code, when readQueueAtStart (tools/prompt_queue/hooks/queue/prompt-queue.ts:603) runs: only at a chat's start, or also on a window reload; if also on reload, say so for the person and change nothing. (3) Old queue files may hold an unused last_card_cut key that Queue._keep carries along: drop it on the next save, with an example.\nNot on this card: recording the reading only after the answer is returned; that waits on the person's choice in the review summary of ea3fcbc64ee2.\nDone: the examples fail first and then pass with scripts/test.ps1 -Path on the touched specs; commit only your paths, push; name heavy and e2e specs without running them.\nCode area: tools/prompt_queue (prompt_queue.py, card_strategy.py, strategy_in_hand_spec.py).",
+      "steps": [
+        {
+          "text": "Failing examples in strategy_in_hand_spec.py: a card cut after queue.chat_started gives the strategy's Cards and Rules whole again; a save drops an old file's last_card_cut",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Drop last_card_cut in Queue._keep, so the next save of an old queue file leaves it out",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Read from the code when readQueueAtStart runs, for the report; change nothing\nFound: it runs at session.start (register.tsx:63), so at a new chat, a restart, and a plugin reload that raises session.start. It also runs when the band draws a queue it never read in this chat (readUnreadQueue, register.tsx:224, prompt-queue.ts:620), which the code names as \"after a reload that raised no session.start\". So a reload that loses the band's stored queue also forgets the chat's strategies, and its next card of each strategy brings the whole Cards and Rules again. A reload that keeps the band's stored queue does not. Nothing changed.",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched specs, commit only my paths, push",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: after a chat starts again the queue gives a strategy's Cards and Rules whole once more, an unused key is dropped from old queue files, and renaming a robot no longer fails.\n(1) Nothing new tests the rename fix. If a later change removes the same argument again, every robot rename fails with the same error and no test says so first.\n(2) The test of the dropped key checks only that the old key is gone, not that the robots' themes, kinds, sessions and pauses stay. If the list of dropped keys is widened by mistake, a queue file could lose those with no test failing.\n(3) The card also asked for a statement of when the queue is read at a chat's start; it is in the robot's report, not in a commit, which is what the card asked.\nChoices: (a) recommended: keep both commits and add the two missing checks on one small card for Queue, a few minutes each. (b) Accept as is: works today, but rename can break again unseen. (c) Take the argument out again: not recommended, since the rename still needs it and its removal was an oversight.\nReferences: 7f2733181, da7b6a06d, bc22c613d; tools/prompt_queue/prompt_queue.py lines 134-136 (_RETIRED_KEYS), 2741 (rename), 2928-2934 (_keep), 2609; strategy_in_hand_spec.py 112-131; robot_session_spec.py 111; bot_rename_spec.py.",
+          "state": "done",
+          "title": "Safe to keep: the queue repeats a strategy after a chat restart, and robot renames work again; two tests are thin"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Prove queue.chat_started ends a strategy in hand"
+    },
+    {
+      "id": "f49a001b2135",
+      "text": "Strategy: bug-fix\nLevel 5 (nothing is broken; two gaps the review of card f2385e23f49f found in 7f2733181 and da7b6a06d).\nGoal: (1) An example in tools/prompt_queue/bot_rename_spec.py: a rename writes the robots' themes, kinds, sessions and pauses in the same save as its cards; show it fails with the second argument of Queue._keep taken away (say so in the report). (2) The retired-key example in strategy_in_hand_spec.py also checks that prompts and a robot's theme are still in the file after the save that drops last_card_cut.\nDone: both examples seen failing for the right reason, then passing with scripts/test.ps1 -Path on the two specs; commit only your paths, push; name heavy specs without running them. Do not restart the cdd server.\nCode area: tools/prompt_queue (bot_rename_spec.py, strategy_in_hand_spec.py).",
+      "steps": [
+        {
+          "text": "bot_rename_spec: example that a rename writes cards, theme, kind, session and pause under the new name in one save; seen failing with _keep's second argument ignored (3 failed), then passing",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "strategy_in_hand_spec: the save that drops last_card_cut keeps the cards and each robot's theme; seen failing with _keep writing only prompts, then passing",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run both specs (50 examples pass), commit only the two spec files and push: e4abb631a",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] The work is safe to keep: it adds checks to two spec files, changes no production code, and both files pass (50 examples, under 1 second).\n\nProblems:\n- The commit message reads as a bug fix, but the commit only adds examples that pass on the code already there. They were not seen failing first, so if a real defect lay behind this card, nothing here proves it was fixed.\n- The rename example checks only the first save. If a rename later saves twice, a bad second save would go unnoticed by this example; the neighbouring example that counts the saves covers it.\n- The commit's attribution line names a different model than the one that wrote it. It does not affect the code.\n\nChoices:\n1. Keep as is (recommended): the examples are small and fast and hold real behaviour, the cards, theme, kind, session and pause moving to the new name in one save.\n2. Ask Queue whether a defect lay behind the card, and if so have it show these examples failing on the commit before the fix.\n\nReferences: commit e4abb631a; tools/prompt_queue/bot_rename_spec.py (context \"that the robot has a kind, a session and is paused\"); tools/prompt_queue/strategy_in_hand_spec.py (about line 124, two new examples).",
+          "state": "done",
+          "title": "Safe to keep: it only adds passing checks to two spec files"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Tests that hold the robot rename fix and the kept queue keys"
+    }
+  ]
+}

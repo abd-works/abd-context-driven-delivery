@@ -1,0 +1,644 @@
+{
+  "prompts": [
+    {
+      "id": "5ad6250e5a80",
+      "text": "The person, 2026-12-16: \"We need to fix this asap eg all runs need to be tracked starting now and even convert any missing\". Priority 1: without it no eval trial and no new card can be measured, and each day lost is history that has to be converted again.\n\nToday the live queue writes only a thin record, ~/.claude/cdd-chats/<chat>/robot-runs.jsonl (robot, card, tokens, seconds, outcome), from bot.record_run; the lead's own runs are not recorded at all, nor why a run stopped, nor a digest. The full record exists only as research scripts run by hand: .sessions/_backlog/corrections/research/convert_runs.py (with convert_runs_spec.py), run_record.py, card_digests.py and place_runs.py, which placed converted runs in .sessions/<session>/queue-archive/runs.jsonl for 14 sessions (uncommitted).\n\nOwner, as decided in .sessions/_backlog/corrections/evals-model.md (\"Where the code goes\") and .context/grill-answers.md (\"Run records live beside the card archives\", \"A run ends at a stop, and the stop reason is recorded\", \"The lead's own work on a card must be recorded as a run too\"): the prompt queue records the runs (tools/prompt_queue: bot.record_run and the end of a lead turn write a RunRecord; done, reopen, interruption and send-back write a QueueEvent; item.add_interruption keeps the person's message id), and harness/evals/traces holds RunRecord, Digest, QueueEvent, RunLog, Outcome, CardTrace. Dependencies run one way: tools/prompt_queue -> harness/evals -> harness/graph, harness/metrics.\n\nDone means: a robot run and a lead run made after the change each appear in .sessions/<session>/queue-archive/runs.jsonl with the converter's fields (why_stopped, interruptions, digest path and digest), and the runs between the converter's last converted run and the switch-over are converted with convert_runs.py and placed, so there is no gap. Nothing of CDD's is written under ~/.claude. Retiring the old robot-runs.jsonl and the other old mechanisms is phase 3, a later card.",
+      "steps": [
+        {
+          "text": "Read the research scripts and their output as the format to match, and the current Bot.record_run and Queue.robot_runs in tools/prompt_queue; write the story and scenarios (sub-epic Record Runs On Cards under Queue Prompts For Later) with the node tools, then the failing story test (a robot run and a lead run end, and each is found in the session's queue-archive/runs.jsonl with why it stopped and its digest)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "markdown",
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Move RunRecord, Digest, QueueEvent and RunLog into harness/evals/traces in the CDD architecture, with the converter's logic, not a second copy of it",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Make bot.record_run and the end of a lead turn write the record beside the queue archive, and done, reopen, interruption and send-back write queue events",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Convert and place every run since the converter's last converted run, so no run is missing; commit the session run files",
+          "state": "done"
+        },
+        {
+          "text": "Replay: done in a scratch session on the real transcripts (Ledger's robot run b9c72539-a111f9ff-1 stopped_not_done from the queue, 167 tool calls; lead run b9c72539-lead-208 turn_ended; a done event). Left to the lead after reinstall and restart: one robot turn and one lead turn that names a card each add a line to .sessions/graph-fixes/queue-archive/runs.jsonl, item.done adds one to events.jsonl; then run the converter once more for the runs between 2026-12-17T06:30Z and the restart (python -m harness.evals.traces.converter --repo . --sessions .sessions --since 2026-12-16 --changed-since 2026-12-17T06:00:00+00:00), which merges by run id.",
+          "state": "in_progress"
+        },
+        {
+          "text": "[review summary] Keep it, but it must not go live until one problem is fixed: two chats or robots finishing at the same moment can wipe each other's recorded runs.\n(1) Every turn end rewrites the session's whole run file without a lock, so two at once lose runs, and a half-written file makes every later recording fail.\n(2) After a cdd server restart, the first turn end reads the whole transcript (up to 3 GB) and the person's turn waits on it.\n(3) A lead turn that works a card without calling a queue tool records nothing.\n(4) A lead run is read at turn end, maybe before its last lines are written, so its end and final report can be cut short.\n(5) Run numbers can drift from the converter's, so the same run is kept twice.\n(6) No test covers reading a growing transcript, a restart, or matching numbers.\nChoices: fix (1) and (2) on one card before merging to main (recommended: they lose runs or stall every turn); (3) to (6) on a second card after.\nReferences: a91e7c3c4, 560ba6b72, 76600b948, 1ad31420f; harness/evals/traces/run_log.py RunLog.recorded, merged (60-91); transcript.py RunStarts, _StartsRead (28-30, 180-231); tools/prompt_queue/prompt_queue.py Queue.record_lead_run, _record_robot_run (~2162-2191); hooks/queue/prompt-queue.ts finishTurn (1204).",
+          "state": "pending",
+          "title": "Keep it, but fix the unlocked rewrite of the run file before it goes live"
+        }
+      ],
+      "robot": "Ledger",
+      "title": "Every robot and lead run is recorded from now on, beside the queue archive"
+    },
+    {
+      "id": "98eca488ab21",
+      "text": "The person, 2026-12-16: all runs tracked starting now, and anything missing converted. Priority 1, after the run records card: card outcomes (the measures and violations each card added or removed) stop at 2026-12-12, because the graph history refs/graph-history/main is built only by a research script run by hand (.sessions/_backlog/corrections/research/graph_history.py, still catching up in the background, 841 commits so far), and card_outcomes.py and graph_deltas.py are run by hand after it.\n\nOwner, as decided in .sessions/_backlog/corrections/evals-model.md: harness/graph/graph_history.py holds GraphHistory and GraphDelta (in the graph module, which knows nothing of evals); harness/evals/traces holds Outcome and CardTrace, which read it.\n\nDone means: a new commit on main has its graph in refs/graph-history/main without anyone running a script; a card closed after the change has its measure and violation changes recorded beside its runs; and the history from 2026-12-12 to the switch-over is filled in with the research scripts, so the card outcomes have no gap.",
+      "steps": [
+        {
+          "text": "Review: story map (Record Runs On Cards), evals-model.md, harness/graph module context, research graph_history.py and graph_deltas.py, the e2e cadence started by the server health report as the precedent. Overlays: cdd_architecture, performance.",
+          "state": "done"
+        },
+        {
+          "text": "Write the story and scenarios for keeping each main commit's graph in the graph history, under Record Runs On Cards: done with node tools (changes 2149-2163): story Keep Graph Of Each Main Commit In History, 3 scenarios in story_tests/queue-prompts-for-later/record-runs-on-cards/keep-graph-of-each-main-commit-in-history/. The story-map.md lines wait to be committed after robot Ledger commits its sub-epic Record Runs On Cards, which HEAD does not hold yet.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing story test, then GraphHistory and GraphDelta in harness/graph/graph_history.py, with the catch-up the cdd server starts when main moved past the history: done in e5bbb078c, pushed. GraphHistoryStart asked by the server health report; GraphHistoryCatchUp runs as python -m harness.graph.graph_history; leaves the history to the research script while it committed in the last 10 minutes, then takes over from its last commit. Checked on the real ref: 186 commits behind, deltas_naming of a card in 4 s.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Once robot Ledger has committed harness/evals/traces: Outcome and CardTrace read the graph history beside a card's runs: Ledger committed a91e7c3c4; Outcome (outcome.py) and CardTrace (card_trace.py) added as new files only, in 46b9ec7a8, pushed. Read when asked, not kept, since a card's commits reach the history only once on main.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit my paths, push graph-fixes, report with the heavy specs and the gap fill still running",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: nothing can lose work or write over the graph history. But the card outcomes come out wrong in three ways, so they should not be trusted until Chronicle's next card fixes them.\n(1) About a third of main's commits come in through merges that name no card, so those cards show no outcome and their changes are blamed on others as rework.\n(2) When CDD's own code changes, the next commit's card is blamed for every measure and violation that changed, though the card did nothing.\n(3) A renamed file leaves its old nodes in the graph for good.\nSmaller: a catch-up that keeps crashing is only written to its log and retried every 10 minutes, a full read each time; the catch-up process rarely idles long enough to stop, so it holds about 1.5 GB all day; reading an outcome reads all the history, not just the 14 days it needs; one test passes without the behaviour it names, and nothing tests merges, renames or a change of CDD's code.\nChoices: fix the three wrong outcomes first, on one card, each with a failing test (recommended: outcomes are what the evals read); then the crash, memory and speed on a second card.\nReferences: e5bbb078c, 46b9ec7a8; harness/graph/graph_history.py GraphHistory._message (193), GraphHistoryCatchUp.caught_up (294-309), _commit_read (335), GraphHistoryStart.started_when_behind (391-403), main() idle default (455), _deltas and _made_on_main (216-236); harness/evals/traces/outcome.py Outcome.of (39); the story test's second scenario.",
+          "state": "pending",
+          "title": "Safe to keep, but card outcomes are wrong until fixed"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chronicle",
+      "title": "Each commit adds its graph to the graph history, and each closed card records its changes"
+    },
+    {
+      "id": "cba75f4aad1e",
+      "text": "Eval theme 1, step 5 of .sessions/_backlog/corrections/evals/eval-process.md. The proof of 2026-12-17 (proof-2-2026-12-16.md) found 4 of the 8 cases the person raised missing their first fix commit (b12d6d916a48, 625e2e930783, 283f5dc7c4af, 38fd22cd4daa; a59bd15ae and 8d411cbec are not listed at all), and case cca7f15a0a3a has no fix commit (6947ac77e looks like it). Earlier capture errors: #11, #18, #50 have no person_said; #44 and #59 are misclassified; #4 is about a report. The 32 earlier open codes have no line numbers. Done means: cases.jsonl holds the right commits and words for each, and every open code points to its evidence by file, lines and quote, as the Evidence class of evals-model.md says. Change only the files in the theme's folder.",
+      "steps": [
+        {
+          "text": "Correct the fix commits and the person's words of the cases named, from the cards and git log",
+          "state": "pending"
+        },
+        {
+          "text": "Reclassify #44 and #59 and give #4 its reason, or keep them back with the reason",
+          "state": "pending"
+        },
+        {
+          "text": "Add file, lines and quote to the 32 earlier open codes",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Are theme 1's case records right now?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Proof",
+      "title": "Theme 1's case records are correct and every open code has its lines"
+    },
+    {
+      "id": "526ecbe47626",
+      "text": "[decision required] Eval theme 1, step 7. Two cases need a heavy spec, run on the fix commit and on the done code with the spec copied in: 978e80c04a20 (harness/apps/app_server_heavy_spec.py on 8744827ab and 0747aa499, about 1 to 2 minutes) and 791212d98a69 (harness/graph/drawings_in_git_heavy_spec.py on bd8dc75f2 and 4079d3a2a, about 1 minute); run them only on the person's yes, in a scratch worktree. Two need a walk: 283f5dc7c4af (press + on the Story Map, name an epic, see it in the tree at once without saving) and cca7f15a0a3a (a narrow pane header keeps its close button in view). Done means each is check proven or kept back with its reason in cases.jsonl.",
+      "steps": [
+        {
+          "text": "[human review] May the two heavy specs run now, about 3 minutes?",
+          "state": "pending"
+        },
+        {
+          "text": "Run the two heavy specs on their done and fix commits in a scratch worktree",
+          "state": "pending"
+        },
+        {
+          "text": "Walk the two screen cases on their done and fix commits and record what each shows",
+          "state": "pending"
+        },
+        {
+          "text": "Set each case's status and check in cases.jsonl",
+          "state": "pending"
+        }
+      ],
+      "robot": "Proof",
+      "title": "Theme 1's last 4 checks are proven"
+    },
+    {
+      "id": "b379a1155de3",
+      "text": "Eval theme 1, step 6. Read the 26 active cases with their runs (the run records Ledger [5ad6250e5a80] writes beside each queue archive, and the converted history) and find where in the build process the robot called the card done without the real outcome: which check it skipped, which instruction told it it was enough, what the close let through. Group the findings by cause, and name for each the deterministic part (a close check that could refuse it) and the guidance part (practice, pattern or robot brief text). Starts once Ledger's run records are committed. Done means a short root-cause note in the theme's folder, each cause with the cases it explains and where its fix belongs.",
+      "steps": [
+        {
+          "text": "Read each active case's runs and the card's own words at close",
+          "state": "pending"
+        },
+        {
+          "text": "Group the causes and check each explains at least two cases",
+          "state": "pending"
+        },
+        {
+          "text": "Name where each cause's fix belongs: a close check, the practice or pattern guidance, or the robot brief",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Are these the causes, and their fixes in the right place?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Proof",
+      "title": "Why robots say done without the real outcome: the root cause"
+    },
+    {
+      "id": "c87c50a313de",
+      "text": "Eval theme 1, step 8. Make the fixes the root-cause note names and the person agreed: a deterministic close check first where one can refuse the failure, then the guidance in its own home (cdd_guidance practice or pattern markdown, the robot brief). Never a note or a memory. Done means each fix is committed with the cases it should end, and the held-out cases were not read while changing it.",
+      "steps": [
+        {
+          "text": "Write the failing check or story test for the deterministic part first",
+          "state": "pending"
+        },
+        {
+          "text": "Make the close check refuse the failure",
+          "state": "pending"
+        },
+        {
+          "text": "Change the guidance where the note says, through its own source",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Is the fix what was agreed?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Proof",
+      "title": "Theme 1's fix made where the failure comes from"
+    },
+    {
+      "id": "144ccaec7159",
+      "text": "Eval theme 1, step 9. Run each check-proven active case from its start commit in a fresh worktree with the changed guidance, grade each by its check, never by the robot's report, and record each trial in trials.jsonl with its run record. Guidance needs several trials per case. Done means a pass rate per case and for the theme, compared with before the fix.",
+      "steps": [
+        {
+          "text": "Start one trial per proven case from its start commit",
+          "state": "pending"
+        },
+        {
+          "text": "Grade each by its check and record the trial",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Did the fix help, and what is next?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Proof",
+      "title": "Theme 1's first trial round"
+    },
+    {
+      "id": "283b3320e9c2",
+      "text": "Eval theme 2, step 6: the deterministic root cause, investigated before any fix. validate refuses cdd_architecture, tdd and performance by slug (server.log 2026-12-16 lines 117868 and 117904); the CDD architecture's 64 rules and Performance's 11 were never counted, and TDD showed 4 of 70. Find out: do a ticket's chosen overlays (ticket.choose_overlays) run the pattern's and supplements' rules inside validate of a practice, so the gap is only the slug, or do those rules never run at close at all; and what a close checks today. Done means a short note in the theme's folder with the answer, the evidence and the fix's choices for the person. No code changes.",
+      "steps": [
+        {
+          "text": "Read how validate, the overlays and a card's close choose which rules run",
+          "state": "pending"
+        },
+        {
+          "text": "Run validate on a file the architecture audit names, with and without the overlay, and record what it reports",
+          "state": "pending"
+        },
+        {
+          "text": "Write the note with the answer and the choices",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Which fix do we take?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gauge",
+      "title": "Does validate ever run the pattern and overlay rules at close? The root cause, found"
+    },
+    {
+      "id": "755b6b39432c",
+      "text": "Eval theme 2, steps 2 and 3. Three kinds were found only in the person's words, with no card: worked without reading the code and context it was given, made artifacts without the templates and guidance, skipped the Performance overlay. And the violation figures stop at 2026-12-12. Find the cards that show those kinds, open code them with evidence (file, lines, quote), and once Chronicle [98eca488ab21] has filled in the card outcomes, count the closed-without-the-rules cards of 2026-12-12 to now. Done means codes.jsonl and theme-2-cards.jsonl updated, saturation checked again, and the sub-pattern counts in the README current.",
+      "steps": [
+        {
+          "text": "Find and open code the cards of the three kinds found only in the person's words",
+          "state": "pending"
+        },
+        {
+          "text": "Count the closed-without-the-rules cards since 2026-12-12 from the filled-in card outcomes",
+          "state": "pending"
+        },
+        {
+          "text": "Check saturation and update the README's counts",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Do the kinds and counts read right?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gauge",
+      "title": "Theme 2's codes cover what the person said and the days with no figures"
+    },
+    {
+      "id": "f2bfc1c5571b",
+      "text": "Eval theme 2, step 7. Prove each active case's check in cases.jsonl: it fails on the done commits and passes on the fix commits, run in a scratch worktree, unit tier and vitest only; list heavy, e2e and walks for the person's yes. The object-model cases need validate with the CDD architecture, which waits on the root-cause fix. Done means each active case is check proven or says what it still needs.",
+      "steps": [
+        {
+          "text": "Prove the code checks in a scratch worktree",
+          "state": "pending"
+        },
+        {
+          "text": "List the heavy, e2e and walk checks with their time",
+          "state": "pending"
+        },
+        {
+          "text": "Set each case's status and check in cases.jsonl",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gauge",
+      "title": "Theme 2's 20 active checks are proven"
+    },
+    {
+      "id": "4b7945a5bfe0",
+      "text": "Eval theme 2, step 8. Make the fix the person chose from the root-cause note: validate and the close run the pattern and overlay rules, then the guidance in its own home. Done means each fix committed with the cases it should end, held-out cases unread.",
+      "steps": [
+        {
+          "text": "Write the failing check or story test first",
+          "state": "pending"
+        },
+        {
+          "text": "Make validate and the close run the pattern and overlay rules",
+          "state": "pending"
+        },
+        {
+          "text": "Change the guidance where the note says",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Is the fix what was agreed?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gauge",
+      "title": "Theme 2's fix made where the failure comes from"
+    },
+    {
+      "id": "e699471dfb28",
+      "text": "Eval theme 2, step 9. Run each check-proven active case from its start commit with the fix, grade each by its check, and record each trial with its run record. Done means a pass rate per case and for the theme.",
+      "steps": [
+        {
+          "text": "Start one trial per proven case",
+          "state": "pending"
+        },
+        {
+          "text": "Grade each by its check and record the trial",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Did the fix help, and what is next?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gauge",
+      "title": "Theme 2's first trial round"
+    },
+    {
+      "id": "6c31ff6077c5",
+      "text": "From the review of card 98eca488ab21. Card outcomes come out wrong three ways: (1) a merge commit on main names no card, so the cards it brings in (about 31% of main's commits in 14 days) show no outcome and their changes count as rework by no card; give a merge's Cards: line every card named in the commits it brings in (source^1..source), at GraphHistory._message (graph_history.py line 193). (2) When the catch-up starts on newer CDD code, the next entry compares graphs read by two code versions and blames the next card for every changed measure and violation; when 'Built by CDD' differs from the last entry's, first commit a fresh read of the same source with no Cards: line (GraphHistoryCatchUp.caught_up, lines 294-309). (3) git diff --name-only reports only a renamed file's new name, so the old file's nodes stay; add --no-renames (_commit_read, line 335). Done means each has a failing test first and passes, including a catch-up across several commits.",
+      "steps": [
+        {
+          "text": "Write the failing tests: a merge's cards, a change of CDD's code version, a renamed file, a catch-up across several commits",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Fix the three in graph_history.py",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Do card outcomes now name the right card?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Chronicle",
+      "title": "Card outcomes name the right card: merges, CDD code changes and renamed files"
+    },
+    {
+      "id": "149e58950033",
+      "text": "From the review of card 98eca488ab21. (4) A catch-up that keeps crashing writes only to catch-up.log and the server restarts it about every 10 minutes, reading the whole graph each time: show the failure in the health report and stop retrying the same commit (GraphHistoryStart.started_when_behind, lines 391-403). (5) Main moves several times an hour, so the 30-minute idle wait is rarely reached and the process holds about 1.5 GB all day: measure it and shorten the wait to about 5 minutes (main() idle default, line 455). (6) Outcome reads every later history entry and lists all of main on every call: stop at the end of the 14 days (_deltas and _made_on_main, lines 216-236; outcome.py Outcome.of line 39). (7) The 'one catch-up started' scenario passes from the once-a-minute guard alone: make it test the already-running check. Done means each with a failing test first.",
+      "steps": [
+        {
+          "text": "Write the failing tests for the failure shown, the retry stopped, the shorter idle wait and the 14-day read",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Fix them and measure the catch-up's memory",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Is the catch-up's failure seen, and its memory and speed right?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Chronicle",
+      "title": "The graph history catch-up says when it fails, frees its memory and reads only what it needs"
+    },
+    {
+      "id": "27770de455a8",
+      "text": "From the review of card 5ad6250e5a80; must be done before the run recording is merged to main. (1) RunLog.recorded/merged (harness/evals/traces/run_log.py 60-91) reads runs.jsonl and rewrites it whole with write_text, unlocked and not atomic: a robot and the lead ending at once, or two chats in one session, or the converter, lose each other's runs, and a reader catching a half-written file raises RunLogUnreadable so every later recording fails. Hold the queue's own file lock, write a temp file and replace it, and append when the run id is new. (2) RUN_STARTS keeps the read offset only in memory, so the first turn end after a restart reads the whole transcript (up to 3 GB), and finishTurn (prompt-queue.ts 1204) awaits queueRecordLeadRun before refreshing the queue, so the person's turn hangs: keep the offset and run count on disk per transcript, and do not await the recording. Done means a failing test first for two writers at once, a restart, and a growing transcript, then passing.",
+      "steps": [
+        {
+          "text": "Scenarios: add to Record Lead Run Beside Queue Archive (sub-epic Record Runs On Cards) that two runs recorded at the same moment are both kept, that a lead turn after a cdd server restart reads only what it wrote and is numbered after the runs before it, and that the turn ends without waiting for the recording; with the scenario node tools",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing tests: run_log_spec (two writers at once keep both runs; a cut-short runs file is still recorded to; a new run id is appended, the file never rewritten), transcript_spec (a RunStarts made again from its kept file reads on from the offset and numbers on), the story tests of the new scenarios, and the mod test that finishTurn refreshes the queue without waiting on record_lead_run",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "tdd"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix: RunLog holds the lock beside runs.jsonl (LockFile, as JsonFile.held) for each change, appends a new run id and swaps in a rewritten file (FileSwap) otherwise; RunStarts keeps each transcript's offset, starts and run count in the session's queue-archive/transcript-reads.json (git-ignored), never under ~/.claude, with no process-wide RUN_STARTS; finishTurn sends record_lead_run without awaiting it",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs and story tests and the mod test, update harness/evals/traces module-context, commit with the card id and push graph-fixes",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "[review summary] Safe to put live: every writer of the run and event files holds the lock from its read to its write, nothing is written under ~/.claude, and failures still reach the person.\n(1) A reader holding the run file open on Windows blocks the swap; after 5 seconds the recording fails, and a robot run is then missing from the session's run file.\n(2) The first turn end in a new or switched session still reads the lead's whole transcript once, and two turn ends can both start that read; the turn does not wait, but the server is busy.\n(3) The test for two runs at once does not force them to overlap, so it would pass on the old code.\n(4) A damaged read-offsets file fails every later recording (backlog).\nChoice: fold (1) to (3) into Ledger's running card 3798be37045e (recommended: same code, minutes of work); (4) to the backlog.\nReferences: 3692f5afc, 95d430ba2; harness/evals/traces/run_log.py:139 _lines; transcript.py:181-218 RunStarts.last_run, _keep, _StartsRead.from_json; record_lead_run_beside_queue_archive_story.test.py.",
+          "state": "pending",
+          "title": "Safe to put live; three small gaps go on Ledger's running card"
+        }
+      ],
+      "is_done": true,
+      "robot": "Ledger",
+      "title": "Recording a run never loses another's and never holds up a turn"
+    },
+    {
+      "id": "3798be37045e",
+      "text": "From the review of card 5ad6250e5a80. (3) A lead turn that works a card without calling a queue tool records nothing: fall back to the lead's in-progress cards (Queue.record_lead_run, prompt_queue.py ~2162-2191). (4) A lead run is read at turn end, maybe before its last lines are written, and never again, so its end and final report can be cut short: record the previous run again at the next turn end. (5) RunStarts drops user lines containing toolUseResult anywhere but Transcript.runs does not, so run ids drift from the converter's and one run is kept twice: one test for where a run starts, used by both (transcript.py 28-30, 180-231). (6) Specs for these. Done means each with a failing test first.",
+      "steps": [
+        {
+          "text": "Write the scenarios on Record Lead Run Beside Queue Archive for a lead turn on its card under way without a queue call, the run before recorded again whole at the next turn end, the run numbered as the converter numbers it, a first read in a new session done once, and a recording while the run file is open",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write each failing story test and spec first: the five scenarios, the two-runs-at-once test holding one writer between its read and its write, RunLog read while a swap is due, transcript_spec for one run-start test",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories",
+              "bdd"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix the code: Queue.record_lead_run falls back to the lead's cards under way and records the run before again; RunStarts reads the runs since the last recorded start with Transcript.starts_run alone and holds a reading mark; RunLog reads runs.jsonl through FileSwap.opened_to_read",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs and story test, update harness/evals/traces module context, commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Ledger",
+      "title": "Every lead run on a card is recorded whole, with the converter's numbering"
+    }
+  ],
+  "themes": {
+    "Ledger": "Recording every robot and lead run beside the queue archive (tools/prompt_queue run recording, harness/evals/traces run records)",
+    "Chronicle": "The graph history at every commit and each closed card's measure and violation changes (harness/graph/graph_history.py, harness/evals/traces outcomes)",
+    "Proof": "Eval theme 1, said done without the real outcome: its cases, checks, root cause, guidance fix and trials (.sessions/_backlog/corrections/evals/said-done-without-the-real-outcome)",
+    "Gauge": "Eval theme 2, ignored the guidance, the pattern and the rules: its codes, cases, checks, root cause, guidance fix and trials (.sessions/_backlog/corrections/evals/ignored-the-guidance-the-pattern-and-the-rules)"
+  },
+  "kinds": {
+    "Chronicle": "strategic",
+    "Proof": "strategic",
+    "Gauge": "strategic",
+    "Ledger": "strategic"
+  },
+  "is_on": true,
+  "paused_robots": [],
+  "robot_sessions": {},
+  "handoffs": [
+    "handoff-20261217T171746.md"
+  ]
+}

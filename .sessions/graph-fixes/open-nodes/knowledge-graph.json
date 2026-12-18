@@ -1,0 +1,24 @@
+{
+  "open_nodes": [
+    {
+      "practice": "stories",
+      "path": ""
+    },
+    {
+      "practice": "stories",
+      "path": "/@story-map"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward"
+    },
+    {
+      "practice": "stories",
+      "path": "move-work-forward/move-work-forward-on-board"
+    }
+  ],
+  "closed_nodes": [],
+  "open_entries": [],
+  "closed_entries": [],
+  "position": 3632
+}

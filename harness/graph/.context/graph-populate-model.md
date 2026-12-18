@@ -305,6 +305,11 @@ An edit failed partway and some of the files it wrote could not be put back (`fi
 Extends `list`. `append`, `extend`, `insert`, `pop`, and slice assignment record or remove the owner's edge. Appending a
 part makes the owner its parent.
 
+------
+----
++ put(child: ModelNode, before: str = ""): None
++ made(child: ModelNode): ChildMade
+
 ## ModelReferences
 
 Extends `list`. The objects an owner refers to without owning them, such as the stories an increment delivers. Appending
