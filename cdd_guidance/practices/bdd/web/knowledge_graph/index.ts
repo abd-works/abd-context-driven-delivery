@@ -1,4 +1,7 @@
-// The knowledge graph app's presentation of bdd nodes, kept by hand: only how that app draws them (a card, a tree line, an icon,
-// the order of children), built on the practice's generated views. It holds nothing yet, so the app draws them as the
-// generated views do; drawing of its own is added here without changing any app's imports.
-export {}
+import { BDD_NODE_KINDS } from '../generated/bdd-node-kinds';
+import { BddNodeViewGenerated } from '../generated/bdd-node-view';
+import { BDD_MARKS } from './bdd-marks';
+
+// The Knowledge Graph's presentation of BDD nodes, kept by hand: only how that app draws them. Each kind of node
+// the practice declares, drawn with the practice's generated base view, and the mark beside each kind's name.
+export const BDD_IN_THE_KNOWLEDGE_GRAPH = { kinds: BDD_NODE_KINDS, baseView: BddNodeViewGenerated, marks: BDD_MARKS };

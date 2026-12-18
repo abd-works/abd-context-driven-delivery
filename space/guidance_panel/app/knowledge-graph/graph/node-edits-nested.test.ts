@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BatchEdit } from '@cdd/cdd-shared';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
-import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
-import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
+import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { moved, removed, renamed } from './node-edits';
 import type { NodeEditing } from './node-graph-view';
@@ -41,7 +40,7 @@ function editingOnTrees() {
     posted.push(...edits);
     return { edits: edits.map(answerOf), failed: false, files_written: [], files_waiting: [], formats_written: [], first_position: 1, last_position: 1 } as Result;
   } };
-  const editing: NodeEditing = { views: new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated), api, sending: drawn };
+  const editing: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api, sending: drawn };
   const story = (name: string) => found(trees.entries, name);
   return { editing, posted, story };
 }

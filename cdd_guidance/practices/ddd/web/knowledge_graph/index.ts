@@ -1,4 +1,7 @@
-// The knowledge graph app's presentation of ddd nodes, kept by hand: only how that app draws them (a card, a tree line, an icon,
-// the order of children), built on the practice's generated views. It holds nothing yet, so the app draws them as the
-// generated views do; drawing of its own is added here without changing any app's imports.
-export {}
+import { DDD_NODE_KINDS } from '../generated/ddd-node-kinds';
+import { DddNodeViewGenerated } from '../generated/ddd-node-view';
+import { DDD_MARKS } from './ddd-marks';
+
+// The Knowledge Graph's presentation of DDD nodes, kept by hand: only how that app draws them. Each kind of node
+// the practice declares, drawn with the practice's generated base view, and the mark beside each kind's name.
+export const DDD_IN_THE_KNOWLEDGE_GRAPH = { kinds: DDD_NODE_KINDS, baseView: DddNodeViewGenerated, marks: DDD_MARKS };

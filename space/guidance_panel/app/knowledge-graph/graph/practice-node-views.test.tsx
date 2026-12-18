@@ -5,8 +5,7 @@ import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import type { NodeEditing } from './node-graph-view';
 import type { NodeKind } from '@cdd/cdd-node-kinds';
-import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
-import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
+import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { NodeGraphViews } from './node-graph-views';
 import { NODE_VIEWS } from './practice-node-views';
 
@@ -114,7 +113,19 @@ describe('The generated node kinds of every practice', () => {
   });
 
   it("should name a practice's kinds when its list is left out of the views", () => {
-    const withoutBdd = new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated);
+    const withoutBdd = new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH);
     expect(unregisteredIn(withoutBdd)).toContain('BDD_NODE_KINDS spec');
+  });
+});
+
+// Card 1fdf43015170: the mark beside each kind's name is drawn by the practice that declares the kind, in its
+// presentation, and the app draws only the marks of what no practice declares, such as a file or a rule.
+describe('The marks the Knowledge Graph draws beside each kind of node', () => {
+  it("should be each practice's own, from its presentation", () => {
+    expect(['Epic', 'Aggregate', 'Class', 'Observation'].map((label) => NODE_VIEWS.markOf(label) !== null)).toEqual([true, true, true, true]);
+  });
+
+  it('should be none from a practice for what no practice declares, which the app draws', () => {
+    expect(['File', 'Rule', 'Practice', 'Story shared'].map((label) => NODE_VIEWS.markOf(label))).toEqual([null, null, null, null]);
   });
 });

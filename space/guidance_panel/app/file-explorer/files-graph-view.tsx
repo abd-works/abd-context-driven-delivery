@@ -84,7 +84,7 @@ function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage;
       <NodeCommentView node={entry.node}>
         <NodeNameView node={entry.node} editing={filesPageEditing(page, page.graph.sending)}>
         <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
-          <KindMark label={entry.node.type_label} />
+          <KindMark label={entry.node.type_label} mark={NODE_VIEWS.markOf(entry.node.type_label)} />
           <span className="node-name">{labelOf(entry)}</span>
           {entry.violation_total ? <ViolationCount count={entry.violation_total} title={`${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`} /> : null}
         </button>

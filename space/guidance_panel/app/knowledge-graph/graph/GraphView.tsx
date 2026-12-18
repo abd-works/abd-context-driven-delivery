@@ -117,7 +117,7 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
               aria-pressed={isSelected}
               onClick={(event) => onSelect({ nodeId: shown.node_id }, isAlso(event))}
             >
-              <KindMark label={shown.type_label} />
+              <KindMark label={shown.type_label} mark={editing.views.markOf(shown.type_label)} />
               <span className="node-name">{labelOf(entry)}</span>
             </button>
           </NodeNameView>

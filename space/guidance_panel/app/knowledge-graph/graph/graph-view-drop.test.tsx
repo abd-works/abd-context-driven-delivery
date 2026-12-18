@@ -2,15 +2,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { cleanup, createEvent, fireEvent, render } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
-import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
-import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
+import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './pageless-graph-view';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
 const FILE = '.context/story-map.md';
-const EDITING: NodeEditing = { views: new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
+const EDITING: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
 
 function epic(name: string): ExplorerEntryData {
   const node = { node_id: `epic-${name}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: FILE, start_line: 1, end_line: 1 }, path: name.toLowerCase(), file_named_by_tools: FILE } as NodeData;

@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
-import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
-import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
+import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, type Saving, NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { PagelessGraphView } from './pageless-graph-view';
@@ -37,7 +36,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
     const drawn = new DrawnEdits(trees, (shown, said) => { trees = shown; saving = said; });
     const answered = (path: string) => (answer === 'unanswered' ? new Promise(() => undefined) : Promise.resolve(answer));
     const editing: NodeEditing = {
-      views: new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated),
+      views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH),
       api: { post: async <Result,>(path: string, body: Record<string, unknown>) => { posted.push({ path, body }); return (await answered(path)) as Result; } },
       sending: drawn,
     };
@@ -150,7 +149,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       const practice = entry({ node_id: 'stories:Practice:stories', name: 'stories', type: 'Practice', type_label: 'Practice', practice: 'stories', source: null, path: '' } as unknown as NodeData, [storyMap('Sell Books')], [{ label: 'Epic', tool: 'story-map.new_epic', arguments: { file: MAP } }]);
       let trees = new ExplorerTrees([practice]);
       const drawn = new DrawnEdits(trees, (shown) => { trees = shown; });
-      const editing: NodeEditing = { views: new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated), api: { post: async <Result,>() => MADE as Result }, sending: drawn };
+      const editing: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api: { post: async <Result,>() => MADE as Result }, sending: drawn };
       const shown = () => <PagelessGraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={editing} />;
       const view = render(shown());
       fireEvent.click(screen.getByRole('button', { name: 'Add to stories' }));

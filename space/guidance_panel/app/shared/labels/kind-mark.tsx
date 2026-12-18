@@ -1,57 +1,8 @@
 import type { ReactNode } from 'react';
 
-// The labels the explorer knows: each draws its own mark, or none, and any other label draws the plain circle.
-const KNOWN_MARKS = new Set([
-  'File',
-  'Module',
-  'Package',
-  'Class',
-  'Concept',
-  'Operation',
-  'Rule',
-  'Rules',
-  'Properties',
-  'Relationships',
-  'Relationship',
-  'Book',
-  'Gear',
-  'Entity diagram',
-  'Form',
-  'Checklist',
-  'Practice',
-  'Epic',
-  'Sub-epic',
-  'Story',
-  'Background',
-  'Scenario',
-  'Step',
-  'Example',
-  'Bounded context',
-  'Aggregate',
-  'Entity',
-  'Entity root',
-  'Value object',
-  'Repository',
-  'Domain event',
-  'Domain service',
-  'Specification',
-  'Description',
-  'Context',
-  'Observation',
-  'Node root',
-  'Client root',
-  'View',
-  'JSON store',
-  'Node repository',
-  'Route',
-  'Context mapping',
-  'Story shared',
-  'Domain spec',
-  'Server spec',
-  'Playwright spec',
-]);
-
-// The mark drawn for each label that has one, inside a 16 by 16 view.
+// The mark drawn for each label no practice declares, inside a 16 by 16 view: a file, a practice, the groups of a node
+// (its rules, properties and relationships), and the kinds a pattern lays over the graph, which has no presentation of
+// its own. Each practice's own kinds are drawn by its presentation (mark).
 const MARKS: Record<string, ReactNode> = {
   'File': (
     <g
@@ -62,45 +13,6 @@ const MARKS: Record<string, ReactNode> = {
     >
       <path d="M5 2.5h4.2L12 5.3V13.5H5z" />
       <path d="M9.2 2.5V5.3H12" />
-    </g>
-  ),
-  'Module': (
-    <g
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinejoin="round"
-    >
-      <path d="M2.5 13V5.5h4.2l1.3 1.5H13.5V13z" />
-    </g>
-  ),
-  'Class': (
-    <g
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="3" width="10" height="10" rx="0.5" />
-      <path d="M3 6.5h10" />
-    </g>
-  ),
-  'Operation': (
-    <g
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M5 4.5 2.5 8 5 11.5M11 4.5 13.5 8 11 11.5" />
-    </g>
-  ),
-  // A concept gathers the members that serve it: a bracket holding their lines.
-  'Concept': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 3H3.5v10H5" />
-      <path d="M6.5 6h6M6.5 10h6" />
     </g>
   ),
   'Rules': (
@@ -188,132 +100,9 @@ const MARKS: Record<string, ReactNode> = {
       <path d="M5 6.2 6 7.2 7.8 5.2M5 10.6 6 11.6 7.8 9.6M9.2 6.4h2.2M9.2 10.8h2.2" />
     </g>
   ),
-  'Package': (
-    <g
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinejoin="round"
-      strokeDasharray="2 2"
-    >
-      <path d="M2.5 13V5.5h4.2l1.3 1.5H13.5V13z" />
-    </g>
-  ),
   'Practice': (
     <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
       <path d="M8 2.5 13.2 5.5v5L8 13.5 2.8 10.5v-5z" />
-    </g>
-  ),
-  'Epic': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-      <path d="M4 2.5v11" />
-      <path d="M4 3.5h8L10.5 6 12 8.5H4" />
-    </g>
-  ),
-  'Sub-epic': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-      <path d="M5.5 4v9" />
-      <path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5" />
-    </g>
-  ),
-  'Story': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-      <rect x="3" y="2.5" width="10" height="11" rx="1" />
-      <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3" />
-    </g>
-  ),
-  'Background': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-      <rect x="5" y="2.5" width="8" height="8" />
-      <path d="M3 5.5h8V13.5H3z" />
-    </g>
-  ),
-  'Scenario': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-      <circle cx="4" cy="12" r="1.6" />
-      <circle cx="12" cy="4" r="1.6" />
-      <path d="M5.3 10.8 10.7 5.2" />
-    </g>
-  ),
-  'Step': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
-      <path d="M3 12.5h3.5V9h3.5V5.5H13" />
-    </g>
-  ),
-  'Example': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6.2 3.2C4.8 3.2 4 4.2 4 5.4v1.4L2.6 8 4 9.2v1.4c0 1.2.8 2.2 2.2 2.2" />
-      <path d="M9.8 3.2c1.4 0 2.2 1 2.2 2.2v1.4L13.4 8 12 9.2v1.4c0 1.2-.8 2.2-2.2 2.2" />
-    </g>
-  ),
-  'Bounded context': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 1.4">
-      <rect x="2.5" y="3" width="11" height="10" rx="2" />
-    </g>
-  ),
-  'Aggregate': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5">
-      <rect x="2.5" y="2.5" width="5" height="5" />
-      <rect x="8.5" y="2.5" width="5" height="5" />
-      <rect x="5.5" y="8.5" width="5" height="5" />
-    </g>
-  ),
-  'Entity': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5">
-      <rect x="3" y="3" width="10" height="10" rx="0.5" />
-      <circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none" />
-    </g>
-  ),
-  'Entity root': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5">
-      <rect x="3" y="3" width="10" height="10" rx="0.5" />
-      <path d="M3 6.5h10" />
-      <rect x="3.4" y="3.4" width="9.2" height="2.8" fill="currentColor" stroke="none" />
-    </g>
-  ),
-  'Value object': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5">
-      <rect x="3.5" y="3.5" width="9" height="9" rx="2" />
-    </g>
-  ),
-  'Repository': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-      <path d="M3 5.5c0-1.2 2.2-2 5-2s5 .8 5 2v5c0 1.2-2.2 2-5 2s-5-.8-5-2z" />
-      <path d="M3 5.5c0 1.2 2.2 2 5 2s5-.8 5-2" />
-    </g>
-  ),
-  'Domain event': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-      <path d="M8 2.5 13 13H3z" />
-    </g>
-  ),
-  'Domain service': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5">
-      <circle cx="8" cy="8" r="4.5" />
-      <circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" />
-    </g>
-  ),
-  'Specification': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-      <path d="M4 2.5h6l2 2V13.5H4z" />
-      <path d="M6 8h4M6 10.5h3" />
-    </g>
-  ),
-  'Description': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-      <path d="M3 3.5h10v6.5H8.2L6 12.5V10H3z" />
-    </g>
-  ),
-  'Context': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5">
-      <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
-      <rect x="5.2" y="5.2" width="5.6" height="5.6" rx="1" />
-    </g>
-  ),
-  'Observation': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="8" cy="8" r="5" />
-      <path d="M5.4 8.2 7.2 10l3.4-4" />
     </g>
   ),
   'Node root': (
@@ -357,14 +146,6 @@ const MARKS: Record<string, ReactNode> = {
       <path d="M5.2 10.8 10.8 5.2" />
     </g>
   ),
-  'Context mapping': (
-    <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-      <rect x="2" y="5" width="4.5" height="6" rx="0.5" />
-      <rect x="9.5" y="5" width="4.5" height="6" rx="0.5" />
-      <path d="M6.5 8h3" />
-      <path d="M8.8 7.2 9.5 8 8.8 8.8" />
-    </g>
-  ),
   'Story shared': (
     <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
       <rect x="3" y="3" width="10" height="10" rx="1" />
@@ -400,12 +181,14 @@ const UNKNOWN_MARK = (
   </g>
 );
 
-// label is what a person reads the node's type as, which Python sends with each node (type_label).
-export function KindMark({ label }: { label: string }) {
+// label is what a person reads the node's type as, which Python sends with each node (type_label); mark is the drawing
+// the node's practice gives that kind in the app's presentation of it (NodeGraphViews.markOf), when it gives one. Any
+// other label draws the plain circle.
+export function KindMark({ label, mark = null }: { label: string; mark?: ReactNode | null }) {
   return (
     <svg className="kind-mark" viewBox="0 0 16 16" width="16" height="16" data-kind={label} aria-label={label} role="img">
       <title>{label}</title>
-      {KNOWN_MARKS.has(label) ? MARKS[label] : UNKNOWN_MARK}
+      {mark ?? (Object.hasOwn(MARKS, label) ? MARKS[label] : UNKNOWN_MARK)}
     </svg>
   );
 }
