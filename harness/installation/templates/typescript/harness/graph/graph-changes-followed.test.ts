@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExplorerEntryData, NodeData, NodeSourceData } from '@cdd/harness/graph/graph';
 import { ReadFailed } from '@cdd/cdd-browser-api';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
@@ -242,6 +242,34 @@ describe("a page following the edits of its session's graph", () => {
   });
 });
 
+// Card b4ff53a63098, second judge, finding 2: the following of the graph kept its own loop of held calls, apart from
+// every other read of the page, so it went on asking on a page nobody could see.
+describe('a following on a page that is hidden', () => {
+  // A page hidden until shown is called.
+  const hiddenPage = () => {
+    const page = { isHidden: true, shownAgain: [] as (() => void)[], onShown: (shown: () => void) => { page.shownAgain.push(shown); return () => undefined; }, shown: () => { page.isHidden = false; for (const shown of page.shownAgain.splice(0)) shown(); } };
+    return page;
+  };
+
+  it('should hold no next call until the page is shown again, then hold it at once', async () => {
+    vi.useFakeTimers();
+    try {
+      const asked: number[] = [];
+      const page = hiddenPage();
+      const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }], asked), () => undefined, 'the Graph app', undefined, page);
+      const joined = followed.join(shownRecorded([]));
+      await vi.advanceTimersByTimeAsync(60_000);
+      const whileHidden = [...asked];
+      page.shown();
+      await vi.advanceTimersByTimeAsync(0);
+      joined.leave();
+      expect({ whileHidden, asked }).toEqual({ whileHidden: [-1], asked: [-1, 7] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 // Card 17d7688e8ff0: a cdd server restart while the Story UI's following was open told the chat bar twice, once that
 // nothing was saved and once that session.graph_changes_after "answered no position and no nodes changed: null", though
 // the call was a read, made again by itself once the server was back.
@@ -259,27 +287,37 @@ function sessionMeeting(met: (GraphChangesData | null | Error)[], asked: number[
 }
 
 const cutOff = (): ReadFailed => new ReadFailed('ToolCallStopped', 'session.graph_changes_after was cut off before it finished, because the cdd server restarted');
-const turnsPassed = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+// The longest wait between two failed calls, past the last of the waits the following is given: the base's for every
+// call a page holds open (HeldCall), the last of READ_AGAIN_AFTER_FAILURES_MS.
+const LONGEST_FAILED_WAIT_MS = 32_000;
 
 describe('a following whose read the cdd server failed as it restarted', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
   it('should tell nothing while it reads again after its waits, and follow on once the server answers', async () => {
     const asked: number[] = [];
     const failed: string[] = [];
     const told: string[] = [];
     const followed = new GraphChangesFollowed(sessionMeeting([cutOff(), { position: 7, changed: [] }, { position: 8, changed: [changed('sell-books', 'sell-books')] }], asked), (reason) => void failed.push(reason), 'the Story UI', [0, 0]);
     const joined = followed.join(shownRecorded(told));
-    await turnsPassed();
+    await vi.runAllTimersAsync();
     joined.leave();
     expect({ failed, told, asked }).toEqual({ failed: [], told: ['sell-books'], asked: [-1, -1, 7, 8] });
   });
 
-  it('should tell it once its waits are used up, and only once', async () => {
+  // Card b4ff53a63098, second judge, finding 2: past the last of its waits, the following waits as long as every call a
+  // page holds open waits once it keeps failing (HeldCall), where it once asked again after the last of its own waits.
+  it('should tell it once its waits are used up, and only once, asking again as long apart as every held call does', async () => {
+    const asked: number[] = [];
     const failed: string[] = [];
-    const followed = new GraphChangesFollowed(sessionMeeting([cutOff(), cutOff(), cutOff(), cutOff()], []), (reason) => void failed.push(reason), 'the Story UI', [0, 0]);
+    const followed = new GraphChangesFollowed(sessionMeeting([cutOff(), cutOff(), cutOff(), cutOff()], asked), (reason) => void failed.push(reason), 'the Story UI', [0, 0]);
+    const start = Date.now();
     const joined = followed.join(shownRecorded([]));
-    await turnsPassed();
+    // Each call cut off, then the fifth held open: two waits of none, then two of the longest.
+    await vi.runAllTimersAsync();
     joined.leave();
-    expect(failed).toEqual(['session.graph_changes_after was cut off before it finished, because the cdd server restarted']);
+    expect({ failed, asked: asked.length, waited: Date.now() - start }).toEqual({ failed: ['session.graph_changes_after was cut off before it finished, because the cdd server restarted'], asked: 5, waited: 2 * LONGEST_FAILED_WAIT_MS });
   });
 
   it("should tell nothing more of a read the page's api refused and told itself, and read again", async () => {
@@ -287,7 +325,7 @@ describe('a following whose read the cdd server failed as it restarted', () => {
     const failed: string[] = [];
     const followed = new GraphChangesFollowed(sessionMeeting([null, { position: 7, changed: [] }], asked), (reason) => void failed.push(reason), 'the Story UI', [0]);
     const joined = followed.join(shownRecorded([]));
-    await turnsPassed();
+    await vi.runAllTimersAsync();
     joined.leave();
     expect({ failed, asked }).toEqual({ failed: [], asked: [-1, -1, 7] });
   });

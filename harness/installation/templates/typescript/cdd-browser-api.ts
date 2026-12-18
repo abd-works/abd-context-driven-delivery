@@ -176,7 +176,8 @@ export class ReadInTurn {
   }
 
   // The read out ended: the owed one is made at once, in the same turn, so no ask between finds none out; with none
-  // owed, the next is made after the wait the last read's answer gives.
+  // owed, the next is made after the wait the last read's answer gives, and with a wait of none, as a call held open
+  // holds the next, at once on a page that is shown, with no timer between.
   private ended(answered: boolean): void {
     this.out = null
     this.failedInARow = answered ? 0 : this.failedInARow + 1
@@ -185,7 +186,8 @@ export class ReadInTurn {
     if (this.stopped) return void owed?.made(Promise.resolve(false))
     if (owed) return void owed.made(this.readNow())
     const wait = this.waitAfterRead()
-    if (wait !== null) this.next = setTimeout(() => this.timedRead(), wait)
+    if (wait === 0) this.timedRead()
+    else if (wait !== null) this.next = setTimeout(() => this.timedRead(), wait)
   }
 
   // The read a wait ends in: made now on a page that is shown, else once the page is shown again.
@@ -217,16 +219,26 @@ export interface HeldCallTold {
   missing(): void
 }
 
-// One call a page holds open on what it waits on, such as the session's comments (file-comments.show_after): the server
-// answers it as soon as what it waits on changes, and the next is held at once while the page still wants it, never on a
-// timer. A call that failed is said and held again after waits that grow (ReadInTurn), and none is held on a hidden page
-// until it is shown again. A call answered with nothing is said once and held no more, so the page neither asks again
-// at once over and over nor stops waiting without saying so. call is given the signal that lets go of it, which its
-// api closes the call by and its generated client keeps nothing answered after; it resolves to what it read, null when
-// it read nothing, and throws when it failed. Once stopped, the call held is let go of: whatever it answers, or however
-// it fails, is told nothing and starts nothing, as on a page that was closed.
+// When a page holds its next call: the waits after calls that failed, each longer; the wait after one that answered,
+// none to hold the next at once; and the page whose being hidden holds no call until it is shown again.
+export interface HeldCallWaits {
+  failedWaits?: (failedBefore: number) => number | null
+  answeredWait?: () => number
+  page?: PageShown
+}
+
+// One call a page holds open on what it waits on, such as the session's comments (file-comments.show_after) or the
+// session's graph (session.graph_changes_after): the server answers it as soon as what it waits on changes, and the next
+// is held while the page still wants it, at once or after the wait an answer gives, never on a timer. A call that failed
+// is said and held again after waits that grow (ReadInTurn), and none is held on a hidden page until it is shown again.
+// A call answered with nothing is said once and held no more, so the page neither asks again at once over and over nor
+// stops waiting without saying so. call is given the signal that lets go of it, which its api closes the call by and its
+// generated client keeps nothing answered after; it resolves to what it read, null when it read nothing, and throws when
+// it failed. A call let go of, because the page stopped or asked again, is told nothing, whatever it answers or however
+// it fails, and starts nothing.
 export class HeldCall {
   readonly #calls: ReadInTurn
+  readonly #answeredWait: () => number
   #isMissing = false
   // What lets go of the call held now; none while none is held.
   #letGo: AbortController | null = null
@@ -235,15 +247,23 @@ export class HeldCall {
     private readonly call: (signal: AbortSignal) => Promise<unknown>,
     private readonly isWanted: () => boolean,
     private readonly told: HeldCallTold,
-    failedWaits?: (failedBefore: number) => number | null,
-    page: PageShown = DOCUMENT_SHOWN,
+    { failedWaits, answeredWait = () => 0, page = DOCUMENT_SHOWN }: HeldCallWaits = {},
   ) {
-    this.#calls = new ReadInTurn(() => this.#held(), () => (this.#isHeld ? 0 : null), failedWaits, page)
+    this.#answeredWait = answeredWait
+    this.#calls = new ReadInTurn(() => this.#held(), () => (this.#isHeld ? this.#answeredWait() : null), failedWaits, page)
   }
 
   // Holds the call when the page wants it and none is held; the server's answer holds the next.
   hold(): void {
     if (this.#isHeld && !this.#calls.isOut) void this.#calls.asked()
+  }
+
+  // Lets go of the call held now and holds the next at once, as when what the call carries has changed; holds one
+  // when none is held.
+  askAgain(): void {
+    if (!this.#isHeld) return
+    this.#letGo?.abort()
+    void this.#calls.asked()
   }
 
   // Holds no more, as when nothing on the page waits any longer, and lets go of the call held now.

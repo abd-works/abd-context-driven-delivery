@@ -218,12 +218,13 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
     })
 
     it('And nothing is read on a timer or on a return to the window', async () => {
-      // The call held while the file was read again is let go of, and the next carries the version read now.
+      // The call held now carries the version read now, whether it was held after the file was read again or held
+      // before and let go of once it was.
       await waitFor(() => expect(held.at(-1)?.shownWhole).toEqual({ 'notes.md': versionOf(notes) }))
-      const asked = hub.asked.length
+      const [asked, heldNow] = [hub.asked.length, held.length]
       act(() => void window.dispatchEvent(new Event('focus')))
       await new Promise(resolve => setTimeout(resolve, 0))
-      expect([hub.asked.length, held.length]).toEqual([asked, 2])
+      expect([hub.asked.length, held.length]).toEqual([asked, heldNow])
     })
   })
 })

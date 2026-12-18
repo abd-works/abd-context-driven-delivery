@@ -3,7 +3,7 @@
 // such as a node a chat edits, so each reads again only those and a node shown in two panes changes in both.
 import { useEffect, useRef } from 'react';
 
-import { READ_AGAIN_AFTER_FAILURES_MS, ReadFailed } from '../../cdd-browser-api';
+import { CallingAgain, DOCUMENT_SHOWN, HeldCall, READ_AGAIN_AFTER_FAILURES_MS, ReadFailed, type PageShown } from '../../cdd-browser-api';
 import { isAtOrUnder, pathMoved } from './drawn-edits';
 import type { NodeData, NodeSourceData } from './graph';
 import type { NodeChanged } from './tree-reading';
@@ -23,9 +23,10 @@ export type GraphChangesAnswered<Changed> = { position: number; changed: Changed
 // The files the panes show whole, each named from the project by the version of its content they read.
 export type ShownWhole = Record<string, string>;
 
-// The session's call that waits past a position of its change log, or until a file shown whole holds another version.
+// The session's call that waits past a position of its change log, or until a file shown whole holds another version;
+// signal lets go of it.
 export interface GraphChangesAsked<Changed> {
-  graphChangesAfter(position: number, shownWhole?: ShownWhole): Promise<GraphChangesAnswered<Changed> | null>;
+  graphChangesAfter(position: number, shownWhole?: ShownWhole, signal?: AbortSignal): Promise<GraphChangesAnswered<Changed> | null>;
 }
 
 // The positions of the change log a pane is told of at once: past after, up to and with upTo.
@@ -230,28 +231,30 @@ export class EditsMadeElsewhere<Changed> implements ChangesShown<Changed> {
   }
 }
 
-// The page's one call held open on the session's graph. It first asks where the change log stands, then waits past that
-// position, and tells every pane joined each node changed after it; a log that went back, or that names no node past it,
-// has each pane read again the root of each practice it shows. A pane that joins saying the position its content was
-// read at starts a following from there, or, joining one that stands past it, reads its roots again. It follows while a
-// pane is joined, and stops when the last one leaves. A call that fails is asked again after each of failedWaitsMs in
-// turn, then after the last of them for as long as it fails, so a server that is down is not asked in a loop. The first
-// failure of a run of them is told, and it goes on asking; but a read the cdd server's restart failed (ReadFailed) is
-// told only once the waits are used up, since it comes back by itself with the server, and an answer of null, which the
-// page's api gives for a call it refused and told itself, is told nothing more. Each call carries the files the panes
+// The page's one call held open on the session's graph (HeldCall, as every call a page holds open). It first asks where
+// the change log stands, then waits past that position, and tells every pane joined each node changed after it; a log
+// that went back, or that names no node past it, has each pane read again the root of each practice it shows. A pane
+// that joins saying the position its content was read at starts a following from there, or, joining one that stands
+// past it, reads its roots again. It follows while a pane is joined, and stops when the last one leaves, letting go of
+// the call held. A call that fails is held again after each of failedWaitsMs in turn, then as long apart as HeldCall
+// holds one that keeps failing, so a server that is down is not asked in a loop; and none is held on a hidden page until
+// it is shown again. The first failure of a run of them is told; but a read the cdd server's restart failed (ReadFailed)
+// is told only once the waits are used up, since it comes back by itself with the server, and an answer of null, which
+// the page's api gives for a call it refused and told itself, is told nothing more. Each call carries the files the panes
 // show whole by the version they read, and a pane is told each the answer names changed; a file told is sent no more
 // until the pane holds another version of it, so the call does not answer it again before the pane has read it. When
-// the files shown change (shownWholeChanged), the call held is let go of and asked again with them from the same
+// the files shown change (shownWholeChanged), the call held is let go of and held again with them from the same
 // position, so an edit it would have named is named by the next.
 export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed> {
   readonly #panes = new Set<{ readonly shown: ChangesShown<Changed>; readonly after: number }>();
-  // The following under way, with the change log's last position it knows; -1 before its first answer.
-  #running: { isStopped: boolean; position: number } | null = null;
+  // The following under way: its call held, the change log's last position it knows, -1 before its first answer, and
+  // whether the last answer named nothing new, so the next call waits a while.
+  #following: Following | null = null;
   #hasFailed = false;
-  // The calls failed in a row, the waits after them counted by it.
+  // The calls failed in a row, which say when a read the restart failed is told.
   #failedInARow = 0;
-  // The call held open: the files shown whole it carries, and what lets it go to ask again.
-  #asking: { sent: string; askAgain: () => void } | null = null;
+  // The files shown whole the call held now carries; none while none is held.
+  #asking: { readonly sent: string } | null = null;
   // Each file told changed, by the version it was sent with, sent no more while a pane shows it at that version.
   readonly #toldChanged = new Map<string, string>();
 
@@ -261,49 +264,71 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
     private readonly fail: (reason: string, doing: string) => void,
     private readonly app: string,
     private readonly failedWaitsMs: readonly number[] = READ_AGAIN_AFTER_FAILURES_MS,
+    private readonly page: PageShown = DOCUMENT_SHOWN,
   ) {}
 
   // The files the panes show whole, or their versions, changed: the call held is asked again when it carries others.
   shownWholeChanged(): void {
-    if (this.#asking && JSON.stringify(this.#shownWhole()) !== this.#asking.sent) this.#asking.askAgain();
+    if (this.#following && this.#asking && JSON.stringify(this.#shownWhole()) !== this.#asking.sent) this.#following.held.askAgain();
   }
 
   // Tells shown each change from now on, until leave is called.
   join(shown: ChangesShown<Changed>, after = -1): { leave: () => void } {
     const pane = { shown, after };
     this.#panes.add(pane);
-    if (!this.#running) void this.#follow((this.#running = { isStopped: false, position: after }));
-    else if (after >= 0 && this.#running.position > after) void shown.rootsChanged();
+    if (!this.#following) this.#start(after);
+    else if (after >= 0 && this.#following.position > after) void shown.rootsChanged();
     return {
       leave: () => {
         this.#panes.delete(pane);
-        if (this.#panes.size || !this.#running) return;
-        this.#running.isStopped = true;
-        this.#running = null;
+        if (this.#panes.size || !this.#following) return;
+        this.#following.held.stop();
+        this.#following = null;
       },
     };
   }
 
-  async #follow(running: { isStopped: boolean; position: number }): Promise<void> {
-    while (!running.isStopped) {
-      const shownWhole = this.#shownWhole();
-      const answer = await this.#answered(running.position, running, shownWhole);
-      if (running.isStopped) return;
-      if (answer === ASKED_AGAIN) continue;
-      if (!answer) {
-        await waited(this.failedWaitsMs[Math.min(this.#failedInARow, this.failedWaitsMs.length) - 1] ?? 0);
-        continue;
-      }
-      if (answer.files_changed?.length) await this.#filesTold(answer.files_changed, shownWhole);
-      const was = running.position;
-      running.position = answer.position;
-      if (was < 0) {
-        await this.#toldPast(answer.position);
-        continue;
-      }
-      if (answer.position !== was) await this.#told(answer.position < was || answer.changed.length === 0 ? null : answer.changed, { after: was, upTo: answer.position });
-      else if (!answer.files_changed?.length) await waited(QUIET_MILLISECONDS);
+  #start(position: number): void {
+    const following: Following = { position, isQuiet: false, held: null! };
+    following.held = new HeldCall(
+      (signal) => this.#heldOnce(following, signal),
+      () => this.#following === following,
+      // Never missing: an answer of null is a call the page's api refused and told itself (#heldOnce).
+      { failed: (cause) => this.#failed(cause), missing: () => undefined },
+      { failedWaits: CallingAgain.atWaits(this.failedWaitsMs), answeredWait: () => (following.isQuiet ? QUIET_MILLISECONDS : 0), page: this.page },
+    );
+    this.#following = following;
+    following.held.hold();
+  }
+
+  // One call held past the position the following knows, carrying the files shown whole; what it answers is told to the
+  // panes, unless it was let go of meanwhile.
+  async #heldOnce(following: Following, signal: AbortSignal): Promise<GraphChangesAnswered<Changed> | null> {
+    const shownWhole = this.#shownWhole();
+    const asking = (this.#asking = { sent: JSON.stringify(shownWhole) });
+    let answer: GraphChangesAnswered<Changed> | null;
+    try {
+      answer = await this.asked().graphChangesAfter(following.position, shownWhole, signal);
+    } finally {
+      if (this.#asking === asking) this.#asking = null;
     }
+    if (signal.aborted) return null;
+    if (answer === null) throw REFUSED_AND_TOLD;
+    if (typeof answer?.position !== 'number' || !Array.isArray(answer.changed)) throw new Error(`The session's graph answered no position and no nodes changed: ${JSON.stringify(answer)}`);
+    this.#hasFailed = false;
+    this.#failedInARow = 0;
+    await this.#toldOf(following, answer, shownWhole);
+    return answer;
+  }
+
+  // Tells the panes what answer names: the files changed, and the nodes changed past the position the following knew.
+  async #toldOf(following: Following, answer: GraphChangesAnswered<Changed>, shownWhole: ShownWhole): Promise<void> {
+    if (answer.files_changed?.length) await this.#filesTold(answer.files_changed, shownWhole);
+    const was = following.position;
+    following.position = answer.position;
+    following.isQuiet = was >= 0 && answer.position === was && !answer.files_changed?.length;
+    if (was < 0) await this.#toldPast(answer.position);
+    else if (answer.position !== was) await this.#told(answer.position < was || answer.changed.length === 0 ? null : answer.changed, { after: was, upTo: answer.position });
   }
 
   // Tells each pane that joined saying a position before position, while the following did not know where the log
@@ -337,50 +362,22 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
     await Promise.all([...this.#panes].map(({ shown }) => (changed ? shown.changedAt(changed, span) : shown.rootsChanged())));
   }
 
-  async #answered(position: number, running: { isStopped: boolean }, shownWhole: ShownWhole): Promise<GraphChangesAnswered<Changed> | null | typeof ASKED_AGAIN> {
-    try {
-      const answer = await this.#heldUnlessAskedAgain(this.asked().graphChangesAfter(position, shownWhole), shownWhole);
-      if (answer === ASKED_AGAIN) return answer;
-      if (answer === null) return this.#failed(null, running);
-      if (typeof answer?.position !== 'number' || !Array.isArray(answer.changed)) throw new Error(`The session's graph answered no position and no nodes changed: ${JSON.stringify(answer)}`);
-      this.#hasFailed = false;
-      this.#failedInARow = 0;
-      return answer;
-    } catch (cause) {
-      return this.#failed(cause, running);
-    }
-  }
-
-  // The answer of call, unless the files shown change while it is held: it is then let go of, its failure with it.
-  async #heldUnlessAskedAgain(call: Promise<GraphChangesAnswered<Changed> | null>, shownWhole: ShownWhole): Promise<GraphChangesAnswered<Changed> | null | typeof ASKED_AGAIN> {
-    let askAgain = (): void => undefined;
-    const askedAgain = new Promise<typeof ASKED_AGAIN>((resolve) => (askAgain = () => resolve(ASKED_AGAIN)));
-    this.#asking = { sent: JSON.stringify(shownWhole), askAgain };
-    call.catch(() => undefined);
-    try {
-      return await Promise.race([call, askedAgain]);
-    } finally {
-      this.#asking = null;
-    }
-  }
-
-  // A call that failed with cause, null for one the page's api refused and told itself: counted, and told when it is the
-  // first of a run, unless the api told it or it is a read the restart failed whose waits are not used up yet.
-  #failed(cause: unknown, running: { isStopped: boolean }): null {
+  // A call that failed with cause, REFUSED_AND_TOLD for one the page's api refused and told itself: counted, and told
+  // when it is the first of a run, unless the api told it or it is a read the restart failed whose waits are not used up.
+  #failed(cause: unknown): void {
     this.#failedInARow += 1;
-    const waitsLast = cause instanceof ReadFailed && this.#failedInARow <= this.failedWaitsMs.length;
-    if (cause !== null && !waitsLast && !running.isStopped && !this.#hasFailed) this.fail(cause instanceof Error ? cause.message : String(cause), `Following the edits of the session's graph in ${this.app}`);
-    if (cause !== null && !waitsLast) this.#hasFailed = true;
-    return null;
+    if (cause === REFUSED_AND_TOLD) return;
+    if (cause instanceof ReadFailed && this.#failedInARow <= this.failedWaitsMs.length) return;
+    if (!this.#hasFailed) this.fail(cause instanceof Error ? cause.message : String(cause), `Following the edits of the session's graph in ${this.app}`);
+    this.#hasFailed = true;
   }
 }
 
-// What a call held answers once the files shown changed and it was asked again.
-const ASKED_AGAIN = Symbol('asked again');
+// A following of the graph under way, made each time the first pane joins.
+type Following = { position: number; isQuiet: boolean; held: HeldCall };
 
-function waited(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
+// What a call answered with null fails with: the page's api refused it and told the person itself.
+const REFUSED_AND_TOLD = Symbol('refused and told by the page');
 
 // Joins shown, as it is at each render, to the page's following of the graph while the component shows.
 export function useGraphChangesFollowed<Changed>(followed: GraphChangesJoined<Changed>, shown: ChangesShown<Changed>): void {
