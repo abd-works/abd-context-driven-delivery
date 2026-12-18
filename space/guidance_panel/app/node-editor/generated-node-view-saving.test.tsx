@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { CddCallRefused } from '@cdd/cdd-shared';
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
 import { EntriesCaughtBy, NodeView, NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEntered } from '@cdd/harness/graph/node-view';
-import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, NodePlaces, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { EpicClientGenerated, type EpicData } from '@practices/stories/web/generated/model/epic';
 import { EpicViewGenerated } from '@practices/stories/web/generated/model/epic-views';
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map';
@@ -231,6 +231,44 @@ describe("A practice's generated node view", () => {
       answering = saving;
       await act(async () => { await repeats[1]!(); });
       expect(kept()).toEqual(['Sell Books', 'none']);
+    });
+
+    // Regression (b) of commit e99700941: the words were kept by the node view alone, so a card folded and opened again,
+    // or a node drawn again at its new path after its parent was renamed, showed the map's value. The page keeps them by
+    // the node's place, named where the page's record of places names it now.
+    describe('kept by the page, by the place of a node on it', () => {
+      function Placed({ path }: { path: string }) {
+        return (
+          <NodeView node={{ isRead: true, read_path: path } as { isRead: boolean }} kind="epic" practice="stories">
+            {(edited) => (
+              <>
+                <output data-testid="kept-name">{edited.refused('name') ?? 'none'}</output>
+                <output data-testid="kept-description">none</output>
+                <button type="button" onClick={() => void edited.sent({ operation: 'rename', values: { name: 'Sell Books' } }, refusing, false)}>Rename</button>
+              </>
+            )}
+          </NodeView>
+        );
+      }
+      const refusedThenDrawnAgain = async (drawnAgainAt: string, between: (places: NodePlaces) => void = () => undefined) => {
+        const entries = new RefusedEntries();
+        const places = new NodePlaces();
+        entries.namedBy(places);
+        const { unmount } = render(<RefusedEntriesKeptBy entries={entries}><Placed path="sell-books/fill-cart" /></RefusedEntriesKeptBy>);
+        await pressed('Rename');
+        unmount();
+        act(() => between(places));
+        render(<RefusedEntriesKeptBy entries={entries}><Placed path={drawnAgainAt} /></RefusedEntriesKeptBy>);
+        return kept()[0];
+      };
+
+      it('should show the words typed once its card is folded and opened again', async () => {
+        expect(await refusedThenDrawnAgain('sell-books/fill-cart')).toBe('Sell Books');
+      });
+
+      it('should show them on the node drawn at its new path once its parent is renamed', async () => {
+        expect(await refusedThenDrawnAgain('shop-books/fill-cart', (places) => places.movedTo('sell-books', { file: '.context/story-map.md', read_path: 'shop-books' }))).toBe('Sell Books');
+      });
     });
 
     it('should let the words go once the page lets every refused entry go', async () => {

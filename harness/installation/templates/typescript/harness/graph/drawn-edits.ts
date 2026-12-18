@@ -443,6 +443,16 @@ export class NodePlaces {
   // refused, with why), and how many places had been given by then, in the order given.
   #places = new Map<string, Place>();
   #given = 0;
+  // Those told of each node an answer moved, such as the page's refused entries, which keep what the person typed by
+  // the node's place (RefusedEntries).
+  #followers = new Set<(from: string, to: string) => void>();
+
+  // follow is told, from now until the call answered is made, where the graph named each node an answer moved and
+  // where it names it now, the nodes under it moving with it.
+  following(follow: (from: string, to: string) => void): () => void {
+    this.#followers.add(follow);
+    return () => void this.#followers.delete(follow);
+  }
 
   // How many places have been given so far: a read started now shows each of them where the graph names it.
   get given(): number {
@@ -517,6 +527,7 @@ export class NodePlaces {
     if (from === to.read_path) return null;
     this.#place(from, to);
     if (path !== from) this.#place(path, to);
+    for (const follow of [...this.#followers]) follow(from, to.read_path);
     return { from, to: to.read_path };
   }
 

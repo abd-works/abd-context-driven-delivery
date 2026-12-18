@@ -1,8 +1,8 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { ReadFailedView } from '../../cdd-views'
-import type { Saving } from './drawn-edits'
+import type { NodePlaces, Saving } from './drawn-edits'
 import { useEditSending, type EditOptions } from './node-edits-views'
 
 // What the person entered in a node's view: a value typed into one of its fields, or the values of an operation run.
@@ -49,20 +49,82 @@ function typedIn(entry: NodeEntry): { field: string; typed: string } | null {
   return null
 }
 
-// What a page lets go of at once: what the person typed in each refused edit of every node view drawn inside it, let go
-// when the person dismisses the failure that said why it was not saved, so each field shows what its node holds again.
+// What the person typed in each refused edit of the node views drawn inside a page, kept by the page: by the node's place,
+// for a node view whose node says where it is on the page (read_path), so a card folded and opened again, or a node
+// drawn again at its new path once an answer moved it or its parent, still shows the words (regression (b) of
+// e99700941, when each node view kept them alone); in the node view itself for one whose node says no place. Each field
+// keeps its own; all are let go when the person dismisses the failure that said why they were not saved.
 export class RefusedEntries {
   readonly #views = new Set<() => void>()
+  // What was typed in each field of the node at each place, with the send that typed it: a later entry in a field
+  // takes the place of an earlier one still saving.
+  readonly #kept = new Map<string, Map<string, { typed: string; sent: object }>>()
+  readonly #listeners = new Set<() => void>()
+  #version = 0
 
-  // A node view's letting go of what it keeps, heard until the view is gone (the answer stops hearing it).
+  // The page's record of places (NodePlaces) names its nodes: each kept entry follows its node where an answer moves it.
+  namedBy(places: NodePlaces): () => void {
+    return places.following((from, to) => this.#moved(from, to))
+  }
+
+  // A node view's letting go of what it keeps itself, heard until the view is gone (the answer stops hearing it).
   heard(letGo: () => void): () => void {
     this.#views.add(letGo)
     return () => void this.#views.delete(letGo)
   }
 
-  // Every node view inside the page lets go of every refused entry it keeps.
+  // Every entry the page keeps, and every node view inside it keeps, is let go.
   letGo(): void {
+    this.#kept.clear()
+    this.#changed()
     for (const letGo of [...this.#views]) letGo()
+  }
+
+  // listener is told each time what the page keeps changes, until the call answered is made.
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener)
+    return () => void this.#listeners.delete(listener)
+  }
+
+  // A number that changes each time what the page keeps changes.
+  readonly version = (): number => this.#version
+
+  // What was typed in field of the node at place in an edit still saving or refused.
+  kept(place: string, field: string): string | undefined {
+    return this.#kept.get(place)?.get(field)?.typed
+  }
+
+  // typed in field of the node at place, sent by sent, kept from now.
+  keep(place: string, field: string, typed: string, sent: object): void {
+    const fields = this.#kept.get(place) ?? new Map<string, { typed: string; sent: object }>()
+    this.#kept.set(place, fields.set(field, { typed, sent }))
+    this.#changed()
+  }
+
+  // The edit sent saved what was typed in field of the node it was typed on: let go, unless a later entry took its place.
+  saved(field: string, sent: object): void {
+    for (const [place, fields] of this.#kept) {
+      if (fields.get(field)?.sent !== sent) continue
+      fields.delete(field)
+      if (!fields.size) this.#kept.delete(place)
+      this.#changed()
+    }
+  }
+
+  // The node at from, with every node under it, is at to now: its entries are kept there.
+  #moved(from: string, to: string): void {
+    for (const [place, fields] of [...this.#kept]) {
+      const now = place === from ? to : place.startsWith(`${from}/`) ? `${to}${place.slice(from.length)}` : place
+      if (now === place) continue
+      this.#kept.delete(place)
+      this.#kept.set(now, fields)
+      this.#changed()
+    }
+  }
+
+  #changed(): void {
+    this.#version += 1
+    for (const listener of [...this.#listeners]) listener()
   }
 }
 
@@ -73,25 +135,41 @@ export function RefusedEntriesKeptBy({ entries, children }: { entries: RefusedEn
   return <RefusedKeptBy.Provider value={entries}>{children}</RefusedKeptBy.Provider>
 }
 
+const HEARS_NOTHING = () => () => undefined
+const NO_VERSION = () => 0
+
+// The place a node view's node says it is at on the page, when it says one.
+function placeOf(node: { isRead: boolean }): string | null {
+  const place = (node as { read_path?: unknown }).read_path
+  return typeof place === 'string' && place ? place : null
+}
+
 // What the person typed in each field of a node in an edit still saving or refused, by field: kept from the moment it is
 // sent, so the field shows the words while the edit's drawing is taken back, let go once it saves, a Retry of it
-// included, or the page lets every refused entry go (RefusedEntries), and kept once it is refused, so a refusal never throws the person's words away. Each
-// field keeps its own, and a later entry in a field takes the place of an earlier one still saving.
-function useRefusedEntries(): { kept: ReadonlyMap<string, string>; sending(entry: NodeEntry): (saved: boolean) => void } {
-  const [kept, setKept] = useState<ReadonlyMap<string, string>>(new Map())
+// included, or the page lets every refused entry go (RefusedEntries), and kept once it is refused, so a refusal never
+// throws the person's words away. A node at a place on a page is kept by the page (RefusedEntries.keep); any other by the
+// node view.
+function useRefusedEntries(place: string | null): { kept(field: string): string | undefined; sending(entry: NodeEntry): (saved: boolean) => void } {
+  const [own, setOwn] = useState<ReadonlyMap<string, string>>(new Map())
   const latest = useRef(new Map<string, object>())
   const page = useContext(RefusedKeptBy)
-  useEffect(() => page?.heard(() => { latest.current.clear(); setKept(new Map()) }), [page])
+  useEffect(() => page?.heard(() => { latest.current.clear(); setOwn(new Map()) }), [page])
+  useSyncExternalStore(page?.subscribe ?? HEARS_NOTHING, page?.version ?? NO_VERSION)
+  const kept = (field: string) => (page && place !== null ? page.kept(place, field) : own.get(field))
   const sending = (entry: NodeEntry) => {
     const typed = typedIn(entry)
     if (!typed) return () => undefined
     const sent = {}
+    if (page && place !== null) {
+      page.keep(place, typed.field, typed.typed, sent)
+      return (saved: boolean) => void (saved && page.saved(typed.field, sent))
+    }
     latest.current.set(typed.field, sent)
-    setKept(held => new Map(held).set(typed.field, typed.typed))
+    setOwn(held => new Map(held).set(typed.field, typed.typed))
     return (saved: boolean) => {
       if (!saved || latest.current.get(typed.field) !== sent) return
       latest.current.delete(typed.field)
-      setKept(held => { const left = new Map(held); left.delete(typed.field); return left })
+      setOwn(held => { const left = new Map(held); left.delete(typed.field); return left })
     }
   }
   return { kept, sending }
@@ -174,7 +252,7 @@ export function NodeView({ node, kind, practice, read, editOptions, parts = {}, 
   const caught = useContext(Caught)
   const [notReadAgain, setNotReadAgain] = useState('')
   const { failure, readAgain } = useNodeRead(read ? node : READ_ALREADY, read ?? READS_NOTHING)
-  const refused = useRefusedEntries()
+  const refused = useRefusedEntries(placeOf(node))
   if (failure) return readView({ state: 'failed', kind, reason: failure, tryAgain: readAgain })
   if (!node.isRead) return readView({ state: 'reading', kind })
   const edited: NodeEdited = {
@@ -197,7 +275,7 @@ export function NodeView({ node, kind, practice, read, editOptions, parts = {}, 
       await read().catch((failure: unknown) => setNotReadAgain(reasonOf(failure)))
       return answer
     },
-    refused: field => refused.kept.get(field),
+    refused: field => refused.kept(field),
   }
   return (
     <section className={`cdd-view cdd-node-view cdd-practice-${practice} cdd-${kind}`}>

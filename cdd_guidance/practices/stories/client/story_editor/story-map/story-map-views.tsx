@@ -248,6 +248,8 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
   // The page sends the failure it shows to the chat chosen for messages again from the failure band.
   const sendToChat = () => void failures.sendShownToChat();
 
+  // What the person typed in a refused edit follows its node where an answer moves it, as the map's record of places names it.
+  useEffect(() => (client ? calls.refusedEntries.namedBy(client.places) : undefined), [client, calls]);
   // A failure dismissed lets go of what the person typed in an edit it refused: each field shows the map again.
   const dismissFailure = () => { failures.dismiss(); calls.refusedEntries.letGo(); };
   return { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries: calls.refusedEntries };
