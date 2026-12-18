@@ -28,13 +28,14 @@ GROUP_IN_PATH = "/@"
 @data_fields
 @dataclass(frozen=True)
 class OpenNodesHeld:
-    """A page's open nodes as the session keeps them, each by its practice and path (open_nodes), with the id of each
+    """A page's open nodes as the session keeps them, for the page it names, each by its practice and path (open_nodes), with the id of each
     node the graph holds at those places now (open_node_ids), and the same for the nodes it keeps closed (closed_nodes,
     closed_node_ids), which a page whose nodes show open until closed, as the Story UI's lanes do, draws folded. A page
     drawn on another page's trees, as the File Explorer is on the Knowledge Graph's, finds its own open nodes among them
     by these ids: a group the explorer tree makes, such as the Story Map area, is kept at a place no entry's path names,
     so a page looking by place never finds it (card 17d7688e8ff0)."""
 
+    page: str
     open_nodes: list[OpenNode]
     open_node_ids: list[str]
     closed_nodes: list[OpenNode]

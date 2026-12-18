@@ -105,7 +105,13 @@ class SessionExplorer:
         """The open and closed nodes page keeps, each with the id of the node the graph holds at its place now; read
         while the graph's reads are held."""
         kept = self.open_nodes_of(page)
-        return OpenNodesHeld(kept.open_nodes, self._node_ids_held(kept.open_nodes), kept.closed_nodes, self._node_ids_held(kept.closed_nodes))
+        return OpenNodesHeld(page, kept.open_nodes, self._node_ids_held(kept.open_nodes), kept.closed_nodes, self._node_ids_held(kept.closed_nodes))
+
+    def pages_open_nodes(self, pages: list[str]) -> list[OpenNodesHeld]:
+        """The open and closed nodes each of pages keeps, in the order named, as a read of a whole root answers them for
+        the pages it is shown on, such as the story map's for the Story UI's cards and lanes."""
+        with self.graph.reads.taken():
+            return [self.open_nodes_held(page) for page in dict.fromkeys(pages)]
 
     def open_nodes_of(self, page: str) -> OpenNodes:
         """The nodes page shows open, kept in the session's work folder and followed through the session's change log."""

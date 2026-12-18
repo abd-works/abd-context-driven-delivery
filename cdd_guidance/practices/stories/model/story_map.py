@@ -9,6 +9,7 @@ import functools
 import json
 import operator
 from contextlib import nullcontext
+import copy
 import os
 import re
 from dataclasses import dataclass, replace
@@ -36,6 +37,7 @@ from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, edits, identity, language_adapter
 from harness.mcp.mcp_annotations import idempotent, mcp
 from harness.process.whole_path import whole_path
+from space.session.files.open_nodes import OpenNodesHeld
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEMS, StoryMapFiles, is_screen_spec_file, is_story_map_file, map_files_beside, story_paths_in
@@ -4855,11 +4857,14 @@ class StoryMap(StoryNode, FormatAdapter):
     @classmethod
     @mcp
     @agent_tool
-    def open_in_session(cls, *, call: ToolCall) -> "StoryMap":
+    def open_in_session(cls, *, pages: list[str] | None = None, call: ToolCall) -> "StoryMap":
         """Return the story map of the session open in the project: the file the session's story map fidelity
         writes (its session output), markdown before drawio, never another map that lies under the session's roots.
         The map's file and the drawings and thin slice beside it are read again first when a hand changed them since
-        the graph read them, so the Story UI shows a hand edit at its next poll."""
+        the graph read them, so the Story UI shows a hand edit at its next poll. pages names the pages the map is shown
+        on, such as story-ui for its cards and story-ui-lanes for its lanes, whose kept open and closed nodes the map
+        answers with it (pages_open_nodes), each followed through every rename and move since (OpenNodes), so a page
+        draws its nodes as the person left them with no call of its own."""
         session = call.session
         stories = session.graph.practices.of(cls.practice_class)
         # The declared paths alone: listing the fidelity's files places every file of the practice, which took the
@@ -4876,7 +4881,25 @@ class StoryMap(StoryNode, FormatAdapter):
             return OpenedStoryMap(file, session).shown()
 
         # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown.
-        return SHOWN_MAPS.shown_for(session, made)
+        shown = SHOWN_MAPS.shown_for(session, made)
+        return shown.shown_on(session.pages_open_nodes(pages)) if pages else shown
+
+    # The open and closed nodes of the pages a read named, answered with the map (shown_on); none for any other read.
+    _pages_open_nodes: tuple["OpenNodesHeld", ...] = ()
+
+    def shown_on(self, held: list["OpenNodesHeld"]) -> "StoryMap":
+        """This map as answered to the pages held names, carrying the nodes each keeps open and closed: a copy that
+        shares every node, so the map held for the next read (*ShownMaps*) answers no page's nodes."""
+        answered = copy.copy(self)
+        answered._pages_open_nodes = tuple(held)
+        return answered
+
+    @property
+    @data_field
+    def pages_open_nodes(self) -> list["OpenNodesHeld"]:
+        """The open and closed nodes of each page the read named (open_in_session's pages), in the order named; none for
+        a read that named none."""
+        return list(self._pages_open_nodes)
 
     @property
     @data_field

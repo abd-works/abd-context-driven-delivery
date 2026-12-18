@@ -208,6 +208,30 @@ with description("the story map the Story UI polls"):
         with it("should say the change log's position it was made at, past the removal"):
             expect(StoryMap.open_in_session(call=self.project.call).position).to(equal(self.project.call.session.graph.changes.last_position))
 
+    # Card 17d7688e8ff0, step 19: the Story UI keeps its cards open on one page and its lanes folded on another, since an
+    # epic is both a card and a lane; the map's read carries what each page keeps, so opening the page makes no call more.
+    with context("asked with the pages the Story UI keeps its open cards and its folded lanes on"):
+        with before.all:
+            self.project = _Project()
+            work_in_session = StoryMap.open_in_session(call=self.project.call).epics[-1]
+            self.node_id = work_in_session.node_id
+            self.project.call.session.graph_nodes_shown("story-ui", [self.node_id], [])
+            self.project.call.session.graph_nodes_shown("story-ui-lanes", [], [self.node_id])
+            self.shown = StoryMap.open_in_session(pages=["story-ui", "story-ui-lanes"], call=self.project.call)
+            self.without = StoryMap.open_in_session(call=self.project.call)
+
+        with after.all:
+            self.project.removed()
+
+        with it("should answer the card the Story UI keeps open, by the id the graph holds it at"):
+            expect([(held.page, held.open_node_ids) for held in self.shown.pages_open_nodes]).to(equal([("story-ui", [self.node_id]), ("story-ui-lanes", [])]))
+
+        with it("should answer the lane it keeps folded as closed, on the lanes' own page"):
+            expect([(held.page, held.closed_node_ids) for held in self.shown.pages_open_nodes]).to(equal([("story-ui", []), ("story-ui-lanes", [self.node_id])]))
+
+        with it("should answer no page's nodes to a read that names no page, though it is the same map"):
+            expect([self.without.pages_open_nodes, [epic.name for epic in self.without.epics] == [epic.name for epic in self.shown.epics]]).to(equal([[], True]))
+
     with context("polled again after the nodes changed, while another call reads files into the graph for a moment"):
         with before.all:
             _polled_again(self, changed=True)
