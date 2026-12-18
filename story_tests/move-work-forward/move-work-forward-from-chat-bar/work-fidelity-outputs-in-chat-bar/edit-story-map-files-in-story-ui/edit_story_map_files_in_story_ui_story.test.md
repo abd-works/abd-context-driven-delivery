@@ -160,15 +160,15 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../..
   *And* the increment that delivered the story no longer lists it  
   *And* every other line of ++this repository's thin slice++ stays as written
 
-#### Scenario: A story added in an increment lane whose move is refused stays shown where the file holds it
+#### Scenario: A story added in an increment lane whose giving to the increment is refused stays shown where the file holds it
 
 *Given* the Story UI editor is open on ++story-map.md++  
-  *But* the story map's tools refuse to move a story before Trace Story Through Artifacts  
+  *But* the increment's tools refuse to give a story to Integrate Practice Content Editor Apps  
 *When* the Person adds the story Open Graph Side Panel From Board before Trace Story Through Artifacts, in the increment Integrate Practice Content Editor Apps  
-*Then* the Story UI editor shows Open Graph Side Panel From Board once, last under Integrate Practice Content Editor Apps In Chat Bar, where ++story-map.md++ holds it  
-  *And* the Story UI editor says the story was added at the end and why moving it into place failed  
+*Then* the Story UI editor shows Open Graph Side Panel From Board once, before Trace Story Through Artifacts  
+  *And* the Story UI editor says the story was added, and why giving it to the increment failed  
 *When* the Person retries the edit  
-*Then* the story map's tools move Open Graph Side Panel From Board before Trace Story Through Artifacts and give it to Integrate Practice Content Editor Apps, without adding it again
+*Then* the increment's tool gives Open Graph Side Panel From Board to Integrate Practice Content Editor Apps, without adding it again
 
 ## Story: Edit Scenario Files Through Story Model
 
