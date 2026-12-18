@@ -986,6 +986,9 @@ with description("a language adapter"):
             with it("should be written with the reading of the root a page shows whole, beside the tree"):
                 expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("root-reading.ts"))
 
+            with it("should be written with the edits a page makes on the root it shows whole, each refused one kept for its Retry, beside the tree"):
+                expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("root-edits.ts"))
+
             with it("should be what each practice's generated base view builds on"):
                 expect(self.stories_view).to(contain("export function StoriesNodeViewGenerated(props: PracticeNodeViewProps): ReactNode {\n  return <NodeView {...props} parts={{ ...storiesNodeViewParts, ...props.parts }} practice=\"stories\" />\n}"))
 

@@ -30,6 +30,7 @@ import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDr
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
 import { useRootReading, type RootRead, type RootReadCalls } from '@cdd/harness/graph/root-reading';
+import { useRootEdits, type RootChange, type RootEditsRepeated } from '@cdd/harness/graph/root-edits';
 import { SessionClientGenerated, type ChangedNodeData } from '@cdd/space/session/session';
 import {
   AcceptanceTestsView,
@@ -106,7 +107,7 @@ export const CHANGES_FOLLOWED: ChangesFollowing = (api, session, failed) =>
   FRAMING_PAGE.isFramed ? FRAMING_PAGE : new GraphChangesFollowed(() => SessionClientGenerated.named(api, session), failed, 'the Story UI');
 
 // An edit a view makes: a call on a node, or on the map, that answers the map as its file now holds it.
-type Change = () => Answer;
+type Change = RootChange<StoryMapClient>;
 // What a view hands every edit to: the page's edit, which shows it saving, says why one failed, and settles once the
 // change has answered, true when the map's file kept it.
 type Edit = (change: Change) => Promise<boolean> | void;
@@ -154,58 +155,13 @@ const STORY_MAP_READ: RootRead<StoryMapApi, StoryMapClient> = {
   page: 'the Story UI',
 };
 
-// The change saved on the map, shown again first when showFirst, as a Retry asks: a change names its nodes by path, so
-// repeating it on the map shown again saves it.
-async function savedOnTheMapShownAgain(client: StoryMapClient, change: Change, showFirst: boolean): Answer {
-  if (showFirst) {
-    const read = await client.show();
-    if (read && read !== client) client.takeOn(read);
-  }
-  return change();
-}
-
-// An edit answers the map as the session's knowledge graph holds it once the edit is made; one that fails leaves the map
-// as it was and says why, as the map's shared sending says Saving, Saved or why it was not saved (StoryMapClient.saving).
-// Every refused edit is kept with its failure, whose Retry shows the map again and repeats it.
-function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls) {
-  const [refused, setRefused] = useState<{ change: Change; failure: string } | null>(null);
-  // A refused save has shown its failure already; the edit is kept with it for its Retry.
-  const keptWithItsFailure = useCallback((change: Change) => {
-    const failure = calls.failures.shown;
-    if (failure) setRefused({ change, failure });
-  }, [calls]);
-  const save = useCallback(async (change: Change, showFirst: boolean): Promise<boolean> => {
-    if (!client) return false;
-    const { failures, editing } = calls;
-    editing.current = true;
-    try {
-      const answered = await savedOnTheMapShownAgain(client, change, showFirst);
-      if (!answered) keptWithItsFailure(change);
-      return !!answered;
-    } catch (thrown) {
-      failures.failWith(thrown, 'An edit in the Story UI');
-      // A node added whose move into place was refused is in the file: its Retry repeats only the move.
-      keptWithItsFailure(thrown instanceof AddedButNotPlaced ? thrown.placedAgain : change);
-      return false;
-    } finally {
-      editing.current = client.isSavingAny;
-    }
-  }, [client, calls, keptWithItsFailure]);
-  const edit = useCallback((change: Change) => save(change, false), [save]);
-  // The failure stays shown while Retry saves, so the node dropped stays where it was dropped until the map shows it. A
-  // Retry repeats the edit its node view sent, which lets go of that field's words once it saves; any other field
-  // refused keeps its words until its own edit saves or the person dismisses its failure.
-  const repeat = async (change: Change) => {
-    if (await save(change, true)) {
-      setRefused(null);
-      calls.failures.dismiss();
-    }
-  };
-  const retryOf = (failure: string | null) => (refused && refused.failure === failure ? () => repeat(refused.change) : null);
-  // A save refused only because the server was away is saved again by itself once the server answers again.
-  const repeatOnceServerAnswers = refused && isServerAway(refused.failure) ? () => void repeat(refused.change) : null;
-  return { edit, retryOf, repeatOnceServerAnswers };
-}
+// How the Story UI's edits fail and are repeated: a node added whose move into place was refused is in the file, so its
+// Retry repeats only the move; one refused only because the server was away is repeated once it answers.
+const STORY_MAP_EDITS_REPEATED: RootEditsRepeated<StoryMapClient> = {
+  page: 'the Story UI',
+  repeatedAfter: (thrown, change) => (thrown instanceof AddedButNotPlaced ? thrown.placedAgain : change),
+  isServerAway,
+};
 
 // The story map a page shows: the file its link names, else the story map of the session open in the project. Every
 // failure, from a call, a read or an edit, goes through failures.fail: shown on the page and sent to the opening chat.
@@ -224,7 +180,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures,
   }, [failures]);
   const { api } = calls;
   const { root: client, failedRead, catchingUp, followed, readAgain } = useRootReading(file, calls, STORY_MAP_READ, following);
-  const { edit, retryOf, repeatOnceServerAnswers } = useStoryMapEdit(client, calls);
+  const { edit, retryOf, repeatOnceServerAnswers } = useRootEdits(client, calls, STORY_MAP_EDITS_REPEATED);
   useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
   // Every failure shown has a Retry: a refused edit saves again, a failed read reads again.
   const retry = retryOf(failure) ?? (failure !== null && failure === failedRead ? readAgain : null);
