@@ -399,6 +399,62 @@ describe("The cdd server's progress a page follows", () => {
       expect(failed[1]).toBe('Error: not connected');
     });
   });
+
+  // Card b4ff53a63098, step 7 (d): the Knowledge Graph's load, the right panel's report and the Story UI's wait each read
+  // the progress on their own, so a page showing all three asked the server three times as often.
+  describe('followed by two views of one page at once', () => {
+    it('should be read once for both', async () => {
+      const asked = { count: 0 };
+      const api = answering([step('Reading stories')], asked);
+      const one = new ServerProgress(api, {}, 400);
+      const other = new ServerProgress(api, {}, 400);
+      one.start();
+      other.start();
+      await vi.advanceTimersByTimeAsync(1_200);
+      one.stop();
+      other.stop();
+      expect(asked.count).toBe(4);
+    });
+
+    it('should tell each of them every step', async () => {
+      const api = answering([step('Reading stories'), step('Reading code')], { count: 0 });
+      const logs: string[][] = [[], []];
+      const one = new ServerProgress(api, { newest: (log) => void (logs[0] = log) }, 400);
+      const other = new ServerProgress(api, { newest: (log) => void (logs[1] = log) }, 400);
+      one.start();
+      other.start();
+      await vi.advanceTimersByTimeAsync(400);
+      one.stop();
+      other.stop();
+      expect(logs).toEqual([['Reading stories', 'Reading code'], ['Reading stories', 'Reading code']]);
+    });
+
+    it('should go on reading for the one left once the other stops, at its own pace', async () => {
+      const asked = { count: 0 };
+      const api = answering([step('Reading stories')], asked);
+      const one = new ServerProgress(api, {}, 400);
+      const other = new ServerProgress(api, {}, 1_000);
+      one.start();
+      other.start();
+      one.stop();
+      await vi.advanceTimersByTimeAsync(2_000);
+      other.stop();
+      expect(asked.count).toBe(3);
+    });
+
+    it('should be read no more once both stop', async () => {
+      const asked = { count: 0 };
+      const api = answering([step('Reading stories')], asked);
+      const one = new ServerProgress(api, {}, 400);
+      const other = new ServerProgress(api, {}, 400);
+      one.start();
+      other.start();
+      one.stop();
+      other.stop();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(asked.count).toBe(1);
+    });
+  });
 });
 
 // Card b4ff53a63098, step 7 (a): a page that waits on what it shows, such as the session's comments, holds one call

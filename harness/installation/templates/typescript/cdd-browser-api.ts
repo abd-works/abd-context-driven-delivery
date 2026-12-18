@@ -281,74 +281,146 @@ export interface ProgressTold {
   isUnderWay?: () => boolean
 }
 
-// The one place a page reads the cdd server's progress (/cdd/progress), for the progress view, a tree's whole read, the
-// Knowledge Graph's load and the right panel's report alike: asked in turn (ReadInTurn), every so often while the server
-// answers, after longer waits while it does not, and not on a timer while the page is hidden.
+// What one view that follows the cdd server's progress hears from the page's one read of it: how often it wants it
+// read, whether it still wants it, each answer and each failure.
+interface ProgressHeard {
+  readonly every: number
+  isWanted(): boolean
+  answered(steps: CddProgress[]): void
+  failed(cause: unknown): void
+}
+
+// The one read of the cdd server's progress (/cdd/progress) a page makes through api, whatever number of views follow
+// it: asked in turn (ReadInTurn), as often as the view that wants it most often asks, after longer waits while the server
+// does not answer, and not on a timer while the page is hidden; each answer and each failure told to every view that
+// still wants it, and no read made once none does.
+class ProgressFollowed {
+  readonly #heard = new Set<ProgressHeard>()
+  #reads: ReadInTurn | null = null
+
+  constructor(
+    private readonly api: CddApi,
+    private readonly page: PageShown,
+  ) {}
+
+  // Tells heard every read from now on, read now when no read is under way, or, with later, first after the wait; the
+  // answer lets go of it.
+  join(heard: ProgressHeard, later: boolean): () => void {
+    this.#heard.add(heard)
+    if (!this.#reads) {
+      this.#reads = new ReadInTurn(() => this.#read(), () => this.#every, undefined, this.page)
+      if (later) this.#reads.later()
+      else void this.#reads.asked()
+    }
+    return () => this.#leave(heard)
+  }
+
+  #leave(heard: ProgressHeard): void {
+    this.#heard.delete(heard)
+    if (this.#heard.size) return
+    this.#reads?.stop()
+    this.#reads = null
+  }
+
+  get #every(): number | null {
+    return this.#heard.size ? Math.min(...[...this.#heard].map(heard => heard.every)) : null
+  }
+
+  async #read(): Promise<boolean> {
+    for (const heard of [...this.#heard]) if (!heard.isWanted()) this.#leave(heard)
+    if (!this.#heard.size) return true
+    try {
+      const steps = (await this.api.post<CddProgress[]>('/cdd/progress', {})) ?? []
+      for (const heard of [...this.#heard]) heard.answered(steps)
+      return true
+    } catch (cause) {
+      for (const heard of [...this.#heard]) heard.failed(cause)
+      return false
+    }
+  }
+}
+
+// The one read of the progress each api makes, shared by every view of its page.
+const PROGRESS_FOLLOWED = new WeakMap<CddApi, ProgressFollowed>()
+
+function progressFollowedThrough(api: CddApi, page: PageShown): ProgressFollowed {
+  let followed = PROGRESS_FOLLOWED.get(api)
+  if (!followed) PROGRESS_FOLLOWED.set(api, (followed = new ProgressFollowed(api, page)))
+  return followed
+}
+
+// One view's following of the cdd server's progress, for the progress view, a tree's whole read, the Knowledge Graph's
+// load, the right panel's report and the Story UI's wait band alike: it joins the page's one read of it (ProgressFollowed),
+// so views showing at once are served by one read, wanting it every so often while the server answers; it keeps its own
+// log of the newest steps since it started, tells its own failures, and stops once what it follows is no longer under way.
 export class ServerProgress {
   #log: string[] = []
   #failingSince: number | null = null
   #isStopped = false
-  readonly #reads: ReadInTurn
+  #leave: (() => void) | null = null
 
   constructor(
     private readonly api: CddApi,
     private readonly told: ProgressTold,
-    every: number,
-    page: PageShown = DOCUMENT_SHOWN,
+    private readonly every: number,
+    private readonly page: PageShown = DOCUMENT_SHOWN,
     private readonly now: () => number = Date.now,
-  ) {
-    this.#reads = new ReadInTurn(() => this.#read(), every, undefined, page)
-  }
+  ) {}
 
   // The newest steps told since the following started, each once.
   get log(): string[] {
     return this.#log
   }
 
-  // Reads now, then in turn.
+  // Reads now, unless the page reads it already, then in turn.
   start(): void {
-    void this.#reads.asked()
+    this.#join(false)
   }
 
   // Reads first after the wait, as a view that shows progress only once a call has run a while.
   later(): void {
-    this.#reads.later()
+    this.#join(true)
   }
 
-  // Reads no more, and tells nothing of a read still out.
+  // Hears no more, and tells nothing of a read still out.
   stop(): void {
     this.#isStopped = true
-    this.#reads.stop()
+    this.#leave?.()
+    this.#leave = null
   }
 
-  // One read; answers whether the server answered.
-  async #read(): Promise<boolean> {
-    if (this.told.isUnderWay && !this.told.isUnderWay()) return this.#stopped()
-    let steps: CddProgress[]
-    try {
-      steps = (await this.api.post<CddProgress[]>('/cdd/progress', {})) ?? []
-    } catch (cause) {
-      if (this.#isStopped) return false
-      this.#failingSince ??= this.now()
-      this.told.failed?.(cause)
-      if (this.now() - this.#failingSince >= PROGRESS_FAILING_REPORT_MS) this.told.failingLong?.(cause)
-      return false
-    }
+  #join(later: boolean): void {
+    if (this.#leave || this.#isStopped) return
+    this.#leave = progressFollowedThrough(this.api, this.page).join({
+      every: this.every,
+      isWanted: () => this.#isWanted,
+      answered: steps => this.#answered(steps),
+      failed: cause => this.#failed(cause),
+    }, later)
+  }
+
+  get #isWanted(): boolean {
+    if (this.#isStopped) return false
+    if (!this.told.isUnderWay || this.told.isUnderWay()) return true
+    this.stop()
+    return false
+  }
+
+  #answered(steps: CddProgress[]): void {
     this.#failingSince = null
-    if (this.#isStopped) return true
-    if (this.told.isUnderWay && !this.told.isUnderWay()) return this.#stopped()
+    if (!this.#isWanted) return
     this.told.steps?.(steps)
     const newest = steps.at(-1)?.message
-    if (newest && this.#log.at(-1) !== newest) {
-      this.#log = [...this.#log, newest]
-      this.told.newest?.(this.#log)
-    }
-    return true
+    if (!newest || this.#log.at(-1) === newest) return
+    this.#log = [...this.#log, newest]
+    this.told.newest?.(this.#log)
   }
 
-  #stopped(): boolean {
-    this.stop()
-    return true
+  #failed(cause: unknown): void {
+    if (this.#isStopped) return
+    this.#failingSince ??= this.now()
+    this.told.failed?.(cause)
+    if (this.now() - this.#failingSince >= PROGRESS_FAILING_REPORT_MS) this.told.failingLong?.(cause)
   }
 }
 

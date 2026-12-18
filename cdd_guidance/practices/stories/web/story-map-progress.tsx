@@ -3,7 +3,7 @@
 // long it has waited, so a person can tell slow work from a load stuck at one step. The steps are asked as the generated
 // progress view every page shares asks them (ProgressViewGenerated, copied here and changed, as views-are-a-starting-point
 // allows), which draws every running call's step as a list under the text.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import { ServerProgress } from '@cdd/cdd-browser-api'
@@ -34,11 +34,15 @@ function useSecondsWaited(waiting: boolean): number | null {
   return seconds
 }
 
-// While waiting, the step the cdd server reported last for the calls it is running, asked from the start of the wait
-// in the one place a page reads it (ServerProgress), through an api of its own, which shows no failure: a question about progress that fails is not the person's problem,
-// and the load or save itself shows its own failure. Null before the server reports a step, and once the wait ends.
+// The api the wait bands of the page read the progress through, one for all of them, so they join one read of it
+// (ServerProgress), and one that shows no failure: a question about progress that fails is not the person's problem, and
+// the load or save itself shows its own failure.
+let progressApi: CddApi | null = null
+
+// While waiting, the step the cdd server reported last for the calls it is running, asked from the start of the wait.
+// Null before the server reports a step, and once the wait ends.
 function useLatestStep(waiting: boolean): string | null {
-  const api: CddApi = useMemo(() => new StoryMapApi(() => {}), [])
+  const api = (progressApi ??= new StoryMapApi(() => {}))
   const [latest, setLatest] = useState<string | null>(null)
   useEffect(() => {
     if (!waiting) { setLatest(null); return }
