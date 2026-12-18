@@ -27,6 +27,7 @@ import { EnteredEdits, onRoot } from '@cdd/harness/graph/root-shown-whole'
 import { delivers } from '@practices/stories/web/stories-on-the-map'
 import { StoryMapFailures } from './story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView, type ChangesFollowing } from './story-map-views'
+import { FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMING_PAGE } from './story-map-framing'
 import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed'
 import type { ChangedNodeData } from '@cdd/space/session/session'
 import {
@@ -1126,92 +1127,50 @@ describe('a field the map renames while the person is in it', () => {
   })
 })
 
-// Each format the fidelity offers shows one badge, coloured by where it stands against the session graph's change log;
-// clicking a format that is off, behind or failed activates it, which writes every change it is missing.
-describe("a story map's format badges", () => {
-  const standing = (markdown: Partial<FormatStateData>, drawio: Partial<FormatStateData>): StoryMapData => ({ ...CHECKOUT_FLOW, format_states: [
-    { format: 'markdown', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'markdown holds every change. Click to turn it off.', ...markdown },
-    { format: 'drawio', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'drawio holds every change. Click to turn it off.', ...drawio },
-  ] })
-  const badgesOf = async (state: StoryMapData, posted: Posted[] = []) => {
-    vi.stubGlobal('fetch', serverAnswering({ '/show': state, '/activate-format': CHECKOUT_FLOW, '/choose-format': CHECKOUT_FLOW.formats }, posted))
+// The Story UI is only ever a pane of the guidance page (the person, 2026-12-18: "we never opoen story ui on its own"):
+// its toolbar draws no formats, which the guidance panel's formats show with how far each has written ("aslo belongs on
+// the panel"), and no colour switch, since it wears the look the guidance page tells it ("dark mode light mode same").
+describe("a story map's toolbar in the guidance page", () => {
+  const failedFormat = { ...CHECKOUT_FLOW, edits_wait: true, format_states: [
+    { format: 'markdown', active: true, behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand. Click to write it again.' } as FormatStateData,
+  ] }
+  const shown = async (map: StoryMapData = CHECKOUT_FLOW) => {
+    vi.stubGlobal('fetch', serverAnswering({ '/show': map }, []))
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
     await screen.findAllByText('Move Work Forward From Chat Bar')
-    return within(screen.getByRole('group', { name: 'Formats saved' }))
   }
 
-  it('should show one badge for each format offered', async () => {
-    const badges = await badgesOf(standing({}, {}))
-    expect(badges.getAllByRole('button').map(each => each.textContent)).toEqual(['markdown', 'drawio'])
+  it('should draw no format badges', async () => {
+    await shown(failedFormat)
+    expect([screen.queryByRole('group', { name: 'Formats saved' }), document.querySelector('.format-badge')]).toEqual([null, null])
   })
 
-  it('should show a format caught up in green', async () => {
-    expect((await badgesOf(standing({}, {}))).getByRole('button', { name: 'markdown' }).classList.contains('caught-up')).toBe(true)
+  it("should say edits wait in the change log until their format is pressed in the guidance panel", async () => {
+    await shown(failedFormat)
+    expect(screen.getByTestId('edit-waits').textContent).toBe('waits in the change log: press its format in the guidance panel to write it')
   })
 
-  it('should show an active format behind in yellow with the changes it has not written', async () => {
-    expect((await badgesOf(standing({ behind: 2, standing: 'behind', said: 'markdown is 2 changes behind. Click to write them.' }, {}))).getByRole('button', { name: /^markdown/ }).classList.contains('behind')).toBe(true)
+  it('should offer no Executive or Engineering switch', async () => {
+    await shown()
+    expect([screen.queryByRole('group', { name: 'Color mode' }), screen.queryByRole('button', { name: 'Executive' }), screen.queryByRole('button', { name: 'Engineering' })]).toEqual([null, null, null])
   })
 
-  it('should show a format whose last write failed in red, saying what failed', async () => {
-    const badge = (await badgesOf(standing({}, { failure: "drawio cannot write one Story's own lines yet", standing: 'failed', said: "drawio cannot write one Story's own lines yet. Click to write it again." }))).getByRole('button', { name: 'drawio' })
-    expect([badge.classList.contains('failed'), badge.title.startsWith('drawio cannot write')]).toEqual([true, true])
+  it('should wear the look the guidance page tells it', async () => {
+    const stopListening = FRAMING_PAGE.listenOn(window)
+    try {
+      await shown()
+      act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_LOOK, look: 'engineering' }, origin: window.location.origin })))
+      expect(document.documentElement.dataset.theme).toBe('engineering')
+      act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_LOOK, look: 'light' }, origin: window.location.origin })))
+      expect(document.documentElement.dataset.theme).toBeUndefined()
+    } finally {
+      stopListening()
+    }
   })
 
-  it('should show a format that is off in grey', async () => {
-    expect((await badgesOf(standing({}, { active: false, behind: 3, standing: 'off', said: 'drawio is off and 3 changes behind. Click to turn it on and write every change.' }))).getByRole('button', { name: /^drawio/ }).classList.contains('off')).toBe(true)
-  })
-
-  // Card 1fdf43015170, the seventh judge's F9: a cdd server started before the map said how each format stands sends no
-  // standing and no said, and each badge was drawn with neither colour nor tooltip.
-  it('should show a format whose standing the map does not say as not known yet', async () => {
-    const { standing: _standing, said: _said, ...unsaid } = standing({}, {}).format_states[0]!
-    const badge = (await badgesOf({ ...CHECKOUT_FLOW, format_states: [unsaid as FormatStateData] })).getByRole('button', { name: 'markdown' })
-    expect([badge.className, badge.title]).toEqual(['format-badge unknown', 'How markdown stands is not known yet.'])
-  })
-
-  it('should activate a format that is off when clicked', async () => {
-    const posted: Posted[] = []
-    fireEvent.click((await badgesOf(standing({}, { active: false, behind: 3, standing: 'off', said: 'drawio is off and 3 changes behind. Click to turn it on and write every change.' }), posted)).getByRole('button', { name: /^drawio/ }))
-    await waitFor(() => expect(posted.find(each => each.path.endsWith('/activate-format'))?.body).toEqual({ format: 'drawio' }))
-  })
-
-  // A red badge clicked while the hand edit still conflicts writes nothing: the server answers the map with the badge
-  // still red, saying how to clear the conflict, and the page says the edit still waits.
-  it('should say the edit still waits once a red badge clicked is answered still red', async () => {
-    const red = { ...standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {}), edits_wait: true }
-    vi.stubGlobal('fetch', serverAnswering({ '/show': red, '/activate-format': red }, []))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
-    await screen.findAllByText('Move Work Forward From Chat Bar')
-    fireEvent.click(within(screen.getByRole('group', { name: 'Formats saved' })).getByRole('button', { name: /^markdown/ }))
-    expect(await screen.findByText(/waits in the change log/)).toBeTruthy()
-  })
-
-  it('should say edits wait in the change log while an active format failed, before any edit is sent', async () => {
-    await badgesOf({ ...standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {}), edits_wait: true })
-    expect(screen.getByText(/waits in the change log/)).toBeTruthy()
-  })
-
-  it('should say saved once a red badge clicked is answered caught up', async () => {
-    const red = { ...standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {}), edits_wait: true }
-    vi.stubGlobal('fetch', serverAnswering({ '/show': red, '/activate-format': standing({}, {}) }, []))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
-    await screen.findAllByText('Move Work Forward From Chat Bar')
-    fireEvent.click(within(screen.getByRole('group', { name: 'Formats saved' })).getByRole('button', { name: /^markdown/ }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'markdown' }).classList.contains('caught-up')).toBe(true))
-    expect(screen.getByText('Saved')).toBeTruthy()
-  })
-
-  it('should take whether a press turns a format off from the standing Python gives it, not from its fields', async () => {
-    const posted: Posted[] = []
-    fireEvent.click((await badgesOf(standing({}, { standing: 'behind', said: 'drawio is behind. Click to write it.' }), posted)).getByRole('button', { name: /^drawio/ }))
-    await waitFor(() => expect(posted.some(each => each.path.endsWith('/activate-format'))).toBe(true))
-  })
-
-  it('should turn off a format caught up when clicked', async () => {
-    const posted: Posted[] = []
-    fireEvent.click((await badgesOf(standing({}, {}), posted)).getByRole('button', { name: 'drawio' }))
-    await waitFor(() => expect(posted.find(each => each.path.endsWith('/choose-format'))?.body).toEqual({ format: 'drawio', is_chosen: false }))
+  it('should keep no look of its own in the browser', async () => {
+    await shown()
+    expect(window.localStorage.getItem('story-map-theme')).toBeNull()
   })
 })
 
@@ -1966,17 +1925,30 @@ describe('a story map folded on the page', () => {
     })
   })
 
+  // Whether scenarios show is the stages' alone, chosen in the guidance panel (the person, 2026-12-18: "remove show
+  // scnearios; that happoensw threoujgh stages in panell"): the toolbar offers no Show Scenarios.
   describe('with the epic row expanded', () => {
-    it('should open no story while scenarios are not shown', async () => {
+    it('should offer no Show Scenarios in the toolbar', async () => {
       await opened()
-      const openBefore = document.querySelectorAll('.story-card.expanded').length
-      fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
-      expect(document.querySelectorAll('.story-card.expanded').length).toBe(openBefore)
+      expect(screen.queryByRole('button', { name: 'Show Scenarios' })).toBeNull()
     })
 
-    it("should open every story's scenarios while scenarios are shown", async () => {
+    it('should open no story while the stages chosen show no scenarios', async () => {
+      const stopListening = FRAMING_PAGE.listenOn(window)
+      try {
+        await opened()
+        act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_NODE_TYPES, types: ['Epic', 'SubEpic', 'Story'] }, origin: window.location.origin })))
+        const openBefore = document.querySelectorAll('.story-card.expanded').length
+        fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
+        expect(document.querySelectorAll('.story-card.expanded').length).toBe(openBefore)
+      } finally {
+        act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_NODE_TYPES, types: [] }, origin: window.location.origin })))
+        stopListening()
+      }
+    })
+
+    it("should open every story's scenarios while the stages chosen show scenarios", async () => {
       await opened()
-      fireEvent.click(screen.getByRole('button', { name: 'Show Scenarios' }))
       fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
       expect(document.querySelectorAll('.story-card.expanded').length).toBe(document.querySelectorAll('.story-card').length)
     })

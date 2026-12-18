@@ -4,7 +4,8 @@ import { useGraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/g
 import type { ChangedNodeData } from '@cdd/space/session/session';
 
 import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
-import { FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_NODE_TYPES, FRAMED_READY, FRAMED_SAID, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
+import { FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMED_READY, FRAMED_SAID, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
+import type { PageLook } from '../shared/page-look';
 
 // The node types a graph filter of the guidance selection names (SelectionFollowed.graphFilter, as JSON); none named,
 // so every type shows, while every stage is chosen or the filter is not read yet.
@@ -19,9 +20,11 @@ function typesOf(graphFilter: string | null): string[] {
 // failures are told to, and ?project= the project whose story map it opens. Each failure the Story UI meets it hands to
 // this page (failed), which lists it on the error icon with every other pane's, and it is told the node types the stages
 // chosen show (graphFilter); an edit it could not save it hands over too (said), shown there and told to no chat, once it says it is ready and each time they change, so Discovery alone shows no scenario.
+// It hands the Story UI the look the page wears (look), once it says it is ready and each time the panel's toggle
+// changes it, so the whole page shows one look and the Story UI offers no switch of its own.
 // It hands the Story UI each edit of the session's graph the page's one following of it tells (changes), so the Story UI
 // holds no call of its own open and reads its map again only for an edit it did not make (card 17d7688e8ff0, B2).
-export function StoryUiPane({ failed, said, graphFilter, changes }: { failed: (failure: string, context: string) => void; said: (said: string) => void; graphFilter: string | null; changes: GraphChangesJoined<ChangedNodeData> }) {
+export function StoryUiPane({ failed, said, graphFilter, changes, look }: { failed: (failure: string, context: string) => void; said: (said: string) => void; graphFilter: string | null; changes: GraphChangesJoined<ChangedNodeData>; look: Pick<PageLook, 'worn' | 'onChanged'> }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const handedOn = (message: FramedMessage) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
   useGraphChangesFollowed(changes, {
@@ -29,17 +32,24 @@ export function StoryUiPane({ failed, said, graphFilter, changes }: { failed: (f
     rootsChanged: async () => void handedOn({ cdd: FRAMED_GRAPH_CHANGES, changed: null, span: null }),
   });
   useEffect(() => {
-    const told = () => frame.current?.contentWindow?.postMessage({ cdd: FRAMED_NODE_TYPES, types: typesOf(graphFilter) } satisfies FramedMessage, window.location.origin);
+    const told = () => handedOn({ cdd: FRAMED_NODE_TYPES, types: typesOf(graphFilter) });
+    const lookTold = () => handedOn({ cdd: FRAMED_LOOK, look: look.worn });
     const taken = (event: MessageEvent) => {
       const message = event.data as FramedMessage | null;
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
       if (message?.cdd === FRAMED_FAILURE) failed(message.failure, message.context);
       if (message?.cdd === FRAMED_SAID) said(message.said);
-      if (message?.cdd === FRAMED_READY) told();
+      if (message?.cdd !== FRAMED_READY) return;
+      told();
+      lookTold();
     };
     window.addEventListener('message', taken);
     told();
-    return () => window.removeEventListener('message', taken);
-  }, [failed, said, graphFilter]);
+    const stopLooking = look.onChanged(lookTold);
+    return () => {
+      window.removeEventListener('message', taken);
+      stopLooking();
+    };
+  }, [failed, said, graphFilter, look]);
   return <iframe ref={frame} className="story-ui-pane" title="Story UI" src={`${STORY_MAP_PAGE}/${window.location.search}`} />;
 }

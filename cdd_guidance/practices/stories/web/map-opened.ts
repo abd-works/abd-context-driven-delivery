@@ -87,8 +87,8 @@ export class MapOpened {
     return new MapOpened(this.opened, new Set([...this.folded].filter(path => !unfolded.has(path))), this.isUnassignedFolded)
   }
 
-  // Expand All: every card and increment unfolded, the Unassigned band unfolded, and every story opened with its
-  // scenarios, whether or not Show Scenarios is on (the person, 2026-12-17).
+  // Expand All: every card and increment unfolded, the Unassigned band unfolded, and every story opened, showing its
+  // scenarios while the stages chosen in the guidance panel show them (the person, 2026-12-17 and 2026-12-18).
   everythingShown(cards: string[], increments: IncrementData[], stories: string[]): MapOpened {
     return this.unfolding([...cards, ...increments.map(increment => increment.read_path)]).unfoldingUnassigned().opening(stories)
   }

@@ -30,7 +30,7 @@ export interface StoryCardProps {
   dragHandlers: ReturnType<typeof siblingDragHandlers>;
   // Extra classes of the outer card: the "insert before" drop place and the card being dragged.
   dropIndicatorClass?: string;
-  // What an opened story shows under its header, regardless of the Show Scenarios toggle.
+  // What an opened story shows under its header.
   expansion: ReactNode;
 }
 

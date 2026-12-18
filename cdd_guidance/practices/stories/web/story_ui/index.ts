@@ -28,9 +28,8 @@ export {
 } from './drag-visuals'
 export { colTemplate, computeColumnLayout, hierarchyRows, useStickySubEpicRow, type ColumnLayout, type HierarchyRows } from './column-layout'
 export { EpicLaneControls, EpicLaneShown, LANE_KINDS, LaneNameField, type LaneKind } from './epic-lane'
-export { FormatBadges, type FormatBadge } from './format-badges'
 export { useCanvasPanning, type CanvasPanning } from './canvas-panning'
-export { StoryMapToolbarShown, useColorMode, type ColorMode, type Toggle } from './toolbar'
+export { StoryMapToolbarShown, type Toggle } from './toolbar'
 export { DEFAULT_STORY_WIDTH, NARROWEST_STORY_WIDTH, useColumnWidths, useStoryWidths } from './widths'
 export { StoryExpansionShown, type ScenarioRowShown } from './story-expansion'
 export {

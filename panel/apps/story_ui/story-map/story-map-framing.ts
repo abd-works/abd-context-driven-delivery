@@ -13,6 +13,10 @@ export const FRAMED_FAILURE = 'cdd-story-ui-failure'
 export const FRAMED_SAID = 'cdd-story-ui-said'
 export const FRAMED_READY = 'cdd-story-ui-ready'
 export const FRAMED_NODE_TYPES = 'cdd-story-ui-node-types'
+// The guidance page's look, light or engineering (PageLook), which the Story UI wears, so the whole page shows one look
+// and the Story UI offers no switch of its own (the person, 2026-12-18: "dark mode light mode same").
+export const FRAMED_LOOK = 'cdd-story-ui-look'
+export type FramedLook = 'light' | 'engineering'
 // The graph's edits, handed on from the framing page's one following of its session's graph (GraphChangesFollowed), so
 // the Story UI framed holds no call of its own open: the nodes changed with the positions of the change log they were
 // made at, or, with no nodes, that the log cannot say which changed.
@@ -23,6 +27,7 @@ export type FramedMessage =
   | { cdd: typeof FRAMED_SAID; said: string }
   | { cdd: typeof FRAMED_READY }
   | { cdd: typeof FRAMED_NODE_TYPES; types: string[] }
+  | { cdd: typeof FRAMED_LOOK; look: FramedLook }
   | { cdd: typeof FRAMED_GRAPH_CHANGES; changed: ChangedNodeData[] | null; span: ChangesSpan | null }
 
 export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
@@ -75,6 +80,7 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
       const message = event.data as FramedMessage | null
       if (event.origin !== this.origin) return
       if (message?.cdd === FRAMED_GRAPH_CHANGES) return this.changesTold(message.changed, message.span)
+      if (message?.cdd === FRAMED_LOOK) return worn(page.document, message.look)
       if (message?.cdd !== FRAMED_NODE_TYPES) return
       this.types = message.types
       for (const listener of this.listeners) listener()
@@ -97,6 +103,12 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
   private send(message: FramedMessage): void {
     this.framing?.postMessage(message, this.origin)
   }
+}
+
+// Wears look on the page as the guidance page wears it: its data-theme engineering, or none for the light look.
+function worn(page: Document, look: FramedLook): void {
+  if (look === 'engineering') page.documentElement.dataset.theme = 'engineering'
+  else delete page.documentElement.dataset.theme
 }
 
 // The framing page of this window, one for the page.

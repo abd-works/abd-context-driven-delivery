@@ -79,9 +79,10 @@ section: body
 |--------|------|
 | `C:\dev\story-ui\.context\story-map.md` | show and hide scenarios |
 
-#### Scenario: Hiding scenarios leaves only the stories
+#### Scenario: The stages chosen in the guidance panel decide whether scenarios show
 
-*Given* the story Activate Ticket shows its scenarios and examples  
-*When* the Story Designer hides scenarios  
-*Then* the scenarios and examples are hidden  
-  *And* the story card stays
+*Given* the story Activate Ticket is open in the Story UI pane, whose toolbar offers no Show Scenarios, and the Discovery and Specification stages are chosen in the guidance panel  
+*When* the Person chooses the Discovery stage alone in the guidance panel  
+*Then* the story's scenarios and examples are hidden, and Expand All opens none  
+  *And* the story card stays  
+  *And* choosing the Specification stage again shows the story's scenarios, and Expand All opens every story's scenarios

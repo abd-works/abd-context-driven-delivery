@@ -2561,6 +2561,8 @@ Requested (2026-12-16, the person, on the log filling the top of the Knowledge G
 
 Inferred: the Executive and Engineering buttons switch the page and editor between light and dark themes and remember the choice (`App.tsx` `applyTheme`, `main.tsx`).
 
+Changed (2026-12-18, the person: "dark mode light mode same", then "we never opoen story ui on its own"): the guidance panel's one look toggle is the only choice of light or dark for the whole page. The Story UI pane offers no Executive or Engineering switch and keeps no look of its own; it wears the look the guidance page tells it, at once and each time the toggle changes it (`story-ui-pane.tsx` `StoryUiPane`, `story-map-framing.ts` `FRAMED_LOOK`).
+
 ### (S) Person --> [Display Drawio File As Diagram](../story_tests/map-work-into-knowledge-graph/set-up-graph-app/set_up_graph_app_story.test.md#story-display-drawio-file-as-diagram)
 
 Requested on 2026-11-06: a `.drawio` file opens as its diagram, with a Source tab for the XML. A violation marks the shape it names in red, and pressing a shape opens its lines in the source. Built today (checked 2026-11-10): the chat bar's files view offers Open in draw.io, which opens the file in the draw.io editor through `tools/drawio_viewer` (`drawio-viewer-client.ts:44`). Missing: a Source tab, marking the shape a violation names, and opening a pressed shape's lines.
@@ -3061,8 +3063,9 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 **Acceptance criteria:**
 - Observed: holding the right mouse button and dragging pans the canvas on both axes, without the browser menu, with a grabbing cursor, stopping on release even outside the canvas (stories-client.tsx `StoryMapWorkspaceView` `handleCanvasMouseDown`).
 - Observed: Map View and Increment View switch between the plain map and the map with increment lanes and an Unassigned drop zone (`useStoryMapViewState.toggleViewMode`, `StoryHierarchyView` `showIncrements`).
-- Intended: Show Scenarios and Show Examples show and hide them; today the buttons toggle but the card and scenario panel ignore them (story_map.information_architecture.md toolbar; story_map.modules.md session toggles).
-- Observed: the Executive / Engineering switch changes the theme and logo and remembers the choice in browser storage (`THEME_STORAGE_KEY`; workspace.css `data-theme`).
+- Changed (2026-12-18, the person: "remove show scnearios; that happoensw threoujgh stages in panell"): the toolbar offers no Show Scenarios; the stages chosen in the guidance panel decide whether an open story shows its scenarios (`useScenariosShown`).
+- Changed (2026-12-18, the person: "dark mode light mode same"): the toolbar offers no Executive / Engineering switch; the Story UI wears the guidance page's look.
+- Changed (2026-12-18, the person: "aslo belongs on the panel", "show none ever"): the toolbar draws no formats; the guidance panel's formats are the one place a format is chosen and shows how far it has written.
 
 ## (E) Build, Expand, Rearrange And Plan Story Map
 

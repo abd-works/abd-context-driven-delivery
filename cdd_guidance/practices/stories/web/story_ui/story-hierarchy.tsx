@@ -47,7 +47,6 @@ interface StoryHierarchyViewProps {
   // The cards open and the lanes and increments folded (the Stories sub-type), and how the person changes them.
   opened: MapOpened;
   change: MapOpenedChange;
-  showScenarios: boolean;
   /** false = Map View (no increment rows, no assign combobox); true = Increment View */
   showIncrements?: boolean;
   /** true = each column sized to the epic and sub-epic names above it, story cards cut off */
@@ -69,7 +68,6 @@ export function StoryHierarchyView({
   increments,
   opened,
   change,
-  showScenarios,
   showIncrements = true,
   hugTitles = false,
   storyWidth = DEFAULT_STORY_WIDTH,
@@ -78,6 +76,9 @@ export function StoryHierarchyView({
   columnWidths,
 }: StoryHierarchyViewProps) {
   const { folded } = opened;
+  // Whether an open story shows its scenarios is the stages' chosen in the guidance panel, so a row's expand opens the
+  // stories under it only while they do.
+  const scenariosShown = useScenariosShown();
   const { widths, setWidth } = columnWidths;
   const expandedNodeIds = opened.opened;
   const onNodeClick = (path: string) => change((was) => was.opening([path]));
@@ -93,7 +94,7 @@ export function StoryHierarchyView({
     return {
       kind,
       collapse: () => change((was) => was.folding(pathsOf(cards))),
-      expand: () => change((was) => was.unfolding(pathsOf(cards)).opening(showScenarios ? pathsOf(cards.flatMap(storiesUnder)) : [])),
+      expand: () => change((was) => was.unfolding(pathsOf(cards)).opening(scenariosShown ? pathsOf(cards.flatMap(storiesUnder)) : [])),
       descriptions: { shown, toggle: () => (shown ? closeAll(cards) : openAll(cards)) },
     };
   };
