@@ -92,6 +92,10 @@ import {
   useColorMode,
   type CanvasPanning,
   type ColorMode,
+  DEFAULT_STORY_WIDTH,
+  NARROWEST_STORY_WIDTH,
+  useColumnWidths,
+  useStoryWidths,
 } from '@practices/stories/web/story_ui';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
@@ -305,11 +309,6 @@ function useExpandedNodes() {
   return { expandedNodeIds, expandNode, collapseNode, expandDescendants, collapseAll };
 }
 
-// The width every story card starts at, in pixels: the widest a card's name wrapped at before the width could be set.
-const DEFAULT_STORY_WIDTH = 280;
-// The narrowest the story width box lets a card go, so its buttons and a word of its name still fit.
-const NARROWEST_STORY_WIDTH = 80;
-
 // How the person is looking at the map: the map or its increments, with or without scenarios, scoped to the ticket or
 // whole, and which nodes are open.
 export function useStoryMapViewState() {
@@ -317,20 +316,12 @@ export function useStoryMapViewState() {
   const [showScenarios, setShowScenarios] = useState(false);
   // A map opened on a ticket shows the part its session covers until the person asks for the whole map.
   const [scoped, setScoped] = useState(true);
-  // Hugged titles size each column to the epic and sub-epic names above it, cutting off the story cards, so a big
-  // map fits on the screen by its names.
-  const [hugTitles, setHugTitles] = useState(false);
-  // Every story card is this wide, in pixels, set from the story width box in the header.
-  const [storyWidth, setStoryWidth] = useState(DEFAULT_STORY_WIDTH);
   const toggleViewMode = useCallback(() => setViewMode((mode) => (mode === 'map' ? 'increment' : 'map')), []);
   return {
     viewMode,
     showScenarios,
     scoped,
-    hugTitles,
-    toggleHugTitles: () => setHugTitles((hugged) => !hugged),
-    storyWidth,
-    setStoryWidth,
+    ...useStoryWidths(),
     toggleViewMode,
     toggleShowScenarios: () => setShowScenarios((shown) => !shown),
     toggleScoped: () => setScoped((isScoped) => !isScoped),
@@ -559,28 +550,15 @@ function useFoldsKept(file: string) {
   return [held.folded, setFolded] as const;
 }
 
-// The epics, sub-epics and increments the person folded, and the widths they dragged nodes to: how the page is
-// looked at, never part of the map. A width dragged while a node is folded is its folded width, kept apart from its
-// open width, so unfolding it spreads it over its stories again rather than squeezing them into the folded column.
+// The epics, sub-epics and increments the person folded, and the widths they dragged nodes to (useColumnWidths): how
+// the page is looked at, never part of the map.
 function useFoldsAndWidths(file: string) {
   const [folded, setFolded] = useFoldsKept(file);
-  const [openWidths, setOpenWidths] = useState<ReadonlyMap<string, number>>(new Map());
-  const [foldedWidths, setFoldedWidths] = useState<ReadonlyMap<string, number>>(new Map());
   const toggleFold = useCallback((id: string) => setFolded((was) => {
     const next = new Set(was);
     if (!next.delete(id)) next.add(id);
     return next;
   }), []);
-  const setWidth = useCallback((id: string, width: number) => {
-    const setWidths = folded.has(id) ? setFoldedWidths : setOpenWidths;
-    setWidths((was) => new Map(was).set(id, width));
-  }, [folded]);
-  // Each node's width as it is drawn now: its folded width while folded, its open width otherwise.
-  const widths = useMemo<ReadonlyMap<string, number>>(() => {
-    const drawn = new Map([...openWidths].filter(([id]) => !folded.has(id)));
-    for (const [id, width] of foldedWidths) if (folded.has(id)) drawn.set(id, width);
-    return drawn;
-  }, [folded, openWidths, foldedWidths]);
   // Fold exactly these, unfolding everything else: how an increment is focused.
   const foldOnly = useCallback((ids: Iterable<string>) => setFolded(() => new Set(ids)), [setFolded]);
   // Fold these too, leaving folded whatever already was: how a whole row of epics or sub-epics folds.
@@ -590,7 +568,7 @@ function useFoldsAndWidths(file: string) {
     for (const id of ids) next.delete(id);
     return next;
   }), []);
-  return { folded, toggleFold, foldOnly, fold, unfold, widths, setWidth };
+  return { folded, toggleFold, foldOnly, fold, unfold, ...useColumnWidths(folded) };
 }
 type FoldsAndWidths = ReturnType<typeof useFoldsAndWidths>;
 

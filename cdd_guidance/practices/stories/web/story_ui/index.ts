@@ -50,3 +50,4 @@ export { EpicLaneControls, EpicLaneShown, LANE_KINDS, LaneNameField, type LaneKi
 export { FormatBadges, type FormatBadge } from './format-badges'
 export { useCanvasPanning, type CanvasPanning } from './canvas-panning'
 export { StoryMapToolbarShown, useColorMode, type ColorMode, type Toggle } from './toolbar'
+export { DEFAULT_STORY_WIDTH, NARROWEST_STORY_WIDTH, useColumnWidths, useStoryWidths } from './widths'
