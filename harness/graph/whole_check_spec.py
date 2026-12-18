@@ -592,3 +592,31 @@ with description("what a whole check found, after a restart of the server") as s
 
     with it("should open the page all the same when the graph's saved file cannot be read, every file not checked"):
         expect(self.unreadable).to(equal((["clean_engineering (3 files not checked)"], "unchecked", "unchecked")))
+
+
+# Card f2646756f570: a session whose Rules are on checks the files changed since its graph's saved check as it opens,
+# and only when the save holds a check; a first read of every file takes minutes, and waits for Rules to be turned on.
+with description("a graph opened again from its saved file") as self:
+    with context("that holds what a check found"):
+        with before.all:
+            self.shop = NamedShop()
+            self.shop.whole()
+            self.shop.restarted()
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should say it holds a saved check"):
+            expect(self.shop.names.reads.whole_check.saved_check_held).to(equal(True))
+
+    with context("that no check ran on"):
+        with before.all:
+            self.shop = NamedShop()
+            self.shop.names.reads.changed_unsaved()
+            self.shop.restarted()
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should say it holds no saved check"):
+            expect(self.shop.names.reads.whole_check.saved_check_held).to(equal(False))

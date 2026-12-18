@@ -544,6 +544,7 @@ with description("a session's graph"):
                 session.session_graph.rules_counting.join(30)
                 self.counted = (session.graph.reads.holds_whole_read, session.graph.reads.every_file_read.is_running)
                 self.version_after = session.guidance.version
+                self.saved_after = session.session_graph.saved_file.exists()
 
             with after.all:
                 self.counting_home.close()
@@ -553,6 +554,58 @@ with description("a session's graph"):
 
             with it("should raise the guidance selection's version once the rules have run, so each page reads the counts again"):
                 expect(self.version_after).to(equal(self.version_before + 1))
+
+            # Card f2646756f570: the check's results were kept in memory only, until the process ended, so a server stopped
+            # before then counted nothing when it started again, and read every file again.
+            with it("should write what the rules found into the graph's file once the check ended"):
+                expect(self.saved_after).to(equal(True))
+
+        # Card f2646756f570: with Rules on, a session opened again on its saved check checks only the files changed since.
+        with context("counted over every file, saved, then started again with one file changed and Rules still on"):
+            with before.all:
+                self.restart_home = ExampleHome()
+                session = _session_with_code()
+                session.session_graph.current()
+                session.session_graph.count_rules_over_every_file()
+                session.session_graph.rules_counting.join(30)
+                changed = Path(session.checkout.root) / BOARD_FILE
+                changed.write_text("class Board:\n    @staticmethod\n    def reread() -> None:\n        return None\n", encoding="utf-8")
+                later = time.time() + A_MOMENT_LATER
+                os.utime(changed, (later, later))
+                session.session_graph.forget()
+                session.session_graph.warm()
+                session.session_graph._warming.join(30)
+                counting = session.session_graph.rules_counting
+                counting.join(30)
+                read = session.graph.reads.every_file_read
+                self.checked_again = (counting.is_alive(), read.files_found)
+                self.board_broken = sorted(violation.rule for violation in session.session_graph.violations_held("clean_engineering") if (violation.location or "").endswith("board.py"))
+
+            with after.all:
+                self.restart_home.close()
+
+            with it("should check, in the background as the session opens, the changed file alone"):
+                expect(self.checked_again).to(equal((False, 1)))
+
+            with it("should count what the rules find in the changed file"):
+                expect(self.board_broken).to(contain("prefer-instance-operations"))
+
+        with context("opened again from a saved graph no check ran on, Rules on"):
+            with before.all:
+                self.unchecked_home = ExampleHome()
+                session = _session_with_code()
+                session.session_graph.current()
+                session.graph.save_json()
+                session.session_graph.forget()
+                session.session_graph.warm()
+                session.session_graph._warming.join(30)
+                self.counting = session.session_graph.rules_counting
+
+            with after.all:
+                self.unchecked_home.close()
+
+            with it("should begin no read of every file, which waits for the person to turn Rules on"):
+                expect(self.counting).to(be_none)
 
         with context("made current again with nothing changed"):
             with it("should answer that it rebuilt nothing"):

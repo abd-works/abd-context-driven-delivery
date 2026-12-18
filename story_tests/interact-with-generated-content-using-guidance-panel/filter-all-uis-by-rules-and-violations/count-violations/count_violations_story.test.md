@@ -117,3 +117,16 @@ section: body
 *When* the Person turns Rules on in the guidance panel, or a check of the rules ends and changes the counts  
 *Then* the Knowledge Graph app reads each entry's count of violations again and draws it, and reads none of its practice trees again  
   *And* every branch the Person had open stays open where it was
+
+#### Scenario: The counts a check of the rules found show at once after a restart
+
+*Given* the Person turned Rules on for checkout-flow, and the check of every file it began has ended and found 1 violation of the Clean Engineering code's rules in Ticket.activate  
+*When* the cdd server starts again without being told to save, and checkout-flow's live graph is opened again  
+*Then* the session counts the violation in Ticket.activate at once, from the saved graph, with no file read and no rule run again
+
+#### Scenario: With Rules on at a restart only the files changed since the save are checked
+
+*Given* Rules is on for checkout-flow, a check of every file ended and was saved, and the board code changed since, now adding a number it does not name in Board.reread  
+*When* the cdd server starts again and opens checkout-flow's session  
+*Then* a check begins in the background with no one turning Rules on again, and reads the board code alone  
+  *And* once it ends, the session counts the violation in Board.reread beside the one in Ticket.activate, and the guidance panel's version moves so each page reads the counts again

@@ -76,6 +76,8 @@ class WholeCheck:
         self._without_nodes: dict[str, dict[Path, str]] = {}
         # The read of every file a check at hardening, or with the Cross-file switch on, begins in the background.
         self.every_file_read = EveryFileRead(names, self._every_file_read_ended)
+        # Whether the graph was opened from a saved file whose rules had run on some node (``checked_as_saved``).
+        self._saved_check_held = False
 
     def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path | None, every_file: bool = False) -> int:
         """Run the rules of practices, or of every practice, on what is at paths, as ``GraphReads.checked_at`` does, reading
@@ -112,7 +114,16 @@ class WholeCheck:
         """The graph was opened from its saved file, whose manifest is key: what its rules found was found on the files as
         key keeps them, so the files changed since are those changed since it was saved."""
         self._checked_as = key
+        self._saved_check_held = any(node.rules_have_run for practice in self._names.practices.opened.values() for node in practice.reading.in_graph.nodes())
         self._look()
+
+    @property
+    def saved_check_held(self) -> bool:
+        """Whether the graph was opened from a saved file that holds what a check found: the rules had run on some node
+        when it was saved. A session whose Rules are on checks again, in the background, only the files changed since
+        (*SessionGraph.count_rules_over_every_file*); a save no check ran on starts none, since a first read of every
+        file takes minutes and waits for the person to turn Rules on."""
+        return self._saved_check_held
 
     def broken_in(self, file: Path, every_file: bool = False) -> BrokenInFile:
         """What the rules find broken in file as it reads now, for a view of it, with the changed files that bear on it read

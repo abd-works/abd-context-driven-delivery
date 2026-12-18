@@ -52,6 +52,12 @@ class EveryFileRead:
     def is_running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
+    @property
+    def files_found(self) -> int | None:
+        """How many files the last read found the graph had not read, or held as changed since it was saved, which it read;
+        none before it has looked."""
+        return self._found
+
     def wait(self, seconds: float | None = None) -> None:
         """Wait until the read has ended, or for seconds at most."""
         thread = self._thread

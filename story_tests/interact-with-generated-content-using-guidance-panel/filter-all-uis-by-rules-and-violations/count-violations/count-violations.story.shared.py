@@ -10,10 +10,12 @@ each fidelity's violations in its live graph, with no validate run.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from expects import equal, expect
 from space.kanban.story_test import SharedStories
 from space.kanban.board_tools_examples import ticket_of, violation_counts_of
-from space.kanban.graph_view_examples import CHECKOUT_FLOW, LISTED, STORY_MAP, STORY_MAP_TEXT, TICKET_CODE, TICKET_TEXT, seed_checkout_flow_with_graph_files, session_of
+from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW, LISTED, STORY_MAP, STORY_MAP_TEXT, TICKET_CODE, TICKET_TEXT, seed_checkout_flow_with_graph_files, session_of
 from space.kanban.session_board_examples import BILLING_REPORT
 
 shared_stories = SharedStories("Count Violations")
@@ -288,3 +290,89 @@ def _(s):
     @s.and_("every branch the Person had open stays open where it was")
     def _(world):
         raise NotImplementedError
+
+
+# The person, 2026-12-17 (card f2646756f570): with Rules on, check only the files newer than the saved graph. A check of
+# every file took this repository minutes, and its results were kept only in memory until the server ended, so a server
+# that started again counted nothing, or read every file again.
+UNNAMED_NUMBER = "provide-meaningful-context"
+BOARD_WITH_UNNAMED_NUMBER = BOARD_TEXT.replace("    def reread(self) -> None:\n        return None\n", "    def reread(self) -> int:\n        return self.read_at + 3600\n")
+
+
+def unnamed_numbers_in(world) -> list[str]:
+    """The name of each code file the session counts a number it does not name in, from its live graph."""
+    held = session_of(world).session_graph.violations_held("clean_engineering")
+    return sorted(Path(violation.location).name for violation in held if violation.rule == UNNAMED_NUMBER)
+
+
+def checked_with_rules_on(world) -> None:
+    """Seed: checkout-flow with the unnamed number in Ticket.activate, Rules turned on, and the check of every file that
+    began ended."""
+    seed_checkout_flow_with_graph_files(world)
+    world.project.seed_file(TICKET_CODE, TICKET_WITH_UNNAMED_NUMBER)
+    session = session_of(world)
+    session.graph_trees(paths=LISTED)
+    session.rules_chosen.count(True)
+    session.session_graph.rules_counting.join(60)
+
+
+def lost_from_memory(world) -> None:
+    """What a server stopped holds of checkout-flow's graph: nothing in memory and no change written on the way out,
+    only what its graph file held already. The checkout's one graph is let go of with its session's hold on it."""
+    graph = session_of(world).session_graph
+    if graph.checkout_graph is not None:
+        graph.checkout_graph.forget()
+    graph.forget()
+
+
+def started_again(world) -> None:
+    """A server started again on checkout-flow: its graph lost from memory, then opened again as the session opens, as
+    the server's warm read does."""
+    lost_from_memory(world)
+    graph = session_of(world).session_graph
+    graph.warm()
+    graph._warming.join(60)
+
+
+@shared_stories.scenario("Count Violations", "The counts a check of the rules found show at once after a restart")
+def _(s):
+    @s.given("the Person turned Rules on for checkout-flow, and the check of every file it began has ended and found 1 violation of the Clean Engineering code's rules in Ticket.activate")
+    def _(world):
+        checked_with_rules_on(world)
+        expect(unnamed_numbers_in(world)).to(equal(["ticket.py"]))
+
+    @s.when("the cdd server starts again without being told to save, and checkout-flow's live graph is opened again")
+    def _(world):
+        lost_from_memory(world)
+        session_of(world).session_graph.current()
+
+    @s.then("the session counts the violation in Ticket.activate at once, from the saved graph, with no file read and no rule run again")
+    def _(world):
+        reads = session_of(world).graph.reads
+        expect((unnamed_numbers_in(world), reads.every_file_read.is_running)).to(equal((["ticket.py"], False)))
+
+
+@shared_stories.scenario("Count Violations", "With Rules on at a restart only the files changed since the save are checked")
+def _(s):
+    @s.given("Rules is on for checkout-flow, a check of every file ended and was saved, and the board code changed since, now adding a number it does not name in Board.reread")
+    def _(world):
+        checked_with_rules_on(world)
+        world.project.seed_file(BOARD_CODE, BOARD_WITH_UNNAMED_NUMBER)
+        world.version_before = session_of(world).guidance.version
+
+    @s.when("the cdd server starts again and opens checkout-flow's session")
+    def _(world):
+        started_again(world)
+        world.counting = session_of(world).session_graph.rules_counting
+
+    @s.then("a check begins in the background with no one turning Rules on again, and reads the board code alone")
+    def _(world):
+        expect(world.counting).not_to(equal(None))
+        world.counting.join(60)
+        expect(session_of(world).graph.reads.every_file_read.files_found).to(equal(1))
+
+    @s.and_("once it ends, the session counts the violation in Board.reread beside the one in Ticket.activate, and the guidance panel's version moves so each page reads the counts again")
+    def _(world):
+        expect((unnamed_numbers_in(world), session_of(world).guidance.version > world.version_before)).to(equal((["board.py", "ticket.py"], True)))
+
+

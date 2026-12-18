@@ -394,14 +394,27 @@ class SessionGraph(WriteFailuresTold):
         with self._practices.lock:
             if self.rules_counting is not None and self.rules_counting.is_alive():
                 return
-            read = self.graph.reads.every_file_read
+            graph = self.graph
+            read = graph.reads.every_file_read
             read.start()
-            self.rules_counting = threading.Thread(target=self._counts_told_after, args=(read,), name=f"rules-counted-{self._session.name}", daemon=True)
+            self.rules_counting = threading.Thread(target=self._counts_told_after, args=(graph, read), name=f"rules-counted-{self._session.name}", daemon=True)
             self.rules_counting.start()
 
-    def _counts_told_after(self, read) -> None:
+    def _counts_told_after(self, graph: Graph, read) -> None:
+        """Once read ended, write what its rules found into the graph's file, then raise the guidance selection's
+        version. The save is otherwise put off until the process ends (*PutOffSave*), so a server stopped or let go of
+        before then lost minutes of checking, and the next opened a graph with no count and read every file again (card
+        f2646756f570). A graph let go of meanwhile writes nothing."""
         read.wait()
+        graph.reads.saving.wait_until_saved()
         self._session.guidance.changed()
+
+    def _counts_kept_current(self) -> None:
+        """With Rules on, check in the background the files changed since the graph's saved check, as the session's
+        graph opens from it (*WholeCheck.saved_check_held*), so its counts are right with no one turning Rules on again
+        (card f2646756f570); the files the check judged as they are now are not read again."""
+        if self._session.rules_chosen.are_counted and self.graph.reads.whole_check.saved_check_held:
+            self.count_rules_over_every_file()
 
     def warm(self, call: ToolCall | None = None) -> None:
         """Start making the session's graph current (``current``) on a thread of its own, as a chat opens the session,
@@ -429,6 +442,7 @@ class SessionGraph(WriteFailuresTold):
                 self._warmed_here(call)
                 self.graph.reads.list_every_name()
                 self.graph.practices.place_each_tree()
+            self._counts_kept_current()
 
     def _warmed_here(self, call: ToolCall | None) -> None:
         """Open the graph by names and make it current on this thread, within the warm's call, as a chat's call."""
