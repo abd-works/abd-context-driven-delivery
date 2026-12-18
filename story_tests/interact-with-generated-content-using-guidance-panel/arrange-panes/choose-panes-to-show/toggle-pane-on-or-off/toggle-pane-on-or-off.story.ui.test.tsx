@@ -59,7 +59,7 @@ describe('Toggle Pane On Or Off', () => {
       fireEvent.click(switchOf('File Explorer'))
     })
 
-    it('Then the File Explorer shows at the end of the row, after the Knowledge Graph app, the four panes each taking an equal share of the row', async () => {
+    it('Then the File Explorer shows at the end of the row, after the Knowledge Graph app, the three panes each taking an equal share of the row', async () => {
       await waitFor(() => expect(titlesShown()).toEqual(['Story UI', 'Knowledge Graph', 'File Explorer']))
       expect(sharesShown()).toEqual([0.333, 0.333, 0.333])
     })
@@ -103,7 +103,7 @@ describe('Toggle Pane On Or Off', () => {
     })
 
     // Each pane's share is its width as the pane layout answers it (PaneLayout.width_of), drawn as its flex grow (PaneView).
-    it('And the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion', () => {
+    it('And the Knowledge Graph app and the File Explorer share the row, keeping the proportion they had to each other', () => {
       expect(sharesShown()).toEqual([0.5, 0.5])
     })
   })

@@ -70,6 +70,19 @@ OPENED_IN_PYTHON = (
     '        with when("the Person presses it"):\n            world.press()\n        with then("the board opens"):\n            world.opens()\n'
 )
 NOT_WRITTEN = '      throw new Error("not implemented");\n'
+# A page story test (``*.story.ui.test.tsx``), run by the app's vitest with no browser: one ``it`` for each step, a Given and
+# a Then each with an And chained onto it, as the guidance panel's page story tests are written (card e22a05c0871e).
+PAGE_TEST = f"{FOLDER}/open_any_board.story.ui.test.tsx"
+PAGE = (
+    "import { describe, it } from 'vitest';\n\ndescribe('Open Any Board', () => {\n  describe('Open a board', () => {\n"
+    "    it('Given a board is listed', () => {\n      listed();\n    });\n    it('And it is closed', () => {\n      closed();\n    });\n"
+    "    it('When the Person presses it', () => {\n      press();\n    });\n    it('Then the board opens', async () => {\n      await opens();\n    });\n"
+    "    it('And it takes 4/7 of the row', () => {\n      share();\n    });\n  });\n});\n"
+)
+PAGE_WRITTEN = (
+    "# Sub-epic: Open Boards\n\n## Story: Open Any Board\n\n#### Scenario: Open a board\n\n*Given* a board is listed\n*And* it is closed\n"
+    "*When* the Person presses it\n*Then* the board opens\n*And* it takes 4/7 of the row\n"
+)
 GROUPED = OPENING + '  test.describe("Open a board", () => {\n    test("When the Person presses it", async () => {\n      await press();\n    });\n    test("Then the board opens", async () => {\n      await seen();\n    });\n  });\n});\n'
 WRITTEN = (
     f"# Sub-epic: Open Boards\n\n## Story: Open Any Board\n\n{BACKGROUND}#### Scenario: Open a board\n\n*When* the Person presses it\n*Then* the board opens\n\n"
@@ -104,11 +117,11 @@ def lines_written(test: str, read: str) -> list[str]:
 
 
 class BrowserTestEdit:
-    """One edit of the story whose browser story test is test: what the test says after it and after two synchs, what its
-    answer says of it and of what it leaves, and the changes that wait."""
+    """One edit of the story whose browser story test is test, kept at test_file: what the test says after it and after
+    two synchs, what its answer says of it and of what it leaves, and the changes that wait."""
 
-    def __init__(self, test: str, tool: str, path: str = "", written: str = WRITTEN, **arguments) -> None:
-        self._read, self._project = test, boards_project(test, written)
+    def __init__(self, test: str, tool: str, path: str = "", written: str = WRITTEN, test_file: str = TEST, **arguments) -> None:
+        self._read, self._test_file, self._project = test, test_file, boards_project(test, written, tests=(test_file,))
         self._project.call_from_chat(tool, file=SCENARIOS, read_path=f"{STORY}/{path}".rstrip("/"), **arguments)
         self.told, self.left, self.waits = self._project.sent.get("givens_not_run", ""), self._project.sent.get("code_left", ""), self._project.failure_of("typescript")
         self.lines, self.texts, self.waits_at_synch = [], [], []
@@ -124,7 +137,7 @@ class BrowserTestEdit:
 
     def _test_text(self) -> str:
         """What the test says where it is now: a story's rename takes it to the folder of the story's new name."""
-        return next(text for file, text in self._project.sources.items() if file.endswith(Path(TEST).name))
+        return next(text for file, text in self._project.sources.items() if file.endswith(Path(self._test_file).name))
 
 
 def three_times(*lines: str) -> list[list[str]]:
@@ -284,6 +297,27 @@ with description("a browser story test of a story") as self:
 
         with it("should say the column as the value a loop over the examples gives it"):
             expect(self.looped.lines).to(equal(three_times("await step(page, `When the Person picks a ${row.kind}`, async () => {")))
+
+    # Card e22a05c0871e: in the guidance panel's page story tests, a Given renamed was said anew in its it(), but a Then
+    # and the And under it kept their old words, so the test and its scenario disagreed with nobody told.
+    with context("written as a page story test, one it for each step, whose steps are said anew"):
+        with before.all:
+            edit = lambda path, name: BrowserTestEdit(PAGE, "step.rename", path, PAGE_WRITTEN, PAGE_TEST, name=name)
+            self.given_and = edit("open-a-board/step-1/step-1", "it is shut")
+            self.then = edit("open-a-board/step-3", "the board shows")
+            self.then_and = edit("open-a-board/step-3/step-1", "it takes an equal share of the row")
+
+        with it("should say the And under a Given anew in its it"):
+            expect(self.given_and.lines).to(equal(three_times("it('And it is shut', () => {")))
+
+        with it("should say a Then anew in its it"):
+            expect(self.then.lines).to(equal(three_times("it('Then the board shows', async () => {")))
+
+        with it("should say the And under a Then anew in its it"):
+            expect(self.then_and.lines).to(equal(three_times("it('And it takes an equal share of the row', () => {")))
+
+        with it("should leave no change waiting"):
+            expect([edit.waits for edit in (self.given_and, self.then, self.then_and)]).to(equal([""] * 3))
 
     # Judged on 2026-12-15: 119 of this repository's 343 such calls were passed over, and the answer said done.
     with context("whose steps each hold one call and no braces"):

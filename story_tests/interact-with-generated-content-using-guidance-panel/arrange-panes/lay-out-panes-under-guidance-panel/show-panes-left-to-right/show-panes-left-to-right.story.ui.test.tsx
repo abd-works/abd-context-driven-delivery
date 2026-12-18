@@ -46,12 +46,12 @@ describe('Show Panes Left To Right', () => {
       expect(panel.session?.name).toBe(GRAPH_FIXES.name)
     })
 
-    it('Then the board, the Story UI and the Knowledge Graph app show below the guidance panel from left to right', async () => {
+    it('Then the Story UI, the Knowledge Graph app and the File Explorer show below the guidance panel from left to right', async () => {
       await waitFor(() => expect(titlesShown()).toEqual(['Story UI', 'Knowledge Graph', 'File Explorer']))
     })
 
     // Each pane's share is its width as the pane layout answers it (PaneLayout.width_of), drawn as its flex grow (PaneView).
-    it('And the board takes 0.4 of the row, the Story UI 0.3 and the Knowledge Graph app 0.3', () => {
+    it('And the Story UI takes 0.4 of the row, the Knowledge Graph app 0.3 and the File Explorer 0.3', () => {
       expect(sharesShown()).toEqual([0.4, 0.3, 0.3])
     })
   })
@@ -88,7 +88,7 @@ describe('Show Panes Left To Right', () => {
     })
 
     // Fails on today's code, for the reason the scenario before says.
-    it('Then the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3', () => {
+    it('Then the Story UI takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3', () => {
       expect(sharesShown()).toEqual([0.571, 0.429])
     })
   })
