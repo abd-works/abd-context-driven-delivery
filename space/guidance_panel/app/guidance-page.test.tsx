@@ -223,6 +223,9 @@ class GuidancePageServer {
     if (name?.[2] === 'listed-files') return { files: this.filesUnder(name[1]).filter((file) => file.is_listed), hidden_by_formats: [] };
     if (name?.[2] === 'file') return opened(String(body.path));
     if (name?.[2] === 'graph-members') return [];
+    // The edits of the session's graph, as session.graph_changes_after answers them: where the change log stands for the
+    // first call, then a call held until a node changes, which none does here.
+    if (name?.[2] === 'graph-changes-after') return Number(body.position) < 0 ? { position: 0, changed: [] } : new Promise<never>(() => undefined);
     // The violations report a count opens, as Session.open_report answers it: none here, under the title it gives.
     if (name?.[2] === 'open-report') {
       const fidelities = body.fidelities as string[];
