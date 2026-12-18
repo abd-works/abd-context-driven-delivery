@@ -48,7 +48,7 @@ def failures_told(project: EditedProject) -> list[str]:
     """What the graph's change log keeps as each active format's failure, the words the guidance panel's error icon
     shows."""
     log = project.graph.changes
-    return [said for said in (log.failure_of(each.key) for each in project.graph.active_fidelity_formats) if said]
+    return [said for said in (log.failure_of(format) for format in dict.fromkeys(each.format for each in project.graph.active_fidelity_formats)) if said]
 
 
 # Story: Incorporate Node Edit Into Every Format

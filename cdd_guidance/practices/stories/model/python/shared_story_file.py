@@ -278,6 +278,17 @@ class SharedStoryFile(StoryFile):
         else after its last (*SharedScenarioMoved*)."""
         return SharedScenarioMoved(self.text).under(line, story, story_lines, before_line)
 
+    def scenario_taken_out(self, line: int) -> tuple[str, str]:
+        """The text without the scenario whose statement opens on line, counted from 1, and that statement, to be put in
+        the shared story file of another sub-epic (*SharedScenarioMoved* ``taken_out``)."""
+        return SharedScenarioMoved(self.text).taken_out(line)
+
+    def scenario_put_in(self, block: str, story: str, story_lines: list[int], before_line: int | None) -> str:
+        """The text with block, a scenario's statement taken out of another shared story file, registered under story,
+        whose scenarios the knowledge graph holds on story_lines of this file: just before the one that opens on
+        before_line, else after its last (*SharedScenarioMoved* ``put_in``)."""
+        return SharedScenarioMoved(self.text).put_in(block, story, story_lines, before_line)
+
 
 def is_shared_story_file(text: str) -> bool:
     """True for the text of a shared story file: it declares its scenarios with ``@<stories>.scenario(...)``."""

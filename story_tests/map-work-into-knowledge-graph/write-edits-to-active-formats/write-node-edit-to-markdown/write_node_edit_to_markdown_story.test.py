@@ -544,7 +544,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent moves before the class NodeChange through its node tool, naming it by harness/graph/change_log.py"):
             # Agent -> ooad-class.move_before -> PersistentNode.persist(change) -> PersistentNode.moved_before
-            #   -> python writes no line -> lines_written_in("markdown") -> HeadingNodeLines at the card -> ChangeLog.passed("markdown")
+            #   -> python writes no line -> incorporate("markdown") -> HeadingNodeLines at the card -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.move_before", file=CLASS_CODE, read_path="graph/node-change", other={"file": CLASS_CODE, "read_path": "graph/change-log"})
         with then("harness/graph/.context/change-log-persistence-model.md holds the card of NodeChange just before the card of ChangeLog, every other line as it was"):
             expect(self.project.written).to(equal("# Change Log Persistence Model\n\n## NodeChange <<Value Object>>\n\nOne edit to the model.\n\n------\n+ position: int\n\n## ChangeLog\n\nThe session's record of every edit, see [ChangeLog](#changelog).\n\n------\n----\n+ append(change: NodeChange): NodeChange\n- _write(change: NodeChange): None\n"))
@@ -561,7 +561,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent edits the description of the class ChangeLog through its node tool, naming it by harness/graph/.context/change-log-persistence-model.md"):
             # Agent -> ooad-class.edit_description -> PersistentNode.persist(change) -> PersistentNode.described
-            #   -> HeadingNodeLines at the class's place in the card file -> lines_written_in("python") renders its doc comment -> ChangeLog.passed("markdown")
+            #   -> HeadingNodeLines at the class's place in the card file -> incorporate("python") renders its doc comment -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.edit_description", file=CLASS_MODEL, read_path="graph/change-log", description="Every edit the session made, in order.")
         with then("harness/graph/.context/change-log-persistence-model.md holds the new description under the heading of ChangeLog, every other line as it was"):
             expect(self.project.lines_changed()).to(equal([("The session's record of every edit, see [ChangeLog](#changelog).", "Every edit the session made, in order.")]))
@@ -578,7 +578,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent removes the class NodeChange through its node tool, naming it by harness/graph/change_log.py"):
             # Agent -> ooad-class.remove -> PersistentNode.persist(change) -> PersistentNode.removed (python writes no
-            #   line; the graph takes the removal) -> lines_written_in("markdown") -> HeadingNodeLines at the card
+            #   line; the graph takes the removal) -> incorporate("markdown") -> HeadingNodeLines at the card
             #   .taken_out_with_under -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.remove", file=CLASS_CODE, read_path="graph/node-change")
         with then("harness/graph/.context/change-log-persistence-model.md holds no card of NodeChange, every other line as it was"):

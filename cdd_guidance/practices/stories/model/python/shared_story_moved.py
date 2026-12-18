@@ -79,7 +79,7 @@ class SharedStoryMoved:
 
 
 class SharedScenarioMoved:
-    """*SharedScenarioMoved* is text, a shared story file, with one scenario registered under another story of its sub-epic: the call that registers it names that story, and its statement stands after that story's last scenario, or before the one it goes before; where the file registers nothing of that story, the statement stays where it stands (issue 281)."""
+    """*SharedScenarioMoved* is text, a shared story file, with one scenario registered under another story of its sub-epic: the call that registers it names that story, and its statement stands after that story's last scenario, or before the one it goes before; where the file registers nothing of that story, the statement stays where it stands (issue 281). A scenario moved to a story of another sub-epic is taken out of its file (``taken_out``) and put in the other's (``put_in``), the call naming its new story there."""
 
     def __init__(self, text: str) -> None:
         self.text = text
@@ -100,6 +100,31 @@ class SharedScenarioMoved:
             following = next((each for each in others if each.start == before_line), None)
             self._put_beside(lines, moved, following or others[-1], following is not None)
         return "".join(lines)
+
+    def taken_out(self, line: int) -> tuple[str, str]:
+        """The text without the scenario whose statement opens on line, counted from 1, with its comments and the blank
+        lines that parted it from the rest, and that statement with its comments: the scenario taken out of a shared
+        story file to be put in another's (``put_in``). Refused (*StoriesNotParted*) when no statement of one scenario
+        opens on line."""
+        lines = self.text.splitlines(keepends=True)
+        moved = next((each for each in _Registered.every(self.text) if each.start == line and each.scenario is not None), None)
+        if moved is None:
+            raise StoriesNotParted("", line)
+        first = moved.first_line(lines)
+        block = "".join(lines[first - 1:moved.end])
+        while first > 1 and not lines[first - 2].strip():
+            first -= 1
+        del lines[first - 1:moved.end]
+        return "".join(lines), block if block.endswith("\n") else f"{block}\n"
+
+    def put_in(self, block: str, story: str, story_lines: list[int], before_line: int | None) -> str:
+        """The text with block, a scenario's statement taken out of another shared story file (``taken_out``),
+        registered under story, whose scenarios' statements open on story_lines here: just before the statement that
+        opens on before_line, else after story's last, else last in the file."""
+        text = self.text if not self.text or self.text.endswith("\n") else f"{self.text}\n"
+        appended = f"{text}\n\n{block}"
+        last = _Registered.every(appended)[-1]
+        return SharedScenarioMoved(appended).under(last.start, story, story_lines, before_line)
 
     def _put_beside(self, lines: list[str], moved: _Registered, beside: _Registered, is_before: bool) -> None:
         """Take moved's statement, with its comments and the blank lines above them, out of lines, and put it two blank

@@ -60,7 +60,7 @@ class _RenamedScreen:
         applied = graph.applied_patterns
         graph.applied_patterns = _PatternsApplied(applied, overlays)
         try:
-            self.written = screen.lines_written_in("typescript", change)
+            self.written = screen.incorporate("typescript", change)
         finally:
             graph.applied_patterns = applied
 

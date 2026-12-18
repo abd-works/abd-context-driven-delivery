@@ -33,7 +33,7 @@ class _DrawnMap:
 
     def drawn(self, node, change: NodeChange) -> bool:
         """Whether the edit, already made in the JSON document, was drawn in the drawing."""
-        return node.lines_written_in("drawio", change)
+        return node.incorporate("drawio", change)
 
     @property
     def read_back(self) -> DrawioUxMap:

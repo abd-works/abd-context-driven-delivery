@@ -170,7 +170,7 @@ with description("a context of a spec in code, markdown being on for the fidelit
             expect(self.created.written_in("markdown", "new_context", {"name": "with an item added"})).to(equal(True))
 
         with it("should leave markdown nothing to write of its new name"):
-            expect(self.created.lines_written_in("markdown", self.renamed)).to(equal(True))
+            expect(self.created.incorporate("markdown", self.renamed)).to(equal(True))
 
     with context("whose describe a realization draws, and not yet the context"):
         with before.each:
@@ -180,4 +180,4 @@ with description("a context of a spec in code, markdown being on for the fidelit
             expect(self.created.written_in("markdown", "new_context", {"name": "with an item added"})).to(equal(False))
 
         with it("should fail in markdown for its new name"):
-            expect(self.created.lines_written_in("markdown", self.renamed)).to(equal(False))
+            expect(self.created.incorporate("markdown", self.renamed)).to(equal(False))

@@ -162,7 +162,7 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         graph.reads.open_files([Path(in_graph.source_root) / new])
         return next(((new, node.path) for node in in_graph.nodes() if cls.loads_type(node.type) and node.source is not None and node.source.file == new), None)
 
-    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+    def incorporate(self, format: str, change: NodeChange) -> bool:
         """Write change in format, besides the spec's own file: a spec added or moved changes no other format's lines,
         and one removed takes its file of format away (``removal_replayed_in``)."""
         if change.operation in ("new_spec", "move_to"):
@@ -171,7 +171,7 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
             return self.removal_replayed_in(self.persisted_on, change, format, None)
         if change.operation == "new_description":
             return holder_edit_written(self, format, change)
-        return super().lines_written_in(format, change)
+        return super().incorporate(format, change)
 
     @classmethod
     def removal_replayed_in(cls, graph: Graph, change: NodeChange, format: str, call: Any) -> bool:

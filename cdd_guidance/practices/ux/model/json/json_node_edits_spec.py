@@ -346,7 +346,7 @@ with description("a node of a UX map edited in its JSON document"):
 
         with it("should have nothing to write there"):
             change = NodeChange(f"{Control.__module__}.Control", self.control.path, _MAP_FILE, "edit_field", {"field": "label", "text": "x"})
-            expect(self.control.lines_written_in("markdown", change)).to(be_true)
+            expect(self.control.incorporate("markdown", change)).to(be_true)
 
 
 def _lines_without(lines: list[str], named: str) -> list[str]:

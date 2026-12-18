@@ -1070,7 +1070,7 @@ class StoryNode(PersistentNode, ABC):
 
     # -- how an edit is written in each other format active for its story map: its drawings and its story tests in code
 
-    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+    def incorporate(self, format: str, change: NodeChange) -> bool:
         """Write change in format, a format other than its story map's own file's; whether it could. A drawing draws
         the map (``drawn_in``), unless it writes nothing of the edit (``writes_edit_in``); a story test in code writes
         the stories' scenarios and steps (``written_in_code``)."""
@@ -1078,10 +1078,10 @@ class StoryNode(PersistentNode, ABC):
             return self.writes_edit_in(format, change.operation) is EditWrite.NOTHING or self.drawn_in(format, change)
         if Format(format).is_code:
             return self.written_in_code(format, change)
-        return super().lines_written_in(format, change)
+        return super().incorporate(format, change)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
-        """How format writes edit, the one answer the write of an edit (``lines_written_in``) and the coverage of the
+        """How format writes edit, the one answer the write of an edit (``incorporate``) and the coverage of the
         node tools read. A drawing of the story map or its thin slice, any format but its own file's, takes a removal off
         (*EditWrite* ``REMOVAL``), gives a rename the ids a render now gives (``RENAMED``) and draws any other edit again
         (``DRAWN_AGAIN``), a story's kind and actor and an increment's stories included; it writes nothing of a
@@ -1132,7 +1132,7 @@ class StoryNode(PersistentNode, ABC):
             return True
         # The thin slice's cells are paired or taken off before a map with no drawing yet is drawn whole, which draws the
         # slice again: drawn first, the cells under their old ids would lose the places a person gave them.
-        written = super().lines_written_in(format, change)
+        written = super().incorporate(format, change)
         if change.operation == "remove":
             opened.slice_taken_out(format, _slice_before(change, format))
         elif written:
@@ -1166,7 +1166,7 @@ class StoryNode(PersistentNode, ABC):
         (*PersistentNode*); a kind of node says how it writes each other edit, and an edit it does not write fails
         loudly."""
         if change.operation == "rename":
-            return super().lines_written_in(format, change)
+            return super().incorporate(format, change)
         return False
 
     def _code_blocks_of(self, parts: List["StoryNode"]) -> Dict[str, List[List["StoryTestBlock"]]]:

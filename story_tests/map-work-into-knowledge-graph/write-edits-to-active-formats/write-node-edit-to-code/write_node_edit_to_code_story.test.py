@@ -978,7 +978,7 @@ with story("Write Node Edit To Code"):
             pass
         with when("the Agent renames to that an edit is added the context that an edit is appended through its node tool, naming it by the realization"):
             # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
-            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.incorporate -> HoldsBlocks.written_in
             #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
             self.project.call_from_chat("context.rename", file=BDD_REALIZATION, read_path=REALIZED_APPENDED, name="that an edit is added")
         with then("harness/graph/change_log_spec.py holds with describe(\"that an edit is added\"): in place of its heading, every other line as it was, as the python format's adapter renders the edited block"):
@@ -996,7 +996,7 @@ with story("Write Node Edit To Code"):
             pass
         with when("the Agent moves the context that an edit is withdrawn before the context that an edit is appended through its node tool, naming it by the realization"):
             # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
-            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.incorporate -> HoldsBlocks.written_in
             #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
             self.project.call_from_chat("context.move_before", file=BDD_REALIZATION, read_path=REALIZED_WITHDRAWN, other={"file": BDD_REALIZATION, "read_path": REALIZED_APPENDED})
         with then("harness/graph/change_log_spec.py holds the context that an edit is withdrawn first, every other line as it was, as the python format's adapter renders the edited block"):
@@ -1014,7 +1014,7 @@ with story("Write Node Edit To Code"):
             pass
         with when("the Agent removes the context that an edit is withdrawn through its node tool, naming it by the realization"):
             # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
-            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.incorporate -> HoldsBlocks.written_in
             #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
             self.project.call_from_chat("context.remove", file=BDD_REALIZATION, read_path=REALIZED_WITHDRAWN)
         with then("harness/graph/change_log_spec.py holds no context that an edit is withdrawn, every other line as it was, as the python format's adapter renders the edited block"):
@@ -1032,7 +1032,7 @@ with story("Write Node Edit To Code"):
             pass
         with when("the Agent adds the context that the log is full to the context that an edit is appended through its node tool, naming it by the realization"):
             # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
-            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.incorporate -> HoldsBlocks.written_in
             #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
             self.project.call_from_chat("context.new_context", file=BDD_REALIZATION, read_path=REALIZED_APPENDED, name="that the log is full")
         with then("harness/graph/change_log_spec.py holds with context(\"that the log is full\"): and pass after its it, every other line as it was, as the python format's adapter renders the edited block"):
@@ -1050,7 +1050,7 @@ with story("Write Node Edit To Code"):
             pass
         with when("the Agent adds the it should flush the change to the context that an edit is appended through its node tool, naming it by the realization"):
             # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
-            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.incorporate -> HoldsBlocks.written_in
             #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
             self.project.call_from_chat("context.new_observation", file=BDD_REALIZATION, read_path=REALIZED_APPENDED, name="should flush the change")
         with then("harness/graph/change_log_spec.py holds with it(\"should flush the change\"): and its signature marker after its it, every other line as it was, as the python format's adapter renders the edited block"):
@@ -1068,7 +1068,7 @@ with story("Write Node Edit To Code"):
             self.failures = FailuresTold()
         with when("the Agent moves one of its nodes"):
             # Agent -> context.move_before -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
-            #   -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in -> OwnLinesNotWritten -> WriteFailuresTold.failed(FailedWrite)
+            #   -> BehaviorNode.incorporate -> HoldsBlocks.written_in -> OwnLinesNotWritten -> WriteFailuresTold.failed(FailedWrite)
             self.project.call_from_chat("context.move_before", file=BDD_REALIZATION, read_path=REALIZED_WITHDRAWN, other={"file": BDD_REALIZATION, "read_path": REALIZED_APPENDED})
         with then("the chat is sent a Failed Write naming the move, the code format and the file"):
             expect([told for told in self.failures.told if told.startswith(f"python could not write change 1 (move_before on {REALIZED_WITHDRAWN}) to .context/change-log-bdd-realization.md")]).not_to(be_empty)

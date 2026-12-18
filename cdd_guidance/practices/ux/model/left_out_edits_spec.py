@@ -112,7 +112,7 @@ with description("an edit made in a UX map's JSON document, beside a mockup's pa
             self.map = _MapWithPage()
             screen = self.map.node("Screen", "Catalog")
             self.page = self.map.page_interactions()
-            self.written = screen.lines_written_in("html", self.map.change(screen, "set_interaction_pair", interaction="open catalog", when=_PICKS, thens=[_CHOSEN]))
+            self.written = screen.incorporate("html", self.map.change(screen, "set_interaction_pair", interaction="open catalog", when=_PICKS, thens=[_CHOSEN]))
 
         with it("should be passed by the page, which places the edited screen nowhere"):
             expect(self.written).to(be_true)
@@ -125,7 +125,7 @@ with description("an edit made in a UX map's JSON document, beside a mockup's pa
             self.map = _MapWithPage()
             screen = self.map.node("Screen", "Catalog")
             inspect.unwrap(Screen.remove_interaction)(screen, "open catalog")
-            self.written = screen.lines_written_in("html", self.map.change(screen, "remove_interaction", interaction="open catalog"))
+            self.written = screen.incorporate("html", self.map.change(screen, "remove_interaction", interaction="open catalog"))
 
         with it("should be passed by the page"):
             expect(self.written).to(be_true)
@@ -134,7 +134,7 @@ with description("an edit made in a UX map's JSON document, beside a mockup's pa
         with before.all:
             self.map = _MapWithPage()
             screen = self.map.node("Screen", "Catalog")
-            self.written = screen.lines_written_in("html", self.map.change(screen, "new_interaction", name="pick a product", when=_PICKS, thens=[_CHOSEN]))
+            self.written = screen.incorporate("html", self.map.change(screen, "new_interaction", name="pick a product", when=_PICKS, thens=[_CHOSEN]))
 
         with it("should be passed by the page"):
             expect(self.written).to(be_true)
@@ -144,7 +144,7 @@ with description("an edit made in a UX map's JSON document, beside a mockup's pa
             self.map = _MapWithPage()
             ux_map = next(node for node in self.map.nodes.nodes() if node.type == "UxMap" and node.source.file == _MAP_FILE)
             self.page = (self.map.fixture.root / _PAGE_FILE).read_text(encoding="utf-8")
-            self.written = ux_map.lines_written_in("html", self.map.change(ux_map, "new_screen", name="Checkout"))
+            self.written = ux_map.incorporate("html", self.map.change(ux_map, "new_screen", name="Checkout"))
 
         with it("should be passed by the page, which places the map nowhere"):
             expect(self.written).to(be_true)
@@ -157,7 +157,7 @@ with description("an edit made in a UX map's JSON document, beside a mockup's pa
             self.map = _MapWithPage()
             screen = self.map.node("Screen", "Catalog")
             self.page = (self.map.fixture.root / _PAGE_FILE).read_text(encoding="utf-8")
-            self.written = screen.lines_written_in("html", self.map.change(screen, "move_shown_to", other="Cart", shown=[]))
+            self.written = screen.incorporate("html", self.map.change(screen, "move_shown_to", other="Cart", shown=[]))
 
         with it("should be passed by the page, which places the screen nowhere"):
             expect(self.written).to(be_true)

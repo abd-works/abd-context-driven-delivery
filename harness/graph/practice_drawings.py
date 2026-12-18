@@ -35,6 +35,11 @@ class PracticeDrawings:
         """Where fidelity keeps the drawing of file in format, whether or not one is there."""
         return self._places(file, format, [fidelity])[0]
 
+    def first_place(self, file: Path, format: str, fidelities: Iterable[FidelityGuidance]) -> Path:
+        """Where the first of fidelities keeps the drawing of file in format, else beside it under its own name in
+        format, whether or not one is there: where a render would save it."""
+        return self._places(file, format, fidelities)[0]
+
     @staticmethod
     def _places(file: Path, format: str, fidelities: Iterable[FidelityGuidance]) -> list[Path]:
         placed = [fidelity.session_output.written.saved_beside(file, format) for fidelity in fidelities]

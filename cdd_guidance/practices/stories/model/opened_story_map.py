@@ -110,7 +110,7 @@ class OpenedStoryMap(OpenedSections):
     takes the change on its nodes as the Stories practice records them (*StoryMovedInGraph*). It also writes the thin
     slice beside the file, and tells the practices linking a scenario's steps that they changed (``saved_and_told``). The
     drawings and story tests beside the file are written by the node's other formats (*StoryNode*
-    ``lines_written_in``). A story test in code, which is merged onto its story map, is opened to be read. ``refusal``
+    ``incorporate``). A story test in code, which is merged onto its story map, is opened to be read. ``refusal``
     says why an edit is refused."""
 
     moved_in_graph = SectionsInGraph
@@ -1296,22 +1296,38 @@ class OpenedStoryMap(OpenedSections):
     def _moved_where_named(self, scenario: str, named: dict[str, int], stories: tuple[str, str], before: str, format: str) -> dict[str, str]:
         """The text of each of named, a browser or shared story test of format, with the scenario that opens on its line
         there moved under the story at the second of stories, its old story at the first: just before the scenario at
-        before, else after that story's last, as the file's reader writes it (``scenario_moved_under``). Refused
-        (*StoryTestLeft*) when the story is of another sub-epic, whose story tests are other files: move it by hand."""
+        before, else after that story's last, as the file's reader writes it (``scenario_moved_under``). A story of
+        another sub-epic writes its scenarios in other files: the scenario is taken out of its shared story file and put
+        in that story's (``_moved_to_other_sub_epic``)."""
         if not named:
             return {}
         texts, in_graph = self._session.graph.file_texts, self._practice.reading.in_graph
-        if stories[0].rpartition("/")[0] != stories[1].rpartition("/")[0]:
-            file, line = next(iter(named.items()))
-            raise StoryTestLeft(f"stands in a story test of its sub-epic that names its story, and {scenario} moved to a story of another sub-epic, so it stays there: move it by hand, then call graph.synch", line, "".join(texts.of(self._root_of_files / file)[line - 1:line]).strip(), file)
         story = in_graph.node_at_path(stories[1]).name
         story_lines, following = self._story_lines(stories[1], format), self._first_written_from(stories[1], before, format) if before else {}
+        if stories[0].rpartition("/")[0] != stories[1].rpartition("/")[0]:
+            return self._moved_to_other_sub_epic(scenario, named, story, story_lines, following, format)
         adapter, moved = self._practice.formats.adapter_class(format)(), {}
         for file, line in named.items():
             text = "".join(texts.of(self._root_of_files / file))
             now = adapter.story_file(file, text).scenario_moved_under(line, story, story_lines.get(file, []), following.get(file))
             if now != text:
                 moved[file] = now
+        return moved
+
+    def _moved_to_other_sub_epic(self, scenario: str, named: dict[str, int], story: str, story_lines: dict[str, list[int]], following: dict[str, int], format: str) -> dict[str, str]:
+        """The text of each of named, a shared story test of format, with the scenario that opens on its line there
+        taken out, and of the shared story test of story, a story of another sub-epic whose scenarios it holds on
+        story_lines, with the scenario put in under it: just before the line following names there, else after its
+        last (``scenario_put_in``). Refused (*StoryTestLeft*) for a browser story test, and for a story no shared story
+        test of format writes yet: move it by hand, then call graph.synch."""
+        texts, adapter, moved = self._session.graph.file_texts, self._practice.formats.adapter_class(format)(), {}
+        text_of = lambda file: moved.get(file, "".join(texts.of(self._root_of_files / file)))  # noqa: E731
+        for file, line in named.items():
+            into = next((each for each in story_lines if each != file and SHARED_STORY_FILE in each.rpartition("/")[2]), None)
+            if into is None or SHARED_STORY_FILE not in file.rpartition("/")[2]:
+                raise StoryTestLeft(f"stands in a story test of its sub-epic that names its story, and {scenario} moved to a story of another sub-epic whose story tests hold no shared story file to take it, so it stays there: move it by hand, then call graph.synch", line, "".join(texts.of(self._root_of_files / file)[line - 1:line]).strip(), file)
+            moved[file], block = adapter.story_file(file, text_of(file)).scenario_taken_out(line)
+            moved[into] = adapter.story_file(into, text_of(into)).scenario_put_in(block, story, story_lines.get(into, []), following.get(into))
         return moved
 
     def _story_lines(self, story: str, format: str) -> dict[str, list[int]]:

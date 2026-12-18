@@ -303,7 +303,7 @@ class ShopOnGraph(FileOnGraph):
         # A code file that writes the edit on its own lines as it is made, as it does a rename, has it written already.
         written_after = Format(node.lines_format).is_code and not node._writes_own_lines(tool)
         for format in [*([node.lines_format] if written_after else []), *others]:
-            assert node.lines_written_in(format, change), f"{format} was not written"
+            assert node.incorporate(format, change), f"{format} was not written"
         answered.written_everywhere(change)
         for declaring, path in answered.__dict__.pop("_overrides_left", []):
             override = self.practice.reading.graph.node(declaring)

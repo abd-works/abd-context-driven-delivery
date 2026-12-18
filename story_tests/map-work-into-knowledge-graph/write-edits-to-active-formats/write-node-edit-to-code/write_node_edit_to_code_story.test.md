@@ -228,7 +228,7 @@ node.persist(change)
 node.persist(change)
   -> node.rendered(operation, arguments)  // the realization, markdown
   -> node.write_in("python", change)
-    -> BehaviorNode.lines_written_in(format, change) -> HoldsBlocks.written_in(format, edit, arguments)
+    -> BehaviorNode.incorporate(format, change) -> HoldsBlocks.written_in(format, edit, arguments)
     -> PersistentNode._span_rendered(format, place, edit, arguments) -> HoldsBlocks.lines_read_again(place)
   -> log.passed("python", change.position)
 ```

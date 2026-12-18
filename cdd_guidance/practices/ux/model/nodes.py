@@ -963,13 +963,13 @@ class Screen(ServesStories):
         """The screen's path as the knowledge graph holds it, under its map's, which its drawing's ids are made from."""
         return f"{self.parent.read_path}/{self.read_path}" if self.parent is not None else self.read_path
 
-    def lines_written_in(self, format: str, change: Any) -> bool:
+    def incorporate(self, format: str, change: Any) -> bool:
         """Write change in format: a rename in a code format renders each view the screen is made of through format's
         adapter with its component called by the new name (``_view_renamed``); any other edit as every UX node writes
         it."""
         if Format(format).is_code and change.operation == "rename":
             return self._view_renamed(format, change)
-        return super().lines_written_in(format, change)
+        return super().incorporate(format, change)
 
     def _view_renamed(self, format: str, change: Any) -> bool:
         """Render each view of format the screen is made of (``code_files_in``) through format's adapter, before and
@@ -1293,12 +1293,12 @@ class UxContext(UxNode):
         own kind of context says how."""
         raise ContextNameNotWritten(self)
 
-    def lines_written_in(self, format: str, change: Any) -> bool:
+    def incorporate(self, format: str, change: Any) -> bool:
         """Write change in format as every UX node does, but in a drawing, which leaves the context out, as the
         fidelity's ``leaves_out`` says: an edit of the context writes nothing there."""
         if format in DRAWN_FORMATS:
             return True
-        return super().lines_written_in(format, change)
+        return super().incorporate(format, change)
 
     def keeps_drawn_before(self, operation: str) -> bool:
         """No edit of the context keeps what a drawing drew before it, since no drawing draws the context."""

@@ -264,15 +264,15 @@ with description("the drawing beside the file of a node moved under another pare
         self.on.removed()
 
     with it("should hold the cells a render of the moved model gives, and none under an id the node had before"):
-        self.line.lines_written_in("drawio", self.change)
+        self.line.incorporate("drawio", self.change)
         expect(_cells(self.on.drawing)).to(equal(_cells(self.on.drawn("fresh.drawio"))))
 
     with it("should keep each other node's cell where the person placed it"):
-        self.line.lines_written_in("drawio", self.change)
+        self.line.incorporate("drawio", self.change)
         expect(self.on.drawing).to(match(r'(?s).*id="ordering-custom-order--note"[^>]*>\s*(?:<mxCell[^>]*>\s*)?<mxGeometry x="395"'))
 
     with it("should be drawn again for a change that kept nothing of it"):
-        expect(self.line.lines_written_in("drawio", NodeChange("DomainClass", "ordering/order/order-line", _MODEL, "move_under", {"parent": "ordering/basket"}))).to(equal(True))
+        expect(self.line.incorporate("drawio", NodeChange("DomainClass", "ordering/order/order-line", _MODEL, "move_under", {"parent": "ordering/basket"}))).to(equal(True))
 
 
 with description("the formats a move under another parent is written in"):

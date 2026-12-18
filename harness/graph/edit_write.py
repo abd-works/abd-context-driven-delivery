@@ -1,5 +1,8 @@
 """EditWrite. How one format writes one edit of a node, as the node's kind decides it (``PersistentNode.writes_edit_in``):
-the one answer every format's write and the order of the writes read."""
+the one answer every format's write and the order of the writes read. Each edit the change log keeps is incorporated in
+every other format (``PersistentNode.incorporate``) as one of four writes on the node's own lines there: written over (a
+rename, a field), taken out (a removal), put in (an addition), or taken out and put in where its new parent places it (a
+move); a format that holds no place of the node has nothing to write, and says so."""
 
 from __future__ import annotations
 
@@ -27,7 +30,9 @@ class EditWrite(Enum):
     RENAMED = "renamed"
     # The drawing drawn again from the graph.
     DRAWN_AGAIN = "drawn_again"
+    # Taken out of the drawing that showed it and put in the drawing beside the file its new parent places it in, each
+    # drawn again from the graph, a cell a person placed keeping its place where the drawing stays the same
+    # (``PersistentNode._drawn_moved``).
+    MOVED = "moved"
     # Nothing the format writes changes, as code keeps no order of a model's nodes and no description.
     NOTHING = "nothing"
-    # No format's node class says how yet; the change waits in the log.
-    NOT_YET = "not_yet"

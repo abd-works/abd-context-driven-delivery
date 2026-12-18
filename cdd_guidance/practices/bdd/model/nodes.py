@@ -125,7 +125,7 @@ class BehaviorNode(CodeReadWith):
         # The format's model that read it standing alone, which renders it again; none for a block read in a whole spec.
         self.read_in: Any = None
         # The edit the block holding it made for this block's last move, removal or addition, by the tool's operation and
-        # the block's path, which each other format writes as the block's own format wrote it (``lines_written_in``).
+        # the block's path, which each other format writes as the block's own format wrote it (``incorporate``).
 
     def _nothing_to_write_in(self, format: str) -> bool:
         """Whether a block with no place in format has nothing to write there: when format is on only for other
@@ -173,13 +173,13 @@ class BehaviorNode(CodeReadWith):
         self._holder.block_taken_out(self)
         return self
 
-    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+    def incorporate(self, format: str, change: NodeChange) -> bool:
         """Write change in format, a format other than its own file's: a move, a removal or an addition is made there by
         the block holding the block it names, found on the graph by the change's path, rendered through format's adapter
         over its place there (*HoldsBlocks* ``written_in``), so a change read back from the log is written as the edit
-        was; any other edit as every node writes it (``PersistentNode.lines_written_in``)."""
+        was; any other edit as every node writes it (``PersistentNode.incorporate``)."""
         if change.operation not in _HOLDER_EDITS:
-            return super().lines_written_in(format, change)
+            return super().incorporate(format, change)
         return self._written_by_holder(self._graph_node.practice, format, change)
 
     @classmethod

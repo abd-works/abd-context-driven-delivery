@@ -26,7 +26,7 @@ from harness.graph.declared_tools import AddedBy, DeclaredTools, Needed
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
 from harness.graph.files_of_edit import FilesOfEdit, edit_whole
-from harness.graph.file_lines import SearchedTexts
+from harness.graph.file_lines import SearchedTexts, long_path
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.files_of_change import held_back
 from harness.graph.graph_reads import GraphLetGo
@@ -979,8 +979,9 @@ class PersistentNode(ModelNode):
     def keeps_drawn_before(self, operation: str) -> bool:
         """Whether a change of operation keeps what each drawing drew before the graph takes it (*DrawnBefore*), since
         it changes the ids of cells a person placed: a rename, and a move under another parent, whose cells are paired
-        with the ones a render after it draws for the same nodes, and a removal, whose cells are taken off."""
-        return operation in ("remove", "rename", _MOVE_UNDER)
+        with the ones a render after it draws for the same nodes, a move to another file, whose cells are taken out of
+        the drawing that showed them (``_drawn_moved``), and a removal, whose cells are taken off."""
+        return operation in (_REMOVE, *_MOVES)
 
     def drawn_before_kept(self, before: DrawnBefore) -> DrawnBefore:
         """What a change of this node other than a removal keeps of what a drawing drew before it (before): every cell,
@@ -1020,11 +1021,15 @@ class PersistentNode(ModelNode):
         file its tools named it by takes the edit on its own lines as it is made, but for code, which writes nothing of
         a move or a description and takes a removal out as a format of its own; a removal is taken out of code and
         drawings; code and drawings write nothing of a move or a description, nor code of an addition, which a drawing
-        draws again; a move under another parent is drawn again in each drawing, and code writes none until its kind
-        says how; a markdown file besides its own writes a move, a description or a removal on its card's heading
-        lines; a rename is written where each format writes the name; a field its kind declares (``editable_fields``) and
-        a link of a relation its schema's ``written:`` blocks declare (``link_fields``) are rendered through each format's adapter (``_renders_in``). A kind that renders an edit, or whose code holds
-        its own lines, says so in its own ``writes_edit_in`` (``_renders_in``)."""
+        draws again; a move under another parent or to another file is taken out of the drawing that showed the node and
+        put in the one beside the file it stands in now (*EditWrite* ``MOVED``); a markdown file besides its own writes
+        a move, a description or a removal on its card's heading lines; a rename is written where each format writes the
+        name; a field its kind declares (``editable_fields``) and a link of a relation its schema's ``written:`` blocks
+        declare (``link_fields``) are rendered through each format's adapter (``_renders_in``). Every other edit is
+        written over the node's own lines through each format's node class (``_renders_in``): a format that holds no
+        place of the node has nothing to write and passes it, and one that holds it writes it or refuses it naming why,
+        so no edit waits in the log with no format's word on it. A kind that renders an edit, or whose code holds its own
+        lines, says so in its own ``writes_edit_in``."""
         drawn, code = format in DRAWN_FORMATS, Format(format).is_code
         if (edit == _FIELD_EDIT and self.editable_fields) or (edit in LINK_EDITS and self.link_fields):
             return self._renders_in(format, edit)
@@ -1034,13 +1039,13 @@ class PersistentNode(ModelNode):
             return EditWrite.REMOVAL
         if (code or drawn) and edit in _NEITHER_DRAWN_NOR_CODED:
             return EditWrite.NOTHING
-        if edit == _MOVE_UNDER and drawn:
-            return EditWrite.DRAWN_AGAIN
+        if edit in _MOVES and edit != _RENAME and drawn:
+            return EditWrite.MOVED
         if edit.startswith("new_") and (code or drawn):
             return EditWrite.DRAWN_AGAIN if drawn else EditWrite.NOTHING
         if format == "markdown" and edit in (*_HEADING_EDITS, _MOVE_UNDER):
             return EditWrite.CARD
-        return EditWrite.RENAMED if edit == "rename" else EditWrite.NOT_YET
+        return EditWrite.RENAMED if edit == _RENAME else self._renders_in(format, edit)
 
     def _renders_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit, one this kind renders through each format's adapter over its own span
@@ -1395,20 +1400,23 @@ class PersistentNode(ModelNode):
     # code declares.
     code_shapes: tuple[str, ...] = ()
 
-    def lines_written_in(self, format: str, change: NodeChange) -> bool:
-        """Write change in this node's own lines in format, a format other than its own file's, or its own code file
-        once the graph has taken the edit, as its kind writes it there (``writes_edit_in``); whether it could. A drawing
-        draws the model again from the graph, a rename and a move under another parent keeping the person's place for
-        each cell of the node (``_drawn_renamed``, ``_drawn_moved_under``); a code file writes its name in the shapes its kind declares (*NamedLines*), or at its
-        place there as that format's node class renders it. An edit no format's node class says how to write is not
-        written."""
+    def incorporate(self, format: str, change: NodeChange) -> bool:
+        """Incorporate change, one edit the change log keeps, in this node's own lines in format, a format other than
+        its own file's, or its own code file once the graph has taken the edit, as its kind writes it there
+        (``writes_edit_in``); whether it could. The one way every practice's edit reaches every other format, whether
+        made now or replayed by graph.synch. A drawing draws the model again from the graph, a rename and a move keeping
+        the person's place for each cell of the node, a move to another file taken out of the drawing that showed it and
+        put in the one beside its new file (``_drawn_renamed``, ``_drawn_moved``); a code file writes its name in the
+        shapes its kind declares (*NamedLines*), or at its place there as that format's node class renders it."""
         way = self.writes_edit_in(format, change.operation)
         if way in (EditWrite.RENDERED, EditWrite.RENDERED_ONCE_TAKEN):
             return self._rendered_in(format, change)
         if way is EditWrite.REMOVAL:
             return self._removal_written_in(format, change)
+        if way is EditWrite.MOVED or (way is EditWrite.DRAWN_AGAIN and change.operation in _MOVES and change.operation != _RENAME):
+            return self._drawn_moved(format, change)
         if way is EditWrite.DRAWN_AGAIN:
-            return self._drawn_moved_under(format, change) if change.operation == _MOVE_UNDER else self._drawn_again(format)
+            return self._drawn_again(format)
         if way is EditWrite.CARD:
             return self._card_written(change)
         if way is EditWrite.RENAMED:
@@ -1511,7 +1519,7 @@ class PersistentNode(ModelNode):
         if change.operation == "rename":
             node.renamed_on_own_lines(node._lines_in_change_file("rename"), change.arguments["name"])
             node.references_renamed(format, old, change.arguments["name"])
-        elif not node.lines_written_in(format, change):
+        elif not node.incorporate(format, change):
             raise OwnLinesNotWritten(node, change.operation)
         root = Path(left.practice.reading.in_graph.source_root)
         graph.reads.refresh([str(root / each) for each in dict.fromkeys((file, change.file, *node.renamed_files_taken()))], checks=False)
@@ -1642,6 +1650,43 @@ class PersistentNode(ModelNode):
         # The name it shows is the one it had, so the parts drawn are never told apart by it: the whole model is drawn.
         unnamed = replace(DrawnBefore.from_said(kept), name="").said()
         return self._drawn_renamed(format, replace(change, written_at=replace(change.written_at, drawings={**change.written_at.drawings, format: unnamed})))
+
+    def _drawn_moved(self, format: str, change: NodeChange) -> bool:
+        """Draw change, a move of this node, in format: one that leaves it in the drawing that showed it, as a move under
+        another parent of the same file does, is drawn as a rename is (``_drawn_moved_under``); one that takes it to a
+        file another drawing is beside, or none is yet, is taken out of the drawing that showed it, drawn again from the
+        file it was drawn from as a removal is, and put in the drawing beside the file of the same format it stands in now
+        (``_drawn_put_in``). A class moved to another module left its cell in the old module's drawing and was drawn in
+        no other (card 100e3cb8b7f8). Whether it could."""
+        kept = change.written_at.drawings.get(format)
+        if kept is None:
+            return self._drawn_moved_under(format, change)
+        before, root = DrawnBefore.from_said(kept), self._source_root
+        shown_in = root / before.drawing
+        drawn = self._drawn_in(format)
+        if drawn is not None and whole_path(drawn[0]) == whole_path(shown_in):
+            return self._drawn_moved_under(format, change)
+        # Taken off as a removal is (*DrawnAgain* ``removed``): drawn again from the graph, its cell would be kept as one
+        # only the drawing held.
+        taken = before.of_its_node() if before.draws_its_node else before
+        taken_out = not shown_in.is_file() or self._drawing_again(shown_in, format).removed(self._drawings.formats_of(shown_in), self.persisted_on, [root / before.file], taken)
+        return taken_out and self._drawn_put_in(format, Path(before.file).suffix)
+
+    def _drawn_put_in(self, format: str, suffix: str) -> bool:
+        """Draw this node in the drawing in format beside the file it stands in now whose suffix is suffix, the kind of
+        file the drawing that showed it was drawn from: drawn again where that drawing is there, else drawn there for the
+        first time, where a render of the fidelities that draw format again would save it, so a node moved to a file no
+        drawing is beside yet is shown in some drawing still. Whether it could; a node in no such file has nothing to
+        draw."""
+        if self._drawn_in(format) is not None:
+            return self._drawn_again(format)
+        file = next((each for each in [self.written_file, *self._other_files_written()] if each.suffix == suffix), None)
+        if file is None:
+            return True
+        drawing = self._drawings.first_place(file, format, [each for each in self.fidelities_writing if self._drawings.draws_again(each, format)])
+        long_path(drawing.parent).mkdir(parents=True, exist_ok=True)
+        long_path(drawing).write_text("", encoding="utf-8")
+        return self._drawing_again(drawing, format).drawn_from_graph(self._drawings.formats_of(drawing), self.persisted_on, [file])
 
     def _drawn_again(self, format: str) -> bool:
         """Draw the drawing in format beside a file this node is written in again from the model the graph now holds of
@@ -2281,7 +2326,7 @@ class PersistentNode(ModelNode):
         self._passed_in([each for each in others if not log.holds(each, change.position)], change.position)
 
     def _lines_written_taking_hand_edit(self, format: str, change: NodeChange) -> bool:
-        """Write change in format (``lines_written_in``); when its file was changed by hand, read it into the graph
+        """Write change in format (``incorporate``); when its file was changed by hand, read it into the graph
         again, taking the hand edit, and write change on the node the graph then holds, refused again only when the
         hand edit conflicts with it (``_after_hand_edit``). That node is the one the edit's answer names, as when its own
         file is read again (``_made_in_own_format``): a class code declares, whose code is written after the graph took
@@ -2296,14 +2341,14 @@ class PersistentNode(ModelNode):
             return taken._lines_written_where_held(format, change)
 
     def _lines_written_where_held(self, format: str, change: NodeChange) -> bool:
-        """Write change in format (``lines_written_in``), refused when the node is gone from format's file
+        """Write change in format (``incorporate``), refused when the node is gone from format's file
         (``_is_gone_from``, *NodeGoneFromFile*): the format would find nothing to write and pass the change over without a
         word. A write that fails partway puts back the files of format it wrote, so the change waits whole, and the
         graph, which took the edit, is left as it is (*FilesOfEdit*)."""
         if self._is_gone_from(format, change):
             raise NodeGoneFromFile(change.held_in[format], change.node_name)
         with FilesOfEdit(self.persisted_on).or_taken_back(but_for=(FileChangedOutside,), is_read_again=False):
-            return self.lines_written_in(format, change)
+            return self.incorporate(format, change)
 
     def _is_gone_from(self, format: str, change: NodeChange) -> bool:
         """Whether a file of format wrote this node's own lines as change was made (``NodeChange.held_in``) and none does

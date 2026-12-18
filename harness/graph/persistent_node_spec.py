@@ -228,7 +228,7 @@ def _edited_node(base: type, made) -> object:
         self.name = name
         return self
 
-    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+    def incorporate(self, format: str, change: NodeChange) -> bool:
         # No fidelity's session keeps a drawing beside cart.md, and none is there, so drawio has no cell of it to write;
         # a drawing kept by a fidelity is counted as drawn, and one that cannot be opened raises an OSError naming no file.
         # A drawing format may be given its own outcome, by its name.
@@ -265,7 +265,7 @@ def _edited_node(base: type, made) -> object:
         "change_file": property(lambda self: "cart.md"),
         "change_path": property(lambda self: "cart"),
         "fidelities_writing": property(lambda self: self.__dict__.setdefault("_fidelities", [_Fidelity("model", ["markdown"])])),
-        "lines_written_in": lines_written_in,
+        "incorporate": incorporate,
         "written_everywhere": written_everywhere,
         "refused_before_logging": refused_before_logging,
         "written_file": property(lambda self: Path(tempfile.gettempdir()) / "no-drawing-beside" / "cart.md"),
@@ -951,7 +951,7 @@ with description("a persistent node whose kind renders an edit through its forma
     with context("whose edit is written in another code file"):
         with before.each:
             self.node = _rendering_kind(holds_own_lines=True)
-            self.node.lines_written_in("typescript", NodeChange("RenderedDescribe", "cart", "cart_spec.py", "remove"))
+            self.node.incorporate("typescript", NodeChange("RenderedDescribe", "cart", "cart_spec.py", "remove"))
 
         with it("should render the edit there, never taking it for a removal code writes no line of"):
             expect(self.node.rendered_formats).to(equal(["typescript"]))
@@ -1114,3 +1114,22 @@ with description("a persistent node renamed in a format it is written in besides
 
         with it("should write the rename there"):
             expect(self.node.renamed).to(equal(["Basket"]))
+
+
+# How each format incorporates an edit of a node (``PersistentNode.writes_edit_in``), whatever practice the node is of:
+# no edit waits in the change log with no format's word on it (card 100e3cb8b7f8).
+with description("An edit incorporated in each other format of a node") as self:
+    with before.each:
+        self.node = _rendering_kind(holds_own_lines=False)
+
+    with it("should take a move to another file out of the drawing that showed the node and put it in another"):
+        expect(self.node.writes_edit_in("drawio", "move_to")).to(equal(EditWrite.MOVED))
+
+    with it("should take a move under another parent out and put it in in each drawing alike"):
+        expect(self.node.writes_edit_in("drawio", "move_under")).to(equal(EditWrite.MOVED))
+
+    with it("should write an edit no kind says how to write over the node's own lines in code, its format's node class writing or refusing it"):
+        expect(self.node.writes_edit_in("typescript", "set_bases")).to(equal(EditWrite.RENDERED_ONCE_TAKEN))
+
+    with it("should write such an edit over the node's own lines in markdown"):
+        expect(self.node.writes_edit_in("markdown", "set_bases")).to(equal(EditWrite.RENDERED))

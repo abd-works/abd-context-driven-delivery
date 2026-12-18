@@ -1065,8 +1065,9 @@ class OoadClass(OoadNode):
         paragraphs and its code's doc comment are two texts, each written for its own reader, so an edit of one never
         writes over the other (card 9b7ac53f1672). A class added after it is written in the file its tools named it by
         alone, and drawn again: a class code declares needs no card, so a model markdown has nothing to write for it,
-        and one left waiting there would hold back every later edit of markdown (card 1d714c1b67d9)."""
-        if edit == _MOVE_TO:
+        and one left waiting there would hold back every later edit of markdown (card 1d714c1b67d9). Its move to another
+        file is written in its code and on its card as it is made (*ClassMove*), so only the drawings take it after."""
+        if edit == _MOVE_TO and format not in DRAWN_FORMATS:
             return EditWrite.NOTHING
         if edit in _MEMBER_EDITS and Format(format).is_code:
             return EditWrite.RENDERED
@@ -1833,7 +1834,8 @@ class OoadClass(OoadNode):
         declares, code whose language writes no import yet, a file of another language, a folder not there, a file
         declaring a class of its name, a card no model document above the new file would hold, a file that names its
         module in front of it, `ledger.Ledger`, and files that would each load the other first (*ClassNotMovable*).
-        Its drawings are not drawn again yet."""
+        Each drawing is drawn again once the move is made: the class taken out of the drawing that showed it and put in
+        the one beside the model document its card goes to (``PersistentNode._drawn_moved``)."""
         move = ClassMove(self, to).checked()
         if move.changes_nothing:
             return self
@@ -2042,15 +2044,15 @@ class Module(FolderNode):
         self._files_left, self._mentions_left = removal.files_left, removal.mentions_left
         return self
 
-    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+    def incorporate(self, format: str, change: NodeChange) -> bool:
         """Write change as every node does; the modules drawing is drawn from the card of every module it shows: a
         module added is drawn there from its own card, not this one's, and an edit of a module's card only when the
         drawing shows the module, so it gains no box for a module it never showed, nor a second box, "nested modules",
         for a parent it shows already (*ModuleDrawings*)."""
         if format not in DRAWN_FORMATS or change.operation not in _MODULES_DRAWN:
-            return super().lines_written_in(format, change)
+            return super().incorporate(format, change)
         if change.operation != _NEW_MODULE and self._graph_node.type != Module._semantic_type_name:
-            return super().lines_written_in(format, change)
+            return super().incorporate(format, change)
         drawn = self._drawn_in(format)
         if drawn is None:
             return True

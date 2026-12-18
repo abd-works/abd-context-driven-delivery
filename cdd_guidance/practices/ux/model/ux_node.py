@@ -69,7 +69,7 @@ class UxNode(PersistentNode):
         """Whether format's file holds the map's screens and their parts, as every format but the UX context does."""
         return getattr(self._formats_writing(format).adapter_class(format), "holds_screens", True)
 
-    def lines_written_in(self, format: str, change: Any) -> bool:
+    def incorporate(self, format: str, change: Any) -> bool:
         """Write change in format, as every node writes it, unless format's file holds none of the map's screens and
         their parts, as the UX context holds only the map's scope and notes: there only an edit of one of them is
         written (``_context_written_in``); nor in a
@@ -83,7 +83,7 @@ class UxNode(PersistentNode):
             return self._drawn_renamed(format, change)
         if self._placed_nowhere_in(format):
             return self._nothing_to_write_in(format)
-        return super().lines_written_in(format, change)
+        return super().incorporate(format, change)
 
     def _context_written_in(self, format: str, change: Any) -> bool:
         """Write change in format's file, which holds the map's scope, notes and invariants alone: nothing for a node

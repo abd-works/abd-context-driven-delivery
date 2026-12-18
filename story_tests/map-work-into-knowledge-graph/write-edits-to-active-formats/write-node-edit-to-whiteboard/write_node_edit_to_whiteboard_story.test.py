@@ -363,7 +363,7 @@ with story("Write Node Edit To Whiteboard"):
             self.project = BoardProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_BOARD, drawn, "stories", "story_map")
         with when("the Agent marks the story Add Book with the kind system through its node tool"):
             # Agent -> story.change_kind -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
-            #   -> StoryNode.lines_written_in (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
+            #   -> StoryNode.incorporate (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
             #   -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("story.change_kind", file=STORY_MAP, read_path=ADD_BOOK, kind="system")
         with then("the card of the story Add Book in .context/story-map.whiteboard shows the kind system"):
@@ -380,7 +380,7 @@ with story("Write Node Edit To Whiteboard"):
             self.project = BoardProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_BOARD, drawn, "stories", "story_map")
         with when("the Agent marks the story Add Book with the actor Clerk through its node tool"):
             # Agent -> story.change_actor -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
-            #   -> StoryNode.lines_written_in (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
+            #   -> StoryNode.incorporate (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
             #   -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("story.change_actor", file=STORY_MAP, read_path=ADD_BOOK, actor="Clerk")
         with then("the card of the story Add Book in .context/story-map.whiteboard shows the actor Clerk"):

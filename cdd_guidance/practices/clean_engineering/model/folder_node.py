@@ -108,11 +108,11 @@ class FolderNode(OoadNode):
 
         return OoadClass.from_graph_node(node, node.practice, node.source.file)
 
-    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+    def incorporate(self, format: str, change: NodeChange) -> bool:
         """Write change as every node does; a class added is drawn again in the drawing beside the model document that
         describes this folder."""
         if change.operation != _NEW_CLASS or format not in DRAWN_FORMATS:
-            return super().lines_written_in(format, change)
+            return super().incorporate(format, change)
         document = document_describing(self._source_root_read, self._folder)
         return document is None or self._module_drawings.document_drawn(format, document)
 
