@@ -233,7 +233,7 @@ Base components <<Fixed>>
 
 #### The app
 
-The guidance panel, `panel/apps/guidance_panel/guidance-panel.ts`, imports `SessionClientGenerated` from `@cdd/space/session/session` and reads the session with `show()`.
+The guidance panel, `panel/apps/guidance_panel/`, is the app that draws the session. Its page, `GuidancePage` in `guidance-page.tsx`, makes a `GuidancePanel` (`guidance-panel.ts`), which imports `SessionClientGenerated` from `@cdd/space/session/session`, reads the session with `show()`, and hands the session's data to `GuidancePanelView` (`guidance-panel-view.tsx`) to draw. The app holds the page and where its panes sit; it decides nothing about the session.
 
 ### Realizations
 
@@ -267,18 +267,23 @@ The person writes only the Python: the class, its operations and properties, and
 - `@language_adapter(language="typescript")` on the class generates `session.ts` and `session-views.tsx`. Each `@data_field` becomes a field of `SessionData`, and each agentic operation becomes one operation on the client, one route, one operation on the adapter and one on the edits, all of the same name.
 - `@identity("session_file")` says what names one session, which becomes `:session` in every route.
 
-Nothing generated is edited by hand. Change the Python, install again, and every layer follows.
+Nothing generated is edited by hand. Change the Python, install again, and every layer follows. UI logic the generator cannot produce, and that more than one app needs, is written once by hand in a sub-type of the generated view or the generated client, kept beside the domain class; each app then uses the sub-type, so the logic is never written again in an app.
 
 #### 2. An app loads a session and changes it
 
 ```realization
-// load: the guidance panel reads the session
-session = SessionClientGenerated.named(api, name)
-SessionData = session.show()
-  -> SessionData = POST /session/:session/show                      // browser to the app's server
-  -> SessionData = SessionAdapter.fromRequest(cdd, request).show()  // sessionRoutes, on the app's server
-    -> SessionData = CddConnection.call('session.show', { session })
-      -> Session = Session.show()                                   // Python, in the cdd server, sent back as the session's data
+// load: the guidance panel, the app, opens on a session
+GuidancePage                                                        // panel/apps/guidance_panel/guidance-page.tsx, the app's page
+  -> panel = new GuidancePanel(api)                                 // guidance-panel.ts, holds what the app's panes show
+panel.readOwnSession()
+  -> session = SessionClientGenerated.named(api, name)
+  -> SessionData = session.show()
+    -> SessionData = POST /session/:session/show                      // browser to the app's server
+    -> SessionData = SessionAdapter.fromRequest(cdd, request).show()  // sessionRoutes, on the app's server
+      -> SessionData = CddConnection.call('session.show', { session })
+        -> Session = Session.show()                                   // Python, in the cdd server, sent back as the session's data
+  -> panel.show(SessionData)
+    -> GuidancePanelView draws the session in the app's panes         // guidance-panel-view.tsx
 ```
 
 ```realization
@@ -292,7 +297,7 @@ session.changed(state)
   -> useSession draws the view again
 ```
 
-A load and a change go through the same layers: the generated client in the browser, the generated route and adapter on the app's server, the MCP tool, and the Python operation. Only Python decides anything. The other layers carry the call down and the session's data back up, and the client takes on that data so the view shows what Python answered. An agent in a chat calls the same MCP tool directly, so the app and the agent can never do two different things.
+A load and a change go through the same layers: the app, which asks and draws; the generated client in the browser, the generated route and adapter on the app's server, the MCP tool, and the Python operation. Only Python decides anything. The other layers carry the call down and the session's data back up, and the client takes on that data so the view shows what Python answered. An agent in a chat calls the same MCP tool directly, so the app and the agent can never do two different things.
 
 ---
 
