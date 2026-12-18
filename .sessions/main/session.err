@@ -46031,3 +46031,23 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\space\kanban\ticket_tree.py", line 99, in refuse_moving_a_parent
     raise ParentMovesWithChildrenError(self._ticket.name)
 space.kanban.ticket_tree.ParentMovesWithChildrenError: graph-fixes has child tickets; a parent moves only with its children
+2026-12-17T18:40:47Z fix-sending.tell_failure NoChatChosenError: Pick the chat to send to in the chat list first.
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\mcp\mcp_server.py", line 1033, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\mcp\mcp_server.py", line 619, in answer
+    return published.answer(call)
+           ~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\agent_tools\agent_tools.py", line 1101, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\harness\agent_tools\agent_tools.py", line 918, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\fix_sending.py", line 135, in tell_failure
+    return self.open_from(opened_from).chosen_chat.mailbox.put("failure", message)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes-live\space\session\fix_sending.py", line 151, in chosen_chat
+    raise NoChatChosenError(self._chosen)
+space.session.fix_sending.NoChatChosenError: Pick the chat to send to in the chat list first.

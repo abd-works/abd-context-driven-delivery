@@ -1,0 +1,3 @@
+# Graph ahead of a replaced change log waits 25 s to read whole
+
+Level 5 (rare: only after the session's change log is replaced or emptied). From the review of card 3f0cc373d03d (26f01509c): a page whose position is past a replaced log's last position no longer spins, but it learns it must read its trees whole only at the next appended edit or when graph_changes_after's 25 s wait ends (GRAPH_CHANGES_WAIT_SECONDS, space/session/files/session_explorer.py:83). Fix if it shows up: ChangeLog.wait_past (harness/graph/change_log.py ~890) answers at once when last_position < position, with a change_log_spec example for a page ahead of the log; adjust the existing 'page drew a position the log no longer reaches' example.
