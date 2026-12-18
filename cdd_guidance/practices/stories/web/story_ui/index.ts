@@ -18,17 +18,12 @@ export { NewStoryCard, StoryActorField, StoryCardControls, StoryCardHeader, Stor
 export { IncrementControls, IncrementLabelShown } from './increment-label'
 export { ScenarioNameField, ScenarioPanelShown, type StepRowShown } from './scenario-panel'
 export {
-  computeDisplayIds,
   dropIndicatorClass,
   draggedClass,
   isBeingDragged,
   isDropScopeActive,
-  movedInList,
   STORY_MAP_DRAG_PLACES,
   useDragVisuals,
-  type DragList,
-  type DragPreview,
-  type DragState,
   type DragVisualControls,
 } from './drag-visuals'
 export { colTemplate, computeColumnLayout, hierarchyRows, useStickySubEpicRow, type ColumnLayout, type HierarchyRows } from './column-layout'

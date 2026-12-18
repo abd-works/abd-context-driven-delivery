@@ -22,6 +22,26 @@ export function insertedBefore(ids: string[], draggedId: string, beforeId: strin
 // Where a drop would land: the list it goes into, by its key, and the node it goes before there, none for last.
 export interface DropEdge { listKey: string; beforeId: string | null; }
 
+// The node being dragged, of its kind, and the key of the list it started out in.
+export interface DragState<Kind extends string = string> { kind: Kind; id: string; originListKey: string; }
+
+// One list a drag can reorder or land in: its key, and the kind of node it holds.
+export interface DragList<Kind extends string = string> { listKey: string; kind: Kind; }
+
+// What a drag under way shows: the node dragged and the edge it would land on.
+export type DragPreview<Kind extends string = string> = { dragState: DragState<Kind> | null; dropEdge: DropEdge | null };
+
+// One list's order with the node dragged shown where it would land, as if dropped there already: taken out of the list
+// it left, put in the list the edge names before the node the edge names, so one list at a time shows it; a list of
+// another kind as it is. A list the page has already drawn with the node in its new place reads the same.
+export function movedInList<Kind extends string>(ids: string[], list: DragList<Kind>, preview: DragPreview<Kind>): string[] {
+  const { dragState, dropEdge } = preview;
+  if (!dragState || dragState.kind !== list.kind) return ids;
+  if (dropEdge?.listKey === list.listKey) return insertedBefore(ids, dragState.id, dropEdge.beforeId);
+  if (dragState.originListKey === list.listKey && dropEdge) return ids.filter((id) => id !== dragState.id);
+  return ids;
+}
+
 // How the page shows a drag under way: the node lifted from its list, the edge it would land on, none where it cannot.
 export interface DropEdgeShown<Kind extends string = string> {
   start(kind: Kind, id: string, originListKey: string): void;

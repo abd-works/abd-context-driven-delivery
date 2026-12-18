@@ -4,7 +4,7 @@
 // Stories sub-type's (web/), and every edit goes through the page's edit to the map's generated edits.
 import React, { useMemo, useRef } from 'react';
 
-import { dropCommitted, dropLastZone, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
+import { dropCommitted, dropLastZone, movedInList, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import type { PageEdit } from '@cdd/harness/graph/root-shown-whole';
 import type { EpicData } from '@practices/stories/web/generated/model/epic';
 import type { IncrementData } from '@practices/stories/web/generated/model/increment';
@@ -20,7 +20,7 @@ import { OnMapContext, useOnMap, useScenariosShown } from '@practices/stories/we
 import { AcceptanceTestsView } from './acceptance-tests';
 import { colTemplate, computeColumnLayout, hierarchyRows, useStickySubEpicRow } from './column-layout';
 import { DescriptionEditor } from './description-editor';
-import { computeDisplayIds, dropIndicatorClass, draggedClass as draggedClassOf, isDropScopeActive, STORY_MAP_DRAG_PLACES, useDragVisuals } from './drag-visuals';
+import { dropIndicatorClass, draggedClass as draggedClassOf, isDropScopeActive, STORY_MAP_DRAG_PLACES, useDragVisuals } from './drag-visuals';
 import { AddIncrementButton, EmptyParentDropZone, HierarchyGrid, IncrementBand, IncrementCardsBand, storyColumns, UnassignedLabel } from './hierarchy-grid';
 import { lanes } from './lanes';
 import { EpicLane, IncrementLabel, type LaneControls } from './lane-views';
@@ -227,7 +227,7 @@ export function StoryHierarchyView({
       {epics.flatMap((epic) => {
         const epicAt = epicCols.get(epic.read_path);
         if (!epicAt) return [];
-        const displaySubEpicIds = computeDisplayIds(drops.subEpicPathsOf(epic.read_path), { listKey: epic.read_path, kind: 'sub-epic' }, dragVisuals);
+        const displaySubEpicIds = movedInList(drops.subEpicPathsOf(epic.read_path), { listKey: epic.read_path, kind: 'sub-epic' }, dragVisuals);
         if (folded.has(epic.read_path)) return [];
         // An epic left with no lanes, as while its last sub-epic is dragged away, shows where to add or drop one.
         const emptyZone = epic.stories.length === 0 && displaySubEpicIds.length === 0 ? [
@@ -308,7 +308,7 @@ export function StoryHierarchyView({
         lanes(epic).flatMap((sub) => {
           const subAt = subEpicCols.get(sub.read_path);
           if (!subAt) return [];
-          const displayStoryIds = computeDisplayIds(sub.stories.map((s) => s.read_path), { listKey: sub.read_path, kind: 'story' }, dragVisuals);
+          const displayStoryIds = movedInList(sub.stories.map((s) => s.read_path), { listKey: sub.read_path, kind: 'story' }, dragVisuals);
           // A sub-epic holding sub-epics spans their stories, so it has no empty place of its own to drop one.
           if (displayStoryIds.length === 0 && sub.epics.length > 0) return [];
           if (displayStoryIds.length === 0) {

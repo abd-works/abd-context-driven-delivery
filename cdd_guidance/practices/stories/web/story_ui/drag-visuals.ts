@@ -4,7 +4,7 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
 
-import { insertedBefore, type DragPlaces, type DropEdge, type DropEdgeShown } from '@cdd/harness/graph/sibling-drag';
+import type { DragPlaces, DragState as DragStateOf, DropEdge, DropEdgeShown } from '@cdd/harness/graph/sibling-drag';
 import type { DragKind } from '@practices/stories/web/map-drops';
 
 // ---------------------------------------------------------------------------
@@ -13,20 +13,13 @@ import type { DragKind } from '@practices/stories/web/map-drops';
 // same-parent reorder. Instead of a floating mouse-following ghost, the dragged
 // card/lane itself is rendered in place at its would-land position — grayed out
 // and dashed — while every sibling reflows around it exactly as if the drop had
-// already happened (see computeDisplayIds/computeColumnLayout below). Nothing is
+// already happened (the base's movedInList, and computeColumnLayout). Nothing is
 // actually persisted until the drop completes.
 // ---------------------------------------------------------------------------
 
 /** The node currently being dragged, and the list it started out in (its `listKey` —
  *  a SubEpic id for a Story, an Epic id for a SubEpic, or EPIC_LIST_KEY for an Epic). */
-export interface DragState { kind: DragKind; id: string; originListKey: string; }
-
-/** One list a drag can reorder or land in: its key, and the kind of node it holds. */
-export interface DragList { listKey: string; kind: DragKind; }
-
-/** What a drag under way shows: the node dragged and the edge it would land on. A node dropped is drawn where it
- *  landed by the map itself, which shows every edit at once while its save runs (StoryMapClient.edited). */
-export type DragPreview = { dragState: DragState | null; dropEdge: DropEdge | null };
+type DragState = DragStateOf<DragKind>;
 
 /** What the Story UI shows of the drag under way, as the base's DropEdgeShown, with the node dragged and the edge it
  *  would land on drawn this render. */
@@ -107,31 +100,6 @@ export function computeBeforeId(dragOver: React.DragEvent<Element>, ids: string[
   const right = Math.min(rect.right, shown.right);
   const before = rect.width === 0 || dragOver.clientX < (left + right) / 2;
   return before ? targetId : (ids[ids.indexOf(targetId) + 1] ?? null);
-}
-
-/** The live "as if you'd already dropped it here" order for one list (a SubEpic's
- *  Stories, an Epic's SubEpics, or the top-level Epics). `listKey` identifies which
- *  list this is; `realIds` is that list's actual (unchanged) order. Any other list
- *  this dragged node used to belong to loses it from its preview order (isOrigin),
- *  and whichever list is the current drop target gains it, inserted at the precise
- *  edge (isTarget) — so exactly one list ever shows the dragged id at a time. */
-export function computeDisplayIds(realIds: string[], list: DragList, preview: DragPreview): string[] {
-  return movedInList(realIds, list, preview.dragState, preview.dropEdge);
-}
-
-/** One list's order with one dragged or dropped node shown where it lands: taken out of the list it left, put in
- *  the list it lands in. A list the map has already redrawn with the node in its new place reads the same. */
-export function movedInList(realIds: string[], list: DragList, dragState: DragState | null, dropEdge: DropEdge | null): string[] {
-  if (!dragState || dragState.kind !== list.kind) return realIds;
-  if (dropEdge?.listKey === list.listKey) {
-    // Before itself is where it is: the edge a drag starts with, in place.
-    if (dropEdge.beforeId === dragState.id && realIds.includes(dragState.id)) return realIds;
-    return insertedBefore(realIds.filter((id) => id !== dragState.id), dragState.id, dropEdge.beforeId);
-  }
-  if (dragState.originListKey === list.listKey && dropEdge) {
-    return realIds.filter((id) => id !== dragState.id);
-  }
-  return realIds;
 }
 
 /** True while `nodeId` is the node currently being dragged — the dashed/grayed "landing

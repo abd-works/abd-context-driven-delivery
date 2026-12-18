@@ -6,7 +6,8 @@ import type { EpicData } from '@practices/stories/web/generated/model/epic';
 
 import { everyEpicByPath } from '@practices/stories/web/stories-on-the-map';
 import { EPIC_LIST_KEY } from '@practices/stories/web/map-drops';
-import { computeDisplayIds, type DragPreview } from './drag-visuals';
+import { movedInList, type DragPreview } from '@cdd/harness/graph/sibling-drag';
+import type { DragKind } from '@practices/stories/web/map-drops';
 
 // ---------------------------------------------------------------------------
 // Column layout — every row (Epic / SubEpic / Spine / Increment) shares one
@@ -44,12 +45,12 @@ class ColumnLayoutBuilder {
   // Every epic and sub-epic by id, so a sub-epic dropped under another epic is laid out where it landed.
   private readonly epicsById: Map<string, EpicData>;
 
-  constructor(private readonly epics: EpicData[], private readonly preview: DragPreview, private readonly folded: ReadonlySet<string>) {
+  constructor(private readonly epics: EpicData[], private readonly preview: DragPreview<DragKind>, private readonly folded: ReadonlySet<string>) {
     this.epicsById = everyEpicByPath(epics);
   }
 
   laidOut(): ColumnLayout {
-    const epicIds = computeDisplayIds(this.epics.map((e) => e.read_path), { listKey: EPIC_LIST_KEY, kind: 'epic' }, this.preview);
+    const epicIds = movedInList(this.epics.map((e) => e.read_path), { listKey: EPIC_LIST_KEY, kind: 'epic' }, this.preview);
     for (const epicId of epicIds) this.layOutEpic(this.epicsById.get(epicId)!);
     return { ...this.layout, totalCols: Math.max(1, this.col - 1) };
   }
@@ -75,7 +76,7 @@ class ColumnLayoutBuilder {
   // The sub-epics holder holds, as the drag under way shows them, in the row given: each spans its own stories and the
   // sub-epics it holds, drawn in the row under it. Answers how many it laid out.
   private layOutSubEpicsOf(holder: EpicData, row: number): number {
-    const ids = computeDisplayIds(holder.epics.map((sub) => sub.read_path), { listKey: holder.read_path, kind: 'sub-epic' }, this.preview);
+    const ids = movedInList(holder.epics.map((sub) => sub.read_path), { listKey: holder.read_path, kind: 'sub-epic' }, this.preview);
     for (const id of ids) this.layOutSubEpic(this.epicsById.get(id)!, row);
     return ids.length;
   }
@@ -94,7 +95,7 @@ class ColumnLayoutBuilder {
   // A lane's own stories, one column each, as the drag under way shows them; a top epic's own lane spans only those.
   private layOutStoriesOf(lane: EpicData, row: number, isTop = false): number {
     const start = this.col;
-    const ids = computeDisplayIds(lane.stories.map((s) => s.read_path), { listKey: lane.read_path, kind: 'story' }, this.preview);
+    const ids = movedInList(lane.stories.map((s) => s.read_path), { listKey: lane.read_path, kind: 'story' }, this.preview);
     ids.forEach((sid) => { this.layout.storyCol.set(sid, this.col); this.col += 1; });
     if (isTop) {
       this.layout.subEpicCols.set(lane.read_path, { start, span: this.col - start });
@@ -104,7 +105,7 @@ class ColumnLayoutBuilder {
   }
 }
 
-export function computeColumnLayout(epics: EpicData[], preview: DragPreview, folded: ReadonlySet<string>): ColumnLayout {
+export function computeColumnLayout(epics: EpicData[], preview: DragPreview<DragKind>, folded: ReadonlySet<string>): ColumnLayout {
   return new ColumnLayoutBuilder(epics, preview, folded).laidOut();
 }
 

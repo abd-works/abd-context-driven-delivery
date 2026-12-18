@@ -5,7 +5,7 @@
 import type React from 'react'
 import { describe, expect, it } from 'vitest'
 
-import { dropCommitted, insertedBefore, siblingDragHandlers, type DragPlaces, type DraggedNode, type DropEdge, type DropEdgeShown } from '@cdd/harness/graph/sibling-drag'
+import { dropCommitted, insertedBefore, movedInList, siblingDragHandlers, type DragPlaces, type DraggedNode, type DropEdge, type DropEdgeShown } from '@cdd/harness/graph/sibling-drag'
 
 const dragEvent = () => ({ preventDefault: () => {}, target: null, dataTransfer: { dropEffect: '', setData: () => {} } }) as unknown as React.DragEvent<Element>
 
@@ -70,5 +70,30 @@ describe('a node dragged among its siblings', () => {
     it('should move nothing when it was over no place it may land', () => {
       expect(released(false)).toEqual([])
     })
+  })
+})
+
+describe('a list of siblings drawn while a node is dragged (movedInList)', () => {
+  const lane = { listKey: 'lane', kind: 'card' }
+  const dragging = (originListKey: string, dropEdge: DropEdge | null) => ({ dragState: { kind: 'card', id: 'b', originListKey }, dropEdge })
+
+  it('should show the node dragged where it would land in the list the edge names', () => {
+    expect(movedInList(['a', 'b', 'c'], lane, dragging('lane', { listKey: 'lane', beforeId: 'a' }))).toEqual(['b', 'a', 'c'])
+  })
+
+  it('should leave the list as it is while the edge is the node\'s own place', () => {
+    expect(movedInList(['a', 'b', 'c'], lane, dragging('lane', { listKey: 'lane', beforeId: 'b' }))).toEqual(['a', 'b', 'c'])
+  })
+
+  it('should take the node out of the list it left while it would land in another', () => {
+    expect(movedInList(['a', 'b', 'c'], lane, dragging('lane', { listKey: 'other', beforeId: null }))).toEqual(['a', 'c'])
+  })
+
+  it('should put a node dragged in from another list where it would land', () => {
+    expect(movedInList(['a', 'c'], lane, dragging('other', { listKey: 'lane', beforeId: null }))).toEqual(['a', 'c', 'b'])
+  })
+
+  it('should leave a list of another kind as it is', () => {
+    expect(movedInList(['a', 'b'], { listKey: 'lane', kind: 'lane' }, dragging('lane', { listKey: 'lane', beforeId: 'a' }))).toEqual(['a', 'b'])
   })
 })
