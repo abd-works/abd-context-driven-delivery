@@ -157,7 +157,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     const panes = this.#panes.shown();
     const taking = this.#panes.taking();
     const reading = taking ? this.#reading.takenFrom(taking.own.#reading, taking) : this.#reading.readWanted();
-    reading.catch(() => undefined);
+    reading.then((said) => this.#panes.readWholeSaid(said), () => undefined);
     await Promise.all(panes.map((pane) => pane.readsWhole(reading)));
   }
 

@@ -4,17 +4,18 @@
 import type { Saving } from './drawn-edits';
 import type { ExplorerTrees } from './explorer-trees';
 import type { NodeTree } from './node-tree';
+import type { OpenNodesShown } from './open-nodes';
 import { isSharedWith, joinedWant, type NodeChanged, type TreeFailed, type TreeReadSaid, type TreeReadWith, type TreeTaken } from './tree-reading';
 
 // A pane showing a tree, as it joins it (NodeTree.joinedBy): what it wants the trees read with now, null while it wants
 // none; whether it is shown now, always when it never says; what it counts on the trees, such as the rules the guidance
 // panel counts; what it does with a whole read of the trees the base makes, such as saying the pane reads until it lands;
 // what it shows of the trees and of the edits sent through them, each time either changes, for a tree the page holds;
-// where its failures are told, when not where the tree's are; and the page it is a pane of, such as knowledge-graph,
-// which the session keeps the open nodes of.
+// where its failures are told, when not where the tree's are; and the nodes it shows open, kept by the session for its
+// page, such as knowledge-graph.
 export interface TreePane {
   wanted(): TreeReadWith | null;
-  page?: string;
+  openNodes?: OpenNodesShown;
   isShown?(): boolean;
   counted?(): string;
   readsWhole(reading: Promise<TreeReadSaid>): Promise<void>;
@@ -50,6 +51,9 @@ export class TreePanes<Changed extends NodeChanged> {
   // What the panes joined count, as it was at the last check: a change of it alone reads the counts again, never the
   // trees; null until a pane joined.
   #lastCounted: string | null = null;
+  // Whether a whole read said the open nodes of its page, so the session keeps them, which a cdd server older than the
+  // page does not.
+  #pagesKept = false;
 
   constructor(
     // The tree the panes show, whose check (wantChecked) decides where each pane that may share it stands.
@@ -120,6 +124,7 @@ export class TreePanes<Changed extends NodeChanged> {
     if (side === guest.side) return;
     guest.side = side;
     if (side === 'page') guest.own.letGo();
+    if (side === 'page') this.#openNodesOf(guest.pane, null);
     guest.told(side);
     guest.own.wantChecked();
   }
@@ -186,9 +191,22 @@ export class TreePanes<Changed extends NodeChanged> {
     return this.shown().length > 0;
   }
 
-  // The page a whole read is made for: that of the first pane shown that names one, none while none does.
+  // The page a whole read is made for: that of the first pane shown that keeps open nodes, none while none does.
   page(): string {
-    return this.shown().find((pane) => pane.page)?.page ?? '';
+    return this.shown().find((pane) => pane.openNodes)?.openNodes?.page ?? '';
+  }
+
+  // A whole read landed: each pane shown takes the open nodes it said for its page, and each pane of another page asks
+  // its own, once the session has said it keeps them.
+  readWholeSaid(said: TreeReadSaid): void {
+    if (said.openNodeIds !== null) this.#pagesKept = true;
+    for (const pane of this.shown()) this.#openNodesOf(pane, said);
+  }
+
+  #openNodesOf(pane: TreePane, said: TreeReadSaid | null): void {
+    if (!pane.openNodes || !this.#pagesKept) return;
+    if (said && pane.openNodes.page === said.page) pane.openNodes.answered(said);
+    else void pane.openNodes.askedOwn();
   }
 
   // Whether any pane shows the tree from now on, shown or not.
@@ -236,7 +254,10 @@ export class TreePanes<Changed extends NodeChanged> {
 
   // The trees and the edits sent through them shown on every pane that shows the tree from now on.
   shows(trees: ExplorerTrees, saving: Saving): void {
-    for (const pane of [...this.#joined, ...this.#onTree().map((guest) => guest.pane)]) pane.shows?.(trees, saving);
+    for (const pane of [...this.#joined, ...this.#onTree().map((guest) => guest.pane)]) {
+      pane.openNodes?.drawn(trees);
+      pane.shows?.(trees, saving);
+    }
   }
 }
 

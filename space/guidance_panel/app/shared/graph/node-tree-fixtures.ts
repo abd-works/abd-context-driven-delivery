@@ -45,6 +45,14 @@ export class FakeReads implements TreeReads {
     this.asked.push(`graph_violation_totals ${nodeIds.length}`);
     return {};
   }
+
+  // The open nodes of each page the session keeps, by practice and path, answered to a page that asks its own.
+  openPlaces: Record<string, { practice: string; path: string }[]> = {};
+
+  async graphNodesShown(page: string, opened: string[], closed: string[]): Promise<unknown> {
+    this.asked.push(`graph_nodes_shown ${page} opened [${opened.join(', ')}] closed [${closed.join(', ')}]`);
+    return { page, open_nodes: this.openPlaces[page] ?? [], position: 0 };
+  }
 }
 
 // Fake reads whose read of the trees is held until answered, so a change while it is out can be made.

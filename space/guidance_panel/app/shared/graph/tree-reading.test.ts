@@ -3,6 +3,7 @@ import type { ChangedNodeData } from '@cdd/space/session/session';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
 import { NodeTree } from '@cdd/harness/graph/node-tree';
+import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
 import type { TreeReadWith } from '@cdd/harness/graph/tree-reading';
 import { FakeReads, HeldBranchReads, HeldReads, STORIES, changed, entry, settled, treeWanting } from './node-tree-fixtures';
 
@@ -24,6 +25,11 @@ async function treeRead(reads: FakeReads) {
   return { tree, failed, whole, shown: () => shown };
 }
 
+// The open nodes a pane of page keeps, which name the page its tree is read for.
+function keeping(page: string): OpenNodesShown {
+  return new OpenNodesShown(page, () => ({ trees: ExplorerTrees.NONE, openBranch: async () => undefined }), () => ({ graphNodesShown: async () => null }), () => undefined);
+}
+
 describe('the reading of a tree of nodes (TreeReading)', () => {
   describe('read on opening', () => {
     it('should read the trees whole once', async () => {
@@ -42,8 +48,8 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       let shown = ExplorerTrees.NONE;
       const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, () => undefined, 'the tree');
       const readWith = { filter: {}, paths: ['story-map.md'] };
-      tree.joinedBy({ wanted: () => readWith, isShown: () => false, page: 'file-explorer', readsWhole: async (reading) => void (await reading) });
-      tree.joinedBy({ wanted: () => readWith, page: 'knowledge-graph', readsWhole: async (reading) => void (await reading) });
+      tree.joinedBy({ wanted: () => readWith, isShown: () => false, openNodes: keeping('file-explorer'), readsWhole: async (reading) => void (await reading) });
+      tree.joinedBy({ wanted: () => readWith, openNodes: keeping('knowledge-graph'), readsWhole: async (reading) => void (await reading) });
       const said = await tree.readWanted();
       expect([reads.asked, said.page, said.openNodeIds]).toEqual([['graph_trees for knowledge-graph'], 'knowledge-graph', ['id:sell-books']]);
     });
@@ -53,7 +59,7 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       let shown = ExplorerTrees.NONE;
       const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, () => undefined, 'the tree');
       const readWith = { filter: {}, paths: ['story-map.md'] };
-      tree.joinedBy({ wanted: () => readWith, page: 'knowledge-graph', readsWhole: async (reading) => void (await reading) });
+      tree.joinedBy({ wanted: () => readWith, openNodes: keeping('knowledge-graph'), readsWhole: async (reading) => void (await reading) });
       expect((await tree.readWanted()).openNodeIds).toBeNull();
     });
 

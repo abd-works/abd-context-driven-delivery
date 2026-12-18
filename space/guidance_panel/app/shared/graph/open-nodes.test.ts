@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import type { ChangedNodeData } from '@cdd/space/session/session';
+import { PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
+import { NodeTree } from '@cdd/harness/graph/node-tree';
+import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
+import type { TreeReadWith } from '@cdd/harness/graph/tree-reading';
+import { FakeReads, entry, settled } from './node-tree-fixtures';
+
+// The nodes one pane of a page shows open (OpenNodesShown), on a fake session: a page opened again draws them open from
+// its one whole read, a node opened sends its place once, a node closed sends once and reads nothing, and two panes of
+// one page keep theirs apart (card 17d7688e8ff0, B3).
+
+const READ_WITH: TreeReadWith = { filter: {}, paths: ['story-map.md'] };
+const PAUSE = 1;
+const paused = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+// The stories tree as the server answers it: the root open one level, each epic closed with its entries left out.
+const CLOSED = [entry('', [entry('sell-books', [], 2)])];
+const SELL_BOOKS = entry('sell-books', [entry('sell-books/fill-cart', [], 1), entry('sell-books/check-out')]);
+const FILL_CART = entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-book')]);
+// The same tree as the server answers it for a page that shows sell-books and fill-cart open.
+const OPENED = [entry('', [entry('sell-books', [FILL_CART, entry('sell-books/check-out')])])];
+
+// A page's tree, held by the page as the Graph app holds it, with a pane of page joined that keeps its open nodes.
+function pageTree(reads: FakeReads, page = 'knowledge-graph') {
+  let shown = ExplorerTrees.NONE;
+  const failed: string[] = [];
+  const tree = NodeTree.fromPage<ChangedNodeData>(new PageSending<ExplorerTrees>(), { join: () => ({ leave: () => undefined }) } as never, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), 'the tree');
+  const openNodes = new OpenNodesShown(page, () => tree, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), PAUSE);
+  tree.joinedBy({ wanted: () => READ_WITH, openNodes, readsWhole: async (reading) => void (await reading), shows: (trees: ExplorerTrees, _saving: Saving) => void (shown = trees) });
+  return { tree, openNodes, failed, shown: () => shown };
+}
+
+async function opened(reads: FakeReads, page?: string) {
+  const held = pageTree(reads, page);
+  await held.tree.readWhole();
+  await settled();
+  reads.asked.length = 0;
+  return held;
+}
+
+describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
+  describe('a page opened again', () => {
+    it('should draw its open nodes from one whole read and read no branch', async () => {
+      const reads = new FakeReads();
+      reads.trees = OPENED;
+      reads.openNodeIds = ['id:sell-books', 'id:sell-books/fill-cart'];
+      const { tree, openNodes, shown } = pageTree(reads);
+      await tree.readWhole();
+      await settled();
+      expect([reads.asked, openNodes.isOpen('id:sell-books'), openNodes.isOpen('id:sell-books/fill-cart'), shown().nodeOf('id:sell-books/fill-cart/add-book')?.name]).toEqual([['graph_trees for knowledge-graph'], true, true, 'add-book']);
+    });
+
+    it('should keep the nodes open in the page alone, sending none, while the session says no open nodes, as a cdd server older than the page', async () => {
+      const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
+      reads.trees = CLOSED;
+      const { openNodes } = await opened(reads);
+      openNodes.open(['id:sell-books']);
+      await paused();
+      openNodes.close('id:sell-books');
+      await paused();
+      expect([reads.asked, openNodes.isOpen('id:sell-books')]).toEqual([['graph_branch id:sell-books'], false]);
+    });
+  });
+
+  describe('a node opened', () => {
+    it('should read the branch its entry left out once, naming the page, and send nothing more', async () => {
+      const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
+      reads.trees = CLOSED;
+      reads.openNodeIds = [];
+      const { openNodes, shown } = await opened(reads);
+      openNodes.open(['id:sell-books']);
+      await paused();
+      expect([reads.asked, openNodes.isOpen('id:sell-books'), shown().nodeOf('id:sell-books/fill-cart')?.name]).toEqual([['graph_branch id:sell-books on knowledge-graph'], true, 'fill-cart']);
+    });
+
+    it('should send its place once, after the pause, when its branch is held', async () => {
+      const reads = new FakeReads();
+      reads.trees = OPENED;
+      reads.openNodeIds = ['id:sell-books'];
+      const { openNodes } = await opened(reads);
+      openNodes.open(['id:sell-books/fill-cart']);
+      expect(reads.asked).toEqual([]);
+      await paused();
+      expect(reads.asked).toEqual(['graph_nodes_shown knowledge-graph opened [id:sell-books/fill-cart] closed []']);
+    });
+
+    it('should stay open once an edit gave it another id', async () => {
+      const reads = new FakeReads();
+      reads.trees = OPENED;
+      reads.openNodeIds = ['id:sell-books', 'id:sell-books/fill-cart'];
+      const { tree, openNodes } = await opened(reads);
+      tree.drawn.readInto((trees) => trees.withReplaced('id:sell-books/fill-cart', entry('sell-books/fill-basket', [entry('sell-books/fill-basket/add-book')])), tree.drawn.reading());
+      expect(openNodes.isOpen('id:sell-books/fill-basket')).toBe(true);
+    });
+  });
+
+  describe('a node closed', () => {
+    it('should read nothing and send its place once, after the pause', async () => {
+      const reads = new FakeReads();
+      reads.trees = OPENED;
+      reads.openNodeIds = ['id:sell-books', 'id:sell-books/fill-cart'];
+      const { openNodes } = await opened(reads);
+      openNodes.close('id:sell-books/fill-cart');
+      await paused();
+      expect([reads.asked, openNodes.isOpen('id:sell-books/fill-cart')]).toEqual([['graph_nodes_shown knowledge-graph opened [] closed [id:sell-books/fill-cart]'], false]);
+    });
+
+    it('should send nothing for a node opened and closed again in one pause, and one call for the rest', async () => {
+      const reads = new FakeReads();
+      reads.trees = OPENED;
+      reads.openNodeIds = ['id:sell-books'];
+      const { openNodes } = await opened(reads);
+      openNodes.open(['id:sell-books/fill-cart']);
+      openNodes.close('id:sell-books/fill-cart');
+      openNodes.close('id:sell-books');
+      await paused();
+      expect(reads.asked).toEqual(['graph_nodes_shown knowledge-graph opened [] closed [id:sell-books]']);
+    });
+
+    it('should open a row that is no node, such as its metrics, in the page alone', async () => {
+      const reads = new FakeReads();
+      reads.trees = OPENED;
+      reads.openNodeIds = [];
+      const { openNodes } = await opened(reads);
+      openNodes.open(['id:sell-books:metrics']);
+      await paused();
+      expect([reads.asked, openNodes.isOpen('id:sell-books:metrics')]).toEqual([[], true]);
+    });
+  });
+
+  describe('an open node an edit answered closed', () => {
+    it('should read its branch once, so it shows open with its entries again', async () => {
+      const reads = new FakeReads({ 'id:sell-books/fill-cart': FILL_CART });
+      reads.trees = OPENED;
+      reads.openNodeIds = ['id:', 'id:sell-books', 'id:sell-books/fill-cart'];
+      const { tree } = await opened(reads);
+      tree.drawn.readInto((trees) => trees.withReplaced('id:sell-books/fill-cart', entry('sell-books/fill-cart', [], 1)), tree.drawn.reading());
+      await paused();
+      expect(reads.asked).toEqual(['graph_branch id:sell-books/fill-cart']);
+    });
+  });
+
+  describe('two panes of one page', () => {
+    it('should keep their open nodes apart, the pane of another page asking its own once and finding them by their place', async () => {
+      const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
+      reads.trees = CLOSED;
+      reads.openNodeIds = [];
+      reads.openPlaces = { 'file-explorer': [{ practice: 'stories', path: 'sell-books' }] };
+      const { tree, openNodes } = pageTree(reads);
+      const files = new OpenNodesShown('file-explorer', () => tree, () => reads, () => undefined, PAUSE);
+      tree.joinedBy({ wanted: () => READ_WITH, openNodes: files, readsWhole: async (reading) => void (await reading) });
+      await tree.readWhole();
+      await paused();
+      expect([reads.asked, files.isOpen('id:sell-books'), openNodes.isOpen('id:sell-books')]).toEqual([['graph_trees for knowledge-graph', 'graph_nodes_shown file-explorer opened [] closed []', 'graph_branch id:sell-books'], true, false]);
+    });
+  });
+});

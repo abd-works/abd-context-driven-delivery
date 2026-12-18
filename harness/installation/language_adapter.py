@@ -53,7 +53,8 @@ _NODE_EDITS_VIEWS_FILE = f"{_NODE_EDITS_FOLDER}/node-edits-views.tsx"
 # node, sends each edit, says Saving and Saved, reads the node back and catches what the person entered.
 _NODE_VIEW_FILE = f"{_NODE_EDITS_FOLDER}/node-view.tsx"
 # The trees of nodes every app reads (NodeTree over ExplorerTrees), with what the tree holds: their reading and when to
-# read (TreeReading), the edits missed while no pane shows it (MissedEdits) and the panes that show it (TreePanes); and
+# read (TreeReading), the edits missed while no pane shows it (MissedEdits), the panes that show it (TreePanes) and the
+# nodes each pane shows open, kept by the session for its page (OpenNodesShown); and
 # the one following of the graph's changes per page that tells each tree and view the paths an edit changed, so each
 # reads again only those.
 _EXPLORER_TREES_FILE = f"{_NODE_EDITS_FOLDER}/explorer-trees.ts"
@@ -61,6 +62,7 @@ _NODE_TREE_FILE = f"{_NODE_EDITS_FOLDER}/node-tree.ts"
 _TREE_READING_FILE = f"{_NODE_EDITS_FOLDER}/tree-reading.ts"
 _MISSED_EDITS_FILE = f"{_NODE_EDITS_FOLDER}/missed-edits.ts"
 _TREE_PANES_FILE = f"{_NODE_EDITS_FOLDER}/tree-panes.ts"
+_OPEN_NODES_FILE = f"{_NODE_EDITS_FOLDER}/open-nodes.ts"
 _GRAPH_CHANGES_FOLLOWED_FILE = f"{_NODE_EDITS_FOLDER}/graph-changes-followed.ts"
 _NODE_VIEW = "NodeView"
 # What a page's + calls the sibling a child goes before, as ChildKind.edit takes it, sent as the argument its tool's
@@ -1537,7 +1539,7 @@ class LanguageAdapters(InstallPlace):
                 named[_FILES_FILE] = self._file_views(peer)
         if any(peer.node_kind for peer in peers.values()):
             named[_NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
-            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
+            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
         named.update(self._practice_kinds(peers))
         for practice, folder in self._practice_folders(peers).items():
             kept = self._kept_view_parts(practice, folder)
