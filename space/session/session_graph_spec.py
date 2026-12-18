@@ -248,6 +248,27 @@ with description("a session's graph"):
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
 
+    # Card 5133940082ce: the Files app's graph view read the trees after the call let the graph's reads go, while a read
+    # of other files on another thread, such as the read of every file, could hold a node read and not yet placed.
+    with context("asked for the trees of a code file and a branch of them"):
+        with before.all:
+            def held_when_read(session) -> list[bool]:
+                held: list[bool] = []
+                trees, branch = Graph.explorer_trees, Graph.explorer_branch
+
+                def noted(read):
+                    return lambda graph, *arguments, **named: held.append(graph.reads.changing.is_held_here) or read(graph, *arguments, **named)
+
+                with patch.object(Graph, "explorer_trees", noted(trees)), patch.object(Graph, "explorer_branch", noted(branch)):
+                    entries = session.graph_trees([TICKET_FILE]).trees
+                    session.graph_branch(entries[0].node.node_id, [TICKET_FILE])
+                return held
+
+            self.held = _read_once(held_when_read)
+
+        with it("should read each while the graph's reads are held, so a read under way on another thread never shows a node it has not placed yet"):
+            expect(self.held).to(equal([True, True]))
+
     # The person, 2026-12-16: "violations should show on graph nodes and aggregate up".
     with context("asked for the trees of both code files while the live graph holds a violation on the class Ticket"):
         with before.all:

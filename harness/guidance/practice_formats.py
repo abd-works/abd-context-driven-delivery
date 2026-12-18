@@ -696,7 +696,8 @@ class PracticeFormats:
         map's story files, as they are now: a drawing of one file never makes the whole graph current, which with no
         saved graph to use reads every practice over the whole working copy (defect #118); nor is it refreshed when a
         refresh would give it nothing (``GraphReads.holds_none_of``), as for a file no practice reads, which a refresh
-        would make a chat wait on a worker build for (card 16954ff0f043)."""
+        would make a chat wait on a worker build for (card 16954ff0f043). The model is drawn while the graph's reads are
+        held, the refresh's and the drawing's together."""
         session = self._practice.session
         if session is None or request.format not in self:
             return request
@@ -706,9 +707,13 @@ class PracticeFormats:
         if not drawn and not kept:
             return request
         read = [*drawn, *kept]
-        if not session.graph.reads.holds_none_of(read):
-            session.graph.refresh([str(file) for file in read], CALLS_BEING_ANSWERED.current)
-        return replace(request, drawn=self.drawn_for(request.format, session.graph, drawn) if drawn else None, held=self.drawn_in(session.graph, kept) if kept else None)
+        # Drawn while the reads the refresh took are still held, so a read on another thread, such as the read of every
+        # file, which gives way between its steps, never shows a class read again and not yet joined to its card (card
+        # 5133940082ce).
+        with session.graph.reads.taken():
+            if not session.graph.reads.holds_none_of(read):
+                session.graph.refresh([str(file) for file in read], CALLS_BEING_ANSWERED.current)
+            return replace(request, drawn=self.drawn_for(request.format, session.graph, drawn) if drawn else None, held=self.drawn_in(session.graph, kept) if kept else None)
 
     def _drawn_files(self, files: list[Path], request: RenderRequest) -> list[Path]:
         """files, when request draws the model the graph holds of them; else none."""

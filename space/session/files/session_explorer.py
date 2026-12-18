@@ -55,8 +55,13 @@ class SessionExplorer:
         listed = self.paths.listed(paths)
         named = self.graph.reads.read_for_trees(listed)
         rebuilt = self.session_graph.current(call, named)
-        waiting = set(self.graph.reads.waiting_among(named))
-        return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, listed) if file in waiting]).totalled(self._violation_totals())
+        # Read while the graph's reads are held, so a read on another thread, such as the read of every file, which gives
+        # way between its steps, never shows a node it has read and not yet placed (card 5133940082ce): the call waits
+        # for at most the step under way. Taken after the graph is made current, which may wait for the warm read, which
+        # needs the reads.
+        with self.graph.reads.taken():
+            waiting = set(self.graph.reads.waiting_among(named))
+            return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, listed) if file in waiting]).totalled(self._violation_totals())
 
     @idempotent
     @mcp
@@ -68,8 +73,10 @@ class SessionExplorer:
         if viewed is None:
             return None
         self.session_graph.current(None, [])
-        branch = self.graph.explorer_branch(node_id, viewed)
-        return None if branch is None else branch.totalled(self._violation_totals())
+        # Read while the graph's reads are held, as graph_trees reads (card 5133940082ce).
+        with self.graph.reads.taken():
+            branch = self.graph.explorer_branch(node_id, viewed)
+            return None if branch is None else branch.totalled(self._violation_totals())
 
     @idempotent
     @waits_for_news
