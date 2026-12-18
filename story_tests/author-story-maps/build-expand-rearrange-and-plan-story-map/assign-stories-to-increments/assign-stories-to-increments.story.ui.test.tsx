@@ -13,7 +13,7 @@
  * Story: Assign Stories To Increments (.context/story-map.md, Build, Expand, Rearrange And Plan Story Map).
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { BatchEdit } from '@cdd/cdd-shared'
 import { blankExplorerEntryData, type BatchAnsweredData, type MadeInTreeData } from '@cdd/harness/graph/graph'
@@ -41,8 +41,18 @@ const UNASSIGNED = 'Unassigned'
 const SEARCH_THE_CATALOGUE = 'Search The Catalogue'
 const LIBRARIAN = 'Librarian'
 
-// A node's path as the knowledge graph names it: its parent's path and its own name in kebab case.
-const pathOf = (parent: string, name: string) => `${parent}/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+// A node's path as the knowledge graph names it: its parent's path, then its name as a folder spells it, the rule the
+// Stories model names every node by (story_map.py _slug_of, Name.title_slug in harness/annotations/name.py): the name in
+// lower case, split at every run of characters other than a-z and 0-9, its words joined by hyphens, `node` when it has
+// none, so `Search Books!` is `search-books` and `Don't Stop` is `don-t-stop`.
+const titleSlug = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-') || 'node'
+const pathOf = (parent: string, name: string) => `${parent}/${titleSlug(name)}`
+// The paths the knowledge graph gives the nodes the steps check, as Name.title_slug spells them in Python, written out
+// so a rule of the stub that spells a name otherwise fails the step.
+const SEARCH_BOOKS_PATH = 'sell-books/browse-catalogue/search-books'
+const SEARCH_THE_CATALOGUE_PATH = 'sell-books/browse-catalogue/search-the-catalogue'
+const FIND_BOOKS_PATH = 'increments/find-books'
+const BUY_BOOKS_PATH = 'increments/buy-books'
 const node = (path: string, name: string, type: string) => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, path, read_path: path, source: null, practice: 'stories', file: FILE, file_named_by_tools: FILE, description_text: '' })
 const story = (name: string): StoryData => ({ ...node(pathOf(BROWSE_CATALOGUE, name), name, 'Story'), story_type: 'user', actor: '', scenarios: [], acceptance_tests: [], scenarios_files: [] }) as StoryData
 const increment = (name: string, delivers: string[] = []): IncrementData => ({ ...node(pathOf('increments', name), name, 'Increment'), stories: delivers.map(each => ({ file: FILE, read_path: pathOf(BROWSE_CATALOGUE, each) })) }) as IncrementData
@@ -106,20 +116,25 @@ class BoardServer {
   private batch(edits: BatchEdit[]): BatchAnsweredData {
     const answered = edits.map((edit, at) => {
       this.edits.push([edit.tool, edit.arguments])
-      const changed = this.made(edit)
-      return { tool: edit.tool, position: at + 1, failure: changed ? '' : `no node at ${String(edit.arguments.read_path)}`, refusal: '', told: {}, made: [], changed: changed ? [changed] : [] }
+      const made = this.made(edit)
+      const failure = typeof made === 'string' ? made : ''
+      return { tool: edit.tool, position: at + 1, failure, refusal: '', told: {}, made: [], changed: typeof made === 'string' ? [] : [made] }
     })
     return { edits: answered, answer: null, failed: answered.some(each => each.failure), files_written: [FILE], files_waiting: [], formats_written: ['markdown'], first_position: 1, last_position: edits.length }
   }
 
-  // The edit made on the node its path names; that node where the graph holds it now, none when no node has the path.
-  private made(edit: BatchEdit): MadeInTreeData | null {
+  // The edit made on the node its path names, as the Stories model makes it; that node where the graph holds it now, or
+  // why the edit failed. Increment.add_story (cdd_guidance/practices/stories/model/story_map.py) takes the story off
+  // every increment that delivered it before, then delivers it in this one; Increment.remove_story refuses a story the
+  // increment does not deliver (Increment._delivered).
+  private made(edit: BatchEdit): MadeInTreeData | string {
     const args = edit.arguments as Record<string, unknown> & { read_path: string }
     const edited = this.nodes.find(each => each.read_path === args.read_path)
-    if (!edited) return null
+    if (!edited) return `StoryNodeNotFound: there is no node named ${args.read_path} on this story map`
     const [, operation] = edit.tool.split('.')
+    const given = args.story as Reference
+    if (operation === 'remove_story' && !(edited as IncrementData).stories.some(held => held.read_path === given.read_path)) return `StoryMapEditRefused: ${edited.name} does not deliver ${given.read_path}`
     if (operation === 'add_story' || operation === 'remove_story') {
-      const given = args.story as Reference
       for (const each of this.map.increments) each.stories = each.stories.filter(held => held.read_path !== given.read_path)
       if (operation === 'add_story') (edited as IncrementData).stories.push(given)
     } else if (operation === 'rename') {
@@ -141,11 +156,17 @@ const answered = (body: unknown) => new Response(JSON.stringify(body), { status:
 const apiSending = () => (notTold: (reason: string) => void) => new StoryMapApi(notTold, ((path, init) => (globalThis.fetch as unknown as Send)(path, init)) as Send, undefined, CALLED_AGAIN_UNTIL_DELIVERED)
 
 // The Story UI page opened on the story map in Increment View.
+// Each scenario opens a page of its own, after closing whatever the scenario before left open, so a step that failed
+// there leaves nothing behind here.
 async function opened(server: BoardServer): Promise<void> {
+  closed()
   vi.stubGlobal('fetch', server.fetched)
   render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Increments' }))
 }
+
+// What the name field of each increment the page draws says, in the order it draws them.
+const incrementNamesShown = () => [...document.querySelectorAll<HTMLInputElement>('.increment-name-input')].map(each => each.value)
 
 // The name bar of the increment the page shows by that name, which takes a story dropped on it.
 const incrementBar = (name: string) => (name === UNASSIGNED ? screen.getByRole('button', { name: `Fold increment ${UNASSIGNED}` }) : screen.getByDisplayValue(name)).closest('.increment-row') as HTMLElement
@@ -177,11 +198,11 @@ function closed(): void {
 describe('Assign Stories To Increments', () => {
   describe('A story moved into or out of an increment is edited at its own place afterwards', () => {
     const server = new BoardServer(BOOKSHOP_BEFORE_PLANNING())
+    beforeAll(() => opened(server))
     afterAll(closed)
 
-    it('Given the Story UI editor is open on the story map bookshop before planning, whose increment Find Books delivers no story', async () => {
-      await opened(server)
-      expect(drawnIn(server, FIND_BOOKS)).toEqual([])
+    it('Given the Story UI editor is open on the story map bookshop before planning, whose increment Find Books delivers no story', () => {
+      expect([server.delivered(FIND_BOOKS), drawnIn(server, FIND_BOOKS)]).toEqual([[], []])
     })
 
     it('When the Story Designer drops the story Search Books on Find Books, then renames Search Books to Search The Catalogue', async () => {
@@ -194,11 +215,15 @@ describe('Assign Stories To Increments', () => {
     })
 
     it('Then the story map renames the story Search Books to Search The Catalogue, under its own sub-epic and delivered by Find Books', () => {
-      expect([server.storyNamed(SEARCH_THE_CATALOGUE)?.read_path, server.delivered(FIND_BOOKS), drawnIn(server, FIND_BOOKS)]).toEqual([pathOf(BROWSE_CATALOGUE, SEARCH_THE_CATALOGUE), [SEARCH_THE_CATALOGUE], [SEARCH_THE_CATALOGUE]])
+      expect([server.storyNamed(SEARCH_THE_CATALOGUE)?.read_path, server.delivered(FIND_BOOKS), drawnIn(server, FIND_BOOKS)]).toEqual([SEARCH_THE_CATALOGUE_PATH, [SEARCH_THE_CATALOGUE], [SEARCH_THE_CATALOGUE]])
     })
 
+    // The rename went to the story, never to the increment the story was just given to: the only edit made on Find Books
+    // is the add, and the story map and the page both still call the increment at its path Find Books.
     it('And the increment Find Books keeps its own name', () => {
-      expect([server.map.increments.map(each => each.name), screen.queryByDisplayValue(FIND_BOOKS)?.tagName]).toEqual([[FIND_BOOKS], 'INPUT'])
+      const madeOnFindBooks = server.edits.filter(([, args]) => args.read_path === FIND_BOOKS_PATH).map(([tool]) => tool)
+      const kept = server.map.increments.find(each => each.read_path === FIND_BOOKS_PATH)
+      expect([madeOnFindBooks, kept?.name, incrementNamesShown()]).toEqual([['increment.add_story'], FIND_BOOKS, [FIND_BOOKS]])
     })
 
     it('When the Story Designer drops Search The Catalogue on Unassigned, then gives it the actor Librarian', async () => {
@@ -217,11 +242,11 @@ describe('Assign Stories To Increments', () => {
 
   describe('A story dropped on another increment leaves the increment that delivered it', () => {
     const server = new BoardServer(BOOKSHOP_PLANNED())
+    beforeAll(() => opened(server))
     afterAll(closed)
 
-    it('Given the Story UI editor is open on the story map bookshop planned, whose increment Find Books delivers the story Search Books, and whose increment Buy Books delivers no story', async () => {
-      await opened(server)
-      expect([drawnIn(server, FIND_BOOKS), drawnIn(server, BUY_BOOKS)]).toEqual([[SEARCH_BOOKS], []])
+    it('Given the Story UI editor is open on the story map bookshop planned, whose increment Find Books delivers the story Search Books, and whose increment Buy Books delivers no story', () => {
+      expect([server.delivered(FIND_BOOKS), drawnIn(server, FIND_BOOKS), server.delivered(BUY_BOOKS), drawnIn(server, BUY_BOOKS)]).toEqual([[SEARCH_BOOKS], [SEARCH_BOOKS], [], []])
     })
 
     it('When the Story Designer drops Search Books on Buy Books', async () => {
@@ -233,7 +258,7 @@ describe('Assign Stories To Increments', () => {
 
     it('Then the story map gives the story Search Books to Buy Books, under its own sub-epic', () => {
       expect([server.edits, server.delivered(BUY_BOOKS), drawnIn(server, BUY_BOOKS)]).toEqual([
-        [['increment.add_story', { file: FILE, read_path: pathOf('increments', BUY_BOOKS), story: { file: FILE, read_path: pathOf(BROWSE_CATALOGUE, SEARCH_BOOKS) } }]],
+        [['increment.add_story', { file: FILE, read_path: BUY_BOOKS_PATH, story: { file: FILE, read_path: SEARCH_BOOKS_PATH } }]],
         [SEARCH_BOOKS],
         [SEARCH_BOOKS],
       ])

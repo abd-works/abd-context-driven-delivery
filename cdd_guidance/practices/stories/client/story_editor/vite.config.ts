@@ -28,8 +28,9 @@ export default defineConfig({
     },
   },
   build: { outDir: 'dist', emptyOutDir: true },
-  // The story tests in story_tests are served to the test run from the repository's top.
-  server: { proxy: { '/api': BOARD }, fs: { allow: [resolved('../../../../..')] } },
+  // The page's own folder, as vite serves it by default, and the story tests of the Story UI's stories, served to the test
+  // run from story_tests.
+  server: { proxy: { '/api': BOARD }, fs: { allow: [resolved('.'), resolved(STORY_UI_STORY_TESTS)] } },
   test: {
     // The page's own specs, and the page-tier story tests of the Story UI's stories in story_tests (*.story.ui.test.tsx;
     // the *.story.ui.spec.ts beside them are Playwright's).
