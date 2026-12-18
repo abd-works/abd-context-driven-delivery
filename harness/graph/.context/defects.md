@@ -1,6 +1,6 @@
 # Defects
 
-Historical fixes for the knowledge graph explorer under `space/guidance_panel/app/knowledge-graph`, which was `harness/graph/app` until 2026-12-15. Tests live in `space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx`, `harness/graph/graph_spec.py`, and related specs.
+Historical fixes for the knowledge graph explorer under `panel/apps/knowledge_graph`, which was `harness/graph/app` until 2026-12-15 and `space/guidance_panel/app/knowledge-graph` until 2026-12-18. Tests live in `panel/apps/knowledge_graph/knowledge-graph-pane.test.tsx`, `harness/graph/graph_spec.py`, and related specs.
 
 - **Practices opened fully expanded.** The tree stays collapsed until a node is opened.
 - **One invoke child hidden.** Both invoke children render under the operation.
