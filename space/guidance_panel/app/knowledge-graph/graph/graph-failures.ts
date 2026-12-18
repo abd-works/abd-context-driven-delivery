@@ -60,6 +60,11 @@ export class GraphFailures extends ChatToldFailures {
     return () => this.listeners.delete(listener);
   }
 
+  // Shows on the error icon what a pane has to say to the person alone, such as why the graph refused an edit ("Not
+  // saved: ..."), and tells no chat: it is theirs to read, and the list's Fix sends it when they want it fixed (the
+  // person, 2026-12-17: "why are errors showing up in ther KG or Striu UI put at top on panelt").
+  readonly say = (said: string): void => this.show(said);
+
   // The person took failure off the failure pane.
   dismiss(failure: string): void {
     this.toTellAgain.add(failure);

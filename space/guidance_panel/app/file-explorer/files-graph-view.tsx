@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore } from 'react'
 
 import type { RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph'
-import { SavingView, EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
+import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
+import { PanelSavingView } from '../shared/panel-saving-view'
 import type { NodeEdited } from '@cdd/harness/graph/node-view'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { isAlso } from '../shared/graph/graph-selection'
@@ -236,7 +237,7 @@ function GraphFixAllView({ page }: { page: FilesPage }) {
           <FixButton label="Fix all" title="Send the fix of every broken rule the graph view shows to the chat chosen for messages" testId="graph-fix-all" fix={() => page.graph.fix()} />
         </div>
       ) : null}
-      <SavingView saving={graph.saving} />
+      <PanelSavingView saving={graph.saving} pane="File Explorer" />
     </>
   )
 }

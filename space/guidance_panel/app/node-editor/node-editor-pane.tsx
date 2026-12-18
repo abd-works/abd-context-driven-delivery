@@ -6,7 +6,7 @@ import { PaneSync } from '@panes-app/pane-actions';
 import { api } from '../knowledge-graph/graph/graph-page';
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views';
 import { NodeEditorView } from './node-editor-view';
-import { SavingView } from '@cdd/harness/graph/node-edits-views';
+import { PanelSavingView } from '../shared/panel-saving-view';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import './node-editor.css';
 
@@ -30,7 +30,7 @@ export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: Wind
       {edited?.node ? (
         <>
           <NodeEditorView node={edited.node} editing={{ views: NODE_VIEWS, api, sending: nodes.sending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), caught }} />
-          <SavingView saving={nodes.saving} />
+          <PanelSavingView saving={nodes.saving} pane="Node Editor" />
         </>
       ) : (
         <p className="node-editor-note" role="status">{edited ? `Reading ${edited.name || 'the node'} to edit…` : CHOOSE_ONE}</p>

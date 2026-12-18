@@ -55,7 +55,7 @@ import {
   storyRemoval,
   type NewNode,
 } from './story-map-node-reading';
-import { useScenariosShown } from './story-map-framing';
+import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { shownAdded, type Adding } from './story-map-shown-edits';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
@@ -2538,9 +2538,15 @@ function CatchingUpView({ said }: { said: string }) {
 // badge red, so the page says the edits wait there, and never that they are saved.
 function MapSavingView({ map }: { map: StoryMapClient }) {
   const waits = map.client.formatStates.some(state => state.active && state.failure);
+  const saving = map.saving;
+  // Framed as a pane of the guidance page, an edit not saved goes to that page's error icon and is not drawn here.
+  const saidOnPanel = FRAMING_PAGE.isFramed && saving.state === 'failed';
+  useEffect(() => {
+    if (FRAMING_PAGE.isFramed && saving.state === 'failed') FRAMING_PAGE.say(`Not saved in the Story UI: ${saving.reason}`);
+  }, [saving]);
   return (
     <div className="status-rail">
-      {!(waits && map.saving.state === 'saved') && <SavingView saving={map.saving} />}
+      {!(waits && saving.state === 'saved') && !saidOnPanel && <SavingView saving={saving} />}
       {waits && <p className="edit-saving is-saving" role="status" data-testid="edit-waits">waits in the change log: click its format's badge to write it</p>}
     </div>
   );

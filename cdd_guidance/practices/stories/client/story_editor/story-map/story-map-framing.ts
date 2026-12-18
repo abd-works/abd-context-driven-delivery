@@ -6,11 +6,15 @@ import { useSyncExternalStore } from 'react'
 // Both are windows of one origin, so each takes messages of that origin alone. A Story UI page opened on its own has no
 // framing page: it shows its own failures and every node type.
 export const FRAMED_FAILURE = 'cdd-story-ui-failure'
+// What the Story UI has to say to the person alone, such as why an edit was not saved: shown on the framing page's error
+// icon and told to no chat.
+export const FRAMED_SAID = 'cdd-story-ui-said'
 export const FRAMED_READY = 'cdd-story-ui-ready'
 export const FRAMED_NODE_TYPES = 'cdd-story-ui-node-types'
 
 export type FramedMessage =
   | { cdd: typeof FRAMED_FAILURE; failure: string; context: string }
+  | { cdd: typeof FRAMED_SAID; said: string }
   | { cdd: typeof FRAMED_READY }
   | { cdd: typeof FRAMED_NODE_TYPES; types: string[] }
 
@@ -37,6 +41,10 @@ export class FramingPage {
 
   showFailure(failure: string, context: string): void {
     this.send({ cdd: FRAMED_FAILURE, failure, context })
+  }
+
+  say(said: string): void {
+    this.send({ cdd: FRAMED_SAID, said })
   }
 
   // Take what the framing page says from now on, and ask it for the node types it shows now; returns how to stop.

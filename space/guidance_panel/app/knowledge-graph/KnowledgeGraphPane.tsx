@@ -14,7 +14,7 @@ import { SiteNav } from './SiteNav';
 import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
 import type { TreeSending } from '../shared/graph/explorer-trees';
-import { SavingView } from '@cdd/harness/graph/node-edits-views';
+import { PanelSavingView } from '../shared/panel-saving-view';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { PaneActions, PaneSync } from '@panes-app/pane-actions';
@@ -72,7 +72,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
         {/* Always drawn, and kept while the graph is read again, so the tree under it never moves (the person, 2026-12-17). */}
         <p className="load-said" role="status">{status.said}</p>
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
-        <SavingView saving={filter.saving} />
+        <PanelSavingView saving={filter.saving} pane="Knowledge Graph" />
         <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
       </div>
     </div>

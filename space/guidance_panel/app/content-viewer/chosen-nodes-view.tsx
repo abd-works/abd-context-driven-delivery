@@ -2,7 +2,8 @@ import type { Monaco } from '@monaco-editor/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { NodeSourceData } from '@cdd/harness/graph/graph'
-import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-views'
+import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
+import { PanelSavingView } from '../shared/panel-saving-view'
 import type { SessionFileData } from '@cdd/space/session/session'
 
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views'
@@ -32,7 +33,7 @@ export function ChosenNodesView({ page }: { page: FilesPage }) {
   const isSeveral = nodes.length > 1
   return (
     <section className="open-file" aria-label="Chosen nodes">
-      <SavingView saving={page.nodes.saving} />
+      <PanelSavingView saving={page.nodes.saving} pane="Content Viewer" />
       {isSeveral ? <OpenFilesBarView page={page} /> : null}
       {nodes.map(node => (
         <NodePartView key={partKeyOf(node)} page={page} node={node} isOneOfSeveral={isSeveral} />
