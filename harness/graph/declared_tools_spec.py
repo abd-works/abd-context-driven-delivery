@@ -229,16 +229,18 @@ with description("the place every add of a child is given"):
     with context("of a child its kind adds by a declared tool, as a bounded context's aggregate"):
         with it("should take the sibling it goes before last, marked as its place"):
             from cdd_guidance.practices.ddd.model.nodes import BoundedContext
-            from harness.graph.declared_tools import PLACED_BY, PLACING
+            from harness.annotations.placed import Placed
+            from harness.graph.declared_tools import PLACING
 
-            expect([list(inspect.signature(BoundedContext.new_aggregate).parameters)[-1], getattr(BoundedContext.new_aggregate, PLACED_BY, "")]).to(equal([PLACING, PLACING]))
+            expect([list(inspect.signature(BoundedContext.new_aggregate).parameters)[-1], Placed.by(BoundedContext.new_aggregate)]).to(equal([PLACING, PLACING]))
 
     with context("of a child its kind adds by a body written by hand, which hands the child back to the base, as an epic's story"):
         with it("should take the sibling it goes before after the body's own arguments, marked as its place"):
             from cdd_guidance.practices.stories.model.story_map import Epic
-            from harness.graph.declared_tools import PLACED_BY, PLACING
+            from harness.annotations.placed import Placed
+            from harness.graph.declared_tools import PLACING
 
-            expect([list(inspect.signature(Epic.new_story).parameters), getattr(Epic.new_story, PLACED_BY, "")]).to(equal([["self", "name", "actor", "kind", PLACING], PLACING]))
+            expect([list(inspect.signature(Epic.new_story).parameters), Placed.by(Epic.new_story)]).to(equal([["self", "name", "actor", "kind", PLACING], PLACING]))
 
         with it("should answer what the kind saves the child as, its story map"):
             from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap

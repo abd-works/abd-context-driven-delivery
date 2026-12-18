@@ -9,6 +9,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Any, ForwardRef, get_type_hints
 
 from harness.annotations.name import Name
+from harness.annotations.placed import Placed
 from harness.graph.kind_schema import KindSchema
 
 if TYPE_CHECKING:
@@ -22,11 +23,9 @@ _RELATIONS = "declared_relations"
 # How a link tool's caller names a linked node.
 _LINK_NAMED = "by its path, or by a markdown link to it, ``[Its name](#its/path)``"
 # The argument every ``new_<type>`` tool takes the place of the node it adds by: the path of the sibling it goes just
-# before, none for last. The base declares it once here, marks each such tool with it (``placed_by``), and the language
-# adapter reads the mark to leave it out of a form and to send it from a page's + (``ChildKind.edit``).
+# before, none for last. The base declares it once here and marks each such tool with it (*Placed*), which the language
+# adapter reads to leave it out of a form and to send it from a page's + (``ChildKind.edit``).
 PLACING = "before"
-# The mark on a tool that names the argument it takes its node's place by.
-PLACED_BY = "placed_by"
 
 
 class Needed:
@@ -242,7 +241,7 @@ class DeclaredTools:
         given = defaults if defaults is not None else {name: each.default for name, each in inspect.signature(tool).parameters.items()}
         passed = inspect.Parameter.POSITIONAL_OR_KEYWORD
         if PLACING in takes and tool.__name__.startswith("new_"):
-            setattr(tool, PLACED_BY, PLACING)
+            Placed.mark(tool, PLACING)
         tool.__signature__ = inspect.Signature(
             [inspect.Parameter("self", passed), *(inspect.Parameter(name, passed, default=given.get(name, inspect.Parameter.empty), annotation=held) for name, held in takes.items())],
             return_annotation=annotations["return"])

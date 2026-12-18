@@ -24,6 +24,7 @@ from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, ClassMember
 from harness.agent_tools.parameter_schema import TypeHint
 from harness.annotations.annotation import annotation_kinds
 from harness.annotations.name import Name
+from harness.annotations.placed import Placed
 from harness.installation.destination import InstallPlace
 from harness.installation.data_class import DataClass, SourceFile
 from harness.installation.home_path import HomePath
@@ -57,8 +58,9 @@ _EXPLORER_TREES_FILE = f"{_NODE_EDITS_FOLDER}/explorer-trees.ts"
 _NODE_TREE_FILE = f"{_NODE_EDITS_FOLDER}/node-tree.ts"
 _GRAPH_CHANGES_FOLLOWED_FILE = f"{_NODE_EDITS_FOLDER}/graph-changes-followed.ts"
 _NODE_VIEW = "NodeView"
-# The argument a node tool's add of a child takes the sibling it goes before by, its path; none means last.
-_BEFORE = "before"
+# What a page's + calls the sibling a child goes before, as ChildKind.edit takes it, sent as the argument its tool's
+# mark names (*Placed*).
+_PLACE = "before"
 # What a generated node view calls what its base view hands it to send an edit with (NodeEdited), and the prop that sets
 # the sending's options.
 _EDITED = "edited"
@@ -408,6 +410,9 @@ class AdapterMethod:
         repeatable = annotation_kinds.repeatable_calls
         # Whether its call can be made again with the same outcome, such as a read, as its Python operation is marked.
         self.is_repeatable = repeatable is not None and repeatable.annotates(tool.callable)
+        # The argument its tool takes the place of the node it adds by, as the base marks it (*Placed*); none for a tool
+        # that adds no node at a place.
+        self.placing = Placed.by(tool.callable)
 
     @property
     def adds_a_node(self) -> bool:
@@ -418,7 +423,7 @@ class AdapterMethod:
     def asked(self) -> dict[str, Any]:
         """The arguments its form asks a person for: each but the sibling an add goes before, which only a page that
         knows where the child goes gives (``ChildKind.edit``), so a form never asks for a node's path."""
-        return {name: value for name, value in self.properties.items() if name != _BEFORE}
+        return {name: value for name, value in self.properties.items() if name != self.placing}
 
     @property
     def returns_itself(self) -> bool:
@@ -1036,7 +1041,7 @@ class _NodeKind:
         """The arguments a ``new_<type>`` whose add takes nothing else but its name is sent: the name typed, and the
         sibling it goes before when it takes one (``before``), any optional one between them sent as undefined, so the
         + adds the child at its place in one edit."""
-        sent = ["name" if argument == "name" else _BEFORE if argument == _BEFORE else "undefined" for argument in operation.properties]
+        sent = ["name" if argument == "name" else _PLACE if argument == operation.placing else "undefined" for argument in operation.properties]
         while sent and sent[-1] == "undefined":
             sent.pop()
         return ", ".join(sent)
@@ -1066,8 +1071,8 @@ class _NodeKind:
         """What argument is sent as to add child: the name typed, what by gives it, else undefined for an optional one."""
         if argument == by.typed:
             return "name"
-        if argument == _BEFORE:
-            return _BEFORE
+        if argument == operation.placing:
+            return _PLACE
         if argument in by.given:
             return f"'{by.given[argument]}'"
         if argument in operation.required:
@@ -1076,7 +1081,7 @@ class _NodeKind:
 
     def _child(self, label: str, operation: AdapterMethod, sent: str) -> str:
         """One kind of child as the + adds it: with the sibling it goes before when its tool takes one."""
-        taken = "place, name, before" if _BEFORE in sent.split(", ") else "place, name"
+        taken = f"place, name, {_PLACE}" if _PLACE in sent.split(", ") else "place, name"
         return f"{{ label: '{label}', edit: ({taken}) => {self._edits()}.{operation.name}({sent}) }}"
 
     def _parent_sent(self, mover: AdapterMethod) -> str:
