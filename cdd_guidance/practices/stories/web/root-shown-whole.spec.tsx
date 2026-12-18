@@ -11,7 +11,7 @@ import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
-import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, childOfType, kindOfType, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
+import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, childOfType, kindOfType, kindSentOn, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
 import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
@@ -127,6 +127,15 @@ describe('a root a page shows whole', () => {
       const shelf = shelfOf({}, posted)
       const view = edited()
       sentOn(view, shelf, book('b'), { operation: 'rename', values: { name: 'Bee' } }, BookEdits, each => each.rename('Bee'))
+      await Promise.all(view.saves)
+      expect(editsSent(posted)).toEqual([['book.rename', { file: FILE, read_path: 'b', name: 'Bee' }]])
+    })
+
+    // Card cb64efdd777e item 4: a view chose a node's edits class by its kind itself (EpicEdits or StoryEdits).
+    it('should send an edit built by the edits the node\'s own kind gives it, found by its type (kindSentOn)', async () => {
+      const posted: Posted[] = []
+      const view = edited()
+      kindSentOn(view, shelfOf({}, posted), book('b'), { operation: 'rename', values: { name: 'Bee' } }, each => each.rename?.('Bee'))
       await Promise.all(view.saves)
       expect(editsSent(posted)).toEqual([['book.rename', { file: FILE, read_path: 'b', name: 'Bee' }]])
     })

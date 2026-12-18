@@ -314,6 +314,14 @@ describe('a new step, drawn where Python puts it with the keyword Python gives i
     expect(drawn(client)).toEqual([['Given', 'the chat bar is open', []], ['Then', 'the editor opens', [['And', 'the editor shows', ['And', 'But']]]]])
   })
 
+  // Card cb64efdd777e item 4: a step's add is the scenario kind's child of the step's keyword, an And or But one too.
+  it('should send a But through the add the scenario\'s kind declares for a But, new_step with step_type but', async () => {
+    const posted: Posted[] = []
+    const client = adding(GIVEN_THEN, `${THEN}/st-and0002`, null, posted)
+    await newStepOf(client, scenarioOf(client), 'but', 'the editor shows')
+    expect(editsSent(posted)).toEqual([['scenario.new_step', { file: FILE, read_path: scenarioOf(client).read_path, step_type: 'but', text: 'the editor shows' }]])
+  })
+
   it('should draw a new Given added after a Given chained under it, as Python answers it', async () => {
     const client = adding(WITH_EXAMPLES, `${STEP}/st-and0002`, step(`${STEP}/st-and0002`, 'And', 'the board is open'))
     await newStepOf(client, scenarioOf(client), 'given', 'the board is open')

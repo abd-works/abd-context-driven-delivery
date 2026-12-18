@@ -3066,10 +3066,11 @@ class Scenario(Grounded):
     }
     editable_fields = {"note": str}
     child_kinds = {"Background": {"givens": Needed(list)}}
-    # Each step type a person adds by its text alone, through new_step, which is written by hand.
-    child_added_by = {kind.value.title(): AddedBy("new_step", "text", step_type=kind.value) for kind in StepType}
+    # Each step type a person adds by its text alone, through new_step, which is written by hand: a Given, When or Then,
+    # and an And or But, which new_step chains onto the scenario's last step.
+    child_added_by = {word.title(): AddedBy("new_step", "text", step_type=word) for word in [*(kind.value for kind in StepType), *CONTINUATION_KEYWORDS]}
     # The name a step of any type takes when the person types none (*NodeKind*).
-    child_new_names = {kind.value.title(): "New step" for kind in StepType}
+    child_new_names = {word.title(): "New step" for word in [*(kind.value for kind in StepType), *CONTINUATION_KEYWORDS]}
     # Its move_under is its own, written by hand, so no tool is made for it (*DeclaredTools*).
     movable_under = ("Story",)
     tool_details = {

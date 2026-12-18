@@ -3,8 +3,6 @@ import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practic
 import type { NodeKind } from '@cdd/cdd-node-kinds'
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic'
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment'
-import { ScenarioEdits } from '@practices/stories/web/generated/model/scenario'
-import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
 import { MAP_NODES, childKindOf, delivered, enteredOn, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
@@ -110,15 +108,12 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
     return this.added({ ...node, name: name || childKindOf(node).newName })
   }
 
-  // The edit the parent at parent adds the node shown with, by its kind: an epic or an increment at the map's top
-  // through the map's own edits. Each but a step goes before the node at before, the one it was added ahead of as the
-  // graph names it now, and last when that node's own add was refused.
+  // The edit the parent at parent adds the node shown with: the add of the child kind its parent's generated kind declares
+  // for it (childKindOf), an epic or an increment at the map's top through the map's own. Each but a step goes before
+  // the node at before, the one it was added ahead of as the graph names it now, and last when that node's own add was
+  // refused; a step's add takes no place.
   private addEdit(shown: Adding, parent: string, before: string | undefined): BatchEdit {
-    if (shown.kind === 'increment') return this.client.edits.newIncrement(shown.name, before)
-    if (shown.kind === 'epic') return shown.parent === null ? this.client.edits.newEpic(shown.name, before) : new EpicEdits(this.file, parent).newEpic(shown.name, before)
-    if (shown.kind === 'story') return new EpicEdits(this.file, parent).newStory(shown.name, undefined, undefined, before)
-    if (shown.kind === 'scenario') return new StoryEdits(this.file, parent).newScenario(shown.name, before)
-    return new ScenarioEdits(this.file, parent).newStep(shown.keyword ?? 'given', shown.name)
+    return childKindOf(shown).edit({ file: this.file, read_path: parent }, shown.name, before)
   }
 
   // The story added as shown given to the increment it was added in: drawn at once, sent once its add answered, and

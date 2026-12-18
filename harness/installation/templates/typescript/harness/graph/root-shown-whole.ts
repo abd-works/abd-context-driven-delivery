@@ -10,7 +10,7 @@
 // is added (useNodeBeingNamed). Beside it, EnteredEdits lends the root's sending to the node views drawn on it. Written by the CDD installer into the language adapters from
 // harness/installation/templates/typescript/harness/graph/root-shown-whole.ts: change the template, not this.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import type { ChildKind, NodeKind } from '../../cdd-node-kinds';
+import type { ChildKind, NodeEdits, NodeKind } from '../../cdd-node-kinds';
 import type { BatchEdit, CddApi } from '../../cdd-shared';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
 import { EditsMadeOnPage } from './root-reading';
@@ -206,8 +206,26 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // edit that gave the node another path, as a rename does, names it there from then on (placedAfter), so the next edit
   // follows it.
   async saved<Edits>(edits: EditsOf<Edits>, node: NodeReference, edit: (edits: Edits) => BatchEdit): Promise<NodeSaved> {
+    return this.savedAs(node, named => edit(new edits(named.file, named.read_path)));
+  }
+
+  // An edit of node built by the edits its own kind's generated client gives it, its kind found by its type
+  // (kindOfType), so a view that draws nodes of several kinds names none of their edits classes: saved as saved saves
+  // it, or NotSaved when its kind builds no such edit.
+  async savedOfKind(node: NodeOfType, edit: (edits: NodeEdits) => BatchEdit | undefined): Promise<NodeSaved> {
+    const kind = kindOfType(this.kinds, node.type);
+    return this.savedAs(node, named => {
+      const built = kind && edit(kind.client(this.api, named.file, named.read_path).edits);
+      if (!built) throw new NotSaved(`A ${node.type} has no such edit.`);
+      return built;
+    });
+  }
+
+  // The edit build makes, given the node where the graph names it now, sent through graph.batch: the node it changed as
+  // Python says it now; a node an edit gave another path, as a rename does, is named there from then on (placedAfter).
+  private async savedAs(node: NodeReference, build: (named: NodeReference) => BatchEdit): Promise<NodeSaved> {
     const named = this.places.named(node);
-    const sent = edit(new edits(named.file, named.read_path));
+    const sent = build(named);
     const answer = await this.batched([sent]);
     this.placedAfter(node.read_path, sent, named.read_path, answer);
     return { changed: heldNowIn(answer) };
@@ -523,6 +541,13 @@ export const onRoot = <Root>(root: Root, node: { read_path: string }): NodeOnRoo
 // view drawn on a root sends its edits this way, so each kind's view names only its entry and its edit.
 export function sentOn<Edits>(edited: NodeEdited, root: AnyRoot, node: NodeReference, entry: NodeEntry, edits: EditsOf<Edits>, edit: (edits: Edits) => BatchEdit): void {
   void edited.sent(entry, () => root.saved(edits, node, edit), false);
+}
+
+// What the person entered on node, drawn at once on root and saved through the edit node's own kind's generated client
+// builds, its kind found by its type (savedOfKind): a view drawing nodes of several kinds, as an epic's and a story's
+// description, names none of their edits classes.
+export function kindSentOn(edited: NodeEdited, root: AnyRoot, node: NodeOfType, entry: NodeEntry, edit: (edits: NodeEdits) => BatchEdit | undefined): void {
+  void edited.sent(entry, () => root.savedOfKind(node, edit), false);
 }
 
 // The removal of node, once the person has confirmed it, sent through its kind's generated remove.

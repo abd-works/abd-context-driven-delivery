@@ -9,13 +9,15 @@ export type NodeNamed = { file_named_by_tools: string; path: string }
 
 // The base edits of a practice node as its generated client builds them for graph.batch ({Object}Edits), each naming
 // its own tool, so a page sends no tool's name itself. A node with no such tool has none, as a UX map has no remove,
-// and a node whose tools edit only its fields, as a DDD context mapping, builds its field's edit alone.
+// and a node whose tools edit only its fields, as a DDD context mapping, builds its field's edit alone; one whose class
+// edits its description, as an epic or a story, builds that edit too.
 export type NodeEdits = {
   rename?(name: string): BatchEdit
   remove?(): BatchEdit
   moveBefore?(other: NodePlace): BatchEdit
   moveAfter?(other: NodePlace): BatchEdit
   editField?(field: string, text: string): BatchEdit
+  editDescription?(text: string): BatchEdit
 }
 
 // What a page reads of a practice node's generated client: the edits it builds, and its own read of the node alone

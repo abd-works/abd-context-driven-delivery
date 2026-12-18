@@ -879,6 +879,11 @@ with description("a language adapter"):
                 expect([label for label in ("Given", "When", "Then") if f"label: '{label}'" in offered]).to(equal(["Given", "When", "Then"]))
                 expect(offered.index("label: 'Given'") < offered.index("label: 'When'") < offered.index("label: 'Then'")).to(be_true)
 
+            # Card cb64efdd777e item 4: an And or But step had no child kind, so a page chose its add by hand.
+            with it("should offer an And and a But a scenario adds after its Given, When and Then, through new_step"):
+                expect(self.scenario).to(contain("{ type: 'And', label: 'And', newName: 'New step', edit: (place, name) => new ScenarioEdits(place.file, place.read_path).newStep('and', name) }"))
+                expect(self.scenario).to(contain("{ type: 'But', label: 'But', newName: 'New step', edit: (place, name) => new ScenarioEdits(place.file, place.read_path).newStep('but', name) }"))
+
             with it("should leave the operation a child is added through out of the node's own view, which the tree offers beside it"):
                 expect(self.scenario).to(contain("operations={offeredBeside('moveBefore', 'moveUnder', 'newStep', 'remove', 'rename')}"))
 
