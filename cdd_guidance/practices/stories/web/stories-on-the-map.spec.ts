@@ -6,7 +6,7 @@ import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { addedAfter, epicsWithin, headedBy, holderOf, movedBefore, movedInOrder, renamed } from './stories-on-the-map'
+import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, movedBefore, movedInOrder, renamed, unfoldedWithIncrement } from './stories-on-the-map'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, epics, stories: stories.map(story => ({ read_path: story }) as StoryData) }) as EpicData
@@ -63,5 +63,20 @@ describe('an order a drag gives siblings', () => {
 
   it('should name no node for an order that moves none', () => {
     expect(movedInOrder(['a', 'b'], ['a', 'b'])).toBeUndefined()
+  })
+})
+
+describe('an increment folded and focused on the map', () => {
+  // A map whose increment delivers only the story of the nested sub-epic, beside an epic it delivers nothing of.
+  const PICKING = epic('top/fill/pick', [], ['top/fill/pick/choose'])
+  const MAP = [epic('top', [epic('top/fill', [PICKING]), PAY]), epic('ship', [epic('ship/pack', [], ['ship/pack/box'])])]
+  const delivered = (story: StoryData) => story.read_path === 'top/fill/pick/choose'
+
+  it('should unfold, with it, each epic holding a story it delivers and each lane under it that holds one', () => {
+    expect(unfoldedWithIncrement(MAP, delivered)).toEqual(['top', 'top/fill/pick'])
+  })
+
+  it('should fold, when focused, the other increments, each epic holding none of its stories, and each empty lane of the epics that do', () => {
+    expect(foldedForFocus(MAP, ['unassigned', 'later'], delivered)).toEqual(['unassigned', 'later', 'top/fill', 'top/pay', 'ship', 'ship/pack'])
   })
 })

@@ -25,7 +25,7 @@ import { StoryEdits, type StoryData } from '@practices/stories/web/generated/mod
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map';
 import type { BatchEdit } from '@cdd/cdd-shared';
 import { canMoveUnder, delivers, epicsShown, incrementOf, newStep } from './story-map-node-reading';
-import { addedAfter, headedBy, holderOf, shownAdded, type AddingWithout } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, foldedForFocus, headedBy, holderOf, shownAdded, unfoldedWithIncrement, type AddingWithout } from '@practices/stories/web/stories-on-the-map';
 import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
@@ -384,18 +384,10 @@ export function StoryHierarchyView({
   // Unfolding an increment unfolds the epics and sub-epics holding its stories too, since a folded epic hides them.
   const toggleIncrement = (id: string, delivered: (story: StoryData) => boolean) => {
     if (!folded.has(id)) { toggleFold(id); return; }
-    unfold([id, ...epics.flatMap((epic) => {
-      const holding = lanes(epic).filter((lane) => lane.stories.some(delivered)).map((lane) => lane.read_path);
-      return holding.length ? [epic.read_path, ...holding] : [];
-    })]);
+    unfold([id, ...unfoldedWithIncrement(epics, delivered)]);
   };
-  const focusIncrement = (focused: string, delivered: (story: StoryData) => boolean) => foldOnly([
-    ...[UNASSIGNED, ...increments.map((inc) => inc.read_path)].filter((id) => id !== focused),
-    ...epics.flatMap((epic) => {
-      const empty = lanes(epic).filter((lane) => lane.read_path !== epic.read_path && !lane.stories.some(delivered)).map((lane) => lane.read_path);
-      return lanes(epic).some((lane) => lane.stories.some(delivered)) ? empty : [epic.read_path, ...empty];
-    }),
-  ]);
+  const focusIncrement = (focused: string, delivered: (story: StoryData) => boolean) =>
+    foldOnly(foldedForFocus(epics, [UNASSIGNED, ...increments.map((inc) => inc.read_path)].filter((id) => id !== focused), delivered));
   // The stories a drop names by id, among those the view draws.
   const storiesShown = epics.flatMap(storiesWithin);
   const storiesById = new Map(storiesShown.map((story) => [story.read_path, story]));

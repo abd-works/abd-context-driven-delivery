@@ -41,6 +41,27 @@ export function addedAfter(top: EpicData, lane: EpicData): { parent: string; kin
   return { parent: holder.read_path, kind: 'epic', before: holder.epics[holder.epics.findIndex(each => each.read_path === lane.read_path) + 1]?.read_path }
 }
 
+// The epics and their sub-epics, at any depth, whose stories are drawn in the lanes of epic: the epic itself first.
+const epicAndWithin = (epic: EpicData): EpicData[] => [epic, ...epicsWithin(epic)]
+
+// What an increment unfolded unfolds with it, since a folded epic hides its stories: each top epic of epics holding a
+// story the increment delivers, with each epic under it, at any depth, that holds one itself.
+export function unfoldedWithIncrement(epics: EpicData[], delivered: (story: StoryData) => boolean): string[] {
+  return epics.flatMap(epic => {
+    const holding = epicAndWithin(epic).filter(lane => lane.stories.some(delivered)).map(lane => lane.read_path)
+    return holding.length ? [epic.read_path, ...holding] : []
+  })
+}
+
+// What focusing an increment folds, so only its own stories are left to read: every other increment (others, Unassigned
+// among them), each top epic holding none of the stories it delivers, and every sub-epic holding none of them.
+export function foldedForFocus(epics: EpicData[], others: string[], delivered: (story: StoryData) => boolean): string[] {
+  return [...others, ...epics.flatMap(epic => {
+    const empty = epicsWithin(epic).filter(lane => !lane.stories.some(delivered)).map(lane => lane.read_path)
+    return epicAndWithin(epic).some(lane => lane.stories.some(delivered)) ? empty : [epic.read_path, ...empty]
+  })]
+}
+
 // The keywords a step's line may open with.
 export type StepKeyword = 'given' | 'when' | 'then' | 'and' | 'but'
 
