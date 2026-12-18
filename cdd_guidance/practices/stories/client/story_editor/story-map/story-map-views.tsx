@@ -18,7 +18,7 @@ import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic';
-import { ExampleEdits } from '@practices/stories/web/generated/model/example';
+import { ExampleEdits, type ExampleData } from '@practices/stories/web/generated/model/example';
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment';
 import { ScenarioEdits, type ScenarioData } from '@practices/stories/web/generated/model/scenario';
 import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step';
@@ -29,7 +29,12 @@ import { canMoveUnder, delivers, epicsShown, incrementOf, isEditable, keywordOf,
 import { addedAfter, headedBy, holderOf, reorderIds, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import {
+  AcceptanceTestsView,
   BEING_NAMED,
+  DescriptionField,
+  ExampleCellField,
+  ExampleCellShown,
+  ExampleTable,
   everyEpicByPath,
   exampleColumns,
   holds,
@@ -38,6 +43,7 @@ import {
   lanes,
   ShownInput,
   ShownTextArea,
+  StepLine,
   storiesShown as storiesWithin,
   storyAt,
   useShownIn,
@@ -2142,12 +2148,10 @@ function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
 }
 
 // ---------------------------------------------------------------------------
-// StepEditor — inline-editable step (keyword selector + text) and its Delete, built on the Stories practice's base node
-// view. A keyword is saved through the step's edit_keyword as soon as it is picked, written as the step's line writes
-// it (Then), the text through its rename when the field is left or Enter pressed.
+// StepEditor — a step, drawn by the Story UI's presentation (StepLine) on the Stories practice's base node view. A
+// keyword is saved through the step's edit_keyword as soon as it is picked, the text through its rename when the field
+// is left or Enter pressed.
 // ---------------------------------------------------------------------------
-const writtenKeyword = (keyword: string): string => keyword[0]!.toUpperCase() + keyword.slice(1);
-
 // chained: an And or But line chained onto a step, rather than a step of its scenario.
 function StepEditor({ step, chained }: { step: StepData; chained: boolean }) {
   const map = useOnMap();
@@ -2155,79 +2159,48 @@ function StepEditor({ step, chained }: { step: StepData; chained: boolean }) {
   return (
     <StoriesNodeViewGenerated node={onMap(map, step)} kind="step">{(edited) => {
       const typed = edited.refused('text');
-      const save = (field: HTMLInputElement) => {
-        const text = field.value;
+      const left = (text: string) => {
         if (isNewEntry(text, step.text, typed)) void edited.sent({ field: 'text', value: text }, savedOn(map, StepEdits, step, (edits) => edits.rename(text)), false);
       };
-      const pick = (picked: string) => {
+      const picked = (picked: string) => {
         if (picked.toLowerCase() !== keyword) void edited.sent({ field: 'keyword', value: picked }, savedOn(map, StepEdits, step, (edits) => edits.editKeyword(picked)), false);
       };
-      return (<>
-        <span className="step-editor">
-          <select className="step-type-select" aria-label="Step keyword" value={writtenKeyword(keyword)} onChange={(e) => pick(e.target.value)}>
-            {keywordsTaken(chained).map((each) => <option key={each} value={writtenKeyword(each)}>{each}</option>)}
-          </select>
-          <ShownInput
-            shown={typed ?? step.text}
-            className="step-text-input"
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(e.currentTarget); } if (e.key === 'Escape') e.currentTarget.value = typed ?? step.text; }}
-            onBlur={(e) => save(e.currentTarget)}
-          />
-        </span>
-        <RemoveNodeButton title="Delete Step" node={step} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, StepEdits, step, (edits) => edits.remove()), false)} />
-      </>);
+      return (
+        <StepLine
+          keyword={keyword}
+          keywords={keywordsTaken(chained)}
+          shown={typed ?? step.text}
+          onPicked={picked}
+          onLeft={left}
+          removal={<RemoveNodeButton title="Delete Step" node={step} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, StepEdits, step, (edits) => edits.remove()), false)} />}
+        />
+      );
     }}</StoriesNodeViewGenerated>
   );
 }
 
 // A scenario's examples as the story model holds them: a row per example. Each cell its row has is edited through that
-// example's edit_field when it changes; a column only other rows have stays empty and read only.
+// example's edit_field when it changes and the person leaves it or presses Enter; a column only other rows have stays
+// empty and read only.
 function ExampleTableView({ scenario }: { scenario: ScenarioData }) {
   const map = useOnMap();
-  if (!scenario.examples.length) return null;
-  const columns = exampleColumns(scenario);
-  return (
-    <div className="examples-section">
-      <div className="section-heading indent"><span>Examples</span></div>
-      <div className="example-block">
-      <table>
-        <thead>
-          <tr>{columns.map((column) => <th key={column}>{column}</th>)}<th aria-label="Remove" /></tr>
-        </thead>
-        <tbody>
-          {scenario.examples.map((example) => (
-            <tr key={example.read_path}>
-              {columns.map((column) => (
-                <td key={column}>
-                  {!(column in example.row) ? null : !isEditable(example, column)
-                    ? <span className="example-cell-read-only" aria-label={`${column} of ${example.name}`}>{example.row[column]}</span>
-                    : <StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <ExampleCellEditor label={`${column} of ${example.name}`} value={example.row[column]!} shown={edited.refused(column) ?? example.row[column]!} onSave={(text) => void edited.sent({ operation: 'editField', values: { field: column, text } }, savedOn(map, ExampleEdits, example, (edits) => edits.editField(column, text)), false)} />}</StoriesNodeViewGenerated>}
-                </td>
-              ))}
-              <td><StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <RemoveNodeButton title="Delete Example" node={example} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ExampleEdits, example, (edits) => edits.remove()), false)} />}</StoriesNodeViewGenerated></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      </div>
-    </div>
+  const cell = (example: ExampleData, column: string) => {
+    if (!(column in example.row)) return null;
+    const label = `${column} of ${example.name}`;
+    const value = example.row[column]!;
+    if (!isEditable(example, column)) return <ExampleCellShown label={label} value={value} />;
+    return (
+      <StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => {
+        const shown = edited.refused(column) ?? value;
+        const left = (text: string) => { if (isNewEntry(text, value, shown)) void edited.sent({ operation: 'editField', values: { field: column, text } }, savedOn(map, ExampleEdits, example, (edits) => edits.editField(column, text)), false); };
+        return <ExampleCellField label={label} shown={shown} onLeft={left} />;
+      }}</StoriesNodeViewGenerated>
+    );
+  };
+  const removal = (example: ExampleData) => (
+    <StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <RemoveNodeButton title="Delete Example" node={example} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ExampleEdits, example, (edits) => edits.remove()), false)} />}</StoriesNodeViewGenerated>
   );
-}
-
-// One cell of an example's row, saved when it changes and the person leaves it or presses Enter.
-// The cell shows shown, what the person typed in an edit that was refused, else value, what the row holds.
-function ExampleCellEditor({ label, value, shown, onSave }: { label: string; value: string; shown: string; onSave: (value: string) => void }) {
-  const save = (field: HTMLInputElement) => { if (isNewEntry(field.value, value, shown)) onSave(field.value); };
-  return (
-    <ShownInput
-      shown={shown}
-      className="example-cell-input"
-      aria-label={label}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(e.currentTarget); } if (e.key === 'Escape') e.currentTarget.value = shown; }}
-      onBlur={(e) => save(e.currentTarget)}
-    />
-  );
+  return <ExampleTable columns={exampleColumns(scenario)} examples={scenario.examples} cell={cell} removal={removal} />;
 }
 
 // What the story map says about a node, under its heading, built on the Stories practice's base node view; saved
@@ -2238,43 +2211,11 @@ function DescriptionEditor({ node, kind }: { node: EpicData | StoryData; kind: '
   return (
     <StoriesNodeViewGenerated node={onMap(map, node)} kind={kind}>{(edited) => {
       const typed = edited.refused('descriptionText');
-      const save = (field: HTMLTextAreaElement) => {
-        const text = field.value;
+      const left = (text: string) => {
         if (isNewEntry(text.trim(), node.description_text, typed?.trim())) void edited.sent({ field: 'descriptionText', value: text }, described(text), false);
       };
-      return (
-        <div className="description-section">
-          <div className="section-heading"><span>Description</span></div>
-          <ShownTextArea
-            shown={typed ?? node.description_text}
-            className="description-input"
-            aria-label={`Description of ${node.name}`}
-            placeholder="What the story map says about it…"
-            onClick={(e) => e.stopPropagation()}
-            onBlur={(e) => save(e.currentTarget)}
-            onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.value = typed ?? node.description_text; }}
-          />
-        </div>
-      );
+      return <DescriptionField name={node.name} shown={typed ?? node.description_text} onLeft={left} />;
     }}</StoriesNodeViewGenerated>
-  );
-}
-
-// A story's acceptance tests are not edited here: each is a link that opens the file in the chat bar's file viewer of the
-// chat chosen for messages.
-function AcceptanceTestsView({ files, onOpen }: { files: string[]; onOpen: (path: string) => void }) {
-  if (!files.length) return null;
-  return (
-    <div className="acceptance-tests-section">
-      <div className="section-heading"><span>Acceptance tests</span></div>
-      <ul className="acceptance-test-links">
-        {files.map((file) => (
-          <li key={file}>
-            <button type="button" className="acceptance-test-link" title="Open in the chat bar's file viewer" onClick={(e) => { e.stopPropagation(); onOpen(file); }}>{file}</button>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 

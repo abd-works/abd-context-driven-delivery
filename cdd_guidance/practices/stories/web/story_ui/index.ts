@@ -16,3 +16,7 @@ export {
   type NewNode,
   type NodeReference,
 } from './lanes'
+export { StepLine } from './step-line'
+export { ExampleCellField, ExampleCellShown, ExampleTable } from './example-table'
+export { DescriptionField } from './description-field'
+export { AcceptanceTestsView } from './acceptance-tests'
