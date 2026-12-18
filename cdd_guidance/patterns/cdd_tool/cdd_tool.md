@@ -67,7 +67,7 @@ Every name was checked against the code on 2026-12-18. The generated files are i
 GuidancePage <<App page>>
 + session: SessionClientGenerated
 	// made once, with SessionClientGenerated.named(api, name)
-	// api is the page's CddApi from cdd-browser-api, which posts to the app's own server
+	// api is the page's CddApi, `pageApi` in `page-api.ts`, which posts to the app's own server
 + GuidancePage(): ReactNode
 	// draws the page and where its panes sit
 	-> SessionViewGenerated({ client: session })
