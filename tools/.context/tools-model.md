@@ -227,7 +227,7 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + take_up_handoff(handoff: Handoff): int
 	// registered through OpenSessions.on_session_opened: once per handoff, loads the queue it kept exactly (bots, themes, cards, steps, states, is_on) when it holds a card not done, archiving the queue replaced; answers the cards not done loaded, 0 when none, and the handoff's next steps are queued instead
 + hand_out(handed: dict[str, str]): dict
-	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead, without_session, paused}; a paused bot (Bot.is_paused) is handed nothing and counted against none of the 6, its cards left where they stand, and is listed in paused; with session per robot on, a robot with a card waiting but no session is not started and is listed in without_session, and each card handed carries its robot's session, session_file, branch and worktree, the folder the robot's sub-agent starts in; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (6) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed, handed once as a robot's card is: while handed names it for lead and it is still the lead's card to work, lead is none and working names lead, counted against none of the 4
+	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead, without_session, paused}; a paused bot (Bot.is_paused) is handed nothing and counted against none of the 6, its cards left where they stand, and is listed in paused; with session per robot on, a robot with a card waiting but no session is not started and is listed in without_session, and each card handed carries its robot's session, session_file, branch and worktree, the folder the robot's sub-agent starts in; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (6) robots running, a bot still working the card it was handed counted and passed over; each card handed names its strategy and file, or strategy_not_found for a name no strategy file has (CardStrategy.not_found), and other_cards, its bot's other cards to work (Item.is_to_do); lead is the first card of the bot lead that waits, which no robot is handed, handed once as a robot's card is: while handed names it for lead and it is still the lead's card to work, lead is none and working names lead, counted against none of the 4
 + ask_full_run(tiers: list[str]): dict
 	// the person's full-run request from the band: queues a card on the bot lead asking for the whole of each tier named (unit, heavy, e2e, in that order), {"ok": true, "id": ...}; no tier, or a tier none of those, raises FullRunTiersUnknown
 + send_to_chat(items: list[str], to_chat: str): dict
@@ -270,6 +270,8 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 	// the band sent the answer to that decision on: it leaves answers_to_deliver; one no longer there changes nothing
 + accept_reviews_of(picked: Callable[[Item], bool]): dict
 	// approves every review waiting on the cards picked chooses, one at a time, since approving one can reach the next, holding the queue's file from its read to its write; queue.accept_reviews and bot.accept_reviews go through it, each item approving its own reviews as an approving item.answer does
++ chat_started(): dict
+	// the queue band at the chat's start, after a restart, a plugin reload or an /mcp reconnect: the chat holds no strategy in hand (StrategyReadings.forget), so the next card of each strategy brings its Cards and Rules again
 ---<<reads and writes through, holding it for each change>>--> JsonFile
 ---<<sends cards to another chat through>>--> Chat
 ---<<keeps the queue beside>>--> Handoff
@@ -497,7 +499,7 @@ One step of an item on a chat's queue, named by its number counted from 1, or, w
 
 ## CardStrategy
 
-The strategy one card's text names on a line Strategy: <name>: the name as written, and the strategy CDD keeps by that name, none when the card names none or one CDD does not keep.
+The strategy one card's text names on a line of its own starting Strategy: <name>, never inside a sentence: the name as written, the strategy CDD keeps by that name, none when the card names none or one CDD does not keep, and, for a name no strategy file has, what the card's robot is told: that it was not found, and the strategies there are.
 
 + CardStrategy(text: str, strategies: Strategies)
 ------
@@ -505,12 +507,13 @@ The strategy one card's text names on a line Strategy: <name>: the name as writt
 + strategy: Strategy | None
 + name: str
 + file: str
++ not_found: str
 
 ## StrategyInHand
 
-What the queue answers of the strategies of the cards a call just cut: each strategy's Cards and Rules unless the chat read it since its last card was cut; for a strategy that asks what to do before a second card, the open cards of it the same robot already holds; and, for a card naming no strategy CDD keeps, to name one.
+What the queue answers of the strategies of the cards a call just cut: each strategy's Cards and Rules once, while the chat does not hold it in hand (StrategyReadings.is_in_hand), and its name and file alone after; for a strategy that asks what to do before a second card, the open cards of it the same robot already holds; and, for a card naming no strategy CDD keeps, to name one.
 
-+ StrategyInHand(readings: StrategyReadings, last_cut: datetime | None, strategies: Strategies | None = None)
++ StrategyInHand(readings: StrategyReadings, strategies: Strategies | None = None)
 ------
 ----
 + said_of(made: list[Item], held: list[Item]): str

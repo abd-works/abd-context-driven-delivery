@@ -12,7 +12,7 @@ import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerHandled, type AnswerOutcome } from './item-client'
 import { itemStepBack, itemStepDone, itemStepEdit, itemStepMove, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { askOverConversation } from './ask-over-conversation'
-import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueRecordLeadRun, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard, type ReviewsAccepted } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueChatStarted, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueRecordLeadRun, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard, type ReviewsAccepted } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -583,7 +583,8 @@ export async function refreshQueue($: EngineInterface): Promise<boolean> {
 export const QUEUE_READ_RETRY_MS = 3_000
 const QUEUE_READ_TRIES = 10
 
-/** The chat's start: read the queue, then report the robots a restart ended. A read the cdd server does not answer is
+/** The chat's start: read the queue, tell the cdd server the chat holds no strategy in hand, then report the robots a
+ * restart ended. A read the cdd server does not answer is
  * tried again every QUEUE_READ_RETRY_MS, and its failure shown only once QUEUE_READ_TRIES reads failed: a band whose
  * read failed once and was never tried again drew a queue it never read as off, only Start, until the agent happened
  * to call a queue tool. */
@@ -598,6 +599,8 @@ export async function readQueueAtStart($: EngineInterface, tried = 1): Promise<v
     readQueueLater($, tried + 1)
     return
   }
+  // A chat started again holds none of the strategies it was given, so each is given again with its next card.
+  await queueChatStarted($).catch(thrown => showCallFailure($, thrown))
   await reportUnreachableRobots($)
 }
 
@@ -2265,11 +2268,13 @@ function handOutOf(words: QueueInstructions, handed: HandedCard[], agents: Recor
   return words.of('Hand out', { ...standingWords(words), chat, 'robot brief': brief, cards: cards.join('\n') })
 }
 
-/** What a robot is told of its card's strategy and of its other open cards, as queue.hand_out names them: the
- * strategy's file to read before its first step, and the other cards to read for a cause they share; nothing for a
- * card naming no strategy CDD keeps, or a robot with no other card. */
+/** What a robot is told of its card's strategy and of its other cards to work, as queue.hand_out names them: the
+ * strategy's file to read before its first step, or that the strategy its card names was not found; and the other
+ * cards to read for a cause they share; nothing for a card naming no strategy, or a robot with no other card. */
 function strategyHandedOf(words: QueueInstructions, card: HandedCard): string {
-  const strategy = card.strategy && card.strategy_file ? `; ${words.of("Card's strategy", { strategy: card.strategy, 'strategy file': card.strategy_file })}` : ''
+  const strategy = card.strategy && card.strategy_file
+    ? `; ${words.of("Card's strategy", { strategy: card.strategy, 'strategy file': card.strategy_file })}`
+    : card.strategy_not_found ? `; ${words.of("Card's strategy not found", { 'not found': card.strategy_not_found })}` : ''
   const others = card.other_cards?.length ? `; ${words.of("Robot's other cards", { cards: card.other_cards.map(other => `[${other.id}] ${other.title}`).join(', ') })}` : ''
   return `${strategy}${others}`
 }

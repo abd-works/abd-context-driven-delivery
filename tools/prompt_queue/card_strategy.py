@@ -1,20 +1,20 @@
 """CardStrategy and StrategyInHand - the strategy a card of the prompt queue names, kept in front of the lead as it cuts
 cards and of the robot each card is handed to (story Cut Cards With Strategy In Hand). A card names its strategy on a
-line ``Strategy: <name>``, as the planning guide asks."""
+line of its own starting ``Strategy: <name>``, as the planning guide asks."""
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-from cdd_guidance.practices.kanban.strategy import Strategies, Strategy, StrategyReadings
+from cdd_guidance.practices.kanban.strategy import Strategies, Strategy, StrategyNotKept, StrategyReadings
 
 if TYPE_CHECKING:
     from tools.prompt_queue.prompt_queue import Item
 
-# How a card names its strategy: "Strategy: bug-fix", anywhere in its text, the name as the strategy's file has it.
-_STRATEGY_NAMED = re.compile(r"\bStrategy:\s*([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)", re.IGNORECASE)
+# How a card names its strategy: a line of its text starting "Strategy: bug-fix", the name as the strategy's file has it.
+# The words inside a sentence, such as a card about how strategies are read, name none.
+_STRATEGY_NAMED = re.compile(r"^[ \t]*Strategy:[ \t]*([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)", re.IGNORECASE | re.MULTILINE)
 # The robot whose area the cards on no robot are: the lead keeps them, as it keeps its own small cards.
 _LEAD_AREA = "lead"
 
@@ -48,16 +48,22 @@ class CardStrategy:
         """The whole path of the strategy's file; empty when CDD keeps no strategy of the card's."""
         return str(self.strategy.file) if self.strategy else ""
 
+    @property
+    def not_found(self) -> str:
+        """What the card's robot is told when the name the card gives is no strategy CDD keeps, such as bugfix: that it
+        was not found, and the strategies there are; empty when the card names none or one CDD keeps."""
+        return str(StrategyNotKept(self._named, self._strategies.names)) if self._named and not self.strategy else ""
+
 
 class StrategyInHand:
     """What the queue answers of the strategies of the cards a call just cut, so the lead cuts them with the strategy
-    in front of it: each strategy's Cards and Rules unless the chat read it since its last card was cut, before then;
-    for a strategy that asks what to do before a second card, the open cards of it the same robot already holds; and,
-    for a card naming no strategy CDD keeps, to name one."""
+    in front of it: each strategy's Cards and Rules unless the chat holds it in hand (*StrategyReadings.is_in_hand*),
+    and then its name and file alone, the Cards and Rules given counting as read; for a strategy that asks what to do
+    before a second card, the open cards of it the same robot already holds; and, for a card naming no strategy CDD
+    keeps, to name one."""
 
-    def __init__(self, readings: StrategyReadings, last_cut: datetime | None, strategies: Strategies | None = None) -> None:
+    def __init__(self, readings: StrategyReadings, strategies: Strategies | None = None) -> None:
         self._readings = readings
-        self._last_cut = last_cut
         self._strategies = strategies or Strategies()
 
     def said_of(self, made: list[Item], held: list[Item]) -> str:
@@ -72,15 +78,18 @@ class StrategyInHand:
         return "\n\n".join(parts)
 
     def _strategy_part(self, strategy: Strategy, made: list[Item], held: list[Item]) -> str:
-        """The words for the cards made that name strategy: its Cards and Rules unless the chat read it since its last
-        cut, then any second card of it in one robot's area."""
+        """The words for the cards made that name strategy: its name and file alone while the chat holds it in hand,
+        else its Cards and Rules, which the chat holds in hand from then on; then any second card of it in one robot's
+        area."""
         cards = ", ".join(f"[{card.id}]" for card in made)
-        if self._readings.is_read_since(strategy.name, self._last_cut):
-            told = f"Strategy {strategy.name} for {cards}: read since this chat's last card was cut."
+        if self._readings.is_in_hand(strategy):
+            told = f"Strategy {strategy.name} for {cards}, in hand since this chat read it or was given it: {strategy.file}"
         else:
-            told = (f"Strategy {strategy.name} for {cards}, not read since this chat's last card was cut. Its Cards and "
-                    f"Rules follow; read it whole with queue-planning.strategy(name=\"{strategy.name}\", chat=...) before "
-                    f"the next card of it, and this answer leaves them out.\n\n{strategy.cards_and_rules}")
+            self._readings.read(strategy.name)
+            told = (f"Strategy {strategy.name} for {cards}, not in hand in this chat since it started or since its file "
+                    f"last changed. Its Cards and Rules follow; read it whole with queue-planning.strategy(name="
+                    f"\"{strategy.name}\", chat=...) when you need more, as later cards of it are answered with its name and "
+                    f"file alone.\n\n{strategy.cards_and_rules}")
         return "\n\n".join([told, *self._second_cards(strategy, made, held)])
 
     def _second_cards(self, strategy: Strategy, made: list[Item], held: list[Item]) -> list[str]:

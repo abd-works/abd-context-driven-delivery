@@ -129,9 +129,6 @@ ROBOT_CLOSE_DEFAULT = (LEAVE_DELETE_WORKTREE,)
 ROBOT_KINDS = ("strategic", "tactical")
 # The key under which the queue's file lists each source, such as a handoff, whose prompts were queued once.
 _QUEUED_SOURCES = "handoffs"
-# When this chat last cut a card with queue.new_item or bot.new, so the queue can tell whether the lead read a card's
-# strategy since.
-_LAST_CARD_CUT = "last_card_cut"
 # The key under which the queue's file keeps the latest handoff that took its cards, and the ids of those cards.
 _HANDED_OFF = "handed_off"
 # How a robot's run on a card that went with a handoff ended: the chat that takes the handoff up works the card now.
@@ -1614,7 +1611,7 @@ class Bot:
     @mcp
     @agent_tool
     def new(cls, chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, kind: str = "", *, call: ToolCall) -> dict:
-        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, title, steps}, the title a real title you write, a short statement of the card's goal in plain words, never its text's first sentence, which the band shows for it, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started; an item's about is as queue.new_item takes it. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. Name each card's strategy on a line of its text, Strategy: <name>, such as Strategy: bug-fix, and read it with queue-planning.strategy(name, chat) before you cut its cards: the answer's strategy holds that strategy's Cards and Rules whenever this chat has not read it since its last card was cut, lists the open cards of it the same robot already holds when the strategy asks what to do before a second card (bug-fix asks you to group the defects into themes and find each cause first), and tells each card naming no strategy CDD keeps to name one. Answers that it worked, with the ids of the new items and strategy, what the lead is told of their strategies."""
+        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, title, steps}, the title a real title you write, a short statement of the card's goal in plain words, never its text's first sentence, which the band shows for it, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started; an item's about is as queue.new_item takes it. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. Name each card's strategy on a line of its own in its text, starting Strategy: <name>, such as Strategy: bug-fix (the words inside a sentence name none), and read it with queue-planning.strategy(name, chat) before you cut its cards: the answer's strategy holds that strategy's Cards and Rules once, when this chat does not hold it in hand, having neither read it nor been given it since the chat started and since the strategy's file last changed, and later names it and its file alone, lists the open cards of it the same robot already holds when the strategy asks what to do before a second card (bug-fix asks you to group the defects into themes and find each cause first), and tells each card naming no strategy CDD keeps to name one. Answers that it worked, with the ids of the new items and strategy, what the lead is told of their strategies."""
         return Queue.load(chat, call=call).new_bot(name, theme, items or [], kind)
 
     @property
@@ -2307,7 +2304,7 @@ class Queue:
     @mcp
     @agent_tool
     def new_item(self, text: str, title: str, steps: list[str | NewStep] | None = None, about: str = "") -> dict:
-        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started, each its words or its words with its direction ({"text": ..., "direction": {"practices": [...], "fidelities": [...], "formats": [...], "actions": [...]}}), the CDD guidance the step uses, which every step of practice work is given: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A direction naming guidance CDD does not have is refused, naming what CDD has, and nothing is queued. A slash command queued runs as that command. Text that is only spaces is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. about is for two cards alone: slow-calls for the one open card about calls that take 10 seconds or more, and server-memory for the one about a cdd server with no memory left, by which the server's watch finds that card and adds each cause to it (item.set_about marks one already queued); anything else is refused. Name the card's strategy on a line of its text, Strategy: <name>, such as Strategy: bug-fix, and read it with queue-planning.strategy(name, chat) before you cut its cards: the answer's strategy holds that strategy's Cards and Rules whenever this chat has not read it since its last card was cut, lists the open cards of it the same robot already holds when the strategy asks what to do before a second card (bug-fix asks you to group the defects into themes and find each cause first), and tells a card naming no strategy CDD keeps to name one. Answers that it worked, with the new item's id and strategy, what the lead is told of its strategy. To queue items for a bot, create the bot with all its items in one bot.new call."""
+        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started, each its words or its words with its direction ({"text": ..., "direction": {"practices": [...], "fidelities": [...], "formats": [...], "actions": [...]}}), the CDD guidance the step uses, which every step of practice work is given: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A direction naming guidance CDD does not have is refused, naming what CDD has, and nothing is queued. A slash command queued runs as that command. Text that is only spaces is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. about is for two cards alone: slow-calls for the one open card about calls that take 10 seconds or more, and server-memory for the one about a cdd server with no memory left, by which the server's watch finds that card and adds each cause to it (item.set_about marks one already queued); anything else is refused. Name the card's strategy on a line of its own in its text, starting Strategy: <name>, such as Strategy: bug-fix (the words inside a sentence name none), and read it with queue-planning.strategy(name, chat) before you cut its cards: the answer's strategy holds that strategy's Cards and Rules once, when this chat does not hold it in hand, having neither read it nor been given it since the chat started and since the strategy's file last changed, and later names it and its file alone, lists the open cards of it the same robot already holds when the strategy asks what to do before a second card (bug-fix asks you to group the defects into themes and find each cause first), and tells a card naming no strategy CDD keeps to name one. Answers that it worked, with the new item's id and strategy, what the lead is told of its strategy. To queue items for a bot, create the bot with all its items in one bot.new call."""
         if not persons_words(text):
             raise ItemTextEmpty(self._chat)
         made = Item.new(text, steps, title=title, about=about)
@@ -2348,15 +2345,20 @@ class Queue:
         return _ok(ids=[item.id for item in made], strategy=said)
 
     def _cut(self, made: list[Item]) -> str:
-        """Keep the cards made at the bottom of the queue, with now as when this chat last cut a card, and answer what
-        the lead is told of their strategies (*StrategyInHand*), measured from the card cut before them. Its caller holds
+        """Keep the cards made at the bottom of the queue, and answer what the lead is told of their strategies
+        (*StrategyInHand*), each strategy's Cards and Rules given once while this chat holds it in hand. Its caller holds
         the queue's file."""
-        held = self._file.read()
-        last_cut = held.get(_LAST_CARD_CUT)
         queued = [*self.prompts, *made]
-        said = StrategyInHand(StrategyReadings.of_chat(self._chat), datetime.fromisoformat(last_cut) if last_cut else None).said_of(made, queued)
-        self._keep(queued, beside={_LAST_CARD_CUT: datetime.now(timezone.utc).isoformat()})
+        said = StrategyInHand(StrategyReadings.of_chat(self._chat)).said_of(made, queued)
+        self._keep(queued)
         return said
+
+    @mcp
+    @agent_tool
+    def chat_started(self) -> dict:
+        """The queue band at this chat's start, after a restart, a plugin reload or an /mcp reconnect, never the agent's: the chat holds no strategy in hand any more, so the next card of each strategy it cuts with queue.new_item or bot.new brings that strategy's Cards and Rules again. Answers only that it worked."""
+        StrategyReadings.of_chat(self._chat).forget()
+        return _ok()
 
     @mcp
     @agent_tool
@@ -2578,7 +2580,7 @@ class Queue:
     @mcp
     @agent_tool
     def hand_out(self, handed: dict[str, str]) -> dict:
-        """Answer what the lead hands out next in sub-agent mode, where every card belongs to a bot. handed is the card each robot was last handed, its id by the robot's name. While any open card is on no bot, unassigned lists each, id and text, and no card is handed out: the lead gives each one a bot by its code area first. Otherwise cards lists the bots to send work to, in queue order, each with its card to work (its first card that waits to be done: never a done card, one waiting on the person, or one waiting on another chat), the strategy its text names with the whole path of its file (strategy and strategy_file, empty when it names none CDD keeps), which the robot reads before its first step, and the bot's other open cards (other_cards, each id and title), which it reads for a cause they share before the first, at most 6 robots running at once: working lists the bots still working the card they were handed, which count against the 6 and are handed nothing. A bot with no card waiting is not started. A card given to the bot lead is the lead's own small card: lead names the lead's first such card that waits, id and text, which no robot is handed, and none while it has none. The lead is handed its card once, as a robot is: while handed names that card for lead and it is still the lead's card to work, lead is none and working names lead, which counts against none of the 6. With session per robot on, a bot with a card waiting but no session is not started: without_session lists it, and each card handed carries its bot's session, session_file, branch and worktree, the folder its sub-agent starts and works in. A bot the person paused is handed nothing and counts against none of the 6, its cards left where they stand: paused lists it. Changes nothing."""
+        """Answer what the lead hands out next in sub-agent mode, where every card belongs to a bot. handed is the card each robot was last handed, its id by the robot's name. While any open card is on no bot, unassigned lists each, id and text, and no card is handed out: the lead gives each one a bot by its code area first. Otherwise cards lists the bots to send work to, in queue order, each with its card to work (its first card that waits to be done: never a done card, one waiting on the person, or one waiting on another chat), the strategy its text names with the whole path of its file (strategy and strategy_file, empty when it names none CDD keeps), which the robot reads before its first step, or, for a name no strategy file has, such as bugfix, strategy_not_found saying so and naming the strategies CDD keeps, and the bot's other cards to work (other_cards, each id and title, leaving out those done, waiting on the person or waiting on another chat), which it reads for a cause they share before the first, at most 6 robots running at once: working lists the bots still working the card they were handed, which count against the 6 and are handed nothing. A bot with no card waiting is not started. A card given to the bot lead is the lead's own small card: lead names the lead's first such card that waits, id and text, which no robot is handed, and none while it has none. The lead is handed its card once, as a robot is: while handed names that card for lead and it is still the lead's card to work, lead is none and working names lead, which counts against none of the 6. With session per robot on, a bot with a card waiting but no session is not started: without_session lists it, and each card handed carries its bot's session, session_file, branch and worktree, the folder its sub-agent starts and works in. A bot the person paused is handed nothing and counts against none of the 6, its cards left where they stand: paused lists it. Changes nothing."""
         lead = Bot(self, LEAD_ROBOT)
         bots = [bot for bot in self.bots if not bot.is_lead]
         unassigned = [{"id": item.id, "text": item.text} for item in self.items if not item.is_done]
@@ -2595,12 +2597,13 @@ class Queue:
 
     def _strategy_handed(self, bot: Bot) -> dict:
         """What a card handed to bot carries of its strategy: the strategy its text names and the whole path of its
-        file, both empty when it names none CDD keeps, and bot's other open cards, each id and title, which the robot
-        reads for a cause they share before it starts the first."""
+        file, both empty when it names none CDD keeps; what the robot is told of a name no strategy file has; and bot's
+        other cards to work, each id and title, which the robot reads for a cause they share before it starts the first.
+        A card waiting on the person or another chat is no card to work, so it is left out."""
         card = bot.next_item
         found = CardStrategy(card.text, Strategies())
-        others = [{"id": item.id, "title": item.title} for item in bot.items if item.id != card.id and not item.is_done]
-        return {"strategy": found.name, "strategy_file": found.file, "other_cards": others}
+        others = [{"id": item.id, "title": item.title} for item in bot.items if item.id != card.id and item.is_to_do]
+        return {"strategy": found.name, "strategy_file": found.file, "strategy_not_found": found.not_found, "other_cards": others}
 
     def _session_handed(self, bot: Bot) -> RobotSession | dict:
         """The session a card handed to bot carries, with session per robot on: its robot's session, branch and
@@ -2919,11 +2922,10 @@ class Queue:
             self._file.write({**self._file.read(), choice: is_on})
         return _ok()
 
-    def _keep(self, prompts: list[Item], beside: dict[str, object] | None = None) -> None:
-        """Write prompts as the queue, and what beside holds, such as the themes, in the same write, beside whatever else
-        the queue's file holds. Its caller holds the file from the read prompts were made from, so no other caller's change
-        comes between that read and this write."""
-        self._file.write({**self._file.read(), "prompts": [prompt.record for prompt in prompts], **(beside or {})})
+    def _keep(self, prompts: list[Item]) -> None:
+        """Write prompts as the queue, beside whatever else the queue's file holds. Its caller holds the file from the
+        read prompts were made from, so no other caller's change comes between that read and this write."""
+        self._file.write({**self._file.read(), "prompts": [prompt.record for prompt in prompts]})
 
 
 class WholeAnswer:

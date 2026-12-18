@@ -129,6 +129,11 @@ class Strategy:
         found = re.search(rf"^## {re.escape(heading)}[ \t]*\n(.*?)(?=^## |\Z)", self._text, re.MULTILINE | re.DOTALL)
         return found.group(1).strip() if found else ""
 
+    @property
+    def changed_at(self) -> datetime:
+        """When its file last changed, so a chat that read it before then no longer holds it in hand."""
+        return datetime.fromtimestamp(self._file.stat().st_mtime, timezone.utc)
+
     def _line(self, opening: str) -> str:
         """What its line opening with the bold words opening says; empty when it has no such line."""
         found = re.search(rf"^\*\*{re.escape(opening)}:\*\*[ \t]*(\S.*)$", self._text, re.MULTILINE)
@@ -172,8 +177,9 @@ READINGS_FILE = "strategies-read.json"
 
 
 class StrategyReadings:
-    """When one chat last read each strategy, kept in the chat's folder, so the prompt queue can tell whether the lead
-    has the strategy of a card in front of it as it cuts the card."""
+    """When one chat last read each strategy, or was given its Cards and Rules by the prompt queue, kept in the chat's
+    folder, so the queue can tell whether the lead holds the strategy of a card in hand as it cuts the card, and gives
+    it once, not with every card."""
 
     def __init__(self, folder: Path) -> None:
         self._file = JsonFile(folder / READINGS_FILE)
@@ -187,13 +193,19 @@ class StrategyReadings:
         return cls(CHATS_FOLDER.path / chat)
 
     def read(self, name: str) -> None:
-        """Keep that the chat read the strategy called name now."""
+        """Keep that the chat read the strategy called name now, with queue-planning.strategy or in the queue's answer
+        giving its Cards and Rules."""
         with self._file.held():
             self._file.write({**self._file.read(), name: datetime.now(timezone.utc).isoformat()})
 
-    def is_read_since(self, name: str, moment: datetime | None) -> bool:
-        """Whether the chat read the strategy called name at or after moment; with no moment, whether it ever read it."""
-        read = self._file.read().get(name)
-        if not read:
-            return False
-        return moment is None or datetime.fromisoformat(read) >= moment
+    def is_in_hand(self, strategy: Strategy) -> bool:
+        """Whether the chat holds strategy in hand: it read it, or was given its Cards and Rules, since the strategy's
+        file last changed and since the chat started (*forget*)."""
+        read = self._file.read().get(strategy.name)
+        return bool(read) and datetime.fromisoformat(read) >= strategy.changed_at
+
+    def forget(self) -> None:
+        """The chat started again, after a restart, a plugin reload or an /mcp reconnect: it holds no strategy in hand,
+        so the next card of each strategy brings its Cards and Rules again."""
+        with self._file.held():
+            self._file.write({})

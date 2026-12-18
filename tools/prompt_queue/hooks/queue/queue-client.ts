@@ -113,6 +113,12 @@ export async function queueRecordLeadRun($: EngineInterface): Promise<Answered> 
   return changeTool($, 'queue.record_lead_run')
 }
 
+/** This chat started, or started again: it holds no strategy in hand, so the next card of each strategy it cuts brings
+ * that strategy's Cards and Rules again. */
+export async function queueChatStarted($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.chat_started')
+}
+
 export async function queueSwitchOn($: EngineInterface): Promise<Answered> {
   return changeTool($, 'queue.switch_on')
 }
@@ -171,10 +177,10 @@ export async function queueSendToChat($: EngineInterface, items: string[], toCha
 /** A card as queue.hand_out names it: its id and text, and, for a card to hand out, the bot it goes to. */
 export type HandOutCard = { id: string; text: string; bot?: string }
 
-/** A card to hand out: its bot; the strategy its text names with the whole path of its file, and its bot's other open
- * cards, each id and title, which the robot reads for a cause they share; and, with session per robot on, its bot's
- * session, branch and worktree. */
-export type HandedCard = Required<HandOutCard> & Partial<RobotSessionJson> & { strategy?: string; strategy_file?: string; other_cards?: { id: string; title: string }[] }
+/** A card to hand out: its bot; the strategy its text names with the whole path of its file, or, for a name no
+ * strategy file has, what the robot is told of it; its bot's other cards to work, each id and title, which the robot
+ * reads for a cause they share; and, with session per robot on, its bot's session, branch and worktree. */
+export type HandedCard = Required<HandOutCard> & Partial<RobotSessionJson> & { strategy?: string; strategy_file?: string; strategy_not_found?: string; other_cards?: { id: string; title: string }[] }
 
 /** What queue.hand_out answers: the open cards on no bot, which stop every hand-out until each is given a bot; the bots
  * still working the card they were handed, the lead among them while it holds its own card; the cards to hand out, at

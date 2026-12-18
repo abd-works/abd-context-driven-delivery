@@ -15,6 +15,7 @@ This chat's prompt queue: work the person queued for you, in order.
 - queue.show answers the queue in brief: one line for each open card, with steps only for a card being worked; every other call of the queue answers only that it worked. Mark a prompt done only once its work is done; never take one off that you have not done.
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band. Put a [human review] step only where the person can look at the result: a screen or page to use, a drawing, or changed data such as a story map, scenarios or a model. Never put one, or a [review summary], for a code review: the person, 2026-12-16, "only show where human review is possible; eg a view or a change of data -- not code review", since a verdict on code asks them to read work they will look at later.
 - Give every card a real title of its own when you create it, with queue.new_item, bot.new or item.add_interruption: a short statement of its goal in plain words, never its text's first sentence cut short. Give every [human review] step a title too, its question in one line, such as "Does the band read at a glance now?", in its step's "title" with item.set_steps, or with item-step.set_title. The band shows each card and decision by its title, folded, and marks one with none (untitled). A card already on the queue with no title gets one with item.set_title.
+- When you stop on a question or a decision for the person, such as a design to accept or a choice between two ways, file it first as a [human review] step on its card with item.add_step, written for the person, the question in one sentence first and the choice you recommend first, with its title, its question in one line; your chat reply only points to that step. A question asked only in chat never shows among the decisions the queue band lists, so the person cannot answer it there (the person, 2026-12-18, after a design question asked only in chat three times: "YES and why wasnt this an approval message?").
 - A card whose text starts with "[sent back]" is the further work the person's answer asked for on the decision it names: do that work, then end the card with a new [human review] step for the person to look again.
 - A prompt whose text starts with "[decision required]" waits for the person's answer; pass over it.
 - When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.
@@ -37,6 +38,7 @@ This chat's prompt queue, worked in order by the queue rules given at this chat'
 
 - Mark each step done with item-step.done as you finish it.
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it. Give it a title, its question in one line, in its step's "title". Put a [human review] step only where the person can look at the result: a screen or page to use, a drawing, or changed data such as a story map, scenarios or a model. Never put one, or a [review summary], for a code review: the person, 2026-12-16, "only show where human review is possible; eg a view or a change of data -- not code review", since a verdict on code asks them to read work they will look at later.
+- When you stop on a question or a decision for the person, such as a design to accept or a choice between two ways, file it first as a [human review] step on its card with item.add_step, written for the person, the question in one sentence first and the choice you recommend first, with its title, its question in one line; your chat reply only points to that step. A question asked only in chat never shows among the decisions the queue band lists, so the person cannot answer it there (the person, 2026-12-18, after a design question asked only in chat three times: "YES and why wasnt this an approval message?").
 - A card whose text starts with "[sent back]" is the further work the person's answer asked for on the decision it names: do that work, then end the card with a new [human review] step for the person to look again.
 
 ## Steps not planned
@@ -82,7 +84,7 @@ A plan with parts, such as phases, is one card for each part, in order, never on
 
 Keep the strategy in front of you while you cut and hand out cards, not only when you choose it:
 - Name every card's strategy on a line of its text, Strategy: <name>, such as Strategy: bug-fix, so the queue and the robot that works the card know which rules it follows.
-- Read the strategy again with queue-planning.strategy(name, chat) before you cut its cards, each time you come back to cutting after other work: queue.new_item and bot.new answer its Cards and Rules whenever this chat has not read it since its last card was cut, and tell a card naming none to name one. Read what they answer before the next call.
+- Read the strategy again with queue-planning.strategy(name, chat) before you cut its cards, each time you come back to cutting after other work: queue.new_item and bot.new answer its Cards and Rules once, while this chat does not hold it in hand, having neither read it nor been given it since the chat started and since the strategy's file last changed, and name it and its file alone after; they tell a card naming none, or one CDD does not keep, to name one. Read what they answer before the next call. The name counts only on a line of the card's own starting Strategy:, never inside a sentence.
 - A second bug-fix card for a robot or area that already holds one open is a sign of a shared cause: the answer lists those cards. Stop cutting, gather the area's defects, group them into themes and find the root cause of each, then cut one card for each cause and fold the symptom cards into it. A card cut for each symptom fixes the same cause again and again.
 - Each robot is handed its card's strategy and its other open cards: tell it to read the strategy before its first step and its other cards for a cause they share before it starts the first.
 
@@ -197,7 +199,7 @@ Hand out the robots' next cards. Send each robot its card's words exactly as wri
 - Before you hand a card out, check its size, and split or join cards that are not: {size each card}
 - Tell each robot the strategy its card names and its other open cards, as each card below lists them: it reads the strategy before its first step, and its other cards for a cause they share before the first, so it fixes that cause once instead of one symptom on each card.
 - When a robot reports a card finished, mark it done with item.done; its next card follows.
-- When a robot passes on a question or a decision for the person, put it to them in this form, whatever form the robot wrote it in. {write for the person}
+- When a robot passes on a question or a decision for the person, such as a design to accept, file it at once as a [human review] step on that card with item.add_step(chat="{chat}", item=<the card>, text=..., title=<the question in one line>), unless the robot filed it already, in this form, whatever form the robot wrote it in; your chat reply only points to that step, since a question asked only in chat never shows among the decisions the queue band lists. {write for the person}
 - When a robot reports a failing test in another robot's code area, send the test's name and output to the robot that owns that area with SendMessage, or keep it until that robot is done; never tell the reporting robot to fix it, since the owner may be editing that test and a fix from outside overwrites its uncommitted work.
 - {check robot alive}
 
@@ -215,6 +217,10 @@ start it with the Agent tool in the background, subagent_type "strategic-robot",
 ## Card's strategy
 
 its card follows the strategy {strategy}: tell it to read {strategy file} before its first step, its Cards and Rules above all
+
+## Card's strategy not found
+
+its card names a strategy CDD does not keep: {not found}. Before you send it, correct the card's Strategy: line with item.edit to the strategy CDD keeps that it means, and tell the robot to read that strategy's file before its first step, so it does not work the card without one
 
 ## Robot's other cards
 
@@ -245,7 +251,7 @@ Your context window is {percent}% full, past half, so do not take the next card.
 {robot}'s sub-agent {agent} has stopped, and its card [{card}] is not done. Nothing a sub-agent started runs once its turn ends, so do not take its word that work is still running.
 
 - Read its last report. If it says the card is finished, check the result and mark it done with item.done(chat="{chat}", item="{card}").
-- If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, mark the card with item.wait_on_person(chat="{chat}", item="{card}") and ask the person; if it waits on another chat's work, mark it with item.wait_on_chat(chat="{chat}", item="{card}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until item.stop_waiting clears the wait.
+- If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, file its question as a [human review] step on the card with item.add_step(chat="{chat}", item="{card}", text=..., title=<the question in one line>), unless it is there already, in the form the person reads, and tell the person it waits among the decisions; if it waits on another chat's work, mark it with item.wait_on_chat(chat="{chat}", item="{card}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until item.stop_waiting clears the wait.
 - Otherwise resume it with SendMessage to {agent}, telling it to finish card [{card}] in its own turn and report.
 
 ## Check on a stalled robot

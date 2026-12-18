@@ -63,6 +63,7 @@ A way of working that fits one kind of goal.
 	// its name, when it fits, its increment, and who does each part of the work
 + before_second_card: str
 + cards_and_rules: str
++ changed_at: datetime
 ----
 + part(heading: str): str
 	// what it says under one of its headings
@@ -96,14 +97,15 @@ A strategy file that leaves out a part the lead needs.
 
 ## StrategyReadings
 
-When one chat last read each strategy, kept in the chat's folder, so the prompt queue can tell whether the lead has the strategy of a card in front of it as it cuts the card.
+When one chat last read each strategy, or was given its Cards and Rules by the prompt queue, kept in the chat's folder, so the queue can tell whether the lead holds the strategy of a card in hand as it cuts the card: read or given since the strategy's file last changed and since the chat started. A chat started again forgets them all.
 
 + StrategyReadings(folder: Path)
 ------
 ----
 + {static} of_chat(chat: str): StrategyReadings
 + read(name: str): None
-+ is_read_since(name: str, moment: datetime | None): bool
++ is_in_hand(strategy: Strategy): bool
++ forget(): None
 
 ## ChatIdNotAnId
 

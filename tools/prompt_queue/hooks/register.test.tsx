@@ -210,6 +210,8 @@ function promptQueueTools(prompts: Prompt[]) {
       switched.isOn = true
       return ok
     },
+    // As Queue.chat_started: the chat holds no strategy in hand any more.
+    'queue.chat_started': () => ok,
     // As Queue.close_choices_of_robots: every step closing a ticket can take, and those chosen for robots now.
     'queue.close_choices_of_robots': () => ({ choices: ['handoff', 'commit', 'push', 'merge', 'delete_branch', 'delete_worktree'], chosen: [...sessionPerRobot.chosen] }),
     'queue.switch_session_per_robot_off': () => {
@@ -622,6 +624,18 @@ test("the chat's start before the cdd server answers reads the queue again once 
   await unawaitedWorkSettled()
 
   expect((seeded.stored.queue?.value as { is_on?: boolean }).is_on).toBe(true)
+})
+
+// Card ea3fcbc64ee2: a chat started again holds none of the strategies it was given, so the queue gives each again.
+test("the chat's start tells the cdd server the chat holds no strategy in hand", async ($, on) => {
+  const seeded = seedQueue(on, false, '', QUEUED)
+  heldClock(on)
+  chatStartAnswers(on)
+  on('agent.list', () => ({ value: [] }) as never)
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  await unawaitedWorkSettled()
+
+  expect(seeded.calls.some(call => call.tool === 'queue.chat_started')).toBe(true)
 })
 
 test("the chat's start shows no failure while the cdd server is not answering yet", async ($, on) => {
@@ -3943,10 +3957,17 @@ async function handOut($: TestEngine, on: TestOn, prompts: Prompt[], sent: Recor
 
 /** What a card handed out carries of its strategy, as Queue._strategy_handed sends it: the strategy its text names on a
  * line Strategy: <name>, with the whole path of the file CDD keeps it in, and its robot's other open cards. */
+// The strategies the fake cdd server keeps, as Strategies.names does.
+const KEPT_STRATEGIES = ['bug-fix', 'refactor']
+
+/** As Queue._strategy_handed: the strategy a line of the card's own names, or what the robot is told of a name no
+ * strategy file has, and the robot's other cards to work. */
 function strategyHanded(card: Prompt, prompts: Prompt[]) {
-  const named = /\bStrategy:\s*([a-z0-9-]+)/i.exec(card.text)?.[1]?.toLowerCase() ?? ''
-  const others = prompts.filter(other => other.robot === card.robot && other.id !== card.id && !other.is_done).map(other => ({ id: other.id, title: other.text.split('\n')[0]! }))
-  return { strategy: named, strategy_file: named ? `C:/cdd/strategies/${named}.md` : '', other_cards: others }
+  const named = /^[ \t]*Strategy:[ \t]*([a-z0-9-]+)/im.exec(card.text)?.[1]?.toLowerCase() ?? ''
+  const isKept = KEPT_STRATEGIES.includes(named)
+  const others = prompts.filter(other => other.robot === card.robot && other.id !== card.id && answered(other).is_to_do).map(other => ({ id: other.id, title: other.text.split('\n')[0]! }))
+  const notFound = named && !isKept ? `no strategy is called ${named}; the strategies are ${KEPT_STRATEGIES.join(', ')}` : ''
+  return { strategy: isKept ? named : '', strategy_file: isKept ? `C:/cdd/strategies/${named}.md` : '', strategy_not_found: notFound, other_cards: others }
 }
 
 const ROBOT_CARDS = [
@@ -3961,6 +3982,15 @@ test("the hand-out tells each robot the strategy its card names and its other op
   const sent = asked.join('\n')
 
   expect([sent.includes('its card follows the strategy bug-fix: tell it to read C:/cdd/strategies/bug-fix.md before its first step'), sent.includes('tell it to read its other open cards, [c] The board loses its scroll, before it starts this one')]).toEqual([true, true])
+})
+
+// Review of card 3df325369ff6: a card naming a strategy CDD does not keep, such as bugfix, was handed with nothing said,
+// so its robot worked it without a strategy.
+test("the hand-out tells the lead a card's strategy was not found, and which strategies there are", async ($, on) => {
+  const cards = [{ id: 'a', text: 'Strategy: bugfix. The board drops a card', robot: 'Sparky' }, ...ROBOT_CARDS.slice(2)] as Prompt[]
+  const { asked } = await handOut($, on, cards)
+
+  expect(asked.join('\n').includes('its card names a strategy CDD does not keep: no strategy is called bugfix; the strategies are bug-fix, refactor')).toBe(true)
 })
 
 test("the hand-out names no strategy for a card that names none", async ($, on) => {
@@ -5755,13 +5785,15 @@ test('a robot whose card was marked done before the check is not checked on', as
   expect(asked.filter(text => !text.includes('Reviewer: card b'))).toEqual([])
 })
 
-test("checking on a stopped robot offers to mark its card waiting on the person or on another chat", async ($, on) => {
+// The person, 2026-12-18, after a robot's design question was asked only in chat: "YES and why wasnt this an approval
+// message?". A question for the person is filed as a [human review] step on the card, which the band lists.
+test("checking on a stopped robot offers to file its question for the person as a [human review] step, or mark it waiting on another chat", async ($, on) => {
   const { asked, waits } = await robotStopped($, on)
 
   waits[0]!.pass()
   await unawaitedWorkSettled()
 
-  expect(['item.wait_on_person', 'item.wait_on_chat'].map(tool => asked[0]?.includes(tool))).toEqual([true, true])
+  expect(['file its question as a [human review] step on the card with item.add_step', 'item.wait_on_chat'].map(words => asked[0]?.includes(words))).toEqual([true, true])
 })
 
 // Asked 2026-12-05: in a pml-web chat the notice fired about ten times in a row for two robots, one waiting on another
