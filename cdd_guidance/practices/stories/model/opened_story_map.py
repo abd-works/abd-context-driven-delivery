@@ -1305,7 +1305,7 @@ class OpenedStoryMap(OpenedSections):
         story = in_graph.node_at_path(stories[1]).name
         story_lines, following = self._story_lines(stories[1], format), self._first_written_from(stories[1], before, format) if before else {}
         if stories[0].rpartition("/")[0] != stories[1].rpartition("/")[0]:
-            return self._moved_to_other_sub_epic(scenario, named, story, story_lines, following, format)
+            return self._moved_to_other_sub_epic(scenario, named, stories[1], story_lines, following, format)
         adapter, moved = self._practice.formats.adapter_class(format)(), {}
         for file, line in named.items():
             text = "".join(texts.of(self._root_of_files / file))
@@ -1314,21 +1314,41 @@ class OpenedStoryMap(OpenedSections):
                 moved[file] = now
         return moved
 
-    def _moved_to_other_sub_epic(self, scenario: str, named: dict[str, int], story: str, story_lines: dict[str, list[int]], following: dict[str, int], format: str) -> dict[str, str]:
-        """The text of each of named, a shared story test of format, with the scenario that opens on its line there
-        taken out, and of the shared story test of story, a story of another sub-epic whose scenarios it holds on
-        story_lines, with the scenario put in under it: just before the line following names there, else after its
-        last (``scenario_put_in``). Refused (*StoryTestLeft*) for a browser story test, and for a story no shared story
-        test of format writes yet: move it by hand, then call graph.synch."""
+    def _moved_to_other_sub_epic(self, scenario: str, named: dict[str, int], story_path: str, story_lines: dict[str, list[int]], following: dict[str, int], format: str) -> dict[str, str]:
+        """The text of each of named, a shared or browser story test of format, with the scenario that opens on its line
+        there taken out, and of the story test of the same kind that writes the story at story_path, a story of another
+        sub-epic whose scenarios it holds on story_lines, with the scenario put in under it: just before the line
+        following names there, else after its last (``scenario_put_in``). A story no browser story test writes yet is
+        given one in its own folder (``_browser_test_of``). Refused (*StoryTestLeft*) for a story no shared story test
+        of format writes yet: move it by hand, then call graph.synch."""
         texts, adapter, moved = self._session.graph.file_texts, self._practice.formats.adapter_class(format)(), {}
         text_of = lambda file: moved.get(file, "".join(texts.of(self._root_of_files / file)))  # noqa: E731
+        story = self._practice.reading.in_graph.node_at_path(story_path).name
         for file, line in named.items():
-            into = next((each for each in story_lines if each != file and SHARED_STORY_FILE in each.rpartition("/")[2]), None)
-            if into is None or SHARED_STORY_FILE not in file.rpartition("/")[2]:
+            kind = is_screen_spec_file if is_screen_spec_file(file) else (lambda each: SHARED_STORY_FILE in each.rpartition("/")[2])
+            into = next((each for each in story_lines if each != file and kind(each)), None)
+            if into is None and is_screen_spec_file(file):
+                into, made = self._browser_test_of(story_path, story, file, text_of(file), format)
+                moved[into] = made
+            if into is None:
                 raise StoryTestLeft(f"stands in a story test of its sub-epic that names its story, and {scenario} moved to a story of another sub-epic whose story tests hold no shared story file to take it, so it stays there: move it by hand, then call graph.synch", line, "".join(texts.of(self._root_of_files / file)[line - 1:line]).strip(), file)
             moved[file], block = adapter.story_file(file, text_of(file)).scenario_taken_out(line)
             moved[into] = adapter.story_file(into, text_of(into)).scenario_put_in(block, story, story_lines.get(into, []), following.get(into))
         return moved
+
+    def _browser_test_of(self, story_path: str, story: str, came_from: str, text: str, format: str) -> tuple[str, str]:
+        """The browser story test of the story at story_path, called story, in its own folder, named from the source
+        root, and its text: as it stands when the file is there, else the lines above the first describe of came_from,
+        the browser story test whose text is text that a scenario of it leaves, each relative import led from the new
+        folder (*ScreenSpecFile* ``header``)."""
+        tests = self._story_tests_folder.resolve()
+        own = (tests / story_path).resolve() / f"{Name(story).kebab}{_code_suffix(came_from.rpartition('/')[2])}"
+        into = own.relative_to(self._root_of_files.resolve()).as_posix()
+        if long_path(own).exists():
+            return into, "".join(self._session.graph.file_texts.of(own))
+        header = self._practice.formats.adapter_class(format)().story_file(came_from, text).header
+        folders = [came_from.rpartition("/")[0], into.rpartition("/")[0]]
+        return into, relative_imports_moved(header, *folders, folders[1], folders[1])
 
     def _story_lines(self, story: str, format: str) -> dict[str, list[int]]:
         """In each story test of format, the lines the knowledge graph holds the story at story and each of its

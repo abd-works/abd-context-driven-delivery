@@ -146,8 +146,17 @@ class ScreenSpecFile(StoryFile):
             text = text[:start] + text[stop:]
         if not taken:
             return self.text, ""
-        header = self.text[:_block_bounds(self.text, describes[0][0].start(), describes[0][1])[0]]
-        return text, header + ("\r\n" if "\r\n" in self.text else "\n").join(taken)
+        return text, self.header + ("\r\n" if "\r\n" in self.text else "\n").join(taken)
+
+    @property
+    def header(self) -> str:
+        """The lines above the file's first describe, its comments, imports, constants and hooks, the comment lines just
+        above that describe left out: what a browser story test of a story's own made from this one starts with. The
+        whole text when it holds no describe."""
+        describes = list(self._outermost(_DESCRIBE, self.text, 0))
+        if not describes:
+            return self.text
+        return self.text[:_block_bounds(self.text, describes[0][0].start(), describes[0][1])[0]]
 
     def _outermost(self, pattern: re.Pattern, text: str, offset: int):
         """Each call of pattern in text that no earlier one of them holds in its callback, with where in text its callback
@@ -293,10 +302,7 @@ class ScreenSpecFile(StoryFile):
         just after the old story's, where none of them opens one. Refused (*StoryTestLeft*) when no scenario opens on
         line, since the move would otherwise be answered as made."""
         text, describes = self.text, list(self._outermost(_DESCRIBE, self.text, 0))
-        held = [(describe, call) for describe, _ in describes for call in self._scenario_calls(describe) if self._line_at(call[1]) == line]
-        if not held:
-            raise StoryTestLeft(f"opens no scenario of a story's describe, so the scenario moved under {story} is not moved here: move it by hand, then call graph.synch", line, "".join(text.splitlines(keepends=True)[line - 1:line]).strip(), self.path)
-        old, (_, opened, closed) = held[0]
+        old, (_, opened, closed) = self._scenario_held(line, story)
         start, stop = _block_bounds(text, opened, closed)
         block = text[start:stop]
         taken = self._taken_with_blank(start, stop)
@@ -312,6 +318,38 @@ class ScreenSpecFile(StoryFile):
             text = text[:at] + put + text[at:]
         text = text[:taken[0]] + text[taken[1]:]
         return text if at >= taken[1] else text[:at] + put + text[at:]
+
+    def scenario_taken_out(self, line: int) -> tuple[str, str]:
+        """The text without the describe or test of the scenario that opens on line, counted from 1, in a describe at the
+        file's top, with the comment lines above it and the blank line that parted it from the rest, and that block: the
+        scenario moved under a story of another sub-epic, whose browser story test is another file
+        (``scenario_put_in``). Refused (*StoryTestLeft*) when no scenario opens on line."""
+        _, (_, opened, closed) = self._scenario_held(line, "a story of another sub-epic")
+        start, stop = _block_bounds(self.text, opened, closed)
+        taken = self._taken_with_blank(start, stop)
+        return self.text[:taken[0]] + self.text[taken[1]:], self.text[start:stop]
+
+    def scenario_put_in(self, block: str, story: str, story_lines: list[int], before_line: int | None) -> str:
+        """The text with block, a scenario's describe or test taken out of another browser story test
+        (``scenario_taken_out``), put in the describe of story, the one that opens on, or holds a scenario that opens
+        on, a line of story_lines: just before its scenario that opens on before_line, else after its last. Where none
+        does, block is put in a describe of story's own, made after the rest of the text."""
+        into = self._describe_holding(list(self._outermost(_DESCRIBE, self.text, 0)), story_lines)
+        if into is not None:
+            at, put = self._place_in(into, block, before_line)
+            return self.text[:at] + put + self.text[at:]
+        above = f"{self.text.rstrip()}\n\n" if self.text.strip() else ""
+        return f"{above}test.describe('{story.replace(chr(39), chr(92) + chr(39))}', () => {{\n{block}}});\n"
+
+    def _scenario_held(self, line: int, story: str) -> tuple[re.Match, tuple[str, int, int]]:
+        """The describe at the file's top, and the call in it, of the scenario that opens on line, counted from 1.
+        Refused (*StoryTestLeft*) when no scenario opens on line, since its move under story would otherwise be answered
+        as made."""
+        describes = list(self._outermost(_DESCRIBE, self.text, 0))
+        held = [(describe, call) for describe, _ in describes for call in self._scenario_calls(describe) if self._line_at(call[1]) == line]
+        if not held:
+            raise StoryTestLeft(f"opens no scenario of a story's describe, so the scenario moved under {story} is not moved here: move it by hand, then call graph.synch", line, "".join(self.text.splitlines(keepends=True)[line - 1:line]).strip(), self.path)
+        return held[0]
 
     def _describe_holding(self, describes: list[tuple[re.Match, int]], lines: list[int]) -> re.Match | None:
         """The describe at the file's top that opens on one of lines, or holds a scenario that does; none when no

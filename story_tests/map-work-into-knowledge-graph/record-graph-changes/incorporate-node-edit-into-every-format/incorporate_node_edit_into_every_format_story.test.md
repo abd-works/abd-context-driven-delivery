@@ -16,6 +16,13 @@ section: body
 *Then* the shared story file of *Close Any Board* holds the scenario's code  
   *And* that of *Open Any Board* holds it no more, and no format waits on the move
 
+#### Scenario: A scenario moved to a story of another sub-epic takes its browser story test code with it
+
+*Given* a scenario of *Activate Ticket* is written in its sub-epic's browser story test, and *Open Ticket* of another sub-epic has none  
+*When* the **Person** moves the scenario under *Open Ticket*  
+*Then* a browser story test of *Open Ticket* in its own folder holds the scenario's test, with the imports of the one it came from  
+  *And* the browser story test of *Activate Ticket*'s sub-epic holds it no more, and no format waits on the move
+
 #### Scenario: A format that holds no place of the node writes nothing and says so
 
 *Given* the story *Open Any Board* has a Python story test and no TypeScript one, with both formats chosen  

@@ -13,6 +13,7 @@ from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support imp
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import SHOP_CARD  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject  # noqa: E402
 from cdd_guidance.practices.stories.model.fixtures import boards_project as boards  # noqa: E402
+from cdd_guidance.practices.stories.model.fixtures import browser_tickets as tickets  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 # The board map with a second sub-epic, Close Boards, whose story Close Any Board has its own scenarios file and shared
@@ -66,6 +67,18 @@ with story("Incorporate Node Edit Into Every Format"):
             expect(self.project.text_of(CLOSE_SHARED)).to(contain('@shared_stories.scenario("Close Any Board", "Open a board")', '@s.when("the Person presses the board")'))
         with and_("that of Open Any Board holds it no more, and no format waits on the move"):
             expect((self.project.shared, self.project.python_failure, self.project.synch())).to(equal((boards.FILES[boards.SHARED_FILE].split("\n\n\n@shared_stories")[0] + "\n", "", [])))
+
+    with scenario("A scenario moved to a story of another sub-epic takes its browser story test code with it"):
+        with given("a scenario of Activate Ticket is written in its sub-epic's browser story test, and Open Ticket of another sub-epic has none"):
+            self.shop = tickets.shop_read()
+        with when("the Person moves the scenario under Open Ticket"):
+            # OpenedStoryMap.scenario_moved_in_code -> _moved_to_other_sub_epic: ScreenSpecFile.scenario_taken_out from
+            # activate-and-move.story.ui.spec.ts, scenario_put_in the describe of Open Ticket in its own browser story test
+            tickets.scenario_moved_to_open_ticket(self.shop)
+        with then("a browser story test of Open Ticket in its own folder holds the scenario's test, with the imports of the one it came from"):
+            expect(self.shop.text(tickets.OWN)).to(equal(f"{tickets.HEADER_MOVED}test.describe('Open Ticket', () => {{\n{tickets.OPEN_IN_WORKTREE}}});\n"))
+        with and_("the browser story test of Activate Ticket's sub-epic holds it no more, and no format waits on the move"):
+            expect(("Open a ticket in its own worktree" in self.shop.text(tickets.BROWSER), self.shop.graph.changes.failure_of("typescript"))).to(equal((False, "")))
 
     with scenario("A format that holds no place of the node writes nothing and says so"):
         with given("the story Open Any Board has a Python story test and no TypeScript one, with both formats chosen"):
