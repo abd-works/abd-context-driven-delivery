@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExplorerEntryData, NodeData, NodeSourceData } from '@cdd/harness/graph/graph';
 import { ReadFailed } from '@cdd/cdd-browser-api';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
@@ -76,12 +76,24 @@ describe('the roots of the practices the trees show', () => {
   });
 });
 
+// The calls the fakes below held open, which a test waits on instead of a number of turns: each is counted as it is held,
+// and each wait is for the next one past those already waited for.
+const heldCalls = { held: 0, waitedFor: 0 };
+beforeEach(() => {
+  heldCalls.held = 0;
+  heldCalls.waitedFor = 0;
+});
+const heldOpen = <Answer>(): Promise<Answer> => {
+  heldCalls.held += 1;
+  return new Promise<Answer>(() => undefined);
+};
+
 // A session whose graph_changes_after answers each answer given in turn, then holds the call open.
 function sessionAnswering(answers: GraphChangesData[], asked: number[]): SessionClientGenerated {
   return {
     graphChangesAfter: async (position: number) => {
       asked.push(position);
-      return answers.shift() ?? new Promise<never>(() => undefined);
+      return answers.shift() ?? heldOpen<never>();
     },
   } as unknown as SessionClientGenerated;
 }
@@ -100,8 +112,21 @@ function shownRecorded(told: string[]): ChangesShown<ChangedNodeData> {
   };
 }
 
+// The next call the page holds open is held: what it was told before that is told.
 async function settled(): Promise<void> {
-  for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+  heldCalls.waitedFor += 1;
+  await vi.waitFor(() => expect(heldCalls.held).toBeGreaterThanOrEqual(heldCalls.waitedFor), { interval: 1 });
+}
+
+// Nothing is held anew, so nothing is waited on but the page's own answers, each of which is a promise chain a turn of the
+// event loop finishes.
+async function quiet(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function heldByHand(held: { answer: (answer: GraphChangesData) => void }[]): Promise<GraphChangesData> {
+  heldCalls.held += 1;
+  return new Promise<GraphChangesData>((resolve) => void held.push({ answer: resolve }));
 }
 
 describe("a page following the edits of its session's graph", () => {
@@ -176,7 +201,7 @@ describe("a page following the edits of its session's graph", () => {
     const first = followed.join(shownRecorded([]));
     await settled();
     const joined = followed.join(shownRecorded(told), 7);
-    await settled();
+    await quiet();
     first.leave();
     joined.leave();
     expect(told).toEqual(['roots']);
@@ -211,7 +236,7 @@ describe("a page following the edits of its session's graph", () => {
     const session = { graphChangesAfter: async () => { throw new Error('the cdd server is not running'); } } as unknown as SessionClientGenerated;
     const followed = new GraphChangesFollowed(() => session, (reason, doing) => void failed.push(`${doing}: ${reason}`), 'the Graph app');
     const joined = followed.join(shownRecorded([]));
-    await settled();
+    await vi.waitFor(() => expect(failed).toHaveLength(1), { interval: 1 });
     joined.leave();
     expect(failed).toEqual(["Following the edits of the session's graph in the Graph app: the cdd server is not running"]);
   });
@@ -227,7 +252,7 @@ function sessionMeeting(met: (GraphChangesData | null | Error)[], asked: number[
       asked.push(position);
       const next = met.shift();
       if (next instanceof Error) throw next;
-      return next === undefined ? new Promise<never>(() => undefined) : next;
+      return next === undefined ? heldOpen<never>() : next;
     },
   } as unknown as SessionClientGenerated;
   return () => session;
@@ -277,7 +302,7 @@ describe('a page showing a file whole that is written outside the node tools', (
     const session = {
       graphChangesAfter: async (position: number, shownWhole?: Record<string, unknown> | null) => {
         sent.push({ position, shownWhole });
-        return answers.shift() ?? new Promise<GraphChangesData>((resolve) => void held.push({ answer: resolve }));
+        return answers.shift() ?? heldByHand(held);
       },
     } as unknown as SessionClientGenerated;
     return () => session;
@@ -331,7 +356,7 @@ describe('a page showing a file whole that is written outside the node tools', (
     const joined = followed.join(paneShowing({ 'notes.md': 'v1' }, []));
     await settled();
     followed.shownWholeChanged();
-    await settled();
+    await quiet();
     joined.leave();
     expect(sent.length).toBe(2);
   });
@@ -348,7 +373,7 @@ describe('a page showing a file whole that is written outside the node tools', (
     followed.shownWholeChanged();
     await settled();
     held[0]!.answer({ position: 8, changed: [changed('sell-books', 'sell-books')], files_changed: [] });
-    await settled();
+    await quiet();
     held[1]!.answer({ position: 8, changed: [changed('sell-books', 'sell-books')], files_changed: [] });
     await settled();
     joined.leave();
