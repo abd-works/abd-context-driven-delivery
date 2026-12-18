@@ -76,35 +76,22 @@ space.session:
             session.close: {type: cddMcpTool, publishedBy: McpInstallation}
             /close-session: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/close-session.md}
 
-      testedBy:                               # required of every CDD tool: a shared story, a domain story, and an e2e
-                                              # story when an app shows it. Each is a sub-type of the story, in code only.
-        Switch Session:
-          type: cddSharedStory                # states each scenario once; names no route, no tool, no selector
+      testedBy:                               # required of every CDD tool: a domain story; and, when an app shows it,
+                                              # a shared story with its e2e story. Each is a sub-type of the story, in code only.
+        switch_session_story.test.py:
+          type: cddDomainStory                # Python, the tool's unit test: the operations called directly on the class
           is: stories.story
           states: -> stories story "Switch Session"
           path: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/
-          exists: false
+          exists: true                        # every step body is `pass` today; Sessions.current is named in a comment only
+          stubs: []                           # stubs nothing, so no heavy story is required
           scenarios:
             Work on the ticket from a chat in its worktree:
-              type: cddSharedScenario
+              type: cddPythonScenario
               is: stories.scenario
               states: -> stories scenario "Work on the ticket from a chat in its worktree"
-          executedBy:
-            switch_session_story.test.py:
-              type: cddDomainStory            # Python, the tool's unit test: the operations called directly on the class
-              exists: true                    # every step body is `pass` today; Sessions.current is named in a comment only
-              stubs: []                       # stubs nothing, so no heavy story is required
-              scenarios:
-                Work on the ticket from a chat in its worktree:
-                  type: cddTierScenario
-                  invokes: -> space.session.Sessions.current
-            switch-session.story.ui.spec.ts:
-              type: cddE2eStory               # Playwright, real server, nothing faked
-              exists: false
-              opens: -> panel.apps.guidance_panel
-            # no cddHeavyStory: the domain story stubs nothing
-            # no cddClientStory and no cddServerStory: Session's generated client, view, routes and adapter have
-            # no hand-written sub-type
+              invokes: -> space.session.Sessions.current
+        # no cddHeavyStory: the domain story stubs nothing
 
       generates:                              # every node below: isGenerated: true, generatedFrom: space.session.Session
         Session:                              # the TypeScript class of the same name
@@ -185,3 +172,22 @@ panel.apps.guidance_panel:
       path: panel/apps/guidance_panel/server.ts
       serves: -> space.session.Session / sessionRoutes
       through: -> CddConnection
+
+  testedBy:                                   # the TypeScript tiers: one shared story, run by each tier story
+    switch-session.story.shared.ts:
+      type: cddSharedStory                    # TypeScript; states each scenario once; names no route, tool or selector
+      is: stories.story
+      states: -> stories story "Switch Session"
+      exists: false
+      scenarios:
+        Work on the ticket from a chat in its worktree:
+          type: cddSharedScenario
+          is: stories.scenario
+          states: -> stories scenario "Work on the ticket from a chat in its worktree"
+      executedBy:
+        switch-session.story.ui.spec.ts:
+          type: cddE2eStory                   # Playwright, real cdd server, nothing faked
+          exists: false
+          opens: -> panel.apps.guidance_panel
+        # no cddClientStory and no cddServerStory: Session's generated client, view, routes and adapter have
+        # no hand-written sub-type

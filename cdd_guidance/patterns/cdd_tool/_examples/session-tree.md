@@ -24,16 +24,12 @@ space.session  (cddDomainModule)  space/session/
    │     ├─ publishes  session.close  (cddMcpTool)
    │     └─ publishes  /close-session  (cddCommand)
    │
-   ├─ testedBy                                   each a sub-type of the story, in code only
-   │  └─ Switch Session  (cddSharedStory)  is a stories.story; states each scenario once                not written
-   │     ├─ scenario  Work on the ticket from a chat in its worktree  (cddSharedScenario, is a stories.scenario)
-   │     ├─ executedBy  switch_session_story.test.py  (cddDomainStory)  Python, unit, stubs nothing     exists
-   │     │  └─ scenario  …in its worktree  (cddTierScenario)
-   │     │     └─ invokes  → Sessions.current   (named in a comment; the step bodies are empty today)
-   │     ├─ executedBy  switch-session.story.ui.spec.ts  (cddE2eStory)  Playwright, real                not written
-   │     │  └─ opens  → panel.apps.guidance_panel
-   │     ├─ no cddHeavyStory: the domain story stubs nothing
-   │     └─ no cddClientStory, no cddServerStory: nothing generated for Session is extended by hand
+   ├─ testedBy                                   a sub-type of the story, in code only
+   │  └─ switch_session_story.test.py  (cddDomainStory)  is a stories.story; Python, unit, stubs nothing    exists
+   │     ├─ states  → story "Switch Session"
+   │     ├─ scenario  Work on the ticket from a chat in its worktree  (cddPythonScenario, is a stories.scenario)
+   │     │  └─ invokes  → Sessions.current   (named in a comment; the step bodies are empty today)
+   │     └─ no cddHeavyStory: the domain story stubs nothing
    │
    └─ generates
       └─ Session  (cddGeneratedModel)  mirrors → space.session.Session
@@ -61,9 +57,16 @@ panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area
 ├─ page  GuidancePage  (cddAppPage)
 │  ├─ instantiates  → SessionClientGenerated   (link into the tool's hierarchy)
 │  └─ draws  → SessionViewGenerated
-└─ server  answer  (cddAppServer)
-   ├─ serves  → sessionRoutes
-   └─ through  → CddConnection
+├─ server  answer  (cddAppServer)
+│  ├─ serves  → sessionRoutes
+│  └─ through  → CddConnection
+└─ testedBy                                      the TypeScript tiers; each a sub-type of the story, in code only
+   └─ switch-session.story.shared.ts  (cddSharedStory)  TypeScript; states each scenario once        not written
+      ├─ states  → story "Switch Session"
+      ├─ scenario  Work on the ticket from a chat in its worktree  (cddSharedScenario, is a stories.scenario)
+      ├─ executedBy  switch-session.story.ui.spec.ts  (cddE2eStory)  Playwright, real                  not written
+      │  └─ opens  → panel.apps.guidance_panel
+      └─ no cddClientStory, no cddServerStory: nothing generated for Session is extended by hand
 ```
 
 ## What the hierarchy needs from the schema

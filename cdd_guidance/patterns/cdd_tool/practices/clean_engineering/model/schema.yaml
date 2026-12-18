@@ -35,6 +35,7 @@ cddApp:
   - page: cddAppPage [1]    # the class or function that draws the app
   - server: cddAppServer [0..1]    # what answers the app's routes
   - panes: cddApp [0..*]    # the apps it shows as panes
+  - testedBy: cddSharedStory [0..*]    # the shared stories its e2e stories open it for (stories overlay)
   where:
     - it holds a page and where the page's panes sit
     - an app opened on its own holds one server; an app shown only as a pane of another app holds none, and its routes are served by the server of the app that shows it
@@ -232,7 +233,7 @@ cddDomainClass:
   - baseClass: cddSharedBase [0..*]    # from class: narrowed, its base class must be this type
   - operations: cddAgenticOperation | cddAgenticInstructions [1..*]    # the operations written on it
   - dataFields: cddDataField [0..*]    # the fields it shows to other languages
-  - testedBy: cddSharedStory [1..*]    # the shared stories whose scenarios invoke its operations, each run by its tier stories (stories overlay)
+  - testedBy: cddDomainStory [1..*]    # the domain stories whose scenarios invoke its operations (stories overlay)
   - generates: cddGeneratedViewState | cddGeneratedView | cddGeneratedClient | cddGeneratedModel | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedAdapter [0..*]    # generation: what the installer writes from this
   where:
     - it holds the state, every rule and every decision of one domain object

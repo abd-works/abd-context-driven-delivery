@@ -8,7 +8,11 @@
 # written in the scenarios markdown. Each sits in its story's folder, story_tests/<epic>/<sub-epic>/, and the
 # folder alone joins it to its story (graph-identity).
 #
-# What a CDD tool must have: a shared story, a domain story, and an e2e story when an app shows the tool.
+# The shared story is for the TypeScript tiers only (client, server, e2e): it states each scenario once in
+# TypeScript and those tiers execute it. The Python tiers (domain, heavy) state the base story's scenarios
+# themselves; what Python shares with the TypeScript, it shares through generation only.
+#
+# What a CDD tool must have: a domain story, and a shared story with its e2e story when an app shows the tool.
 # A heavy story only when the domain story stubs something. A client or a server story only when the generated
 # client, view, routes or adapter is extended by a hand-written sub-type. A Mamba spec beside a class is welcome
 # and never required.
@@ -17,15 +21,17 @@
 # attribute says what it means, and an attribute the base type already carries is narrowed under its own name.
 
 cddSharedStory:
-  # recognised by: a file named {story}.story.shared.* in the story's folder
+  # recognised by: a file named {story}.story.shared.ts in the story's folder
   - fidelity: acceptance_tests
   - is: stories.story    # a sub-type of the story, not a part of it
   - states: stories.story [1]    # the story whose scenarios it writes, each once
   - scenarios: cddSharedScenario [1..*]    # from story: narrowed
-  - executedBy: cddDomainStory | cddHeavyStory | cddClientStory | cddServerStory | cddE2eStory [1..*]    # the tier stories that run it
+  - language: "typescript"
+  - executedBy: cddClientStory | cddServerStory | cddE2eStory [1..*]    # the TypeScript tier stories that run it
   where:
     - it writes each scenario's Given, When and Then once, against a driver each tier supplies
     - it names no route, no tool and no selector; those belong to the tier that executes it
+    - no Python story executes it
 
 cddSharedScenario:
   - fidelity: acceptance_tests
@@ -38,8 +44,8 @@ cddDomainStory:
   - is: stories.story
   - language: "python"
   - tier: "unit"    # the tier scripts/test.ps1 runs it in
-  - executes: cddSharedStory [1]    # the shared story it runs
-  - scenarios: cddTierScenario [1..*]    # from story: narrowed
+  - states: stories.story [1]    # the story whose scenarios it writes and runs itself
+  - scenarios: cddPythonScenario [1..*]    # from story: narrowed
   - stubs: [string]    # what it replaces with a fake, such as git or the file system; empty when it stubs nothing
   - provenBy: cddHeavyStory [0..1]    # the heavy story that runs the same scenarios with nothing stubbed
   where:
@@ -52,9 +58,10 @@ cddHeavyStory:
   # recognised by: a file named {story}_story.heavy_test.py in the story's folder (name not yet agreed)
   - fidelity: acceptance_tests
   - is: stories.story
+  - language: "python"
   - tier: "heavy"
-  - executes: cddSharedStory [1]    # the shared story it runs
-  - scenarios: cddTierScenario [1..*]    # from story: narrowed
+  - states: stories.story [1]    # the story whose scenarios it writes and runs itself
+  - scenarios: cddPythonScenario [1..*]    # from story: narrowed
   - proves: cddDomainStory [1]    # the domain story whose stubs it replaces with the real thing
   - calls: cddMcpTool [1..*]    # the tools it calls on a real cdd server
   where:
@@ -97,8 +104,17 @@ cddE2eStory:
   where:
     - it drives the opened app as a person would, on a real cdd server and a throwaway project, nothing faked
 
+cddPythonScenario:
+  # a scenario of a cddDomainStory or a cddHeavyStory
+  - fidelity: acceptance_tests
+  - is: stories.scenario    # a sub-type of the scenario of the same name on the base story
+  - states: stories.scenario [1]    # the scenario it writes as code
+  - invokes: cddAgenticOperation | cddDataField | cddMcpTool [0..*]    # from scenario: narrowed, what its steps call on a CDD tool
+  where:
+    - in a domain story it invokes operations and data fields; in a heavy story it invokes MCP tools
+
 cddTierScenario:
+  # a scenario of a cddClientStory, a cddServerStory or a cddE2eStory
   - fidelity: acceptance_tests
   - is: stories.scenario    # a sub-type of the scenario of the same name on the base story
   - executes: cddSharedScenario [1]    # the shared scenario it runs
-  - invokes: cddAgenticOperation | cddDataField | cddMcpTool [0..*]    # from scenario: narrowed, what its steps call on a CDD tool
