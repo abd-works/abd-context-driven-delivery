@@ -24,6 +24,18 @@ space.session  (cddDomainModule)  space/session/
    │     ├─ publishes  session.close  (cddMcpTool)
    │     └─ publishes  /close-session  (cddCommand)
    │
+   ├─ testedBy                                   required for every CDD tool
+   │  ├─ session_folder_spec.py  (cddSpec)  Mamba, beside the class; unit, heavy in *_heavy_spec.py
+   │  └─ Switch Session  (story)  story_tests/…/work-in-a-session/switch-session/
+   │     ├─ switch_session_story.test.py  (cddStoryTest)  Python, no tiers; runs the operations        exists
+   │     └─ switch-session.story.shared.ts  (cddSharedStoryTest)  states each scenario once            not written
+   │        ├─ executedBy  switch-session.story.ui.test.tsx  (cddPageStoryTest)  unit
+   │        │  └─ draws  → SessionViewGenerated, api faked                                             not written
+   │        ├─ executedBy  switch-session.story.server_heavy_spec.ts  (cddServerStoryTest)  heavy
+   │        │  └─ calls  → sessionRoutes, on a real cdd server                                         not written
+   │        └─ executedBy  switch-session.story.ui.spec.ts  (cddBrowserStoryTest)  e2e
+   │           └─ opens  → panel.apps.guidance_panel                                                   not written
+   │
    └─ generates
       └─ Session  (cddGeneratedModel)  mirrors → space.session.Session
          │
@@ -55,28 +67,6 @@ panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area
    └─ through  → CddConnection
 ```
 
-## The hand-written types, from `story-card.yaml`
-
-Session has no hand-written client or view, so this branch comes from the Stories practice module, as the code is today.
-
-```
-cdd_guidance.practices.stories  (cddDomainModule)
-├─ StoryMap  (cddDomainClass)  toolset "story-map"
-│  └─ generates
-│     └─ StoryMap  (cddGeneratedModel)
-│        └─ extendedBy  StoryMapClientGenerated  (cddGeneratedClient)
-│           └─ heldBy  StoryMapClient  (cddHandWrittenClient)        DIFFERS from the schema
-│              ├─ baseClass  RootShownWhole  (cddBaseComponent)
-│              └─ usedBy  → story_ui  (cddApp)
-└─ generates
-   └─ StoriesNodeViewGenerated  (cddGeneratedView)
-      └─ wrappedBy  StoryCard  (cddHandWrittenView)
-         ├─ shows  → StoryMapClient
-         └─ drawnBy  → story_ui  (cddApp)
-```
-
-The schema says a hand-written client extends the generated client. The one in the code extends the base component `RootShownWhole` and holds the generated client instead.
-
 ## What the hierarchy needs from the schema
 
-The schema writes each relationship from one end only (`baseClass`, `wraps`, `generatedFrom`). The tree is written from the owner down, so it uses the other end of each: `generates`, `extendedBy`, `wrappedBy`, `runBy`, `readBy`, `shownBy`, `drawnBy`, `heldBy`. The schema does not yet name those.
+The schema writes each relationship from one end only (`baseClass`, `wraps`, `generatedFrom`). The tree is written from the owner down, so it uses the other end of each: `generates`, `extendedBy`, `wrappedBy`, `runBy`, `readBy`, `shownBy`, `drawnBy`, The schema does not yet name those.
