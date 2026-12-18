@@ -5,7 +5,7 @@ import re
 
 from expects import be_above, be_none, contain, equal, expect, raise_error
 
-from harness.windows.windows import CHILD, OFF, PARENT, SELECTION, UnknownWindowKindError, Windows
+from harness.windows.windows import CHILD, OFF, OPENED, PARENT, SELECTION, UnknownWindowKindError, Windows
 from story_test import and_, but_, given, pending, scenario, story, then, when
 
 # The windows hub of the repo abd-cdd, harness/windows Windows, as the cdd server keeps it: each step makes the call a
@@ -36,6 +36,20 @@ PAGE_TOGGLE_DISABLED = (
     "The page's: WindowSyncBar draws the toggle disabled while the hub is not reached, proven by "
     "enable-or-disable-synchronization-across-uis.story.ui.test.tsx beside this file."
 )
+
+PAGE_OPENED = (
+    "The page's: the Story UI hands its cards opened and lanes folded to its window once the person pauses, and the "
+    "Knowledge Graph opens and closes them (PageOpenNodes, MapOpenedKept, StoryUiPane), proven by map-opened.spec.ts, "
+    "page-open-nodes.spec.ts and story-ui-pane.test.tsx."
+)
+STORY_UI = "story-ui-1"
+# The nodes the Person opened and closed in the Story UI, as its window says them.
+OPENED_IN_STORY_UI = json.dumps({"opened": ["stories:Story:toggle-formats"], "closed": ["stories:Epic:keep-chosen-formats-across-actions"]})
+
+
+def openings(windows: Windows, window: str) -> list[str]:
+    """The nodes other windows opened and closed that window follows, as it asks the hub from the start."""
+    return [message.payload for message in windows.since_each({window: 0})[window] if message.topic == OPENED]
 
 
 class Clock:
@@ -221,23 +235,30 @@ with story("Enable Or Disable Synchronization Across UIs"):
             pending(PAGE_TOGGLE_DISABLED)
     with scenario("A node opened or closed in a synced pane opens or closes in the others"):
         with given("the guidance panel is open on the repo abd-cdd, with the Story UI and the Knowledge Graph app on"):
-            raise NotImplementedError
+            self.windows = Windows(clock=Clock())
+            self.windows.join(GRAPH, "knowledge-graph", "Knowledge Graph")
+            self.windows.join(STORY_UI, "story-ui", "Story UI")
         with and_("the Knowledge Graph app is the parent, and the Story UI is synchronized with it"):
-            raise NotImplementedError
+            self.windows.choose_sync(GRAPH, PARENT)
+            self.windows.choose_sync(STORY_UI, CHILD)
         with and_("both show the epic Filter All UIs By Format open, with the story Toggle Formats closed"):
-            raise NotImplementedError
+            pending(PAGE_OPENED)
         with when("the Person opens the card of the story Toggle Formats and folds the lane of the epic Keep Chosen Formats Across Actions in the Story UI, then pauses"):
-            raise NotImplementedError
+            self.windows.publish(STORY_UI, OPENED, OPENED_IN_STORY_UI)
         with then("the Knowledge Graph app shows the story Toggle Formats open and the epic Keep Chosen Formats Across Actions closed"):
-            raise NotImplementedError
+            # A child's nodes opened and closed are followed by the parent too: opening is followed both ways.
+            expect(openings(self.windows, GRAPH)).to(equal([OPENED_IN_STORY_UI]))
         with and_("the Story UI tells the session and the hub once each, after the pause, and the tree is not read again"):
-            raise NotImplementedError
+            pending(PAGE_OPENED)
     with scenario("A pane turned off keeps the nodes it opens and closes to itself"):
         with given("the guidance panel is open on the repo abd-cdd, with the Story UI and the Knowledge Graph app on"):
-            raise NotImplementedError
+            self.windows = Windows(clock=Clock())
+            self.windows.join(GRAPH, "knowledge-graph", "Knowledge Graph")
+            self.windows.join(STORY_UI, "story-ui", "Story UI")
         with and_("the Knowledge Graph app is the parent, and the Story UI's toggle shows Off"):
-            raise NotImplementedError
+            self.windows.choose_sync(GRAPH, PARENT)
+            self.windows.choose_sync(STORY_UI, OFF)
         with when("the Person presses Collapse All in the Story UI"):
-            raise NotImplementedError
+            self.windows.publish(STORY_UI, OPENED, OPENED_IN_STORY_UI)
         with then("the Knowledge Graph app shows its nodes open and closed as before"):
-            raise NotImplementedError
+            expect(openings(self.windows, GRAPH)).to(equal([]))
