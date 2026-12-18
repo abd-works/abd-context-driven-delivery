@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "hooks": {
+    "afterAgentResponse": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "beforeReadFile": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "stop": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "subagentStart": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ],
+    "subagentStop": [
+      {
+        "command": "C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe -u C:\\dev\\abd-context-driven-delivery\\harness\\hooks\\hook_daemon.py",
+        "timeout": 30,
+        "failClosed": false
+      }
+    ]
+  }
+}

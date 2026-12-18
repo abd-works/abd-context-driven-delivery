@@ -1,0 +1,169 @@
+{
+  "handlers": [
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.diagnose.diagnose:Diagnose"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.document.document:Document"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.generate.generate:Generate"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.grill_context.grill_context:GrillContext"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.improvement.improvement:Improvement"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.iterate.iterate:Iterate"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.partition.partition:Partition"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.render.render:Render"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.satisfy.satisfy:Satisfy"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.sketch.sketch:Sketch"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "cdd_guidance.actions.validate.validate:Validate"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.builders.create_agent_toolset.create_agent_toolset:CreateAgentToolset"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.practices.agent_bdd.agent_bdd:AgentBdd"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.practices.bdd.bdd:Bdd"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.practices.clean_engineering.clean_engineering:CleanEngineering"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.practices.ddd.ddd:Ddd"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.practices.performance.performance:Performance"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.practices.stories.stories:Stories"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.practices.tdd.tdd:Tdd"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.practices.ux.ux:Ux"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "harness.guidance.practice_supplement:PracticeSupplement"
+    },
+    {
+      "event": "postToolUse",
+      "operation": "inject_rules",
+      "ref": "harness.guidance_actions.guidance_actions:GuidanceAction"
+    },
+    {
+      "event": "afterAgentResponse",
+      "operation": "ensure_mcp_server_after_agent_response",
+      "ref": "harness.mcp.server_hooks:CddServerHooks"
+    },
+    {
+      "event": "sessionStart",
+      "operation": "ensure_mcp_server_on_session_start",
+      "ref": "harness.mcp.server_hooks:CddServerHooks"
+    },
+    {
+      "event": "afterAgentResponse",
+      "operation": "after_agent_response",
+      "ref": "tools.prompt_log.prompt_log:PromptLog"
+    },
+    {
+      "event": "beforeReadFile",
+      "operation": "before_read_file",
+      "ref": "tools.prompt_log.prompt_log:PromptLog"
+    },
+    {
+      "event": "beforeSubmitPrompt",
+      "operation": "before_submit_prompt",
+      "ref": "tools.prompt_log.prompt_log:PromptLog"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "pre_tool_use",
+      "ref": "tools.prompt_log.prompt_log:PromptLog"
+    },
+    {
+      "event": "subagentStart",
+      "operation": "subagent_start",
+      "ref": "tools.prompt_log.prompt_log:PromptLog"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "on_pre_tool_use",
+      "ref": "tools.prompt_notify.prompt_notify:PromptNotify"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.patterns.cdd_architecture.cdd_architecture:CddArchitecture"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.patterns.cdd_claude_mod.cdd_claude_mod:CddClaudeMod"
+    },
+    {
+      "event": "preToolUse",
+      "operation": "refuse_hand_edit",
+      "ref": "cdd_guidance.patterns.lern_domain_driven.lern_domain_driven:LernDomainDriven"
+    }
+  ]
+}

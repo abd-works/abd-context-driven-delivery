@@ -264,6 +264,12 @@ Observed (`Ticket.close_choices`, `space/kanban/ticket.py`; `ticket.close_choice
 
 Observed (`Repo.clear_worktrees`, *WorktreeClearing* in `space/repo/worktree_clearing.py`; `/clear-worktrees`): removes each worktree whose branch is merged into main, its branch kept, deletes leftover worktree folders and git's record of worktrees whose folder is gone; keeps the main clone, the calling chat's worktree, and every worktree with commits not on main or work not committed, and answers what was removed and kept, each with why. The board's Clear Done Worktrees calls it.
 
+## (E) test
+
+### (S) --> test
+
+## (E) test 2
+
 # (E) Move Work Forward On Board
 
 The CDD Kanban shows every ticket in the repository. Story files are under `move-work-forward-on-board/` beside this map, one per sub-epic; the specs that run them stay in `space/kanban/`.

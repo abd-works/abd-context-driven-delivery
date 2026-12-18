@@ -1,0 +1,29 @@
+---
+alwaysApply: false
+description: "Whenever you name or re-nest describe/it signatures, change code that relies on those signatures, or change specifications that need this kind of rename. Follow these rules."
+globs: **/*spec.py,**/*_spec.py,**/*spec.ts,**/*.spec.shared.ts,**/*spec.js,**/*.spec.shared.js,**/*-sketch.md
+---
+
+#### Rules
+
+
+
+Whenever you name or re-nest describe/it signatures, change code that relies on those signatures, or change specifications that need this kind of rename. Follow these rules.
+
+If this change will not stay here, follow `practices/bdd.mdc`.
+
+- **`no-implementation`** — No assertions, mocks, production imports, helpers, or `beforeEach` / shared setup. The rule judges a spec still at behavior fidelity: once development has replaced every `BDD: SIGNATURE` marker with a test body that asserts, the spec is a finished test and its bodies belong there. Checked: the graph decides this rule, and what it finds is a violation.
+- **`framework-syntax`** — Refer to [`cdd_guidance/references/language-tools.md`](../../../references/language-tools.md) for the target language's syntax. One confirmed framework throughout. Do not mix Jest and Mamba constructs. Mark each signature with `BDD: SIGNATURE` until development replaces it; a finished spec carries none. Checked: the graph decides this rule, and what it finds is a violation.
+
+**Pass:**
+```typescript
+it('should apply a percentage discount to eligible items', () => {
+  // BDD: SIGNATURE
+});
+```
+
+**Fail:** any assertion, mock, import of production code, or helper inside the body.
+
+---
+
+<!-- Written by the CDD installer: the next install or /clean replaces or removes this file. -->

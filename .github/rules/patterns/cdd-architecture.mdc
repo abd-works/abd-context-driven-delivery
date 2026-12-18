@@ -1,0 +1,143 @@
+---
+alwaysApply: false
+description: "Whenever you create, alter, or delete a practice, the code that loads, saves, or renders a practice's model, a view that shows one, a model of an application's views, or code outside Python that reaches the CDD domain and the MCP tools it calls. Follow these rules."
+globs: cdd_guidance/practices/**,cdd_guidance/patterns/**,space/**/*.py,**/*-routes.ts,**/*-node.ts,**/*-client.tsx,**/*-view.tsx,**/*-tools.ts,**/*-adapter.ts,**/cdd-connection*.ts,**/.context/*-model.md,**/.context/*-model.drawio
+---
+
+## Shared rules
+
+
+
+Whenever you create, alter, or delete a practice, the code that loads, saves, or renders a practice's model, a view that shows one, a model of an application's views, or code outside Python that reaches the CDD domain and the MCP tools it calls. Follow these rules.
+
+If this change will not stay here, follow `practices/clean-engineering/clean-engineering-code.mdc`. The `practices/ddd/ddd-tactics.mdc` rules apply to the Python domain classes.
+
+### Favour defaults
+
+- **`favour-defaults`** — `PracticeGuidance` already assembles **overview**, **guidance**, **shared rules**, **fidelities**, **templates** (active format), **examples**, and optional **`model/{format}/`** adapters from `{domain}/{domain}.md` and co-located files. **Do not override** `module_dir`. Put the `.py` module inside the practice folder (`practices/stories/stories.py` is the model). **Do not** re-implement `instructions`, `scoped_markdown`, or `render`. Use **`PracticeGuidance.render`**, and set the class attribute `format_adapters` when the practice owns its formats' parse and render adapters; otherwise render defers to the active fidelity’s Clean Engineering companion. The session a practice works in gives it its folder and the places each fidelity writes; `space/session/.context/module-context.md` describes the session's folder, its workpath, and each practice's folder in it. The Partition action (`cdd_guidance/actions/partition/partition.md`) indexes a source by the **Scaffold** subsection of the practice's current fidelity, so write one for every fidelity: it says what the index lists.
+
+### Minimal Python module
+
+- **`minimal-python-module`** — Domain `.py` is thin: `@agent_toolset`, `class Domain(PracticeGuidance):`, class docstring `"""# Instructions"""` (builder/agent entry — detailed prose lives in `{domain}.md`). Pass **`fidelity`** and **`format`** through `super().__init__(...)`, and set the optional class attributes **`default_workspace_folder`** and **`format_adapters`**, since every instance of the practice shares them. Take no `path` or `session`: the session that works on the practice gives it its folder, so a practice built with its own would write somewhere the session does not know. Write no instruction members and no `key` of your own — `PracticeGuidance` reads the instructions from `{domain}.md` and keys the practice by its folder name (`PracticeGuidance.key`). Add **`@agent_tool`** / **`@Hook`** members only when the practice owns tools; **`inject_rules`** must appear on `tools` if chat edits should load practice rules.
+
+### Canonical practice markdown
+
+- **`canonical-practice-markdown`** — All practice prose lives in **`{domain-slug}.md`** with **`## Overview`**, **`## Guidance`**, **`## Shared rules`**, and **`## Fidelities`** (per-fidelity `#### Guidance`, `#### Rules`, optional `current` / `stage` YAML). Criteria are named bullets under Overview or fidelity Rules. **No** `reference/` folder duplicating action kits. **No** copying kit action prose into the practice md.
+
+### Compose other guidance in plain code
+
+- **`compose-like-normal-code`** — To use another practice or toolset, construct it directly (`from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering`). **No** `ToolsetLoader` for in-repo types. Prefer **Guidance actions** with multiple `guidance` entries over duplicating generate/repair bodies on the practice class.
+
+### Underscore folders and imports
+
+- **`underscore-folder-imports`** — Practice folders use underscores (`practices/clean_engineering/`) matching the Python import path. Hyphens in folder names break imports — avoid them.
+
+### Fidelity outputs
+
+- **`outputs-relative-to-the-session`** — Declare each fidelity's `outputs` as paths relative to the session's folder, with no `root`. Put `markdown` and `drawio` under `.context/` and code straight in the folder, because the session decides where work lives and a declared root would send every session's artifacts to one place in the repository.
+
+### A practice owns its formats
+
+These four rules hold for every practice, so they are written once here and checked by two specs that run over every practice, not copied into each practice's document.
+
+- **`every-declared-format-has-an-adapter`** — Every format a fidelity declares in its `outputs` has an adapter that reads it and writes it (`parse` and `render`), named in the practice's `format_adapters`, or in the Clean Engineering companion's when the practice has none of its own. `harness/guidance/format_adapter_spec.py` asks this of every fidelity and fails naming the format, because a declared format with no adapter offers a person a choice that answers nothing.
+- **`format-returns-what-went-in`** — Name one worked example for each fidelity, as `example:` in the fidelity's YAML block: a file of the practice's folder, or a folder of code files. `cdd_guidance/practices/format_trip_spec.py` renders that example to each format the fidelity declares and back, and compares what came back with what went in (`harness/guidance/format_trip.py`); add the new fidelity's context to that spec. A format nobody has taken there and back is found broken by the first person who picks it.
+- **`format-says-what-it-leaves-out`** — When a format holds less than the example, such as a drawing that holds no descriptions, say what it cannot hold and where that content is kept, as `leaves_out:` under the fidelity's YAML block, one sentence for each such format. The same spec fails a format that returns less and says nothing, because a person who picks a smaller format and renders it back loses content nobody told them about.
+- **`render-keeps-every-line`** — A render written onto a file already there keeps every line the file holds. An adapter's `reshape` places what it can; the Render action keeps the rest in the file, set apart, and names it in its result as `migrate`; a render that would lose a line fails by name and leaves the file as it was. Never save a format by replacing the file, because the file may hold work the model never knew.
+
+### A practice's graph reading
+
+- **`join-nodes-by-identity`** — When the practice's graph reading (its *PracticeReading*) links two nodes, join them by what the node is: its file, its class, its language. Use the name only inside that, such as the `add` of `Cart` in `cart.py`, and never a shared name alone. A name alone linked a Python step to a TypeScript operation and `super().__init__` to every `__init__` in the project, so rules judged links that were never in the code.
+
+### Practice folder layout
+
+- **`domain-folder-layout`** — One folder per practice. The `.py` module lives **inside** that folder (e.g. `practices/agent_bdd/agent_bdd.py`, `patterns/cdd_architecture/_examples/car_chronicle/car_chronicle.py`). Same folder holds `{domain-slug}.md`, `_examples/examples.md`, optional `templates/` (artifact templates), optional `model/{format}/`, optional `client/`, optional `scanners/`. Repair fixtures: `_examples/<descriptive-folder>/faultyAsset` and `repairedAsset`.
+- **`client-beside-the-model`** — Put what a practice runs in the browser in `client/`, a peer of `model/`. The installer writes the practice's generated client and base UI parts straight into `client/`: each node's client, one component for each field and each operation, and its whole view. Each app is a folder of `client/`, such as `stories/client/story_editor/` and `stories/client/story_explorer/`, holding the app's composition root and its view of each node, written by hand and kept and built from the generated parts beside it. An app owned by another module that shows every practice's nodes the same way, such as the Knowledge Graph app in `harness/graph`, draws each node with the generated whole view at the root of its practice's `client/`, and needs no folder in the practice. `model/` stays the domain and its formats' adapters, so a reader finds a format beside its parse and render, and an app beside the client and views it draws with.
+
+### Scaffold vs patch
+
+- **`scaffold-vs-patch`** — Folder missing or empty → create full tree from **`patterns/cdd_architecture/templates/practice/`**. Files already exist → add only missing pieces; **do not** overwrite good content or rebuild from scratch unless asked.
+
+### Do not duplicate content
+
+- **`do-not-duplicate-content`** — Do not re-create markdown the guidance layer already loads. Do not add parallel prose files for sections `PracticeGuidance` already resolves from `{domain}.md`. **Patch surgically** when fixing a practice.
+
+### PracticeGuidance class module
+
+- **`practice-guidance-class-module`** — `from harness.guidance.guidance import PracticeGuidance` and `from harness.agent_tools.agent_tools import agent_toolset`. Class docstring: `"""# Instructions"""`. **Subclass** `PracticeGuidance` (`class Domain(PracticeGuidance):`). The installer and the catalog find the practice through `@agent_toolset`, so it needs no other mark.
+
+### Format templates vs scaffold templates
+
+- **`format-vs-scaffold-templates`** — **`patterns/cdd_architecture/templates/practice/`** = meta scaffolds for **building new practices** (Python + md + examples); kept in this pattern's `templates/practice/`, all of them used, whatever the format. **`templates/`** inside each practice = artifact templates for generate/satisfy (format-aware). **`model/{format}/`** = parse/render adapters, named by the practice's `format_adapters`.
+
+### Reference extension example
+
+- **`reference-extension-example`** — **`patterns/cdd_architecture/_examples/car_chronicle/`** shows a minimal practice: `car_chronicle.py` beside `car_chronicle.md`, `car_chronicle-templates.md`, `_examples/examples.md`, repair fixtures, and **`output/`** with sample generated artifact (`output/driving-log.md`).
+
+### Examples and repair fixtures
+
+- **`examples-and-fixtures`** — `_examples/examples.md` for worked samples. Pair faulty/repaired assets under `_examples/<rule-or-scenario>/` for repair regression; see the repair action, `cdd_guidance/actions/improvement/repair.md`.
+
+### The knowledge graph and the practice's formats
+
+- **`practice-has-its-document`** — Give every practice class its `{practice}.md` beside it, with `## Overview`, `## Guidance`, `## Shared rules`, and `## Fidelities`. *PracticeGuidance* reads each section by its heading, so a missing document or section leaves the practice's fidelities and rules with nothing to read. A practice that builds on another, its class a subclass of that practice's class, reads a section its own document lacks from that practice's document, so the section needs to be in only one of them, as Agent BDD's fidelities are in BDD's. Checked: the graph decides this rule, and what it finds is a violation.
+- **`model-comes-from-the-reading`** — Get a practice's model from its reading of the session's knowledge graph, such as `StoriesReading.maps_as_read`, and parse a model's text only inside the practice's reading, model, and formats. A second parse reads a file the graph already holds, by rules of its own, and goes stale the moment the graph refreshes. The reads that stay, and why, are listed in the Overview. Checked: the graph decides this rule, and what it finds is a violation.
+- **`writes-go-through-render-or-node-lines`** — Write a change to a practice's file through the Render action or through the node's own lines, never by writing the file's text by hand. A hand write skips the format's adapter, so the next render undoes it or the next read misreads it.
+- **`model-wraps-the-graph`** — Load or create a practice's model on the session's knowledge graph, as `UxMap.create(graph)` does: the root model object given the graph, each model object standing on the graph's own node, so an operation on the model changes that node. A model built as a detached copy of the graph's nodes, edited, then saved by rendering its files and reading them back, is a second model that changes the graph only after a whole render and read.
+- **`edits-live-on-the-base-node`** — Put the edits every model shares on the base model node (`ModelNode`): rename, change a field, delete, move before a sibling, add under a parent, and its own lines in its file, written over, taken out, or put in after it. A practice's node class adds the type-safe operations its types allow, each built on the base edits, such as `Epic.add_sub_epic(sub_epic)` on the base node's add under a parent, so a caller can only make the changes the practice's model permits; it may also check its nodes and return the violations it finds. A format's node class adds only how that format writes the node's lines. Each edit then lives once, on the node it changes: a class that decides how every kind of edit is saved, apart from the nodes, has to be taught every new edit and every new format, and a caller given only the base edits can put a story under a step, which only the practice's type-safe operations refuse.
+- **`every-model-change-is-a-node-edit`** — Change a practice's model, whole or in part, only as edits of its nodes: a new story map is each epic, sub-epic and story added through its parent's node tool, and a rename, a move or a removal is the edit on that node. A change written as the file's text makes the graph read the file, and every file related to it, again, which took about 100 seconds for the story map, while a node edit changes the node in the graph and its own lines in the file and reads nothing again. Send more than one edit together in one call of `graph.batch`, each edit a node tool's name and its arguments, made in order: each file is written once, after the last edit, so fifty story edits take about as long as a few, where one call each spends a chat's round trip on every edit.
+- **`node-tools-cover-the-schema`** — Publish each node operation as an MCP tool: annotate the practice's node classes `@agent_toolset` and each operation `@agent_tool`, so `epic.new_story` and `story.rename` are tools, and set the model's `practice_class` to the practice. Together the tools make every edit of what the practice's `model/schema.yaml` holds on its nodes: a fact changed, a story's actor included; a link added, changed and removed; a child added, moved under another parent and removed, because an edit no tool makes can only be made by writing the file by hand. A node class says what is edited of it (`editable_fields`, `editable_links`, `child_kinds`, `movable_under`) and the base node makes the tools; `NodeToolCoverage` names each edit still without one.
+- **`hand-edit-of-a-model-file-is-refused`** — When the project sets `"refuse_hand_edits": true` in its `.context/config.json`, refuse an agent's Edit or Write of a model file through the one operation on `PracticeGuidance`, `refuse_hand_edit`, annotated `@hook("preToolUse")`. Refusal is off unless the project sets it, because one node tool call per node change is too slow for an agent changing many nodes at once: with it off, the agent may write a model file by hand, and the graph keeps the file's text, sees the change at the next write or `graph.synch`, and reads that file again. The files it guards are those a fidelity declares in markdown in its `outputs` and that fidelity's node tools write, such as `.context/story-map.md` and each scenarios file; a drawing a render writes and a story test's code stay open. Its refusal names the file, the practice and those tools, read from the annotations, so the list cannot drift from the code. The installer writes the hook for Cursor into `hooks.json`; Claude Code reaches the same Python through the cdd mod's `tool.call`, which asks `session.hand_edit_refusal` and denies with its reason. Write it nowhere else: a refusal kept in `.claude/`, `.cursor/` or a hooks file of its own drifts from the practice's outputs and tools. A person's own edits in their editor are not refused.
+- **`actions-name-each-fidelity-s-node-tools`** — Let each fidelity list its node tools in its instructions (`FidelityGuidance._node_tools_part`), so generate, render, iterate, satisfy and repair, which gather each listed fidelity's instructions, tell the agent which tools to use before it starts. An implementation or hardening fidelity lists every node tool of its practice (`PracticeNodeTools.every`), since its code declares every node type the fidelities before it designed, and tells the agent to use them first and write by hand only what no tool writes, such as a body. An agent told only the template writes the file by hand, and is then refused.
+- **`file-text-kept-once`** — Keep the text of a file a node writes in once, with the graph, so a node edits its lines in that text and writes the file once, never reading or rendering the whole file for one node. Before a write, compare the file's modification time and size with what was kept. When a hand changed the file since the graph read it, write nothing over it: the edit stays in the graph's change log, the chat is told the hand edit, and `graph.synch` reads that one file again and writes the edit onto it, never the files related to it. A node that reads its file for each edit reads a whole file for one line, and a kept text nobody checks writes over a change made outside the edit.
+- **`render-through-practice-formats`** — Render a model only through the practice's formats (`PracticeFormats`), one adapter per declared format. A render written beside them is a second converter that drifts from the first.
+- **`render-draws-from-the-graph`** — Draw a render from the model the knowledge graph holds, not from a parse of its own, so what a person sees in one format is what every other view shows.
+- **`views-read-the-session-graph`** — A view, such as the board, the story explorer, or a canvas, reads the session's knowledge graph through the practices' readings. A view that opens files keeps its own copy of the model and shows the old one after an edit.
+- **`fidelity-header-matches-schema`** — Name in each fidelity's YAML header only formats, outputs, and node types the practice's `model/schema.yaml` and formats hold. A header naming something the schema does not have offers a person a choice that does nothing.
+- **`schema-matches-reading`** — Declare in `model/schema.yaml` every node type and edge the practice's reading adds, and nothing it does not. A node type the schema does not declare carries no rules, so its problems are never reported.
+
+### Domain and state
+
+- **`domain-lives-in-python`** — Put every rule and decision in the Python domain class: what a state means, whether an action is allowed, what comes next. A rule written in another language is lost to the agent's tools and to every other door.
+- **`state-lives-behind-the-tool`** — Get every fact about a CDD object from its adapter, and keep no repository, store, or cache of it beside the state the adapter's last call returned. The agent changes that state without telling the application, so a copy goes stale.
+
+### One object, one set of generated classes
+
+- **`one-class-per-object`** — Each domain object has its own generated `{Object}Adapter` and `{Object}ClientGenerated` that call only that object's tools. Code that calls a tool by name, or posts to a tool's route by hand, has skipped the object's typed operation and hides which object owns it.
+- **`adapter-is-generated`** — The installer writes `CddConnection`, `{Object}`, `{Object}Adapter`, `{Object}ClientGenerated`, and `{object}Routes`, and nobody edits them or writes one by hand. Never subclass `{Object}ClientGenerated`: what a page would add belongs on the Python object, generated into the client. A hand-kept class drifts from Python, and the compiler then checks the wrong thing. The generated views are the exception: they only present what the client already does, so an application may copy one and change it.
+- **`views-are-a-starting-point`** — Compose a generated view into the application's own page, or copy it into the application's source and change it; never ship one as the page itself. It knows the object's fields and operations but nothing about the page it sits on.
+- **`edits-go-through-operations`** — A view changes a field only by calling the domain operation that changes it, and shows a field no operation changes as read-only. A view that writes a field directly decides in the browser what only Python may decide.
+- **`views-share-the-client-state`** — A view reads its object through `use{Object}(client)` and keeps no copy of the object's state. A second copy shows the old state after an operation returns.
+- **`annotate-toolsets-that-return-data`** — Annotate a toolset with `@language_adapter` when an application needs its results as data, and annotate its `@identity` when a tool loads one object. Annotating one that returns prompt text adds an adapter nobody can type.
+
+### One line from adapter to domain
+
+- **`one-line-to-the-domain`** — One adapter operation reaches one MCP tool, which calls one domain operation. Work spanning several calls belongs in a domain operation, so an agent and a person get the same result.
+- **`tool-matches-the-object`** — Name the toolset after the Python object it acts on, so the tool reads `ticket.move_next`. A tool named after the component gathers every object's operations into one class.
+- **`same-verb-across-layers`** — Use the same verb and noun from page to domain: `moveNext`, `/ticket/:ticket/move-next`, `ticket.move_next`, `Ticket.move_next`. A reader can then follow an action by searching one word.
+- **`tool-stays-thin`** — A tool finds the domain object, calls one operation, and returns the object it answers with; MCP sends that object's data fields. Logic in a tool cannot be reached by anything that calls the domain directly.
+
+### A model of an application's views
+
+- **`views-mirror-the-domain`** — Give each domain object a person acts on one `{Object}View`, and nest the views as the Python objects nest: a view of an object that holds others draws one view of each. A view named for a place on the screen, such as a toolbar, gathers several objects' controls and drifts from the domain the first time it changes.
+- **`ui-model-shows-three-layers`** — Draw a model of views in three columns, one row for each domain object: the application's view, the generated `{Object}ClientGenerated`, and the Python class, each view calling its own client across its row with the MCP tool named on the arrow to Python, and containment running down each column. A model that shows only the views cannot show that each button reaches one Python operation.
+- **`ui-model-leaves-out-generated-plumbing`** — Leave `{object}Routes`, `{Object}Adapter` and `CddConnection` out of a model of views; the tool's name on the client's arrow stands for them. They are generated, one for each client, and drawing them doubles the diagram without telling the reader anything the arrow does not.
+- **`views-are-kept-source`** — Mark each application view as written by hand and kept, and name the `{Object}ViewGenerated` it started from. A reader who takes the views for generated output expects an install to change them and edits the wrong file.
+- **`view-state-lives-in-the-domain`** — A view holds only the typed generated client of the domain object it shows, and every state it shows, such as what is toggled, filtered, opened or selected, is a field and an operation of that Python object, reached through the client's MCP tool; a field the domain lacks is added to it, such as show rules as a toggle on the Graph. Model each application's composition root, which wires the clients to the views and holds no object's state, and no view model or page-only subclass of a generated client. State kept in the page is hidden from the agent and every other view, and nothing checks it against Python.
+- **`ui-model-shows-the-composition`** — Add a wireframe of each window or panel the model changes, each region labelled with the view that draws it. Without it the reader has a class diagram and still cannot say where any view appears on screen.
+- **`moved-functions-leave-the-old-views`** — When a model moves a function into one view from others, say in each other window what it removes, and remove it in the same change. Two controls for one operation in two windows soon disagree, and the person cannot tell which one is right.
+
+### Contract and failure
+
+- **`annotate-what-typescript-reads`** — Annotate each property another language reads with `@data_field`, and annotate each MCP operation on an annotated toolset with the domain class it returns. A plain `dict[str, Any]` generates an open record, which the compiler cannot check.
+- **`calls-finish-in-ten-minutes`** — Keep every operation within the ten-minute limit, and fix one that needs longer instead of raising the limit. A page that waits longer than that looks broken, and a raised limit hides the slow operation.
+- **`report-progress-on-long-calls`** — An operation that takes more than a few seconds calls `report_progress` at each step, and the page shows them with `ProgressViewGenerated`. A page with no news looks the same as one that has stopped.
+- **`read-files-through-the-file-manager`** — Show a file through the session's `FileManager` and its source view, and annotate a file field `Annotated[str, SourceFile]`. A read operation or a file viewer written for one object is a second copy of what every application shares.
+- **`fail-loud-on-mcp`** — When a call fails or the server is missing, show the person what failed and how to fix it. Drawing old state as if it were current misleads them into acting on it.
+
+### Testing
+
+- **`test-the-adapter-against-real-cdd`** — Tests that call `{Object}Adapter` run against a real cdd server on a throwaway project. A stubbed tool would pass after the Python changed.
+- **`act-on-a-throwaway-project`** — Any test that moves, closes, or commits runs on a throwaway project with no real remote, because these tools really commit and push.
+
+<!-- Written by the CDD installer: the next install or /clean replaces or removes this file. -->

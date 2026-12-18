@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "cdd": {
+      "type": "http",
+      "url": "http://127.0.0.1:47800/mcp",
+      "headers": {
+        "X-CDD-Project": "C:\\dev\\abd-context-driven-delivery"
+      }
+    }
+  }
+}

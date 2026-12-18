@@ -1,0 +1,71 @@
+---
+alwaysApply: false
+description: "Whenever you create, alter, or delete a Claude Code mod that views the CDD domain, or the MCP tools it calls. Follow these rules."
+globs: **/pane/hooks/**,**/pane/types/**,**/pane/.claude-plugin/**
+---
+
+## Shared rules
+
+
+
+Whenever you create, alter, or delete a Claude Code mod that views the CDD domain, or the MCP tools it calls. Follow these rules.
+
+If this change will not stay here, follow `practices/clean-engineering/clean-engineering-code.mdc`. The `practices/ddd/ddd-tactics.mdc` rules apply to the Python domain classes.
+
+### Domain and layout
+
+- **`domain-lives-in-python`** — Put every rule and decision in the Python domain class: what a state means, whether an action is allowed, what comes next. A rule written in the mod is lost to every other IDE and to the agent's own tools.
+- **`state-lives-behind-the-tool`** — Get every fact from an MCP tool, and keep no store, repository class, or cache in the mod. How the domain keeps its state is the domain's decision, and a second copy in the mod drifts from the real one.
+- **`pane-lives-beside-its-domain`** — Keep a mod in a `pane/` folder beside the Python it views, such as `harness/<domain>/pane/`, so a change to the domain and its view is one reviewable change.
+- **`domain-folder-in-the-mod`** — Put each domain component's client, views, and surface modules in `pane/hooks/<domain>/`, with one `<object>-client.ts` for each client and kebab-case `<screen>-view.tsx`. One folder per component keeps `register.tsx` from becoming the whole mod.
+- **`boot-only-in-register`** — `register.tsx` connects events to clients and views and holds nothing else, so the file a reader opens first shows what the mod reacts to.
+
+### Client and contract
+
+- **`client-mirrors-python-domain`** — Name each client after the Python class it mirrors, such as `TicketClient` for `Ticket`, and its members in camelCase, so one word finds the concept in both languages. A client named after the toolset would gather every object's operations into one class.
+- **`client-only-displays`** — `{Object}Client` takes the JSON and nothing else, and exposes properties for display. `claude plugin validate` refuses `$` passed to a constructor or a method, so an object holding `$` never loads.
+- **`actions-are-plain-functions`** — Write each action as a plain function exported from the client's file, taking `$` first and the client it acts on next, such as `moveNext($, ticket)`, and write each view as a plain function that takes `$`. Use a `function` declaration, not a `const` holding an arrow function: past an import the engine follows `$` only into a function declaration, and it can then see every `$` call a press leads to.
+- **`mirror-only-what-the-mod-uses`** — Add a property only when a view paints it and an action only when a person or the agent triggers it. Everything else stays in Python, because each mirrored member is one more thing to keep in step.
+- **`contract-comes-from-the-adapter`** — Import `{Object}Data` from the language adapter with `import type`, and write no copy of it. It is generated from the Python, so a hand-kept type drifts from the real shape. A type import leaves nothing in the module the engine loads. The atom types in `pane/types/index.d.ts` wrap the imported data and never repeat its fields.
+- **`mcp-call-follows-the-shared-rules`** — The one `$.mcp.call` helper in a client's file reads the reply the way the shared TypeScript files do: a reply that is not JSON, or one flagged `isError`, is a failure, and a failed call is reported with the server's own text. The `@cdd` `CddConnection` in `cdd-connection.ts` does the same for an application, so a mod and an application do not disagree on what a failure is.
+- **`client-shapes-for-display`** — A client may format: labels, colours, ages, and addresses. If the line changes what is true or what may happen, it belongs in Python.
+- **`property-casing-transform`** — `snake_case` in Python and JSON, `camelCase` on the client. The client converts once, when it is built, so views never see two spellings.
+
+### One line from view to domain
+
+- **`one-line-from-client-to-domain`** — One action calls one MCP tool, which calls one domain operation. Work spanning several calls belongs in a domain operation, so the agent's tools and the mod do the same thing.
+- **`tool-matches-the-object`** — Name the toolset after the Python object it acts on, so the MCP tool reads `ticket.move_next`. A tool named after the component gathers every object's operations into one toolset, and a reader searching for `ticket` misses it.
+- **`same-verb-across-layers`** — Use the same verb and noun from client to domain: `moveNext`, `ticket.move_next`, `Ticket.move_next`. A reader can then follow an action by searching one word.
+- **`preserve-arg-names-across-layers`** — Argument names stay the same across layers, with only the casing changing. Renaming at a boundary hides which value is which.
+- **`tool-stays-thin`** — A tool operation finds the domain object, calls one operation, and returns the object it answers with, which MCP sends as its data fields. Logic in a tool cannot be reached by anything that calls the domain directly.
+- **`mcp-calls-only-on-the-client`** — `$.mcp.call` appears only in a client's file, in one function its actions share. Views and Boot call actions, so there is one place to handle a failed call.
+- **`fail-loud-on-mcp`** — When a call fails or the server is missing, show the person what failed and how to fix it. Drawing old state as if it were current misleads them into acting on it.
+- **`every-action-reaches-the-agent-the-same-way`** — A person and the agent trigger the same MCP tool, so what the mod shows and what the agent does cannot disagree.
+
+### State and drawing
+
+- **`atoms-hold-json`** — An atom holds the JSON a tool returned, and each draw builds a client from it. `$.state` outlives a reload, so an instance stored there would run old code.
+- **`atoms-stay-in-their-file`** — Declare, read, and write an atom in one file, and export a function such as `currentTicket($)` for other files. The engine's scan cannot follow an atom imported from another file, so `claude plugin validate` refuses it.
+- **`declare-every-atom`** — Declare each atom in `PluginState` in `pane/types/index.d.ts`, and give it a `shape` when its form changes. `claude plugin validate` holds the module to that contract, and old stored values reach new code.
+- **`no-state-in-module-variables`** — Keep what a drawing reads in an atom. Module variables start over on every reload, so the pane would lose its place.
+- **`refresh-on-engine-events`** — Boot calls the tool again on each engine event that can change what the mod shows, such as a prompt or a tool call. The agent changes state without telling the mod, so the mod must ask.
+- **`views-render-only`** — A view paints a client and calls its actions. It holds no `$.mcp.call`, no rule, and no atom write.
+- **`size-to-the-pane`** — Size a tree to `e.props.bodyColumns`, which excludes what the engine draws over, so nothing is cut off.
+- **`key-every-listed-button`** — Give every Button in a list its own `key`. A Button's key defaults to its label, and a surface finds a Button again by that key after a redraw.
+- **`surface-module-for-region-press`** — Use a `ClientModule` only for what a Button cannot do. Its `surface.post` reports to the pane, and the pane calls the action, so the line stays straight.
+- **`size-a-client-exactly`** — Give a `Client` an explicit `height` and truncate its lines. A region left to measure wrapped text is laid out at the wrong height, draws over what sits below it, and those controls stop answering presses. Keep Buttons in the pane's own tree, where `claude plugin test` can press them.
+- **`consistent-view-naming`** — View functions end in `View`, and screen filenames stay kebab-case.
+
+### Engine hooks
+
+- **`hooks-pass-through`** — A hook that only observes calls `next(e)` and returns its result, so the engine and the plugins beneath still run.
+- **`agent-context-comes-from-the-client`** — `prompt.compose`, the status line, and the band read the same client as the views, so a person and the agent are told the same thing.
+
+### Testing
+
+- **`identical-signatures-across-languages`** — Give each tool behaviour a front-end test with the same signature as its Mamba spec, so `should show the ticket in the next stage` is written once in each language. A signature on one side only shows a behaviour that is untested on the other.
+- **`spec-the-tool-boundary`** — Each MCP operation has a tool spec that asserts the JSON the contract promises, because that is what keeps two languages in step.
+- **`prove-it-on-the-real-surface`** — Give what a person sees a third layer, a `*_surface_heavy_spec.py` beside the domain, with the same signatures as `claude plugin test` and a different implementation: it runs the real mod against the real MCP server and measures where things landed, through UI Automation on the desktop and a real session on the terminal. The test kit stands for the engine and stubs the server, so it cannot see a pane that shrank, a control past a card's edge, or a stubbed answer that no longer matches Python. Run it only on a surface that has reloaded the current mod and server, because an open pane keeps drawing the code it started with.
+- **`test-the-mod-through-the-engine`** — Test each signature through the mounted pane with `claude plugin test`, which runs the hooks and mounts the pane with stubbed MCP: press what a person presses and assert what they see or which tool was called. Seed what an earlier version stored, so a reload meets real old values. Calling client and view objects directly would pass while the pane itself is broken.
+
+<!-- Written by the CDD installer: the next install or /clean replaces or removes this file. -->

@@ -1,0 +1,18 @@
+---
+alwaysApply: false
+description: "Whenever you set, measure or change a speed or memory target, or change code to make something faster or smaller. Follow these rules."
+globs: **/*heavy*,**/*benchmark*,**/*.story.test.*,**/*_story.test.*,**/story-map.md,**/.context/performance/**
+---
+
+## Shared rules
+
+
+
+Whenever you set, measure or change a speed or memory target, or change code to make something faster or smaller. Follow these rules.
+
+- **`every-combination-measured`** — Before measuring anything, write the table of every combination to `.context/performance/combinations.md`, worked out from the solution's domain model, operations and entry points. A combination is each thing the solution keeps × each operation on it × each way in × each dataset size × each set of parts the operation touches together. Measure each cell against the target the person sets, and call the work done only when the count above the table is zero. A combination nobody listed is never measured, and its slowdown is found by the first person who waits on it. Judged: a judge or a person reads the table's count and its unmeasured cells to decide.
+- **`budget-raised-only-by-person`** — Loosen a target only on the person's word, recorded as `raised_by` with the next fact measured against it. The graph reports a target looser than the limit its latest fact was measured against when that fact records no person's word. A budget raised to make a test pass hides the slowdown it was set to catch. Checked: the graph decides this rule, and what it finds is a violation.
+- **`targets-watched-while-running`** — Hold every target while the product runs, not only in its budget test: measure each action whole, over every call it takes, against the limit its target writes, and keep every limit passed in the product's log. Tell the person only what stops somebody's work: an action that takes 10 seconds or more, about as long as a person keeps their attention, or never ends, or a machine with no memory left. Mark an action whose ordinary work takes minutes as a long one, with a limit of minutes, because ordinary work told as slow hides the real waits. Leave out of when an action is told the seconds it waited for a first read, such as one just after a restart, because it comes once. Name an action that only waited behind another by that other one's work, so one cause is told once. Put each cause on the one open card marked as about slow actions and make a card only when there is none, because a card for every small overrun fills the queue faster than anybody empties it. Find the cause from a profile before anything is changed. A slowdown on the person's own data is never seen by a test on a small dataset, and a fix made without a profile leaves its cause in place. Judged: a judge or a person reads what the product watches, and each fix of a limit passed, to decide.
+- **`optimisation-cites-profile`** — Make a change for speed or memory only against a missed target, and name in its commit the profile that showed where the time or memory went. A change made without a profile speeds up what nobody measured and often leaves the real bottleneck as it was. Judged: a judge or a person reads each change to decide.
+
+<!-- Written by the CDD installer: the next install or /clean replaces or removes this file. -->
