@@ -394,6 +394,49 @@ describe('Follow An Edit Made In A Chat', () => {
       expect([read.filter(call => call === 'graph-trees'), server.posts.slice(before).filter(post => post.path.endsWith('/graph-branch')).map(post => post.body.node_id)]).toEqual([[], [root.node_id]])
     })
   })
+
+  // Card 17d7688e8ff0, B1 for the File Explorer: a hidden graph list reads nothing, and once shown again reads only what
+  // the edits it missed changed.
+  describe("with checkout-flow's graph read and the files listed in folders again", () => {
+    const graphReads = (server: FakeFilesServer, before: number) => server.posts.slice(before).filter(post => post.path.endsWith('/graph-trees') || post.path.endsWith('/graph-branch')).map(post => `${post.path.split('/').pop()} ${post.body.node_id ?? ''}`.trim())
+
+    it('should read nothing of the graph for a node a chat renamed while the graph list is hidden', async () => {
+      const { page, server, stop } = await showingGraph()
+      const root = (page.state.graph.trees ?? [])[0].node
+      page.fileBar.show('folders')
+      await settled()
+      const before = server.posts.length
+      server.chatEdited([{ practice: root.practice, path: 'checkout', path_after: 'check-out' }])
+      await settled()
+      stop()
+      expect(graphReads(server, before)).toEqual([])
+    })
+
+    it('should read again only the practice root above it once the graph list shows again, never the trees whole', async () => {
+      const { page, server, stop } = await showingGraph()
+      const root = (page.state.graph.trees ?? [])[0].node
+      page.fileBar.show('folders')
+      await settled()
+      const before = server.posts.length
+      server.chatEdited([{ practice: root.practice, path: 'checkout', path_after: 'check-out' }])
+      await settled()
+      page.fileBar.show('graph')
+      await settled()
+      stop()
+      expect(graphReads(server, before)).toEqual([`graph-branch ${root.node_id}`])
+    })
+
+    it('should read nothing of the graph once shown again when no edit came while it was hidden', async () => {
+      const { page, server, stop } = await showingGraph()
+      page.fileBar.show('folders')
+      await settled()
+      const before = server.posts.length
+      page.fileBar.show('graph')
+      await settled()
+      stop()
+      expect(graphReads(server, before)).toEqual([])
+    })
+  })
 })
 
 describe('Filter Graph Like The File List', () => {

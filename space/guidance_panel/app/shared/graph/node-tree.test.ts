@@ -244,4 +244,98 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
       expect(reads.asked.map((asked) => asked.split(' ')[0])).toEqual(['graph_trees', 'graph_violation_totals']);
     });
   });
+
+  // Card 17d7688e8ff0, B1 for the File Explorer: when to read moves out of the app's graph list into the base.
+  describe('a want the pane says may have changed (wantChecked)', () => {
+    it('should read the trees whole on the first check, and not again while the want stays the same', async () => {
+      const reads = new FakeReads();
+      const { tree, whole } = treeWanting(reads, { current: STORIES });
+      tree.wantChecked();
+      await settled();
+      tree.wantChecked();
+      await settled();
+      expect([reads.asked, whole.count]).toEqual([['graph_trees'], 1]);
+    });
+
+    it('should read the trees whole again for what the answer depends on beside the files and filter, such as the areas laid over the graph', async () => {
+      const reads = new FakeReads();
+      const want = { current: { ...STORIES, answeredFor: 'areas 0' } as TreeReadWith | null };
+      const { tree } = treeWanting(reads, want);
+      tree.wantChecked();
+      await settled();
+      want.current = { ...STORIES, answeredFor: 'areas 1' };
+      tree.wantChecked();
+      await settled();
+      expect(reads.asked.filter((asked) => asked === 'graph_trees')).toEqual(['graph_trees', 'graph_trees']);
+    });
+  });
+
+  describe('a pane hidden and shown again', () => {
+    async function hiddenTree(reads: FakeReads, want: { current: TreeReadWith | null } = { current: STORIES }) {
+      const shownPane = { current: true };
+      const { tree, whole } = treeWanting(reads, want);
+      tree.shownBy(() => shownPane.current);
+      tree.wantChecked();
+      await settled();
+      reads.asked.length = 0;
+      shownPane.current = false;
+      tree.wantChecked();
+      return { tree, whole, shownPane };
+    }
+
+    it('should read nothing for an edit of the graph while hidden', async () => {
+      const reads = new FakeReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
+      const { tree } = await hiddenTree(reads);
+      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
+      expect(reads.asked).toEqual([]);
+    });
+
+    it('should read again only the entries the edit it missed changed once shown again, never the trees whole', async () => {
+      const reads = new FakeReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
+      const { tree, whole, shownPane } = await hiddenTree(reads);
+      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
+      shownPane.current = true;
+      tree.wantChecked();
+      await settled();
+      expect([reads.asked, whole.count, tree.trees.nodeOf('id:sell-books/fill-cart/add-books')?.name]).toEqual([['graph_branch id:sell-books/fill-cart'], 1, 'add-books']);
+    });
+
+    it('should read nothing once shown again when it missed no edit and the want stayed the same', async () => {
+      const reads = new FakeReads();
+      const { tree, shownPane } = await hiddenTree(reads);
+      shownPane.current = true;
+      tree.wantChecked();
+      await settled();
+      expect(reads.asked).toEqual([]);
+    });
+
+    it('should read nothing for a want changed while hidden, and the trees whole once shown again', async () => {
+      const reads = new FakeReads();
+      const want = { current: STORIES as TreeReadWith | null };
+      const { tree, shownPane } = await hiddenTree(reads, want);
+      want.current = { ...STORIES, paths: ['other.md'] };
+      tree.wantChecked();
+      await settled();
+      const whileHidden = [...reads.asked];
+      shownPane.current = true;
+      tree.wantChecked();
+      await settled();
+      expect([whileHidden, reads.asked.filter((asked) => asked === 'graph_trees')]).toEqual([[], ['graph_trees']]);
+    });
+  });
+
+  describe("a whole read followed for the cdd server's progress", () => {
+    it('should show each step the cdd server reports while the read is out, and that it reads no longer once it lands', async () => {
+      const reads = new HeldReads();
+      const { tree } = treeWanting(reads, { current: STORIES });
+      const progress: { isReading: boolean; log: string[] }[] = [];
+      const api = { post: async <Result>() => [{ tool: 'session.graph_trees', message: 'load: 1/2 stories' }] as Result };
+      tree.progressFrom(api, (reading) => progress.push(reading), 1);
+      const reading = tree.readWanted();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      reads.out.shift()!();
+      await reading;
+      expect([progress[0], progress.at(-1), progress.some((each) => each.log.includes('load: 1/2 stories'))]).toEqual([{ isReading: true, log: [] }, { isReading: false, log: ['load: 1/2 stories'] }, true]);
+    });
+  });
 });

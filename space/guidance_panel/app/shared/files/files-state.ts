@@ -31,12 +31,11 @@ export type SelectedNode = { nodeId: string; lines: RangeData; isViolation?: boo
 export type LinkedFileState = { path: string; anchor: string; lines: { start: number; end: number }[]; file: SessionFileData | null }
 
 // The graph view of the file bar: the practice trees of the session's graph holding only the nodes of the files the bar
-// lists, read for those files (readFor names them), with the branches a person opened read into them and every edit
+// lists, read for those files, with the branches a person opened read into them and every edit
 // sent drawn on them, the nodes open, the lines asked for in the whole files open (selected), the cdd server's progress
 // reports while a read is under way, whether it failed, and what the pane says of the edits sent (saving).
 export type FilesGraphState = {
   trees: ExplorerEntryData[] | null
-  readFor: string
   openNodes: string[]
   selected: SelectedNode[]
   log: string[]
@@ -44,7 +43,7 @@ export type FilesGraphState = {
   saving: Saving
 }
 
-export const NO_GRAPH: FilesGraphState = { trees: null, readFor: '', openNodes: [], selected: [], log: [], isReading: false, saving: { state: 'idle' } }
+export const NO_GRAPH: FilesGraphState = { trees: null, openNodes: [], selected: [], log: [], isReading: false, saving: { state: 'idle' } }
 
 // Which files the page lists, as the session's guidance selection keeps it (files_shown) for every pane: all, every file
 // in the session's folders; session, every file of the stages, practices and formats on; changes, those changed since

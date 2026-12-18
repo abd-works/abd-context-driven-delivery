@@ -1,7 +1,7 @@
-import { CddCallRefused, type BatchEdit, type CddApi, type CddProgress } from '@cdd/cdd-shared'
+import { CddCallRefused, type BatchEdit, type CddApi } from '@cdd/cdd-shared'
 import { DrawnEdits, type PageSending } from '@cdd/harness/graph/drawn-edits'
-import { NodeTree } from '@cdd/harness/graph/node-tree'
-import type { ChangesShown, GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
+import { NodeTree, type TreeReadWith } from '@cdd/harness/graph/node-tree'
+import type { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { GraphClientGenerated, type BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '../source/violation-prompt'
@@ -16,11 +16,6 @@ import type { ChosenNodes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
 import { listAnswered, reasonOf, saidBy } from './reason'
-
-// How often a read under way asks the cdd server what it is doing, in milliseconds.
-const PROGRESS_EVERY = 400
-const pause = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds))
-
 
 // Which Fix was pressed in the graph view: Fix all names neither, Fix rule the rule, Fix this one the rule and its node.
 export type GraphFix = { rule?: string; nodeId?: string }
@@ -44,12 +39,13 @@ export function ruleTitleOf(rule: RuleOnNodeData): string {
 }
 
 // The graph view of the Files app's file bar: the session's graph holding only the nodes of the files the bar lists, so
-// it is filtered as the file list is, read again whenever the bar lists other files, showing the cdd server's progress
-// while it reads. It shows the trees through its edits (DrawnEdits, as the Knowledge Graph's trees): each read lands
-// on them, each branch a person opens is read into them, and an edit, such as a node removed, is drawn on them at once
-// and said Saving, Saved or Not saved. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
+// it is filtered as the file list is. It says what it wants the trees read with and whether it shows (wantedBy, shownBy),
+// and the base reads them when it decides (NodeTree), showing the cdd server's progress while it reads. It shows the
+// trees through its edits (DrawnEdits, as the Knowledge Graph's trees): each read lands on them, each branch a person
+// opens is read into them, and an edit, such as a node removed, is drawn on them at once and said Saving, Saved or Not
+// saved. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
 // the chat chosen for messages. Everything it shows is the session's answer, held in the store.
-export class FilesGraph implements ChangesShown<ChangedNodeData> {
+export class FilesGraph {
   // How many times the page changed the session's areas, which the session narrows its graph's trees to.
   private areaChanges = 0
   // The patterns the panel has on, which the session lays over its graph.
@@ -57,14 +53,11 @@ export class FilesGraph implements ChangesShown<ChangedNodeData> {
   // The trees as the graph last read them, with every edit the page sent drawn on them, whichever pane made it, which the
   // graph list shows and the node views of its entries send their edits through (EditsSentThrough).
   readonly edits: DrawnEdits<ExplorerTrees>
-  // The trees as the base reads them: whole when the list's files or filter change, a branch when opened, and only the
-  // entries an edit of the graph changed after it (NodeTree).
+  // The trees as the base reads them: whole when the list's files, areas or patterns change, a branch when opened, and
+  // only the entries an edit of the graph changed after it, nothing while the list is hidden (NodeTree).
   readonly tree: NodeTree<ChangedNodeData>
   // The trees shown now, with every edit sent since drawn on them.
   private treesNow = ExplorerTrees.NONE
-  // While the graph list is hidden: the page's following of the graph's changes, joined only to mark the list to read
-  // again when it next shows, since an edit came while it was hidden.
-  private whileHidden: { leave: () => void } | null = null
 
   constructor(
     private readonly store: FilesStore,
@@ -83,7 +76,10 @@ export class FilesGraph implements ChangesShown<ChangedNodeData> {
       this.store.change(({ graph }) => ({ graph: { ...graph, trees: shown.entries, saving } }))
     }, undefined, page, placeGiven)
     const failed = (reason: string, doing: string) => this.notices.fail(`The Files app did not read the session's graph: ${reason}`, doing, { kind: 'graph_view' })
-    this.tree = new NodeTree<ChangedNodeData>(this.edits, () => this.treesNow, () => this.session, failed, 'the Files app graph view', () => this.readWholeAgain())
+    this.tree = new NodeTree<ChangedNodeData>(this.edits, () => this.treesNow, () => this.session, failed, 'the Files app graph view', () => this.read())
+    this.tree.wantedBy(() => this.wanted)
+    this.tree.shownBy(() => this.store.state.fileBar.view === 'graph')
+    this.tree.progressFrom(this.api, ({ isReading, log }) => this.store.change(({ graph }) => ({ graph: { ...graph, isReading, log } })))
   }
 
   // The files the graph is read for: those the bar lists that are there to read.
@@ -96,9 +92,10 @@ export class FilesGraph implements ChangesShown<ChangedNodeData> {
     return this.store.state.isListing || this.fileBar.isReadingEveryFile
   }
 
-  // What the graph is read for: the files listed, the session's areas and patterns, so a change of any reads it again.
-  private get readKey(): string {
-    return `${this.paths.join('\n')}\n${this.areaChanges}\n${this.patterns}`
+  // What the trees are wanted read with: the files listed, with no node filter of its own, and the session's areas and
+  // patterns its answer depends on, so a change of any reads them again.
+  private get wanted(): TreeReadWith {
+    return { filter: NO_NODE_FILTER, paths: this.paths, answeredFor: `${this.areaChanges}\n${this.patterns}` }
   }
 
   // The page changed the session's areas: the trees are read again at once while the bar shows them, else when it next does.
@@ -107,77 +104,30 @@ export class FilesGraph implements ChangesShown<ChangedNodeData> {
     this.store.change(({ graph }) => ({ graph: { ...graph } }))
   }
 
-  // Reads the graph whenever the bar shows it for files or a node filter it was not read for, such as a practice turned
-  // off, the Changed button pressed or operations chosen. Answers what stops it.
+  // Says the base each change of the page, which may change what the list wants or whether it shows, and joins the
+  // page's following of the graph's changes. Answers what stops both.
   follow(): () => void {
-    const readWhenStale = () => {
-      const { fileBar, graph } = this.store.state
-      if (fileBar.view === 'graph' && !graph.isReading && graph.readFor !== this.readKey) void this.read()
-    }
-    readWhenStale()
-    const unsubscribe = this.store.subscribe(readWhenStale)
-    this.whileHidden?.leave()
-    this.whileHidden = null
-    const joined = this.changes.join(this)
+    const checked = () => this.tree.wantChecked()
+    checked()
+    const unsubscribe = this.store.subscribe(checked)
+    const joined = this.changes.join(this.tree)
     return () => {
       unsubscribe()
       joined.leave()
-      this.whileHidden = this.changes.join({ changedAt: async () => this.cameStale(), rootsChanged: async () => this.cameStale() })
     }
   }
 
-  // The entries showing the nodes an edit of the graph changed are read again, never the trees whole.
-  async changedAt(changed: ChangedNodeData[]): Promise<void> {
-    await this.tree.changedAt(changed)
-  }
-
-  async rootsChanged(): Promise<void> {
-    await this.tree.rootsChanged()
-  }
-
-  // An edit came while the graph list was hidden: it reads its trees again when it next shows.
-  private cameStale(): void {
-    this.whileHidden?.leave()
-    this.whileHidden = null
-    this.store.change(({ graph }) => ({ graph: { ...graph, readFor: '' } }))
-  }
-
-  // An edit no entry shown can hold: the trees are read whole again while the list shows, else when it next shows.
-  private async readWholeAgain(): Promise<void> {
-    if (this.store.state.fileBar.view === 'graph') return this.read()
-    this.cameStale()
-  }
-
-  // Reads the trees, following the cdd server's progress until they arrive.
-  // A read that fails, or answers anything other than what the tool returns, goes to the page's failures, told on the
-  // guidance panel's error icon and to the chat, and leaves no trees, in
-  // the edits as on the page, so an edit sent after it is drawn on no trees, never on those read before.
+  // Reads the trees whole for what the list wants, as the base decides or the Person asks: a read that fails, or answers
+  // anything other than what the tool returns, goes to the page's failures, told on the guidance panel's error icon and to
+  // the chat, and leaves no trees, in the edits as on the page, so an edit sent after it is drawn on no trees, never on
+  // those read before.
   async read(): Promise<void> {
-    const paths = this.paths
-    const readFor = this.readKey
-    const isStill = () => this.store.state.graph.readFor === readFor
-    this.store.change(({ graph }) => ({ graph: { ...graph, readFor, isReading: true, log: [] } }))
-    void this.followProgress(readFor)
     try {
-      const said = await this.tree.read({ filter: NO_NODE_FILTER, paths }, isStill)
-      if (said?.rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${said.rebuiltBecause}`)
+      const said = await this.tree.readWanted()
+      if (said.rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${said.rebuiltBecause}`)
     } catch (failure) {
       this.tree.readNothing()
       this.notices.fail(`The Files app did not read the session's graph: ${reasonOf(failure)}`, 'Showing the graph view, calling session.graph_trees', { kind: 'graph_view' })
-    } finally {
-      if (isStill()) this.store.change(({ graph }) => ({ graph: { ...graph, isReading: false } }))
-    }
-  }
-
-  // Adds each new progress report to the log while the read for readFor is under way. A report that does not come is
-  // left out: the read itself still answers or fails.
-  private async followProgress(readFor: string): Promise<void> {
-    const isUnderWay = () => this.store.state.graph.isReading && this.store.state.graph.readFor === readFor
-    while (isUnderWay()) {
-      const reports = await this.api.post<CddProgress[]>('/cdd/progress', {}).catch(() => null)
-      const newest = reports?.at(-1)?.message
-      if (newest && isUnderWay()) this.store.change(({ graph }) => (graph.log.at(-1) === newest ? {} : { graph: { ...graph, log: [...graph.log, newest] } }))
-      await pause(PROGRESS_EVERY)
     }
   }
 
