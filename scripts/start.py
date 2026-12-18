@@ -50,7 +50,7 @@ class ServiceStart:
         self.processes = processes or RepoProcesses()
         self.answers = PingAnswers()
         self.repo = self.processes.repo
-        self.app = self.repo / "space" / "guidance_panel" / "app"
+        self.app = self.repo / "panel" / "apps" / "guidance_panel"
         self.logs = _SCRIPTS / ".run"
 
     def graph_app(self) -> int:

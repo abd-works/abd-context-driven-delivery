@@ -13,9 +13,9 @@ import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { afterAll, beforeAll, expect, vi } from 'vitest'
 
-import { FailureIconView } from '../../../../../space/guidance_panel/app/failure-icon-view'
-import { FailuresPaneView } from '../../../../../space/guidance_panel/app/failures-pane-view'
-import { failures } from '../../../../../space/guidance_panel/app/shared/page-failures'
+import { FailureIconView } from '../../../../../panel/apps/guidance_panel/failure-icon-view'
+import { FailuresPaneView } from '../../../../../panel/apps/guidance_panel/failures-pane-view'
+import { failures } from '../../../../../panel/apps/guidance_panel/shared/page-failures'
 
 export { failures }
 

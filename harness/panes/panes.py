@@ -19,7 +19,7 @@ _WIDTHS = "widths"
 # The one pane that takes several formats at once: while another is the parent, a format pressed is chosen alone.
 FILE_EXPLORER = "file-explorer"
 # Every pane of the page in its order from left to right: its kind, which names its UI's folder in the master app
-# (space/guidance_panel/app), its title, and whether the master app has that UI yet.
+# (panel/apps/guidance_panel), its title, and whether the master app has that UI yet.
 _PANES = (
     ("kanban", "CDD Kanban", False),
     ("story-ui", "Story UI", True),

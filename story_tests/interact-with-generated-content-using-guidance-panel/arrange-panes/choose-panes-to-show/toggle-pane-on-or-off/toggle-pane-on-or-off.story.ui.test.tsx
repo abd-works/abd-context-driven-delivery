@@ -9,7 +9,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, describe, expect, it } from 'vitest'
 
-import type { GuidancePanel } from '../../../../../space/guidance_panel/app/guidance-panel'
+import type { GuidancePanel } from '../../../../../panel/apps/guidance_panel/guidance-panel'
 import { BOARD, CONTENT_VIEWER, FILE_EXPLORER, GRAPH_FIXES, KNOWLEDGE_GRAPH, NODE_EDITOR, PanesServer, STORY_UI, openPage, pane, sharesShown, titlesShown } from '../../guidance-page-panes'
 
 // The switch of the pane titled title in the guidance panel's pane bar.

@@ -19,7 +19,7 @@ from harness.mcp.cdd_home import CDD_HOME_ENV
 from harness.mcp.spec_support import SpecServer
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-_APP = Path(__file__).resolve().parents[1] / "space" / "guidance_panel" / "app"
+_APP = Path(__file__).resolve().parents[1] / "panel" / "apps" / "guidance_panel"
 # The page's port and the web server's, as ports.json gives the first of each: the web server's moves with the page's.
 WEB_BELOW_PAGE = 5173 - 3000
 STARTS_WITHIN_SECONDS = 60

@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react';
 import { useGraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
 import type { ChangedNodeData } from '@cdd/space/session/session';
 
-import { STORY_MAP_PAGE } from '../../../../panel/apps/story_ui/story-map-page';
-import { FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_NODE_TYPES, FRAMED_READY, FRAMED_SAID, type FramedMessage } from '../../../../panel/apps/story_ui/story-map/story-map-framing';
+import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
+import { FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_NODE_TYPES, FRAMED_READY, FRAMED_SAID, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
 
 // The node types a graph filter of the guidance selection names (SelectionFollowed.graphFilter, as JSON); none named,
 // so every type shows, while every stage is chosen or the filter is not read yet.

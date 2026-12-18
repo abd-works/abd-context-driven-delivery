@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 import type { ChangedNodeData, ChangesShown, ChangesSpan, GraphChangesJoined } from '@practices/stories/web'
 
-// What passes between the Story UI and the guidance page that frames it as a pane (space/guidance_panel/app/story-ui):
+// What passes between the Story UI and the guidance page that frames it as a pane (panel/apps/guidance_panel/story-ui):
 // the Story UI hands the page each failure it meets, which the page shows on its error icon, where every pane's
 // failures are listed, and the page hands the Story UI the node types the stages chosen in the guidance panel show.
 // Both are windows of one origin, so each takes messages of that origin alone. A Story UI page opened on its own has no

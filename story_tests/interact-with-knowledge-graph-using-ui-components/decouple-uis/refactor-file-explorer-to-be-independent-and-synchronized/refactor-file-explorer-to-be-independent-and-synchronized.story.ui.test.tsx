@@ -12,10 +12,10 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import type { ExplorerEntryData } from '@cdd/space/session/session'
 
-import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
-import { FilesGraphView } from '../../../../space/guidance_panel/app/file-explorer/files-graph-view'
-import { WindowSyncBar } from '../../../../space/guidance_panel/app/shared/sync/WindowSyncBar'
+import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
+import { FilesGraphView } from '../../../../panel/apps/guidance_panel/file-explorer/files-graph-view'
+import { WindowSyncBar } from '../../../../panel/apps/guidance_panel/shared/sync/WindowSyncBar'
 import { WindowsHub } from '../windows-hub'
 
 const ADD_ONE_BOOK_ID = 'add-one-book'

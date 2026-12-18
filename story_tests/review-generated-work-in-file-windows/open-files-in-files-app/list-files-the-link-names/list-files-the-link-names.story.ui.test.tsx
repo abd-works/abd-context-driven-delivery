@@ -12,8 +12,8 @@ import { describe, expect, it } from 'vitest'
 import type { CddApi } from '@cdd/cdd-shared'
 import type { FileEntryData } from '@cdd/space/session/session'
 
-import type { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { openedInPanel, pageOf } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
+import type { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { openedInPanel, pageOf } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 
 const ORDER = 'src/checkout/order.py'
 const STORY_MAP = '.context/story-map.md'

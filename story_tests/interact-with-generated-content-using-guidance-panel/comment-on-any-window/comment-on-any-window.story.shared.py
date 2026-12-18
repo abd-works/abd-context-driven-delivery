@@ -9,7 +9,7 @@ space/kanban/review-files-in-viewer.story.shared.py on 2026-11-14, when the File
 Steps reach the session only through the namespace a tier hands them (`world.Ticket`, `world.Chat`), so the domain spec
 and the cdd tools spec replay the same steps. A file is named from the project, as the Files app names it.
 
-Covered by the guidance page's own specs (`space/guidance_panel/app/shared/files/*.spec.ts`), not here, because only the page shows them: the source
+Covered by the guidance page's own specs (`panel/apps/guidance_panel/shared/files/*.spec.ts`), not here, because only the page shows them: the source
 view drawing Python, a comment marker beside a line, opening a comment from its marker, a toast, the practice toggles,
 the page showing a file again once its comment is processed, a node with no path taking no comment, and how often
 the page asks for the comments while one is sent (Mark Comment Processed's asking scenarios, in the page-tier story

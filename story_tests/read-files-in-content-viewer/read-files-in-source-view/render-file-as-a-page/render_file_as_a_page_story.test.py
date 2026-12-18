@@ -15,7 +15,7 @@ CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
 # The example's notes/session.json: a session record kept in the project, outside its .sessions folder.
 STRAY_SESSION_FILE = "notes/session.json"
 # Scenarios only the page draws, run by the browser story test beside this one and the page's own spec.
-DRAWN_BY_THE_PAGE = "only the page draws it: render-file-as-a-page.story.ui_e2e_spec.py and space/guidance_panel/app/content-viewer/file-rendering.spec.ts run it"
+DRAWN_BY_THE_PAGE = "only the page draws it: render-file-as-a-page.story.ui_e2e_spec.py and panel/apps/guidance_panel/content-viewer/file-rendering.spec.ts run it"
 
 # Epic: Read Files In Source View
 # Orders: 0.14.0.2

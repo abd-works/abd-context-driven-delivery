@@ -21,8 +21,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { CddApi } from '@cdd/cdd-shared'
 import type { WindowMessageData } from '@cdd/harness/windows/windows'
 
-import { FOLLOW_EVERY_MILLISECONDS, WindowSync } from '../../../../space/guidance_panel/app/shared/sync/window-sync'
-import { WindowSyncBar } from '../../../../space/guidance_panel/app/shared/sync/WindowSyncBar'
+import { FOLLOW_EVERY_MILLISECONDS, WindowSync } from '../../../../panel/apps/guidance_panel/shared/sync/window-sync'
+import { WindowSyncBar } from '../../../../panel/apps/guidance_panel/shared/sync/WindowSyncBar'
 
 const WINDOWS = { 'file-explorer-1': 'File Explorer', 'content-viewer-1': 'Content Viewer', 'knowledge-graph-1': 'Knowledge Graph' }
 

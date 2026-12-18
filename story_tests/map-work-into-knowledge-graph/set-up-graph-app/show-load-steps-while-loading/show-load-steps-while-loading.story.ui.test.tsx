@@ -11,11 +11,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { KnowledgeGraphPane } from '../../../../space/guidance_panel/app/knowledge-graph/KnowledgeGraphPane'
-import { failures } from '../../../../space/guidance_panel/app/shared/page-failures'
-import { pageApi } from '../../../../space/guidance_panel/app/page-api'
-import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
+import { KnowledgeGraphPane } from '../../../../panel/apps/guidance_panel/knowledge-graph/KnowledgeGraphPane'
+import { failures } from '../../../../panel/apps/guidance_panel/shared/page-failures'
+import { pageApi } from '../../../../panel/apps/guidance_panel/page-api'
+import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 
 // Seed: checkout-flow's graph as session.graph_trees answers it once loaded: the Stories practice holding the story
 // Delete Ticket, as the examples table checkout-flow nodes names it.

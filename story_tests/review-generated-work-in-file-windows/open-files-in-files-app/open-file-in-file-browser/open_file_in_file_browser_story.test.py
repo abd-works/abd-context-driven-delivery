@@ -15,7 +15,7 @@ from story_test import and_, given, scenario, story, then, when
 # The Python tier proves what the session answers through the cdd tool session.reveal_file on a throwaway project, the
 # system's file browser faked where the session starts it (subprocess.Popen). The menu the page draws, its wording for
 # each system and the chat told when the browser does not open (Show a file in the system's file browser, Say so when
-# the file browser does not open) are the page's: space/guidance_panel/app/shared/files/file-menu.spec.ts and
+# the file browser does not open) are the page's: panel/apps/guidance_panel/shared/files/file-menu.spec.ts and
 # files-routes.spec.ts.
 
 

@@ -5,7 +5,7 @@ Scenarios: open_violations_window_story.test.md beside this file.
 Moved on 2026-12-07 from review-generated-work-in-file-viewer/act-on-files-from-file-menu/act-on-files-from-file-menu.story.ui_e2e_spec.py, whose notes follow.
 
 Act On Files From File Menu, and the All files scope of Filter Files In Files App, in a real browser, on the Files
-app served for real (files_app_browser.FilesStack): the twin of ``space/guidance_panel/app/shared/files/file-menu.spec.ts``, which
+app served for real (files_app_browser.FilesStack): the twin of ``panel/apps/guidance_panel/shared/files/file-menu.spec.ts``, which
 stubs the Files server. Here each choice of the file menu reaches the real cdd server, which deletes, validates and adds
 roots on the session's real folder and session.json.
 

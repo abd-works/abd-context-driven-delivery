@@ -48,7 +48,7 @@ REASON_LINES = 3
 TYPESCRIPT_LOADER = ("--import", "tsx")
 # What an app server's script reads, before its env variable and its ports file, as the port it listens on.
 PORT_ARGUMENT = "--port"
-# The cdd home a dev-lane app server talks to (space/guidance_panel/app/serve-port.ts reads both).
+# The cdd home a dev-lane app server talks to (panel/apps/guidance_panel/serve-port.ts reads both).
 CDD_HOME_ARGUMENT = "--cdd-home"
 # What an app server knows of its ports before it first probes them.
 NOT_PROBED = object()

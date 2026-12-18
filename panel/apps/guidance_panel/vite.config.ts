@@ -20,8 +20,8 @@ const aliases = {
   '@comment-box': resolved('../../../harness/chat/app/comment-box'),
   '@guidance-app': resolved('../../../harness/guidance/app'),
   '@panes-app': resolved('../../../harness/panes/app'),
-  '@session-app': resolved('../../session/app'),
-  '@session-practices': resolved('../../session/practices/app'),
+  '@session-app': resolved('../../../space/session/app'),
+  '@session-practices': resolved('../../../space/session/practices/app'),
   react: resolved('./node_modules/react'),
   // The story tests of the page's stories sit in story_tests, outside this package, and take its test libraries from here.
   '@testing-library/react': resolved('./node_modules/@testing-library/react'),

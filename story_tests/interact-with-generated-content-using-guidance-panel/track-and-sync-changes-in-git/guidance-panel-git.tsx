@@ -7,7 +7,7 @@
  * The git row is drawn in GuidancePanelView.dc.html (version 6): the branch, its changes, the commit message, Push, Push to
  * main and Pull, and the push choice. guidance-panel-model.md gives it to RepoView, which composes RepoClientGenerated;
  * it is not built yet, so the panel draws no git row and these tests fail at the first step that looks for it. RepoView
- * is the Panel robot's to build (space/guidance_panel/app); the chat bar's PushButtonsView and PushDialogView, which it
+ * is the Panel robot's to build (panel/apps/guidance_panel); the chat bar's PushButtonsView and PushDialogView, which it
  * replaces, stay until then.
  */
 import { useEffect, useReducer } from 'react'
@@ -16,12 +16,12 @@ import { render, screen, within } from '@testing-library/react'
 import type { CddApi } from '@cdd/cdd-shared'
 import type { SessionData } from '@cdd/space/session/session'
 
-import { GuidancePanel } from '../../../space/guidance_panel/app/guidance-panel'
-import { GuidancePanelView } from '../../../space/guidance_panel/app/guidance-panel-view'
-import { GraphFailures } from '../../../space/guidance_panel/app/shared/graph-failures'
-import type { PageApi } from '../../../space/guidance_panel/app/page-api'
-import { PageLink } from '../../../space/guidance_panel/app/page-link'
-import { PageLook } from '../../../space/guidance_panel/app/shared/page-look'
+import { GuidancePanel } from '../../../panel/apps/guidance_panel/guidance-panel'
+import { GuidancePanelView } from '../../../panel/apps/guidance_panel/guidance-panel-view'
+import { GraphFailures } from '../../../panel/apps/guidance_panel/shared/graph-failures'
+import type { PageApi } from '../../../panel/apps/guidance_panel/page-api'
+import { PageLink } from '../../../panel/apps/guidance_panel/page-link'
+import { PageLook } from '../../../panel/apps/guidance_panel/shared/page-look'
 
 export const WORKTREE = 'C:/dev/shop-checkout-flow'
 export const MESSAGE = 'Place order refuses an empty cart'

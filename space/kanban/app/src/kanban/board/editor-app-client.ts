@@ -8,7 +8,7 @@ const GRAPH_APP = 'Graph'
 const KANBAN_APP = 'Kanban'
 
 // The words a link into the guidance page names what it shows with, and the two panes a ticket's files show in
-// (space/guidance_panel/app/shared/files/files-paths.ts).
+// (panel/apps/guidance_panel/shared/files/files-paths.ts).
 const SESSION_QUERY = 'session'
 const PANES_QUERY = 'panes'
 const FILES_PANES = 'file-explorer,content-viewer'

@@ -10,9 +10,9 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
-import { SessionCommentsView } from '../../../../space/guidance_panel/app/shared/files/session-comments-view'
+import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
+import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
 import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, SessionCommentsServer } from '../session-comments-server'
 
 // The time the page waits before it asks again while a comment is sent.

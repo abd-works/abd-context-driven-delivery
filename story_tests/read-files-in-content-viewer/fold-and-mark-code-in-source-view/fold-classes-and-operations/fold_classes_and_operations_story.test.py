@@ -15,7 +15,7 @@ from story_test import and_, but_, given, pending, scenario, story, then, when
 
 CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
 # Only the page folds a file as Monaco folds its language; the story's own words say so.
-PAGE_FOLDS_ONLY = "only the page folds as Monaco folds the language: space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx"
+PAGE_FOLDS_ONLY = "only the page folds as Monaco folds the language: panel/apps/guidance_panel/knowledge-graph/knowledge-graph-pane.test.tsx"
 
 # Seed: a markdown file whose # Checkout, on line 1, holds ## Place an order on line 3 and ## Pay on line 6, and whose
 # code block on lines 8 to 10 holds a line that reads as a heading.
@@ -28,7 +28,7 @@ README_TEXT = "# Checkout\n\n## Place an order\nPick the books.\n\n## Pay\n\n```
 
 # Story: Fold Classes And Operations
 # Actor: Person
-# | Changed by the person on 2026-11-16 ("native expand collapse for class functions, heading levels in markdown etc like a real IDE"): the source view folds as Monaco folds the file's language, with or without Rules, in place of folds drawn by hand from the session's graph. Only the page folds, so these scenarios have no step in the Python story tiers; `space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx` holds them.
+# | Changed by the person on 2026-11-16 ("native expand collapse for class functions, heading levels in markdown etc like a real IDE"): the source view folds as Monaco folds the file's language, with or without Rules, in place of folds drawn by hand from the session's graph. Only the page folds, so these scenarios have no step in the Python story tiers; `panel/apps/guidance_panel/knowledge-graph/knowledge-graph-pane.test.tsx` holds them.
 with story("Fold Classes And Operations"):
     with scenario("Fold the file's class, its operations and their blocks"):
         pending(PAGE_FOLDS_ONLY)

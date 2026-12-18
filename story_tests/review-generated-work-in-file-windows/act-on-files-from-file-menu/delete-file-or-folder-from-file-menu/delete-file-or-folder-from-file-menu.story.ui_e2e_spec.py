@@ -1,5 +1,5 @@
 """Delete File Or Folder From File Menu in a real browser, on the Files app served for real (files_app_browser.FilesStack):
-the twin of ``space/guidance_panel/app/shared/files/file-menu.spec.ts``, which stubs the Files server. Here the file menu's Delete
+the twin of ``panel/apps/guidance_panel/shared/files/file-menu.spec.ts``, which stubs the Files server. Here the file menu's Delete
 reaches the real cdd server, which deletes the file from the session's real folder.
 
 Scenarios: act_on_files_from_file_menu_story.test.md, in act-on-files-from-file-menu."""

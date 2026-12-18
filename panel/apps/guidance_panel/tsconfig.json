@@ -29,10 +29,10 @@
         "../../../harness/panes/app/*"
       ],
       "@session-app/*": [
-        "../../session/app/*"
+        "../../../space/session/app/*"
       ],
       "@session-practices/*": [
-        "../../session/practices/app/*"
+        "../../../space/session/practices/app/*"
       ],
       "react": [
         "./node_modules/@types/react"
@@ -62,6 +62,6 @@
     "server",
     "../../../harness/panes/app",
     "../../../harness/guidance/app",
-    "../../session/app"
+    "../../../space/session/app"
   ]
 }

@@ -14,9 +14,9 @@ import { describe, expect, it } from 'vitest'
 import type { CddConnection } from '@cdd/cdd-connection'
 import { ProjectConnections } from '@cdd/cdd-connection'
 
-import { drawioEditorUrl, drawioPageOf, type DrawioOpening } from '../../../../space/guidance_panel/app/shared/files/files-paths'
-import { FilesLink } from '../../../../space/guidance_panel/app/shared/files/files-link'
-import { serveFiles, type FilesServing } from '../../../../space/guidance_panel/app/server/files-routes'
+import { drawioEditorUrl, drawioPageOf, type DrawioOpening } from '../../../../panel/apps/guidance_panel/shared/files/files-paths'
+import { FilesLink } from '../../../../panel/apps/guidance_panel/shared/files/files-link'
+import { serveFiles, type FilesServing } from '../../../../panel/apps/guidance_panel/server/files-routes'
 
 // Seed: the project the Files app is opened on, a folder that is there; and the one its Files server started in.
 const OPENED_ON = tmpdir()

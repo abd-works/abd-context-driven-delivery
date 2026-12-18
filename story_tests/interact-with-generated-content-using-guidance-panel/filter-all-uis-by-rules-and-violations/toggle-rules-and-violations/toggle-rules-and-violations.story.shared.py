@@ -14,7 +14,7 @@ Map: .context/story-map.md, (E) Switch Files App Between Files And Graph and (E)
 Steps reach the session only through the namespace a tier hands them (`world.Ticket`), so the domain spec and the cdd
 tools spec replay the same steps. A file is named from the project, as the Files app names it.
 
-Covered by the Files app's own specs (`space/guidance_panel/app/shared/files/files-graph.spec.ts`), not here, because only the page
+Covered by the Files app's own specs (`panel/apps/guidance_panel/shared/files/files-graph.spec.ts`), not here, because only the page
 shows them: the file bar's Graph button, each tree drawn collapsed, the open file kept open, switching back to the files,
 the practice toggles and the chat bar's dots narrowing the graph, files opening below the first, folds opening around the
 selected nodes, and the page scrolling to them. The Thens below check what the session answers the page for each: the

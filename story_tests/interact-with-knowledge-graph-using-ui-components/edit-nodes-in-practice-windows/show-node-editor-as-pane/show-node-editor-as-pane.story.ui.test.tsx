@@ -11,10 +11,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { CddApi } from '@cdd/cdd-shared'
 import type { NodeData } from '@cdd/harness/graph/graph'
 
-import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
-import { FailureBandView } from '../../../../space/guidance_panel/app/shared/files/failure-band-view'
-import { NodeEditorPane } from '../../../../space/guidance_panel/app/node-editor/node-editor-pane'
+import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
+import { FailureBandView } from '../../../../panel/apps/guidance_panel/shared/files/failure-band-view'
+import { NodeEditorPane } from '../../../../panel/apps/guidance_panel/node-editor/node-editor-pane'
 
 const STORY_MAP = '.context/story-map.md'
 

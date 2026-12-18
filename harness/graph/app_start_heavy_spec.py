@@ -10,7 +10,7 @@ from pathlib import Path
 from expects import be_false, be_true, expect
 from mamba import after, before, description, it
 
-_APP = Path(__file__).resolve().parent / "app"
+_APP = Path(__file__).resolve().parents[2] / "panel" / "apps" / "guidance_panel"
 _PORTS = json.loads((_APP / "ports.json").read_text(encoding="utf-8"))
 _START_SECONDS = 60
 _CHECK_SECONDS = 0.5

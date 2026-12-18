@@ -23,7 +23,7 @@ const FIX_NOT_REACHED = 'The fix did not reach the chat'
 const TOO_LONG = "The Story UI did not open: its start script names port 5173, which the Board's server holds, so the Story UI stopped before it answered"
 
 // The stylesheet the failure list's rows are drawn with, read as the browser reads it.
-const bandStyles = readFileSync(join(__dirname, '../../../../../../space/guidance_panel/app/shared/files/failure-band.css'), 'utf8')
+const bandStyles = readFileSync(join(__dirname, '../../../../../../panel/apps/guidance_panel/shared/files/failure-band.css'), 'utf8')
 
 const openFromIcon = () => act(async () => fireEvent.click(failureIcon()))
 const sendOf = (row: HTMLElement) => within(row).getByRole('button', { name: 'Send' })

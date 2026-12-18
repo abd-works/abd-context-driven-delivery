@@ -9,9 +9,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
-import { SessionCommentsView } from '../../../../space/guidance_panel/app/shared/files/session-comments-view'
+import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
+import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
 import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, type HeldOnLines, ORDER_FILE, SessionCommentsServer } from '../session-comments-server'
 
 // Interaction: a comment on order.py's lines start to end, in state.

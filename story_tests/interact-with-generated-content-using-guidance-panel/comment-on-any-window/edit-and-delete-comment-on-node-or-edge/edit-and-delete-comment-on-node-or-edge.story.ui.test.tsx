@@ -10,11 +10,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { RightPanel } from '../../../../space/guidance_panel/app/right-panel'
-import { RightPanelView } from '../../../../space/guidance_panel/app/right-panel-view'
-import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
-import { SessionCommentsView } from '../../../../space/guidance_panel/app/shared/files/session-comments-view'
+import { RightPanel } from '../../../../panel/apps/guidance_panel/right-panel'
+import { RightPanelView } from '../../../../panel/apps/guidance_panel/right-panel-view'
+import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
+import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
 import { ADD_BOOK_TO_CART, ADD_BOOK_TO_CART_ABOUT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
 
 // The right panel's list of the session's comments, each item's text as drawn.

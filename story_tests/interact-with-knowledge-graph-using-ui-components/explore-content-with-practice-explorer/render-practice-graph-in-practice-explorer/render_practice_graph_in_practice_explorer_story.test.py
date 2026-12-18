@@ -38,7 +38,7 @@ NOT_RUN_IN_PYTHON = "no Python step code yet: no Python story test ran this scen
 # What the Knowledge Graph pane shows while it waits is drawn by the page alone, where the pane waits on a server that
 # answers late, so these scenarios' steps run in the page story test.
 DRAWN_BY_THE_PAGE = "what the pane shows while it waits is the page's; render-practice-graph-in-practice-explorer.story.ui.test.tsx runs it"
-FILES_GRAPH_VIEW = "the graph view's waits are the page's; space/guidance_panel/app/shared/files/files-graph.spec.ts runs it"
+FILES_GRAPH_VIEW = "the graph view's waits are the page's; panel/apps/guidance_panel/shared/files/files-graph.spec.ts runs it"
 PANE_ON_FOCUS = "what the pane reads when the window is focused is the page's; knowledge-graph-pane.test.tsx runs it"
 
 

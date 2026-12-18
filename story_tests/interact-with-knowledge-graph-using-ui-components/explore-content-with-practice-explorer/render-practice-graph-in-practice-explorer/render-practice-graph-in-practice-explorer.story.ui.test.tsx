@@ -11,14 +11,14 @@ import { READ_AGAIN_AFTER_FAILURES_MS } from '@cdd/cdd-browser-api'
 import { useEffect, useReducer, useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { FailureIconView } from '../../../../space/guidance_panel/app/failure-icon-view'
-import { GuidancePanel } from '../../../../space/guidance_panel/app/guidance-panel'
-import { failures } from '../../../../space/guidance_panel/app/shared/page-failures'
-import { KnowledgeGraphPane, PANEL_WAIT_LIMIT_MS } from '../../../../space/guidance_panel/app/knowledge-graph/KnowledgeGraphPane'
-import { pageApi } from '../../../../space/guidance_panel/app/page-api'
-import { PageLink } from '../../../../space/guidance_panel/app/page-link'
-import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
+import { FailureIconView } from '../../../../panel/apps/guidance_panel/failure-icon-view'
+import { GuidancePanel } from '../../../../panel/apps/guidance_panel/guidance-panel'
+import { failures } from '../../../../panel/apps/guidance_panel/shared/page-failures'
+import { KnowledgeGraphPane, PANEL_WAIT_LIMIT_MS } from '../../../../panel/apps/guidance_panel/knowledge-graph/KnowledgeGraphPane'
+import { pageApi } from '../../../../panel/apps/guidance_panel/page-api'
+import { PageLink } from '../../../../panel/apps/guidance_panel/page-link'
+import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 
 // The files the page lists, which the Knowledge Graph reads the session's graph for.
 const PAGE_FILES = ['.context/story-map.md', 'src/ticket.py']

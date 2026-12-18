@@ -4,7 +4,7 @@ Scenarios: count_violations_story.test.md beside this file.
 
 Steps reach the session only through the namespace a tier hands them, so the domain spec replays the same steps. The
 chat bar's dots, the board's tiles and the right panel the count opens are drawn by the pages, and their own specs
-check them (`space/guidance_panel/app`); the Then below checks what the session answers each of them: the count of
+check them (`panel/apps/guidance_panel`); the Then below checks what the session answers each of them: the count of
 each fidelity's violations in its live graph, with no validate run.
 """
 

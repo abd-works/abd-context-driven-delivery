@@ -12,9 +12,9 @@ import type { FidelityProgressClient } from './fidelity-progress-client'
 // Viewer on, in the desktop app's browser pane beside the chat; a fidelity's report opens in the board's report panel. Each is readied as the status row readies its app (Python's App.open, then this chat starts the server
 // while it is not running), and opens by a link that names what to show. When the pane does not open, the failure line says why.
 
-// The app every CDD UI is a pane of, space/guidance_panel/app, readied by Python's App.open as the status row readies
+// The app every CDD UI is a pane of, panel/apps/guidance_panel, readied by Python's App.open as the status row readies
 // any app. Its page's link names the chat that opened it, which its comments are sent to, the session to open, and the
-// panes to show (space/guidance_panel/app/page-link.ts reads them).
+// panes to show (panel/apps/guidance_panel/page-link.ts reads them).
 const MASTER_APP = 'Graph'
 const FILES_PANES = 'file-explorer,content-viewer'
 // The files button opens the page on its Knowledge Graph pane, where the person works; the page's own switches turn on

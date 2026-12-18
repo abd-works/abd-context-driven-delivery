@@ -10,8 +10,8 @@ from pathlib import Path
 from harness.apps.app import AppServer, NodeScript, PortProbe
 from harness.mcp.server_lanes import ServerLane
 
-# Seed: the Graph app's folder and script, and the first port its ports file gives it, as space/guidance_panel/app holds them.
-GRAPH_FOLDER = Path("space") / "guidance_panel" / "app"
+# Seed: the Graph app's folder and script, and the first port its ports file gives it, as panel/apps/guidance_panel holds them.
+GRAPH_FOLDER = Path("panel") / "apps" / "guidance_panel"
 GRAPH_SCRIPT = "start.ts"
 GRAPH_PORTS = (5173,)
 

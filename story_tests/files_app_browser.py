@@ -1,9 +1,9 @@
 """The guidance page's File Explorer and Content Viewer in a real browser, on the page's real server, talking to a real
 cdd server about a real git project: what the browser tier of the story tests about a session's files
 (`*.story.ui_e2e_spec.py`, each in its story's folder under story_tests) runs on. The twins of the panes' unit specs
-(``space/guidance_panel/app/shared/files/source-folding.spec.ts``, ``reached-members.spec.ts``, ``file-bar.spec.ts``),
+(``panel/apps/guidance_panel/shared/files/source-folding.spec.ts``, ``reached-members.spec.ts``, ``file-bar.spec.ts``),
 which stub the session's answers and the editor: here the master app runs from this checkout's source
-(``space/guidance_panel/app/start.ts``, as its chat starts it) and drives Monaco in Chromium, while the session's files,
+(``panel/apps/guidance_panel/start.ts``, as its chat starts it) and drives Monaco in Chromium, while the session's files,
 graph and members come from a cdd server of the spec's own.
 
 Everything is the spec's own, so it runs beside anything else: the page, the cdd server and the draw.io viewer answer on

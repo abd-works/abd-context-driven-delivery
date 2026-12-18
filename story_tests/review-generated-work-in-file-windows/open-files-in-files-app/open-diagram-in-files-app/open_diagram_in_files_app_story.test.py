@@ -14,7 +14,7 @@ from story_test import and_, given, scenario, story, then, when
 # for a diagram it is asked to open or save. Opening a diagram beside the file list, the viewer that does not start,
 # another project's diagram and the Files route refusing a diagram outside the session's folders are the page's and
 # the draw.io viewer's: open-diagram-in-files-app.story.ui_e2e_spec.py beside this file, and
-# space/guidance_panel/app/server/files-routes.spec.ts. Which project a diagram's link and the Files route name, for a
+# panel/apps/guidance_panel/server/files-routes.spec.ts. Which project a diagram's link and the Files route name, for a
 # session that works in a sub-folder and for a page opened without its project, is the page tier's:
 # open-diagram-in-files-app.story.ui.test.tsx beside this file.
 

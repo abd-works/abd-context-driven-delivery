@@ -14,11 +14,11 @@ import { DrawnEdits } from '@cdd/harness/graph/drawn-edits'
 import { blankExplorerEntryData, type BatchAnsweredData, type ExplorerEntryData, type NodeData } from '@cdd/harness/graph/graph'
 import { EntriesCaughtBy } from '@cdd/harness/graph/node-view'
 
-import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
+import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
-import { ChosenNodesView } from '../../../../space/guidance_panel/app/content-viewer/chosen-nodes-view'
-import { NodeEditorPane } from '../../../../space/guidance_panel/app/node-editor/node-editor-pane'
+import { ChosenNodesView } from '../../../../panel/apps/guidance_panel/content-viewer/chosen-nodes-view'
+import { NodeEditorPane } from '../../../../panel/apps/guidance_panel/node-editor/node-editor-pane'
 
 vi.mock('@monaco-editor/react', () => ({ default: ({ value }: { value: string }) => <pre data-testid="source-text">{value}</pre> }))
 

@@ -1,5 +1,5 @@
 """Add File Or Folder To Area in a real browser, on the Files app served for real (files_app_browser.FilesStack): the twin
-of ``space/guidance_panel/app/shared/files/file-menu.spec.ts``, which stubs the Files server. Here the file menu's Add to area
+of ``panel/apps/guidance_panel/shared/files/file-menu.spec.ts``, which stubs the Files server. Here the file menu's Add to area
 reaches the real cdd server, which reads the file into the session's real knowledge graph and keeps its nodes in
 session.json.
 

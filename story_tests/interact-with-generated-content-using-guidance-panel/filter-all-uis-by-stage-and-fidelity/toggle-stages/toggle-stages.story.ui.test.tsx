@@ -14,9 +14,9 @@ import type { CddApi } from '@cdd/cdd-shared'
 import type { GuidanceSelectionData, SessionData } from '@cdd/space/session/session'
 import { GuidanceSelectionView } from '@session-practices/guidance-selection-view'
 
-import { GuidancePanel } from '../../../../space/guidance_panel/app/guidance-panel'
-import type { PageApi } from '../../../../space/guidance_panel/app/page-api'
-import { PageLink } from '../../../../space/guidance_panel/app/page-link'
+import { GuidancePanel } from '../../../../panel/apps/guidance_panel/guidance-panel'
+import type { PageApi } from '../../../../panel/apps/guidance_panel/page-api'
+import { PageLink } from '../../../../panel/apps/guidance_panel/page-link'
 
 const REPO = 'C:/dev/abd-cdd'
 const STAGES = ['Discovery', 'Specification', 'Implementation', 'Hardening']

@@ -9,7 +9,7 @@ A cell's link to a file, written beside the diagram as the story map writes it (
 ``story-map.md#e-register``), means nothing to the browser inside the viewer, so the viewer sends it to the guidance
 page's server, which opens the file in the page at the heading its anchor names. The editor link may name that server
 (``opener``), the diagram's project, the chat that opened it and the ticket whose session the page opens; without
-them the viewer uses the page's port in space/guidance_panel/app/ports.json and its own root.
+them the viewer uses the page's port in panel/apps/guidance_panel/ports.json and its own root.
 """
 
 import html
@@ -54,7 +54,7 @@ window.addEventListener('message', async event => {{
 </script></body></html>"""
 
 
-# The guidance page's route a diagram's link to a file is sent to (DRAWIO_LINK in space/guidance_panel/app/shared/files/files-paths.ts).
+# The guidance page's route a diagram's link to a file is sent to (DRAWIO_LINK in panel/apps/guidance_panel/shared/files/files-paths.ts).
 LINK_ROUTE = "/api/drawio/link"
 # A link= attribute of a draw.io cell, its value as the XML file writes it.
 LINK_ATTRIBUTE = re.compile(r'(\blink=")([^"]*)(")')
@@ -62,8 +62,8 @@ LINK_ATTRIBUTE = re.compile(r'(\blink=")([^"]*)(")')
 WHOLE_LINK = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*:|#)")
 # The names the guidance page answers to on this machine, each of which a link the viewer sent can carry.
 PAGE_HOSTS = ("127.0.0.1", "localhost")
-# Where the guidance page's ports are kept, from this file: tools/drawio_viewer/ -> space/guidance_panel/app/ports.json.
-PAGE_PORTS = Path(__file__).resolve().parents[2] / "space" / "guidance_panel" / "app" / "ports.json"
+# Where the guidance page's ports are kept, from this file: tools/drawio_viewer/ -> panel/apps/guidance_panel/ports.json.
+PAGE_PORTS = Path(__file__).resolve().parents[2] / "panel" / "apps" / "guidance_panel" / "ports.json"
 PAGE_PORT = 5173
 
 

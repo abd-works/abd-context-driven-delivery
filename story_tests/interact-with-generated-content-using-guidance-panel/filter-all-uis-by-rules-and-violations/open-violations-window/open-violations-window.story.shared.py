@@ -4,7 +4,7 @@ Scenarios: open_violations_window_story.test.md beside this file.
 
 The validate scenarios run in a real browser (open-violations-window.story.ui_e2e_spec.py). The right panel a count opens
 is drawn by the page (*RightPanel*, *RightPanelView*), and its spec checks where it opens and that closing it gives the
-panes the whole width (`space/guidance_panel/app/right-panel.spec.ts`); the steps below check the report the session
+panes the whole width (`panel/apps/guidance_panel/right-panel.spec.ts`); the steps below check the report the session
 answers the panel (`session.open_report`), which reads each file the session lists for each fidelity in turn, and that it
 lists what the count counted.
 """

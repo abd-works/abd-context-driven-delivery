@@ -19,12 +19,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { blankExplorerEntryData, type ExplorerEntryData } from '@cdd/harness/graph/graph'
 
-import { FileExplorerPane } from '../../../../space/guidance_panel/app/file-explorer/file-explorer-pane'
-import { KnowledgeGraphPane } from '../../../../space/guidance_panel/app/knowledge-graph/KnowledgeGraphPane'
-import { sync as graphSync } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
-import { pageApi } from '../../../../space/guidance_panel/app/page-api'
-import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
-import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
+import { FileExplorerPane } from '../../../../panel/apps/guidance_panel/file-explorer/file-explorer-pane'
+import { KnowledgeGraphPane } from '../../../../panel/apps/guidance_panel/knowledge-graph/KnowledgeGraphPane'
+import { sync as graphSync } from '../../../../panel/apps/guidance_panel/knowledge-graph/graph/graph-page'
+import { pageApi } from '../../../../panel/apps/guidance_panel/page-api'
+import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
+import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 
 const STORY_MAP = '.context/story-map.md'
 // The files the session lists, in their folders, so the story map sits in a folder the File Explorer first shows closed.

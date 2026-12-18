@@ -12,7 +12,7 @@
 import type { EnvironmentModuleNode, HotUpdateOptions, Plugin, PluginOption } from 'vite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import config from '../../../../../space/guidance_panel/app/vite.config'
+import config from '../../../../../panel/apps/guidance_panel/vite.config'
 
 // Some of the 24 page files the hot deploy of 2026-12-17 changed at once (debug-20261217T014500.md).
 const CHANGED = [

@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from names_exist import REPO, MissingName, RepositoryNames, TypeScriptNames  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
-_COMPILER_PACKAGES = REPO / "space" / "guidance_panel" / "app" / "node_modules"
+_COMPILER_PACKAGES = REPO / "panel" / "apps" / "guidance_panel" / "node_modules"
 _CONFIG = '{"compilerOptions": {"strict": true, "noEmit": true, "target": "es2022", "module": "esnext", "moduleResolution": "bundler"}, "include": ["*.ts"]}'
 _GUIDANCE = "export interface GuidanceSelection { shownStages: string[] }\n"
 _CHAT_BAR = "import type { GuidanceSelection } from './guidance'\n\nexport const stages = (selection: GuidanceSelection) => selection.selectedStages\n"

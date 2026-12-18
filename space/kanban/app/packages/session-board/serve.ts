@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 
 // Every app's server reads its port the same way; the Graph app's folder holds how.
-import { serveLaneHome, servePort } from '../../../../guidance_panel/app/serve-port'
+import { serveLaneHome, servePort } from '../../../../../panel/apps/guidance_panel/serve-port'
 
 import { createApp } from './app'
 // The board's port, written once for this server and for the Python that reports it to a chat.

@@ -16,7 +16,7 @@ CONTENT_VIEWER = "content-viewer-1"
 TOGGLE_STAGES = json.dumps({"path": ["stories", "Filter All UIs By Stage And Fidelity", "Toggle Stages"]})
 PAGE_MARKS_PARENT = (
     "The page's: WindowSyncBar marks its pane the parent of the layout (pane.make_parent) from the hub's answer, proven by "
-    "space/guidance_panel/app/shared/sync/WindowSyncBar.test.tsx ('should mark its pane a parent no longer from the hub's answer')."
+    "panel/apps/guidance_panel/shared/sync/WindowSyncBar.test.tsx ('should mark its pane a parent no longer from the hub's answer')."
 )
 PAGE_SHOWS = (
     "The page's: what each child draws of the parent's selection; the board, the Story UI and the mockup are no windows of "

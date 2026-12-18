@@ -7,7 +7,7 @@
 import type { CddApi } from '@cdd/cdd-shared'
 import type { OpenWindowData, WindowMessageData, WindowsData } from '@cdd/harness/windows/windows'
 
-import type { SyncedSelection } from '../../../space/guidance_panel/app/shared/sync/window-sync'
+import type { SyncedSelection } from '../../../panel/apps/guidance_panel/shared/sync/window-sync'
 
 const NEXT_SYNC: Record<string, string> = { parent: 'child', child: 'off', off: 'parent' }
 
