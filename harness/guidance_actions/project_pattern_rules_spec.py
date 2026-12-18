@@ -19,8 +19,8 @@ from space.session.spec_support.copied_tree import copy_tree
 
 # A project that keeps acme_domain_driven in its guidelines folder and disables lern_domain_driven.
 _ACME = Path(__file__).resolve().parents[1] / "graph" / "_examples" / "project_guidelines"
-# The DDD model rule acme's shared rule of the same name replaces, and one it leaves standing.
-_REPLACED = "`repository-is-crud`"
+# The DDD model rule acme's shared rule of the same name replaces, as the practice words it, and one it leaves standing.
+_REPLACED = "Repository operations create, load, update"
 _KEPT = "`root-card-carries-repository`"
 
 

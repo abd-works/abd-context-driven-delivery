@@ -23,3 +23,11 @@ The same holds for the other words a command adds to the guidance, `overlays=` (
 - The words stay chat text because the story map locks them as what the board and the chat bar write (`.context/story-map.md`, Choose Graph Overlays and the action bar's commands); replacing them with typed tool arguments changes every published action's parameters, the board's and the chat bar's commands, and those scenarios together, and is left to a change of those scenarios.
 - A chat that sends no word works in the session open in its project (`call.session`).
 - If the board later reaches a chat through a channel that carries structured arguments, the ticket replaces the word in `for_call` alone.
+
+## Changed 2026-12-18: the words are also arguments of their own
+
+The words stay in the command, and every guidance action now also takes `session`, `overlays` and `format` as arguments of their own (`GuidanceAction.call_parameters`, read by `GuidanceCommand.from_call`); a word typed in the guidance comes first. A guidance list is read for the words too, in each of its entries (`GuidanceCommand.from_guidance`). Render leaves out `format`, since its own operation's `format` is the format it converts into.
+
+Why: agents do not send the command as one string. Shown a tool with a `session` argument (added in a9d16a2a6) and told that a list runs the action once per slug, they split `/actions-generate stories-acceptance-tests clean-engineering-code session=... overlays=cdd_architecture` into a guidance list and a session argument, and the overlays word had nowhere to go: of 2,678 action calls in the chats' transcripts since 2026-12-08, 43 carried overlays, so the pattern's rules never reached the agent (the person, 2026-12-18: "the overlays part is gewtting ignored"; card 82cf5bbb4ee1). An overlay name that is no pattern of the project is refused, naming those there are (`NotAPatternError`), never dropped.
+
+Every action that hands the agent its rules hands the chosen patterns' shared rules with them (`GuidanceAction.rules_to_follow`), so satisfy, diagnose and a board comment's answer hold the agent to the overlays as generate does; before, they left out the practice rules a pattern replaces without giving the pattern's.

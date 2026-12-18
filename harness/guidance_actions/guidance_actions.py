@@ -50,12 +50,26 @@ WorkedGuidance = ListedGuidance | str
 GUIDANCE_PARAMETER = (
     "guidance: the slugs you type, such as stories, clean-engineering-model, or bdd-behavior. "
     "A list runs this action once per slug. A module:Class ref is that slug after lookup. "
-    "Any other string is text this action runs once."
+    "Any other string is text this action runs once. "
+    "A command's session=, overlays= and format= words go in the session, overlays and format arguments, or stay in "
+    "guidance as typed; never leave one out."
 )
 # The session a call may name beside its guidance, as a board command names its ticket's (``for_call``).
 SESSION_PARAMETER = (
     "The session.json of the session to work in, such as .sessions/sign-up/session.json, as a board command names "
     "its ticket's; a session= in guidance comes first, and with neither the chat's open session is used."
+)
+# The pattern overlays a call may name beside its guidance, as a command's overlays= word names them (``for_call``).
+OVERLAYS_PARAMETER = (
+    "The pattern overlays to work with, comma separated, such as cdd_architecture, as a command's overlays= word "
+    "names them: they are chosen on the session first, and their rules are part of these instructions. An overlays= in "
+    "guidance comes first; with neither, the session keeps the overlays its ticket chose. A name that is no pattern of "
+    "the project is refused."
+)
+# The formats a call may name beside its guidance, as a command's format= word names them (``for_call``).
+FORMAT_PARAMETER = (
+    "The formats to write each listed fidelity in, comma separated, such as python or drawio,markdown, as a command's "
+    "format= word names them; a format= in guidance comes first."
 )
 # What every guidance action tells the agent before it acts: an agent working through a queue of prompts or an agent
 # workflow puts the action's instructions on that queue, so the work runs in the queue's order and is tracked there.
@@ -74,6 +88,7 @@ _FORMAT_WORD = "format="
 _SESSION_WORD = "session="
 # The pattern overlays a command runs with, as the chat bar names them: `overlays=lern_domain_driven,mern_domain_driven`.
 _OVERLAYS_WORD = "overlays="
+_COMMAND_WORDS = (_SESSION_WORD, _OVERLAYS_WORD, _FORMAT_WORD)
 # What an action works on before it names any guidance; None cannot stand for it, since naming None keeps what it had.
 _NOTHING_WORKED_ON = object()
 
@@ -100,20 +115,74 @@ class GuidanceCommand:
 
     @classmethod
     def from_guidance(cls, written: GuidanceArg) -> GuidanceCommand:
-        """The command guidance is: a string's command words read out of it; any other guidance as it is."""
-        if not isinstance(written, str):
-            return cls(written, written)
+        """The command guidance is: a string's command words read out of it; a list's read out of each string entry,
+        since an agent that splits a typed command into its slugs keeps the words beside each; any other guidance as it
+        is."""
+        if isinstance(written, str):
+            return cls._from_text(written)
+        if isinstance(written, list):
+            return cls._from_entries(written)
+        return cls(written, written)
+
+    @classmethod
+    def _from_text(cls, written: str) -> GuidanceCommand:
         words = written.split()
-        named = {prefix: next((word[len(prefix):] for word in words if word.startswith(prefix)), None) for prefix in (_SESSION_WORD, _OVERLAYS_WORD, _FORMAT_WORD)}
-        rest = [word for word in words if not word.startswith((_SESSION_WORD, _OVERLAYS_WORD, _FORMAT_WORD))]
+        named = {prefix: next((word[len(prefix):] for word in words if word.startswith(prefix)), None) for prefix in _COMMAND_WORDS}
+        rest = [word for word in words if not word.startswith(_COMMAND_WORDS)]
         overlays = named[_OVERLAYS_WORD]
         return cls(
             written,
             " ".join(rest) if len(rest) < len(words) else written,
             named[_SESSION_WORD] or "",
-            None if overlays is None else tuple(name for name in overlays.split(",") if name),
-            tuple(name for name in (named[_FORMAT_WORD] or "").split(",") if name),
+            None if overlays is None else _names_in(overlays),
+            _names_in(named[_FORMAT_WORD] or ""),
         )
+
+    @classmethod
+    def _from_entries(cls, written: list[GuidanceEntry]) -> GuidanceCommand:
+        """The command a guidance list is: each string entry without its command words, and the words of every entry
+        together, each name once in the order the entries give it."""
+        entries = [cls._from_text(entry) if isinstance(entry, str) else cls(entry, entry) for entry in written]
+        return cls(
+            written,
+            [entry.guidance for entry in entries],
+            next((entry.session_file for entry in entries if entry.session_file), ""),
+            _each_once([entry.overlays for entry in entries if entry.overlays is not None]),
+            _each_once([entry.formats for entry in entries]) or (),
+        )
+
+    @classmethod
+    def from_call(cls, arguments: Mapping[str, Any], read: Sequence[str]) -> GuidanceCommand:
+        """The command a call sends: its guidance read as ``from_guidance`` reads it, with the words the call sends as
+        arguments of their own among those the action reads (read): ``session``, ``overlays`` and ``format``, each taken
+        only where the guidance names none, since a word typed in the command comes first."""
+        typed = cls.from_guidance(arguments.get("guidance"))
+        sent = {name: arguments.get(name) for name in read}
+        overlays, formats = sent.get("overlays"), sent.get("format")
+        return cls(
+            typed.written,
+            typed.guidance,
+            typed.session_file or _session_file_in(sent.get("session")),
+            typed.overlays if typed.overlays is not None or overlays is None else _names_in(overlays),
+            typed.formats or (_names_in(formats) if formats is not None else ()),
+        )
+
+
+def _names_in(sent: str | Sequence[str]) -> tuple[str, ...]:
+    """The names a command word or a call argument holds: comma separated in text, or each entry of a list."""
+    parts = sent.split(",") if isinstance(sent, str) else [part for entry in sent for part in str(entry).split(",")]
+    return tuple(part.strip() for part in parts if part.strip())
+
+
+def _each_once(named: list[tuple[str, ...]]) -> tuple[str, ...] | None:
+    """Every name the entries of a guidance list name, each once in the order they give it; none when no entry names
+    any word of the kind."""
+    return None if not named else tuple(dict.fromkeys(name for names in named for name in names))
+
+
+def _session_file_in(sent: str | None) -> str:
+    """The session.json a call's own ``session`` argument names; empty when it names none."""
+    return sent.strip() if isinstance(sent, str) and sent.strip().endswith("session.json") else ""
 
 
 @dataclass(frozen=True)
@@ -611,7 +680,7 @@ class SessionBrief:
         if held is None:
             return ""
         names, source = held
-        patterns = self._action.graph.applied_patterns
+        patterns = self._action.graph.applied_patterns if names else None
         rules = [self._overlay_rules_of(patterns.pattern_named(name), name, source) for name in names]
         return "\n\n".join(part for part in [*rules, self._story_scope(names)] if part)
 
@@ -637,6 +706,8 @@ class SessionBrief:
         session = self._action.works_in
         if session is None:
             return None
+        if not paths and not session.overlays:
+            return [], _OVERLAID_BY_SESSION
         patterns = self._action.graph.applied_patterns
         root = session.work_root
         recorded = GeneratedPatterns(patterns).recorded_for([root / path for path in paths or []], root)
@@ -737,7 +808,11 @@ class GuidanceAction:
     """
 
     parameter_notes = {"guidance": GUIDANCE_PARAMETER}
-    call_parameters = {"session": {"type": "string", "description": SESSION_PARAMETER}}
+    call_parameters = {
+        "session": {"type": "string", "description": SESSION_PARAMETER},
+        "overlays": {"type": "string", "description": OVERLAYS_PARAMETER},
+        "format": {"type": "string", "description": FORMAT_PARAMETER},
+    }
     instructions_note = QUEUE_INSTRUCTIONS
     injects_rules: ClassVar[bool] = True
     """Whether the action hands the agent its listed Guidance's rules after it returns; an action that only records
@@ -756,21 +831,15 @@ class GuidanceAction:
         self.files = ActionFiles(self)
         self.brief = SessionBrief(self)
 
-    @staticmethod
-    def _session_file_argument(call: ToolCall) -> str:
-        """The session.json call names in its own ``session`` argument; empty when it names none."""
-        named = call.arguments.get("session")
-        return named.strip() if isinstance(named, str) and named.strip().endswith("session.json") else ""
-
     def for_call(self, call: ToolCall) -> GuidanceAction:
         """An action of this kind made for call and working on the guidance it names, read once into a
-        *GuidanceCommand*: in the session that command names, else the session whose session.json the call names in
-        ``session`` (a board command's ``session=`` passed as an argument of its own), else the session open in the
-        call's project, else the session this action was made for. A session is space/session's *Session*, which the
-        call opens; the framework never names its class."""
+        *GuidanceCommand* with the command's words the call sends as arguments of their own (``session``, ``overlays``,
+        ``format``, a board command's words passed apart from its guidance): in the session that command names, else the
+        session open in the call's project, else the session this action was made for. A session is space/session's
+        *Session*, which the call opens; the framework never names its class."""
         guidance = call.arguments.get("guidance")
-        command = GuidanceCommand.from_guidance(guidance)
-        named = command.session_file or self._session_file_argument(call)
+        command = GuidanceCommand.from_call(call.arguments, list(self.call_parameters))
+        named = command.session_file
         session = call.session_named(named) if named else None
         action = self._made_for(session or call.session or self._session, call)
         if guidance is not None:
@@ -903,8 +972,10 @@ class GuidanceAction:
     @property
     def rules_to_follow(self) -> str:
         """The rules each listed guidance holds the agent to at the fidelity this action works at on it, less those a
-        pattern the work is held to replaces with a rule of its own name."""
-        return self.work.rules_to_follow(self.brief.replaced_rules())
+        pattern the work is held to replaces with a rule of its own name, then the shared rules of each such pattern, so
+        every action that hands the agent its rules hands those that replace them too."""
+        practices = self.work.rules_to_follow(self.brief.replaced_rules())
+        return "\n\n".join(part for part in (practices, self.brief.overlay_rules()) if part)
 
     @property
     def session_context(self) -> str:

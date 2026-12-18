@@ -191,6 +191,33 @@ Intended. Evidence still missing: `SessionBrief.overlay_rules` adds every chosen
 *When* the Agent generates ++bdd-development++
 *Then* the instructions hold the tdd overlay's rules
 
+#### Scenario: Hold the agent to the overlays a command sends beside its guidance list
+
+*Given* checkout-flow's session overlays none  
+*When* the Agent generates the guidance list stories-acceptance-tests and clean-engineering-code, sending the session and overlays cdd_architecture as arguments of their own  
+*Then* the instructions hold a Pattern overlay: cdd_architecture section with its shared rules  
+  *And* checkout-flow's session overlays cdd_architecture
+
+#### Scenario: Read the command's words in each guidance the agent lists
+
+*Given* checkout-flow's session overlays none  
+*When* the Agent generates a guidance list whose entries are stories-acceptance-tests and clean-engineering-code, each followed by overlays=cdd_architecture and the session word  
+*Then* generate works on stories-acceptance-tests and clean-engineering-code  
+  *And* the instructions hold a Pattern overlay: cdd_architecture section with its shared rules
+
+#### Scenario: Refuse an overlay no pattern of the project has
+
+*Given* checkout-flow's session overlays none  
+*When* the Agent generates stories-acceptance-tests sending overlays cdd_architectur  
+*Then* the call is refused, naming the patterns the project works with  
+  *And* checkout-flow's session still overlays none
+
+#### Scenario: Hold satisfy's agent to the overlays the ticket chose
+
+*Given* checkout-flow's session overlays cdd_architecture, chosen on its ticket  
+*When* the Agent satisfies stories-acceptance-tests with no overlays word  
+*Then* the instructions hold a Pattern overlay: cdd_architecture section with its shared rules
+
 ## Story: Validate With Overlay Rules
 
 ### Evidence

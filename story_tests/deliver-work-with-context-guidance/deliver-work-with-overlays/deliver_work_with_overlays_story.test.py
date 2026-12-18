@@ -116,6 +116,40 @@ with story("Generate With Overlay Rules"):
             pass
         with then("the instructions hold the tdd overlay's rules"):
             pass
+    with scenario("Hold the agent to the overlays a command sends beside its guidance list"):
+        with given("checkout-flow's session overlays none"):
+            raise NotImplementedError
+        with when("the Agent generates the guidance list stories-acceptance-tests and clean-engineering-code, sending the session and overlays cdd_architecture as arguments of their own"):
+            raise NotImplementedError
+        with then("the instructions hold a Pattern overlay: cdd_architecture section with its shared rules"):
+            raise NotImplementedError
+        with and_("checkout-flow's session overlays cdd_architecture"):
+            raise NotImplementedError
+    with scenario("Read the command's words in each guidance the agent lists"):
+        with given("checkout-flow's session overlays none"):
+            raise NotImplementedError
+        with when("the Agent generates a guidance list whose entries are stories-acceptance-tests and clean-engineering-code, each followed by overlays=cdd_architecture and the session word"):
+            raise NotImplementedError
+        with then("generate works on stories-acceptance-tests and clean-engineering-code"):
+            raise NotImplementedError
+        with and_("the instructions hold a Pattern overlay: cdd_architecture section with its shared rules"):
+            raise NotImplementedError
+    with scenario("Refuse an overlay no pattern of the project has"):
+        with given("checkout-flow's session overlays none"):
+            raise NotImplementedError
+        with when("the Agent generates stories-acceptance-tests sending overlays cdd_architectur"):
+            raise NotImplementedError
+        with then("the call is refused, naming the patterns the project works with"):
+            raise NotImplementedError
+        with and_("checkout-flow's session still overlays none"):
+            raise NotImplementedError
+    with scenario("Hold satisfy's agent to the overlays the ticket chose"):
+        with given("checkout-flow's session overlays cdd_architecture, chosen on its ticket"):
+            raise NotImplementedError
+        with when("the Agent satisfies stories-acceptance-tests with no overlays word"):
+            raise NotImplementedError
+        with then("the instructions hold a Pattern overlay: cdd_architecture section with its shared rules"):
+            raise NotImplementedError
 
 with story("Validate With Overlay Rules"):
     with scenario("Judge the work against the overlays it was generated with"):

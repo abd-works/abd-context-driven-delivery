@@ -36,8 +36,6 @@ class Generate(GuidanceAction):
         instructions(process)
         rules = self.rules_to_follow
         instructions(rules)
-        overlay_rules = self.brief.overlay_rules()
-        instructions(overlay_rules)
         tools(self._render().render)
         earlier = self._earlier_renders()
         instructions(earlier)

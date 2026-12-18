@@ -110,6 +110,10 @@ class RenderOverHandEdit(ValueError):
 class Render(GuidanceAction):
     """Render already-generated output for the listed guidance."""
 
+    # A render's format is the format it converts into, an argument of its own operation, never the formats the
+    # listed fidelities are written in.
+    call_parameters = {name: part for name, part in GuidanceAction.call_parameters.items() if name != "format"}
+
     @on_stage(5, TAKES_FORMATS, CONVERTS)
     @long_call
     @mcp
