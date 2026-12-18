@@ -120,3 +120,15 @@ From the person on 2026-12-15: the cards of this run need no human review. Put n
 Robots in this one checkout share git's index. Commit only your own paths with `git commit --only <paths>`, run `git diff --stat HEAD -- <paths>` before and `git show --stat` after, and stop and report when a commit would undo another robot's lines, because that is lost work for the person.
 
 After every install the lead reopens the Graph app (`app.open` Graph) and checks it answers, so the person never finds the panel down after a build.
+
+### Judge rubric: how nodes are loaded, edited and written
+
+The person, 2026-12-18: "part of the edit / move/ read approach that is crtitical we are religous about please add to judge rubruc". Every builder follows these, and a judge answers each as yes or no for every card that touches how a node is read, shown, edited or written. A no fails the card.
+
+1. **The tree is loaded once, from the saved JSON, and holds only nodes and their children.** A practice's tree is one file or one folder structure (the story map, the bounded context map, the UX information architecture, the code's folders and files). Does the change show the tree from the saved JSON without reading any leaf file, and read the tree's source again only when it is newer than the JSON?
+2. **A leaf is loaded only when its parent is opened.** Leaves are kept in files of their own or grouped by their parent (a story's scenarios, a class's members). Does opening the parent load that leaf's saved JSON and nothing else, and when that JSON is out of date, refresh that JSON alone, never the tree or another leaf?
+3. **One format is the master, and the others are sent its changes.** Is every edit written to the master format first and sent on to each other active format, which may hold only the shell of it (a scenario made in markdown gives the code an empty scenario with empty steps)?
+4. **Every change stays in the change log after one format holds it.** Can a format that is switched on later, or made the master, be caught up from the log, and is that catch-up run by an agent through the node tools, never a blind replay, since a change such as moving scenarios to a new story and deleting the old story needs judgement in the tests?
+5. **An edit shows on the page at once.** Is the page updated as soon as the edit is kept in the change log, without waiting for any format to be written, because the log guarantees the master format and then every other format gets it?
+
+Noted, not failed: a tree file that does not exist yet for a practice (BDD has none; Clean Engineering's modules file is still to be made).
