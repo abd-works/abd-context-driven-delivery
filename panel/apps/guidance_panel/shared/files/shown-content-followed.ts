@@ -20,20 +20,20 @@ export class ShownContentFollowed implements PaneReadAgain<ChangedNodeData> {
   constructor(private readonly page: FilesPage) {}
 
   get isSaving(): boolean {
-    return this.page.nodes.isSaving
+    return this.page.nodes.chosen.isSaving
   }
 
   // Whether changed is a chosen node, or a node under one, or a node held in a file shown. A cdd server older than the
   // files of each change names none, and a file shown whole is then read again only as the person comes back to the page.
   shows(changed: ChangedNodeData): boolean {
     if ((changed.files ?? []).some(file => isShown(file, this.page.shownFiles))) return true
-    return this.page.nodes.all.some(node => !!node.nodePath && !!node.source && changesAtOrUnder(changed, node.source.node.practice, node.nodePath))
+    return this.page.nodes.chosen.all.some(node => !!node.nodePath && !!node.source && changesAtOrUnder(changed, node.source.node.practice, node.nodePath))
   }
 
   // Read again what the edits told changed, a chosen node a chat renamed, moved or removed first followed to where they
   // left it (ChosenNodes.followed), so it is read where it is now and never by an id that names it as it was.
   readAgain(_upTo: number, changed: ChangedNodeData[] | null): void {
-    void this.page.nodes.followed(changed ?? []).then(() => this.page.readShownAgain())
+    void this.page.nodes.chosen.followed(changed ?? []).then(() => this.page.readShownAgain())
   }
 
   // An edit the page sent was answered: its positions are its own, and a file shown it wrote is read again, the chosen
@@ -42,7 +42,7 @@ export class ShownContentFollowed implements PaneReadAgain<ChangedNodeData> {
     const batch = answer as Partial<BatchAnsweredData> | null
     if (!batch) return
     if (batch.first_position !== undefined && batch.last_position !== undefined) this.madeHere.made({ first_position: batch.first_position, last_position: batch.last_position })
-    const shownWhole = this.page.shownFiles.filter(path => !this.page.nodes.all.some(node => node.path === path))
+    const shownWhole = this.page.shownFiles.filter(path => !this.page.nodes.chosen.all.some(node => node.path === path))
     if ((batch.files_written ?? []).some(file => isShown(file, shownWhole))) void this.page.readShownAgain()
   }
 

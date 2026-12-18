@@ -75,7 +75,7 @@ export type FilesState = {
   // none while a file shows whole (chosen-nodes.ts).
   nodes: ChosenNode<SessionFileData>[]
   // The nodes pressed in each pane, by the id it joins the project's windows with, which that pane marks while it does
-  // not drive the Content Viewer (ChosenNodes.markedIn).
+  // not drive the Content Viewer (ChosenInPanes.markedIn).
   pressed: Record<string, PressedPlace[]>
   // The files that hold what the pane of this page the File Explorer follows selected, such as the story map of a story
   // the Knowledge Graph app chose, which the File Explorer marks while it follows; none once a file is opened in it.

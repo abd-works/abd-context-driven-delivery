@@ -886,12 +886,12 @@ describe('Show File Explorer And Content Viewer As Panes', () => {
     it('should mark it chosen in every tree', async () => {
       const { page, stop } = await showingActivate()
       stop()
-      expect([page.nodes.ids, page.graph.isSelected(entryNamed(page, 'activate'))]).toEqual([['ticket-activate'], true])
+      expect([page.nodes.chosen.ids, page.graph.isSelected(entryNamed(page, 'activate'))]).toEqual([['ticket-activate'], true])
     })
 
     it('should open the whole of ticket.py with lines 460 to 465 in view when the Person presses Whole file', async () => {
       const { page, stop } = await showingActivate()
-      await page.nodes.openWholeFile(page.state.nodes[0]!)
+      await page.nodes.chosen.openWholeFile(page.state.nodes[0]!)
       await settled()
       stop()
       expect([page.state.nodes, page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([[], TICKET_CODE, [{ start: 460, end: 465 }]])
@@ -913,14 +913,14 @@ describe('Show File Explorer And Content Viewer As Panes', () => {
       await page.open(STORY_MAP)
       await settled()
       stop()
-      expect([page.state.nodes, page.state.openPath, page.nodes.ids]).toEqual([[], STORY_MAP, []])
+      expect([page.state.nodes, page.state.openPath, page.nodes.chosen.ids]).toEqual([[], STORY_MAP, []])
     })
 
     it('should show the nodes another window selected, with the rules the graph list holds for them', async () => {
       const { page, stop } = await showingActivate()
       await page.open(STORY_MAP)
       await page.nodes.follow({ nodeIds: ['ticket-activate'], files: [] })
-      page.nodes.acceptRules(nodeId => page.graph.rulesHeld(nodeId))
+      page.nodes.chosen.acceptRules(nodeId => page.graph.rulesHeld(nodeId))
       stop()
       expect([partsOf(page), page.state.nodes[0]?.rules.map(rule => rule.slug)]).toEqual([[ACTIVATE_PART], ACTIVATE_RULES.map(rule => rule.slug)])
     })
@@ -930,11 +930,11 @@ describe('Show File Explorer And Content Viewer As Panes', () => {
     it('should tell no change when the nodes chosen hold the rules the graph list holds already', async () => {
       const { page, stop } = await showingActivate()
       await page.nodes.follow({ nodeIds: ['ticket-activate'], files: [] })
-      page.nodes.acceptRules(nodeId => page.graph.rulesHeld(nodeId))
+      page.nodes.chosen.acceptRules(nodeId => page.graph.rulesHeld(nodeId))
       const held = page.state.nodes[0]!.rules
       let changes = 0
       const stopCounting = page.store.subscribe(() => (changes += 1))
-      page.nodes.acceptRules(() => held)
+      page.nodes.chosen.acceptRules(() => held)
       stopCounting()
       stop()
       expect(changes).toBe(0)
@@ -955,7 +955,7 @@ describe('Open Every File Of A Folder Node', () => {
     it('should keep one part for each file when the page reads the nodes again', async () => {
       const { page, stop } = await showingGraph()
       await page.graph.select(entryNamed(page, 'Clean Engineering'))
-      await page.nodes.readAgain()
+      await page.nodes.chosen.readAgain()
       stop()
       expect(page.state.nodes.map(node => [node.path, node.file?.path])).toEqual([[TICKET_CODE, TICKET_CODE], [BOARD_CODE, BOARD_CODE]])
     })
@@ -1409,7 +1409,7 @@ describe('Show Node Editor As Pane', () => {
     it('should have the Node Editor edit Ticket.activate, as the graph list holds it', async () => {
       const { page, stop } = await editingActivate()
       stop()
-      expect([page.nodes.edited?.name, page.nodes.edited?.node?.name]).toEqual(['activate', 'activate'])
+      expect([page.nodes.chosen.edited?.name, page.nodes.chosen.edited?.node?.name]).toEqual(['activate', 'activate'])
     })
 
     it('should choose Ticket.activate too, showing its lines', async () => {

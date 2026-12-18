@@ -99,7 +99,7 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
       stop = fileExplorerOn(page)
       render(<ContentViewerPane page={page} />)
       await waitFor(() => expect([page.sync.sync, page.viewerSync.sync]).toEqual(['child', 'child']))
-      expect(page.nodes.ids).toEqual([])
+      expect(page.nodes.chosen.ids).toEqual([])
     })
 
     it('When the Knowledge Graph app in that tab selects the story Add one book', async () => {
@@ -108,7 +108,7 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
     })
 
     it('Then the Content Viewer shows Add one book', () => {
-      expect(page.nodes.ids).toEqual([ADD_ONE_BOOK_ID])
+      expect(page.nodes.chosen.ids).toEqual([ADD_ONE_BOOK_ID])
     })
   })
 
@@ -130,7 +130,7 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
       await page.graph.read()
       fireEvent.click(await screen.findByRole('button', { name: 'Open Stories' }))
       await screen.findByTitle('Story Add one book')
-      expect([page.sync.sync, page.viewerSync.sync, page.nodes.ids]).toEqual(['parent', 'off', []])
+      expect([page.sync.sync, page.viewerSync.sync, page.nodes.chosen.ids]).toEqual(['parent', 'off', []])
     })
 
     it("When the Person presses the story Add one book in the File Explorer's graph list", async () => {
@@ -139,11 +139,11 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
     })
 
     it('Then the Content Viewer still shows no node', () => {
-      expect(page.nodes.ids).toEqual([])
+      expect(page.nodes.chosen.ids).toEqual([])
     })
 
     // Fails on today's code: the File Explorer, as the parent, marks the nodes the Content Viewer shows
-    // (ChosenNodes.markedIn), which is none while the Content Viewer is off, so the node pressed is not marked.
+    // (ChosenInPanes.markedIn), which is none while the Content Viewer is off, so the node pressed is not marked.
     it('And the File Explorer marks Add one book and tells the other windows it selected it', () => {
       expect(hub.saidBy('file-explorer')).toEqual([ADD_ONE_BOOK])
       expect(screen.getByTitle('Story Add one book').getAttribute('aria-pressed')).toBe('true')
@@ -161,7 +161,7 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
       await page.viewerSync.followNow()
       await page.nodes.follow(ADD_ONE_BOOK)
       readBefore = reads(hub)
-      expect([page.viewerSync.sync, page.nodes.ids, readBefore]).toEqual(['child', [ADD_ONE_BOOK_ID], 1])
+      expect([page.viewerSync.sync, page.nodes.chosen.ids, readBefore]).toEqual(['child', [ADD_ONE_BOOK_ID], 1])
     })
 
     it('When a window of another page selects Add one book again', async () => {
@@ -170,7 +170,7 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
     })
 
     it('Then the Content Viewer reads nothing again and still shows Add one book', () => {
-      expect([reads(hub), page.nodes.ids]).toEqual([readBefore, [ADD_ONE_BOOK_ID]])
+      expect([reads(hub), page.nodes.chosen.ids]).toEqual([readBefore, [ADD_ONE_BOOK_ID]])
     })
   })
 })

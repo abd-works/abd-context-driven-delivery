@@ -212,7 +212,7 @@ export class FilesPage {
   // 2026-12-17: "you need to find the file from the node"). Nothing opens, and nothing is said back.
   private async markFilesOf(selection: SyncedSelection): Promise<void> {
     const named = selection.files.map(file => file.path)
-    const files = named.length ? [...new Set(named)] : await this.nodes.filesOf(selection.nodeIds)
+    const files = named.length ? [...new Set(named)] : await this.nodes.chosen.filesOf(selection.nodeIds)
     this.store.change(() => ({ followedFiles: files }))
     this.fileBar.openAbove(files)
   }
@@ -226,7 +226,7 @@ export class FilesPage {
   private async followSelection(selection: SyncedSelection): Promise<void> {
     if (selection.nodeIds.length) {
       await this.nodes.follow(selection)
-      return this.nodes.acceptRules(nodeId => this.graph.rulesHeld(nodeId))
+      return this.nodes.chosen.acceptRules(nodeId => this.graph.rulesHeld(nodeId))
     }
     const first = selection.files[0]
     if (first) await this.open(first.path)
@@ -259,7 +259,7 @@ export class FilesPage {
     let trees = this.state.graph.trees
     return this.store.subscribe(() => {
       const { graph } = this.state
-      if (trees !== graph.trees) this.nodes.acceptRules(nodeId => this.graph.rulesHeld(nodeId))
+      if (trees !== graph.trees) this.nodes.chosen.acceptRules(nodeId => this.graph.rulesHeld(nodeId))
       trees = graph.trees
       const now = this.callouts.readFor
       if (graph.isReading || now === readFor) return
@@ -271,7 +271,7 @@ export class FilesPage {
   // What the Content Viewer shows, read again for an edit made elsewhere or a comment that changed state on it: the open
   // file, each file beside it, the file a link opened, and the chosen nodes.
   async readShownAgain(): Promise<void> {
-    await Promise.all([this.readOpenAgain(), this.nodes.readAgain(), this.linkedFile.readAgain()])
+    await Promise.all([this.readOpenAgain(), this.nodes.chosen.readAgain(), this.linkedFile.readAgain()])
   }
 
   // The files the Content Viewer shows whole or in part: the open file, each beside it, the file a link opened, and the
@@ -576,7 +576,7 @@ export class FilesPage {
   // The open file, the nodes chosen, the file a link opened beside them and the session's comments, read again through
   // the session.
   private async refreshShown(): Promise<void> {
-    await Promise.all([this.refreshOpen(), this.nodes.readAgain(), this.linkedFile.readAgain(), this.sessionComments.read()])
+    await Promise.all([this.refreshOpen(), this.nodes.chosen.readAgain(), this.linkedFile.readAgain(), this.sessionComments.read()])
   }
 
   // The open file read again through the session: its text, comments, folds, violations and the chat's changes.

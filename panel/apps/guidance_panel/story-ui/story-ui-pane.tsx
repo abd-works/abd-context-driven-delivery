@@ -28,7 +28,7 @@ import { isPaneOfThisPage, type WindowSync } from '@cdd/harness/windows/window-s
 // holds no call of its own open and reads its map again only for an edit it did not make (card 17d7688e8ff0, B2).
 // Its window (sync) joins the others while the pane shows, with the same Parent, Child and Off toggle in its header as
 // every pane (card 1a0d457442ba): a node a person presses in the Story UI is chosen in that window as in every pane
-// (ChosenNodes.chooseIn), so the hub, the Content Viewer and the panes following it take it while it drives; the nodes
+// (ChosenInPanes.chooseIn), so the hub, the Content Viewer and the panes following it take it while it drives; the nodes
 // the windows it follows chose are handed to the Story UI, which marks them and unfolds to them, and those another
 // page's window chose are chosen on this page too, as the Knowledge Graph follows them. The nodes a person opens and
 // closes in the Story UI are handed to its window, and those the windows synced with it open and close are handed down,

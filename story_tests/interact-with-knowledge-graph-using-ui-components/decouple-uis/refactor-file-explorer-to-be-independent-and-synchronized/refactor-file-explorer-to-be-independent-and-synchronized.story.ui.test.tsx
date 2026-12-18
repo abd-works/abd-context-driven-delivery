@@ -105,7 +105,7 @@ describe('Refactor File Explorer To Be Independent And Synchronized', () => {
     it("Given the File Explorer is a child of the Knowledge Graph app, and the Content Viewer is on, showing no node", async () => {
       page = await graphListShown(hub)
       await page.viewerSync.followNow()
-      expect([page.sync.sync, page.nodes.ids]).toEqual(['child', []])
+      expect([page.sync.sync, page.nodes.chosen.ids]).toEqual(['child', []])
     })
 
     it("When the Person presses the story Add one book in the File Explorer's graph list", async () => {
@@ -117,7 +117,7 @@ describe('Refactor File Explorer To Be Independent And Synchronized', () => {
     })
 
     it('And the Content Viewer still shows no node', () => {
-      expect(page.nodes.ids).toEqual([])
+      expect(page.nodes.chosen.ids).toEqual([])
     })
 
     it('And the File Explorer tells the other windows it selected Add one book, naming no file', async () => {
@@ -134,7 +134,7 @@ describe('Refactor File Explorer To Be Independent And Synchronized', () => {
     it('Given the File Explorer is the parent, and the Content Viewer is on and a child, showing no node', async () => {
       page = await graphListShown(hub)
       await page.viewerSync.followNow()
-      expect([page.sync.sync, page.viewerSync.sync, page.nodes.ids]).toEqual(['parent', 'child', []])
+      expect([page.sync.sync, page.viewerSync.sync, page.nodes.chosen.ids]).toEqual(['parent', 'child', []])
     })
 
     it("When the Person presses the story Add one book in the File Explorer's graph list", async () => {
@@ -142,7 +142,7 @@ describe('Refactor File Explorer To Be Independent And Synchronized', () => {
     })
 
     it('Then the Content Viewer shows Add one book', () => {
-      expect(page.nodes.ids).toEqual([ADD_ONE_BOOK_ID])
+      expect(page.nodes.chosen.ids).toEqual([ADD_ONE_BOOK_ID])
     })
 
     it('And the File Explorer tells the other windows it selected Add one book', async () => {

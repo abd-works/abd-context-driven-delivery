@@ -28,11 +28,11 @@ import { useSourceComments } from './source-comments'
 // sent and not answered yet drawn on them, such as a rename made in the Node Editor (ChosenNodes.shown).
 export function ChosenNodesView({ page }: { page: FilesPage }) {
   useFilesState(page)
-  const nodes = page.nodes.shown
+  const nodes = page.nodes.chosen.shown
   const isSeveral = nodes.length > 1
   return (
     <section className="open-file" aria-label="Chosen nodes">
-      <PanelSavingView saving={page.nodes.viewerSending.saving} pane="Content Viewer" />
+      <PanelSavingView saving={page.nodes.chosen.viewerSending.saving} pane="Content Viewer" />
       {isSeveral ? <OpenFilesBarView page={page} /> : null}
       {nodes.map(node => (
         <NodePartView key={partKeyOf(node)} page={page} node={node} isOneOfSeveral={isSeveral} />
@@ -51,7 +51,7 @@ function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: C
   const part = <NodePartLinesView page={page} node={node} isOneOfSeveral={isOneOfSeveral} />
   if (!kind || !BaseView) return part
   return (
-    <EditsSentThrough sending={page.nodes.viewerSending}>
+    <EditsSentThrough sending={page.nodes.chosen.viewerSending}>
       <BaseView node={READ_WHEN_CHOSEN} kind={kind.tools}>
         {() => part}
       </BaseView>
@@ -95,7 +95,7 @@ function NodeBodyView({ page, node }: { page: FilesPage; node: ChosenNode<Sessio
   if (node.note) return <p className="files-note">{node.note}</p>
   if (!source || node.isReadingFile) return <p className="files-note">Opening {node.name || 'the node'}…</p>
   const chooseRule = (slug: string) => {
-    page.nodes.chooseRule(nodeId, slug)
+    page.nodes.chosen.chooseRule(nodeId, slug)
     setRendered(false)
   }
   const form = formOf(source, file)
@@ -141,12 +141,12 @@ function NodeHeadView({ page, node, isOneOfSeveral, isCollapsed }: { page: Files
   return (
     <div className="chosen-node-head">
       {isOneOfSeveral ? (
-        <button type="button" className="chosen-node-twist" aria-expanded={!isCollapsed} aria-label={isCollapsed ? `Show ${node.name}` : `Collapse ${node.name}`} title={isCollapsed ? `Show ${node.name}` : `Collapse ${node.name} to its name`} onClick={() => page.nodes.togglePart(node)}>
+        <button type="button" className="chosen-node-twist" aria-expanded={!isCollapsed} aria-label={isCollapsed ? `Show ${node.name}` : `Collapse ${node.name}`} title={isCollapsed ? `Show ${node.name}` : `Collapse ${node.name} to its name`} onClick={() => page.nodes.chosen.togglePart(node)}>
           <span className="open-file-mark">{isCollapsed ? '▸' : '▾'}</span>
         </button>
       ) : null}
       {graphNode ? (
-        <NodeNameView node={{ ...graphNode, node_id: node.nodeId, name: node.name, path: node.nodePath || graphNode.path }} editing={filesPageEditing(page, page.nodes.viewerSending, CONTENT_VIEWER_NODE_VIEWS)}>
+        <NodeNameView node={{ ...graphNode, node_id: node.nodeId, name: node.name, path: node.nodePath || graphNode.path }} editing={filesPageEditing(page, page.nodes.chosen.viewerSending, CONTENT_VIEWER_NODE_VIEWS)}>
           <span className="chosen-node-name">{node.name}</span>
         </NodeNameView>
       ) : (
@@ -157,12 +157,12 @@ function NodeHeadView({ page, node, isOneOfSeveral, isCollapsed }: { page: Files
         Edit
       </button>
       {node.source ? (
-        <button type="button" title={`Open the whole of ${node.path}, with these lines in view`} onClick={() => void page.nodes.openWholeFile(node)}>
+        <button type="button" title={`Open the whole of ${node.path}, with these lines in view`} onClick={() => void page.nodes.chosen.openWholeFile(node)}>
           Whole file
         </button>
       ) : null}
-      {page.nodes.othersOf(node).map(file => (
-        <button key={file} type="button" title={`Open ${file}, which ${node.name} is written in too`} onClick={() => void page.nodes.openOther(node, file)}>
+      {page.nodes.chosen.othersOf(node).map(file => (
+        <button key={file} type="button" title={`Open ${file}, which ${node.name} is written in too`} onClick={() => void page.nodes.chosen.openOther(node, file)}>
           {file.split('/').at(-1)}
         </button>
       ))}

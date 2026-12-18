@@ -50,15 +50,18 @@ describe('Show Node Editor As Pane', () => {
 
     it('Given the Node Editor shows the story Onboard, with no Knowledge Graph tree beside it', async () => {
       await page.nodes.edit({ nodeId: 'onboard', name: 'Onboard', rules: [], node: ONBOARD })
-      await waitFor(() => expect(page.nodes.edited?.node?.name).toBe('Onboard'))
+      await waitFor(() => expect(page.nodes.chosen.edited?.node?.name).toBe('Onboard'))
     })
 
     it('When the Person renames Onboard to Join Up in the Node Editor', () => {
-      renamed = page.nodes.editorSending.sent(trees => trees, () => new Promise<typeof JOINED_UP>(answered => { answer = answered }))
+      renamed = page.nodes.chosen.editorSending.sent(trees => trees, () => new Promise<typeof JOINED_UP>(answered => { answer = answered }))
     })
 
     it('But the read again of the chosen nodes after the rename fails', async () => {
-      vi.spyOn(page.nodes, 'readAgain').mockRejectedValue(new Error('the graph did not answer'))
+      vi.spyOn(page.nodes.chosen, 'readAgain').mockRejectedValue(new Error('the graph did not answer'))
+      // The Node Editor's view gives the node as the answer names it (NodeEditing.changed), which the chosen nodes then
+      // know the edit changed: the edited node is followed by its id and path, not by the file its tools name.
+      page.nodes.chosen.nodeChanged('onboard', JOINED_UP.edits[0]!.changed[0]!.entry.node as NodeData)
       answer(JOINED_UP)
       await renamed
     })

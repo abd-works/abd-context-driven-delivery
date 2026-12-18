@@ -69,7 +69,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
         <p className="load-said" role="status">{status.said}</p>
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <PanelSavingView saving={filter.saving} pane="Knowledge Graph" />
-        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending: filter.sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught, failed: (failure, context) => failures.failWith(failure, context) }} />
+        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending: filter.sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.chosen.nodeChanged(nodeId, node), removed: (node) => nodes.chosen.nodeRemoved(node), caught, failed: (failure, context) => failures.failWith(failure, context) }} />
       </div>
     </div>
   );
@@ -117,7 +117,7 @@ function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShow
   const { trees: held } = filter;
   const trees = filter.shownTrees;
   // Another window names a node without its rules, and a tree read again may hold others.
-  useEffect(() => nodes.acceptRules((nodeId) => held.rulesHeldBy(nodeId)), [nodes, held, ids.join('\n')]);
+  useEffect(() => nodes.chosen.acceptRules((nodeId) => held.rulesHeldBy(nodeId)), [nodes, held, ids.join('\n')]);
   // The nodes a file holds that a pane of this page this one follows selected: marked, and the entries above them opened.
   const { placesFollowed } = following;
   const marked = [...ids, ...trees.idsAt(placesFollowed)];

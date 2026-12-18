@@ -101,7 +101,7 @@ async function editedBeside(server: StoryMapServer): Promise<FilesPage> {
       <NodeEditorPane nodes={page.nodes} sync={page.editorSync} />
     </EntriesCaughtBy>,
   )
-  await act(() => page.nodes.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] }))
+  await act(() => page.nodes.chosen.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] }))
   fireEvent.click(await screen.findByRole('button', { name: 'Edit Add one book' }))
   await screen.findByLabelText('Rename')
   return page
@@ -125,7 +125,7 @@ describe('Refactor Content Viewer To Use Practice Model Shaped UI Components', (
 
     it('Given the Person chose the story Add one book in a pane that drives the Content Viewer', async () => {
       page = shown(server)
-      await act(() => page.nodes.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] }))
+      await act(() => page.nodes.chosen.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] }))
     })
 
     it('When the Content Viewer shows the story', async () => {
@@ -144,7 +144,7 @@ describe('Refactor Content Viewer To Use Practice Model Shaped UI Components', (
     })
 
     it("And a chosen part of no practice's kind, such as a folder's range, is drawn as before, on no node view", async () => {
-      await act(() => page.nodes.choose({ nodeId: 'context', name: '.context', rules: [] }))
+      await act(() => page.nodes.chosen.choose({ nodeId: 'context', name: '.context', rules: [] }))
       const folder = await screen.findByRole('region', { name: '.context' })
       expect([folder.closest('.cdd-node-view'), folder.textContent?.includes('Add one book')]).toEqual([null, true])
     })

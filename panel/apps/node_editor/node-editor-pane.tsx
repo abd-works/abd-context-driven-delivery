@@ -17,10 +17,10 @@ const CHOOSE_ONE = 'Choose a node in any pane, or press Edit on one, to edit it 
 // sent through the page's one sending, drawn at once on every pane of the page, the Knowledge Graph's tree and the File
 // Explorer's graph list included (ChosenNodes.editorSending), said Saving and Saved under the node, and a node an edit renamed is edited as it is now (ChosenNodes.nodeChanged).
 export function NodeEditorPane({ nodes, sync }: { nodes: ChosenInPanes; sync: WindowSync }) {
-  useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state);
+  useSyncExternalStore(nodes.chosen.store.subscribe, () => nodes.chosen.store.state);
   // The Node Editor's window joins the others while this pane shows, and leaves once it is turned off.
   useEffect(() => sync.start(), [sync]);
-  const { edited } = nodes;
+  const { edited } = nodes.chosen;
   const caught = useEntriesCaught();
   // The pane the sync toggle sits in, which it marks the parent while the hub lists this window the parent.
   const pane = usePaneParent();
@@ -31,8 +31,8 @@ export function NodeEditorPane({ nodes, sync }: { nodes: ChosenInPanes; sync: Wi
       </PaneSync>
       {edited?.node ? (
         <>
-          <NodeEditorView node={edited.node} editing={{ views: NODE_EDITOR_NODE_VIEWS, api: nodes.api, sending: nodes.editorSending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), caught, failed: (failure, context) => failures.failWith(failure, context) }} />
-          <PanelSavingView saving={nodes.editorSending.saving} pane="Node Editor" />
+          <NodeEditorView node={edited.node} editing={{ views: NODE_EDITOR_NODE_VIEWS, api: nodes.chosen.api, sending: nodes.chosen.editorSending, changed: (nodeId, node) => nodes.chosen.nodeChanged(nodeId, node), caught, failed: (failure, context) => failures.failWith(failure, context) }} />
+          <PanelSavingView saving={nodes.chosen.editorSending.saving} pane="Node Editor" />
         </>
       ) : (
         <p className="node-editor-note" role="status">{edited ? `Reading ${edited.name || 'the node'} to edit…` : CHOOSE_ONE}</p>

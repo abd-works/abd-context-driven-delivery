@@ -27,7 +27,7 @@ export type FramedLook = 'light' | 'engineering'
 // made at, or, with no nodes, that the log cannot say which changed.
 export const FRAMED_GRAPH_CHANGES = 'cdd-story-ui-graph-changes'
 // The nodes chosen, by the ids the graph holds them at, both ways: the Story UI hands up the node a person pressed, which
-// the pane chooses as every pane does (ChosenNodes.chooseIn), so the hub and the Content Viewer follow it while the pane
+// the pane chooses as every pane does (ChosenInPanes.chooseIn), so the hub and the Content Viewer follow it while the pane
 // is the parent; the pane hands down the nodes the windows it follows chose, which the Story UI marks and unfolds to
 // (card 1a0d457442ba).
 export const FRAMED_CHOSEN = 'cdd-story-ui-chosen'

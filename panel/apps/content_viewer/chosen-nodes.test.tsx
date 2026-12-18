@@ -82,7 +82,7 @@ let page: FilesPage
 let showEditor = vi.fn()
 const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
 const marks = () => [...document.querySelectorAll('.rendered-callout-mark')].map(mark => mark.textContent)
-const choose = (nodeId: string, rule = '') => act(() => page.nodes.choose({ nodeId, name: nodeId, rules: [RULE] as never, rule }))
+const choose = (nodeId: string, rule = '') => act(() => page.nodes.chosen.choose({ nodeId, name: nodeId, rules: [RULE] as never, rule }))
 
 beforeEach(() => {
   showEditor = vi.fn()
@@ -220,7 +220,7 @@ describe('Show Node Editor As Pane', () => {
   it('should turn the Node Editor on to edit a node chosen in the Content Viewer once the Person asks to edit it', async () => {
     await choose('scenario')
     fireEvent.click(await screen.findByRole('button', { name: 'Edit scenario' }))
-    await waitFor(() => expect([showEditor.mock.calls.length, page.nodes.edited?.nodeId, page.nodes.edited?.node?.source?.file]).toEqual([1, 'scenario', SCENARIOS]))
+    await waitFor(() => expect([showEditor.mock.calls.length, page.nodes.chosen.edited?.nodeId, page.nodes.chosen.edited?.node?.source?.file]).toEqual([1, 'scenario', SCENARIOS]))
   })
 
   // Card 7cb68d2b7fa1: a node removed with the tree's ✕ stayed in the Node Editor until another was chosen.
@@ -228,23 +228,23 @@ describe('Show Node Editor As Pane', () => {
     const removedAfterEdit = async (removed: { node_id: string; path: string }) => {
       await choose('scenario')
       fireEvent.click(await screen.findByRole('button', { name: 'Edit scenario' }))
-      await waitFor(() => expect(page.nodes.edited?.node?.source?.file).toBe(SCENARIOS))
-      act(() => page.nodes.nodeRemoved(removed as never))
+      await waitFor(() => expect(page.nodes.chosen.edited?.node?.source?.file).toBe(SCENARIOS))
+      act(() => page.nodes.chosen.nodeRemoved(removed as never))
     }
 
     it('should edit no node', async () => {
       await removedAfterEdit({ node_id: 'scenario', path: '' })
-      expect(page.nodes.edited).toBeNull()
+      expect(page.nodes.chosen.edited).toBeNull()
     })
 
     it('should show the node no longer', async () => {
       await removedAfterEdit({ node_id: 'scenario', path: '' })
-      expect(page.nodes.ids).toEqual([])
+      expect(page.nodes.chosen.ids).toEqual([])
     })
 
     it('should keep the node it edits when another node is removed', async () => {
       await removedAfterEdit({ node_id: 'items', path: '' })
-      expect(page.nodes.edited?.nodeId).toBe('scenario')
+      expect(page.nodes.chosen.edited?.nodeId).toBe('scenario')
     })
   })
 
@@ -258,7 +258,7 @@ describe('Show Node Editor As Pane', () => {
     const pressedBehind = async (...nodes: ReturnType<typeof nodeAt>[]) => {
       for (const [at, node] of nodes.entries()) await act(() => page.nodes.chooseIn(behind, node, at > 0))
     }
-    const storyRemoved = () => act(() => page.nodes.nodeRemoved({ node_id: 'story', path: STORY_PATH }))
+    const storyRemoved = () => act(() => page.nodes.chosen.nodeRemoved({ node_id: 'story', path: STORY_PATH }))
 
     // Fault 2 of the second judge of card 5257b958bc64: the chosen nodes kept a path of their own for each node an edit
     // changed; they name each node by the page's record of places (NodePlaces), as every pane does.
@@ -268,14 +268,14 @@ describe('Show Node Editor As Pane', () => {
       it('should leave none of them marked once the story is removed at the path the graph names it by now', async () => {
         await pressedBehind(nodeAt('scenario', `${STORY_PATH}/add-one-book`))
         renamed()
-        act(() => page.nodes.nodeRemoved({ node_id: 'story', path: 'sell-books/choose-books/add-book-to-cart' }))
+        act(() => page.nodes.chosen.nodeRemoved({ node_id: 'story', path: 'sell-books/choose-books/add-book-to-cart' }))
         expect(page.nodes.markedIn(behind)).toEqual([])
       })
 
       it('should show a node chosen under it at the path the graph names it by now', async () => {
-        await act(() => page.nodes.choose(nodeAt('scenario', `${STORY_PATH}/add-one-book`)))
+        await act(() => page.nodes.chosen.choose(nodeAt('scenario', `${STORY_PATH}/add-one-book`)))
         renamed()
-        expect(page.nodes.shown.map(node => node.nodePath)).toEqual(['sell-books/choose-books/add-book-to-cart/add-one-book'])
+        expect(page.nodes.chosen.shown.map(node => node.nodePath)).toEqual(['sell-books/choose-books/add-book-to-cart/add-one-book'])
       })
     })
 
@@ -292,10 +292,10 @@ describe('Show Node Editor As Pane', () => {
     })
 
     it('should show none of them, one still being read included', async () => {
-      void page.nodes.choose(nodeAt('reading', `${STORY_PATH}/add-one-book/step-1`))
-      await waitFor(() => expect(page.nodes.ids).toEqual(['reading']))
+      void page.nodes.chosen.choose(nodeAt('reading', `${STORY_PATH}/add-one-book/step-1`))
+      await waitFor(() => expect(page.nodes.chosen.ids).toEqual(['reading']))
       storyRemoved()
-      expect(page.nodes.ids).toEqual([])
+      expect(page.nodes.chosen.ids).toEqual([])
     })
   })
 
@@ -308,7 +308,7 @@ describe('Show Node Editor As Pane', () => {
     }
     const readsAfter = async (answer: ReturnType<typeof answerNaming>) => {
       await choose('scenario')
-      const readAgain = vi.spyOn(page.nodes, 'readAgain')
+      const readAgain = vi.spyOn(page.nodes.chosen, 'readAgain')
       await act(() => page.edits.drawnAndSent(trees => trees, async () => answer))
       return readAgain.mock.calls.length
     }
@@ -326,32 +326,32 @@ describe('Show Node Editor As Pane', () => {
   // saved, through a shared sending of its own (DrawnEdits), as every node view says it.
   describe('with no tree beside it', () => {
     it('should say Saving while an edit is unanswered', () => {
-      void page.nodes.editorSending.sent(trees => trees, () => new Promise(() => {}))
-      expect(page.nodes.editorSending.saving).toEqual({ state: 'saving' })
+      void page.nodes.chosen.editorSending.sent(trees => trees, () => new Promise(() => {}))
+      expect(page.nodes.chosen.editorSending.saving).toEqual({ state: 'saving' })
     })
 
     it('should say Saved once the edit answers', async () => {
-      await page.nodes.editorSending.sent(trees => trees, async () => 'answered')
-      expect(page.nodes.editorSending.saving).toEqual({ state: 'saved' })
+      await page.nodes.chosen.editorSending.sent(trees => trees, async () => 'answered')
+      expect(page.nodes.chosen.editorSending.saving).toEqual({ state: 'saved' })
     })
 
     // From the review of e2baba0d1aa1: the read again of the chosen nodes ran inside the save, so a slow read held Saved
     // back and a failed one said the saved edit was not saved.
     it('should say Saved once the edit answers while the chosen nodes are still read again', async () => {
-      vi.spyOn(page.nodes, 'readAgain').mockReturnValue(new Promise(() => {}))
-      void page.nodes.editorSending.sent(trees => trees, async () => 'answered')
-      await waitFor(() => expect(page.nodes.editorSending.saving).toEqual({ state: 'saved' }))
+      vi.spyOn(page.nodes.chosen, 'readAgain').mockReturnValue(new Promise(() => {}))
+      void page.nodes.chosen.editorSending.sent(trees => trees, async () => 'answered')
+      await waitFor(() => expect(page.nodes.chosen.editorSending.saving).toEqual({ state: 'saved' }))
     })
 
     it('should say Saved when the edit answered and only the read again failed', async () => {
-      vi.spyOn(page.nodes, 'readAgain').mockRejectedValue(new Error('the graph did not answer'))
-      await page.nodes.editorSending.sent(trees => trees, async () => 'answered')
-      expect(page.nodes.editorSending.saving).toEqual({ state: 'saved' })
+      vi.spyOn(page.nodes.chosen, 'readAgain').mockRejectedValue(new Error('the graph did not answer'))
+      await page.nodes.chosen.editorSending.sent(trees => trees, async () => 'answered')
+      expect(page.nodes.chosen.editorSending.saving).toEqual({ state: 'saved' })
     })
 
     it('should say why an edit was not saved', async () => {
-      await page.nodes.editorSending.sent(trees => trees, async () => { throw new Error('the rename was refused') }).catch(() => undefined)
-      expect(page.nodes.editorSending.saving).toEqual({ state: 'failed', reason: 'the rename was refused' })
+      await page.nodes.chosen.editorSending.sent(trees => trees, async () => { throw new Error('the rename was refused') }).catch(() => undefined)
+      expect(page.nodes.chosen.editorSending.saving).toEqual({ state: 'failed', reason: 'the rename was refused' })
     })
 
   })
@@ -380,17 +380,17 @@ describe('Show Node Editor As Pane', () => {
     afterEach(() => stopList())
 
     it('should draw an edit made in the Node Editor at once in the tree and the graph list', () => {
-      void page.nodes.editorSending.sent(removedAll, () => new Promise(() => {}))
+      void page.nodes.chosen.editorSending.sent(removedAll, () => new Promise(() => {}))
       expect([tree.entries, page.state.graph.trees]).toEqual([[], []])
     })
 
     it('should say Saving in the Node Editor alone', () => {
-      void page.nodes.editorSending.sent(removedAll, () => new Promise(() => {}))
-      expect([page.nodes.editorSending.saving, treeSaving, page.state.graph.saving]).toEqual([{ state: 'saving' }, { state: 'idle' }, { state: 'idle' }])
+      void page.nodes.chosen.editorSending.sent(removedAll, () => new Promise(() => {}))
+      expect([page.nodes.chosen.editorSending.saving, treeSaving, page.state.graph.saving]).toEqual([{ state: 'saving' }, { state: 'idle' }, { state: 'idle' }])
     })
 
     it('should take the edit back in the tree and the graph list when the graph refuses it', async () => {
-      await page.nodes.editorSending.sent(removedAll, async () => { throw new Error('the remove was refused') }).catch(() => undefined)
+      await page.nodes.chosen.editorSending.sent(removedAll, async () => { throw new Error('the remove was refused') }).catch(() => undefined)
       expect([tree.entries.length, page.state.graph.trees?.length]).toEqual([1, 1])
     })
   })

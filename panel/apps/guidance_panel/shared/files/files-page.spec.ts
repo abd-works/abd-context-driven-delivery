@@ -1405,7 +1405,7 @@ describe('Follow A Chosen Node Edited Elsewhere', () => {
     const stop = openedInPanel(page)
     await settled()
     await page.nodes.edit({ nodeId: CUSTOMIZE.node_id, name: CUSTOMIZE.name, rules: [] })
-    await page.nodes.choose({ nodeId: CUSTOMIZE.node_id, name: CUSTOMIZE.name, rules: [] })
+    await page.nodes.chosen.choose({ nodeId: CUSTOMIZE.node_id, name: CUSTOMIZE.name, rules: [] })
     return { page, server, stop }
   }
 
@@ -1421,19 +1421,19 @@ describe('Follow A Chosen Node Edited Elsewhere', () => {
     })
 
     it('should show its new name in the Content Viewer', () => {
-      expect(page.nodes.shown.map(node => node.name)).toEqual([CUSTOMISE.name])
+      expect(page.nodes.chosen.shown.map(node => node.name)).toEqual([CUSTOMISE.name])
     })
 
     it('should show its content as the graph holds it now', () => {
-      expect(page.nodes.shown.map(node => node.source?.text)).toEqual([CUSTOMISE.text])
+      expect(page.nodes.chosen.shown.map(node => node.source?.text)).toEqual([CUSTOMISE.text])
     })
 
     it('should be marked in every tree by the id the graph gives it now', () => {
-      expect(page.nodes.ids).toEqual([CUSTOMISE.node_id])
+      expect(page.nodes.chosen.ids).toEqual([CUSTOMISE.node_id])
     })
 
     it('should be edited in the Node Editor under its new name', () => {
-      expect(page.nodes.edited?.name).toBe(CUSTOMISE.name)
+      expect(page.nodes.chosen.edited?.name).toBe(CUSTOMISE.name)
     })
   })
 
@@ -1449,11 +1449,11 @@ describe('Follow A Chosen Node Edited Elsewhere', () => {
     })
 
     it('should no longer show it, nor its old content, in the Content Viewer', () => {
-      expect(page.nodes.shown).toEqual([])
+      expect(page.nodes.chosen.shown).toEqual([])
     })
 
     it('should no longer be edited in the Node Editor', () => {
-      expect(page.nodes.edited).toBeNull()
+      expect(page.nodes.chosen.edited).toBeNull()
     })
   })
 })
