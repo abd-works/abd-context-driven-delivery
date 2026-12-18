@@ -341,6 +341,18 @@ describe('the cards and folds of a story map shared with the panes synced with i
     expect([kept.sent, panes.shared]).toEqual([[], []])
   })
 
+  // The lead, card 1fdf43015170: a story the Knowledge Graph opens also unfolds the Story UI lane that hides it.
+  it('should unfold the lanes that hide a story another pane opened, handing nothing back', async () => {
+    const kept = session()
+    const panes = sharing()
+    const opened = new MapOpenedKept(() => kept, () => {}, PAUSE, panes)
+    const taken = opened.taken(KEPT_MAP(PAGES([], ['stories:Epic:top'])), NONE, leftInBrowser(null))!
+    const followed = opened.followed(KEPT_MAP(), ['stories:Story:browse'], [])!(taken)
+    opened.sent(KEPT_MAP(), taken, followed)
+    await paused()
+    expect([followed.isOpen('top/browse'), followed.isFolded('top'), kept.sent, panes.shared]).toEqual([true, false, [], []])
+  })
+
   it('should show on the page what another pane opened and closed', async () => {
     const panes = sharing()
     const map = { file: 'map.md', shown: KEPT_MAP(PAGES([], [])), openNodesSent: session }

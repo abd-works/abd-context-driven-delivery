@@ -139,7 +139,7 @@ export class MapOpened {
   // The nodes at paths shown: every folded lane of epics above one of them unfolded, so a node chosen in a pane the Story
   // UI follows is never hidden; every other lane as it was, and the same opened when no lane above them is folded.
   showing(epics: EpicData[], paths: string[]): MapOpened {
-    const above = [...lanesHeld(epics)].filter(([lane, within]) => this.folded.has(lane) && paths.some(path => within.has(path))).map(([lane]) => lane)
+    const above = lanesAbove(epics, paths).filter(lane => this.folded.has(lane))
     return above.length ? this.unfolding(above) : this
   }
 
@@ -269,17 +269,20 @@ export class MapOpenedKept {
   }
 
   // The change another pane made on map, its nodes opened and closed by their ids, as a change of the cards and folds:
-  // a story's or scenario's card opened or closed, an epic's or sub-epic's lane unfolded or folded; shown on each page
-  // alone, so it is sent on to neither the session nor the panes. None before the map's read answered the pages.
+  // a story's or scenario's card opened or closed, an epic's or sub-epic's lane unfolded or folded, and every lane above
+  // a card opened unfolded, so the card the other pane opened is never hidden here; shown on each page alone, so it is
+  // sent on to neither the session nor the panes. None before the map's read answered the pages.
   followed(map: StoryMapData, opened: string[], closed: string[]): ((was: MapOpened) => MapOpened) | null {
     if (!this.#pages) return null
     this.#laneIds = laneIdsOf(map)
     const lane = (id: string) => this.#laneIds.has(id)
     const card = (id: string) => !lane(id)
-    this.#pages.cards.followed(opened.filter(card), closed.filter(card))
-    this.#pages.lanes.followed(opened.filter(lane), closed.filter(lane))
     const paths = (ids: string[]) => MAP_NODES.pathsOf(map, ids)
-    return was => was.opening(paths(opened.filter(card))).closing(paths(closed.filter(card))).unfolding(paths(opened.filter(lane))).folding(paths(closed.filter(lane)))
+    const cardsOpened = paths(opened.filter(card))
+    const lanesUnfolded = [...paths(opened.filter(lane)), ...lanesAbove(map.epics ?? [], cardsOpened)]
+    this.#pages.cards.followed(opened.filter(card), closed.filter(card))
+    this.#pages.lanes.followed(MAP_NODES.idsOf(map, lanesUnfolded), closed.filter(lane))
+    return was => was.opening(cardsOpened).closing(paths(closed.filter(card))).unfolding(lanesUnfolded).folding(paths(closed.filter(lane)))
   }
 
   // A page whose nodes kept, those it hands on, are handed to the panes synced with the Story UI.
@@ -292,6 +295,11 @@ export class MapOpenedKept {
     const shared: OpenNodesShared | null = sharing ? { shared: handedOn } : null
     return new PageOpenNodes(page, this.sentTo, this.failed, this.pause, () => shared)
   }
+}
+
+// The paths of every lane of epics, at any depth, holding one of paths.
+function lanesAbove(epics: EpicData[], paths: string[]): string[] {
+  return [...lanesHeld(epics)].filter(([, within]) => paths.some(path => within.has(path))).map(([lane]) => lane)
 }
 
 // The ids of every epic and sub-epic of map, whose lanes fold.
