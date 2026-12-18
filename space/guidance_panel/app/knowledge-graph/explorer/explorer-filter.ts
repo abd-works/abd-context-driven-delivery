@@ -24,8 +24,10 @@ export interface SessionFiles {
 type ReadWith = { filter: Record<string, unknown>; paths: string[] };
 
 interface ExplorerFilterState {
-  // The trees shown: those last read, with every edit sent since drawn on them.
-  trees: Held<ExplorerTrees>;
+  // The trees shown: those last read, with every edit sent since drawn on them, as DrawnEdits last showed them, before the
+  // page draws them again, so a read that ends after the render that began it reads the trees held now, not those that
+  // render began with (card 5c5f30da9cce).
+  treesNow: MutableRefObject<ExplorerTrees>;
   // What the pane says of the edits sent: Saving, Saved, or why one failed.
   saving: Held<Saving>;
   drawn: DrawnEdits<ExplorerTrees>;
@@ -48,6 +50,10 @@ interface ExplorerFilterState {
   staleEntries: Set<string>;
   // The read again of each entry under way, so two entries that walk up to the same entry above them read it once.
   readsUnderWay: Map<string, Promise<boolean>>;
+  // How many reads of the trees are out, and whether the counts are to be read again once the last of them lands: a
+  // change of what is counted while trees are read may reach the server after their read did (card 5c5f30da9cce).
+  treesOut: MutableRefObject<number>;
+  countsOwed: MutableRefObject<boolean>;
   status: LoadStatus;
 }
 
@@ -58,7 +64,7 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
 
   // The trees held: those last read, with the widest node types read since, and every edit sent since drawn on them.
   get trees(): ExplorerTrees {
-    return this.state.trees[0];
+    return this.state.treesNow.current;
   }
 
   // The trees as the tree draws them: those held, kept to the node types the guidance panel shows and the practices it
@@ -121,6 +127,16 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
   // of the files listed it has not read yet, empty when neither.
   async show(): Promise<string> {
     this.state.hasRead.current = true;
+    this.state.treesOut.current += 1;
+    try {
+      return await this.#shown();
+    } finally {
+      this.state.treesOut.current -= 1;
+      if (this.state.treesOut.current === 0 && this.state.countsOwed.current) void this.countAgain();
+    }
+  }
+
+  async #shown(): Promise<string> {
     for (;;) {
       const started = this.state.drawn.reading();
       try {
@@ -162,21 +178,39 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
 
   // Reads again how many violations each entry held counts, and draws them on the trees held, never reading the trees:
   // what Rules turned on or off, or a check of the rules that ended, changes (the person, 2026-12-17: "it should not
-  // redraw the tree just the violation counts"). Counts answered after the trees were read with another filter are
-  // dropped, as a branch is.
+  // redraw the tree just the violation counts"). While trees are read, the counts are read once the last read lands,
+  // since that read may have been asked before the change; counts answered for trees another read has replaced since
+  // are read again for the trees held then, never dropped with none after (card 5c5f30da9cce).
   async countAgain(): Promise<void> {
-    const { current } = this.state.shown;
-    const nodeIds = this.trees.nodeIds;
-    if (!current || !nodeIds.length) return;
-    const started = this.state.drawn.reading();
-    try {
-      const totals = await this.state.source.current.session.graphViolationTotals(nodeIds);
-      if (current === this.state.shown.current) this.state.drawn.readInto((trees) => trees.withTotals(totals), started);
-    } catch (cause) {
-      failures.fail(reasonOf(cause), "Reading again the violations counted in the Graph app's tree");
-    } finally {
-      this.state.drawn.abandoned(started);
+    if (this.state.treesOut.current > 0) {
+      this.owesCounts();
+      return;
     }
+    this.state.countsOwed.current = false;
+    for (;;) {
+      const { current } = this.state.shown;
+      const nodeIds = this.trees.nodeIds;
+      if (!current || !nodeIds.length) return;
+      const started = this.state.drawn.reading();
+      try {
+        const totals = await this.state.source.current.session.graphViolationTotals(nodeIds);
+        if (this.state.treesOut.current > 0) return this.owesCounts();
+        if (current !== this.state.shown.current) continue;
+        this.state.drawn.readInto((trees) => trees.withTotals(totals ?? {}), started);
+        return;
+      } catch (cause) {
+        failures.fail(reasonOf(cause), "Reading again the violations counted in the Graph app's tree");
+        return;
+      } finally {
+        this.state.drawn.abandoned(started);
+      }
+    }
+  }
+
+  // The counts are to be read again once the reads of the trees out now have landed, or by the next read when none is
+  // out, such as a change of what is counted while the graph loads.
+  owesCounts(): void {
+    this.state.countsOwed.current = true;
   }
 
   // Whether the trees were read for a load: until then the load reads them with the newest filter.
@@ -328,16 +362,16 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   const sourceNow = useRef(source);
   latest.current = panelFilter ?? 'null';
   if (sourceNow.current.session !== source.session || sourceNow.current.paths.join('\n') !== filesKey) sourceNow.current = source;
-  const trees = useState<ExplorerTrees>(ExplorerTrees.NONE);
   const saving = useState<Saving>({ state: 'idle' });
-  const [, showTrees] = trees;
+  const [, showTrees] = useState<ExplorerTrees>(ExplorerTrees.NONE);
   const [, showSaving] = saving;
   const drawn = useRef<DrawnEdits<ExplorerTrees> | null>(null);
-  drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { showTrees(shown); showSaving(said); }, carryFirstIds);
+  const treesNow = useRef<ExplorerTrees>(ExplorerTrees.NONE);
+  drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { treesNow.current = shown; showTrees(shown); showSaving(said); }, carryFirstIds);
   const practices = useRef<string[] | null>(null);
   practices.current = practicesOn;
   const filter = new ExplorerFilter({
-    trees,
+    treesNow,
     saving,
     drawn: drawn.current,
     shown: useRef<ReadWith | null>(null),
@@ -348,6 +382,8 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     view: useRef(null),
     staleEntries: useRef(new Set<string>()).current,
     readsUnderWay: useRef(new Map<string, Promise<boolean>>()).current,
+    treesOut: useRef(0),
+    countsOwed: useRef(false),
     status,
   });
   useEffect(() => {
@@ -355,7 +391,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     const isFilterChanged = readFor.current.filter !== read.filter;
     const isCountChanged = readFor.current.counted !== read.counted;
     readFor.current = read;
-    if (!filter.hasRead || status.loadingNow) return;
+    if (!filter.hasRead || status.loadingNow) return void (isCountChanged && filter.owesCounts());
     if (isFilterChanged && !filter.holdsWhatIsChosen) return void filter.showAgain();
     if (isCountChanged) void filter.countAgain();
   }, [panelFilter, rulesCounted, filesKey]);

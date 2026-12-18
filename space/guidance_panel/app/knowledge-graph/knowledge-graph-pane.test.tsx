@@ -1718,6 +1718,87 @@ describe('the Knowledge Graph keeping its tree while the guidance panel changes 
     expect([treeReads() - before, screen.queryByText('Create account') !== null]).toEqual([0, true]);
   });
 
+  // Card 5c5f30da9cce: the counts read while trees are out, and a change of what is counted while the graph loads, were
+  // dropped with no count after, so the tree kept the counts the trees were read with before Rules changed.
+  const EPIC_COUNTED = (body: Record<string, unknown>) => Object.fromEntries((body.node_ids as string[]).map((nodeId) => [nodeId, nodeId === 'epic-1' ? 3 : 0]));
+  const heldReads = (): (() => void)[] => {
+    const held: (() => void)[] = [];
+    for (const operation of ['graph_trees', 'graph_branch']) answeredInstead.set(operation, (body) => new Promise((done) => held.push(() => done(answer(operation, body)))));
+    return held;
+  };
+  const answeredAll = async (held: (() => void)[]) => {
+    for (let round = 0; round < 10; round += 1) await act(async () => { held.splice(0).forEach((each) => each()); await new Promise((settled) => setTimeout(settled, 0)); });
+  };
+  const epicTotal = () => within(screen.getByRole('button', { name: /^(Collapse|Expand) Onboard$/ }).closest('.tree-row') as HTMLElement).queryByTestId('tree-violation-total');
+
+  it('should count again once the trees land, when Rules is turned on while they are read for another filter', async () => {
+    answeredInstead.set('graph_violation_totals', EPIC_COUNTED);
+    const { rerender } = await openCreateAccount(userEvent.setup());
+    const held = heldReads();
+    const MARKDOWN = JSON.stringify({ ...WITH_SCENARIOS, formats: ['markdown'] });
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={MARKDOWN} />);
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={MARKDOWN} rulesCounted="stories/story_map:3" />);
+    await act(async () => new Promise((settled) => setTimeout(settled, 0)));
+    await answeredAll(held);
+    await waitFor(() => expect(epicTotal()).not.toBeNull());
+  });
+
+  it('should count once the graph has loaded, when Rules is turned on while it loads', async () => {
+    answeredInstead.set('graph_violation_totals', (body) => Object.fromEntries((body.node_ids as string[]).map((nodeId) => [nodeId, 3])));
+    const held = heldReads();
+    const { rerender } = render(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(WITH_SCENARIOS)} />);
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(WITH_SCENARIOS)} rulesCounted="stories/story_map:3" />);
+    await act(async () => new Promise((settled) => setTimeout(settled, 0)));
+    await answeredAll(held);
+    const root = () => within(screen.getByRole('button', { name: 'Expand stories' }).closest('.tree-row') as HTMLElement).queryByTestId('tree-violation-total');
+    await waitFor(() => expect(root()).not.toBeNull());
+  });
+
+  // Card 5c5f30da9cce: the cases the review of 23e0d20ab2a5 found with no test.
+  it('should hide the tree of a practice turned off and show it again once it is turned on, reading no tree', async () => {
+    const ddd = () => screen.queryByRole('button', { name: /^(Expand|Collapse) ddd$/ });
+    // Each practice's root names its practice, as the server sends it, which the pane keeps to the practices on.
+    answeredInstead.set('graph_trees', (body) => {
+      const answered = answer('graph_trees', body) as { trees: { node: { name: string } }[] };
+      return { ...answered, trees: answered.trees.map((root) => ({ ...root, node: { ...root.node, practice: root.node.name } })) };
+    });
+    const { rerender } = render(<PanesOfPage practicesOn="stories,ddd" />);
+    await waitFor(() => expect(ddd()).not.toBeNull());
+    const before = treeReads();
+    rerender(<PanesOfPage practicesOn="stories" />);
+    await waitFor(() => expect(ddd()).toBeNull());
+    rerender(<PanesOfPage practicesOn="stories,ddd" />);
+    await waitFor(() => expect(ddd()).not.toBeNull());
+    expect(treeReads()).toBe(before);
+  });
+
+  it('should show the tree kept to a stage turned off while the trees were read for another filter', async () => {
+    const { rerender } = await openCreateAccount(userEvent.setup());
+    const held = heldReads();
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ ...WITH_SCENARIOS, formats: ['markdown'] })} />);
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ types: STORY_TYPES, formats: ['markdown'] })} />);
+    await act(async () => new Promise((settled) => setTimeout(settled, 0)));
+    await answeredAll(held);
+    await waitFor(() => expect(screen.queryByText('Create account')).toBeNull());
+    expect([screen.queryByText('Create Account') !== null, screen.queryByTestId('tree-opening')]).toEqual([true, null]);
+  });
+
+  it('should show the scenarios of a branch opened while their stage was hidden once the stage is shown again, reading no tree', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(WITH_SCENARIOS)} />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ types: STORY_TYPES })} />);
+    for (const name of ['stories', 'Onboard', 'Create Account']) await expand(user, name);
+    expect(screen.queryByText('Create account')).toBeNull();
+    const before = treeReads();
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(WITH_SCENARIOS)} />);
+    expect(await screen.findByText('Create account')).toBeTruthy();
+    expect(treeReads()).toBe(before);
+  });
+
   it('should keep the tree drawn, its open entries open, until the branches it holds are read with the new formats', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" paths={['src']} />);

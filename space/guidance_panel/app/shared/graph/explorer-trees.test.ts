@@ -66,3 +66,62 @@ describe('the rows below an entry', () => {
     expect(invokes && 'relation' in invokes ? invokes.entries.map((each) => each.node.name) : []).toEqual(['Price.of', 'Stock.take']);
   });
 });
+
+// Card 5c5f30da9cce: the trees kept to what the guidance panel shows, in the page, and the counts drawn on them, had no
+// test of their own.
+describe('the explorer trees kept to what the guidance panel shows', () => {
+  const node = (nodeId: string, type: string, practice: string, children: ExplorerEntryData[] = [], leftOut = 0, total?: number): ExplorerEntryData =>
+    ({ ...entry(nodeId, children, leftOut), node: { node_id: nodeId, name: nodeId, type, practice, source: null }, ...(total === undefined ? {} : { violation_total: total }) }) as unknown as ExplorerEntryData;
+  const stories = node('stories', 'Practice', 'stories', [
+    node('sell-books', 'Epic', 'stories', [node('add-book', 'Story', 'stories', [node('add-one', 'Scenario', 'stories')])]),
+    node('ship-books', 'Epic', 'stories', [], 2),
+  ]);
+  const code = node('clean_engineering', 'Practice', 'clean_engineering', [node('shop', 'Area', 'clean_engineering', [node('Cart', 'OoadClass', 'clean_engineering')])]);
+  const trees = new ExplorerTrees([stories, code]);
+  const names = (kept: ExplorerTrees): string[] => [...walked(kept.entries)];
+  function* walked(entries: ExplorerEntryData[]): Generator<string> {
+    for (const each of entries) {
+      yield each.node.node_id;
+      yield* walked(each.children);
+    }
+  }
+
+  it('should keep every entry when no node type is chosen and every practice shows', () => {
+    expect(names(trees.keptTo([], null))).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books', 'clean_engineering', 'shop', 'Cart']);
+  });
+
+  it('should hide the entries of a node type not chosen, keeping those above them', () => {
+    expect(names(trees.keptTo(['Epic', 'Story', 'ooad-class'], null))).toEqual(['stories', 'sell-books', 'add-book', 'ship-books', 'clean_engineering', 'shop', 'Cart']);
+  });
+
+  it('should read a node type in any case, as the server does', () => {
+    expect(names(trees.keptTo(['epic', 'STORY', 'scenario', 'OoadClass'], null))).toEqual(names(trees.keptTo([], null)));
+  });
+
+  it('should hide an area that leads to no entry shown, keeping the practice', () => {
+    expect(names(trees.keptTo(['Epic'], null))).toEqual(['stories', 'sell-books', 'ship-books', 'clean_engineering']);
+  });
+
+  it('should hide the trees of a practice not on', () => {
+    expect(names(trees.keptTo([], ['stories']))).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books']);
+  });
+
+  it('should keep the trees held as they are, so a stage shown again finds its entries', () => {
+    trees.keptTo(['Epic'], ['stories']);
+    expect(names(trees)).toEqual(['stories', 'sell-books', 'add-book', 'add-one', 'ship-books', 'clean_engineering', 'shop', 'Cart']);
+  });
+
+  describe('with counts drawn on them', () => {
+    const counted = new ExplorerTrees([node('stories', 'Practice', 'stories', [node('sell-books', 'Epic', 'stories', [], 0, 1)], 0, 1)]).withTotals({ stories: 4, 'sell-books': 0 });
+    const totalOf = (nodeId: string) => [...counted.entries, ...counted.entries.flatMap((each) => each.children)].find((each) => each.node.node_id === nodeId)?.violation_total;
+
+    it('should draw each count answered on its entry, a count of none too', () => {
+      expect([totalOf('stories'), totalOf('sell-books')]).toEqual([4, 0]);
+    });
+
+    it('should keep the count of an entry no count was answered for', () => {
+      const kept = counted.withTotals({});
+      expect(kept.entries[0]!.violation_total).toBe(4);
+    });
+  });
+});

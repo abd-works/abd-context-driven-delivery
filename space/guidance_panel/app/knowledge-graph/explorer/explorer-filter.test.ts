@@ -27,7 +27,7 @@ const SHOWN = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map
 function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES, { shown = SHOWN as typeof SHOWN | null, chosen = SHOWN.filter as Record<string, string[]> | null } = {}): ExplorerFilter {
   const session = { graphBranch: read, graphTrees: readTrees } as unknown as SessionClientGenerated;
   return new ExplorerFilter({
-    trees: [trees, () => undefined],
+    treesNow: { current: trees },
     saving: [{ state: 'idle' }, () => undefined],
     drawn,
     shown: { current: shown },
@@ -38,6 +38,8 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     view: { current: null },
     staleEntries: new Set(),
     readsUnderWay: new Map(),
+    treesOut: { current: 0 },
+    countsOwed: { current: false },
     status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,
   });
 }
