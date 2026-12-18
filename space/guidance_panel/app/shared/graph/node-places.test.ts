@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { blankExplorerEntryData, type BatchAnsweredData } from '@cdd/harness/graph/graph';
-import { DrawnEdits, NodeNotAdded, NodePlaces, PageSending } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, NodeNotAdded, NodePlaces, PLACES_KEPT, PageSending } from '@cdd/harness/graph/drawn-edits';
 import { RefusedEntries } from '@cdd/harness/graph/node-view';
 
 // Card f997629e01a8: every page names a node's next edit by the path graph.batch's answer gave it, kept once in the base
@@ -306,6 +306,30 @@ describe('the places of a page with a pane put on it again', () => {
       tree.readInto((shown) => shown, tree.reading());
       list.joined();
       expect(listShown()).toBe('sell-books/fill-cart/choose-books/add-book-to-cart');
+    });
+  });
+
+  // Sixth judge of card 17d7688e8ff0, fault 1: a pane off the page through a long run of edits keeps no more than
+  // PLACES_KEPT places, and drops them for a whole read past it.
+  describe('with more places given while it was off than it keeps', () => {
+    const givenPastKept = () => {
+      const panes = twoPanes();
+      panes.list.read(ADD_BOOK, panes.list.reading());
+      panes.leaveList();
+      for (let each = 0; each <= PLACES_KEPT; each += 1) panes.page.places.movedTo(`sell-books/epic-${each}`, { file: FILE, read_path: `sell-books/epic-${each}-renamed` });
+      panes.list.joined();
+      return panes;
+    };
+
+    it('should drop them, drawing none, and say it is to be read whole', () => {
+      const { list, listShown } = givenPastKept();
+      expect([list.hasDroppedPlaces, listShown()]).toEqual([true, ADD_BOOK]);
+    });
+
+    it('should count again once a whole read lands', () => {
+      const { list } = givenPastKept();
+      list.read(ADD_BOOK, list.reading());
+      expect(list.hasDroppedPlaces).toBe(false);
     });
   });
 

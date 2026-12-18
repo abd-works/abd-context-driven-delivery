@@ -3,7 +3,7 @@ import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData } from '@cdd/space/session/session';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
-import { NodeTree, type TreeReadWith, type TreeReads } from '@cdd/harness/graph/node-tree';
+import { MISSED_NODES_KEPT, NodeTree, type TreeReadWith, type TreeReads } from '@cdd/harness/graph/node-tree';
 
 // The base's reading of a tree of nodes by itself (NodeTree), on a fake session: what it reads on opening, on a branch
 // opened, and after an edit of the graph, so the behaviour holds while the apps' own reading moves into it (fourth judge
@@ -403,6 +403,22 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
       const reads = new FakeReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
       const tree = await shownAfter(reads, [changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-book'), changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
       expect([reads.asked, tree.trees.nodeOf('id:sell-books/fill-cart/add-books')?.name]).toEqual([['graph_branch id:sell-books/fill-cart'], 'add-books']);
+    });
+
+    // Sixth judge of card 17d7688e8ff0, fault 1: a pane hidden through a long run of edits keeps one edit for each node,
+    // and past MISSED_NODES_KEPT nodes of a practice one mark to read that practice's tree again.
+    it('should read the entry of a node edited many times while hidden once, as one edit', async () => {
+      const reads = new FakeReads({ 'id:sell-books/fill-cart/add-book': entry('sell-books/fill-cart/add-book') });
+      const edits = Array.from({ length: MISSED_NODES_KEPT * 5 }, () => changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-book'));
+      await shownAfter(reads, edits);
+      expect(reads.asked).toEqual(['graph_branch id:sell-books/fill-cart/add-book']);
+    });
+
+    it("should read the practice's tree again, its root and each branch it held, once more nodes were edited while hidden than it keeps", async () => {
+      const reads = new FakeReads({ 'id:': entry('', [entry('sell-books', [], 1)]), 'id:sell-books': ROOTS[0].children[0], 'id:sell-books/fill-cart': ROOTS[0].children[0].children[0] });
+      const edits = Array.from({ length: MISSED_NODES_KEPT + 1 }, (_, each) => changed(`sell-books/fill-cart/story-${each}`, `sell-books/fill-cart/story-${each}`));
+      const tree = await shownAfter(reads, edits);
+      expect([[...reads.asked].sort(), tree.trees.nodeOf('id:sell-books/fill-cart/add-book')?.name]).toEqual([['graph_branch id:', 'graph_branch id:sell-books', 'graph_branch id:sell-books/fill-cart'], 'add-book']);
     });
 
     it('should read nothing for a want changed while hidden, and the trees whole once shown again', async () => {

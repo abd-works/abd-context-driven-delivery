@@ -251,6 +251,11 @@ export type MovedDrawing<Shown> = (shown: Shown, from: string, to: string) => Sh
 // and whether the view was off the page then.
 type PlaceGiven = { from: string; to: string; given: number; isOff: boolean };
 
+// How many places a view keeps to draw since the last read it counted: past it, as for a pane hidden through a long run
+// of edits, it drops them and only a whole read counts for it once put on the page again (hasDroppedPlaces), so a pane
+// off the page holds no more than this (sixth judge of card 17d7688e8ff0, fault 1).
+export const PLACES_KEPT = 100;
+
 // A read of the trees, numbered when it starts, with how many edits had answered then, each of them it shows, and how
 // many places the page's record had given then (NodePlaces.given), each of them it shows where the graph names it.
 export type ReadStarted = { number: number; answersBefore: number; placesGiven: number };
@@ -290,6 +295,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   // it was off (fifth judge of card 17d7688e8ff0, fault 3: a pane put on the page again named nodes by paths the graph
   // gave up while it was off). Only a view that gives no drawing of a move (moved) misses places.
   readonly #placesSince: PlaceGiven[] = [];
+  #hasDroppedPlaces = false;
   #isFollowing = false;
   #isOn = false;
 
@@ -325,7 +331,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   // A view that draws moves draws each place it missed on what it shows and joins at the page's count, holding no place
   // it missed; one that has shown no read holds none.
   joined(): () => void {
-    if (!this.moved) {
+    if (!this.moved || this.#hasDroppedPlaces) {
       this.#missedPlaces = this.#readThrough < this.places.given;
       return this.#on(this.page.join(this, this.#readThrough));
     }
@@ -356,7 +362,16 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
       const following = view.deref();
       if (!following) return stop();
       following.#placesSince.push({ from, to, given: places.given, isOff: !following.#isOn });
+      if (following.#placesSince.length <= PLACES_KEPT) return;
+      following.#placesSince.length = 0;
+      following.#hasDroppedPlaces = true;
     });
+  }
+
+  // Whether the view dropped places it was to draw, past PLACES_KEPT, since its last whole read: what it shows may name
+  // nodes by paths the graph gave up, so it is to be read whole.
+  get hasDroppedPlaces(): boolean {
+    return this.#hasDroppedPlaces;
   }
 
   #movedOn(shown: Shown, placed: PlaceGiven[]): Shown {
@@ -426,6 +441,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
     const holdsEveryEdit = this.#holdsEveryEdit(started);
     this.#read = this.carried(this.#answeredSince(this.#placedSince(read, started), started), this.#drawnOnRead());
     this.#missedPlaces = false;
+    this.#hasDroppedPlaces = false;
     this.#hasRead = true;
     this.#letGo();
     if (holdsEveryEdit) this.#readThroughPlaces(started);

@@ -32,6 +32,11 @@ export type TreeReadProgress = { isReading: boolean; log: string[] };
 // How often a whole read under way asks the cdd server what it is doing, in milliseconds.
 const PROGRESS_EVERY = 400;
 
+// How many nodes of one practice a hidden pane keeps the edits it missed of: past it, the pane keeps one mark to read
+// that practice's tree again once shown in their place, so a pane hidden for a long run of edits holds no more than
+// this (sixth judge of card 17d7688e8ff0, fault 1).
+export const MISSED_NODES_KEPT = 20;
+
 // What a whole read said of the session's graph besides its trees: why it was read whole again, and how many of the
 // files listed it has not read yet.
 export type TreeReadSaid = { trees: ExplorerEntryData[]; rebuiltBecause: string; filesWaiting: number };
@@ -85,7 +90,10 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // session, since it holds none of those after (sixth judge of card 17d7688e8ff0, fault 2). Each names its node by the
   // paths it stood and stands at as of the last edit missed, carried through every edit missed after it, so it is
   // found where the graph names it now, as an edit shown at once is (MissedEdit.carriedThrough).
+  // One edit is kept for each node, the edits on it made one (MissedEdit.followedBy); past MISSED_NODES_KEPT nodes of a
+  // practice, its edits give way to one mark to read that practice's tree again, with the number of its last edit.
   readonly #missed: { changed: MissedEdit; seen: number }[] = [];
+  readonly #practicesMissed = new Map<string, number>();
   #missedRootsAt = 0;
   #editsSeen = 0;
   // Whether the pane was shown again while a read was out: the edits it missed are read once the last read lands.
@@ -151,6 +159,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     this.#wasShown = isShown;
     if (isShownAgain && this.#out > 0) this.#shownAgainOwed = true;
     if (!isShown || this.#out > 0) return;
+    if (isShownAgain && this.drawn.hasDroppedPlaces) return void this.readWhole();
     const key = keyOf(this.#wanted());
     if (key !== this.#readKey && !(this.#readKey !== null && this.holdsWanted)) return void this.readWhole();
     this.#readKey = key;
@@ -160,22 +169,60 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // The entries the edits missed while hidden changed, read again, each once.
   async #readMissed(): Promise<void> {
     const missed = this.#missed.splice(0).map(({ changed }) => changed);
+    const practices = [...this.#practicesMissed.keys()];
+    this.#practicesMissed.clear();
     const isRootsMissed = this.#missedRootsAt > 0;
     this.#missedRootsAt = 0;
     if (isRootsMissed) await this.rootsChanged();
+    await Promise.all(practices.map((practice) => this.#readPracticeAgain(practice)));
     if (missed.length) await this.#readChanged(missed);
   }
 
-  // Keeps an edit missed while hidden, carrying each edit missed before it through it.
+  // Keeps an edit missed while hidden: each edit missed before it carried through it, and made one with the edit kept
+  // of its node, if any; past MISSED_NODES_KEPT nodes of its practice, only the mark to read that practice again.
   #keepMissed(changed: NodeChanged): void {
-    for (const { changed: kept } of this.#missed) kept.carriedThrough(changed);
-    this.#missed.push({ changed: new MissedEdit(changed), seen: ++this.#editsSeen });
+    const seen = ++this.#editsSeen;
+    if (this.#practicesMissed.has(changed.practice)) return void this.#practicesMissed.set(changed.practice, seen);
+    const same = this.#missed.find((kept) => kept.changed.isOfNodeAt(changed));
+    for (const { changed: kept } of this.#missed) if (kept !== same?.changed) kept.carriedThrough(changed);
+    if (same) {
+      same.changed.followedBy(changed);
+      same.seen = seen;
+    } else this.#missed.push({ changed: new MissedEdit(changed), seen });
+    if (this.#missed.filter((kept) => kept.changed.practice === changed.practice).length <= MISSED_NODES_KEPT) return;
+    this.#missed.splice(0, this.#missed.length, ...this.#missed.filter((kept) => kept.changed.practice !== changed.practice));
+    this.#practicesMissed.set(changed.practice, seen);
+  }
+
+  // Reads again the root of practice and every branch the trees hold under it, each put in its place, so its entries
+  // open stay open: for a run of edits too long to keep one by one while hidden.
+  async #readPracticeAgain(practice: string): Promise<void> {
+    const current = this.#shown;
+    if (current === null) return this.#readWholeWhenShown();
+    const root = rootOf(this.trees.entries, practice);
+    if (!root) return;
+    const nodeId = root.node.node_id;
+    const held = new ExplorerTrees([root]).branchesHeld.filter((each) => each !== nodeId);
+    const started = this.drawn.reading();
+    try {
+      const reads = this.reads();
+      const [rootBranch, ...branches] = await Promise.all([nodeId, ...held].map((each) => reads.graphBranch(each, current.paths, current.filter)));
+      if (current !== this.#shown) return;
+      if (!rootBranch) return void (await this.#readWholeWhenShown());
+      this.drawn.readInto((trees) => branches.reduce((read, branch) => (branch ? read.withBranch(branch) : read), trees.withReplaced(nodeId, rootBranch)), started);
+    } catch (cause) {
+      this.fail(reasonOf(cause), `Reading the ${practice} tree again in ${this.pane} after a run of edits of the graph`);
+      this.#stale.set(nodeId, ++this.#editsSeen);
+    } finally {
+      this.drawn.abandoned(started);
+    }
   }
 
   // A whole read asked once the edits seen through asked had come lets go of them, and of the entries stale since.
   #heldThrough(asked: number): void {
     const after = this.#missed.filter(({ seen }) => seen > asked);
     this.#missed.splice(0, this.#missed.length, ...after);
+    for (const [practice, seen] of this.#practicesMissed) if (seen <= asked) this.#practicesMissed.delete(practice);
     if (this.#missedRootsAt <= asked) this.#missedRootsAt = 0;
     for (const [nodeId, seen] of this.#stale) if (seen <= asked) this.#stale.delete(nodeId);
   }
@@ -462,6 +509,17 @@ export class MissedEdit implements NodeChanged {
     this.practice = changed.practice;
     this.path = changed.path;
     this.path_after = changed.path_after;
+  }
+
+  // Whether later is an edit of this edit's node: one made where this edit left it, in the same practice.
+  isOfNodeAt(later: NodeChanged): boolean {
+    return later.practice === this.practice && later.path === this.path_after;
+  }
+
+  // This edit made one with later, an edit of its node: it stood where this edit found it, and stands where later left
+  // it, so the entries above both are read again and none above where it stood between.
+  followedBy(later: NodeChanged): void {
+    this.path_after = later.path_after;
   }
 
   // This edit as of the later edit later, which named its node or a node above it from later.path to later.path_after.
