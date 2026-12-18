@@ -15,7 +15,8 @@
         },
         "scenarios": {
           "formats": [
-            "markdown"
+            "markdown",
+            "python"
           ]
         },
         "acceptance_tests": {
@@ -70,7 +71,7 @@
     }
   },
   "guidance": {
-    "version": 122,
+    "version": 123,
     "stages": [
       "discovery",
       "specification",
@@ -79,7 +80,7 @@
     "chips": {
       "diagram": false,
       "markdown": true,
-      "code": false
+      "code": true
     },
     "files_shown": "session",
     "rules_on": [
