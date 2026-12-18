@@ -1,0 +1,218 @@
+# CDD tool overlay on clean_engineering. DRAFT for the person's review (card d897d6120891): no pattern class
+# registers it, so no graph applies it. Extend only.
+#
+# CDD tool is plain CDD: a Python domain class whose agentic operations the installer publishes as MCP tools, skills,
+# commands, rules and hooks, and from which it generates the TypeScript model, client, adapter, edits, routes and views.
+#
+# is: names the Clean Engineering type each refines (module, class, operation, property); the type then carries that
+# type's rules as well as its own. A type with no is: refines nothing Clean Engineering keeps (a file, a published
+# tool, a constant): those are findings of the draft, shown to the person once they accept cdd_tool.md.
+# A field written name?: is optional; one naming a type without ? is required of every node of the type.
+# Every key starts cdd, so no node type clashes with another practice's, such as DDD's domain class.
+# "recognised by" comments say how the overlay's reading would find each node; the reader skips comment lines.
+# No written: block on purpose: harness/guidance/written_blocks.py reads every pattern folder's schema, registered or not.
+# Rules come on card 4b30b07f07d0.
+
+cddDomainModule:
+  # recognised by: a Python package (a folder of .py files) holding at least one class marked @agent_toolset
+  - is: module
+  - path: "{module}/"
+  - name: string
+  - moduleContext?: string
+  - domainClasses: [cddDomainClass]
+  where:
+    - moduleContext is its .context/module-context.md, from the working copy's root, none when it has none
+
+cddDomainClass:
+  # recognised by: a Python class Clean Engineering reads with the stereotype Agent Toolset (bare @agent_toolset),
+  # or one marked @hosted_only that holds an operation marked @mcp (a base whose tools its subclasses publish)
+  - is: class
+  - path: "{module}/{file}.py"
+  - name: string
+  - toolset: string
+  - hostedOnly?: boolean
+  - languageAdapter?: string
+  - identity?: [string]
+  - belongsTo: cddDomainModule | module | package
+  - buildsOn?: cddDomainClass
+  - operations: [cddAgenticOperation | cddAgenticInstructions]
+  - dataFields?: [cddDataField]
+  - generates?: [cddGeneratedFile]
+  where:
+    - toolset is the name every tool of it starts with, the class's name in kebab case, such as story or domain-class
+    - hostedOnly is true for a base such as Grounded, published only through the classes built on it
+    - languageAdapter is the language its @language_adapter names, such as typescript; none for a class no other language reads
+    - identity lists what names one object, as @identity writes it, such as file and read_path
+    - generates is empty unless languageAdapter is given
+
+cddAgenticOperation:
+  # recognised by: an operation Clean Engineering reads with published_as_tool (@mcp or @agent_tool on it),
+  # on a cddDomainClass or a class it builds on
+  - is: operation
+  - name: string
+  - annotations: [string]
+  - longCall?: boolean
+  - belongsTo: cddDomainClass
+  - publishes: [cddMcpTool | cddSkill | cddCommand | cddHook]
+  - returns?: cddDomainClass | class
+  - changes?: [cddDataField]
+  where:
+    - annotations lists each mark written on it, such as mcp, agent_tool, edits, persisted, long_call
+    - an operation marked agent_tool and not mcp is published to no server
+    - changes is each data field @edits names, or the field of the operation's own name
+    - an operation a base class defines is published once under each class built on it, such as edit_description under story and epic
+
+cddAgenticInstructions:
+  # recognised by: an operation marked @agent_instructions
+  - is: operation
+  - name: string
+  - annotations: [string]
+  - belongsTo: cddDomainClass
+  - publishes: [cddMcpTool | cddSkill | cddCommand | cddRulesFile]
+  where:
+    - it answers text the agent is handed to follow, not a domain object
+
+cddDataField:
+  # recognised by: a property marked @data_field under @property
+  - is: property
+  - name: string
+  - key?: string
+  - sourceFile?: boolean
+  - belongsTo: cddDomainClass
+  where:
+    - key is the name the data carries it by when @data_field(key=...) gives one, such as story_type for kind
+    - sourceFile is true for a field typed Annotated[str, SourceFile], which every view opens the same way
+
+cddMcpTool:
+  # recognised by: derived, one for each cddAgenticOperation marked @mcp and each operation the installer's
+  # DeclaredTools makes on the class; the cdd server's tool list says which are served
+  - name: string
+  - publishedFrom: cddAgenticOperation | cddAgenticInstructions
+  - calledBy?: [cddGeneratedAdapter | cddGeneratedEdits]
+  where:
+    - name is the toolset, a dot, then the operation's name, such as story.rename
+
+cddSkill:
+  # recognised by: derived from @skill; installed as <ide>/skills/<name>/SKILL.md
+  - path: "<ide>/skills/{name}/SKILL.md"
+  - name: string
+  - publishedFrom: cddAgenticOperation | cddAgenticInstructions
+
+cddCommand:
+  # recognised by: derived from @command; installed as <ide>/commands/<name>.md
+  - path: "<ide>/commands/{name}.md"
+  - name: string
+  - publishedFrom: cddAgenticOperation | cddAgenticInstructions
+
+cddRulesFile:
+  # recognised by: derived from @rules; installed under <ide>/rules/
+  - path: "<ide>/rules/{name}.md"
+  - name: string
+  - publishedFrom: cddAgenticInstructions
+
+cddHook:
+  # recognised by: derived from @hook; written into the IDE's hooks file, or reached through the cdd mod's tool.call
+  - name: string
+  - event: string
+  - publishedFrom: cddAgenticOperation
+
+cddGeneratedFile:
+  # recognised by: derived from the installer's own list of what it writes for each class (GeneratedPlaces), never by
+  # a scan: the scan never enters .claude/ and git ignores every generated file
+  - path: "{install}/language-adapters/typescript/{module}/{object}.ts | cdd_guidance/practices/{practice}/web/generated/{folder}/{object}.ts"
+  - name: string
+  - language: "typescript"
+  - generatedFrom: cddDomainClass
+  - writtenBy: cddPublisher
+  - holds: [cddGeneratedModel | cddGeneratedClient | cddGeneratedAdapter | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedHook | cddGeneratedView]
+  where:
+    - {object}.ts holds the model, client, adapter, edits, paths and routes; {object}-views.tsx the hook and the view
+    - a practice's node class is written into its practice's web/generated/, every other class into the install's folder
+
+cddGeneratedModel:
+  # recognised by: the class {Object} and the type {Object}Data its file exports
+  - is: class
+  - name: string
+  - dataType: string
+  - belongsTo: cddGeneratedFile
+  - mirrors: cddDomainClass
+  - fields?: [cddDataField]
+
+cddGeneratedClient:
+  # recognised by: the class {Object}ClientGenerated, which extends {Object}; it runs in the browser
+  - is: class
+  - name: string
+  - belongsTo: cddGeneratedFile
+  - extends: cddGeneratedModel
+  - postsTo: cddGeneratedRoutes
+  where:
+    - each operation posts to the route of the same verb and answers what the tool answers
+
+cddGeneratedAdapter:
+  # recognised by: the class {Object}Adapter, which extends {Object}; it runs on the app's server
+  - is: class
+  - name: string
+  - belongsTo: cddGeneratedFile
+  - extends: cddGeneratedModel
+  - calls: [cddMcpTool]
+  - through: cddBaseComponent
+
+cddGeneratedEdits:
+  # recognised by: the class {Object}Edits; each operation gives one entry of graph.batch
+  - is: class
+  - name: string
+  - belongsTo: cddGeneratedFile
+  - names: [cddMcpTool]
+
+cddGeneratedRoutes:
+  # recognised by: the constants {object}Paths and {object}Routes; Clean Engineering keeps no node for a constant
+  - name: string
+  - belongsTo: cddGeneratedFile
+  - runs: cddGeneratedAdapter
+  where:
+    - each path is /{toolset}/<identity>/<verb in kebab case>, such as /story/:file/:read_path/rename
+
+cddGeneratedHook:
+  # recognised by: the function use{Object} its -views.tsx exports
+  - is: operation
+  - name: string
+  - belongsTo: cddGeneratedFile
+  - reads: cddGeneratedClient
+
+cddGeneratedView:
+  # recognised by: the function {Object}ViewGenerated its -views.tsx exports (and {Object}NewViewGenerated for a class
+  # a tool creates)
+  - is: operation
+  - name: string
+  - belongsTo: cddGeneratedFile
+  - shows: cddGeneratedClient
+  - buildsOn: [cddBaseComponent]
+
+cddBaseComponent:
+  # recognised by: a file of harness/installation/templates/typescript/, which the installer copies into the install's
+  # folder, imported as @cdd/<file>; the scan skips templates/ folders, so this too comes from the installer's list
+  - path: "harness/installation/templates/typescript/{file}"
+  - name: string
+  - installedAs: string
+  where:
+    - installedAs is the name a generated or kept file imports it by, such as @cdd/cdd-connection
+    - this overlay holds those every published class uses: cdd-connection, cdd-shared, cdd-views, cdd-files,
+      cdd-browser-api, cdd-page-failures; the base node view and the edit sending are CDD practice guidance's
+
+cddPublisher:
+  # recognised by: a class of harness/installation or harness/mcp that publishes a channel: a subclass of
+  # Installation, InstallPlace or RegisteredChannel
+  - is: class
+  - name: string
+  - writes: [cddGeneratedFile | cddSkill | cddCommand | cddRulesFile | cddHook | cddMcpTool]
+  - reads: [cddAnnotation]
+
+cddAnnotation:
+  # recognised by: a subclass of Annotation (harness/annotations/annotation.py), given its lower-case name by an
+  # assignment such as agent_tool = AgentToolAnnotation
+  - is: class
+  - name: string
+  - spelled: string
+  - readBy: [cddPublisher]
+  where:
+    - spelled is how code writes it, such as @agent_tool
