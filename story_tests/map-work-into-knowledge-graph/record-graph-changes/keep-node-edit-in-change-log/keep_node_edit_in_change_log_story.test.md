@@ -67,7 +67,7 @@ story.persist(change)
 *When* the **Person** renames the {node} from the {view}  
 *Then* the {view} shows the renamed {node} (target: speed at most 1 s on dataset cdd-stories-every-practice)  
   *And* the change log holds the rename before the {view} answers, the record a load replays on top of the graph's saved JSON  
-  *And* each markdown and code file holds the rename before the {view} answers, and the drawings are drawn after it, each badge yellow until its format holds the rename
+  *And* each markdown and code file holds the rename before the {view} answers, and the drawings are drawn after it, each format's chip in the guidance panel showing a count until its format holds the rename
 
 #### Examples
 

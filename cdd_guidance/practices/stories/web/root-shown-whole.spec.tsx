@@ -12,7 +12,7 @@ import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, childOfType, kindOfType, kindSentOn, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
-import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
+import type { FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
 const FILE = 'shelf.md'
@@ -53,7 +53,6 @@ class ShelfClient implements RootClient<ShelfData> {
   get formats() { return this.toJSON().formats }
   toJSON() { return this.state ?? { file: FILE, books: [], formats: FORMATS } }
   async show() { return this.answered(this.api.post<ShelfData>('/shelf/show', {})) }
-  async activateFormat(format: string) { return this.answered(this.api.post<ShelfData>('/shelf/activate-format', { format })) }
   private async answered(read: Promise<ShelfData | null>) { const state = await read; return state ? new ShelfClient(this.api, state) : null }
 }
 
@@ -66,7 +65,6 @@ class Shelf extends RootShownWhole<ShelfData, ShelfClient> implements NamesNewNo
   protected get kinds() { return [BOOK, MARGIN_NOTE] }
   get session() { return 's' }
   get practice() { return 'shelves' }
-  protected formatChosen(format: string, isChosen: boolean) { return new FidelitySessionOutputClientGenerated(this.api, this.client.formats).chooseFormat(format, isChosen) }
   protected entryShown(path: string, entry: NodeEntry): ShownOn<ShelfData> {
     if ('field' in entry) return DRAWS_NOTHING
     if (entry.operation === 'remove') return changedBook(path, () => null)
@@ -299,21 +297,6 @@ describe('a root a page shows whole', () => {
       const parent = shelf.add('Refused')
       const child = shelf.add('Child', 'adding-1')
       expect([await parent, await child, shelf.saving]).toEqual([null, null, expect.objectContaining({ state: 'failed' })])
-    })
-  })
-
-  describe('with the session\'s formats', () => {
-    it('should choose a format through the session\'s output and show the root again', async () => {
-      const posted: Posted[] = []
-      const shelf = shelfOf({ '/choose-format': FORMATS, '/shelf/show': SHELF }, posted)
-      await shelf.chooseFormat('drawio', true)
-      expect(posted.map(each => each.path.split('/').at(-1))).toEqual(['choose-format', 'show'])
-    })
-
-    it('should write a format through the root\'s own activate format', async () => {
-      const posted: Posted[] = []
-      await shelfOf({ '/shelf/activate-format': SHELF }, posted).writeFormat('drawio')
-      expect(posted.map(each => each.body)).toEqual([{ format: 'drawio' }])
     })
   })
 

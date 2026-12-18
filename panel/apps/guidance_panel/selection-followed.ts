@@ -74,6 +74,13 @@ export class SelectionFollowed {
     await this.calls.attempt(`Changing the ${part} ${name}`, async () => this.accept(await this.sessionClient().toggleGuidance(part, name), generation));
   }
 
+  // A press on a format's count: the session writes what the format has not written, switching it on first when off
+  // (Session.synch_format).
+  async synch(format: string): Promise<void> {
+    const generation = this.generation;
+    await this.calls.attempt(`Writing the changes the ${format} has not written`, async () => this.accept(await this.sessionClient().synchFormat(format), generation));
+  }
+
   // The stages and practices are read when they are missing, at once rather than at the next try, or their read under way
   // waited on; the graph filter is read when it is missing, or waited on while its read runs.
   async readMissing(): Promise<void> {
@@ -91,7 +98,7 @@ export class SelectionFollowed {
   private readStages(generation: number): Promise<boolean> {
     const reading = this.calls.attempt(STAGES_READ, async () => {
       const session = this.sessionClient();
-      this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version) : await session.guidanceSelection(), generation);
+      this.accept(this.guidance ? await session.guidanceSelectionAfter(this.guidance.version, undefined, this.guidance.changes_at) : await session.guidanceSelection(), generation);
     }).finally(() => {
       if (this.stagesReading === reading) this.stagesReading = null;
     });
@@ -99,12 +106,16 @@ export class SelectionFollowed {
     return reading;
   }
 
-  // An answer older than the selection drawn is one a press has already moved past.
+  // An answer older than the selection drawn is one a press has already moved past; one of the same version tells only
+  // how far each format has written after an edit, so it is drawn and the graph filter, which it leaves as it was, is not
+  // read again.
   private accept(answer: GuidanceSelectionData | null, generation: number): void {
-    if (!answer || generation !== this.generation || (this.guidance && answer.version <= this.guidance.version)) return;
+    if (!answer || generation !== this.generation) return;
+    const drawn = this.guidance;
+    if (drawn && (answer.version < drawn.version || (answer.version === drawn.version && answer.changes_at === drawn.changes_at))) return;
     this.guidance = answer;
     this.calls.changed();
-    void this.readGraphFilter(answer.version, generation);
+    if (!drawn || answer.version !== drawn.version) void this.readGraphFilter(answer.version, generation);
   }
 
   // Reads what the selection of version narrows the graph to; working it out lists the session's files, so it is asked

@@ -259,6 +259,7 @@ class FakeFilesServer implements CddApi {
       are_rules_counted: true,
       change_count: 0,
       changes_mark: '',
+      changes_at: 0,
       node_filter: {},
       fidelities,
       commands: {},

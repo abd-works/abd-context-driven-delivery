@@ -12,6 +12,7 @@ export type SelectionPart = 'stage' | 'practice' | 'format' | 'master' | 'files'
 type GuidanceSelectionViewProps = {
   selection: GuidanceSelectionData | null
   onToggle: (part: SelectionPart, name: string) => void
+  onSynch: (format: string) => void
   onOpenViolations: (practice: string) => void
 }
 
@@ -19,7 +20,7 @@ type GuidanceSelectionViewProps = {
 // the fidelities the stages turn on (PracticeViolationsView), then the format groups the fidelities they cover
 // offer, each group hidden while it has nothing to show, then which files every pane shows, then Rules, which turns
 // every count and show of a broken rule off for the session, then Cross-file.
-export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }: GuidanceSelectionViewProps) {
+export function GuidanceSelectionView({ selection, onToggle, onSynch, onOpenViolations }: GuidanceSelectionViewProps) {
   if (!selection) return null
   return (
     <>
@@ -40,7 +41,7 @@ export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }:
       )}
       {selection.formats.length > 0 && (
         <div className="format-toggles" role="group" aria-label="Formats">
-          {selection.formats.map(format => <FormatGroupView key={format.label} format={format} onToggle={part => onToggle(part, format.label)} />)}
+          {selection.formats.map(format => <FormatGroupView key={format.label} format={format} onToggle={part => onToggle(part, format.label)} onSynch={() => onSynch(format.label)} />)}
         </div>
       )}
       <FilesShownView selection={selection} onShow={name => onToggle('files', name)} />

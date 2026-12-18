@@ -516,14 +516,6 @@ describe('an edit through the story map tools', () => {
     const name = await screen.findByLabelText('example of example-1')
     expect(name.tagName).toBe('SPAN')
   })
-
-  it('should turn a format off for the fidelity in the session', async () => {
-    const posted: Posted[] = []
-    const answers = { '/choose-format': CHECKOUT_FLOW.formats, '/show': CHECKOUT_FLOW }
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering(answers, posted)), CHECKOUT_FLOW)
-    await client.chooseFormat('drawio', false)
-    expect(posted[0]!.body).toEqual({ format: 'drawio', is_chosen: false })
-  })
 })
 
 // The Story UI says Saving and Saved, or why an edit was not saved, through the shared sending every node view uses

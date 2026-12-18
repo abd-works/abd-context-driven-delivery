@@ -82,6 +82,7 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
   are_rules_counted: areRulesCounted,
   change_count: 0,
   changes_mark: '',
+  changes_at: 0,
   commands: {},
 });
 
@@ -214,6 +215,12 @@ class GuidancePageServer {
       const pressed = selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile, this.areRulesCounted);
       const rules = pressed.rules.map((each) => (each.key === 'clean_engineering/code' ? { ...each, violation_count: this.codeCountAfterPress } : each));
       return { ...pressed, rules, files_shown: body.part === 'files' ? body.name : 'session' };
+    }
+    // A press on a format's count writes what it has not written (Session.synch_format): caught up, the version raised.
+    if (name?.[2] === 'synch-format') {
+      const synched = this.selections[name[1]]!;
+      this.selections[name[1]] = { ...synched, version: synched.version + 1, formats: synched.formats.map((group) => (group.label === body.name ? { ...group, is_chosen: true, behind: 0, failure: '' } : group)) };
+      return this.selections[name[1]];
     }
     if (name?.[2] === 'graph-filter') return this.graphFilters[name[1]];
     // The waiting read of the selection answers once the selection changes elsewhere (changedElsewhere).
@@ -892,8 +899,8 @@ describe('the guidance panel choosing formats', () => {
     server.parentKind = '';
     for (const each of Object.values(server.selections)) {
       each.formats = [
-        { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true, is_master: true, master_at: ['Specification'] },
-        { label: 'code', offered: 1, formats: ['python'], is_chosen: false, is_master: false, master_at: [] },
+        { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true, is_master: true, master_at: ['Specification'], behind: 0, failure: '' },
+        { label: 'code', offered: 1, formats: ['python'], is_chosen: false, is_master: false, master_at: [], behind: 0, failure: '' },
       ];
     }
   });
@@ -903,7 +910,7 @@ describe('the guidance panel choosing formats', () => {
   // keeps one master at a time, so the page only shows the state and sends the press.
   const formatStates = () => within(within(panel()).getByRole('group', { name: 'Formats' })).getAllByRole('button').map((button) => button.getAttribute('aria-label'));
   const withDiagramOn = () => {
-    for (const each of Object.values(server.selections)) each.formats = [...each.formats, { label: 'diagram', offered: 1, formats: ['drawio'], is_chosen: true, is_master: false, master_at: [] }];
+    for (const each of Object.values(server.selections)) each.formats = [...each.formats, { label: 'diagram', offered: 1, formats: ['drawio'], is_chosen: true, is_master: false, master_at: [], behind: 0, failure: '' }];
   };
 
   it('should show each format Off, On or Master', async () => {
@@ -919,8 +926,8 @@ describe('the guidance panel choosing formats', () => {
     const withStagesApart = () => {
       for (const each of Object.values(server.selections)) {
         each.formats = [
-          { label: 'markdown', offered: 2, formats: ['markdown'], is_chosen: true, is_master: false, master_at: ['Specification'] },
-          { label: 'diagram', offered: 2, formats: ['drawio'], is_chosen: true, is_master: false, master_at: ['Discovery'] },
+          { label: 'markdown', offered: 2, formats: ['markdown'], is_chosen: true, is_master: false, master_at: ['Specification'], behind: 0, failure: '' },
+          { label: 'diagram', offered: 2, formats: ['drawio'], is_chosen: true, is_master: false, master_at: ['Discovery'], behind: 0, failure: '' },
         ];
       }
     };
@@ -976,6 +983,70 @@ describe('the guidance panel choosing formats', () => {
     expect(Date.now() - pressedAt).toBeLessThan(1_000);
   });
 
+});
+
+// Story Switch Format On And Synch It: each format's chip in the guidance panel says how many changes it has not written
+// and what failed on its last write, and a press on that count writes them (the person, 2026-12-18, of the Story UI's
+// format badges: "aslo belongs on the panel"). The session decides the count, the failure and what a press writes.
+describe('the guidance panel showing how far each format has written', () => {
+  const formatsGroup = () => within(panel()).getByRole('group', { name: 'Formats' });
+  const standing = (label: string) => within(formatsGroup()).queryByRole('button', { name: new RegExp(`^${label} changes not written`) });
+  const withFormats = (formats: GuidanceSelectionData['formats']) => {
+    for (const each of Object.values(server.selections)) each.formats = formats;
+  };
+  const markdown = { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true, is_master: true, master_at: [], behind: 0, failure: '' };
+  const diagram = { label: 'diagram', offered: 1, formats: ['drawio'], is_chosen: false, is_master: false, master_at: [], behind: 0, failure: '' };
+
+  it('should show on a format that is on how many changes it has not written', async () => {
+    withFormats([{ ...markdown, behind: 2 }, diagram]);
+    await openPage();
+    await waitFor(() => expect(standing('markdown')?.textContent).toBe('2'));
+  });
+
+  it('should show a format whose last write failed as failed, saying why', async () => {
+    withFormats([{ ...markdown, behind: 1, failure: '.context/story-map.md was changed by hand' }, diagram]);
+    await openPage();
+    const failed = await waitFor(() => standing('markdown')!);
+    expect([failed.classList.contains('is-failed'), failed.title.includes('.context/story-map.md was changed by hand')]).toEqual([true, true]);
+  });
+
+  it('should show the count of a format that is off as off', async () => {
+    withFormats([markdown, { ...diagram, behind: 3 }]);
+    await openPage();
+    const off = await waitFor(() => standing('diagram')!);
+    expect([off.textContent, off.classList.contains('is-off')]).toEqual(['3', true]);
+  });
+
+  it('should show no count on a format that has written every change', async () => {
+    withFormats([markdown, diagram]);
+    await openPage();
+    await within(panel()).findByTitle(/^markdown:/);
+    expect([standing('markdown'), standing('diagram')]).toEqual([null, null]);
+  });
+
+  it('should ask the session to write the waiting changes when the count is pressed, and show it caught up', async () => {
+    withFormats([{ ...markdown, behind: 1, failure: '.context/story-map.md was changed by hand' }, diagram]);
+    await openPage();
+    await userEvent.click(await waitFor(() => standing('markdown')!));
+    await waitFor(() => expect(standing('markdown')).toBeNull());
+    expect(server.calls.filter(({ path }) => path.endsWith('/synch-format')).map(({ body }) => body)).toEqual([{ name: 'markdown' }]);
+  });
+
+  it('should wait for the change log to move past where the counts were drawn', async () => {
+    withFormats([markdown, diagram]);
+    server.selections['graph-fixes'] = { ...server.selections['graph-fixes']!, changes_at: 7 };
+    await openPage();
+    await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/guidance-selection-after')).map(({ body }) => body.changes_at)).toContain(7));
+  });
+
+  it('should draw the count anew once an edit moves the change log, with the version as it was', async () => {
+    withFormats([markdown, diagram]);
+    await openPage();
+    await within(panel()).findByTitle(/^diagram:/);
+    await waitFor(() => expect(server.waitingReads.length).toBeGreaterThan(0));
+    server.changedElsewhere('graph-fixes', (selection) => ({ ...selection, changes_at: selection.changes_at + 1, formats: selection.formats.map((group) => (group.label === 'diagram' ? { ...group, behind: 1 } : group)) }));
+    await waitFor(() => expect(standing('diagram')?.textContent).toBe('1'));
+  });
 });
 
 // Each pane's own actions sit in its header beside its title, the same place in every pane, with one Parent, Child and

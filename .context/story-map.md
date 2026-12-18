@@ -2731,7 +2731,7 @@ UX keeps its screens in its JSON format only: its markdown, `ux-context.md`, hol
 
 ### (S) Person --> [Switch Format On And Synch It](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/switch-format-on-and-synch-it/switch_format_on_and_synch_it_story.test.md#story-switch-format-on-and-synch-it) 
 
-Replaces Warn If Formats Out Of Sync and Warn When Formats Are Out Of Sync: each format's badge shows how far it has written. 
+Replaces Warn If Formats Out Of Sync and Warn When Formats Are Out Of Sync: each format's chip in the guidance panel shows how far it has written, and a press on its count writes what it has not.
 
 ## (E) Keep Every Edit In Change Log 
 

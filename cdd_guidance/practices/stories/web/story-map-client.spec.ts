@@ -157,13 +157,6 @@ describe('the saying of an edit in the Story UI', () => {
     void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'Given', 'the editor shows')
     expect(client.saving).toEqual({ state: 'saving' })
   })
-
-  it('should say Saving while a format is turned off', () => {
-    const server = savingUntilAnswered(CHECKOUT_FLOW.formats)
-    const client = new StoryMapClient(new AnsweringApi(server.send), CHECKOUT_FLOW)
-    void client.chooseFormat('drawio', false)
-    expect(client.saving).toEqual({ state: 'saving' })
-  })
 })
 
 // From the review of e2baba0d1aa1: the map read every two seconds was numbered when it answered, so a read begun before

@@ -30,7 +30,7 @@
 graph.active_formats = ["markdown"]
 ```
 
-*When* the **Person** switches the drawio format on in the Story UI
+*When* the **Person** presses the count on the diagram format's chip in the guidance panel
 
 ```realization
 graph.active_formats = ["markdown", "drawio"]
@@ -38,24 +38,24 @@ graph.active_formats = ["markdown", "drawio"]
 ```
 
 *Then* `.context/story-map.drawio` holds both changes  
-  *And* the drawio badge shows caught up
+  *And* the diagram format's chip shows no count
 
-#### Scenario Outline: Each format's badge shows how far it has written
+#### Scenario Outline: Each format's chip shows how far it has written
 
 *Given* the {format} format is {state}  
-*When* the **Person** opens the story map in the Story UI  
-*Then* the {format} badge is {colour} and shows {count}
+*When* the **Person** opens the guidance panel  
+*Then* the {format} format's chip shows {count}, {colour}
 
 #### Examples
 
 | format | state | colour | count |
 |--------|-------|--------|-------|
-| markdown | active and caught up | green | no count |
-| drawio | active and 2 changes behind | yellow | *2* |
-| whiteboard | off and 3 changes behind | grey | *3* |
+| markdown | active and caught up | no colour | no count |
+| diagram | active and 2 changes behind | yellow | *2* |
+| diagram | off and 3 changes behind | grey | *3* |
 | markdown | active, its last write failed | red | the reason, in its tooltip |
 
-#### Scenario: An edit made after a hand edit keeps both and leaves the badge green
+#### Scenario: An edit made after a hand edit keeps both and leaves the format's chip with no count
 
 *Given* the markdown format is active and caught up  
   *And* someone added the line *a note the person wrote by hand* to `.context/story-map.md`, a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++
@@ -76,10 +76,10 @@ epic.persist(change)
 
 *Then* `.context/story-map.md` holds the story *Retire Old Boards*  
   *And* `.context/story-map.md` still holds *a note the person wrote by hand*  
-  *And* the markdown badge is green and shows no count  
+  *And* the markdown format's chip shows no count  
   *And* the **Person** is not asked to keep or overwrite the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++
 
-#### Scenario: An edit that conflicts with a hand edit waits and turns the badge red
+#### Scenario: An edit that conflicts with a hand edit waits and turns the format's chip red
 
 *Given* the markdown format is active and caught up  
   *And* someone renamed *Register Agent Operations* to *Register Agent Operations By Hand* in `.context/story-map.md`, a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++
@@ -97,31 +97,31 @@ story.persist(change)
     -> graph.refresh([story_map_file])
 ```
 
-*Then* the markdown badge is red and shows *1*, its tooltip saying the file was changed by hand  
+*Then* the markdown format's chip is red and shows *1*, its tooltip saying the file was changed by hand  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename  
   *And* `.context/story-map.md` is left as the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++ wrote it  
   *And* the **Person** is not asked to keep or overwrite the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++  
-  *And* the status says the edit waits in the change log and to click its format's badge to write it, never that it is saved
+  *And* the status says the edit waits in the change log and to press its format's count in the guidance panel to write it, never that it is saved
 
-#### Scenario: Synching from a red badge while the conflict is still there keeps it red and says how to clear it
+#### Scenario: Synching from a red chip while the conflict is still there keeps it red and says how to clear it
 
-*Given* the markdown badge is red, the rename of *Register Agent Operations* to *Register Operations Of An Agent* waiting behind a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++ that renamed the story *Register Agent Operations By Hand*  
-*When* the **Person** clicks the markdown badge
+*Given* the markdown format's chip is red, the rename of *Register Agent Operations* to *Register Operations Of An Agent* waiting behind a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++ that renamed the story *Register Agent Operations By Hand*  
+*When* the **Person** presses the count on the markdown format's chip in the guidance panel
 
 ```realization
 graph.synch()
   -> graph.node_changed_by(change)
 ```
 
-*Then* the markdown badge is still red and shows *1*  
+*Then* the markdown format's chip is still red and shows *1*  
   *And* its tooltip says `.context/story-map.md` was changed by hand and no longer holds *Register Agent Operations*, and that putting that name back in the file writes the rename  
   *And* the status says the edit waits in the change log
 
-#### Scenario: Synching from a red badge writes the edit once the conflict is gone
+#### Scenario: Synching from a red chip writes the edit once the conflict is gone
 
-*Given* the markdown badge is red, the rename of *Register Agent Operations* to *Register Operations Of An Agent* waiting behind a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++  
+*Given* the markdown format's chip is red, the rename of *Register Agent Operations* to *Register Operations Of An Agent* waiting behind a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit)++  
   *And* someone put the name *Register Agent Operations* back in `.context/story-map.md` by hand and added the line *a second note the person wrote by hand*  
-*When* the **Person** clicks the markdown badge
+*When* the **Person** presses the count on the markdown format's chip in the guidance panel
 
 ```realization
 graph.synch()
@@ -131,20 +131,20 @@ graph.synch()
 
 *Then* `.context/story-map.md` holds *Register Operations Of An Agent*  
   *And* `.context/story-map.md` still holds *a second note the person wrote by hand*  
-  *And* the markdown badge is green and shows no count
+  *And* the markdown format's chip shows no count
 
 #### Scenario: Switching a caught-up format off keeps its place in the log
 
 *Given* the drawio format is active and caught up  
-*When* the **Person** switches the drawio format off  
+*When* the **Person** switches the diagram format off in the guidance panel  
   *And* the **Person** renames *Add Book* to *Add One Book*  
-*Then* the drawio badge is grey and shows *1*  
+*Then* the diagram format's chip is grey and shows *1*  
   *But* `.context/story-map.drawio` is not written
 
 #### Scenario: A synch that fails leaves the format red with its reason
 
 *Given* the drawio format is off and *2* changes behind  
   *And* `.context/story-map.drawio` cannot be written  
-*When* the **Person** switches the drawio format on  
-*Then* the drawio badge is red, its tooltip naming the error  
+*When* the **Person** presses the count on the diagram format's chip in the guidance panel  
+*Then* the diagram format's chip is red, its tooltip naming the error  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps both changes

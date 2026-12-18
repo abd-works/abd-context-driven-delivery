@@ -1219,7 +1219,7 @@ with description("the board tools") as self:
 
             # One chip shape: the chat bar's chip (FormatGroup) and how many fidelities have made a file in it.
             with it("should send each chip as the format group the chat bar shows, with what it has made"):
-                expect((issubclass(FormatChoice, FormatGroup), sorted(self.chips[0]))).to(equal((True, ["formats", "is_chosen", "is_master", "label", "made", "master_at", "offered"])))
+                expect((issubclass(FormatChoice, FormatGroup), sorted(self.chips[0]))).to(equal((True, ["behind", "failure", "formats", "is_chosen", "is_master", "label", "made", "master_at", "offered"])))
 
             with context("that turns the diagram chip on"):
                 with before.all:
@@ -1843,7 +1843,7 @@ with description("the board tools") as self:
                 "sessions.current", "sessions.switch", "sessions.open", "sessions.show", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
                 "session.choose_workpath", "session.all_files", "session.graph_filter", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_changes_after", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.file_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas", "session.add_file_to_area", "session.listed_files", "session.open_report",
                 "session.reveal_file", "session.diagram_link", "session.page_files_folder", "session.choose_folder",
-                "session.guidance_selection", "session.toggle_guidance", "session.guidance_selection_after", "session.record_test_tier", "session.hand_edit_refusal",
+                "session.guidance_selection", "session.toggle_guidance", "session.synch_format", "session.guidance_selection_after", "session.graph_nodes_shown", "session.graph_violation_totals", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
                 "practice-session-output.enable", "fidelity-session-output.choose_format",
                 "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.move_before",

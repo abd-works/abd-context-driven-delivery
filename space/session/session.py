@@ -283,6 +283,14 @@ class SessionGuidanceTools:
         """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the guidance panel asks; part is stage, practice, format, or files. Which rules every pane shows is the session's too: part rules turns the collection whose key is name on or off, a practice's shared rules (stories) or one fidelity's (stories/story_map); part rule turns one rule of it on or off alone (stories/story_map/verb-noun-format); part cross_file, with name empty, turns on or off the rules only the whole working copy finds. Which files every pane shows is one choice, all, session or changes: the one pressed takes the place of the one before, and pressed again leaves session. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it. A format group pressed while a pane other than the File Explorer is the parent (*PaneLayout.chooses_one_format*) takes the place of the others in the same change, whichever page it was pressed on, the guidance panel or the chat bar. Part master makes the format group called name the master, the one chosen format the others follow, choosing it as well when it was left out; the former master stays chosen, and a master left out is the master no longer."""
         return self.guidance.toggle(part, name, part == "format" and PaneLayout.load(project=self.checkout.root).chooses_one_format)
 
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def synch_format(self, name: str, call: ToolCall | None = None) -> GuidanceSelection:
+        """Write every change the format group called name (such as markdown or diagram) has not written, as a press on its count in the guidance panel asks: a group switched off is switched on first, as toggle_guidance chooses it, then every format switched on writes what it has not (graph.synch). A file changed by hand that a waiting edit cannot be written over keeps the group failed, saying why. Raise the version and return the selection, each group with how many changes it is behind and what failed on its last write."""
+        return self.guidance.synch(name, call, PaneLayout.load(project=self.checkout.root).chooses_one_format)
+
     @mcp
     @skill
     @agent_instructions
@@ -302,9 +310,9 @@ class SessionGuidanceTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def guidance_selection_after(self, version: int, changes_mark: str = "") -> GuidanceSelection:
-        """Return the session's guidance selection once its version is past version, or, with changes_mark as the page last read it, once other files are changed since the last commit: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
-        self.guidance.wait_past(version, changes_mark)
+    def guidance_selection_after(self, version: int, changes_mark: str = "", changes_at: int = -1) -> GuidanceSelection:
+        """Return the session's guidance selection once its version is past version, or, with changes_mark as the page last read it, once other files are changed since the last commit, or, with changes_at as the page last read it, once the session graph's change log holds a change past it, so each format's count of changes behind is drawn after every edit: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
+        self.guidance.wait_past(version, changes_mark, changes_at)
         return self.guidance
 
     @idempotent

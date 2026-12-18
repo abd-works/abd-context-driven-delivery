@@ -65,6 +65,12 @@
 .guidance-panel .format-toggle.is-chosen { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* The master format, the one the others follow: chosen, and ringed so it reads apart from the formats only on. */
 .guidance-panel .format-toggle.is-master { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--accent); font-weight: 700; }
+/* How far a format has written, beside its toggle: yellow behind, red failed, grey and dashed while it is off. */
+.format-chip { display: inline-flex; align-items: center; gap: 2px; }
+.guidance-panel .format-standing { padding: 0 5px; font-size: var(--text-xs); font-weight: 700; color: #0B0B0B; }
+.guidance-panel .format-standing.is-behind { background: var(--warning); border-color: var(--warning); }
+.guidance-panel .format-standing.is-failed { background: var(--error); border-color: var(--error); color: #FFFFFF; }
+.guidance-panel .format-standing.is-off { background: none; color: var(--muted); border: 1px dashed var(--border); }
 /* Which files every pane shows, beside the formats: one of the three is always chosen. */
 /* Which files every pane shows: one bordered set of compact chips, as the design canvas's mockup draws it, the one shown
    raised. */

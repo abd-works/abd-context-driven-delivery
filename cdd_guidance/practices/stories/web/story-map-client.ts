@@ -1,5 +1,4 @@
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
-import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 import type { ChildKind, NodeKind } from '@cdd/cdd-node-kinds'
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic'
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment'
@@ -65,11 +64,6 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
 
   protected namedNow(map: StoryMapData, saved: (path: string) => string): StoryMapData {
     return MAP_NODES.namedNow(map, saved)
-  }
-
-  // The session's choice of format for the story map's fidelity, made through the session's output.
-  protected formatChosen(format: string, isChosen: boolean): Promise<unknown> {
-    return new FidelitySessionOutputClientGenerated(this.api, this.client.formats).chooseFormat(format, isChosen)
   }
 
   get session(): string {

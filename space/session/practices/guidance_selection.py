@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Callable, ClassVar, Iterable, Literal
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.graph.change_log import FidelityFormat, FormatState
 from harness.graph.schema_edges import SchemaKey
 from harness.graph.violation import Violation
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
@@ -26,6 +27,7 @@ from harness.process.answer_reads import HeldForAnswer
 from space.session.practices.file_listing import FileListing
 
 if TYPE_CHECKING:
+    from harness.agent_tools.tool_call import ToolCall
     from harness.guidance.guidance import FidelityGuidance
     from space.session.files.session_files import UncommittedFiles
     from space.session.practices.practice_session_output import PracticeSessionOutput
@@ -150,6 +152,9 @@ class FormatGroup:
         self._pressed = pressed
         self._is_master = False
         self._master_at: list[str] = []
+        # Where a fidelity's format stands against the change log, asked only when a chip reads how far it has written;
+        # none for a chip that shows no standing, as an action bar's.
+        self._standing: Callable[[FidelityGuidance, str], FormatState] | None = None
 
     @classmethod
     def every(cls, fidelities: list[FidelityGuidance], chips: dict[str, bool] | None = None) -> list[FormatGroup]:
@@ -203,6 +208,32 @@ class FormatGroup:
         """The titles of the stages in view whose fidelities are aligned from this group, such as `Discovery`: every one
         for the master, and for a group that leads only some stages, those, so a chip says it is their master alone."""
         return list(self._master_at)
+
+    @property
+    @data_field
+    def behind(self) -> int:
+        """How many changes the group has not written: as many as the format of it furthest behind, of each fidelity
+        offering it, switched on or off, since every fidelity of a practice writes the same changes. The guidance panel's
+        chip shows the count, and a press on it writes them (``GuidanceSelection.synch``)."""
+        return max((state.behind for state in self._standings), default=0)
+
+    @property
+    @data_field
+    def failure(self) -> str:
+        """What failed on the last write of a format of the group, such as a file changed by hand that the waiting edit
+        cannot be written over; empty when none failed."""
+        return next((state.failure for state in self._standings if state.failure), "")
+
+    @property
+    def _standings(self) -> list[FormatState]:
+        if self._standing is None:
+            return []
+        return [self._standing(fidelity, name) for fidelity in self._offering for name in self.in_group(fidelity)]
+
+    def stand_against(self, standing: Callable[[FidelityGuidance, str], FormatState]) -> None:
+        """Read how far each of the group's formats has written through standing, a fidelity's format's place against the
+        change log."""
+        self._standing = standing
 
     def make_master(self) -> None:
         self._is_master = True
@@ -287,6 +318,7 @@ class GuidanceSelection:
         led = self._stages_led_by(groups)
         for group in groups:
             group.make_master_at(led.get(group.label, []))
+            group.stand_against(self._format_state)
         made = self._session.record.fields.guidance.master_format
         master = next((group for group in groups if group.label == made and group.is_chosen), None)
         if master is None and len(led) == 1:
@@ -294,6 +326,38 @@ class GuidanceSelection:
         if master is not None:
             master.make_master()
         return groups
+
+    @property
+    @data_field
+    def changes_at(self) -> int:
+        """The position of the last change of the session graph's change log: a page that drew the formats' standing at
+        it waits for the log to move past it (``wait_past``), since every edit changes how far a format switched off is
+        behind."""
+        return self._session.session_graph.changes.last_position
+
+    def _format_state(self, fidelity: FidelityGuidance, format: str) -> FormatState:
+        """Where fidelity's format stands against the change log: from the graph, with the files that wait to be
+        written, once it is made; from the log alone before, never making the graph."""
+        written = FidelityFormat.of(fidelity, format)
+        active = format in fidelity.session_output.chosen_formats
+        graph = self._session.session_graph.made
+        if graph is None:
+            return self._session.session_graph.changes.state_of(written, active)
+        return graph.format_state(written, active)
+
+    def synch(self, label: str, call: ToolCall | None, alone: bool = False) -> GuidanceSelection:
+        """Write every change the format group called label has not written, as a press on its chip's count asks: a group
+        switched off is switched on first, as toggle chooses it, since only a format switched on writes; then the graph
+        writes what each format switched on has not (graph.synch). Raise the version, so every page hears how far each
+        format now stands. A label no group has is refused (*UnknownSelectionName*), so nothing is written."""
+        group = next((group for group in self.formats if group.label == label), None)
+        if group is None:
+            raise UnknownSelectionName("format", label, [group.label for group in self.formats])
+        if not group.is_chosen:
+            self.toggle("format", label, alone)
+        self._session.session_graph.graph.synch(call)
+        self.changed()
+        return self
 
     @property
     @data_field
@@ -710,15 +774,16 @@ class GuidanceSelection:
         with _GUIDANCE_CHANGED:
             _GUIDANCE_CHANGED.notify_all()
 
-    def wait_past(self, version: int, changes_mark: str = "") -> None:
+    def wait_past(self, version: int, changes_mark: str = "", changes_at: int = -1) -> None:
         """Return once the version is past version, or, for a page that names the changes it drew (``changes_mark``),
-        once other files are changed: at once when it already is, else as soon as a change raises it, else
+        once other files are changed, or, for one that names the change log's position it drew the formats' standing at
+        (``changes_at``), once the log moved past it: at once when it already is, else as soon as a change raises it, else
         after GUIDANCE_WAIT_SECONDS with it unchanged. A version below the one asked about waits too, so a chat bar that
         drew a selection past its session's, as after a session switch, reads again only as often as one that is up to
         date, never in a tight loop, and takes the lower answer when the wait ends. The thread holds no interpreter while
         it waits, so the time counts as waiting (*ThreadWaits*), not as running Python."""
         deadline = time.monotonic() + GUIDANCE_WAIT_SECONDS
-        while self._on_disk() <= version and (not changes_mark or changes_mark == self.changes_mark) and time.monotonic() < deadline:
+        while self._on_disk() <= version and (not changes_mark or changes_mark == self.changes_mark) and (changes_at < 0 or self.changes_at <= changes_at) and time.monotonic() < deadline:
             # Woken at once by a change this server makes; a change another process writes is seen within a check.
             with THREAD_WAITS.waiting(), _GUIDANCE_CHANGED:
                 _GUIDANCE_CHANGED.wait(min(GUIDANCE_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))

@@ -4,7 +4,8 @@
  * holding this repository's story map and every scenarios file beside the bookshop's, with the story map's
  * markdown, drawio and whiteboard, the scenarios' markdown and the story tests' python chosen. The second is timed from
  * the Enter that saves the edit to the Story editor showing it as the cdd server answered it; the drawings are
- * drawn after that answer, each badge yellow until its format holds the edit. Nothing here intercepts a request.
+ * drawn after that answer, each format's chip in the guidance panel showing a count until its format holds the edit,
+ * read as the guidance panel reads it (session.guidance_selection). Nothing here intercepts a request.
  *
  * Story: Keep Node Edit In Change Log (.context/story-map.md, Record Graph Changes).
  */
@@ -26,7 +27,7 @@ const SESSION = 'checkout-flow'
 const ANSWER_BUDGET_MILLISECONDS = 1_000
 // The longest the page may take to open: the first show reads this repository's story map into the session's graph.
 const OPENED_MILLISECONDS = 180_000
-// The longest the drawings take to be drawn after the answer: the badges are read again every two seconds.
+// The longest the drawings take to be drawn after the answer.
 const CAUGHT_UP_MILLISECONDS = 20_000
 const SCENARIO_MILLISECONDS = 300_000
 // Every format the Stories fidelities offer here, chosen in the session.
@@ -72,9 +73,16 @@ const changeLogText = (): string => {
   const file = join(fixtureRoot, '.sessions', SESSION, 'change-log.jsonl')
   try { return readFileSync(file, 'utf-8') } catch { return '' }
 }
-// Every format badge not yet green: yellow while its format is behind, red when its format failed to write the edit,
-// whether or not it still counts changes behind.
-const badgesBehind = (page: Page) => page.locator('.format-badge.behind, .format-badge.failed')
+// Each format chip of the guidance panel that is not caught up: one that counts changes its formats have not written,
+// or one whose formats failed to write the edit, read from the session's guidance selection as the panel draws it.
+type FormatChip = { label: string; behind: number; failure: string }
+async function chipsBehind(page: Page): Promise<string[]> {
+  const answered = await page.request.post(`/api/session/${encodeURIComponent(`.sessions/${SESSION}/session.json`)}/guidance-selection`, {
+    headers: { 'x-cdd-project': fixtureRoot }, data: {},
+  })
+  const chips = ((await answered.json()) as { formats: FormatChip[] }).formats
+  return chips.filter(chip => chip.behind > 0 || chip.failure !== '').map(chip => chip.label)
+}
 
 // Press Enter in the field the page focuses, and answer how long the edit's call took to come back, and the call.
 async function savedWithin(page: Page, tool: RegExp): Promise<{ milliseconds: number; answered: Response }> {
@@ -115,9 +123,9 @@ test.describe('Keep Node Edit In Change Log', () => {
       await expect(storyCard(page, 'Look At Book')).toBeVisible()
     })
     await step(page, 'And the change log holds the rename within that second', () => expect(logged).toContain('"name": "Look At Book"'))
-    await step(page, 'And each markdown and code file holds the edit before the Story editor answers, and the drawings are drawn after it, each badge yellow until its format holds the rename', async () => {
+    await step(page, 'And each markdown and code file holds the edit before the Story editor answers, and the drawings are drawn after it, each format's chip in the guidance panel showing a count until its format holds the rename', async () => {
       expect(markdown).toContain('Look At Book')
-      await expect(badgesBehind(page)).toHaveCount(0, { timeout: CAUGHT_UP_MILLISECONDS })
+      await expect.poll(() => chipsBehind(page), { timeout: CAUGHT_UP_MILLISECONDS }).toEqual([])
     })
   })
 
@@ -141,9 +149,9 @@ test.describe('Keep Node Edit In Change Log', () => {
       await expect(fieldHolding(page, '.step-text-input', 'the shopper searches for the title Dune')).resolves.toBeDefined()
     })
     await step(page, 'And the change log holds the edit within that second', () => expect(logged).toContain('the shopper searches for the title Dune'))
-    await step(page, 'And each markdown and code file holds the edit before the Story editor answers, and the drawings are drawn after it, each badge yellow until its format holds the edit', async () => {
+    await step(page, 'And each markdown and code file holds the edit before the Story editor answers, and the drawings are drawn after it, each format's chip in the guidance panel showing a count until its format holds the edit', async () => {
       expect(markdown).toContain('the shopper searches for the title Dune')
-      await expect(badgesBehind(page)).toHaveCount(0, { timeout: CAUGHT_UP_MILLISECONDS })
+      await expect.poll(() => chipsBehind(page), { timeout: CAUGHT_UP_MILLISECONDS }).toEqual([])
     })
   })
 })

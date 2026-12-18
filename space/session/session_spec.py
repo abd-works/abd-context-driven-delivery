@@ -2167,7 +2167,7 @@ with description("a session's guidance selection") as self:
             # The chat bar and an action bar draw one chip, so the selection sends it as an action bar's chip is sent.
             with it("should send each format chip in the shape of an action bar's, without what it has made"):
                 chip = data_of(self.read_anew.formats[0])
-                expect(sorted(chip)).to(equal(["formats", "is_chosen", "is_master", "label", "master_at", "offered"]))
+                expect(sorted(chip)).to(equal(["behind", "failure", "formats", "is_chosen", "is_master", "label", "master_at", "offered"]))
 
         with context("that has a part pressed there is none of"):
             with it("should refuse it, naming the parts"):

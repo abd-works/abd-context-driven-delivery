@@ -104,13 +104,6 @@ export function movedInOrder(before: string[], order: string[]): { moved: string
   return { moved, before: order[order.indexOf(moved) + 1] };
 }
 
-// A root whose generated client writes the session's formats, as the story map's does: a format written with every
-// change it is missing.
-type WritesFormats<Data> = { activateFormat(format: string): Promise<{ toJSON(): Data } | null> };
-
-// A format chosen on a root whose practice keeps no choice of formats.
-export class ChoosesNoFormat extends Error {}
-
 export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // How many nodes the page has added, numbering the path of its own each is shown at until the graph names it.
   private addedSoFar = 0;
@@ -255,25 +248,6 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
     const moved = drag && byPath.get(drag.moved);
     if (!moved) return this;
     return this.moveInto(moved, siblings, byPath.get(drag.before ?? ''));
-  }
-
-  // A format turned on or off here is the session's choice for the fidelity, the one the chat bar's chips show, and the
-  // next edit renders to it.
-  chooseFormat<Root extends RootShownWhole<Data, Client & WritesFormats<Data>>>(this: Root, format: string, isChosen: boolean): Promise<Root | null> {
-    return this.edited('', DRAWS_NOTHING, async () => ((await this.formatChosen(format, isChosen)) ? this.show() : null));
-  }
-
-  // The session's choice of format for the root's fidelity made, through the session's output, which the base, shared by
-  // every practice and app, does not reach itself: what it answered, none when it was refused. A practice whose root
-  // writes formats gives it.
-  protected formatChosen(_format: string, _isChosen: boolean): Promise<unknown> {
-    return Promise.reject(new ChoosesNoFormat('This root keeps no choice of formats.'));
-  }
-
-  // A format that is off, behind or failed written: it writes every change it is missing, and the root answered says
-  // where it stands.
-  writeFormat<Root extends RootShownWhole<Data, Client & WritesFormats<Data>>>(this: Root, format: string): Promise<Root | null> {
-    return this.edited('', DRAWS_NOTHING, () => this.taken(client => client.activateFormat(format)));
   }
 
   // The root as last answered, as its generated client holds it: the views read its own fields here.

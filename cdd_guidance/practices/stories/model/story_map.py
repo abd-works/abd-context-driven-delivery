@@ -4943,7 +4943,7 @@ class StoryMap(StoryNode, FormatAdapter):
     def format_states(self) -> List[FormatState]:
         """Where each format its fidelity offers stands against the session graph's change log for that fidelity:
         switched on or off for it, how many of the practice's changes it has not written for it, and what failed on its
-        last write; the Story UI shows one badge for each."""
+        last write; whether its edits wait (``edits_wait``) is read from them."""
         if not self.opened.file:
             return []
         fidelity, graph = self.opened.fidelity, self.opened.graph
@@ -4954,8 +4954,8 @@ class StoryMap(StoryNode, FormatAdapter):
     @data_field
     def edits_wait(self) -> bool:
         """Whether the edits made wait in the session graph's change log, a format switched on for the map having failed
-        its last write, as on a file changed by hand: a page says they wait there until a press on that format's badge
-        writes them, and never that they are saved."""
+        its last write, as on a file changed by hand: a page says they wait there until a press on that format's count in
+        the guidance panel writes them (``Session.synch_format``), and never that they are saved."""
         return any(state.active and state.failure for state in self.format_states)
 
     @property

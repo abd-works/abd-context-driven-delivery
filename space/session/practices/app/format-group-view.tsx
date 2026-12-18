@@ -24,10 +24,40 @@ const stateOf = (format: FormatGroupData): FormatState => {
 // The state as the button says it: a format that is the master of some stages alone names them.
 const saidOf = (format: FormatGroupData, state: FormatState): string => (state === 'Master at stages' ? `Master at ${format.master_at.join(' and ')}` : state)
 
+// How far the group has written, as the session says it: failed with what failed, else the changes it has not written,
+// on or off; none once it has written every change.
+const standingOf = (format: FormatGroupData): { mark: string; said: string } | null => {
+  if (format.failure) return { mark: 'is-failed', said: `its last write failed: ${format.failure}` }
+  if (!format.behind) return null
+  return { mark: format.is_chosen ? 'is-behind' : 'is-off', said: `${format.behind} ${format.behind === 1 ? 'change' : 'changes'} the format has not written${format.is_chosen ? '' : ' while it is off'}` }
+}
+
+// The count beside a format's toggle (story Switch Format On And Synch It): red while its last write failed, saying why,
+// yellow with the changes it has not written while it is on, grey while it is off; pressed, the session writes them.
+function FormatStandingView({ format, onSynch }: { format: FormatGroupData; onSynch: () => void }) {
+  const standing = standingOf(format)
+  if (!standing) return null
+  return (
+    <button type="button" className={`format-standing ${standing.mark}`} aria-label={`${format.label} changes not written`} title={`${format.label}: ${standing.said}; press to write them`} onClick={onSynch}>
+      {format.failure && !format.behind ? '!' : format.behind}
+    </button>
+  )
+}
+
 // One format group the selected fidelities offer, with the chat bar's glyph: one toggle, Off, On and Master in turn
 // (the person, 2026-12-16: "the format buttons need a three way toggle eg off on and master"). Filled orange while
-// chosen, ringed while the master; while any is chosen, only files in the formats chosen show.
-export function FormatGroupView({ format, onToggle }: { format: FormatGroupData; onToggle: (part: 'format' | 'master') => void }) {
+// chosen, ringed while the master; while any is chosen, only files in the formats chosen show. Beside it, how far it
+// has written (FormatStandingView).
+export function FormatGroupView({ format, onToggle, onSynch }: { format: FormatGroupData; onToggle: (part: 'format' | 'master') => void; onSynch: () => void }) {
+  return (
+    <span className="format-chip">
+      <FormatToggleView format={format} onToggle={onToggle} />
+      <FormatStandingView format={format} onSynch={onSynch} />
+    </span>
+  )
+}
+
+function FormatToggleView({ format, onToggle }: { format: FormatGroupData; onToggle: (part: 'format' | 'master') => void }) {
   const state = stateOf(format)
   const said = saidOf(format, state)
   return (
