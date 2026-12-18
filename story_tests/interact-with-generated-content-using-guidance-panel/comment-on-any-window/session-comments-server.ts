@@ -47,8 +47,12 @@ export class SessionCommentsServer implements CddApi {
   private comments: Comment[] = []
   // The chat each send went to, in the order sent.
   readonly sentTo: string[] = []
-  // How many times the page asked for every comment (file-comments.show).
+  // How many times the page asked for every comment, read at once (file-comments.show) or waited on
+  // (file-comments.show_after).
   shows = 0
+  // What the comments read as, as FileComments.version answers it, and the waits held until they change.
+  private version = 1
+  private waits: (() => void)[] = []
   private refusesNextShow = false
   private heldShow: Promise<void> | null = null
   private letGo: () => void = () => undefined
@@ -71,9 +75,29 @@ export class SessionCommentsServer implements CddApi {
     this.letGo()
   }
 
+  // How long a wait on the comments is held before it is answered with them unchanged (COMMENTS_WAIT_SECONDS).
+  static readonly WAIT_ENDS_AFTER = 25_000
+
   // The chat has worked on the comment at anchor.
   process(anchor: string): void {
     this.comments = this.comments.map(comment => (comment.anchor === anchor ? { ...comment, state: 'processed' } : comment))
+    this.written()
+  }
+
+  // The comments are written: each wait on them is answered.
+  private written(): void {
+    this.version += 1
+    for (const answer of this.waits.splice(0)) answer()
+  }
+
+  // A wait on the comments as file-comments.show_after holds it: answered at once when they were written past what
+  // the page read, else as soon as they are, else once the wait ends.
+  private async waited(version: number): Promise<void> {
+    if (this.version !== version) return
+    await new Promise<void>(answer => {
+      this.waits.push(answer)
+      setTimeout(answer, SessionCommentsServer.WAIT_ENDS_AFTER)
+    })
   }
 
   get subjectComments(): SubjectCommentData[] {
@@ -90,20 +114,23 @@ export class SessionCommentsServer implements CddApi {
     if (!path.startsWith(prefix)) return null
     const operation = path.slice(prefix.length)
     if (operation === 'show') await this.asked()
+    if (operation === 'show-after') await this.asked(() => this.waited(Number(body.version)))
     if (operation === 'add') this.kept(this.onLines(String(body.path), Number(body.start_line), Number(body.end_line), String(body.text)))
     if (operation === 'add-on-node') this.kept(this.onNode(String(body.practice), String(body.path), String(body.text)))
     if (operation === 'send-open') this.sent(String(body.chat), this.comments.filter(comment => comment.state === 'not_sent'))
     if (operation === 'send') this.sent(String(body.chat), this.comments.filter(comment => comment.anchor === body.anchor))
     if (operation === 'clear-processed') this.comments = this.comments.filter(comment => comment.state !== 'processed')
     if (operation === 'remove') this.comments = this.comments.filter(comment => comment.anchor !== body.anchor)
+    if (operation !== 'show' && operation !== 'show-after') this.written()
     return this.answer() as Result
   }
 
-  private async asked(): Promise<void> {
+  private async asked(waited: () => Promise<void> = async () => undefined): Promise<void> {
     this.shows += 1
     const held = this.heldShow
     this.heldShow = null
     if (held) await held
+    await waited()
     if (!this.refusesNextShow) return
     this.refusesNextShow = false
     throw new Error(NOT_ANSWERING)
@@ -143,6 +170,6 @@ export class SessionCommentsServer implements CddApi {
 
   private answer(): FileCommentsData {
     const counted = (state: string) => this.comments.filter(comment => comment.state === state).length
-    return { session_file: CHECKOUT_FLOW_SESSION, comments: this.fileComments, subject_comments: this.subjectComments, not_sent_count: counted('not_sent'), processed_count: counted('processed') }
+    return { session_file: CHECKOUT_FLOW_SESSION, comments: this.fileComments, subject_comments: this.subjectComments, not_sent_count: counted('not_sent'), processed_count: counted('processed'), version: this.version }
   }
 }

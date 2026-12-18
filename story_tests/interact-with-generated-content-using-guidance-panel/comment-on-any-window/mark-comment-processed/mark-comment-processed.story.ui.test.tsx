@@ -15,8 +15,9 @@ import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel
 import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
 import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, SessionCommentsServer } from '../session-comments-server'
 
-// The time the page waits before it asks again while a comment is sent.
-const ASKS_AGAIN_AFTER = 2_000
+// How long one wait on the comments is held, and the first wait after an ask that failed (READ_AGAIN_AFTER_FAILURES_MS).
+const WAIT_ENDS_AFTER = SessionCommentsServer.WAIT_ENDS_AFTER
+const ASKS_AGAIN_AFTER_FAILURE = 2_000
 
 const drawnFor = (server: SessionCommentsServer) => {
   const page = new FilesPage(server, linkTo(CHECKOUT_FLOW))
@@ -49,7 +50,7 @@ describe('Mark Comment Processed', () => {
     })
 
     it("Then the page asks the cdd server for checkout-flow's comments once, and not again while none is sent", async () => {
-      await waited(ASKS_AGAIN_AFTER * 3)
+      await waited(WAIT_ENDS_AFTER * 3)
       expect(server.shows).toBe(1)
     })
   })
@@ -64,24 +65,22 @@ describe('Mark Comment Processed', () => {
       expect(server.fileComments.map((comment) => comment.state)).toEqual(['sent'])
     })
 
-    it("And the guidance panel asks for checkout-flow's comments again every 2 seconds while one is sent", async () => {
+    it("Given the guidance panel waits on checkout-flow's comments with one ask held open while one is sent", async () => {
       closed = drawnFor(server).unmount
-      await waited(ASKS_AGAIN_AFTER)
+      await waited(0)
+      // One ask read them, and one waits on them.
       expect(server.shows).toBe(2)
     })
 
     it('When the Person closes the guidance page while an ask is still on its way', async () => {
-      server.holdNextShow()
-      await waited(ASKS_AGAIN_AFTER)
       closed()
-      server.letShowGo()
-      await waited(0)
-      expect(server.shows).toBe(3)
+      await waited(WAIT_ENDS_AFTER)
+      expect(server.shows).toBe(2)
     })
 
     it("Then the page asks the cdd server for checkout-flow's comments no more, even after that ask answers", async () => {
-      await waited(ASKS_AGAIN_AFTER * 3)
-      expect(server.shows).toBe(3)
+      await waited(WAIT_ENDS_AFTER * 3)
+      expect(server.shows).toBe(2)
     })
   })
 
@@ -102,7 +101,8 @@ describe('Mark Comment Processed', () => {
     })
 
     it("When the guidance panel asks for checkout-flow's comments again", async () => {
-      await waited(ASKS_AGAIN_AFTER)
+      // The wait held open ends, and the ask that ends it is refused.
+      await waited(WAIT_ENDS_AFTER)
       expect(server.shows).toBe(2)
     })
 
@@ -112,7 +112,7 @@ describe('Mark Comment Processed', () => {
 
     it('And once the chat has processed the comment and the server answers again, the guidance panel shows it processed', async () => {
       server.process(EMPTY_CART_COMMENT.anchor)
-      await waited(ASKS_AGAIN_AFTER)
+      await waited(ASKS_AGAIN_AFTER_FAILURE)
       expect(screen.getByRole('button', { name: /Clear processed/ }).textContent).toBe('Clear processed (1)')
     })
   })

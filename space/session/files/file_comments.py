@@ -6,16 +6,20 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from contextlib import AbstractContextManager
+import threading
+import time
+import zlib
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, TypedDict
 
 from harness.agent_tools import agent_tool, agent_toolset
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.agent_tools import noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.chat.chat import DONE, FAILED, Chat
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile
-from harness.mcp.mcp_annotations import idempotent, long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
 from space.session.files.file_range import LineSpan, Range
 
 if TYPE_CHECKING:
@@ -25,6 +29,11 @@ if TYPE_CHECKING:
     from space.session.session import Session
 
 COMMENTS_FILE = "file-comments.json"
+# How long a page's waiting read of the comments is held before it is answered with them unchanged, and how often it
+# looks whether another process wrote them while it waits; a write this server makes wakes it at once.
+COMMENTS_WAIT_SECONDS = 25.0
+COMMENTS_CHECK_SECONDS = 1.0
+_COMMENTS_WRITTEN = threading.Condition()
 NOT_SENT = "not_sent"
 SENT = "sent"
 PROCESSED = "processed"
@@ -353,6 +362,29 @@ class FileComments:
         """List the comments on path, a file named from the project, each with the lines it is on and whether it is not sent, sent, or processed."""
         return [comment for comment in self.comments if comment.path == path]
 
+    @property
+    @data_field
+    def version(self) -> int:
+        """What the comments read as now, as one number that changes whenever they do: when one is written, edited or
+        removed, and when a chat moves one along, such as a sent comment its turn has worked on, which is read from the
+        chat and never written to the comments; 0 while there are none."""
+        every = self._every if self._session is not None else []
+        return zlib.crc32(repr([(comment.anchor, comment.text, comment.state) for comment in every]).encode("utf-8")) if every else 0
+
+    @idempotent
+    @waits_for_news
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def show_after(self, version: int, wait_seconds: float = COMMENTS_WAIT_SECONDS) -> FileComments:
+        """Return every comment of the session once they read other than at version, as the page last read them, such as a comment a chat has worked on, now processed: at once when they already do, else as soon as they change, looked at again each second and at once on a write this server makes, else after wait_seconds with them unchanged. A page holds one such call open while a comment is with a chat, in place of reading them on a timer. The thread holds no interpreter while it waits."""
+        deadline = time.monotonic() + wait_seconds
+        while self.version == version and time.monotonic() < deadline:
+            with THREAD_WAITS.waiting(), _COMMENTS_WRITTEN:
+                _COMMENTS_WRITTEN.wait(min(COMMENTS_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
+        return self
+
     @idempotent
     @mcp
     @agent_tool
@@ -483,6 +515,8 @@ class FileComments:
 
     def _save(self, comments: list[FileComment | SubjectComment]) -> None:
         self._file.write({"comments": [comment.record for comment in comments]})
+        with _COMMENTS_WRITTEN:
+            _COMMENTS_WRITTEN.notify_all()
 
     @property
     def _held_session(self) -> Session:

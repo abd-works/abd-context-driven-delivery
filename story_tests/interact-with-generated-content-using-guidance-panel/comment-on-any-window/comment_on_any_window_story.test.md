@@ -232,7 +232,7 @@ Requested 2026-12-02, the person: "toggle the chat send mode like we have in boa
 #### Scenario: Stop asking for the sent comments once the guidance page closes
 
 *Given* checkout-flow's comment *order.py:L12-L14* is sent, as a message to *checkout-chat*  
-*Given* the guidance panel asks for checkout-flow's comments again every 2 seconds while one is sent  
+*Given* the guidance panel waits on checkout-flow's comments with one ask held open while one is sent  
 *When* the Person closes the guidance page while an ask is still on its way  
 *Then* the page asks the cdd server for checkout-flow's comments no more, even after that ask answers
 

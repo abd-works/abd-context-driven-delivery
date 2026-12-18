@@ -219,3 +219,50 @@ with description("a comment on a node of the session's graph") as self:
 
         with it("should keep no comment on that path"):
             expect(_comments(self.world).about(subject=REMOVED_STORY)).to(equal([]))
+
+
+# Card b4ff53a63098, step 5 (c): the Files app read the comments again every two seconds while one was with a chat; it
+# holds one waiting call instead, answered as soon as the comments change, as the guidance selection's is.
+with description("the comments of a session a page waits on") as self:
+    with before.all:
+        self.world = _commented_world()
+        self.comments = _comments(self.world)
+        self.read = self.comments.show().version
+
+    with after.all:
+        DomainTier().close(self.world)
+
+    with it("should say what they read as"):
+        expect(self.read != 0).to(equal(True))
+
+    with context("changed since the page read them"):
+        with it("should answer at once with the comments as they read now"):
+            self.comments.add_about("ticket", "checkout-flow", "split this")
+            started = time.monotonic()
+            answered = self.comments.show_after(self.read)
+            expect([time.monotonic() - started < 1, answered.version != self.read]).to(equal([True, True]))
+
+    with context("not changed since the page read them"):
+        with it("should answer with them unchanged once the wait ends"):
+            now = self.comments.show().version
+            started = time.monotonic()
+            answered = self.comments.show_after(now, wait_seconds=0.05)
+            expect([answered.version, time.monotonic() - started >= 0.05]).to(equal([now, True]))
+
+
+with description("a sent comment a page waits on, worked on by its chat") as self:
+    with before.all:
+        self.world = DomainTier().open()
+        seed_comment_shown_in_chat(self.world)
+        self.read = _comments(self.world).show().version
+        self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+        self.answered = _comments(self.world).show_after(self.read, wait_seconds=0.05)
+
+    with after.all:
+        DomainTier().close(self.world)
+
+    with it("should answer with the comment processed"):
+        expect([comment.state for comment in self.answered.comments]).to(equal(["processed"]))
+
+    with it("should answer that they read as something new"):
+        expect(self.answered.version != self.read).to(equal(True))
