@@ -500,19 +500,23 @@ with story("Render Practice Graph In Practice Explorer"):
             self.project.seed_file(KANBAN_CARD, KANBAN_CARD_TEXT)
         with when("the Person opens the ++Knowledge Graph app++"):
             self.trees = self.data_of(session_of(self).graph_trees(paths=LISTED_WITH_SCENARIOS))["trees"]
+            # Every When runs before any Then (story_test), so what each later Then reads of the graph is taken here,
+            # before the next When opens Delete Ticket and reads its scenarios.
+            self.unread_with_trees = unread_of(self, [SCENARIOS, TICKET_CODE, BOARD_CODE])
         with then("the Stories ++practice tree++ shows, with Delete Ticket's scenarios still not read"):
             stories = [tree for tree in self.trees if node_sent(tree)["node_id"].startswith("stories:")]
-            expect((len(stories), unread_of(self, [SCENARIOS]))).to(equal((1, [SCENARIOS])))
+            expect((len(stories), [SCENARIOS] if SCENARIOS in self.unread_with_trees else [])).to(equal((1, [SCENARIOS])))
         with and_("the Clean Engineering ++practice tree++ shows, with the ticket code and the board code still not read"):
             engineering = [tree for tree in self.trees if node_sent(tree)["node_id"].startswith("clean_engineering:")]
-            expect((len(engineering), unread_of(self, [TICKET_CODE, BOARD_CODE]))).to(equal((1, [TICKET_CODE, BOARD_CODE])))
+            expect((len(engineering), [file for file in self.unread_with_trees if file != SCENARIOS])).to(equal((1, [TICKET_CODE, BOARD_CODE])))
         with when("the Person opens the epic Manage Tickets, then its sub-epic Remove Tickets"):
             stories = next(tree for tree in self.trees if node_sent(tree)["node_id"].startswith("stories:"))
             opened = self.data_of(session_of(self).graph_branch(node_id=node_sent(stories)["node_id"], paths=LISTED_WITH_SCENARIOS))
             story_map = branch_named(self, opened["children"], "Story Map")
             self.remove_tickets = branch_named(self, branch_named(self, story_map["children"], "Manage Tickets")["children"], "Remove Tickets")
+            self.unread_with_remove_tickets = unread_of(self, [SCENARIOS])
         with then("Remove Tickets shows ++Delete Ticket++, from the story map alone, with Delete Ticket's scenarios still not read"):
-            expect(("Delete Ticket" in child_names(self.remove_tickets), unread_of(self, [SCENARIOS]))).to(equal((True, [SCENARIOS])))
+            expect(("Delete Ticket" in child_names(self.remove_tickets), self.unread_with_remove_tickets)).to(equal((True, [SCENARIOS])))
         with when("the Person opens ++Delete Ticket++"):
             self.delete_ticket = branch_named(self, self.remove_tickets["children"], "Delete Ticket")
         with then("Delete Ticket shows its scenario a ticket is deleted, read from its scenarios file"):
