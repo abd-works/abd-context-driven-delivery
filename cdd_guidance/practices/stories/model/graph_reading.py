@@ -65,6 +65,8 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
     from cdd_guidance.practices.stories.model.story_map import StoryMap
+    from harness.guidance.practice_formats import OnFile
+    from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
 
 _MEMBER_CALL = re.compile(r"\.([\w$]+)\s*\(")
 # A call by name alone, with no object before it: `seed_ticket(world)`, not `board.reread()` or `def seed_ticket(`.
@@ -447,7 +449,7 @@ class StoriesReading(PracticeReading):
         """Whether Stories reads the file at file, told by its name and place."""
         return self._is_story_file(file) or may_hold_scenarios(file) or file.name == STORY_GRAPH_FILE
 
-    def _story_files(self, on_file=None):
+    def _story_files(self, on_file: OnFile = None) -> ProjectStoryFiles:
         """The story maps and story tests under the practice's root, each node naming its file from the root."""
         return self.practice.story_files(self.root, on_file)
 
