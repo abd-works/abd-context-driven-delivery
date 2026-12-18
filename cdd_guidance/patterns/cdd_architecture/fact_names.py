@@ -18,3 +18,11 @@ BASE_DOCUMENT = "base_document"
 BASE_DOCUMENT_SECTIONS = "base_document_sections"
 # Each [line, code] of a file outside a practice's reading, model, and formats that reads a model's text itself.
 PARSER_CALLS = "parser_calls"
+# Whether a file among a practice's generated files was written by hand, carrying no header of the installer's.
+WRITTEN_BY_HAND = "written_by_hand"
+# Each [line, code] of a base component that imports an app or a practice's presentation, which are built on it.
+IMPORTS_ABOVE = "imports_above"
+# Each [line, code] of a presentation or an app that reads a node, names a tool, or reads again on a timer.
+NODE_LOGIC = "node_logic"
+# Each [line, code] of an app that imports from a practice's generated folder.
+GENERATED_IMPORTS = "generated_imports"

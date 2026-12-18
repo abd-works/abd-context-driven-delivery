@@ -19,3 +19,18 @@ accessHandWrittenAdapter:
 accessAnnotatedToolset:
   rules:
     - annotate-what-typescript-reads
+archGeneratedFile:
+  rules:
+    - generated-is-never-edited
+archBaseComponent:
+  rules:
+    - base-components-own-node-behaviour
+    - logic-is-sub-typed-once
+archPracticePresentation:
+  rules:
+    - presentation-holds-no-logic
+    - presentations-built-even-when-empty
+archApp:
+  rules:
+    - app-holds-page-and-layout-only
+    - app-imports-the-presentation

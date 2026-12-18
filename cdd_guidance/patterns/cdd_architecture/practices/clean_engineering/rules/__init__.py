@@ -7,6 +7,13 @@ from cdd_guidance.patterns.cdd_architecture.practices.clean_engineering.rules.ac
     OneClassPerObject,
     StateLivesBehindTheTool,
 )
+from cdd_guidance.patterns.cdd_architecture.practices.clean_engineering.rules.layer_rules import (
+    AppHoldsPageAndLayoutOnly,
+    AppImportsThePresentation,
+    BaseComponentsOwnNodeBehaviour,
+    GeneratedIsNeverEdited,
+    PresentationHoldsNoLogic,
+)
 from cdd_guidance.patterns.cdd_architecture.practices.clean_engineering.rules.architecture_rules import (
     ModelComesFromTheReading,
     PracticeHasItsDocument,
@@ -19,6 +26,11 @@ RULES: tuple = (
     StateLivesBehindTheTool(),
     AdapterIsGenerated(),
     AnnotateWhatTypeScriptReads(),
+    GeneratedIsNeverEdited(),
+    BaseComponentsOwnNodeBehaviour(),
+    PresentationHoldsNoLogic(),
+    AppHoldsPageAndLayoutOnly(),
+    AppImportsThePresentation(),
 )
 
 BY_SLUG = {rule.slug: rule for rule in RULES}

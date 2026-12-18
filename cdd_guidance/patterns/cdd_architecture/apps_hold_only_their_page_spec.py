@@ -15,31 +15,11 @@ from pathlib import Path
 from expects import equal, expect
 from mamba import before, description, it
 
+from cdd_guidance.patterns.cdd_architecture.layer_facts import COMMENT_LINE, GENERATED_IMPORT, NODE_READ, SOURCE_SUFFIXES, TEST_MARKS, TOOL_NAME
+
 REPO = Path(__file__).resolve().parents[3]
 APPS = REPO / "panel" / "apps"
-SOURCE_SUFFIXES = (".ts", ".tsx")
 LEFT_OUT = ("node_modules", "dist")
-TEST_MARKS = (".test.", ".spec.", ".story.")
-
-# An import, a dynamic import or a glob of files, from a practice's generated folder.
-GENERATED_IMPORT = re.compile(r"""(?:from|import|import\.meta\.glob[^(]*\()\s*\(?\s*['"`][^'"`]*/web/generated/""")
-# The reads of the session's knowledge graph that answer nodes, which only the base components call.
-NODE_READ = re.compile(r"\.(graphNodeRanges|graphMembers|fileNodes|graphBranch|graphTrees|graphChangesAfter|matchingNodes|graphFilter|graphFixPrompt)\(")
-# The name of a cdd tool written as text, alone or inside a longer string or template, such as 'session.graph_node_ranges'
-# or `Opening a file, calling session.file`: the objects whose tools a page calls, a dot, and a snake_case operation; not
-# a field read in code inside the text, such as `${session.root}`, nor a path such as session.json.
-TOOL_OBJECTS = (
-    "session|sessions|graph|story|story-map|epic|scenario|step|example|background|increment|ticket|backlog-item|queue|item"
-    "|item-step|windows|file-manager|file-comments|fix-sending|failure-fix|render|repo|repos|app|board|bot|chat|chats"
-    "|domain-class|ooad-class|module|package|aggregate|bounded-context|ux-map|screen|region|control|interaction|transition"
-    "|spec|stage|pane|pane-layout|robot-brief|server-health|fidelity-progress|format-alignment|cdd"
-)
-# A file's extension after a name, such as ticket.py or app.tsx, which is a file, not a tool.
-FILE_EXTENSION = r"(?:ts|tsx|js|mjs|py|md|json|css|html|drawio|whiteboard|log|yaml|yml|txt|toml)\b"
-TOOL_NAME = re.compile(
-    rf"""['"`][^'"`\n]*(?<![{{.\w$/-])(?:{TOOL_OBJECTS})\.(?!{FILE_EXTENSION})[a-z]+(?:_[a-z]+)*\b(?![.(\w/-])"""
-    rf"""|\bcalling [a-z][a-z-]*\.[a-z]+(?:_[a-z]+)*\b"""
-)
 
 
 def _app_files(apps: Path, are_tests: bool) -> list[Path]:
@@ -58,10 +38,6 @@ APP_IMPORT = re.compile(r"""(?:from|import\()\s*['"](?:\./|\.\./|@guidance-panel
 def _testing_no_app(tests: list[Path], root: Path) -> list[str]:
     """Each test of tests that imports no file of an app, so tests a generated class or a base component instead."""
     return [path.relative_to(root).as_posix() for path in tests if not APP_IMPORT.search(path.read_text(encoding="utf-8"))]
-
-
-# A line that is only a comment, which may name a tool to say what the code beside it reaches.
-COMMENT_LINE = re.compile(r"^\s*(?://|/\*|\*|\{/\*)")
 
 
 def _breaking(sources: list[Path], rule: re.Pattern[str], root: Path) -> list[str]:

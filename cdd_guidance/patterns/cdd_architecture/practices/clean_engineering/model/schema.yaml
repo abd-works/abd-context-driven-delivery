@@ -34,3 +34,18 @@ accessHandWrittenAdapter:
 accessAnnotatedToolset:
   - is: class
   - path: "harness/{domain}/{object}"
+# The layers of the chain outside Python (cdd_architecture.md, The chain, top to bottom), each file a node of its layer:
+# 4. a generated file, 5. a base component (a practice's hand-written sub-type of its generated base; the shared
+# templates are not scanned), 6. a practice presentation, 7. an app.
+archGeneratedFile:
+  - is: class
+  - path: "cdd_guidance/practices/{practice}/web/generated/{file}"
+archBaseComponent:
+  - is: class
+  - path: "cdd_guidance/practices/{practice}/web/{file}"
+archPracticePresentation:
+  - is: class
+  - path: "cdd_guidance/practices/{practice}/web/{app}/{file}"
+archApp:
+  - is: class
+  - path: "panel/apps/{app}/{file}"

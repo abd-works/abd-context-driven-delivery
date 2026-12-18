@@ -20,6 +20,7 @@ from harness.graph.skipped_folders import scanned_files
 from harness.process.texts_waiting import mark_waiting
 
 from cdd_guidance.patterns.cdd_architecture.access_facts import AccessFile
+from cdd_guidance.patterns.cdd_architecture.layer_facts import LayerFile
 from cdd_guidance.patterns.cdd_architecture.practice_facts import ModelParseFile, PracticeFile, sits_where_a_practice_module_sits
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
@@ -84,8 +85,8 @@ class ParsedFile:
 
     def __init__(self, relative: str, text: str) -> None:
         self.relative = relative
-        access, parse = AccessFile(relative, text), ModelParseFile(relative, text)
-        self.facts = [(made.node_type, made.facts) for made in (access, parse) if made.node_type]
+        made_of = (AccessFile(relative, text), ModelParseFile(relative, text), LayerFile(relative, text))
+        self.facts = [(made.node_type, made.facts) for made in made_of if made.node_type]
         self.practice_text = text if PracticeFile(relative, text, Path(".")).is_module else None
 
 
