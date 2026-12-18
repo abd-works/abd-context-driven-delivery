@@ -32,8 +32,9 @@ export type LaneControls = {
 type EpicLaneProps = {
   lane: EpicData;
   kind: LaneKind;
-  // Whether the lane is a top epic: its own lane in the epic row, or the lane of its own stories in the sub-epic row.
-  isTop: boolean;
+  // Whether the lane is the lane of a top epic's own stories in the sub-epic row (the Stories sub-type's isEpicsOwnLane):
+  // it opens only those stories and leaves the epic's description and drop to the epic's own lane.
+  isEpicsOwnStories?: boolean;
   // The classes the drag under way and the row give the lane, and where on the grid it is drawn.
   laneClass: string;
   style: React.CSSProperties;
@@ -50,11 +51,10 @@ type EpicLaneProps = {
 // One epic's or sub-epic's lane, whatever its depth: its drag handle, fold, open, add, delete, name, description and
 // width. An epic's own stories, drawn as a lane named for the epic in the sub-epic row, open only those stories there,
 // and leave its description to the epic's lane.
-export function EpicLane({ lane, kind, isTop, laneClass, style, dragHandlers, onAddAfter, onAddAtHead, dropInside, dropInsideActive, controls }: EpicLaneProps) {
+export function EpicLane({ lane, kind, isEpicsOwnStories = false, laneClass, style, dragHandlers, onAddAfter, onAddAtHead, dropInside, dropInsideActive, controls }: EpicLaneProps) {
   const { folds: { folded, toggleFold, widths, setWidth }, expandedNodeIds, onNodeClick, onExpand } = controls;
   const map = useOnMap();
   const names = LANE_KINDS[kind];
-  const isEpicsOwnStories = kind === 'sub-epic' && isTop;
   const opened = storiesOpenedWith(lane, isEpicsOwnStories);
   const beingNamed = isBeingNamed(lane);
   const isFolded = folded.has(lane.read_path);

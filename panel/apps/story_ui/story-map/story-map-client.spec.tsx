@@ -21,7 +21,7 @@ import type { FormatStateData, StoryMapData } from '@practices/stories/web/gener
 import { shownAdding } from '@practices/stories/web/stories-on-the-map'
 import { insertedBefore } from '@cdd/harness/graph/sibling-drag'
 
-import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
+import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from '@practices/stories/web/story-map-api'
 import { StoryMapClient } from '@practices/stories/web/story-map-client'
 import { EnteredEdits, onRoot } from '@cdd/harness/graph/root-shown-whole'
 import { delivers } from '@practices/stories/web/stories-on-the-map'

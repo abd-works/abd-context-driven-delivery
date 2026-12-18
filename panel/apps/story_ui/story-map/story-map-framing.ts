@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import type { ChangesShown, ChangesSpan, GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
-import type { ChangedNodeData } from '@cdd/space/session/session'
+import type { ChangedNodeData, ChangesShown, ChangesSpan, GraphChangesJoined } from '@practices/stories/web'
 
 // What passes between the Story UI and the guidance page that frames it as a pane (space/guidance_panel/app/story-ui):
 // the Story UI hands the page each failure it meets, which the page shows on its error icon, where every pane's
@@ -102,6 +101,7 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
 // The framing page of this window, one for the page.
 export const FRAMING_PAGE = FramingPage.ofWindow(window)
 
-export function useScenariosShown(): boolean {
+// Whether the stages chosen in the framing page show scenarios, which the page hands the story map it draws.
+export function useScenariosShownByFrame(): boolean {
   return useSyncExternalStore(FRAMING_PAGE.subscribe, () => FRAMING_PAGE.showsScenarios)
 }

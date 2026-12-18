@@ -20,7 +20,7 @@ import { lanes } from '@practices/stories/web/story_ui'
 // The board's server reached through send, as every page's api reaches it (the base's BrowserApi): a refused call answers
 // null and says why in refusal, which the client shows as the reason an edit was not saved; a call no server answered is
 // refused as UNANSWERED, and none is sent again. What the page's own api adds, calling again while the cdd server
-// restarts and telling the chat, is the page's (panel/apps/story_ui/story-map/story-map-api.ts), specified beside it.
+// restarts and telling the chat, is the Stories web package's (story-map-api.ts), specified beside it.
 export class AnsweringApi extends BrowserApi {
   refusal: string | null = null
 

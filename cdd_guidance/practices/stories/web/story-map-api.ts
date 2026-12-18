@@ -1,5 +1,6 @@
 import { BrowserApi, CallingAgain, isUnanswered, namesARestart, type Reached, type Send } from '@cdd/cdd-browser-api'
 import { projectOfPage } from '@cdd/cdd-shared'
+import { storyMapPaths } from '@practices/stories/web/generated/model/story-map'
 
 export type { Send }
 // What the page does with a failure: StoryMapFailures.fail shows it and sends it to the chat that opened the page.
@@ -24,10 +25,14 @@ export const RESTART_MS = 120_000
 // catching up (StoryMap.open_in_session through ShownMaps), and the one read sent again while no server answers: a map
 // read by its file (/story-map/<file>/show) shows a server that is down at once, and the page's own reading reads it again
 // after growing waits, so calling it again here too would hold the failure back for as long as a restart takes.
-const SESSION_MAP_READ = '/story-map/open-in-session'
+const SESSION_MAP_READ = storyMapPaths.openInSession
+// The path of a call to route, whatever node or session its :names name.
+const routeOf = (route: string) => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`)
+const MAP_READ_BY_FILE = routeOf(storyMapPaths.show)
 // The page's own two reads of the story map, which its ReadInTurn read makes again by itself: the map of the session
-// open in the project, and a map read by its file.
-const isMapRead = (path: string): boolean => path === SESSION_MAP_READ || /^\/story-map\/[^/]+\/show$/.test(path)
+// open in the project, and a map read by its file; each named by the generated operation it calls, never by a path
+// written here.
+const isMapRead = (path: string): boolean => path === SESSION_MAP_READ || MAP_READ_BY_FILE.test(path)
 // What the cdd server answers a read of the session's map with once its graph's nodes changed and other calls held the
 // graph for the whole of the longest wait (StoryMapCatchingUp in shown_maps.py): no map, since the one from before
 // those edits is wrong, and no failure either, since nothing failed. The board's server answers it 503 with this kind

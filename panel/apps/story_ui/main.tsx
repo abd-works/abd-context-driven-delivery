@@ -1,10 +1,9 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { chatOfPage } from '@cdd/cdd-shared'
+import { CALLED_AGAIN_UNTIL_DELIVERED, chatOfPage, StoryMapApi } from '@practices/stories/web'
 
 import './workspace.css'
-import { CALLED_AGAIN_UNTIL_DELIVERED, StoryMapApi } from './story-map/story-map-api'
 import { StoryMapFailures } from './story-map/story-map-failures'
 import { FRAMING_PAGE } from './story-map/story-map-framing'
 import { CHANGES_FOLLOWED, StoryMapFailureView, StoryMapWorkspaceView } from './story-map/story-map-views'

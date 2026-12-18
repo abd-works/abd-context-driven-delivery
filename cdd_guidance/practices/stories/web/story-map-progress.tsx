@@ -5,11 +5,13 @@
 // allows), which draws every running call's step as a list under the text.
 import { useEffect, useMemo, useState } from 'react'
 
-import type { CddApi, CddProgress } from '@cdd/cdd-shared'
+import { cddProgressRoutes, type CddApi, type CddProgress } from '@cdd/cdd-shared'
 
 import { StoryMapApi } from './story-map-api'
 
 // How often the page counts the seconds it has waited.
+// The shared route of the running calls' steps, as the install writes it (cddProgressRoutes).
+const PROGRESS_PATH = cddProgressRoutes[0]!.path
 const COUNTED_EVERY_MS = 1_000
 // A load or save that answers within this shows nothing, so an ordinary edit does not flash a message.
 const SHOWN_AFTER_MS = 1_000
@@ -41,7 +43,7 @@ function useLatestStep(waiting: boolean): string | null {
   const [latest, setLatest] = useState<string | null>(null)
   useEffect(() => {
     if (!waiting) { setLatest(null); return }
-    const timer = setInterval(() => void api.post<CddProgress[]>('/cdd/progress', {}).then(steps => steps && setLatest(steps.at(-1)?.message ?? null)), ASKED_EVERY_MS)
+    const timer = setInterval(() => void api.post<CddProgress[]>(PROGRESS_PATH, {}).then(steps => steps && setLatest(steps.at(-1)?.message ?? null)), ASKED_EVERY_MS)
     return () => clearInterval(timer)
   }, [api, waiting])
   return latest

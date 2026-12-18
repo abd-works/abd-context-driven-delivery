@@ -1,5 +1,4 @@
-import type { CddApi } from '@cdd/cdd-shared'
-import { ChatToldFailures, type FailureFixData } from '@cdd/cdd-page-failures'
+import { ChatToldFailures, type CddApi, type FailureFixData } from '@practices/stories/web'
 
 import type { FramingPage } from './story-map-framing'
 

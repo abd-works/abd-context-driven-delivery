@@ -22,7 +22,7 @@ import type { IncrementData } from '@practices/stories/web/generated/model/incre
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { CALLED_AGAIN_UNTIL_DELIVERED, StoryMapApi, type Send } from '../../../../panel/apps/story_ui/story-map/story-map-api'
+import { CALLED_AGAIN_UNTIL_DELIVERED, StoryMapApi, type Send } from '@practices/stories/web/story-map-api'
 import { StoryMapFailures } from '../../../../panel/apps/story_ui/story-map/story-map-failures'
 import { StoryMapWorkspaceView } from '../../../../panel/apps/story_ui/story-map/story-map-views'
 
