@@ -5,7 +5,7 @@ import type { CddApi } from '@cdd/cdd-shared';
 
 import type { Look } from '../shared/page-look';
 import type { PressedNode } from '../shared/files/chosen-nodes';
-import { WindowSync, type SyncedOpened, type SyncedSelection } from '../shared/sync/window-sync';
+import { WindowSync, type SyncedOpened, type SyncedSelection } from '@cdd/harness/windows/window-sync';
 import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_OPENED, FRAMED_READY, FRAMED_SCENARIOS_SHOWN } from '../../story_ui/story-map/story-map-framing';
 import { StoryUiPane } from './story-ui-pane';
 

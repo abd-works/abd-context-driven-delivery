@@ -776,6 +776,7 @@ with description("a language adapter"):
             self.increment = _generated(self.web, "stories", "model/increment-views.tsx")
             self.region = _generated(self.web, "ux", "model/region-views.tsx")
             self.stories = _generated(self.web, "stories", "stories-node-kinds.tsx")
+            self.stories_routes = _generated(self.web, "stories", "stories-node-routes.ts")
             self.graph_folder = out / _ADAPTERS / "harness/graph"
             self.stories_view = _generated(self.web, "stories", "stories-node-view.tsx")
             self.ux_view = _generated(self.web, "ux", "ux-node-view.tsx")
@@ -820,6 +821,15 @@ with description("a language adapter"):
                     "import type { NodeKind } from '@cdd/cdd-node-kinds'" in self.stories,
                     "import { epicKind } from './model/epic-views'" in self.stories,
                 ]).to(equal([True, True]))
+
+            # Card cb64efdd777e: a server serves a practice's nodes from the practice's web package, never by importing
+            # each node class's generated routes itself.
+            with it("should list the routes of every node class of a practice in one file beside its kinds"):
+                expect([
+                    "import { epicRoutes } from './model/epic'" in self.stories_routes,
+                    "import { incrementRoutes } from './model/increment'" in self.stories_routes,
+                    "export const STORIES_NODE_ROUTES: CddRoute[] = [...epicRoutes, ...incrementRoutes, ...scenarioRoutes, ...stepRoutes, ...storyRoutes, ...storyMapRoutes]" in self.stories_routes,
+                ]).to(equal([True, True, True]))
 
             with context("written whole over a practice's generated folder that holds a file it no longer writes"):
                 with before.all:

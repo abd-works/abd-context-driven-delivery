@@ -105,6 +105,9 @@ _PAGE_FAILURES_FILE = "cdd-page-failures.ts"
 # got no answer, read from the marks on the Python operations so no page keeps a list of its own.
 _REPEATABLE_ROUTES_FILE = "cdd-repeatable-routes.ts"
 _FIX_SENDING_CLASS = "FixSending"
+# How every page follows the windows hub, written beside the hub's generated client.
+_WINDOW_SYNC_FILE = "harness/windows/window-sync.ts"
+_WINDOWS_CLASS = "Windows"
 _FAILURE_FIX_CLASS = "FailureFix"
 _VIEWS_SUFFIX = "-views"
 _TEMPLATES = Path(__file__).resolve().parent / "templates" / _TYPESCRIPT
@@ -589,7 +592,8 @@ class TypeScriptToolset:
         return self.shape_of(self._data_shape).name if self._data_shape else f"{self.name}Data"
 
     @property
-    def _routes_name(self) -> str:
+    def routes_name(self) -> str:
+        """The name of the routes of the class's tools, which a server mounts to serve them."""
         return f"{Name(self.slug).camel}Routes"
 
     @property
@@ -919,7 +923,7 @@ class TypeScriptToolset:
         each path by its operation's name, so a page that tells one call from another, such as its own reads, names the
         operation and never writes a path by hand."""
         paths = [f"export const {Name(self.slug).camel}Paths = {{", *[f"  {operation.name}: '{operation.route}'," for operation in operations], "} as const", ""]
-        return [*paths, f"export const {self._routes_name}: CddRoute[] = [", *[line for operation in operations for line in operation.route_lines()], "]"]
+        return [*paths, f"export const {self.routes_name}: CddRoute[] = [", *[line for operation in operations for line in operation.route_lines()], "]"]
 
     def _identity_name(self) -> tuple[str, ...]:
         return next(filter(None, map(self.identity_of, self._tools)), ())
@@ -1622,6 +1626,8 @@ class LanguageAdapters(InstallPlace):
                 named[f"{_PRACTICES}/{practice}/{practice_view_parts_file(practice)}"] = self._practice_view_parts(practice)
         if _FIX_SENDING_CLASS in peers and _FAILURE_FIX_CLASS in peers:
             named[_PAGE_FAILURES_FILE] = self._page_failures(peers[_FIX_SENDING_CLASS], peers[_FAILURE_FIX_CLASS])
+        if _WINDOWS_CLASS in peers:
+            named[_WINDOW_SYNC_FILE] = self._template(_WINDOW_SYNC_FILE)
         named[_REPEATABLE_ROUTES_FILE] = self._repeatable_routes(peers)
         placed = {places.place(name): text for name, text in named.items()}
         return [self._written(path, text) for path, text in placed.items() if path is not None]
@@ -1643,12 +1649,28 @@ class LanguageAdapters(InstallPlace):
 
     def _practice_kinds(self, peers: dict[str, TypeScriptToolset]) -> dict[str, str]:
         """Each practice's list of the kinds of its node classes, which a page registers to draw and edit its nodes,
-        so no practice keeps a hand-written list."""
+        and of their routes, which a server mounts to serve them, so no practice and no app keeps a hand-written list."""
         by_practice: dict[str, list[TypeScriptToolset]] = {}
         for peer in peers.values():
             if peer.node_kind is not None and peer.node_kind.practice:
                 by_practice.setdefault(peer.node_kind.practice, []).append(peer)
-        return {f"{_PRACTICES}/{practice}/{Name(practice).kebab}-node-kinds.tsx": self._kinds_of(practice, kinds) for practice, kinds in by_practice.items()}
+        kinds = {f"{_PRACTICES}/{practice}/{Name(practice).kebab}-node-kinds.tsx": self._kinds_of(practice, each) for practice, each in by_practice.items()}
+        routes = {f"{_PRACTICES}/{practice}/{Name(practice).kebab}-node-routes.ts": self._routes_of(practice, each) for practice, each in by_practice.items()}
+        return {**kinds, **routes}
+
+    def _routes_of(self, practice: str, peers: list[TypeScriptToolset]) -> str:
+        """The routes of every node class of practice, which the practice's web package hands a server."""
+        name = f"{_PRACTICES}/{practice}/{Name(practice).kebab}-node-routes.ts"
+        ordered = sorted(peers, key=lambda peer: peer.slug)
+        lines = [
+            _NOTE.format(source=f"the node classes of the {practice} practice"),
+            f"import type {{ CddRoute }} from '{self._places.imported(name, _SHARED_FILE)}'",
+            *[f"import {{ {peer.routes_name} }} from '{self._places.imported(name, peer.file_path)}'" for peer in ordered],
+            "",
+            f"// The routes of every node class of the {practice.replace('_', ' ')} practice, which a server mounts to serve its nodes.",
+            f"export const {practice.upper()}_NODE_ROUTES: CddRoute[] = [{', '.join(f'...{peer.routes_name}' for peer in ordered)}]",
+        ]
+        return "\n".join(lines) + "\n"
 
     def _practice_folders(self, peers: dict[str, TypeScriptToolset]) -> dict[str, Path | None]:
         """Each practice one of whose node classes is written, with the folder of its source the practice keeps its web

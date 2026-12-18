@@ -1,6 +1,6 @@
 import { pageApi } from '@guidance-panel/page-api';
 import { failures } from '@guidance-panel/shared/page-failures';
-import { WindowSync } from '@guidance-panel/shared/sync/window-sync';
+import { WindowSync } from '@cdd/harness/windows/window-sync';
 
 // The page's one way to its server.
 export const api = pageApi;

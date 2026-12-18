@@ -11,7 +11,7 @@ import type { ChosenNodes } from '../shared/files/chosen-nodes';
 import type { GraphFailures } from '../shared/graph-failures';
 import type { PageLook } from '../shared/page-look';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
-import { isPaneOfThisPage, type WindowSync } from '../shared/sync/window-sync';
+import { isPaneOfThisPage, type WindowSync } from '@cdd/harness/windows/window-sync';
 
 // The Story UI pane: the Story UI editor's own page, framed under the guidance panel and served by the page's server, so
 // its edits go through the same cdd server as every other pane. It is framed rather than drawn into the page because its

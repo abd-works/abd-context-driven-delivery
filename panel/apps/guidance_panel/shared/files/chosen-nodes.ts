@@ -10,7 +10,7 @@ import { ShownNodesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import type { NodeChanged } from '@cdd/harness/graph/tree-reading'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
-import type { SyncedSelection, WindowSync } from '../sync/window-sync'
+import type { SyncedSelection, WindowSync } from '@cdd/harness/windows/window-sync'
 import type { FilesPage } from './files-page'
 import type { ChosenNode, EditedNode, FilesStore, PressedPlace } from './files-state'
 import { partKeyOf } from './open-files'

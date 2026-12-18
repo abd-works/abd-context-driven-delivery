@@ -7,7 +7,7 @@ import type { GraphSelection } from '@guidance-panel/shared/graph/graph-selectio
 import { reasonOf } from '@guidance-panel/shared/files/reason';
 import { sync } from '../graph/graph-page';
 import { failures } from '@guidance-panel/shared/page-failures';
-import { isPaneOfThisPage, type SyncedSelection } from '@guidance-panel/shared/sync/window-sync';
+import { isPaneOfThisPage, type SyncedSelection } from '@cdd/harness/windows/window-sync';
 import type { ExplorerFilter } from './explorer-filter';
 import type { NodePlace } from '@cdd/harness/graph/explorer-trees';
 

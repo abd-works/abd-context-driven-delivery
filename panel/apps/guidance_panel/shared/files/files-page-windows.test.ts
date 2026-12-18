@@ -6,7 +6,7 @@ import type { CddApi } from '@cdd/cdd-shared';
 
 import { FilesPage } from './files-page';
 import { linkTo } from './panel-of-files';
-import type { SyncedOpened } from '../sync/window-sync';
+import type { SyncedOpened } from '@cdd/harness/windows/window-sync';
 
 // A page api that answers nothing, so the page's windows join and ask without a cdd server.
 const NO_SERVER: CddApi = { post: async () => null } as unknown as CddApi;

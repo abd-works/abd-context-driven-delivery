@@ -9,7 +9,7 @@ import { SessionClientGenerated, type ChangedNodeData, type FileEntryData, type 
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '../source/source-callouts'
-import { WindowSync, isPaneOfThisPage, type SyncedSelection } from '../sync/window-sync'
+import { WindowSync, isPaneOfThisPage, type SyncedSelection } from '@cdd/harness/windows/window-sync'
 
 import { ChatContext } from './chat-context'
 import { ChosenNodes } from './chosen-nodes'

@@ -118,7 +118,7 @@ The panel reaches every object through its generated client (`app/guidance-panel
 | b2 | Each part keeps a copy of the last answer (`PanelPanes.shown`, `GuidancePanel.openSession`) instead of reading the client through `use{Object}` | `app/panel-panes.ts` 12, 64-67; `app/guidance-panel.ts` 32 | `views-share-the-client-state` | small | likely |
 | c1 | Reads where fixes are sent every 2 s | `app/panel-fix-sending.ts` 7, 31-33 | gap G1 | small | certain |
 | c2 | Reads the panel again on every window focus | `app/guidance-page.tsx` 41 | gap G1 | small | certain |
-| c3 | Window sync polls the hub every second and keeps the window's id in session storage | `app/shared/sync/window-sync.ts` 17, 54, 119, 199, 269 | gap G1 | medium | certain |
+| c3 | Window sync polls the hub every second and keeps the window's id in session storage | `harness/installation/templates/typescript/harness/windows/window-sync.ts` (was `app/shared/sync/window-sync.ts`) | gap G1 | medium | certain |
 | d1 | The Node Editor's Rename and Add Child are its own copies, beside the generated whole view it draws | `panel/apps/node_editor/node-editor-view.tsx` 38-87 | Generated views: the base holds add and a field's edit | small (same move as Knowledge Graph d3) | certain |
 | e1 | Splits rule keys in the page to find a practice's fidelities | `app/selection-followed.ts` 54 | `domain-lives-in-python` | small | likely |
 | f1 | The right panel draws "The report was not read" and the report's problems in the pane | `app/right-panel-view.tsx` 41-49 | the person, 2026-12-17 | small | certain |

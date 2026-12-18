@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CddApi } from '@cdd/cdd-shared';
 import { PaneHeadContext } from '@panes-app/pane-actions';
 
-import { WindowSync } from './window-sync';
+import { WindowSync } from '@cdd/harness/windows/window-sync';
 import { WindowSyncBar } from './WindowSyncBar';
 
 const THIS_WINDOW = 'knowledge-graph-1';

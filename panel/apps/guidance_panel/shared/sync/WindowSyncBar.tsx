@@ -2,7 +2,7 @@ import { useEffect, useReducer } from 'react';
 
 import { usePaneParent } from '@panes-app/pane-actions';
 
-import type { WindowSync, WindowSyncChoice } from './window-sync';
+import type { WindowSync, WindowSyncChoice } from '@cdd/harness/windows/window-sync';
 import './window-sync-bar.css';
 
 const LABELS = { parent: 'Parent', child: 'Child', off: 'Off' } as const;

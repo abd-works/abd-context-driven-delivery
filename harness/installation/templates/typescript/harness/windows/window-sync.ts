@@ -1,6 +1,6 @@
-import type { CddApi } from '@cdd/cdd-shared';
-import { DOCUMENT_SHOWN, READ_AGAIN_AFTER_FAILURES_MS, ReadInTurn, type PageShown } from '@cdd/cdd-browser-api';
-import { WindowsClientGenerated, type WindowMessageData, type WindowsData } from '@cdd/harness/windows/windows';
+import type { CddApi } from '../../cdd-shared';
+import { DOCUMENT_SHOWN, READ_AGAIN_AFTER_FAILURES_MS, ReadInTurn, type PageShown } from '../../cdd-browser-api';
+import { WindowsClientGenerated, type WindowMessageData, type WindowsData } from './windows';
 
 // How a window is synchronized with the others (harness/windows): the parent drives them, a child follows the parent,
 // and a window that is off neither drives nor follows. Which kinds of window there are, and which sync a press turns a

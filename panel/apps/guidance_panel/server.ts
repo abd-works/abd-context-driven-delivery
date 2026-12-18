@@ -9,34 +9,12 @@ import { graphRoutes } from '@cdd/harness/graph/graph';
 import { paneRoutes } from '@cdd/harness/panes/pane';
 import { paneLayoutRoutes } from '@cdd/harness/panes/pane-layout';
 import { windowsRoutes } from '@cdd/harness/windows/windows';
-import { contextRoutes } from '@practices/bdd/web/generated/model/context';
-import { descriptionRoutes } from '@practices/bdd/web/generated/model/description';
-import { observationRoutes } from '@practices/bdd/web/generated/model/observation';
-import { specRoutes } from '@practices/bdd/web/generated/model/spec';
-import { moduleRoutes } from '@practices/clean_engineering/web/generated/model/module';
-import { ooadClassRoutes } from '@practices/clean_engineering/web/generated/model/ooad-class';
-import { packageRoutes } from '@practices/clean_engineering/web/generated/model/package';
-import { aggregateRoutes } from '@practices/ddd/web/generated/model/aggregate';
-import { boundedContextRoutes } from '@practices/ddd/web/generated/model/bounded-context';
-import { domainClassRoutes } from '@practices/ddd/web/generated/model/domain-class';
-import { domainEventRoutes } from '@practices/ddd/web/generated/model/domain-event';
-import { backgroundRoutes } from '@practices/stories/web/generated/model/background';
-import { contentTypeRoutes } from '@practices/ux/web/generated/model/content-type';
-import { controlRoutes } from '@practices/ux/web/generated/model/control';
-import { interactionRoutes } from '@practices/ux/web/generated/model/interaction';
-import { navComponentRoutes } from '@practices/ux/web/generated/model/nav-component';
-import { regionRoutes } from '@practices/ux/web/generated/model/region';
-import { screenRoutes } from '@practices/ux/web/generated/model/screen';
-import { transitionRoutes } from '@practices/ux/web/generated/model/transition';
-import { uxContextRoutes } from '@practices/ux/web/generated/model/ux-context';
-import { epicRoutes } from '@practices/stories/web/generated/model/epic';
-import { exampleRoutes } from '@practices/stories/web/generated/model/example';
-import { incrementRoutes } from '@practices/stories/web/generated/model/increment';
-import { scenarioRoutes } from '@practices/stories/web/generated/model/scenario';
-import { stepRoutes } from '@practices/stories/web/generated/model/step';
-import { storyMapRoutes } from '@practices/stories/web/generated/model/story-map';
-import { storyRoutes } from '@practices/stories/web/generated/model/story';
 import { fileManagerRoutes } from '@cdd/space/session/files/file-manager';
+import { BDD_NODE_ROUTES } from '@practices/bdd/web/served';
+import { CLEAN_ENGINEERING_NODE_ROUTES } from '@practices/clean_engineering/web/served';
+import { DDD_NODE_ROUTES } from '@practices/ddd/web/served';
+import { STORIES_NODE_ROUTES } from '@practices/stories/web/served';
+import { UX_NODE_ROUTES } from '@practices/ux/web/served';
 import { sessionsRoutes } from '@cdd/space/session/sessions';
 import ports from './ports.json';
 import { DrawioViewer } from './server/drawio-viewer';
@@ -134,10 +112,10 @@ function unanswered(route: string, failure: unknown): void {
 
 // The Stories nodes' own routes, so the explorer edits a story map node through its generated client, and the file
 // manager's, which each node view's source field reads its file through.
-const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scenarioRoutes, ...stepRoutes, ...exampleRoutes, ...incrementRoutes, ...backgroundRoutes, ...fileManagerRoutes];
+const storiesRoutes = [...STORIES_NODE_ROUTES, ...fileManagerRoutes];
 // The nodes of every other practice the Knowledge Graph edits through their generated clients: UX, DDD, Clean Engineering
 // and BDD.
-const practiceNodeRoutes = [...screenRoutes, ...regionRoutes, ...controlRoutes, ...interactionRoutes, ...transitionRoutes, ...contentTypeRoutes, ...navComponentRoutes, ...uxContextRoutes, ...boundedContextRoutes, ...aggregateRoutes, ...domainClassRoutes, ...domainEventRoutes, ...moduleRoutes, ...packageRoutes, ...ooadClassRoutes, ...specRoutes, ...descriptionRoutes, ...contextRoutes, ...observationRoutes];
+const practiceNodeRoutes = [...UX_NODE_ROUTES, ...DDD_NODE_ROUTES, ...CLEAN_ENGINEERING_NODE_ROUTES, ...BDD_NODE_ROUTES];
 const panelRoutes = [...paneLayoutRoutes, ...paneRoutes, ...sessionsRoutes.filter((route) => SESSIONS_ROUTES.includes(route.path))];
 const routes = [...graphRoutes, ...storiesRoutes, ...practiceNodeRoutes, ...windowsRoutes, ...cddProgressRoutes, ...panelRoutes, ...filesRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
 // The Story UI pane is the Story UI editor's own page, framed under the panel and served here, so its calls reach this

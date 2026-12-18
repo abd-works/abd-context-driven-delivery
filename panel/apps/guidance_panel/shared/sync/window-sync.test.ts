@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CddApi } from '@cdd/cdd-shared';
 
-import { FAILED_FOLLOWS_SHOWN, FOLLOW_EVERY_MILLISECONDS, WindowSync, followedAgainAfter } from './window-sync';
+import { FAILED_FOLLOWS_SHOWN, FOLLOW_EVERY_MILLISECONDS, WindowSync, followedAgainAfter } from '@cdd/harness/windows/window-sync';
 
 // How long from a window's first failed ask to its failed-th, the waits between them growing.
 const untilFailed = (failed: number): number => Array.from({ length: Math.max(0, failed - 1) }, (_, before) => followedAgainAfter(before)).reduce((sum, wait) => sum + wait, 0);
