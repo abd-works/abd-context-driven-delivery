@@ -54,29 +54,30 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       expect([reads.asked, said.page, said.openNodeIds]).toEqual([['graph_trees for knowledge-graph'], 'knowledge-graph', ['id:sell-books']]);
     });
 
-    it('should say no open nodes when the session did not say them, as a cdd server older than the page does not', async () => {
+    it('should say none of the nodes shown open when the session names none for the page', async () => {
       const reads = new FakeReads();
       let shown = ExplorerTrees.NONE;
       const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, () => undefined, 'the tree');
       const readWith = { filter: {}, paths: ['story-map.md'] };
       tree.joinedBy({ wanted: () => readWith, openNodes: keeping('knowledge-graph'), readsWhole: async (reading) => void (await reading) });
-      expect((await tree.readWanted()).openNodeIds).toBeNull();
+      expect((await tree.readWanted()).openNodeIds).toEqual([]);
     });
 
-    it('should read the trees without the page, once and from then on, when the session refuses it, as a cdd server older than the page does', async () => {
+    it('should read the trees for the page only, never again without it, when the session refuses the read', async () => {
       const reads = new FakeReads();
       const graphTrees = reads.graphTrees.bind(reads);
       reads.graphTrees = async (paths, filter, page) => {
-        if (page) throw new Error("TypeError: Session.graph_trees() got an unexpected keyword argument 'page'");
+        if (page) {
+          reads.asked.push(`graph_trees for ${page}`);
+          throw new Error("TypeError: Session.graph_trees() got an unexpected keyword argument 'page'");
+        }
         return graphTrees(paths, filter, page);
       };
       let shown = ExplorerTrees.NONE;
-      const failed: string[] = [];
-      const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, (reason) => failed.push(reason), 'the tree');
+      const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, () => undefined, 'the tree');
       tree.joinedBy({ wanted: () => ({ filter: {}, paths: ['story-map.md'] }), openNodes: keeping('knowledge-graph'), readsWhole: async (reading) => void (await reading) });
-      const said = await tree.readWanted();
-      await tree.read({ filter: { types: ['Story'] }, paths: ['story-map.md'] }, () => true);
-      expect([reads.asked, said.openNodeIds, shown.nodeOf('id:sell-books')?.name, failed]).toEqual([['graph_trees', 'graph_trees'], null, 'sell-books', []]);
+      const read = await tree.readWanted().then(() => 'read', () => 'refused');
+      expect([reads.asked, read, shown.nodeOf('id:sell-books')]).toEqual([['graph_trees for knowledge-graph'], 'refused', null]);
     });
 
     it('should read a branch opened on a page for that page', async () => {
@@ -204,7 +205,7 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       await tree.readWanted();
       want.current = { ...STORIES, filter: { ...STORIES.filter, types: ['Scenario'] } };
       await tree.readWanted();
-      expect(graphTrees.mock.calls[1]).toEqual([['story-map.md'], { stages: ['scenarios'], types: ['Scenario', 'Story'] }]);
+      expect(graphTrees.mock.calls[1]).toEqual([['story-map.md'], { stages: ['scenarios'], types: ['Scenario', 'Story'] }, '']);
     });
 
     it('should read again once the read out lands, for a want changed while it was out that the trees do not hold', async () => {

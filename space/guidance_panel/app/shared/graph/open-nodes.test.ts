@@ -51,17 +51,6 @@ describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
       await settled();
       expect([reads.asked, openNodes.isOpen('id:sell-books'), openNodes.isOpen('id:sell-books/fill-cart'), shown().nodeOf('id:sell-books/fill-cart/add-book')?.name]).toEqual([['graph_trees for knowledge-graph'], true, true, 'add-book']);
     });
-
-    it('should keep the nodes open in the page alone, sending none, while the session says no open nodes, as a cdd server older than the page', async () => {
-      const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
-      reads.trees = CLOSED;
-      const { openNodes } = await opened(reads);
-      openNodes.open(['id:sell-books']);
-      await paused();
-      openNodes.close('id:sell-books');
-      await paused();
-      expect([reads.asked, openNodes.isOpen('id:sell-books')]).toEqual([['graph_branch id:sell-books'], false]);
-    });
   });
 
   describe('a node opened', () => {
@@ -105,6 +94,27 @@ describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
       const { tree, openNodes } = await opened(reads);
       tree.drawn.readInto((trees) => trees.withReplaced('id:sell-books/fill-cart', entry('sell-books/fill-basket', [entry('sell-books/fill-basket/add-book')])), tree.drawn.reading());
       expect(openNodes.isOpen('id:sell-books/fill-basket')).toBe(true);
+    });
+  });
+
+  describe('a node opened while a whole read for the page is out', () => {
+    it('should stay open when that read lands without it, its branch still being read', async () => {
+      const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
+      reads.trees = CLOSED;
+      reads.openNodeIds = [];
+      const { tree, openNodes } = await opened(reads);
+      const branch = reads.graphBranch.bind(reads);
+      let answered = () => undefined as void;
+      reads.graphBranch = async (...asked) => {
+        await new Promise<void>((resolve) => (answered = resolve));
+        return branch(...asked);
+      };
+      const opening = openNodes.open(['id:sell-books']);
+      await tree.readWhole();
+      answered();
+      await opening;
+      await settled();
+      expect(openNodes.isOpen('id:sell-books')).toBe(true);
     });
   });
 
@@ -155,11 +165,11 @@ describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
   });
 
   describe('two panes of one page', () => {
-    it('should keep their open nodes apart, the pane of another page asking its own once and finding them by their place', async () => {
+    it('should keep their open nodes apart, the pane of another page asking its own once and finding them by their ids', async () => {
       const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
       reads.trees = CLOSED;
       reads.openNodeIds = [];
-      reads.openPlaces = { 'file-explorer': [{ practice: 'stories', path: 'sell-books' }] };
+      reads.openIds = { 'file-explorer': ['id:sell-books'] };
       const { tree, openNodes } = pageTree(reads);
       const files = new OpenNodesShown('file-explorer', () => tree, () => reads, () => undefined, PAUSE);
       tree.joinedBy({ wanted: () => READ_WITH, openNodes: files, readsWhole: async (reading) => void (await reading) });
@@ -175,7 +185,6 @@ describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
       const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
       reads.trees = [entry('', [area])];
       reads.openNodeIds = [];
-      reads.openPlaces = { 'file-explorer': [{ practice: 'stories', path: '/@story-map' }] };
       reads.openIds = { 'file-explorer': ['stories:Area:Story Map'] };
       const { tree, openNodes } = pageTree(reads);
       const files = new OpenNodesShown('file-explorer', () => tree, () => reads, () => undefined, PAUSE);
@@ -183,6 +192,19 @@ describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
       await tree.readWhole();
       await paused();
       expect([files.isOpen('stories:Area:Story Map'), openNodes.isOpen('stories:Area:Story Map'), reads.asked.filter((asked) => asked.startsWith('graph_branch'))]).toEqual([true, false, []]);
+    });
+
+    it('should open none of its own nodes by the place the session keeps them at, only by the ids it answers', async () => {
+      const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
+      reads.trees = CLOSED;
+      reads.openNodeIds = [];
+      reads.graphNodesShown = async () => ({ open_nodes: [{ practice: 'stories', path: 'sell-books' }], open_node_ids: [] });
+      const { tree } = pageTree(reads);
+      const files = new OpenNodesShown('file-explorer', () => tree, () => reads, () => undefined, PAUSE);
+      tree.joinedBy({ wanted: () => READ_WITH, openNodes: files, readsWhole: async (reading) => void (await reading) });
+      await tree.readWhole();
+      await paused();
+      expect([files.isOpen('id:sell-books'), reads.asked.filter((asked) => asked.startsWith('graph_branch'))]).toEqual([false, []]);
     });
   });
 });

@@ -51,8 +51,7 @@ export class TreePanes<Changed extends NodeChanged> {
   // What the panes joined count, as it was at the last check: a change of it alone reads the counts again, never the
   // trees; null until a pane joined.
   #lastCounted: string | null = null;
-  // Whether a whole read said the open nodes of its page, so the session keeps them, which a cdd server older than the
-  // page does not.
+  // Whether a whole read was made for a page, which says that page's open nodes; until then no pane asks its own.
   #pagesKept = false;
 
   constructor(

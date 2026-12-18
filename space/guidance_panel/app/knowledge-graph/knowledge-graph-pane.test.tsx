@@ -413,11 +413,16 @@ const practiceTrees: Record<string, Entry> = { clean_engineering: engineeringTre
 const calls: { operation: string; body: Record<string, unknown>; url?: string }[] = [];
 // What one test makes the server answer an operation with, in place of its fixture's answer.
 const answeredInstead = new Map<string, (body: Record<string, unknown>, url?: string) => unknown>();
+// The ids of the nodes each page shows open, kept as the session keeps them (OpenNodes): a branch opened naming the
+// page, and the nodes opened and closed it sends, answered with each whole read made for the page.
+const keptOpen = new Map<string, Set<string>>();
+const openOn = (page: string) => keptOpen.get(page) ?? keptOpen.set(page, new Set()).get(page)!;
 
 beforeEach(() => {
   hub.sync = 'parent';
   calls.length = 0;
   answeredInstead.clear();
+  keptOpen.clear();
   foldMarks.names = [];
   foldMarks.scrollbar = undefined;
   foldMarks.folding = [];
@@ -1224,9 +1229,17 @@ function answer(operation: string, body: Record<string, unknown>, url = ''): unk
     return { node_types: [], offered_node_types: [], relationships: ['contains', 'invokes'], rules: [] };
   }
   if (operation === 'graph_trees') {
-    return treesSent(treesFor((body.node_filter as { types?: string[] }).types ?? []).map(opened).map((tree) => sent(tree)));
+    const trees = treesSent(treesFor((body.node_filter as { types?: string[] }).types ?? []).map(opened).map((tree) => sent(tree)));
+    return body.page ? { ...trees, open_node_ids: [...openOn(String(body.page))] } : trees;
+  }
+  if (operation === 'graph_nodes_shown') {
+    const kept = openOn(String(body.page));
+    for (const nodeId of body.opened as string[]) kept.add(nodeId);
+    for (const nodeId of body.closed as string[]) kept.delete(nodeId);
+    return { open_nodes: [], open_node_ids: [...kept] };
   }
   if (operation === 'graph_branch') {
+    if (body.opened_on) openOn(String(body.opened_on)).add(String(body.node_id));
     const trees = treesFor((body.node_filter as { types?: string[] }).types ?? []);
     const home = trees.flatMap((tree) => [...walked(tree)]).find((entry) => entry.node_id === body.node_id && entry.children.length > 0);
     return home ? sent(opened(home)) : null;

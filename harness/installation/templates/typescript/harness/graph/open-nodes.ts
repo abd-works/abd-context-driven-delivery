@@ -8,7 +8,7 @@ import type { ExplorerTrees } from './explorer-trees';
 import type { TreeFailed, TreeReadSaid } from './tree-reading';
 
 // The session's keeping of a page's open nodes: the nodes opened and closed on page since it was last told, by their
-// ids, answering every node the page shows open, by its practice and path.
+// ids, answering the id of every node the page shows open (open_node_ids).
 export interface OpenNodesSent {
   graphNodesShown(page: string, opened: string[], closed: string[]): Promise<unknown>;
 }
@@ -21,11 +21,6 @@ export interface OpenNodesTree {
 
 // How long the person pauses, in milliseconds, before the nodes opened and closed since the last pause are sent together.
 const SEND_PAUSE = 2000;
-
-// A node the session says a page shows open: its practice and its path from the practice's root.
-type OpenPlace = { practice: string; path: string };
-// A node kept open as the session answers it: by the id the graph holds it at now, or by its place.
-type KeptOpen = OpenPlace | { nodeId: string };
 
 export class OpenNodesShown {
   // The ids of the nodes shown open, and the keys of the rows open that are no node, such as a node's metrics, which
@@ -40,8 +35,8 @@ export class OpenNodesShown {
   // entries an answer left out is read once for that answer.
   readonly #opening = new Set<string>();
   readonly #readFor = new Map<string, ExplorerEntryData>();
-  // Whether the session has said this page's open nodes: until then opens and closes are kept in the page alone, as a
-  // cdd server older than the page keeps none; and whether it is being asked.
+  // Whether the session has said this page's open nodes: until then opens and closes are kept in the page alone, since
+  // what the session says is laid under them; and whether it is being asked.
   #isAnswered = false;
   #isAsking = false;
   readonly #listeners = new Set<() => void>();
@@ -112,26 +107,27 @@ export class OpenNodesShown {
   }
 
   // A whole read of the trees for this page: the nodes the session says it shows open, with the opens and closes not
-  // sent yet laid over them. A read for another page, or one the session said no open nodes with, changes nothing.
+  // sent yet laid over them, and each node open whose branch is still being read, which the session keeps once that
+  // read answers. A read for another page, or for no page, changes nothing.
   answered(said: TreeReadSaid): void {
     if (said.page !== this.page || said.openNodeIds === null) return;
     this.#isAnswered = true;
-    this.#nodes = new Set([...said.openNodeIds.filter((nodeId) => !this.#closed.has(nodeId)), ...this.#opened]);
+    const opening = [...this.#opening].filter((nodeId) => this.#nodes.has(nodeId));
+    this.#nodes = new Set([...said.openNodeIds.filter((nodeId) => !this.#closed.has(nodeId)), ...this.#opened, ...opening]);
     this.#told();
   }
 
   // The pane shows trees read for another page, such as the File Explorer on the Knowledge Graph's tree: its own open
   // nodes are asked of the session once, each found in the trees by the id the graph holds it at now, which names an
-  // area of a practice's root too, kept at a place no entry's path names (card 17d7688e8ff0), or by its practice and
-  // path, as a cdd server that answers no ids names them; each that left its entries out is read in turn, the entries
-  // above first.
+  // area of a practice's root too (card 17d7688e8ff0); each that left its entries out is read in turn, the entries above
+  // first.
   async askedOwn(): Promise<void> {
     if (this.#isAnswered || this.#isAsking) return;
     this.#isAsking = true;
     try {
-      const answer = (await this.sent().graphNodesShown(this.page, [], [])) as { open_nodes?: OpenPlace[]; open_node_ids?: string[] } | null;
+      const answer = (await this.sent().graphNodesShown(this.page, [], [])) as { open_node_ids?: string[] } | null;
       this.#isAnswered = true;
-      await this.#openedAt([...(answer?.open_node_ids ?? []).map((nodeId) => ({ nodeId })), ...(answer?.open_nodes ?? [])]);
+      await this.#openedAt(answer?.open_node_ids ?? []);
     } catch (cause) {
       this.failed(reasonOf(cause), `Reading the nodes ${this.page} shows open`);
     } finally {
@@ -195,18 +191,17 @@ export class OpenNodesShown {
     this.drawn(this.tree().trees);
   }
 
-  // The open nodes kept, each opened once the trees hold its entry, the entries above read first; an entry named both by
-  // its id and by its place opens, and is read, once.
-  async #openedAt(kept: KeptOpen[]): Promise<void> {
-    let left = kept;
+  // The open nodes kept, by their ids, each opened once the trees hold its entry, the entries above read first.
+  async #openedAt(kept: string[]): Promise<void> {
+    let left = [...new Set(kept)];
     while (left.length) {
       const trees = this.tree().trees;
-      const found = left.map((each) => [each, placedAt(trees.entries, each)] as const);
-      const held = [...new Map(found.flatMap(([, entry]) => (entry ? [[entry.node.node_id, entry] as const] : []))).values()];
+      const found = left.map((nodeId) => [nodeId, placedAt(trees.entries, nodeId)] as const);
+      const held = found.flatMap(([, entry]) => (entry ? [entry] : []));
       if (!held.length) return;
       for (const entry of held) this.#nodes.add(entry.node.node_id);
       this.#told();
-      left = found.filter(([, entry]) => !entry).map(([place]) => place);
+      left = found.filter(([, entry]) => !entry).map(([nodeId]) => nodeId);
       await Promise.all(held.filter((entry) => entry.children_left_out > 0).map((entry) => this.#readBranch(entry.node.node_id, undefined)));
     }
   }
@@ -227,14 +222,12 @@ function openLeftOut(entries: ExplorerEntryData[], isOpen: (key: string) => bool
   });
 }
 
-// The entry of the node kept open, by its id or at its place, where it is placed under its parent, never where a
-// relationship shows it.
-function placedAt(entries: ExplorerEntryData[], kept: KeptOpen): ExplorerEntryData | null {
-  const isIt = 'nodeId' in kept ? (entry: ExplorerEntryData) => entry.node.node_id === kept.nodeId : (entry: ExplorerEntryData) => entry.node.practice === kept.practice && entry.node.path === kept.path;
+// The entry of the node kept open, by its id, where it is placed under its parent, never where a relationship shows it.
+function placedAt(entries: ExplorerEntryData[], nodeId: string): ExplorerEntryData | null {
   for (const entry of entries) {
     if (entry.edge) continue;
-    if (isIt(entry)) return entry;
-    const below = placedAt(entry.children, kept);
+    if (entry.node.node_id === nodeId) return entry;
+    const below = placedAt(entry.children, nodeId);
     if (below) return below;
   }
   return null;
