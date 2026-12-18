@@ -18,12 +18,12 @@ const graph = vi.hoisted(() => ({ fails: false, made: 0 }));
 // in the header of the page each test loads anew.
 vi.mock('@panes-app/pane-actions', async (original) => await original());
 // Its header holds what the real pane puts there (knowledge-graph-pane.test.tsx): its window's toggle and Force reload.
-vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
+vi.mock('../knowledge_graph/KnowledgeGraphPane', async () => {
   const { useEffect, useState } = await import('react');
   const { PaneActions, PaneSync } = await import('@panes-app/pane-actions');
   const { WindowSyncBar } = await import('./shared/sync/WindowSyncBar');
-  const { SiteNav } = await import('./knowledge-graph/SiteNav');
-  const { sync } = await import('./knowledge-graph/graph/graph-page');
+  const { SiteNav } = await import('../knowledge_graph/SiteNav');
+  const { sync } = await import('../knowledge_graph/graph/graph-page');
   return {
     KnowledgeGraphPane: ({ practicesOn, nodeFilter, rulesCounted, rulesShownOf, paths }: { practicesOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: unknown) => unknown[]; paths: string[] }) => {
       const [made] = useState(() => (graph.made += 1));

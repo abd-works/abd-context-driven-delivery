@@ -20,7 +20,7 @@ import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel
 import { SessionCommentsContext } from '../../../../panel/apps/guidance_panel/shared/files/node-comment-view'
 import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
-import { PagelessGraphView } from '../../../../panel/apps/guidance_panel/knowledge-graph/graph/graph-view-fixtures'
+import { PagelessGraphView } from '../../../../panel/apps/knowledge_graph/graph/graph-view-fixtures'
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views'
 import { selectLines } from '../monaco-stand-in'
 import { ADD_BOOK_TO_CART, CHECKOUT_CHAT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, ORDER_FILE, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'

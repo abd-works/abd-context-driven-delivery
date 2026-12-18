@@ -11,7 +11,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { KnowledgeGraphPane } from '../../../../panel/apps/guidance_panel/knowledge-graph/KnowledgeGraphPane'
+import { KnowledgeGraphPane } from '../../../../panel/apps/knowledge_graph/KnowledgeGraphPane'
 import { failures } from '../../../../panel/apps/guidance_panel/shared/page-failures'
 import { pageApi } from '../../../../panel/apps/guidance_panel/page-api'
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'

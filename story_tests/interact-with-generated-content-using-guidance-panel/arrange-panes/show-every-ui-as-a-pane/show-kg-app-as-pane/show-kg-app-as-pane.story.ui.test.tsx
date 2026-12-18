@@ -16,9 +16,9 @@ import config from '../../../../../panel/apps/guidance_panel/vite.config'
 
 // Some of the 24 page files the hot deploy of 2026-12-17 changed at once (debug-20261217T014500.md).
 const CHANGED = [
-  'knowledge-graph/KnowledgeGraphPane.tsx',
-  'knowledge-graph/explorer/load-status.ts',
-  'knowledge-graph/explorer/explorer-filter.ts',
+  '../knowledge_graph/KnowledgeGraphPane.tsx',
+  '../knowledge_graph/explorer/load-status.ts',
+  '../knowledge_graph/explorer/explorer-filter.ts',
   'guidance-page.tsx',
   'guidance-page.css',
 ]

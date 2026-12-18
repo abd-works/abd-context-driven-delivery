@@ -22,7 +22,7 @@ LISTED = [STORY_MAP]
 
 # What the Files app's menu and the Knowledge Graph app's rules list draw, which no Python story test reads: Display
 # violations is run by panel/apps/guidance_panel/shared/files/file-menu.spec.ts 'Display Violations Of File Or Folder', a
-# node's rules and their messages by panel/apps/guidance_panel/knowledge-graph/knowledge-graph-pane.test.tsx.
+# node's rules and their messages by panel/apps/knowledge_graph/knowledge-graph-pane.test.tsx.
 DRAWN_BY_THE_PAGE = "Drawn by the page; its own tests run it, named above the story."
 
 # Epic: Mark Failing Nodes In Every Window

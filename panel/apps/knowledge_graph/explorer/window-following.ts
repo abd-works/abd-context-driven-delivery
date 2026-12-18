@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 
-import type { ChosenNodes } from '../../shared/files/chosen-nodes';
-import type { GraphSelection } from '../../shared/graph/graph-selection';
-import { reasonOf } from '../../shared/files/reason';
+import type { ChosenNodes } from '@guidance-panel/shared/files/chosen-nodes';
+import type { GraphSelection } from '@guidance-panel/shared/graph/graph-selection';
+import { reasonOf } from '@guidance-panel/shared/files/reason';
 import { sync } from '../graph/graph-page';
-import { failures } from '../../shared/page-failures';
-import { isPaneOfThisPage, type SyncedSelection } from '../../shared/sync/window-sync';
+import { failures } from '@guidance-panel/shared/page-failures';
+import { isPaneOfThisPage, type SyncedSelection } from '@guidance-panel/shared/sync/window-sync';
 import type { ExplorerFilter } from './explorer-filter';
 import type { NodePlace } from '@cdd/harness/graph/explorer-trees';
 

@@ -1,12 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { KindMark } from '../../shared/labels/kind-mark';
+import { KindMark } from '@guidance-panel/shared/labels/kind-mark';
 import { ViolationCount, violationsSaid } from '@guidance-app/violation-count';
 import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees, labelOf, rowsBelow } from '@cdd/harness/graph/explorer-trees';
 import type { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
-import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
-import { LoadProgressView } from '../../shared/graph/LoadProgressView';
-import { NodeCommentView } from '../../shared/files/node-comment-view';
+import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '@guidance-panel/shared/graph/graph-selection';
+import { LoadProgressView } from '@guidance-panel/shared/graph/LoadProgressView';
+import { NodeCommentView } from '@guidance-panel/shared/files/node-comment-view';
 import { NodeNameView } from '@cdd/harness/graph/node-name-view';
 import { NodeGraphView, nodeDragging, useDragEndedWhenGone, type NodeAround, type NodeDrop } from '@cdd/harness/graph/node-graph-view';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';

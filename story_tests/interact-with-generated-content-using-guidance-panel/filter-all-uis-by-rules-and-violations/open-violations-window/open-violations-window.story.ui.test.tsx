@@ -23,7 +23,7 @@ import type { ViolationData } from '@cdd/harness/graph/graph'
 import type { GuidanceSelectionData, ViolationsReportData } from '@cdd/space/session/session'
 import { GuidanceSelectionView } from '@session-practices/guidance-selection-view'
 
-import { KnowledgeGraphPane } from '../../../../panel/apps/guidance_panel/knowledge-graph/KnowledgeGraphPane'
+import { KnowledgeGraphPane } from '../../../../panel/apps/knowledge_graph/KnowledgeGraphPane'
 import { pageApi } from '../../../../panel/apps/guidance_panel/page-api'
 import { RightPanel } from '../../../../panel/apps/guidance_panel/right-panel'
 import { RightPanelView } from '../../../../panel/apps/guidance_panel/right-panel-view'

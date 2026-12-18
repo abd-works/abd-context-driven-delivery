@@ -10,12 +10,12 @@ import { GraphView } from './graph/GraphView';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
-import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';
-import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
-import { PanelSavingView } from '../shared/panel-saving-view';
-import { failures } from '../shared/page-failures';
+import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '@guidance-panel/shared/graph/query-progress';
+import { useChosenNodes, type ChosenNodes } from '@guidance-panel/shared/files/chosen-nodes';
+import { PanelSavingView } from '@guidance-panel/shared/panel-saving-view';
+import { failures } from '@guidance-panel/shared/page-failures';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
-import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
+import { WindowSyncBar } from '@guidance-panel/shared/sync/WindowSyncBar';
 import { PaneActions, PaneSync } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
 

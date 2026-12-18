@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
-import { NodeEditorView } from '../../../node_editor/node-editor-view';
+import { NodeEditorView } from '../../node_editor/node-editor-view';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { NODE_VIEWS } from './practice-node-views';
-import { GENERATED_KINDS, unregisteredIn } from '../../shared/graph/node-graph-views-support';
+import { GENERATED_KINDS, unregisteredIn } from '@guidance-panel/shared/graph/node-graph-views-support';
 
 // A node of each practice as the graph answers it, named by its tools by its file and its path: each row of the outline
 // A node of any practice is renamed in the Node Editor through its practice's client (Edit Node In Practice Explorer).

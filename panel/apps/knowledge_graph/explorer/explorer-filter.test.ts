@@ -5,7 +5,7 @@ import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees'
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { NodeTree } from '@cdd/harness/graph/node-tree';
 import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
-import { failures } from '../../shared/page-failures';
+import { failures } from '@guidance-panel/shared/page-failures';
 import { ExplorerFilter } from './explorer-filter';
 import type { LoadStatus } from './load-status';
 

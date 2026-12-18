@@ -8,7 +8,7 @@ import { ContentViewerPane } from '../content_viewer/content-viewer-pane';
 import { FileExplorerPane } from '../file_explorer/file-explorer-pane';
 import { GuidancePanelView } from './guidance-panel-view';
 import { FailuresPaneView } from './failures-pane-view';
-import { KnowledgeGraphPane } from './knowledge-graph/KnowledgeGraphPane';
+import { KnowledgeGraphPane } from '../knowledge_graph/KnowledgeGraphPane';
 import { failures, panel } from './page';
 import { NodeEditorPane } from '../node_editor/node-editor-pane';
 import { look } from './page-look';

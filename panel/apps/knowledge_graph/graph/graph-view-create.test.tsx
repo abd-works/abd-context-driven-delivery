@@ -5,7 +5,7 @@ import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, type Saving, NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { PagelessGraphView } from './graph-view-fixtures';
-import { failures } from '../../shared/page-failures';
+import { failures } from '@guidance-panel/shared/page-failures';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 

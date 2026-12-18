@@ -38,7 +38,7 @@ with description("Story: Open Linked Sections In Place") as self:
         self.stack.close()
 
     # The seed's checkout-flow has no story map, so the callout here is a call's, which the same mark opens and closes; a
-    # call carries no label, so the label hidden and brought back is left to the Graph app's own spec (panel/apps/guidance_panel/knowledge-graph/knowledge-graph-pane.test.tsx).
+    # call carries no label, so the label hidden and brought back is left to the Graph app's own spec (panel/apps/knowledge_graph/knowledge-graph-pane.test.tsx).
     with context("Scenario: A callout opens and closes from its mark beside the line"):
         with before.all:
             self.page = self.stack.open(CHECKOUT_FLOW.name)

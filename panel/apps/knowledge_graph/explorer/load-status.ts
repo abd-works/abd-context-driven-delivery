@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Held } from './held';
-import { LOADING_GRAPH } from '../../shared/graph/query-progress';
+import { LOADING_GRAPH } from '@guidance-panel/shared/graph/query-progress';
 import type { CddProgress } from '@cdd/cdd-shared';
 import { DOCUMENT_SHOWN, ReadInTurn, type PageShown } from '@cdd/cdd-browser-api';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { api } from '../graph/graph-page';
-import { failures } from '../../shared/page-failures';
+import { failures } from '@guidance-panel/shared/page-failures';
 
 // How long the pane waits after one read of the cdd server's progress answers before the next, while it shows a load.
 export const PROGRESS_READ_MS = 400;

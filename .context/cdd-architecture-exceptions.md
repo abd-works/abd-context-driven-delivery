@@ -35,13 +35,13 @@ Paths below are from the repository root. `app/` means `panel/apps/guidance_pane
 4. **Filters, counts and file choices worked out in the page** to save a read (card 23e0d20ab2a5 and others), where Python should answer them. Certain.
 5. **The old three-file story test layout** in the panel's, the Knowledge Graph's and the Content Viewer's epics. Certain; StoryTests' cards acb241b91d98 and 3cdd95e037ef convert the Knowledge Graph's and the Content Viewer's.
 
-## Knowledge Graph (`app/knowledge-graph`)
+## Knowledge Graph (`panel/apps/knowledge_graph`)
 
 One correction to card df2c3ae5d212: the Knowledge Graph's tree does **not** draw its entries on the generated base node view. `NODE_VIEWS.baseViewOf` is used only by the File Explorer and the Content Viewer.
 
 | # | Exception in plain words | File and line | Architecture rule | Move | Sure |
 |---|---|---|---|---|---|
-| a1 | Each tree entry is drawn by the page's own name, add, remove and drag views, not on its practice's generated base view | `app/knowledge-graph/graph/GraphView.tsx` 127-180 (TreeNode); `harness/graph/node-graph-view.tsx` (template) NodeGraphView | Generated views: each application's view builds on its practice's base view; `adapter-is-generated` | large | certain |
+| a1 | Each tree entry is drawn by the page's own name, add, remove and drag views, not on its practice's generated base view | `panel/apps/knowledge_graph/graph/GraphView.tsx` 127-180 (TreeNode); `harness/graph/node-graph-view.tsx` (template) NodeGraphView | Generated views: each application's view builds on its practice's base view; `adapter-is-generated` | large | certain |
 | b1 | Reads the server's progress by posting `/cdd/progress` itself every 400 ms, not through `ProgressViewGenerated` | `explorer/load-status.ts` 112, 133 | `report-progress-on-long-calls` | small | certain |
 | c1 | Reads the trees and every opened branch itself (`session.graph_trees`, `session.graph_branch`), and keeps its own cache of which node types it already holds to skip a read | `explorer/explorer-filter.ts` 90-100, 139-176, 244-255, 311-320 | `state-lives-behind-the-tool`; gap G1 | large | certain |
 | c2 | Follows graph changes with its own loop (`GraphChangesFollowed`, retry 5 s, wait 1 s), which no other pane shares | `explorer/graph-changes.ts` 9-12, 91-120 | gap G1 | medium | certain |
