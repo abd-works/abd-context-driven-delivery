@@ -181,6 +181,8 @@ class CodeClass(OoadClass):
     total_complexity: int
     classes_depended_on: int
     unshared_method_groups: int
+    inherited_accessors: tuple[CodeOperation, ...] = ()
+    """The getters and setters of the classes it extends, which a constructor added reads its fields from (``field_behind``)."""
     graph_facts = (
         *OoadClass.graph_facts,
         "method_count",
@@ -493,11 +495,34 @@ class CodeClass(OoadClass):
         return None
 
     def field_behind(self, name: str) -> str:
-        """The field a constructor sets for its parameter called name: the private field a read-only property of that
-        name answers, as `owner` answers `_owner`; name itself for a field, or a property with a setter."""
-        getters = [operation for operation in self.operations if operation.name == name and getattr(operation, "is_property", False)]
-        has_setter = any(operation.name == name and getattr(operation, "is_setter", False) for operation in self.operations)
-        return f"_{name}" if getters and not has_setter else name
+        """The field a constructor sets for its parameter called name, spelled as its code spells it: the field a
+        read-only property of that name answers, its own or one a class it extends declares, as `owner` answers
+        `_held_by`; name itself for a field, or a property with a setter. A read-only property whose getter answers no
+        one field, such as one joining two, is refused (*FieldBehindPropertyUnknown*)."""
+        accessors = [*self.accessors(), *self.inherited_accessors]
+        getter = next((each for each in accessors if each.name == name and getattr(each, "is_property", False)), None)
+        has_setter = any(each.name == name and getattr(each, "is_setter", False) for each in accessors)
+        if getter is None or has_setter:
+            return self.language.identifier(name)
+        answered = self.language.field_answered(getter.body.text)
+        if answered is None:
+            raise FieldBehindPropertyUnknown(self.name, name)
+        return answered
+
+    def accessors(self) -> list[CodeOperation]:
+        """Its getters and setters, in the order its code declares them."""
+        return [each for each in self.operations if getattr(each, "is_property", False) or getattr(each, "is_setter", False)]
+
+
+class FieldBehindPropertyUnknown(ValueError):
+    """A constructor added for a parameter a read-only property names, whose getter answers no one field of the object,
+    such as one joining two fields: nothing is written, since the constructor would set a field nothing reads. It names
+    the class and the property, so the constructor's body is written by hand."""
+
+    def __init__(self, oclass: str, name: str) -> None:
+        super().__init__(f"{oclass}'s read-only property {name} answers no one field a constructor could set, so nothing was written: write the constructor's body by hand")
+        self.oclass = oclass
+        self.name = name
 
 
 class CodeModule(Module):

@@ -215,6 +215,21 @@ class MemberEdits:
             if held is not None:
                 raise MemberInherited(self._class, held.name, base.name, f"{held.source.file}:{held.source.start_line}")
 
+    def refused_if_field_unknown(self, member: "Property | Operation") -> None:
+        """Refuse member, a constructor about to be added to the class, when a parameter of it names a read-only property,
+        the class's own or one it inherits, whose getter in the class's code answers no one field
+        (*FieldBehindPropertyUnknown*), before any line is written: the constructor would set a field nothing reads."""
+        if not self._class.is_constructor(member):
+            return
+        for format, place in self._node.places.items():
+            held = self._lines_in(format, place, "new_member") if Format(format).is_code else None
+            if held is None:
+                continue
+            read = held[1].read
+            read.inherited_accessors = tuple(self._inherited_accessors(format))
+            for name, _hint, _default in read.constructor_parameters(member):
+                read.field_behind(name)
+
     def refused_if_related_changed(self, target: "Node | None" = None) -> None:
         """Refuse a member edit before it decides from what the graph holds of other classes' code, when a code file of
         a class this one extends or that extends it, at any depth, changed by hand since the graph read it
@@ -249,7 +264,9 @@ class MemberEdits:
             return True
         if operation == "new_member":
             self.refused_if_held(members.read, arguments["declaration"], members)
-            written = members.added(self._class.member_of(arguments["declaration"]), MemberDeclaration.read(arguments["declaration"]).kind)
+            member = self._class.member_of(arguments["declaration"])
+            inherited = self._inherited_accessors(format) if self._class.is_constructor(member) else []
+            written = members.added(member, MemberDeclaration.read(arguments["declaration"]).kind, inherited)
         elif operation == "remove_member":
             written = self._taken_off(members, arguments)
         elif operation in ("rename_member", "rename_override"):
@@ -301,6 +318,16 @@ class MemberEdits:
             return True
         lines.written_in_turn(members.taken_out(name), members.moved_before(name, other))
         return True
+
+    def _inherited_accessors(self, format: str) -> list:
+        """The getters and setters of each class the class extends, at any depth, nearest first, as their code in format
+        declares them, so a constructor added sets the field behind a read-only property the class inherits."""
+        found = []
+        for base in self._class.references.classes_extended(self._node):
+            place = base.places.get(format)
+            held = MemberEdits(type(self._class).from_graph_node(base, base.practice, place.file))._lines_in(format, place, "new_member") if place is not None else None
+            found += held[1].read.accessors() if held is not None else []
+        return found
 
     def _lines_in(self, format: str, place: Optional["Location"], operation: str) -> Optional[tuple]:
         """The lines of the class's declaration in format, and each member's among them; none where none declares it."""

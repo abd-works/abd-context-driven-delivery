@@ -11,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass, UnreadableSource
+from cdd_guidance.practices.clean_engineering.model.code_class_model import FieldBehindPropertyUnknown
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines
@@ -99,6 +100,67 @@ PYTHON_FIELDS_ASSIGNED = [
     "        self.file = file",
     "        self.count = count",
 ]
+# A class whose field owner is declared as an annotation.
+PYTHON_OWNER_FIELD = [
+    "class ChangeLog:",
+    "    owner: str",
+]
+# A class whose read-only property owner answers a private field of another name, _held_by.
+PYTHON_HELD_BY = [
+    "class ChangeLog:",
+    "    @property",
+    "    def owner(self) -> str:",
+    "        return self._held_by",
+]
+# A class whose property owner has a setter, so its constructor sets owner through the setter.
+PYTHON_OWNER_SET = [
+    "class ChangeLog:",
+    "    @property",
+    "    def owner(self) -> str:",
+    "        return self._held_by",
+    "",
+    "    @owner.setter",
+    "    def owner(self, value: str) -> None:",
+    "        self._held_by = value",
+]
+# A class whose read-only property label joins two fields and answers no one of them.
+PYTHON_JOINED_LABEL = [
+    "class ChangeLog:",
+    "    @property",
+    "    def label(self) -> str:",
+    '        return f"{self._owner}: {self._note}"',
+]
+# A class that declares nothing of its own, and the class it extends, whose read-only property owner answers _owner.
+PYTHON_EXTENDING = [
+    "class ChangeLog(Journal):",
+    "    pass",
+]
+PYTHON_JOURNAL = [
+    "class Journal:",
+    "    @property",
+    "    def owner(self) -> str:",
+    "        return self._owner",
+]
+# A TypeScript class whose getter owner answers the private field _heldBy.
+TYPESCRIPT_HELD_BY = [
+    "export class ChangeLog {",
+    "  get owner(): string {",
+    "    return this._heldBy;",
+    "  }",
+    "}",
+]
+TYPESCRIPT_OWNER_AND_NOTE = [
+    "export class ChangeLog {",
+    "  owner: string;",
+    "  note: string;",
+    "}",
+]
+JAVASCRIPT_OWNER_AND_NOTE = [
+    "export class ChangeLog {",
+    "  owner;",
+    "  note;",
+    "}",
+]
 TYPESCRIPT_FIELDS = [
     "export class ChangeLog {",
     "  file: string;",
@@ -122,12 +184,14 @@ def _edited(language: str, lines: list[str], operation: str, **arguments: str) -
     return before, read.declared_in.render_class(read, [], read.declared_in)
 
 
-def _member_added(lines: list[str], declaration: str) -> list[str]:
+def _member_added(lines: list[str], declaration: str, language: str = "python", inherited: list[str] | None = None) -> list[str]:
     """The declaration's own lines with the member declaration writes put in among them, as a node edit writes a member
-    added through the code (*MemberLines* ``added``)."""
-    adapter = CleanEngineering().formats.adapter_class("python")
+    added through the code (*MemberLines* ``added``); inherited, the lines of a class it extends, gives the getters and
+    setters it inherits."""
+    adapter = CleanEngineering().formats.adapter_class(language)
     read = adapter().class_type("ChangeLog", 1).span_read(lines, adapter)
-    return MemberLines(read, lines).added(read.member_of(declaration))
+    accessors = _read_alone(language, inherited).accessors() if inherited else []
+    return MemberLines(read, lines).added(read.member_of(declaration), inherited=accessors)
 
 
 def _redeclared(lines: list[str], name: str, declaration: str, language: str = "python") -> list[str]:
@@ -256,6 +320,37 @@ with description("a class's declaration rendered again for one edit of its class
                     equal(["def __init__(self, file: Path, count: int = 0) -> None:"])
                 )
 
+        # Card cf0ed56c7b61: a constructor added guessed the field behind a read-only property as `_` and its name, and
+        # missed a read-only property the class inherits, so it set a field nothing reads.
+        with description("that adds a constructor"):
+            with context("whose parameter is a plain field"):
+                with it("should set the field of the parameter's name"):
+                    expect(_member_added(PYTHON_OWNER_FIELD, "ChangeLog(owner: str)")).to(contain("        self.owner = owner"))
+
+            with context("whose parameter is a read-only property answering a field of another name"):
+                with it("should set the field the property's getter answers"):
+                    expect(_member_added(PYTHON_HELD_BY, "ChangeLog(owner: str)")).to(contain("        self._held_by = owner"))
+
+            with context("whose parameter is a property with a setter"):
+                with it("should set the property through its setter"):
+                    expect(_member_added(PYTHON_OWNER_SET, "ChangeLog(owner: str)")).to(contain("        self.owner = owner"))
+
+                with it("should keep the getter and the setter, each written once"):
+                    written = _member_added(PYTHON_OWNER_SET, "ChangeLog(owner: str)")
+                    expect([line.strip() for line in written if line.strip().startswith("def owner(")]).to(
+                        equal(["def owner(self) -> str:", "def owner(self, value: str) -> None:"])
+                    )
+
+            with context("whose parameter is a read-only property that answers no one field"):
+                with it("should be refused, naming the class and the property"):
+                    expect(lambda: _member_added(PYTHON_JOINED_LABEL, "ChangeLog(label: str)")).to(
+                        raise_error(FieldBehindPropertyUnknown, "ChangeLog's read-only property label answers no one field a constructor could set, so nothing was written: write the constructor's body by hand")
+                    )
+
+            with context("whose parameter is a read-only property the class it extends declares"):
+                with it("should set the field the inherited property's getter answers"):
+                    expect(_member_added(PYTHON_EXTENDING, "ChangeLog(owner: str)", inherited=PYTHON_JOURNAL)).to(contain("        self._owner = owner"))
+
     with description("in TypeScript"):
         with description("that renames the class"):
             with it("should write the new name on the declaration's line, its export and base kept"):
@@ -291,6 +386,23 @@ with description("a class's declaration rendered again for one edit of its class
                 expect(_redeclared(TYPESCRIPT_CONSTRUCTED, "constructor", "ChangeLog(file: string, count: number = 0)", "typescript")).to(
                     equal(["constructor(file: string, count: number = 0) {"])
                 )
+
+        with description("that adds a constructor"):
+            with context("whose parameter has a default"):
+                with it("should declare the parameter with its default"):
+                    expect(_member_added(TYPESCRIPT_OWNER_AND_NOTE, 'ChangeLog(owner: string, note: string = "")', "typescript")).to(
+                        contain('  constructor(owner: string, note: string = "") {')
+                    )
+
+            with context("whose parameter is a read-only property answering a field of another name"):
+                with it("should set the field the getter answers, spelled as the getter spells it"):
+                    expect(_member_added(TYPESCRIPT_HELD_BY, "ChangeLog(owner: string)", "typescript")).to(contain("    this._heldBy = owner;"))
+
+    with description("in JavaScript"):
+        with description("that adds a constructor"):
+            with context("whose parameter has a default"):
+                with it("should declare the parameter with its default"):
+                    expect(_member_added(JAVASCRIPT_OWNER_AND_NOTE, 'ChangeLog(owner, note = "")', "javascript")).to(contain('  constructor(owner, note = "") {'))
 
     with after.all:
         made = getattr(self, "made_describe", None)

@@ -1348,6 +1348,7 @@ A class as one language writes it. Only a class read from code is one, so only i
 + property_type: type[CodeProperty]
 + operation_type: type[CodeOperation]
 + is_contract: bool
++ inherited_accessors: tuple[CodeOperation, ...]
 ----
 + constructor(): CodeOperation | None
 + stand_in_lines(): list[str] | None
@@ -1369,6 +1370,11 @@ A class as one language writes it. Only a class read from code is one, so only i
 + import_module_of(file: str): str
 + file_imports(lines: list[str], module: str): PythonImports | None
 + field_behind(name: str): str
++ accessors(): list[CodeOperation]
+
+## FieldBehindPropertyUnknown : ValueError
+
+A constructor added for a parameter a read-only property names, whose getter answers no one field of the object, such as one joining two fields: nothing is written, since the constructor would set a field nothing reads. It names the class and the property, so the constructor's body is written by hand.
 
 ## ClassDeclarationLines : NodeLines
 

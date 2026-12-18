@@ -194,8 +194,9 @@ class CodeLanguage:
         return dots + ".".join(part for part in parts if part not in (".", ".."))
 
     def assignment(self, name: str) -> str:
-        """The statement that sets the receiver's field called name to the parameter of that name."""
-        return self.field_assignment(name, name)
+        """The statement that sets the receiver's field called name, as the language spells a name, to the parameter of
+        that name."""
+        return self.field_assignment(self.identifier(name), name)
 
     def _super_call(self, member: str, arguments: str) -> str:
         if not member or member[0].isupper():
@@ -203,8 +204,16 @@ class CodeLanguage:
         return f"{self.spelling.base_receiver}.{member}({arguments})"
 
     def field_assignment(self, field: str, value: str) -> str:
-        """The statement that sets the receiver's field called field to value, a parameter's name."""
-        return f"{self.spelling.receiver}.{self.identifier(field)} = {self.identifier(value)}{self.spelling.statement_end}"
+        """The statement that sets the receiver's field, spelled as field is, to value, a parameter's name: a private
+        field such as `_heldBy` keeps its mark, so the field set is the one a getter answers."""
+        return f"{self.spelling.receiver}.{field} = {self.identifier(value)}{self.spelling.statement_end}"
+
+    def field_answered(self, body: str) -> str | None:
+        """The field a getter's body answers, spelled as written, when the body is one statement returning one field of
+        the receiver, as `return self._held_by` or `return this._heldBy;`; none for any other body."""
+        receiver, end = re.escape(self.spelling.receiver), re.escape(self.spelling.statement_end)
+        answered = re.fullmatch(rf"return\s+{receiver}\.([A-Za-z_$][\w$]*)\s*(?:{end})?", body.strip())
+        return answered.group(1) if answered else None
 
 
 class CodeBody:

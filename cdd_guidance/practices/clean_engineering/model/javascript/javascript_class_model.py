@@ -81,7 +81,7 @@ class JavaScriptClass(CodeClass):
         return noted + [f"{self._export()}class {self.name}{extends} {{"]
 
     def constructor_lines(self, constructor: Optional[Operation], body: List[str]) -> List[str]:
-        parameters = ", ".join(self.language.identifier(name) for name, _hint, _default in self.constructor_parameters(constructor))
+        parameters = ", ".join(f"{self.language.identifier(name)}{f' = {default}' if default else ''}" for name, _hint, default in self.constructor_parameters(constructor))
         return [f"  constructor({parameters}) {{"] + body + self.block_close()
 
 

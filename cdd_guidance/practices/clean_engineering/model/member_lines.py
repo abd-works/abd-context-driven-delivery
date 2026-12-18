@@ -241,18 +241,20 @@ class MemberLines:
         after = [ordered[at + 1] for at, each in enumerate(ordered[:-1]) if each is members_called(self.read, name)[-1]]
         return after[:1] == members_called(self.read, other)[:1]
 
-    def added(self, member: "Operation | Property", kind: str = "") -> List[str]:
+    def added(self, member: "Operation | Property", kind: str = "", inherited: "List[Operation] | None" = None) -> List[str]:
         """The class's lines with member, a new one of kind, one of ``MEMBER_KINDS`` or none, as its language renders it,
         put in among them (``put_in``); as they are when the class holds a member of its name, or its constructor
         assigns a field of that name. A property of no kind goes in as the class writes its properties: a getter whose
-        body is still to write in a class that writes them so."""
+        body is still to write in a class that writes them so. inherited are the getters and setters of the classes it
+        extends, so a constructor added sets the field behind a read-only property it inherits (``field_behind``)."""
         if self.holds(member.name) or self.assigns(member.name):
             return self.lines
         if not kind and isinstance(member, Property) and self.read.writes_properties_as_getters():
             kind = "property"
         alone = self._again(self.lines).read
         # Its getters and setters stay, so a constructor added sets the field behind a read-only property (field_behind).
-        alone.properties, alone.operations = [], [each for each in alone.operations if getattr(each, "is_property", False) or getattr(each, "is_setter", False)]
+        alone.properties, alone.operations = [], alone.accessors()
+        alone.inherited_accessors = list(inherited or [])
         alone.member_put_on(self._of_no_kind(alone, member, kind))
         rendered = self._again(alone.span_render(alone))
         if not rendered.holds(member.name):

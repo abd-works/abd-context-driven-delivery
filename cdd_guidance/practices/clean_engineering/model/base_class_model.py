@@ -353,11 +353,13 @@ class OoadClass(OoadNode):
         (``writes_edit_in``); a class its tools named by that code takes the member there, and the graph reads the
         class's members again from it. A class its tools named by a file that takes no member
         (``takes_new_member``), a declaration that writes no member, one that file already declares, and one a class it
-        extends declares, which the member added would hide, are refused before any line is written
-        (*OwnLinesNotWritten*, *NoMemberWritten*, *MemberAlreadyHeld*, *MemberInherited*)."""
+        extends declares, which the member added would hide, and a constructor setting a read-only property whose
+        getter answers no one field, are refused before any line is written (*OwnLinesNotWritten*, *NoMemberWritten*,
+        *MemberAlreadyHeld*, *MemberInherited*, *FieldBehindPropertyUnknown*)."""
         if not self.takes_new_member:
             raise OwnLinesNotWritten(self, "add")
         self.member_edits.refused_if_inherited(self.member_of(declaration))
+        self.member_edits.refused_if_field_unknown(self.member_of(declaration))
         self._refused_if_card_lists_none()
         return self.rendered("new_member", declaration=declaration)
 
