@@ -98,3 +98,32 @@ Intended (the person, 2026-12-10, "huge miss: the toggles need to filter all UIs
   *And* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stages Discovery and Specification chosen  
 *When* the **Person** turns Specification off in the guidance panel  
 *Then* within a second none of the three panes shows a file, node or scenario of a Specification fidelity
+
+#### Scenario: Offer a switch for each stage and practice and none for a fidelity
+
+*Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stage Discovery chosen, with Stories and DDD on  
+*When* the **Person** opens the guidance page on checkout-flow  
+*Then* the guidance panel draws a switch for each stage, Discovery, Specification, Implementation and Hardening, and one for each practice  
+  *But* no switch for a fidelity, since a stage and a practice together name each fidelity  
+  *And* the fidelities that count are ++story map++ and ++bounded context++, those Discovery names of Stories and DDD
+
+#### Scenario: Choosing a stage adds its fidelities to every action
+
+*Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stage Discovery chosen, with Stories and DDD on  
+*When* the **Person** chooses the stage Specification too in the guidance panel  
+*Then* the fidelities that count are ++story map++, ++bounded context++, ++scenarios++ and ++domain model++  
+  *And* the generate command reads */actions-generate stories-story-map ddd-bounded-context stories-scenarios ddd-model session=.sessions/checkout-flow/session.json*, with the formats chosen
+
+#### Scenario: Turning a practice off takes its fidelities out of every action
+
+*Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stages Discovery and Specification chosen, with Stories and DDD on  
+*When* the **Person** turns DDD off in the guidance panel  
+*Then* the fidelities that count are ++story map++ and ++scenarios++  
+  *And* the generate command names *stories-story-map stories-scenarios* alone
+
+#### Scenario: Refuse a fidelity chosen on its own
+
+*Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stage Discovery chosen, with Stories and DDD on  
+*When* the **Person** has a chat choose the fidelity ++story map++ on its own in checkout-flow's guidance selection  
+*Then* the guidance selection refuses it, naming the parts it takes: stage, practice, format, master, files, rules, rule and cross_file  
+  *And* it still counts ++story map++ and ++bounded context++, its version unchanged
