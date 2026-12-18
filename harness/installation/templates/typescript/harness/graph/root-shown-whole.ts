@@ -13,6 +13,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ChildKind, NodeEdits, NodeKind } from '../../cdd-node-kinds';
 import type { BatchEdit, CddApi } from '../../cdd-shared';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
+import { batchKept } from './node-edits';
 import { EditsMadeOnPage } from './root-reading';
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type Drawing, type EditSending, type ReadStarted, type Saving } from './drawn-edits';
 import type { NodeEdited, NodeEntered, NodeEntry, NodeReference, NodeViewParts } from './node-view';
@@ -342,8 +343,7 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   protected async batched(edits: BatchEdit[], refused: (why: string) => Error = why => new NotSaved(why)): Promise<BatchAnsweredData> {
     const answer = await this.editsMade.saved(() => new GraphClientGenerated(this.api).batch(edits));
     if (!answer) throw new NotSaved(this.whyRefused);
-    const failed = answer.edits.find(each => each.failure);
-    if (failed) throw refused(failed.refusal || failed.failure);
+    batchKept(answer, (refusal, failure) => refused(refusal || failure));
     if (answer.files_waiting.length) await this.show();
     return answer;
   }

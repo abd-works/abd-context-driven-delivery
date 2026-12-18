@@ -10,6 +10,7 @@ import type { NodeKind } from '@cdd/cdd-node-kinds'
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
+import { batchKept } from '@cdd/harness/graph/node-edits'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, childOfType, kindOfType, kindSentOn, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
 import type { FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
@@ -117,6 +118,23 @@ const edited = (refused?: string): NodeEdited & { saves: Promise<unknown>[] } =>
   const saves: Promise<unknown>[] = []
   return { saves, refused: () => refused, sent: async (_entry, send) => { const save = send(); saves.push(save); return save } }
 }
+
+// The one reading of graph.batch's answer every edit of the base sends through, a node view's (node-edits.ts batchSent)
+// and a root's (RootShownWhole.batched): the answer when every edit was made, else the first edit not made thrown as
+// its sender says (card 1fdf43015170).
+describe("an answer of graph.batch (batchKept)", () => {
+  const answered = (edits: { failure: string; refusal: string }[]) => ({ edits }) as unknown as BatchAnsweredData
+  const refused = (refusal: string, failure: string) => new Error(`${refusal}|${failure}`)
+
+  it('should be the answer when every edit was made', () => {
+    const answer = answered([{ failure: '', refusal: '' }])
+    expect(batchKept(answer, refused)).toBe(answer)
+  })
+
+  it('should throw the first edit not made, with its refusal and its failure', () => {
+    expect(() => batchKept(answered([{ failure: '', refusal: '' }, { failure: 'named twice', refusal: 'A book of that name is there' }]), refused)).toThrow('A book of that name is there|named twice')
+  })
+})
 
 describe('a root a page shows whole', () => {
   describe('with a node view sending its edits on it', () => {

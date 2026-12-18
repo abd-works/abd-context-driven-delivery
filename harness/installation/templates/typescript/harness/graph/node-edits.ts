@@ -164,14 +164,20 @@ function fieldSaid(field: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+// answer, as the graph answered edits sent through graph.batch, made in order, when it made every one; else the first
+// edit it did not make is thrown as refused makes it of its refusal, written for the person, and its failure. Every
+// edit of the base reads the answer here: a node view's (batchSent) and a root's (RootShownWhole.batched).
+export function batchKept(answer: BatchAnsweredData, refused: (refusal: string, failure: string) => Error): BatchAnsweredData {
+  const failed = answer.edits.find((each) => each.failure);
+  if (failed) throw refused(failed.refusal, failed.failure);
+  return answer;
+}
+
 // One edit sent through graph.batch, answered as the graph answers it; a refusal written for the person is thrown as
 // NodeEditRefused, any other failure by its kind.
 async function batchSent(editing: NodeEditing, edit: BatchEdit): Promise<BatchAnsweredData | null> {
   const answer = await new GraphClientGenerated(editing.api).batch([edit]);
-  const failed = answer?.failed ? answer.edits.find((each) => each.failure) : undefined;
-  if (!failed) return answer;
-  if (failed.refusal) throw new NodeEditRefused(failed.refusal);
-  throw new Error(failed.failure);
+  return answer && batchKept(answer, (refusal, failure) => (refusal ? new NodeEditRefused(refusal) : new Error(failure)));
 }
 
 // Each node the edits of answer changed, where the tree shows it now.
