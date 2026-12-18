@@ -2,7 +2,7 @@
 
 A draft for the person to correct (card d897d6120891). It replaces nothing yet: `cdd_guidance/patterns/cdd_architecture/` stays as it is until the three patterns that split it are accepted.
 
-**CDD tool** is plain CDD. In the person's words (2026-12-18), it is "python with agentic methods -> mcp -> generated type script files". A Python domain class holds every rule and decision of one object. Its operations are marked as agentic, which means an agent or an app may run them. The installer reads those marks, publishes each operation as an MCP tool (with a skill, command, rules file or hook where the operation asks for one), and writes the typed TypeScript that another language reaches the tool through. Two patterns build on this one and take every rule here: **CDD guidance** and **CDD practice guidance** (see What CDD tool leaves to the patterns built on it).
+**CDD tool** is plain CDD. In the person's words (2026-12-18), it is "python with agentic methods -> mcp -> generated type script files". A Python domain class holds every rule and decision of one object. Its operations are annotated as agentic, which means an agent or an app may run them. The installer reads those annotations, publishes each operation as an MCP tool (with a skill, command, rules file or hook where the operation asks for one), and writes the typed TypeScript that another language reaches the tool through. Two patterns build on this one and take every rule here: **CDD guidance** and **CDD practice guidance** (see What CDD tool leaves to the patterns built on it).
 
 ### The chain
 
@@ -13,21 +13,21 @@ Python domain class  →  agentic operation  →  MCP tool (the installer publis
 | Link | Example for a story | Written | What it holds |
 |---|---|---|---|
 | Python domain class | `class Story` in `cdd_guidance/practices/stories/model/story_map.py` | By hand | The object's state, every rule about it, and every decision. |
-| Agentic operation | `Story.rename`, marked `@mcp @agent_tool` | By hand | One thing an agent or an app may do to the object. |
-| MCP tool | `story.rename` | By the installer, from the marks | The only way in, the same for a chat, a skill, a Claude Code mod and an app. |
+| Agentic operation | `Story.rename`, annotated `@mcp @agent_tool` | By hand | One thing an agent or an app may do to the object. |
+| MCP tool | `story.rename` | By the installer, from the annotations | The only way in, the same for a chat, a skill, a Claude Code mod and an app. |
 | Generated TypeScript | `story.ts` and `story-views.tsx` | By the installer, at every install | A typed copy of the class for the browser and the app's server, with no decisions. |
 | Base components | `cdd-connection.ts`, `cdd-shared.ts`, `cdd-views.tsx`, `cdd-files.tsx` | Templates, copied by the installer | What every generated file shares: the one connection to the cdd server, its routes and failures, and the fields and forms a generated view draws with. |
 
 ### Participants
 
 - **Domain module**: a Python package holding domain classes, with its `.context/module-context.md`, such as `space/kanban` or `cdd_guidance/practices/stories`.
-- **Domain class**: a Python class marked `@agent_toolset`, holding the state, rules and decisions of one object, such as `Ticket`, `Session` or `Story`.
+- **Domain class**: a Python class annotated `@agent_toolset`, holding the state, rules and decisions of one object, such as `Ticket`, `Session` or `Story`.
 - **Toolset**: the domain class as it is published. Its name is the class's name in kebab case, such as `story` or `domain-class`, and every tool of the class starts with it. It is not a class of its own.
-- **Shared base**: a base class marked `@hosted_only`, whose published operations each subclass publishes under its own name, such as `Grounded`, which gives a story and a scenario their column tools.
-- **Agentic operation**: an operation marked `@agent_tool` (and `@mcp`, to be served) that an agent or an app runs, such as `Story.rename`.
-- **Agentic instructions**: an operation marked `@agent_instructions` that answers text the agent is handed to follow, rather than an object.
-- **Data field**: a property marked `@data_field` that another language reads as part of the object's data, such as `Story.actor`.
-- **Annotation**: a mark the installer reads. The kinds are:
+- **Shared base**: a base class annotated `@hosted_only`, whose published operations each subclass publishes under its own name, such as `Grounded`, which gives a story and a scenario their column tools.
+- **Agentic operation**: an operation annotated `@agent_tool` (and `@mcp`, to be served) that an agent or an app runs, such as `Story.rename`.
+- **Agentic instructions**: an operation annotated `@agent_instructions` that answers text the agent is handed to follow, rather than an object.
+- **Data field**: a property annotated `@data_field` that another language reads as part of the object's data, such as `Story.actor`.
+- **Annotation**: a annotation the installer reads. The kinds are:
   - Python: `@agent_toolset`, `@agent_tool`, `@agent_instructions` (`harness/agent_tools/agent_tools.py`)
   - MCP: `@mcp`, `@long_call` (`harness/mcp/mcp_annotations.py`)
   - IDE files: `@skill`, `@command`, `@rules` (`harness/installation/files.py`)
@@ -52,7 +52,7 @@ One class of the Stories practice, followed from Python to the app. Each path is
 | Participant | Story's |
 |---|---|
 | Domain module | `cdd_guidance/practices/stories`, with `.context/module-context.md` |
-| Domain class | `Story`, `cdd_guidance/practices/stories/model/story_map.py` line 3853, marked `@language_adapter(language="typescript")` and `@agent_toolset` |
+| Domain class | `Story`, `cdd_guidance/practices/stories/model/story_map.py` line 3853, annotated `@language_adapter(language="typescript")` and `@agent_toolset` |
 | Toolset | `story` |
 | Shared base | `Grounded` (line 2599, `@hosted_only`), which gives it `new_column`, `rename_column`, `move_column` and `remove_column`. Above that are `StoryNode` (line 320, `@hosted_only`, `@identity("file", "read_path")`), which gives it `edit_description`, and `PersistentNode`, which gives it `show`. |
 | Agentic operations | `rename` (line 4180, `@mcp @agent_tool @persisted`), `change_actor` (line 4194, with `@edits("actor")`), `change_kind` (line 4204), and the other operations of Story |
@@ -87,9 +87,9 @@ Story is a node class, so it takes part in all three. This pattern holds only wh
 
 ### How the installer publishes an operation
 
-Nothing that a chat or an app calls is written by hand. On the class, an operation is written once and marked for each channel it goes out on. The installer then walks the marks and writes every channel from them:
+Nothing that a chat or an app calls is written by hand. On the class, an operation is written once and annotated for each channel it goes out on. The installer then walks the annotations and writes every channel from them:
 
-| Mark | What the installer writes |
+| Annotate | What the installer writes |
 |---|---|
 | `@agent_toolset` on a class | The class as a set of tools named after the object it acts on, such as `story`. |
 | `@agent_tool` | The operation as something an agent may run. |
@@ -133,7 +133,7 @@ A field is editable in a generated view only where an operation changes it. A fi
 ### Long calls, progress and failure
 
 - **A call is answered within 10 seconds.** The cdd server waits 10 seconds for a call (`CALL_SECONDS`, `harness/mcp/mcp_server.py`). After that it answers `still_running`, and the call goes on running on the server, so asking again with the same arguments gets its answer.
-- **Only an operation marked `@long_call` may take longer**, up to 600 seconds (`LONG_CALL_SECONDS`, `harness/mcp/mcp_address.py`), for work that takes minutes by its nature, such as a check of the whole repository.
+- **Only an operation annotated `@long_call` may take longer**, up to 600 seconds (`LONG_CALL_SECONDS`, `harness/mcp/mcp_address.py`), for work that takes minutes by its nature, such as a check of the whole repository.
 - **The generated connection asks again by itself.** `cdd-connection.ts` asks up to 60 times for a call the server says is still running, then raises `CddToolError`.
 - **A long operation says what it is doing.** Python calls `report_progress` (`harness/agent_tools/progress.py`), and an app shows each step with `ProgressViewGenerated`.
 - **A failed call is told, never hidden.** The connection raises `CddToolError` for a failed tool and `CddNotConnectedError` when the cdd server cannot be reached.
@@ -153,18 +153,18 @@ Whenever you create, alter, or delete a Python domain class, an operation an age
 
 - **`domain-lives-in-python`** — Put every rule and decision in the Python domain class: what a state means, whether an action is allowed, what comes next. A rule written in another language is lost to the agent's tools and to every other way in.
 - **`tool-matches-the-object`** — Name the toolset after the Python object it acts on, so the tool reads `story.rename` or `ticket.move_next`. A toolset named after a screen or a component gathers several objects' operations into one class.
-- **`share-operations-through-a-hosted-only-base`** — Put an operation two domain classes share on a base marked `@hosted_only`, so each subclass publishes it under its own toolset. A base the server is given as a toolset of its own stops the server from starting, and a copy of the operation in each subclass is fixed in one and left broken in the other.
+- **`share-operations-through-a-hosted-only-base`** — Put an operation two domain classes share on a base annotated `@hosted_only`, so each subclass publishes it under its own toolset. A base the server is given as a toolset of its own stops the server from starting, and a copy of the operation in each subclass is fixed in one and left broken in the other.
 
 ### Publishing
 
-- **`publish-what-is-called`** — Mark every operation that an app, a mod or another chat calls with `@mcp` as well as `@agent_tool`. Without `@mcp` the server never serves the tool, and the unit specs still pass.
+- **`publish-what-is-called`** — Annotate every operation that an app, a mod or another chat calls with `@mcp` as well as `@agent_tool`. Without `@mcp` the server never serves the tool, and the unit specs still pass.
 - **`tool-stays-thin`** — A tool finds the domain object, calls one operation, and returns the object it answers with. Logic in a tool cannot be reached by anything that calls the domain directly.
 - **`one-line-to-the-domain`** — One adapter operation reaches one MCP tool, which calls one domain operation. Work spanning several calls belongs in one domain operation, so an agent and a person get the same result.
 - **`same-verb-across-layers`** — Use the same verb and noun from app to Python: `rename`, `/story/:file/:read_path/rename`, `story.rename`, `Story.rename`. A reader can then follow an action by searching one word.
 
 ### The generated TypeScript
 
-- **`annotate-what-typescript-reads`** — Mark each property another language reads with `@data_field`, and give each published operation the domain class it returns as its return type. A plain `dict[str, Any]` generates an open record, which the compiler cannot check.
+- **`annotate-what-typescript-reads`** — Annotate each property another language reads with `@data_field`, and give each published operation the domain class it returns as its return type. A plain `dict[str, Any]` generates an open record, which the compiler cannot check.
 - **`generated-is-never-edited`** — Never edit a generated file or an installed one. Change the Python and install again, because the next install writes over the edit.
 - **`adapter-is-generated`** — Let the installer write the connection and each object's model, client, adapter, edits and routes, and never write one by hand. A hand-kept copy drifts from the Python, and the compiler then checks the wrong thing.
 - **`one-class-per-object`** — Reach each object only through its own generated client and adapter, which call only that object's tools. Code that calls a tool by its name, or posts to a route by hand, skips the object's typed operation and hides which object owns it.
@@ -178,7 +178,7 @@ Whenever you create, alter, or delete a Python domain class, an operation an age
 
 ### Calls and failure
 
-- **`calls-answer-in-ten-seconds`** — Answer every call within 10 seconds, and fix one that takes longer in Python rather than waiting longer. Only an operation marked `@long_call` may take up to ten minutes, because a call that stops somebody's work is a failure even when it ends well.
+- **`calls-answer-in-ten-seconds`** — Answer every call within 10 seconds, and fix one that takes longer in Python rather than waiting longer. Only an operation annotated `@long_call` may take up to ten minutes, because a call that stops somebody's work is a failure even when it ends well.
 - **`report-progress-on-long-calls`** — Call `report_progress` at each step of an operation that takes more than a few seconds. An app with no news looks the same as one that has stopped.
 - **`fail-loud-on-mcp`** — When a call fails or the cdd server is missing, show the person what failed and how to fix it. Drawing old state as if it were current misleads them into acting on it.
 

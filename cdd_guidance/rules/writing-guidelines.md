@@ -42,6 +42,7 @@ do not use AI jargon in place of actual meaningfully specific domain terms. you 
 - rows
 - binding
 - hydrate
+- marks (for what the installer reads on an operation: say annotation, `@agent_tool`, `@mcp`)
 - hosts (never for Guidance, a toolset, an operation, a tool, or instructions; MCP host and hook server keep those names) ; unless specfically appropriate
 update this list whenever I say this word is banned.
 
