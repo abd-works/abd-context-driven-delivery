@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Align Formats In Files App
 
-Map: [story-map.md](../../../.context/story-map.md#e-align-formats-in-files-app). Acceptance tests: `cdd_guidance/align/format_alignment_heavy_spec.py` for what the session answers on a real project, in process and through the cdd server; `cdd_guidance/align/format_alignment_spec.py` for the rules one object decides; `space/guidance_panel/app/file-explorer/format-alignment.spec.ts` for what only the page shows; `align-formats-in-files-app.story.ui_e2e_spec.py` beside this file for the page on its real server.
+Map: [story-map.md](../../../.context/story-map.md#e-align-formats-in-files-app). Acceptance tests: `cdd_guidance/align/format_alignment_heavy_spec.py` for what the session answers on a real project, in process and through the cdd server; `cdd_guidance/align/format_alignment_spec.py` for the rules one object decides; `panel/apps/file_explorer/format-alignment.spec.ts` for what only the page shows; `align-formats-in-files-app.story.ui_e2e_spec.py` beside this file for the page on its real server.
 
 ### Domain terms
 

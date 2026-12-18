@@ -20,7 +20,7 @@ section: body
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `space/guidance_panel/app/shared/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no Knowledge Graph app yet.
+> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `panel/apps/guidance_panel/shared/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no Knowledge Graph app yet.
 
 ## Examples
 
@@ -65,7 +65,7 @@ section: body
 
 #### Scenario: A class never opens itself in place
 
-Requested 2026-11-16 by the person: "don't code fold yourself! a class doesn't fold to itself; it folds across classes or methods". The line `class AppNotRegistered(KeyError):` opened a copy of AppNotRegistered inside AppNotRegistered. Only the graph finds callouts: `harness/graph/lines_reached_spec.py`; the page draws them: `space/guidance_panel/app/shared/source/reached-members.spec.ts`.
+Requested 2026-11-16 by the person: "don't code fold yourself! a class doesn't fold to itself; it folds across classes or methods". The line `class AppNotRegistered(KeyError):` opened a copy of AppNotRegistered inside AppNotRegistered. Only the graph finds callouts: `harness/graph/lines_reached_spec.py`; the page draws them: `panel/apps/guidance_panel/shared/source/reached-members.spec.ts`.
 
 *Given* the Files app shows ticket.py, which defines the class Ticket, and the graph is read  
 *When* the Person views the line `class Ticket:` and the lines of Ticket's own operations  
@@ -83,7 +83,7 @@ Requested 2026-11-16 by the person: "I can't find a single instance of code fold
 
 #### Scenario: A call inside a folded method opens in place once the method is unfolded
 
-Requested 2026-11-16 by the person: "I can't find a single instance of code folding where it's supposed to happen". In harness/apps/app.py, opened from the graph, AppServer.restart's line `if not self.stop():` opened AppServer.stop 0 px tall: opening the file folds every block, the `if` block's own body stayed folded once restart was unfolded, and Monaco gives no height to a view zone whose next line a fold hides. The page and Monaco's view zones: `space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx`; the real editor is checked by hand in the Files app.
+Requested 2026-11-16 by the person: "I can't find a single instance of code folding where it's supposed to happen". In harness/apps/app.py, opened from the graph, AppServer.restart's line `if not self.stop():` opened AppServer.stop 0 px tall: opening the file folds every block, the `if` block's own body stayed folded once restart was unfolded, and Monaco gives no height to a view zone whose next line a fold hides. The page and Monaco's view zones: `panel/apps/knowledge_graph/knowledge-graph-pane.test.tsx`; the real editor is checked by hand in the Files app.
 
 *Given* the Files app shows ticket.py from the graph with Ticket.delete folded, and the graph is read  
 *When* the Person unfolds Ticket.delete and opens the call `self.close()`, whose `if` block is still folded  
@@ -267,7 +267,7 @@ Changed by the person on 2026-11-16 ("only shade once; on expand, hide the callo
 
 #### Scenario: Open a callout in place on a rendered page
 
-Answered by the person on 2026-11-20 (round 3 of exploratory testing, r3-pixel-03 to 05): the Rendered view and the Source view both show callouts, and a callout is traversable as the graph tree is. The session answers each file's callouts (`session.file`, Open Linked Sections In Place in `switch_files_app_between_files_and_graph_story.test.md`); the page draws them: `space/guidance_panel/app/content-viewer/rendered-callouts.spec.ts`.
+Answered by the person on 2026-11-20 (round 3 of exploratory testing, r3-pixel-03 to 05): the Rendered view and the Source view both show callouts, and a callout is traversable as the graph tree is. The session answers each file's callouts (`session.file`, Open Linked Sections In Place in `switch_files_app_between_files_and_graph_story.test.md`); the page draws them: `panel/apps/content_viewer/rendered-callouts.spec.ts`.
 
 *Given* the Files app shows the story map rendered, its story *Add Book To Cart* linked to its scenario file, whose Given links the domain term *Book* to the domain model
 *When* the Person presses the mark at the end of *Add Book To Cart*'s line
@@ -303,7 +303,7 @@ Changed by the person's answer on 2026-11-20: a link to another file was left wh
 
 #### Scenario: Show the callouts the file view's filters select
 
-Answered by the person on 2026-11-20: which callouts show follows the file view's filters, the practices chosen and the graph's connectors. Changed the same day, in the third wave: the session decides it, by the filter that narrows the Knowledge Graph app's trees, and the page sends its filters with the read of the file and draws what comes back. What the session answers for each filter: Filter Callouts Like The Graph in `../switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md`. What the page sends, and that it reads its open files again when a filter changes: `space/guidance_panel/app/shared/files/file-callouts.spec.ts`, `files-page.spec.ts`.
+Answered by the person on 2026-11-20: which callouts show follows the file view's filters, the practices chosen and the graph's connectors. Changed the same day, in the third wave: the session decides it, by the filter that narrows the Knowledge Graph app's trees, and the page sends its filters with the read of the file and draws what comes back. What the session answers for each filter: Filter Callouts Like The Graph in `../switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md`. What the page sends, and that it reads its open files again when a filter changes: `panel/apps/guidance_panel/shared/files/file-callouts.spec.ts`, `files-page.spec.ts`.
 
 *Given* the Files app shows a scenario file whose Given links the domain model, a file of DDD, and observes an example
 *When* the Person turns DDD off
@@ -320,7 +320,7 @@ Answered by the person on 2026-11-20: which callouts show follows the file view'
 
 #### Scenario: Open a linked file beside the file it is linked from
 
-Requested by the person on 2026-11-25: a scenario links each domain term to its class in a module's model file, and the story map links each story to its scenario file, so a person reads the two side by side. A linked file opens in a pane to the right of the file it was linked from; there are never more than two. The page: `space/guidance_panel/app/shared/files/files-page.spec.ts` (Open Linked File Beside The File), `rendered-callouts.spec.ts` (Open A Linked File At Its Heading); the walk: `open-files-in-files-app.story.ui_e2e_spec.py`.
+Requested by the person on 2026-11-25: a scenario links each domain term to its class in a module's model file, and the story map links each story to its scenario file, so a person reads the two side by side. A linked file opens in a pane to the right of the file it was linked from; there are never more than two. The page: `panel/apps/guidance_panel/shared/files/files-page.spec.ts` (Open Linked File Beside The File), `rendered-callouts.spec.ts` (Open A Linked File At Its Heading); the walk: `open-files-in-files-app.story.ui_e2e_spec.py`.
 
 *Given* the Files app shows *Add Book To Cart*'s scenario file rendered, whose Given links the domain term *Book* to the domain model
 *When* the Person presses the link *Book*
@@ -335,7 +335,7 @@ Requested by the person on 2026-11-25: a scenario links each domain term to its 
 
 ## Story: Open Calls And Classes In Place
 
-Requested by the person on 2026-11-16: "we are being too aggressive on the shading and double shading, e.g. the callout label then the actual callout content. On expand, hide the callout label and show the content; on collapse, bring it back. Only shade once." Only the page shows it: `space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx`.
+Requested by the person on 2026-11-16: "we are being too aggressive on the shading and double shading, e.g. the callout label then the actual callout content. On expand, hide the callout label and show the content; on collapse, bring it back. Only shade once." Only the page shows it: `panel/apps/knowledge_graph/knowledge-graph-pane.test.tsx`.
 
 #### Scenario: Label a call while it is closed
 

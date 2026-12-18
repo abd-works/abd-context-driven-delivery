@@ -26,7 +26,7 @@ Git is the one record of change. Each accepted pass, each single-turn action and
 | The person, 2026-12-09 | "why do we need a correction log if we are putting it in git, shouldn't we choose one?"; git is kept, `corrections.log` goes |
 | `.context/main-sketch.md`, Track Changes | the scenarios below, sketched and accepted |
 | Canvas comment 8349d919, 2026-12-10 | "we dont have a commit viewer"; View Changes In Panel, as the existing Files app has a filter for changes and an icon showing their number; View Changes In every UI, the File Explorer turns changed files orange, the Content Viewer shows changes with a line to the left, "ALL viewers now need to show changes"; Push Change On Accept, the accepted change no longer appears and the repository has it |
-| `space/guidance_panel/app/shared/files/file-bar.ts`, `file-marks.ts` | the Files app today: This session lists the files the branch changed and counts them; a changed file and the folders holding it show in orange; each changed line gets a mark in the margin, its replaced lines on hover |
+| `panel/apps/guidance_panel/shared/files/file-bar.ts`, `file-marks.ts` | the Files app today: This session lists the files the branch changed and counts them; a changed file and the folders holding it show in orange; each changed line gets a mark in the margin, its replaced lines on hover |
 
 ---
 

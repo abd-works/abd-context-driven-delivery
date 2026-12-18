@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-Map: [story-map.md](../../../../.context/story-map.md#e-open-files-in-files-app). Acceptance tests: `harness/whiteboard/whiteboard_spec.py` and `space/session/practices/practice_session_output_spec.py` for what the session answers; `space/guidance_panel/app/shared/files/file-bar.spec.ts`, `files-page.spec.ts` (Open Whiteboard In Files App) and `whiteboard-canvas.spec.ts` for what only the page shows. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md).
+Map: [story-map.md](../../../../.context/story-map.md#e-open-files-in-files-app). Acceptance tests: `harness/whiteboard/whiteboard_spec.py` and `space/session/practices/practice_session_output_spec.py` for what the session answers; `panel/apps/guidance_panel/shared/files/file-bar.spec.ts`, `files-page.spec.ts` (Open Whiteboard In Files App) and `whiteboard-canvas.spec.ts` for what only the page shows. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md).
 
 ### Domain terms
 

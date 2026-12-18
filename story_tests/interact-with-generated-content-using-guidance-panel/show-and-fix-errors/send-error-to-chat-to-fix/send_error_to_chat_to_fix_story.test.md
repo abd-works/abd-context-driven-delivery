@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-Map: [story-map.md](../../../../.context/story-map.md#e-show-and-fix-errors). Acceptance tests: `tools/error_display/failure_spec.py` for what a failure answers (its kind's causes and its fix command); `space/guidance_panel/app/shared/files/failure-fixes.spec.ts` for what only the page shows; `send-failure-to-be-fixed.story.ui_e2e_spec.py` beside this file for the page on its real server. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md).
+Map: [story-map.md](../../../../.context/story-map.md#e-show-and-fix-errors). Acceptance tests: `tools/error_display/failure_spec.py` for what a failure answers (its kind's causes and its fix command); `panel/apps/guidance_panel/shared/files/failure-fixes.spec.ts` for what only the page shows; `send-failure-to-be-fixed.story.ui_e2e_spec.py` beside this file for the page on its real server. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md).
 
 ### Domain terms
 
@@ -13,7 +13,7 @@ Map: [story-map.md](../../../../.context/story-map.md#e-show-and-fix-errors). Ac
 - failure kind: the kind of failure a page or an action met, which holds the causes that kind most often has, the likeliest first: a file that cannot be shown, a link to a file or heading that is not there, the Knowledge Graph app that fails, a render action that fails, a generate action that fails, a session's workpath that is wrong or missing (*FailureKind*, `FAILURE_KINDS`).
 - fix command: what Fix sends to the chat, the debug session command with the fix chosen and, as its details, the failure, its context and its kind's causes to check first (`Failure.fix_command`, `space/session` `debug_session`).
 - Send fixes directly: the repository's one switch, on the guidance panel's last line and in the CDD Kanban's header, for how a fix or a comment reaches the chat chosen for messages: off, as it is until someone turns it on, it goes into the chat's prompt for the person to edit and send; on, it is sent to the chat (`space/session/fix_sending.py` *FixSending*, `fix-sending.send_directly`).
-- failure band: the band under the Files page's head that keeps each failure the page met, with Fix and its dismiss, until a person dismisses it (`space/guidance_panel/app/shared/files/failure-band-view.tsx`, `failure-fixes.ts` *FailureFixes*).
+- failure band: the band under the Files page's head that keeps each failure the page met, with Fix and its dismiss, until a person dismisses it (`panel/apps/guidance_panel/shared/files/failure-band-view.tsx`, `failure-fixes.ts` *FailureFixes*).
 
 ## Story: Send Error To Chat To Fix
 

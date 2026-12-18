@@ -147,7 +147,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 | Source | Note |
 |--------|------|
 | `.context/story-map.md:807-809` | Requested (2026-11-12, "same but for KG"): the status row lists the Graph app; a press installs, launches and opens it. What the graph shows of a session moved to Open Any UI (d45b29d8d): a practice writes in the folder the repository's `.context/config.json` names for it, not in roots a session chooses |
-| `space/guidance_panel/app/ports.json` | the Graph app's ports, 5173 to 5176 |
+| `panel/apps/guidance_panel/ports.json` | the Graph app's ports, 5173 to 5176 |
 | `space/session/sessions.py:268-313` | Observed: a call that names no chat, as the Graph app's do, works in the session open in its project: the ticket of the worktree it names, else the project's own open session, the one the board shows as active. Decided (2026-11-12): no field records the session activated last ([Graph](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#graph-extended)) |
 
 #### Scenario Outline: A press on the Graph app readies it by its status and opens it beside the chat
