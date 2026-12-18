@@ -205,6 +205,15 @@ function NodeReadView(read: NodeRead): ReactNode {
 // go, so the view's field shows the person's words rather than what the node holds.
 export type NodeEdited = { sent<T>(entry: NodeEntry, send: () => Promise<T>, readsAgain?: boolean): Promise<T | null>; refused(field: string): string | undefined }
 
+// What every page asks before it removes node: the question its Python node says (removal_question), word for word,
+// naming what goes with it; for a node no Python node has said one of, such as one whose add is still saving or a file
+// a page builds itself, the plain question from its kind and its name, so Delete never asks nothing.
+export function removalAsked(node: { name: string; type_label: string; removal_question: string }): string {
+  if (node.removal_question) return node.removal_question
+  const kind = node.type_label.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
+  return `Delete the ${kind} "${node.name}"? Are you sure?`
+}
+
 // What a practice's base view is handed by the node's view that builds on it; parts, the practice's own parts, which
 // the generated practice base view sets from what the practice keeps in its client folder.
 export type PracticeNodeViewProps = {

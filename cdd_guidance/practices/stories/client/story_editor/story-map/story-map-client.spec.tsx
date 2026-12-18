@@ -19,7 +19,7 @@ import { ScenarioEdits, type ScenarioData } from '@practices/stories/web/generat
 import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
-import { EntriesCaughtBy, type NodeEntered } from '@cdd/harness/graph/node-view'
+import { EntriesCaughtBy, removalAsked, type NodeEntered } from '@cdd/harness/graph/node-view'
 import { StoryMapClientGenerated, type FormatStateData, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
 import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
@@ -28,6 +28,7 @@ import { EnteredEdits, onMap } from './story-map-entered-edits'
 import { delivers, epicsShown, exampleColumns, incrementOf, keywordsTaken, lanes, newStep, referenceOf, type NodeReference, type StepKeyword } from './story-map-node-reading'
 import { StoryMapFailures } from './story-map-failures'
 import { ScenariosFilesOpened } from './story-map-scenarios-files'
+import { shownAdding } from './story-map-shown-edits'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
 
 const FILE = '.context/story-map.md'
@@ -3109,6 +3110,18 @@ describe('a node deleted on the page', () => {
     await openedPage({ '/show': ASKING }, CHAT)
     const asked = await pressDelete('Delete Epic')
     expect(asked.textContent).toContain('Delete the epic "Move Work Forward From Chat Bar", with 1 sub-epic and 1 story? Are you sure?')
+  })
+
+  // Card 17d7688e8ff0, fifth judge's fault 1: a node no read has answered yet, such as one whose add is still saving,
+  // says no question, and Delete asked nothing.
+  it('should ask the plain question from its kind and name for a node that says none', async () => {
+    await openedPage({}, CHAT)
+    const asked = await pressDelete('Delete Story')
+    expect(asked.textContent).toMatch(/^Delete the story "[^"]+"\? Are you sure\?/)
+  })
+
+  it('should ask the plain question for a sub-epic whose add is still saving', () => {
+    expect(removalAsked(shownAdding({ parent: SUB_EPIC, kind: 'epic', name: 'New Sub-Epic', read_path: 'being-named' }, FILE))).toBe('Delete the sub-epic "New Sub-Epic"? Are you sure?')
   })
 
   it('should delete the node through its own tool once the person says yes', async () => {

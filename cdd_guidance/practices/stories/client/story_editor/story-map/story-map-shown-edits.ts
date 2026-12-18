@@ -172,14 +172,14 @@ function cellEntered(path: string, field: string, text: string): ShownEdit {
 export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment' | 'step' | 'and'; name: string; before?: string; increment?: string; keyword?: StepKeyword; read_path: string }
 
 // The node an add shows while its save runs, as the data a saved node of its kind is sent with, carrying the path the
-// page shows it with.
+// page shows it with and its kind as its label, which Delete asks by until the graph says its question.
 export function shownAdding(adding: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData | StepData {
-  const node = { node_id: adding.read_path, name: adding.name, type: '', path: adding.read_path, read_path: adding.read_path, source: null, type_label: '', removal_question: '', practice: 'stories', file, file_named_by_tools: file, description_text: '' }
-  if (adding.kind === 'step' || adding.kind === 'and') return { ...node, type: 'Step', text: adding.name, keyword: adding.keyword ?? 'given', ands: [] }
-  if (adding.kind === 'story') return { ...node, type: 'Story', scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
-  if (adding.kind === 'scenario') return { ...node, type: 'Scenario', steps: [], examples: [] }
-  if (adding.kind === 'increment') return { ...node, type: 'Increment', stories: [] }
-  return { ...node, type: adding.parent ? 'SubEpic' : 'Epic', epics: [], stories: [] }
+  const node = (type: string) => ({ node_id: adding.read_path, name: adding.name, type, path: adding.read_path, read_path: adding.read_path, source: null, type_label: type, removal_question: '', practice: 'stories', file, file_named_by_tools: file, description_text: '' })
+  if (adding.kind === 'step' || adding.kind === 'and') return { ...node('Step'), text: adding.name, keyword: adding.keyword ?? 'given', ands: [] }
+  if (adding.kind === 'story') return { ...node('Story'), scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
+  if (adding.kind === 'scenario') return { ...node('Scenario'), steps: [], examples: [] }
+  if (adding.kind === 'increment') return { ...node('Increment'), stories: [] }
+  return { ...node(adding.parent ? 'SubEpic' : 'Epic'), epics: [], stories: [] }
 }
 
 // A node added, as the page shows it while it is named and saved: under its parent, and in the increment it was added
