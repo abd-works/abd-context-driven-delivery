@@ -26,6 +26,21 @@
 # Written as the clean_engineering overlay is: a relationship ends with its cardinality, a comment after an
 # attribute says what it means, and an attribute the base type already carries is narrowed under its own name.
 
+cddToolStory:
+  # recognised by: a story on the map whose steps a CDD tool carries out; the story itself, never a test of it
+  - fidelity: acceptance_tests
+  - is: stories.story    # the base story, with one named place for each test of it
+  - domainStory: cddDomainStory [1]    # the Python unit test of the tool; always there
+  - heavyStory: cddHeavyStory [0..1]    # one, when the domain story stubs something
+  - sharedStory: cddSharedStory [0..1]    # one, when an app shows the tool
+  - clientStory: cddClientStory [0..1]    # one, when a generated client or view is extended by hand
+  - serverStory: cddServerStory [0..1]    # one, when generated routes or an adapter is extended by hand
+  - e2eStory: cddE2eStory [0..1]    # one, when there is a shared story
+  where:
+    - each test is the other end of that test's states, so a story has at most one of each
+    - sharedStory is there exactly when clientStory, serverStory or e2eStory is
+    - e2eStory is there whenever sharedStory is
+
 cddSharedStory:
   # recognised by: a file named {story}.story.shared.ts in the story's folder
   - fidelity: acceptance_tests
