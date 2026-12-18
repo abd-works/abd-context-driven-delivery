@@ -288,6 +288,28 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
     });
   });
 
+  // Seventh judge of card 17d7688e8ff0, F4: a pane's own tree let go once the page's tree holds its trees for it.
+  describe('a tree let go while its whole read is out', () => {
+    it('should drop the read when it lands, holding no trees and saying it holds none, and read whole once shown again', async () => {
+      const reads = new HeldReads();
+      const { tree, shownPane } = treeWanting(reads, { current: STORIES });
+      tree.wantChecked();
+      await settled();
+      shownPane.current = false;
+      tree.wantChecked();
+      tree.letGo();
+      reads.out.splice(0).forEach((answer) => answer());
+      await settled();
+      const heldOnceLanded = [tree.trees.entries.length, tree.holdsWanted, tree.shown];
+      shownPane.current = true;
+      tree.wantChecked();
+      await settled();
+      reads.out.splice(0).forEach((answer) => answer());
+      await settled();
+      expect([heldOnceLanded, reads.asked.filter((asked) => asked === 'graph_trees').length, tree.trees.entries.length]).toEqual([[0, false, null], 2, 1]);
+    });
+  });
+
   describe("a whole read followed for the cdd server's progress", () => {
     it('should show each step the cdd server reports while the read is out, and that it reads no longer once it lands', async () => {
       const reads = new HeldReads();

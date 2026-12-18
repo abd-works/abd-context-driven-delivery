@@ -64,6 +64,9 @@ export interface TreeTaken {
 
 // The trees session.graph_trees answered, or none for no answer; an answer that names no trees throws, saying what it
 // answered, so a broken answer is told and never shown as an empty graph.
+// What a whole read says once the tree it was out for was let go: no trees, since it holds none.
+const NOTHING_HELD: TreeReadSaid = Object.freeze({ trees: [], rebuiltBecause: '', filesWaiting: 0 });
+
 export function treesAnswered(answer: unknown): TreeReadSaid {
   if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '', filesWaiting: 0 };
   const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown; files_waiting?: unknown };
@@ -94,6 +97,9 @@ export class TreeReading {
   // shown were asked for: a whole read asked before a change is read again.
   #answers = 0;
   #answersShown = 0;
+  // How many times the trees were let go: a whole read out when they were is dropped as it lands, so a tree let go
+  // holds no trees and says it holds none.
+  #lettings = 0;
   // Whether the trees were read for what the panes want yet: until then a change of it waits for the first read.
   #hasRead = false;
   // How many reads of the trees are out, the whole read out now, which another tree may take the trees of once it lands
@@ -339,15 +345,17 @@ export class TreeReading {
   // Reads the trees whole for readWith, with every branch the trees held, while isStill says the panes still want that
   // read; answers what the read said, or null when they wanted another read by the time it answered, which is then
   // made. readWith null reads nothing and shows no trees. A whole read asked once the edits seen through then had come
-  // lets go of them, and of the entries stale since.
+  // lets go of them, and of the entries stale since. A read out when the tree was let go is dropped, saying no trees.
   async read(readWith: TreeReadWith | null, isStill: () => boolean): Promise<TreeReadSaid | null> {
     const started = this.drawn.reading();
     const asked = this.missed.seen;
     const answers = this.#answers;
+    const lettings = this.#lettings;
     try {
       const reads = this.reads();
       const said = treesAnswered(readWith ? await reads.graphTrees(readWith.paths, readWith.filter) : null);
       const branches = readWith ? await Promise.all(this.trees.branchesHeld.map((nodeId) => reads.graphBranch(nodeId, readWith.paths, readWith.filter))) : [];
+      if (lettings !== this.#lettings) return NOTHING_HELD;
       if (!isStill()) return null;
       this.#shown = readWith;
       this.#answersShown = answers;
@@ -369,6 +377,7 @@ export class TreeReading {
 
   // Lets go of the trees held, and of the entries stale: shown again, they are read whole.
   letGo(): void {
+    this.#lettings += 1;
     this.#readKey = null;
     this.#stale.clear();
     this.readNothing();
