@@ -700,15 +700,6 @@ class StoryNode(PersistentNode, ABC):
 
     @mcp
     @agent_tool
-    def move_after(self, other: "StoryNode") -> "StoryMap":
-        """Move this node to just after other, a node of its own kind on the same story map, under other's parent, last
-        when other is the last of its siblings: as its move before other, then other's move before it, each a move
-        before kept in the change log (``PersistentNode.moved_after``); save the map and return it. Refused as
-        move_before refuses (*StoryMapEditRefused*)."""
-        return self.moved_after(other)
-
-    @mcp
-    @agent_tool
     @persisted
     def remove(self) -> "StoryMap":
         """Take this node, and everything under it, off its story map; save the map and return it. Each link from

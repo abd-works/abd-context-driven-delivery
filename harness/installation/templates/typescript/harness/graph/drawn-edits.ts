@@ -223,6 +223,8 @@ export class NodePlaces {
   // The node each path the page shows a node at stands for now, null for an add refused.
   #now = new Map<string, NamedNode | null>();
   #notAddedBecause = new Map<string, string>();
+  // The page's own paths of the nodes it added, each named by the place its add made.
+  #madeAt = new Set<string>();
 
   // node as its tools name it now; NodeNotAdded when its add was refused.
   named(node: NamedNode): NamedNode {
@@ -232,13 +234,24 @@ export class NodePlaces {
     return { file: node.file, read_path: this.pathNow(node.read_path) };
   }
 
-  // The path the node the page shows at path is named by now: the one an answer gave it or a node above it.
+  // The path the node the page shows at path is named by now: the one an answer gave it or the nearest node above it,
+  // asked of each path above it in turn, nearest first, so a page that made many edits asks only as many places as the
+  // node is deep, never every place kept.
   pathNow(path: string): string {
-    const now = this.#now.get(path);
-    if (now) return now.read_path;
-    const above = [...this.#now.keys()].filter((each) => path.startsWith(`${each}/`)).sort((one, other) => other.length - one.length)[0];
-    const aboveNow = above === undefined ? null : this.#now.get(above);
-    return aboveNow ? `${aboveNow.read_path}${path.slice(above!.length)}` : path;
+    for (let above = path; above; above = above.slice(0, Math.max(above.lastIndexOf('/'), 0))) {
+      const now = this.#now.get(above);
+      if (now) return `${now.read_path}${path.slice(above.length)}`;
+    }
+    return path;
+  }
+
+  // The tree read again: it shows every node where the graph names it, so no place a rename or a move gave is kept any
+  // more. A node added keeps the place its add made at the page's own path, and an add refused stays refused, since no
+  // node read has the page's own path it was shown at, and a Retry of the add's move still names it by that path. A
+  // page calls it once a read lands with no edit of its still saving, which would name its node by a place the read
+  // does not hold.
+  readAgain(): void {
+    for (const [path, now] of this.#now) if (now && !this.#madeAt.has(path)) this.#now.delete(path);
   }
 
   // The path a new node is placed by, such as the node it is added before: none when that node's add was refused.
@@ -275,6 +288,7 @@ export class NodePlaces {
     if (!made) return null;
     const node = { file: made.file_named_by_tools, read_path: made.path };
     this.#now.set(path, node);
+    this.#madeAt.add(path);
     return node;
   }
 

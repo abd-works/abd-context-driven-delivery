@@ -92,3 +92,30 @@ describe('a node added under the epic nested two deep, the epic then renamed', (
     expect(places.named({ file: FILE, read_path: 'adding-1' }).read_path).toBe('sell-books/fill-cart/choose-books/gift-a-book');
   });
 });
+
+// From the judge of card f997629e01a8: the places were never let go, and every path a page drew asked every place kept.
+describe('the places kept once the page reads the tree again', () => {
+  it('should name a node where the read put it, holding none of the places kept before it', () => {
+    const places = new NodePlaces();
+    places.answered({ file: FILE, read_path: PICK_BOOKS }, answered('changed', 'sell-books/fill-cart/choose-books'));
+    places.readAgain();
+    expect(places.pathNow(`${PICK_BOOKS}/add-book-to-cart`)).toBe(`${PICK_BOOKS}/add-book-to-cart`);
+  });
+
+  it('should still refuse a node whose add was refused, since the read holds no node of the page\'s own path', () => {
+    const places = new NodePlaces();
+    places.notMade('adding-1', 'A story of that name is on the map already.');
+    places.readAgain();
+    expect(() => places.named({ file: FILE, read_path: 'adding-1' })).toThrow(NodeNotAdded);
+  });
+});
+
+describe('the places of a page that made a thousand edits since it read the tree', () => {
+  it('should name a node under the last of them at once, asking only the nodes above it', () => {
+    const places = new NodePlaces();
+    for (let each = 0; each < 1000; each += 1) places.made(`adding-${each}`, answered('made', `sell-books/epic-${each}`));
+    const started = performance.now();
+    for (let each = 0; each < 1000; each += 1) places.pathNow(`adding-${each}/story-${each}`);
+    expect({ named: places.pathNow('adding-999/story-1'), fast: performance.now() - started < 20 }).toEqual({ named: 'sell-books/epic-999/story-1', fast: true });
+  });
+});

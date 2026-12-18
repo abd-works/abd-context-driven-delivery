@@ -18,7 +18,7 @@ from cdd_guidance.practices.ddd.reading.graph_reading import DddReading
 from cdd_guidance.practices.ux.model.graph_reading import UxReading
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, NavComponent, Screen, Transition
 from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
-from cdd_guidance.practices.stories.model.story_map import CellLinks, Example, Increment, Step
+from cdd_guidance.practices.stories.model.story_map import CellLinks, Example, Increment, Step, StoryNode
 from cdd_guidance.practices.stories.model.term_links import ModelLinks
 
 from harness.agent_tools.agent_tools import ToolsetMembers
@@ -112,6 +112,14 @@ with description("a kind of persistent node that declares what is edited of it")
 
     with it("should move after another node of its kind under the same parent, in one edit where a page sent two moves"):
         expect(asked_by(Shelf, "move_after", "the shelf at bookcase/poetry/shelf-2")).to(equal(("the shelf at bookcase/poetry/shelf-2",)))
+
+    with it("should give move_after, once from the base, to a kind whose move_before is written by hand: a story's, an aggregate's and a class's"):
+        expect({kind.__name__: ("move_after" in ToolsetMembers.of(kind).tool_names, mcp.annotates(kind.move_after)) for kind in (StoryNode, Aggregate, OoadClass)}).to(
+            equal({"StoryNode": (True, True), "Aggregate": (True, True), "OoadClass": (True, True)}))
+
+    with it("should take the node an aggregate and a class move after as one of their own kind, and answer what their move_before answers"):
+        expect({kind.__name__: (inspect.signature(kind.move_after).parameters["other"].annotation.__qualname__, inspect.signature(kind.move_after).return_annotation == inspect.signature(kind.move_before).return_annotation) for kind in (Aggregate, OoadClass)}).to(
+            equal({"Aggregate": ("Aggregate", True), "OoadClass": ("OoadClass", True)}))
 
     with it("should take the node it moves before as one of its own kind"):
         expect(inspect.signature(Shelf.move_before).parameters["other"].annotation).to(be(Shelf))

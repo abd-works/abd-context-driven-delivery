@@ -459,6 +459,9 @@ class PersistentNode(ModelNode):
         for tool in DeclaredTools(cls, PersistentNode).made():
             if tool.__name__ not in vars(cls):
                 setattr(cls, tool.__name__, mcp(agent_tool(persisted(tool))))
+        if "move_before" in vars(cls) and "move_after" not in vars(cls):
+            answers = inspect.signature(cls.move_before).return_annotation
+            cls.move_after = mcp(agent_tool(DeclaredTools(cls, answers).move_after()))
 
     @property
     @data_field(key="practice")

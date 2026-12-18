@@ -143,9 +143,6 @@ class DeclaredTools:
         def move_before(self: PersistentNode, other: PersistentNode) -> PersistentNode:
             return self.moved_before(other)
 
-        def move_after(self: PersistentNode, other: PersistentNode) -> PersistentNode:
-            return self.moved_after(other)
-
         def remove(self: PersistentNode) -> PersistentNode:
             return self.removed()
 
@@ -154,13 +151,26 @@ class DeclaredTools:
                          f"writes it and on the knowledge graph; answer the {self._called} (``PersistentNode.moved_before``). other is "
                          f"named by its path. Other under another {holders}, or in another file, is refused before any line is written "
                          "(*OwnLinesNotWritten*).")
-        yield self._tool(move_after, {"other": self._kind},
-                         f"Move this {self._called} to just after other, {_with_article(self._called)} of the same {holders}, last when "
-                         f"other is the last of them, as its move before other then other's move before it, the call naming this "
-                         f"{self._called} as the node it edited (``PersistentNode.moved_after``). other is named by its path. Refused as move_before refuses.")
         yield self._tool(remove, {},
                          f"Take this {self._called}, with every node under it, out of its {holders} in each format that writes it and "
                          f"off the knowledge graph; answer the {self._called} taken out (``PersistentNode.removed``).")
+
+    def move_after(self) -> Callable[..., Any]:
+        """The kind's ``move_after`` tool, made once here for every kind whose own class has a ``move_before``, declared
+        from ``ordered_under`` or written by hand as a practice's is (a story's, an aggregate's, a class's): its move
+        before other, then other's move before it, each kept in the change log as the move before it is, so the tool
+        itself is not kept as an edit of its own. It answers what its kind's ``move_before`` answers and takes other as
+        a node of its kind, as that tool does, so the generated ``{Kind}Edits.moveAfter`` names other as
+        ``moveBefore`` does."""
+
+        def move_after(self: PersistentNode, other: PersistentNode) -> Any:
+            return self.moved_after(other)
+
+        return self._tool(move_after, {"other": self._kind},
+                          f"Move this {self._called} to just after other, {_with_article(self._called)} of its own kind, last when other is "
+                          f"the last of its siblings, as its move before other then other's move before it, the call naming this "
+                          f"{self._called} as the node it edited (``PersistentNode.moved_after``). other is named by its path. Refused "
+                          "as move_before refuses, before any line is written.")
 
     def _new_child(self, child: str, fields: Mapping[str, type]) -> Callable[..., Any]:
         called = _words(child)

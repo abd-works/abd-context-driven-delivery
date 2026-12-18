@@ -516,13 +516,6 @@ class Aggregate(SectionNode, Module):
 
     @mcp
     @agent_tool
-    def move_after(self, other: Aggregate) -> Aggregate:
-        """Move this aggregate to just after other under the same parent, last when other is the last there: its move
-        before other, then other's move before it, each kept as a move before (``PersistentNode.moved_after``)."""
-        return self.moved_after(other)
-
-    @mcp
-    @agent_tool
     @persisted
     def move_before(self, other: Aggregate) -> Aggregate:
         """Move this aggregate to just before other under the same parent, with every node headed under it, in each
