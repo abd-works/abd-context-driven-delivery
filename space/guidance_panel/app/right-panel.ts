@@ -3,6 +3,7 @@ import type { ViolationData } from '@cdd/harness/graph/graph';
 import type { ViolationsReportData } from '@cdd/space/session/session';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import type { CddProgress } from '@cdd/cdd-shared';
+import { ReadInTurn } from '@cdd/cdd-browser-api';
 
 import type { FilesPage } from './shared/files/files-page';
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from './shared/source/violation-prompt';
@@ -78,7 +79,7 @@ export class RightPanel {
     const opening = ++this.opened;
     this.logNow = [];
     this.show({ practice, fidelities, answered: null, failure: '' });
-    void this.followProgress(opening);
+    this.followProgress(opening);
     let answered: ViolationsReportData | null = null;
     let failure = '';
     try {
@@ -90,19 +91,22 @@ export class RightPanel {
     if (opening === this.opened) this.show({ practice, fidelities, answered, failure });
   }
 
-  // Adds each new step the cdd server tells to the log while the report opening started is read. A read of the
-  // progress that fails is left out: the report itself still answers or fails.
-  private async followProgress(opening: number): Promise<void> {
+  // Adds each new step the cdd server tells to the log while the report opening started is read, one read in turn
+  // (ReadInTurn): the next PROGRESS_EVERY_MS after one that answered, longer after each that failed, none on a hidden
+  // page. A read of the progress that fails is left out: the report itself still answers or fails.
+  private followProgress(opening: number): void {
     const isUnderWay = () => opening === this.opened && this.isReading;
-    while (isUnderWay()) {
-      const steps = await this.files.api.post<CddProgress[]>('/cdd/progress', {}).catch(() => null);
+    const reads: ReadInTurn = new ReadInTurn(async () => {
+      const steps = isUnderWay() ? await this.files.api.post<CddProgress[]>('/cdd/progress', {}).catch(() => null) : [];
       const newest = steps?.at(-1)?.message;
       if (newest && isUnderWay() && this.logNow.at(-1) !== newest) {
         this.logNow = [...this.logNow, newest];
         this.show({ ...(this.shownNow as ShownReport) });
       }
-      await new Promise((resolve) => setTimeout(resolve, PROGRESS_EVERY_MS));
-    }
+      if (!isUnderWay()) reads.stop();
+      return steps !== null;
+    }, PROGRESS_EVERY_MS);
+    void reads.asked();
   }
 
   // Fix on violations the panel lists: the session's comments comment on the lines each rule breaks in each file and send

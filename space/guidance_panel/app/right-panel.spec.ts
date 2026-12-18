@@ -129,4 +129,21 @@ describe('the right panel', () => {
       expect(panel.report?.fidelities).toEqual(['scenarios']);
     });
   });
+
+  // The judge of card 17d7688e8ff0, F5: the progress was read every 400 ms while the report was read, the server down
+  // or not; it reads through the base's ReadInTurn, which waits longer after each read that fails.
+  describe('while the session reads the report and the progress read fails', () => {
+    it('should read the progress again after waits that grow, never every 400 ms', async () => {
+      vi.useFakeTimers();
+      try {
+        let reads = 0;
+        const page = { session: { openReport: () => new Promise(() => undefined) }, api: { post: async () => { reads += 1; throw new Error('the cdd server is restarting'); } } } as unknown as FilesPage;
+        void new RightPanel(page).openReport('stories', 'story_map');
+        await vi.advanceTimersByTimeAsync(7_000);
+        expect(reads).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

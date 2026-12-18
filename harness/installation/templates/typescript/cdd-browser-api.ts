@@ -123,7 +123,8 @@ export class ReadInTurn {
 
   constructor(
     private readonly read: () => Promise<boolean>,
-    private readonly answeredWaitMs: number | null,
+    // The wait after a read that answered, none to read again only when asked; or what gives it as each read ends.
+    private readonly answeredWait: number | null | (() => number | null),
     private readonly failedWaits: (failedBefore: number) => number | null = CallingAgain.atWaits(READ_AGAIN_AFTER_FAILURES_MS),
     private readonly page: PageShown = DOCUMENT_SHOWN,
   ) {}
@@ -149,8 +150,9 @@ export class ReadInTurn {
   // once, and none on a hidden page until it is shown again.
   later(): void {
     if (this.stopped || this.out || this.next) return
-    if (this.answeredWaitMs === null) return
-    this.next = setTimeout(() => this.timedRead(), this.answeredWaitMs)
+    const wait = this.answeredWaitMs
+    if (wait === null) return
+    this.next = setTimeout(() => this.timedRead(), wait)
   }
 
   // Reads no more, as when the page that read is closed.
@@ -193,11 +195,18 @@ export class ReadInTurn {
     this.waitingToBeShown ??= this.page.onShown(() => void this.asked())
   }
 
-  // How long until the next read: after a failure, the failed waits' next, past the last as long as after a read that
-  // answered, or the last failed wait when nothing reads again after an answer; none after an answer with no wait.
+  // The wait after a read that answered, as it stands now.
+  private get answeredWaitMs(): number | null {
+    return typeof this.answeredWait === 'function' ? this.answeredWait() : this.answeredWait
+  }
+
+  // How long until the next read: after a failure, the failed waits' next, and past the last the longer of the last
+  // failed wait and the wait after a read that answered, so a server that is down is never asked more often than that;
+  // none after an answer with no wait.
   private waitAfterRead(): number | null {
     if (!this.failedInARow) return this.answeredWaitMs
-    return this.failedWaits(this.failedInARow - 1) ?? this.answeredWaitMs ?? READ_AGAIN_AFTER_FAILURES_MS.at(-1)!
+    const last = READ_AGAIN_AFTER_FAILURES_MS.at(-1)!
+    return this.failedWaits(this.failedInARow - 1) ?? Math.max(this.answeredWaitMs ?? last, last)
   }
 }
 

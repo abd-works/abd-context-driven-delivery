@@ -7,6 +7,7 @@
  * Story: Render Practice Graph In Practice Explorer (.context/story-map.md, Explore Content With Practice Explorer).
  */
 import { act, cleanup, render, screen } from '@testing-library/react'
+import { READ_AGAIN_AFTER_FAILURES_MS } from '@cdd/cdd-browser-api'
 import { useEffect, useReducer, useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -622,13 +623,13 @@ describe('Render Practice Graph In Practice Explorer', () => {
     it('When the guidance panel reads the chosen stages and practices again and they answer', async () => {
       server.selectionFailure = ''
       from = server.asked.length
-      act(() => vi.advanceTimersByTime(1_000))
+      act(() => vi.advanceTimersByTime(READ_AGAIN_AFTER_FAILURES_MS[0]!))
       await settled()
       expect(server.askedSince(from, /graph-filter$/)).toBe(1)
     })
 
     it('Then once 10 seconds pass with no answer of what they show, the pane says the guidance panel has not answered its choice of stages, practices and formats', async () => {
-      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS - 1_000))
+      act(() => vi.advanceTimersByTime(PANEL_WAIT_LIMIT_MS - READ_AGAIN_AFTER_FAILURES_MS[0]!))
       await settled()
       expect(statusSaid()).toContain(PANEL_UNANSWERED_SAID)
     })

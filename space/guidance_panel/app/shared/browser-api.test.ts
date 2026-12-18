@@ -202,6 +202,34 @@ describe('A read a page makes again and again, in turn', () => {
     });
   });
 
+  // The judge of card 17d7688e8ff0, F5: past its failed waits a read that kept failing was made again after the wait an
+  // answer gives, such as 400 ms for the cdd server's progress, so a server that is down was asked over and over.
+  describe('whose read keeps failing past its failed waits', () => {
+    it('should read again after the last failed wait, never sooner, though an answer waits less', async () => {
+      const started: number[] = [];
+      const reads = new ReadInTurn(async () => { started.push(Date.now()); return false; }, 400);
+      const start = Date.now();
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(2_000 + 4_000 + 8_000 + 16_000 + 32_000 + 32_000);
+      expect(started.map((at) => at - start)).toEqual([0, 2_000, 6_000, 14_000, 30_000, 62_000, 94_000]);
+    });
+  });
+
+  // The judge of card 17d7688e8ff0, F5: whether a read is made again after one that answered can hang on what it
+  // answered, as the session's comments are read again only while one is with a chat.
+  describe('given a wait the answer decides', () => {
+    it('should read again after the wait while it gives one, and no more once it gives none', async () => {
+      let started = 0;
+      let isWaiting = true;
+      const reads = new ReadInTurn(async () => { started += 1; return true; }, () => (isWaiting ? 2_000 : null));
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(3_000);
+      isWaiting = false;
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(started).toBe(3);
+    });
+  });
+
   describe('whose read answered', () => {
     it('should read again only once the wait it was given has passed', async () => {
       let started = 0;

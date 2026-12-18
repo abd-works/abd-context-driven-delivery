@@ -1,14 +1,10 @@
 import { SessionClientGenerated, type GuidanceSelectionData, type SessionData } from '@cdd/space/session/session';
 import type { SelectionPart } from '@session-practices/guidance-selection-view';
 
+import { ReadInTurn } from '@cdd/cdd-browser-api';
+
 import type { PageApi } from './page-api';
 import type { PanelCalls } from './panel-calls';
-
-// How long the panel waits before it reads the guidance selection again after a read failed, as while the cdd server
-// restarts, so a server that is down is not asked many times a second.
-const RETRY_MILLISECONDS = 1_000;
-
-const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 // The reads of the choice the panes that show the graph wait on, each by what it is, as its failure says it.
 const STAGES_READ = 'Reading the stages and practices';
@@ -37,6 +33,9 @@ export class SelectionFollowed {
   private filterReading: Promise<void> | null = null;
   // The read of the stages and practices under way, so a Retry waits on it rather than asking again; null while none runs.
   private stagesReading: Promise<boolean> | null = null;
+  // The reads of the session followed, one in turn (ReadInTurn): each waits for the next change once the stages are read,
+  // the next made as one answers, and longer after each that failed, as while the cdd server restarts.
+  private stagesReads: ReadInTurn | null = null;
 
   constructor(
     private readonly api: PageApi,
@@ -61,8 +60,10 @@ export class SelectionFollowed {
     this.graphFilter = null;
     this.graphCounted = null;
     this.stagesReading = null;
-    this.generation += 1;
-    void this.followFrom(this.generation);
+    const generation = ++this.generation;
+    this.stagesReads?.stop();
+    this.stagesReads = new ReadInTurn(() => this.readStages(generation), 0);
+    void this.stagesReads.asked();
   }
 
   // A press on a stage, practice, collection or format group. The session decides what it changes: a format group is
@@ -76,22 +77,13 @@ export class SelectionFollowed {
   // The stages and practices are read when they are missing, at once rather than at the next try, or their read under way
   // waited on; the graph filter is read when it is missing, or waited on while its read runs.
   async readMissing(): Promise<void> {
-    if (!this.guidance) return void (await (this.stagesReading ?? this.readStages(this.generation)));
+    if (!this.guidance) return void (await (this.stagesReading ?? this.stagesReads?.asked()));
     if (this.graphFilter !== null) return;
     await (this.filterReading ?? this.readGraphFilter(this.guidance.version, this.generation));
   }
 
   private sessionClient(): SessionClientGenerated {
     return new SessionClientGenerated(this.api, this.session);
-  }
-
-  // One waiting read after another, so a press made on the chat bar or in another window draws here at once; it stops
-  // when another session is followed. A read a Retry started meanwhile is waited on rather than asked again.
-  private async followFrom(generation: number): Promise<void> {
-    while (generation === this.generation) {
-      const isRead = await (this.stagesReading ?? this.readStages(generation));
-      if (!isRead) await wait(RETRY_MILLISECONDS);
-    }
   }
 
   // Reads the open session's stages and practices, waiting for the next change once they are read; kept as the read under

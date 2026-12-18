@@ -2,7 +2,7 @@ import type { NodeData } from '@cdd/harness/graph/graph'
 import { FileCommentsClientGenerated, type FileCommentData, type SubjectCommentData } from '@cdd/space/session/files/file-comments'
 import type { CommentComposing, CommentHandling, CommentTarget } from '@comment-box/comment-box-view'
 
-import { DOCUMENT_SHOWN } from '@cdd/cdd-browser-api'
+import { ReadInTurn } from '@cdd/cdd-browser-api'
 
 import type { FilesPage } from './files-page'
 import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'
@@ -19,15 +19,14 @@ export const SENT_REFRESH_MILLISECONDS = 2_000
 // it are Python's (FileComments); a send goes to the chat the guidance panel chose.
 export class SessionComments implements CommentHandling {
   readonly client: FileCommentsClientGenerated
-  private readAgainTimer: ReturnType<typeof setTimeout> | null = null
-  // Lets go of waiting for the page to be shown again, while a read again waits for it.
-  private waitingToBeShown: (() => void) | null = null
+  // The reads while something follows the comments, one in turn (ReadInTurn): again SENT_REFRESH_MILLISECONDS after one
+  // that answered while a comment is with a chat, longer after each that failed, none on a hidden page; none while
+  // nothing follows them.
+  private reads: ReadInTurn | null = null
   // The state of each comment as last read, by its anchor, with the file it is on.
   private statesRead: Map<string, { state: string; file: string }> | null = null
   // Who shows the comments now: the guidance panel, a pane of files. The comments are asked for again only while one does.
   private followers = 0
-  // Which ask is the latest: an ask answered after a newer one, or after the last follower left, asks nothing more.
-  private asking = 0
   // Whether the last read failed, so no view says there are no comments when they could not be read; the reason itself
   // is told on the error icon alone.
   private hasFailed = false
@@ -41,6 +40,7 @@ export class SessionComments implements CommentHandling {
   // once nothing else follows them, they are asked for no more, even by an ask already on its way.
   follow(): () => void {
     this.followers += 1
+    this.reads ??= new ReadInTurn(() => this.readOnce(), () => (this.every.some(comment => comment.state === 'sent') ? SENT_REFRESH_MILLISECONDS : null))
     void this.read()
     let isFollowing = true
     return () => {
@@ -53,28 +53,25 @@ export class SessionComments implements CommentHandling {
 
   // Reads every comment again, as the page starts and whenever it reads the files it shows again, so one another window
   // made shows; and, while something follows them, again every two seconds while a comment is with a chat, so the panel
-  // shows it processed once the chat has worked on it. A read that fails is said, and asked again while a comment was
-  // with a chat, so the panel still shows it processed once the server answers.
+  // shows it processed once the chat has worked on it. A read that fails is said, and asked again after waits that grow
+  // while something follows them, so the panel still shows it processed once the server answers.
   async read(): Promise<void> {
-    this.stopReading()
-    const ask = this.asking
+    if (this.reads) await this.reads.asked()
+    else await this.readOnce()
+  }
+
+  // One read of the comments: whether it answered.
+  private async readOnce(): Promise<boolean> {
     try {
       await this.client.show()
       this.failed(false)
       this.stateRead()
+      return true
     } catch (failure) {
       this.page.notices.fail(`The session's comments were not read: ${reasonOf(failure)}`, 'Reading the comments of the session open in the guidance page')
       this.failed(true)
+      return false
     }
-    if (ask !== this.asking || !this.followers) return
-    if (this.every.some(comment => comment.state === 'sent')) this.readAgainTimer = setTimeout(() => this.readAgainShown(), SENT_REFRESH_MILLISECONDS)
-  }
-
-  // The read again a wait ends in: at once on a page that is shown, else once it is shown again, since nobody sees it.
-  private readAgainShown(): void {
-    this.readAgainTimer = null
-    if (!DOCUMENT_SHOWN.isHidden) return void this.read()
-    this.waitingToBeShown = DOCUMENT_SHOWN.onShown(() => void this.read())
   }
 
   // The comments as just read: the files of those whose state changed since the last read are told to what the
@@ -110,11 +107,8 @@ export class SessionComments implements CommentHandling {
   }
 
   private stopReading(): void {
-    this.asking += 1
-    if (this.readAgainTimer) clearTimeout(this.readAgainTimer)
-    this.readAgainTimer = null
-    this.waitingToBeShown?.()
-    this.waitingToBeShown = null
+    this.reads?.stop()
+    this.reads = null
   }
 
   // Every comment, on lines and then on nodes, each with what it is on in Python's words; none until they are read.

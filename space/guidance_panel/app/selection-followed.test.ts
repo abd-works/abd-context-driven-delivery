@@ -35,4 +35,21 @@ describe("The guidance panel's selection", () => {
       expect(followed.guidance?.version).toBe(3);
     });
   });
+
+  // The judge of card 17d7688e8ff0, F5: a failed read was made again every second while the server was down; the
+  // selection is followed through the base's ReadInTurn, which waits longer after each read that fails.
+  describe('with the session not answering', () => {
+    it('should read the selection again after waits that grow, never every second', async () => {
+      vi.useFakeTimers();
+      try {
+        let reads = 0;
+        const api = { post: vi.fn(async () => { reads += 1; throw new Error('the cdd server is restarting'); }) } as unknown as PageApi;
+        new SelectionFollowed(api, new PanelCalls(() => undefined)).follow({ name: 'graph-fixes' } as never);
+        await vi.advanceTimersByTimeAsync(7_000);
+        expect(reads).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

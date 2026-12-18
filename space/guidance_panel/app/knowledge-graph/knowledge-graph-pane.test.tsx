@@ -857,7 +857,10 @@ it("should load the open session's graph as it opens and show its classes", asyn
   await expand(user, 'clean_engineering');
   await expand(user, 'account');
   expect(screen.getByText('AccountCredentials')).toBeTruthy();
-  expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress' && operation !== 'since' && operation !== 'graph_changes_after' && !WINDOW_OPERATIONS.includes(operation))).toEqual([
+  // The graph's reads alone: each pane's window asks its id (new_window_id) whenever it starts, and the nodes opened are
+  // kept for the page once the person pauses (graph_nodes_shown), neither a read of the graph.
+  const notReads = ['progress', 'since', 'graph_changes_after', 'new_window_id', 'graph_nodes_shown', ...WINDOW_OPERATIONS];
+  expect(calls.map((call) => call.operation).filter((operation) => !notReads.includes(operation))).toEqual([
     'graph_trees',
     'graph_branch',
   ]);
