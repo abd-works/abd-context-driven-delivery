@@ -233,7 +233,7 @@ Base components <<Fixed>>
 
 #### The app
 
-The guidance panel, `panel/apps/guidance_panel/`, is the app that draws the session. Its page, `GuidancePage` in `guidance-page.tsx`, makes a `GuidancePanel` (`guidance-panel.ts`), which imports `SessionClientGenerated` from `@cdd/space/session/session`, reads the session with `show()`, and hands the session's data to `GuidancePanelView` (`guidance-panel-view.tsx`) to draw. The app holds the page and where its panes sit; it decides nothing about the session.
+The guidance panel, `panel/apps/guidance_panel/`, is the app that draws the session. `page.ts` makes one `GuidancePanel` (`guidance-panel.ts`), which imports `SessionClientGenerated` from `@cdd/space/session/session`, reads the session with `show()`, and hands the session's data to `GuidancePanelView` (`guidance-panel-view.tsx`), which the page `GuidancePage` (`guidance-page.tsx`) draws. The app holds the page and where its panes sit; it decides nothing about the session.
 
 ### Realizations
 
@@ -273,8 +273,7 @@ Nothing generated is edited by hand. Change the Python, install again, and every
 
 ```realization
 // load: the guidance panel, the app, opens on a session
-GuidancePage                                                        // panel/apps/guidance_panel/guidance-page.tsx, the app's page
-  -> panel = new GuidancePanel(api)                                 // guidance-panel.ts, holds what the app's panes show
+panel = new GuidancePanel(pageApi, link, fail)                      // panel/apps/guidance_panel/page.ts makes it once; guidance-panel.ts holds what the app's panes show
 panel.readOwnSession()
   -> session = SessionClientGenerated.named(api, name)
   -> SessionData = session.show()
