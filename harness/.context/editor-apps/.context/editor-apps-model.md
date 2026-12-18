@@ -448,7 +448,7 @@ The file a story map was opened from in a session, and the one owner of its writ
 
 ## panel/apps/story_ui
 
-The Story UI editor, moved from its own repository (`C:/dev/story-ui`) beside the Stories practice, then from `stories/app` into the practice's `client/` (2026-12-17), as `client-beside-the-model` places every app. It keeps no domain, no store and no routes of its own:
+The Story UI editor, moved from its own repository (`C:/dev/story-ui`) beside the Stories practice, then from `stories/app` into the practice's `client/` (2026-12-17), and from there to `panel/apps/story_ui/` (2026-12-18), where every app sits; the install writes each Stories node's generated client and views into `cdd_guidance/practices/stories/web/generated/`, and the Story UI draws Stories nodes through the practice's presentation, `cdd_guidance/practices/stories/web/story_ui/`. It keeps no domain, no store and no routes of its own:
 
 - `story-map/story-map-client.ts` — *StoryMapClient* extends the generated `StoryMapClientGenerated` with what only the page knows: which node client an id the views hand back takes, and how a drag the views report as a new order becomes one `move_before`. Every edit is drawn at once and said Saving, Saved or not saved through the shared *DrawnEdits* (`harness/graph/drawn-edits.ts, written by the installer beside the graph's client and imported as @cdd/harness/graph/drawn-edits`), as the Knowledge Graph's and the Node Editor's are.
 - `story-map/story-map-api.ts` — *StoryMapApi*, the page's `CddApi` over the board's server; a failed call says what failed and how to fix it, answers null, and the page keeps the map Python last sent (`fail-loud-on-mcp`).
