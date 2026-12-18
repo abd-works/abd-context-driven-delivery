@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { blankExplorerEntryData, type BatchAnsweredData } from '@cdd/harness/graph/graph';
 import { DrawnEdits, NodeNotAdded, NodePlaces, PageSending } from '@cdd/harness/graph/drawn-edits';
+import { RefusedEntries } from '@cdd/harness/graph/node-view';
 
 // Card f997629e01a8: every page names a node's next edit by the path graph.batch's answer gave it, kept once in the base
 // (NodePlaces), where the Story UI kept its own record of paths (madeAs, namedNow, pathNow) and the trees their own.
@@ -290,5 +291,19 @@ describe('the places of a page with a pane put on it again', () => {
       list.read('read again', list.reading());
       expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
     });
+  });
+});
+
+// Fault 3 of the third judge of card 5257b958bc64: the page keeps what the person typed in a refused entry by the node's
+// place (RefusedEntries), following each node an answer moves; an add's answer was not told, so words typed on a node
+// whose add was still saving stayed at the page's own path and were lost once the add answered at the graph's.
+describe('the words typed on a node whose add is still saving, its add answered at another path', () => {
+  it('should be kept at the path the add made the node at', () => {
+    const places = new NodePlaces();
+    const entries = new RefusedEntries();
+    entries.namedBy(places);
+    entries.keep('adding-1', 'name', 'Choose Books', {});
+    places.made('adding-1', answered('made', `${PICK_BOOKS}/choose-books`));
+    expect(entries.kept(`${PICK_BOOKS}/choose-books`, 'name')).toBe('Choose Books');
   });
 });

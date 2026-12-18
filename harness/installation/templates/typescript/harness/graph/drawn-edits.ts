@@ -559,12 +559,15 @@ export class NodePlaces {
     return { from, to: to.read_path };
   }
 
-  // The node the add shown at path made, as the answer's made names it; none when the answer made none.
+  // The node the add shown at path made, as the answer's made names it; none when the answer made none. Those following
+  // are told it is there now, as for a node moved, so words typed on it while its add saved follow it (third judge of
+  // card 5257b958bc64, fault 3).
   made(path: string, answer: BatchAnsweredData): NamedNode | null {
     const made = answer.edits[0]?.made?.[0]?.entry.node;
     if (!made) return null;
     const node = { file: made.file_named_by_tools, read_path: made.path };
     this.#place(path, node);
+    if (path !== node.read_path) for (const follow of [...this.#followers]) follow(path, node.read_path);
     return node;
   }
 
