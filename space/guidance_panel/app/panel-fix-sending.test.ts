@@ -1,7 +1,7 @@
 // Where every window's messages go, as the guidance panel reads it (PanelFixSending), on a fake page api the generated
 // fix-sending client posts through. The page tests of Choose Chat For Messages prove the picker drawn; these prove which
 // call the panel makes as it opens, and that it shows the chat CDD answers as chosen.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ChatData } from '@cdd/harness/chat/chat';
 
@@ -50,6 +50,43 @@ describe('Where the guidance panel sends messages', () => {
       const sending = new PanelFixSending(api, new PanelCalls(() => undefined));
       await sending.read();
       expect([post.mock.calls.map(([path]) => path), sending.client.chat]).toEqual([['/fix-sending/show'], null]);
+    });
+  });
+});
+
+describe('The guidance panel watching where messages go', () => {
+  afterEach(() => vi.useRealTimers());
+
+  // A server that answers each read only after ms, counting the reads sent.
+  function slowServer(ms: number) {
+    const post = vi.fn(() => new Promise((answer) => setTimeout(() => answer({ chat: null, chats: [], sends_directly: false }), ms)));
+    return { api: { post } as unknown as PageApi, post };
+  }
+
+  describe('with a cdd server that takes longer to answer than the wait between reads', () => {
+    it('should send no read while one is out', async () => {
+      vi.useFakeTimers();
+      const { api, post } = slowServer(5_000);
+      const stop = new PanelFixSending(api, new PanelCalls(() => undefined)).watch(2_000);
+      await vi.advanceTimersByTimeAsync(14_000);
+      stop();
+      expect(post).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('with the page hidden', () => {
+    it('should read nothing on its timer', async () => {
+      vi.useFakeTimers();
+      const { api, post } = slowServer(0);
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      try {
+        const stop = new PanelFixSending(api, new PanelCalls(() => undefined)).watch(2_000);
+        await vi.advanceTimersByTimeAsync(60_000);
+        stop();
+        expect(post).not.toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      }
     });
   });
 });

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { Held } from './held';
 import { LOADING_GRAPH } from '../../shared/graph/query-progress';
 import type { CddProgress } from '@cdd/cdd-shared';
+import { DOCUMENT_SHOWN, ReadInTurn, type PageShown } from '@cdd/cdd-browser-api';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { api, failures } from '../graph/graph-page';
 
-// How often the page reads the cdd server's progress while it shows.
-const PROGRESS_READ_MS = 400;
+// How long the pane waits after one read of the cdd server's progress answers before the next, while it shows a load.
+export const PROGRESS_READ_MS = 400;
 
 interface LoadStatusState {
   loading: Held<boolean>;
@@ -107,34 +108,51 @@ export class ProgressReads {
     private readonly now: () => number = Date.now,
   ) {}
 
-  async read(): Promise<void> {
+  // Whether the server answered.
+  async read(): Promise<boolean> {
     try {
       const steps = (await api.post<CddProgress[]>('/cdd/progress', {})) ?? [];
       this.failingSince = null;
       const newest = steps[steps.length - 1]?.message;
       if (newest) this.status.logLine(newest, true);
+      return true;
     } catch (cause) {
       this.status.logLine(`error: Progress check failed: ${reasonOf(cause)}`, false);
       this.failingSince ??= this.now();
-      if (this.now() - this.failingSince < PROGRESS_FAILING_REPORT_MS) return;
+      if (this.now() - this.failingSince < PROGRESS_FAILING_REPORT_MS) return false;
       failures.fail(`The Graph app did not read the cdd server's progress: ${reasonOf(cause)}`, 'Reading the progress of the cdd server while the page shows');
+      return false;
     }
   }
 }
 
-// Read the cdd server's progress every PROGRESS_READ_MS while the page shows, into status's log.
-export function useServerProgress(status: LoadStatus): void {
+// The pane's following of the cdd server's progress: only while the pane shows a load or a wait, since the log is drawn
+// nowhere else, one read out at a time, the next PROGRESS_READ_MS after it answers, longer after each that fails, and
+// none on a timer while the page is hidden (ReadInTurn). Before, the pane read it every 400 ms for as long as it was open,
+// about 150 calls a minute on a still page (card 17d7688e8ff0).
+export class ProgressFollowed {
+  private reading: ReadInTurn | null = null;
+
+  constructor(
+    private readonly reads: ProgressReads,
+    private readonly page: PageShown = DOCUMENT_SHOWN,
+  ) {}
+
+  // The pane shows a load or a wait, or shows one no longer.
+  shown(isShown: boolean): void {
+    if (isShown === (this.reading !== null)) return;
+    this.reading?.stop();
+    this.reading = isShown ? new ReadInTurn(() => this.reads.read(), PROGRESS_READ_MS, undefined, this.page) : null;
+    void this.reading?.asked();
+  }
+}
+
+// Follow the cdd server's progress into status's log while isShown, the pane showing a load or a wait.
+export function useServerProgress(status: LoadStatus, isShown: boolean): void {
+  const followed = useRef<ProgressFollowed | null>(null);
+  followed.current ??= new ProgressFollowed(new ProgressReads(status));
   useEffect(() => {
-    let stop = false;
-    const reads = new ProgressReads(status);
-    void (async () => {
-      while (!stop) {
-        await reads.read();
-        await new Promise((resolve) => setTimeout(resolve, PROGRESS_READ_MS));
-      }
-    })();
-    return () => {
-      stop = true;
-    };
-  }, []);
+    followed.current?.shown(isShown);
+  }, [isShown]);
+  useEffect(() => () => followed.current?.shown(false), []);
 }

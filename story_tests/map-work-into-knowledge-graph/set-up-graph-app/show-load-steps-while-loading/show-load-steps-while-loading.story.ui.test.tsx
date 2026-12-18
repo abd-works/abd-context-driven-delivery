@@ -271,9 +271,11 @@ describe('Show Load Steps While Loading', () => {
     beforeAll(() => vi.useFakeTimers({ toFake: ['Date'] }))
     afterAll(closed)
 
-    it("Given the Knowledge Graph app is open on checkout-flow's session", async () => {
+    // Card 17d7688e8ff0: the load steps are read only while the pane shows a load, never on a still page.
+    it("Given the Knowledge Graph app is loading checkout-flow's graph, and shows its load steps", async () => {
+      server.holdTrees()
       opened(server)
-      await treesShown()
+      await loadLog()
     })
 
     it("When every read of the cdd server's progress fails with the reason Connection refused for 10 seconds", async () => {
@@ -287,6 +289,8 @@ describe('Show Load Steps While Loading', () => {
 
     it("Then the guidance panel's error icon tells The Graph app did not read the cdd server's progress: Connection refused", async () => {
       await waitFor(() => expect(failuresTold()).toContain(`The Graph app did not read the cdd server's progress: ${CONNECTION_REFUSED}`), { timeout: DRAWN_WITHIN_MS })
+
+      server.releaseTrees()
     })
   })
 })

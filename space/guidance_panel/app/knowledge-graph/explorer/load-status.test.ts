@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PROGRESS_FAILING_REPORT_MS, ProgressReads, type LoadStatus } from './load-status';
+import type { PageShown } from '@cdd/cdd-browser-api';
+
+import { PROGRESS_FAILING_REPORT_MS, PROGRESS_READ_MS, ProgressFollowed, ProgressReads, type LoadStatus } from './load-status';
 
 const mocks = vi.hoisted(() => ({ post: vi.fn(), fail: vi.fn() }));
 vi.mock('../graph/graph-page', () => ({ api: { post: mocks.post }, failures: { fail: mocks.fail } }));
@@ -56,6 +58,83 @@ describe('The Graph app reading the cdd server progress', () => {
         "The Graph app did not read the cdd server's progress: Failed to fetch",
         'Reading the progress of the cdd server while the page shows',
       );
+    });
+  });
+});
+
+// A page that a test hides and shows again.
+class FakePage implements PageShown {
+  isHidden = false;
+  private readonly shownAgain = new Set<() => void>();
+  onShown(shown: () => void): () => void {
+    this.shownAgain.add(shown);
+    return () => this.shownAgain.delete(shown);
+  }
+  show(): void {
+    this.isHidden = false;
+    for (const shown of [...this.shownAgain]) shown();
+  }
+}
+
+describe('The Knowledge Graph following the cdd server progress', () => {
+  let page: FakePage;
+  let followed: ProgressFollowed;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks.post.mockReset();
+    mocks.post.mockResolvedValue([]);
+    page = new FakePage();
+    followed = new ProgressFollowed(new ProgressReads(new LoggedLines() as unknown as LoadStatus), page);
+  });
+
+  afterEach(() => {
+    followed.shown(false);
+    vi.useRealTimers();
+  });
+
+  describe('with the pane showing no load', () => {
+    it('should ask the server nothing over a still minute', async () => {
+      followed.shown(false);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(mocks.post).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with the pane showing a load', () => {
+    it('should ask at once, then again each time the wait after an answer ends', async () => {
+      followed.shown(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(2 * PROGRESS_READ_MS);
+      expect(mocks.post).toHaveBeenCalledTimes(3);
+    });
+
+    it('should ask no more once the load is shown no longer', async () => {
+      followed.shown(true);
+      await vi.advanceTimersByTimeAsync(0);
+      followed.shown(false);
+      await vi.advanceTimersByTimeAsync(10 * PROGRESS_READ_MS);
+      expect(mocks.post).toHaveBeenCalledTimes(1);
+    });
+
+    it('should wait longer after each read that fails', async () => {
+      mocks.post.mockRejectedValue(UNREACHED);
+      followed.shown(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(mocks.post.mock.calls.length).toBeLessThan(5);
+    });
+  });
+
+  describe('with the page hidden while a load shows', () => {
+    it('should ask nothing on its timer until the page is shown again', async () => {
+      followed.shown(true);
+      await vi.advanceTimersByTimeAsync(0);
+      page.isHidden = true;
+      await vi.advanceTimersByTimeAsync(60_000);
+      const whileHidden = mocks.post.mock.calls.length;
+      page.show();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([whileHidden, mocks.post.mock.calls.length]).toEqual([1, 2]);
     });
   });
 });

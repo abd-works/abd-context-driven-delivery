@@ -95,6 +95,6 @@ section: body
 
 #### Scenario: Reads of the load steps that fail for 10 seconds are told on the error icon
 
-*Given* the Knowledge Graph app is open on checkout-flow's session  
+*Given* the Knowledge Graph app is loading checkout-flow's graph, and shows its load steps  
 *When* every read of the cdd server's progress fails with the reason Connection refused for 10 seconds  
 *Then* the guidance panel's error icon tells The Graph app did not read the cdd server's progress: Connection refused

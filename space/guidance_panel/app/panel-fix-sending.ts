@@ -1,3 +1,4 @@
+import { ReadInTurn } from '@cdd/cdd-browser-api';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 
 import type { PageApi } from './page-api';
@@ -26,11 +27,14 @@ export class PanelFixSending {
     return this.calls.attempt('Reading where messages go', async () => void (openedFrom ? await this.client.openFrom(openedFrom) : await this.client.show()));
   }
 
-  // Reads where messages go every interval while the page is open, so a chat that checks in, starts or ends a turn, or is
-  // chosen in the CDD Kanban shows in the panel; answers how to stop.
+  // Reads where messages go again interval after each answer while the page is open, so a chat that checks in, starts or
+  // ends a turn, or is chosen in the CDD Kanban shows in the panel: one read out at a time, longer waits after each that
+  // fails, and none while the page is hidden (ReadInTurn). The first comes after the wait, since the panel read it as it
+  // opened (read). Answers how to stop.
   watch(interval: number = FIX_SENDING_READ_MILLISECONDS): () => void {
-    const timer = setInterval(() => void this.client.show().catch(() => undefined), interval);
-    return () => clearInterval(timer);
+    const reads = new ReadInTurn(() => this.client.show().then(() => true, () => false), interval);
+    reads.later();
+    return () => reads.stop();
   }
 
   // Chooses chat for every window's messages, so the CDD Kanban's picker shows it too.
