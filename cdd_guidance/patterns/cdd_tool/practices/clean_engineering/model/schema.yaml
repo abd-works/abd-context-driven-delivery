@@ -36,7 +36,8 @@ cddApp:
     - it holds no state of a domain object and decides nothing about one
 
 cddAppPage:
-  # recognised by: a .tsx file of a cddApp that draws a cddGeneratedView or a cddHandWrittenSubType
+  # recognised by: a class or function of a cddApp that draws a cddGeneratedView or a cddHandWrittenSubType, such as
+  # GuidancePage; the .tsx file it is written in is its path, a constraint and not the node
   - is: class
   - path: "panel/apps/{app}/{file}.tsx"
   - name: string
@@ -51,7 +52,8 @@ cddAppPage:
     - it names no MCP tool and no route
 
 cddAppServer:
-  # recognised by: the server file of a cddApp and the file that lists its routes
+  # recognised by: the function of a cddApp that answers a request by running a route, and the constant that lists
+  # the routes it serves; the files they are written in are its path, a constraint and not the node
   - is: class
   - path: "panel/apps/{app}/server.ts | panel/apps/{app}/server/{file}.ts"
   - name: string
@@ -84,7 +86,7 @@ cddHandWrittenSubType:
 # model. The file one is written in is its path, never a node. They are recognised from the installer's own list of
 # what it generates for each class (GeneratedPlaces), never by a scan: the scan never enters the install folder and
 # git ignores every generated file. Nobody edits one by hand; the Python changes and the next install generates it
-# again. Each is imported from @cdd/{module}/{object}.
+# again. Each is imported from @cdd/{module}/{object}. Being written in a file is a constraint on a node, its path.
 
 cddGeneratedViewState:
   # recognised by: the function use{Object} its -views.tsx exports
@@ -170,15 +172,17 @@ cddGeneratedAdapter:
 # ---- written by hand as templates, installed beside the generated files
 
 cddBaseComponent:
-  # recognised by: a file of harness/installation/templates/typescript/, which the installer installs into the install
-  # folder; the scan skips templates/ folders, so this too comes from the installer's list
+  # recognised by: a class or function a template of harness/installation/templates/typescript/ declares, such as
+  # CddConnection, CddRoute and OperationForm; the template file is its path, a constraint and not the node. The scan
+  # skips templates/ folders, so this too comes from the installer's list
+  - is: class
   - path: "harness/installation/templates/typescript/{file}"
   - name: string
   - installedAs: string
   - filledIn?: [string]
   where:
     - installedAs is the name a generated or hand-written file imports it by, such as @cdd/cdd-connection
-    - they are cdd-connection, cdd-shared, cdd-views, cdd-files, cdd-browser-api and cdd-page-failures
+    - the templates that declare them are cdd-connection, cdd-shared, cdd-views, cdd-files, cdd-browser-api and cdd-page-failures
     - filledIn lists what the installer fills in at install, such as the checkout's folder and the Python interpreter
       in cdd-connection; a base component with none is the same in every install
 
