@@ -18,6 +18,10 @@ sandbox/node_modules/
 # Cursor install tree — regenerate with installer
 .cursor/
 
+# Each practice's generated TypeScript, written by every install into its web package beside the presentations kept
+# by hand; regenerate with the installer
+cdd_guidance/practices/*/web/generated/
+
 # Generated deploy state (local)
 .kilo/
 tools/agent_skills/.deploy-state.json

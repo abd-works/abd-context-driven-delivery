@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Callable, Iterator
 
 from harness.e2e_review.e2e_review import ScheduledReview
 from harness.git.git import Git
+from harness.installation.web_packages import GeneratedWebPackages
 from harness.hooks.hook_daemon import HookDaemon
 
 if TYPE_CHECKING:
@@ -177,12 +178,13 @@ class RunWorktree:
                 self._link(installed, borrowed)
 
     def _copy_installed_adapters(self) -> None:
-        """Copy the language adapters the checkout's install wrote, which every app's page imports and git does not
-        keep. They are copied, not linked: nothing then needs giving back before the worktree is removed, and a tier
+        """Copy the language adapters the checkout's install wrote, with the generated folder of each practice's web
+        package, which every app's page imports and git does not keep. They are copied, not linked: nothing then needs giving back before the worktree is removed, and a tier
         that writes among them, or a removal that goes wrong, cannot reach the person's own installed folder."""
         installed = self._checkout / INSTALLED_ADAPTERS
         if installed.is_dir():
             shutil.copytree(installed, self.folder / INSTALLED_ADAPTERS)
+        GeneratedWebPackages(self._checkout).copy_into(self.folder)
 
     def _link(self, installed: Path, borrowed: Path) -> None:
         if sys.platform == "win32":

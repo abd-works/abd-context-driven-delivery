@@ -41,16 +41,16 @@ ONE_BOOK_STEPS = ["given the **Customer** has an empty Cart", "when the Customer
 
 
 # Each row of the outline A node of any practice is renamed in the Node Editor through its practice's client: the folder
-# the installer writes its node type's adapters to, the file's name, the generated classes' prefix, its tools' name, and
+# the installer writes its node type's generated files to, in the practice's web package, the file's name, the generated classes' prefix, its tools' name, and
 # the type the knowledge graph holds the row's node as, which the generated kind registers the node's view under.
 PRACTICE_NODES = {
-    "screen": ("practices/ux/model", "screen", "Screen", "screen", "Screen"),
-    "aggregate": ("practices/ddd/model", "aggregate", "Aggregate", "aggregate", "Aggregate"),
-    "class": ("practices/clean_engineering/model", "ooad-class", "OoadClass", "ooad-class", "OoadClass"),
-    "context": ("practices/bdd/model", "context", "Context", "context", "Context"),
-    "background": ("practices/stories/model", "background", "Background", "background", "Background"),
+    "screen": ("cdd_guidance/practices/ux/web/generated/model", "screen", "Screen", "screen", "Screen"),
+    "aggregate": ("cdd_guidance/practices/ddd/web/generated/model", "aggregate", "Aggregate", "aggregate", "Aggregate"),
+    "class": ("cdd_guidance/practices/clean_engineering/web/generated/model", "ooad-class", "OoadClass", "ooad-class", "OoadClass"),
+    "context": ("cdd_guidance/practices/bdd/web/generated/model", "context", "Context", "context", "Context"),
+    "background": ("cdd_guidance/practices/stories/web/generated/model", "background", "Background", "background", "Background"),
     # A step is held as the Given, When or Then it is, never as a plain Step.
-    "step": ("practices/stories/model", "step", "Step", "step", "Then"),
+    "step": ("cdd_guidance/practices/stories/web/generated/model", "step", "Step", "step", "Then"),
 }
 # Those node types' toolsets, with the toolsets whose data theirs names.
 _PRACTICE_NODE_TOOLSETS = (
@@ -66,16 +66,17 @@ _PRACTICE_NODE_TOOLSETS = (
 
 
 def _practice_node_adapters() -> dict[str, str]:
-    """The TypeScript the installer writes for the practice node types the Knowledge Graph edits, by each file's path
-    under the language adapters' folder, as an install of this repository writes them."""
+    """The TypeScript the installer writes for the practice node types the Knowledge Graph edits, by each file's path in
+    the checkout, as an install of this repository writes them: a practice's into its web package's generated folder."""
     made = SPEC_FOLDERS.since()
     try:
-        install = Path(SPEC_FOLDERS.made(prefix="practice-node-adapters-"))
-        adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), install), RepositoryToolsets(REPO))
+        checkout = Path(SPEC_FOLDERS.made(prefix="practice-node-adapters-"))
+        install = checkout / ".claude"
+        install.mkdir()
+        adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), install), RepositoryToolsets(REPO), web_packages=checkout)
         for toolset in _PRACTICE_NODE_TOOLSETS:
             adapters.record(ToolsetReference.parsed(toolset).made())
-        root = install / "language-adapters/typescript"
-        return {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in adapters.write_all()}
+        return {path.relative_to(checkout).as_posix(): path.read_text(encoding="utf-8") for path in adapters.write_all()}
     finally:
         made.remove()
 

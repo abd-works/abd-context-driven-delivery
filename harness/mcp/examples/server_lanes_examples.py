@@ -46,13 +46,19 @@ FEATURE_TOOL = "hosting-demo.increment"
 IDE_FOLDER = ".claude"
 ADAPTER_FILE = "typescript/cdd-shared.ts"
 ADAPTER_TEXT = "export const shared = true\n"
+# A file an install generates for the Stories practice, in its web package, which git does not carry either.
+GENERATED_PRACTICE_FILE = "cdd_guidance/practices/stories/web/generated/model/story.ts"
+GENERATED_PRACTICE_TEXT = "export class Story {}\n"
 
 
 def seed_written_language_adapters(checkout: Path) -> Path:
-    """The language adapters an install from checkout wrote under its IDE folder, as the folder that holds them."""
+    """The language adapters an install from checkout wrote under its IDE folder, as the folder that holds them, with
+    the Stories practice's generated file it wrote into the practice's web package."""
     adapters = checkout / IDE_FOLDER / "language-adapters"
     (adapters / ADAPTER_FILE).parent.mkdir(parents=True, exist_ok=True)
     (adapters / ADAPTER_FILE).write_text(ADAPTER_TEXT, encoding="utf-8")
+    (checkout / GENERATED_PRACTICE_FILE).parent.mkdir(parents=True, exist_ok=True)
+    (checkout / GENERATED_PRACTICE_FILE).write_text(GENERATED_PRACTICE_TEXT, encoding="utf-8")
     return adapters
 
 

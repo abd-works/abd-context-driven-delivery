@@ -51,11 +51,13 @@ _KANBAN = (
     "space.session.practices.practice_session_output:PracticeSessionOutput",
 )
 _ADAPTERS = "language-adapters/typescript"
+# Where a practice's generated files go in the checkout an install writes the practices' web packages into.
+_GENERATED = "cdd_guidance/practices/{practice}/web/generated"
 _IDENTITY_FLAG = Identity.flag
 
 
-def _install(install_path, references=_KANBAN):
-    adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), install_path), RepositoryToolsets(_REPO))
+def _install(install_path, references=_KANBAN, web_packages=None):
+    adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), install_path), RepositoryToolsets(_REPO), web_packages=web_packages)
     for reference in references:
         adapters.record(ToolsetReference.parsed(reference).made())
     adapters.write_all()
@@ -74,6 +76,11 @@ def _install_made_up(toolset_class):
         adapters.record(ToolsetReference.parsed(reference).made())
     adapters.record(ToolsetReference.of(toolset_class).made())
     return adapters.write_all()
+
+
+def _generated(web_packages, practice, path):
+    """The text of a file the install wrote into practice's web package, under the checkout web_packages."""
+    return (web_packages / _GENERATED.format(practice=practice) / path).read_text(encoding="utf-8")
 
 
 def _between(text, start, end):
@@ -340,6 +347,12 @@ with description("a language adapter"):
 
                 with it("should write no blank of data no page draws before it is answered"):
                     expect(self.graph).not_to(contain("function blankNodeData"))
+
+        with context("made for a project that is not the repository its practices are kept in"):
+            with it("should write no practice's files, since that project keeps no practice of its own"):
+                out = Path(SPEC_FOLDERS.made(prefix="language-adapter-another-project-"))
+                written = _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:FidelitySessionOutput"]).install_record.installed_files
+                expect([name for name in written if "practices/ux" in Path(name).as_posix() or "web/generated" in Path(name).as_posix()]).to(equal([]))
 
         with context("that has no annotation"):
             with it("should write nothing"):
@@ -704,8 +717,8 @@ with description("a language adapter"):
         with before.all:
             self.made_all = SPEC_FOLDERS.since()
             out = Path(SPEC_FOLDERS.made(prefix="language-adapter-package-"))
-            _install(out, ["cdd_guidance.practices.clean_engineering.model.package:Package"])
-            self.views = (out / _ADAPTERS / "practices/clean_engineering/model/package-views.tsx").read_text(encoding="utf-8")
+            _install(out, ["cdd_guidance.practices.clean_engineering.model.package:Package"], web_packages=out)
+            self.views = _generated(out, "clean_engineering", "model/package-views.tsx")
 
         with after.all:
             made = getattr(self, "made_all", None)
@@ -719,8 +732,8 @@ with description("a language adapter"):
         with before.all:
             self.made_all = SPEC_FOLDERS.since()
             out = Path(SPEC_FOLDERS.made(prefix="language-adapter-control-"))
-            _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:FidelitySessionOutput"])
-            self.control = (out / _ADAPTERS / "practices/ux/model/control.ts").read_text(encoding="utf-8")
+            _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:FidelitySessionOutput"], web_packages=out)
+            self.control = _generated(out, "ux", "model/control.ts")
 
         with after.all:
             made = getattr(self, "made_all", None)
@@ -735,6 +748,9 @@ with description("a language adapter"):
         with before.all:
             self.made_all = SPEC_FOLDERS.since()
             out = Path(SPEC_FOLDERS.made(prefix="language-adapter-node-kinds-"))
+            self.install_root = out / _ADAPTERS
+            self.web = out / "checkout"
+            self.web.mkdir()
             _install(out, [
                 "cdd_guidance.practices.stories.model.story_map:StoryMap",
                 "cdd_guidance.practices.stories.model.story_map:Epic",
@@ -745,26 +761,69 @@ with description("a language adapter"):
                 "harness.graph.graph:Graph",
                 "space.session.session:Session",
                 "space.session.practices.practice_session_output:FidelitySessionOutput",
-            ])
+            ], web_packages=self.web)
             self.session = (out / _ADAPTERS / "space/session/session-views.tsx").read_text(encoding="utf-8")
-            self.context_mapping = (out / _ADAPTERS / "practices/ddd/model/context-mapping-views.tsx").read_text(encoding="utf-8")
-            ddd_kinds = out / _ADAPTERS / "practices/ddd/ddd-node-kinds.tsx"
+            self.context_mapping = _generated(self.web, "ddd", "model/context-mapping-views.tsx")
+            ddd_kinds = self.web / _GENERATED.format(practice="ddd") / "ddd-node-kinds.tsx"
             self.ddd = ddd_kinds.read_text(encoding="utf-8") if ddd_kinds.is_file() else ""
-            self.epic = (out / _ADAPTERS / "practices/stories/model/epic-views.tsx").read_text(encoding="utf-8")
-            self.story_map = (out / _ADAPTERS / "practices/stories/model/story-map-views.tsx").read_text(encoding="utf-8")
-            self.story = (out / _ADAPTERS / "practices/stories/model/story-views.tsx").read_text(encoding="utf-8")
-            self.scenario = (out / _ADAPTERS / "practices/stories/model/scenario-views.tsx").read_text(encoding="utf-8")
-            self.region = (out / _ADAPTERS / "practices/ux/model/region-views.tsx").read_text(encoding="utf-8")
-            self.stories = (out / _ADAPTERS / "practices/stories/stories-node-kinds.tsx").read_text(encoding="utf-8")
+            self.epic = _generated(self.web, "stories", "model/epic-views.tsx")
+            self.epic_classes = _generated(self.web, "stories", "model/epic.ts")
+            self.story_map = _generated(self.web, "stories", "model/story-map-views.tsx")
+            self.story = _generated(self.web, "stories", "model/story-views.tsx")
+            self.scenario = _generated(self.web, "stories", "model/scenario-views.tsx")
+            self.region = _generated(self.web, "ux", "model/region-views.tsx")
+            self.stories = _generated(self.web, "stories", "stories-node-kinds.tsx")
             self.graph_folder = out / _ADAPTERS / "harness/graph"
-            self.stories_view = (out / _ADAPTERS / "practices/stories/stories-node-view.tsx").read_text(encoding="utf-8")
-            self.stories_parts = (out / _ADAPTERS / "practices/stories/stories-node-view-parts.tsx").read_text(encoding="utf-8")
-            self.ux_parts = (out / _ADAPTERS / "practices/ux/ux-node-view-parts.tsx").read_text(encoding="utf-8")
+            self.stories_view = _generated(self.web, "stories", "stories-node-view.tsx")
+            self.ux_view = _generated(self.web, "ux", "ux-node-view.tsx")
+            self.ux_parts = _generated(self.web, "ux", "ux-node-view-parts.tsx")
 
         with after.all:
             made = getattr(self, "made_all", None)
             if made is not None:
                 made.remove()
+
+        with description("where a practice's files are written"):
+            with it("should write each practice's generated files into the generated folder of the practice's web package, mirroring the folders below the practice"):
+                written = sorted(path.relative_to(self.web).as_posix() for path in (self.web / _GENERATED.format(practice="stories")).rglob("*.ts*"))
+                expect(written).to(contain(
+                    "cdd_guidance/practices/stories/web/generated/model/story.ts",
+                    "cdd_guidance/practices/stories/web/generated/model/story-views.tsx",
+                    "cdd_guidance/practices/stories/web/generated/stories-node-kinds.tsx",
+                    "cdd_guidance/practices/stories/web/generated/stories-node-view.tsx",
+                ))
+
+            with it("should write no practice's file into the install, which keeps the files every practice shares"):
+                expect([(self.install_root / "practices").exists(), (self.install_root / "harness/graph/node-view.tsx").is_file()]).to(equal([False, True]))
+
+            with it("should reach the install's shared files from a practice's classes through the install's alias"):
+                expect([
+                    "import type { CddConnection } from '@cdd/cdd-connection'" in self.epic_classes,
+                    "from '@cdd/cdd-shared'" in self.epic_classes,
+                    "from '@cdd/space/session/practices/fidelity-session-output'" in self.epic_classes,
+                ]).to(equal([True, True, True]))
+
+            with it("should list a practice's kinds from beside its base view, and the kind type through the install's alias"):
+                expect([
+                    "import type { NodeKind } from '@cdd/cdd-node-kinds'" in self.stories,
+                    "import { epicKind } from './model/epic-views'" in self.stories,
+                ]).to(equal([True, True]))
+
+            with context("written whole over a practice's generated folder that holds a file it no longer writes"):
+                with before.all:
+                    out = Path(SPEC_FOLDERS.made(prefix="language-adapter-stale-practice-"))
+                    references = ("cdd_guidance.practices.stories.model.story_map:Epic", "space.session.practices.practice_session_output:FidelitySessionOutput")
+                    _install(out, references, web_packages=out)
+                    self.stale = out / _GENERATED.format(practice="stories") / "model/retired-node.ts"
+                    self.stale.write_text("// a node class since removed", encoding="utf-8")
+                    adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), out), RepositoryToolsets(_REPO), web_packages=out)
+                    for reference in references:
+                        adapters.record(ToolsetReference.parsed(reference).made())
+                    adapters.write_all(whole=True)
+                    self.kept = out / _GENERATED.format(practice="stories") / "model/epic.ts"
+
+                with it("should remove it, so the folder holds only what this install wrote"):
+                    expect([self.stale.exists(), self.kept.is_file()]).to(equal([False, True]))
 
         with description("each node class's kind"):
             with it("should name the tools it is published under"):
@@ -891,17 +950,23 @@ with description("a language adapter"):
             with it("should be what each practice's generated base view builds on"):
                 expect(self.stories_view).to(contain("export function StoriesNodeViewGenerated(props: PracticeNodeViewProps): ReactNode {\n  return <NodeView {...props} parts={{ ...storiesNodeViewParts, ...props.parts }} practice=\"stories\" />\n}"))
 
-            with it("should take the parts the practice sets in place of the base's own from beside the practice's base view"):
-                expect(self.stories_view).to(contain("import { storiesNodeViewParts } from './stories-node-view-parts'"))
+            with it("should take the parts a practice keeps by hand from its web package, beside the generated folder, and copy none"):
+                expect([
+                    "import { storiesNodeViewParts } from '../stories-node-view-parts'" in self.stories_view,
+                    (self.web / _GENERATED.format(practice="stories") / "stories-node-view-parts.tsx").exists(),
+                ]).to(equal([True, False]))
 
-            with it("should write the parts a practice keeps by hand in its client folder as they are, so they survive every install"):
-                expect(self.stories_parts).to(equal((_REPO / "cdd_guidance/practices/stories/client/stories-node-view-parts.tsx").read_text(encoding="utf-8")))
+            with it("should give a practice that keeps no parts of its own none, written beside its base view, so its nodes are drawn as every node is"):
+                expect([
+                    "export const uxNodeViewParts: NodeViewParts = {}" in self.ux_parts,
+                    "import { uxNodeViewParts } from './ux-node-view-parts'" in self.ux_view,
+                ]).to(equal([True, True]))
 
-            with it("should give a practice that keeps no parts of its own none, so its nodes are drawn as every node is"):
-                expect(self.ux_parts).to(contain("export const uxNodeViewParts: NodeViewParts = {}"))
-
-            with it("should be reached by a practice's base view where the installer writes it"):
-                expect(self.stories_view).to(contain("import { NodeView, type PracticeNodeViewProps } from '../../harness/graph/node-view'"))
+            with it("should be reached by a practice's base view through the install's alias, wherever the install sits"):
+                expect([
+                    "import { NodeView, type PracticeNodeViewProps } from '@cdd/harness/graph/node-view'" in self.stories_view,
+                    "import type { NodeViewParts } from '@cdd/harness/graph/node-view'" in self.ux_parts,
+                ]).to(equal([True, True]))
 
             with it("should be what a node's view builds on, through its practice's base view, which reads the node first"):
                 expect(self.epic).to(contain("    <StoriesNodeViewGenerated node={epic} kind=\"epic\" read={() => epic.show()} editOptions={editOptions}>\n      {(edited) => (\n"))
@@ -939,8 +1004,8 @@ with description("a language adapter"):
                     imported = [line for line in self.story.splitlines() if line.startswith("import ")]
                     expect([
                         "import { StoriesNodeViewGenerated } from '../stories-node-view'" in imported,
-                        "import { offeredBeside, type NodeKind } from '../../../cdd-node-kinds'" in imported,
-                        "import type { EditOptions } from '../../../harness/graph/node-edits-views'" in imported,
+                        "import { offeredBeside, type NodeKind } from '@cdd/cdd-node-kinds'" in imported,
+                        "import type { EditOptions } from '@cdd/harness/graph/node-edits-views'" in imported,
                         "useReadFirst" in self.story or "ReadFailedView" in self.story,
                     ]).to(equal([True, True, True, False]))
 

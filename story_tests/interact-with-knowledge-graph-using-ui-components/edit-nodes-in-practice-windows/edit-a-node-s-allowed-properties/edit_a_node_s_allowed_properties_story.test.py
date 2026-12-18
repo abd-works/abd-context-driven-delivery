@@ -28,22 +28,24 @@ _SHOPPER_FILES = {**FILES, MAP: FILES[MAP].replace("(S) Customer --> Add Book To
 # What the story map says of Add Book To Cart under its card, its description.
 _DESCRIBED = "A Customer puts a book in the cart"
 # The base node view every practice node's view is built on, which reads the node and says a failed read.
-_NODE_VIEW = "harness/graph/node-view.tsx"
+_NODE_VIEW = ".claude/language-adapters/typescript/harness/graph/node-view.tsx"
 _DESCRIBED_FILES = {**FILES, MAP: FILES[MAP].replace("### (S) Customer --> Add Book To Cart\n", f"### (S) Customer --> Add Book To Cart\n\n{_DESCRIBED}\n\n")}
 
 
-def _story_views(written: str = "practices/stories/model/story-views.tsx") -> str:
-    """The starting-point views the installer writes for a story, which the Node Editor draws a story with, written beside
-    the Bookshop's other toolsets, whose data a story's names; or another file of that install, such as the base node
-    view every story view is built on."""
+def _story_views(written: str = "cdd_guidance/practices/stories/web/generated/model/story-views.tsx") -> str:
+    """The starting-point views the installer writes for a story, which the Node Editor draws a story with, written into
+    the Stories practice's web package beside the Bookshop's other toolsets, whose data a story's names; or another file
+    that install writes, such as the base node view every story view is built on, by its path in the checkout."""
     made = SPEC_FOLDERS.since()
     try:
-        install = Path(SPEC_FOLDERS.made(prefix="allowed-properties-"))
-        adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), install), RepositoryToolsets(_REPO))
+        checkout = Path(SPEC_FOLDERS.made(prefix="allowed-properties-"))
+        install = checkout / ".claude"
+        install.mkdir()
+        adapters = LanguageAdapters.into(InstallTarget(IdeLayout("Claude"), install), RepositoryToolsets(_REPO), web_packages=checkout)
         for toolset in TOOLSETS:
             adapters.record(ToolsetReference.parsed(toolset).made())
         adapters.write_all()
-        return (install / "language-adapters/typescript" / written).read_text(encoding="utf-8")
+        return (checkout / written).read_text(encoding="utf-8")
     finally:
         made.remove()
 

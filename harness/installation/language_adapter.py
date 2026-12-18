@@ -1,7 +1,8 @@
 """Language adapters: typed code for a CDD domain object, deployed beside its skills and MCP operations.
 
 Annotated toolsets are deployed to `<install path>/language-adapters/<language>/`, in the folders their source sits in, so
-an application outside Python reaches the same tools the agent calls. Every MCP call is made on the server, so each
+an application outside Python reaches the same tools the agent calls; a practice's are written into its own web package
+instead, `cdd_guidance/practices/<practice>/web/generated/`, beside the presentations each app draws its nodes with. Every MCP call is made on the server, so each
 object gets a shared base that holds its state, a server adapter that calls its tools, a browser adapter that posts to
 its routes, and the routes that join the two. One connection carries every call."""
 
@@ -29,6 +30,7 @@ from harness.installation.home_path import HomePath
 from harness.installation.install_record import InstallRecord
 from harness.installation.install_target import InstallTarget
 from harness.installation.repository_toolsets import RepositoryToolsets
+from harness.installation.web_packages import GENERATED_FOLDER, WEB_PACKAGE
 
 _FOLDER = "language-adapters"
 # A tool's TypeScript result that is an object's data, or a list of them, which a browser call checks it was answered.
@@ -92,6 +94,63 @@ _OFFERED_BESIDE = ("rename", "remove", "moveBefore", "moveUnder")
 _PLACE_HELD = {"file": ("place.file", "node.file_named_by_tools", "file"), "read_path": ("place.read_path", "node.path", "readPath")}
 # The folder every practice's toolsets are written under, whose next folder names the practice.
 _PRACTICES = "practices"
+# What a practice's generated file names the install's folder by, which each application's bundler and compiler resolve,
+# so the file reads the same whichever IDE folder the install wrote and wherever the application sits.
+_INSTALL_ALIAS = "@cdd"
+_TYPESCRIPT_SUFFIX = re.compile(r"\.tsx?$")
+
+
+class GeneratedPlaces:
+    """Where each generated file is written, and how one names another it imports. A file is named by where it sits in
+    the install, such as ``space/kanban/ticket.ts`` or ``practices/stories/model/story.ts``. The install's folder holds
+    every file but a practice's, which goes in the generated folder of that practice's web package, mirroring the
+    folders below the practice: ``cdd_guidance/practices/stories/web/generated/model/story.ts``. A practice not given a
+    generated folder, as when the install is for another project, which keeps no practice, has no file written.
+
+    Files in one folder tree import each other by relative path; a practice's file imports the install's through
+    ``@cdd/``, since the two trees sit apart."""
+
+    def __init__(self, install: Path, generated: Mapping[str, Path]) -> None:
+        self._install = install
+        self._generated = dict(generated)
+
+    @property
+    def generated_folders(self) -> list[Path]:
+        """Each practice's generated folder."""
+        return list(self._generated.values())
+
+    @staticmethod
+    def practice_of(name: PurePosixPath | str) -> str:
+        """The practice whose file name names, none for a file of the install."""
+        parts = PurePosixPath(name).parts
+        return parts[1] if len(parts) > 2 and parts[0] == _PRACTICES else ""
+
+    def place(self, name: PurePosixPath | str) -> Path | None:
+        """Where the file name names is written; none for a practice given no generated folder."""
+        practice = self.practice_of(name)
+        if not practice:
+            return self._install / Path(name)
+        folder = self._generated.get(practice)
+        return folder / Path(*PurePosixPath(name).parts[2:]) if folder is not None else None
+
+    def imported(self, by: PurePosixPath | str, name: PurePosixPath | str) -> str:
+        """How the file named by imports the file named name, with no suffix: through the install's alias from a
+        practice's file to the install's, else by relative path."""
+        by_practice, practice = self.practice_of(by), self.practice_of(name)
+        stem = _TYPESCRIPT_SUFFIX.sub("", PurePosixPath(name).as_posix())
+        if by_practice and not practice:
+            return f"{_INSTALL_ALIAS}/{stem}"
+        if by_practice == practice:
+            return self._relative(stem, PurePosixPath(by).parent.as_posix())
+        written, importing = self.place(name), self.place(by)
+        if written is None or importing is None:
+            raise ValueError(f"{by} imports {name}, which this install writes nowhere")
+        return self._relative(_TYPESCRIPT_SUFFIX.sub("", written.as_posix()), importing.parent.as_posix())
+
+    @staticmethod
+    def _relative(stem: str, folder: str) -> str:
+        path = os.path.relpath(stem, folder).replace("\\", "/")
+        return path if path.startswith(".") else f"./{path}"
 
 
 class MissingIdentityError(ValueError):
@@ -436,8 +495,9 @@ class AdapterMethod:
 class TypeScriptToolset:
     """One annotated toolset, written as one TypeScript file of its generated classes and one of its starting-point views."""
 
-    def __init__(self, toolset: AgentToolSet, folder: Path, peers: dict[str, TypeScriptToolset]) -> None:
+    def __init__(self, toolset: AgentToolSet, folder: Path, peers: dict[str, TypeScriptToolset], places: GeneratedPlaces) -> None:
         self.toolset = toolset
+        self._places = places
         self._tools = sorted(toolset.tools_published_to(annotation_kinds.answering_calls), key=lambda tool: tool.mcp_name)
         self._folder = PurePosixPath(folder.as_posix())
         self._peers = peers
@@ -521,7 +581,8 @@ class TypeScriptToolset:
         ]
 
     def relative(self, file_name: str) -> str:
-        return os.path.relpath(file_name.removesuffix(".ts"), self._folder.as_posix()).replace("\\", "/")
+        """How this toolset's files import the generated file file_name (*GeneratedPlaces.imported*)."""
+        return self._places.imported(self.file_path, file_name)
 
     def _peer_import_lines(self) -> list[str]:
         grouped: dict[str, list[str]] = {}
@@ -531,8 +592,7 @@ class TypeScriptToolset:
 
     def _import_line(self, peer_name: str, names: list[str]) -> str:
         peer = self._peers[peer_name]
-        path = os.path.relpath(peer.file_path.with_suffix("").as_posix(), self._folder.as_posix()).replace("\\", "/")
-        return f"import type {{ {', '.join(names)} }} from '{path if path.startswith('.') else f'./{path}'}'"
+        return f"import type {{ {', '.join(names)} }} from '{self.relative(peer.file_path.as_posix())}'"
 
     def _data_lines(self) -> list[str]:
         # A toolset with no data of its own still states the data its operations answer, such as a repository's commit.
@@ -861,8 +921,8 @@ def practice_view_parts(practice: str) -> str:
 
 
 def practice_view_parts_file(practice: str) -> str:
-    """Where a practice's own parts of the base node view are written, beside its base view, and where the practice
-    keeps them by hand in its client folder: stories-node-view-parts.tsx."""
+    """The file a practice keeps its own parts of the base node view in, by hand, in its web package, or that the install
+    writes beside its base view when it keeps none: stories-node-view-parts.tsx."""
     return f"{Name(practice).kebab}-node-view-parts.tsx"
 
 
@@ -900,8 +960,7 @@ class _NodeKind:
     @property
     def practice(self) -> str:
         """The practice whose folder the class's toolset is written in; none outside a practice."""
-        parts = self._owner.file_path.parts
-        return parts[1] if len(parts) > 2 and parts[0] == _PRACTICES else ""
+        return GeneratedPlaces.practice_of(self._owner.file_path)
 
     @property
     def base_view(self) -> str:
@@ -1377,9 +1436,28 @@ class LanguageAdapters(InstallPlace):
     """The language adapters an install writes: it records annotated toolsets during the install walk, then writes them
     together, because their files import each other. It writes no channel of a tool, so it is not an *Installation*."""
 
-    def __init__(self, target: InstallTarget, record: InstallRecord, repository: RepositoryToolsets | None = None) -> None:
+    def __init__(self, target: InstallTarget, record: InstallRecord, repository: RepositoryToolsets | None = None, web_packages: Path | None = None) -> None:
         super().__init__(target, record, repository)
         self._recorded: list[AgentToolSet] = []
+        self._web_packages = web_packages
+        self._places: GeneratedPlaces | None = None
+
+    @classmethod
+    def into(cls, target: InstallTarget, repository: RepositoryToolsets | None = None, web_packages: Path | None = None) -> LanguageAdapters:
+        """Adapters writing into target that keep their own record of the folder, writing each practice's web package
+        under the checkout web_packages, as a spec gives one of its own (*web_packages_root*)."""
+        from harness.installation.install_record import InstallRecord
+
+        return cls(target, InstallRecord(target), repository, web_packages)
+
+    @property
+    def web_packages_root(self) -> Path | None:
+        """The checkout each practice's web package is written into, mirroring the repository: the one given, else the
+        repository's own when the install is of it; none for an install of another project, which keeps no practice of
+        its own, so no practice's file is written."""
+        if self._web_packages is not None:
+            return self._web_packages
+        return self.repo if self.repo is not None and not self.installs_another_project else None
 
     def record(self, toolset: AgentToolSet) -> None:
         """Remember toolset when its class is annotated for TypeScript."""
@@ -1398,31 +1476,36 @@ class LanguageAdapters(InstallPlace):
         return written
 
     def _remove_unwritten(self, written: set[Path]) -> None:
-        for path in (self.path / _FOLDER / _TYPESCRIPT).rglob("*"):
-            if path.is_file() and path not in written:
-                path.unlink()
+        places = self._places
+        folders = [self.path / _FOLDER / _TYPESCRIPT, *(places.generated_folders if places is not None else [])]
+        for folder in folders:
+            for path in folder.rglob("*"):
+                if path.is_file() and path not in written:
+                    path.unlink()
 
     def _write_recorded(self) -> list[Path]:
         peers = self._typescript_toolsets()
-        root = self.path / _FOLDER / _TYPESCRIPT
-        shared = {_CONNECTION_FILE: self._connection(), _SHARED_FILE: self._template(_SHARED_FILE), _VIEWS_FILE: self._template(_VIEWS_FILE), _MANIFEST_FILE: _MANIFEST}
-        files = {root / name: text for name, text in shared.items()}
+        places = self._places
+        named: dict[str, str] = {_CONNECTION_FILE: self._connection(), _SHARED_FILE: self._template(_SHARED_FILE), _VIEWS_FILE: self._template(_VIEWS_FILE), _MANIFEST_FILE: _MANIFEST}
         for peer in peers.values():
-            files.update({root / Path(path): text for path, text in peer.render().items()})
+            named.update({path.as_posix(): text for path, text in peer.render().items()})
         for peer in peers.values():
             if DataClass.of(type(peer.toolset)).shares_file_views:
-                files[root / _FILES_FILE] = self._file_views(peer)
+                named[_FILES_FILE] = self._file_views(peer)
         if any(peer.node_kind for peer in peers.values()):
-            files[root / _NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
-            files.update({root / name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE)})
-        files.update({root / path: text for path, text in self._practice_kinds(peers).items()})
+            named[_NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
+            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE)})
+        named.update(self._practice_kinds(peers))
         for practice, folder in self._practice_folders(peers).items():
-            files[root / practice_base_view_file(practice)] = self._practice_base_view(practice)
-            files[root / _PRACTICES / practice / practice_view_parts_file(practice)] = self._practice_view_parts(practice, folder)
+            kept = self._kept_view_parts(practice, folder)
+            named[practice_base_view_file(practice)] = self._practice_base_view(practice, kept)
+            if kept is None:
+                named[f"{_PRACTICES}/{practice}/{practice_view_parts_file(practice)}"] = self._practice_view_parts(practice)
         if _FIX_SENDING_CLASS in peers and _FAILURE_FIX_CLASS in peers:
-            files[root / _PAGE_FAILURES_FILE] = self._page_failures(peers[_FIX_SENDING_CLASS], peers[_FAILURE_FIX_CLASS])
-        files[root / _REPEATABLE_ROUTES_FILE] = self._repeatable_routes(peers)
-        return [self._written(path, text) for path, text in files.items()]
+            named[_PAGE_FAILURES_FILE] = self._page_failures(peers[_FIX_SENDING_CLASS], peers[_FAILURE_FIX_CLASS])
+        named[_REPEATABLE_ROUTES_FILE] = self._repeatable_routes(peers)
+        placed = {places.place(name): text for name, text in named.items()}
+        return [self._written(path, text) for path, text in placed.items() if path is not None]
 
     def _repeatable_routes(self, peers: dict[str, TypeScriptToolset]) -> str:
         """The route of every operation of every toolset written whose call can be made again with the same outcome,
@@ -1449,8 +1532,8 @@ class LanguageAdapters(InstallPlace):
         return {f"{_PRACTICES}/{practice}/{Name(practice).kebab}-node-kinds.tsx": self._kinds_of(practice, kinds) for practice, kinds in by_practice.items()}
 
     def _practice_folders(self, peers: dict[str, TypeScriptToolset]) -> dict[str, Path | None]:
-        """Each practice one of whose node classes is written, with the folder of its source the practice keeps its
-        client in, the folder of that name holding the node class; none when no such folder holds it."""
+        """Each practice one of whose node classes is written, with the folder of its source the practice keeps its web
+        package in, the folder of that name holding the node class; none when no such folder holds it."""
         folders: dict[str, Path | None] = {}
         for peer in sorted(peers.values(), key=lambda each: each.node_kind.practice if each.node_kind else ""):
             practice = peer.node_kind.practice if peer.node_kind is not None else ""
@@ -1459,34 +1542,38 @@ class LanguageAdapters(InstallPlace):
                 folders[practice] = next((folder for folder in (source, *source.parents) if folder.name == practice), None)
         return dict(sorted(folders.items()))
 
-    def _practice_view_parts(self, practice: str, folder: Path | None) -> str:
-        """A practice's own parts of the base node view, which its generated base view sets on every node of the
-        practice: the ones the practice keeps by hand in its client folder, written as they are, so they survive every
-        install; else none, so the base node view draws the practice's nodes as it draws every node."""
-        kept = folder / "client" / practice_view_parts_file(practice) if folder is not None else None
-        if kept is not None and kept.is_file():
-            return kept.read_text(encoding="utf-8")
-        node_view = os.path.relpath(_NODE_VIEW_FILE.removesuffix(".tsx"), f"{_PRACTICES}/{practice}").replace(chr(92), "/")
+    def _kept_view_parts(self, practice: str, folder: Path | None) -> Path | None:
+        """The parts of the base node view the practice keeps by hand in its web package, the one sub-type of the
+        generated base view every app's presentation builds on; none when it keeps none."""
+        kept = folder / WEB_PACKAGE / practice_view_parts_file(practice) if folder is not None else None
+        return kept if kept is not None and kept.is_file() else None
+
+    def _practice_view_parts(self, practice: str) -> str:
+        """The parts of the base node view a practice that keeps none of its own sets: none, so the base node view draws
+        the practice's nodes as it draws every node."""
+        name = f"{_PRACTICES}/{practice}/{practice_view_parts_file(practice)}"
         lines = [
-            _NOTE.format(source=f"the installer, since the {practice} practice keeps no client/{practice_view_parts_file(practice)}"),
-            f"import type {{ NodeViewParts }} from '{node_view}'",
+            _NOTE.format(source=f"the installer, since the {practice} practice keeps no {WEB_PACKAGE}/{practice_view_parts_file(practice)}"),
+            f"import type {{ NodeViewParts }} from '{self._places.imported(name, _NODE_VIEW_FILE)}'",
             "",
             f"// What the {practice.replace('_', ' ')} practice draws differently from the base node view: nothing, so its nodes are drawn as every node is.",
             f"export const {practice_view_parts(practice)}: NodeViewParts = {{}}",
         ]
         return "\n".join(lines) + "\n"
 
-    def _practice_base_view(self, practice: str) -> str:
+    def _practice_base_view(self, practice: str, kept: Path | None) -> str:
         """A practice's generated base view, which every node view of the practice is built on and which builds on the
-        base node view, so what every node of one practice shares is drawn once."""
-        folder = f"{_PRACTICES}/{practice}"
+        base node view, so what every node of one practice shares is drawn once. It sets the parts the practice keeps
+        in its web package, kept, which sits above the generated folder, else the ones written beside it."""
+        name = practice_base_view_file(practice)
+        parts = practice_view_parts_file(practice).removesuffix(".tsx")
         lines = [
             _NOTE.format(source=f"the node classes of the {practice} practice"),
             _JSX_PRAGMA,
             "import type { ReactNode } from 'react'",
             "",
-            f"import {{ {_NODE_VIEW}, type PracticeNodeViewProps }} from '{os.path.relpath(_NODE_VIEW_FILE.removesuffix('.tsx'), folder).replace(chr(92), '/')}'",
-            f"import {{ {practice_view_parts(practice)} }} from './{practice_view_parts_file(practice).removesuffix('.tsx')}'",
+            f"import {{ {_NODE_VIEW}, type PracticeNodeViewProps }} from '{self._places.imported(name, _NODE_VIEW_FILE)}'",
+            f"import {{ {practice_view_parts(practice)} }} from '{'..' if kept is not None else '.'}/{parts}'",
             "",
             f"// The base view every node view of the {practice.replace('_', ' ')} practice is built on: the base node view, drawn as the practice's,",
             "// with the parts the practice sets in place of the base's own, which the parts a view hands it replace in turn.",
@@ -1497,12 +1584,12 @@ class LanguageAdapters(InstallPlace):
         return "\n".join(lines) + "\n"
 
     def _kinds_of(self, practice: str, peers: list[TypeScriptToolset]) -> str:
-        folder = f"{_PRACTICES}/{practice}"
+        name = f"{_PRACTICES}/{practice}/{Name(practice).kebab}-node-kinds.tsx"
         ordered = sorted(peers, key=lambda peer: peer.node_kind.name)
         lines = [
             _NOTE.format(source=f"the node classes of the {practice} practice"),
-            f"import type {{ NodeKind }} from '{os.path.relpath(_NODE_KINDS_FILE.removesuffix('.tsx'), folder).replace(chr(92), '/')}'",
-            *[f"import {{ {peer.node_kind.name} }} from './{os.path.relpath(peer.views_file_path.with_suffix('').as_posix(), folder).replace(chr(92), '/')}'" for peer in ordered],
+            f"import type {{ NodeKind }} from '{self._places.imported(name, _NODE_KINDS_FILE)}'",
+            *[f"import {{ {peer.node_kind.name} }} from '{self._places.imported(name, peer.views_file_path)}'" for peer in ordered],
             "",
             f"// The kinds of node of the {practice.replace('_', ' ')} practice, which a page registers to draw and edit each of its nodes.",
             f"export const {practice.upper()}_NODE_KINDS: NodeKind[] = [{', '.join(peer.node_kind.name for peer in ordered)}]",
@@ -1533,10 +1620,29 @@ class LanguageAdapters(InstallPlace):
         return f"{note}\n{(_TEMPLATES / file_name).read_text(encoding='utf-8')}"
 
     def _typescript_toolsets(self) -> dict[str, TypeScriptToolset]:
+        folders = {type(toolset).__name__: self.relative_folder(toolset.install_folder) for toolset in self._recorded}
+        self._places = places = GeneratedPlaces(self.path / _FOLDER / _TYPESCRIPT, self._generated_folders(folders))
         peers: dict[str, TypeScriptToolset] = {}
         for toolset in self._recorded:
-            peers[type(toolset).__name__] = TypeScriptToolset(toolset, self.relative_folder(toolset.install_folder), peers)
+            peers[type(toolset).__name__] = TypeScriptToolset(toolset, folders[type(toolset).__name__], peers, places)
         return peers
+
+    def _generated_folders(self, folders: Mapping[str, Path]) -> dict[str, Path]:
+        """Each practice a recorded toolset is written under, with the generated folder of its web package in the
+        checkout the web packages are written into; none when there is no such checkout (*web_packages_root*)."""
+        root, repo = self.web_packages_root, self.repo
+        if root is None or repo is None:
+            return {}
+        generated: dict[str, Path] = {}
+        for toolset in self._recorded:
+            practice = GeneratedPlaces.practice_of(PurePosixPath(folders[type(toolset).__name__].as_posix()) / "_")
+            if not practice or practice in generated:
+                continue
+            source = Path(toolset.install_folder).resolve()
+            folder = next((each for each in (source, *source.parents) if each.name == practice), None)
+            if folder is not None:
+                generated[practice] = root / folder.relative_to(repo.resolve()) / WEB_PACKAGE / GENERATED_FOLDER
+        return generated
 
     def _written(self, path: Path, text: str) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)

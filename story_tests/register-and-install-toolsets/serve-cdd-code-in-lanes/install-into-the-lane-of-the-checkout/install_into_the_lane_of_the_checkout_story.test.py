@@ -14,6 +14,8 @@ from harness.mcp.server_lanes import ServerLanes
 from harness.mcp.examples.server_lanes_examples import (
     ADAPTER_FILE,
     ADAPTER_TEXT,
+    GENERATED_PRACTICE_FILE,
+    GENERATED_PRACTICE_TEXT,
     DEV_PORT,
     IDE_FOLDER,
     seed_folder_outside_any_checkout,
@@ -74,6 +76,8 @@ with story("Install Into The Lane Of The Checkout"):
         with then("the dev lane's runtime holds them, where the apps it serves import them"):
             copied = self.lanes.dev.home.source / IDE_FOLDER / "language-adapters" / ADAPTER_FILE
             expect(copied.read_text(encoding="utf-8")).to(equal(ADAPTER_TEXT))
+        with and_("the dev lane's runtime holds each practice's generated web package the install wrote, which the apps import too"):
+            expect((self.lanes.dev.home.source / GENERATED_PRACTICE_FILE).read_text(encoding="utf-8")).to(equal(GENERATED_PRACTICE_TEXT))
         with and_("the stable lane's runtime holds none"):
             expect(list(self.lanes.stable.home.folder.glob(f"runtime*/{IDE_FOLDER}"))).to(equal([]))
     # Answered 2026-11-23 (bolt-07): an install into another project uses the stable lane unless asked for the dev lane.

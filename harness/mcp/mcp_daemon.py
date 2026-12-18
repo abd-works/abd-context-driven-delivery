@@ -11,6 +11,7 @@ from pathlib import Path
 from harness.git.checkout import Checkout
 from harness.installation.repository_toolsets import RepositoryToolsets
 from harness.installation.toolset_import_check import ToolsetImportCheck
+from harness.installation.web_packages import GeneratedWebPackages
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.front_door import FAULT_FILE, FaultFile, FrontDoorScript, Heartbeat
 from harness.mcp.lane_front_door import FrontDoorStatus, LaneFrontDoor
@@ -173,10 +174,12 @@ class McpDaemon(ServerDaemon):
         return self.home.front_door_environment
 
 
-def copy_language_adapters(written: Path, runtime: Path, ide_folder: str) -> Path:
+def copy_language_adapters(written: Path, runtime: Path, ide_folder: str, checkout: Path) -> Path:
     """Copy the language adapters an install wrote, the folder written, into the code at runtime under its IDE folder
-    ide_folder, in place of any copied there before; answers where they went. The apps a runtime serves import the CDD
-    domain through them, and git never copies them there."""
+    ide_folder, in place of any copied there before, with the generated folder of each practice's web package the
+    install wrote in checkout; answers where the adapters went. The apps a runtime serves import the CDD domain through
+    them, and git never copies them there."""
+    GeneratedWebPackages(checkout).copy_into(Path(runtime))
     target = Path(runtime) / ide_folder / "language-adapters"
     # An install run from the runtime itself wrote them there already; removing the target would remove the source.
     if target.resolve() == written.resolve():
@@ -255,8 +258,8 @@ class ServedCheckout:
         ide_folder, in place of any an earlier pin left. The apps the home's server launches run from the runtime and
         import the CDD domain through those adapters, which git never copies there. A server started from the runtime
         keeps its folders open on Windows, so they outlive the removal empty and the copy writes into them. Answers
-        where they went."""
-        return copy_language_adapters(written, self._home.source, ide_folder)
+        where they went. The generated folders of the practices' web packages come from this checkout, which wrote them."""
+        return copy_language_adapters(written, self._home.source, ide_folder, self.checkout)
 
     def keep_pinned_current(self) -> str | None:
         """After a plain install, serve the checkout's current commit when the server is pinned to an older one, so

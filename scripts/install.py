@@ -462,7 +462,7 @@ def _builds_readied_with_apps(installer: Installer) -> Iterator[None]:
 
     def ready(build: RuntimeBuild) -> None:
         if written.is_dir():
-            copy_language_adapters(written, build.folder, installer.layout.folder_name)
+            copy_language_adapters(written, build.folder, installer.layout.folder_name, _REPO)
         for line in apps.install_into(build.checkout, build.folder, SharedPackages(build.folder.parent / SHARED_PACKAGES)):
             print(f"app packages: {line}", flush=True)
 
