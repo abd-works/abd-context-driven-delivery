@@ -179,7 +179,7 @@ function followingFaked() {
     following,
     joinedAfter,
     edited: (span = { after: position, upTo: ++position }, practice = 'stories', path = 'ep-epic01') => {
-      for (const pane of panes) void pane.changedAt([{ practice, path, path_after: path }], span)
+      for (const pane of panes) void pane.changedAt([{ practice, path, path_after: path, files: [] }], span)
     },
     goneDown: () => failed('fetch failed', "Following the edits of the session's graph in the Story UI"),
   }
