@@ -3,11 +3,15 @@
 // such as a node a chat edits, so each reads again only those and a node shown in two panes changes in both.
 import { useEffect, useRef } from 'react';
 
+import type { NodeChanged } from './tree-reading';
+
 // How long the page waits before asking again after a call that failed, so a server that is down is not asked in a loop.
 const RETRY_MILLISECONDS = 5000;
 // How long the page waits before asking again after a call that answered no edit: the server holds a call open for 25
 // seconds before it answers none, so this only keeps a server that answers at once from being asked in a loop.
 const QUIET_MILLISECONDS = 1000;
+// How often a pane whose own edit is still saving looks again whether it has answered, before it weighs the edits told.
+const OWN_EDITS_LOOKED_AT_MILLISECONDS = 250;
 
 // Where the change log stands, with the nodes changed past the position asked, as session.graph_changes_after answers
 // them. Changed is the node an edit changed as the app's session answers it (the session's ChangedNodeData), given by
@@ -64,6 +68,74 @@ export class ChangesMadeHere {
     }
     this.#made = this.#made.filter((made) => made.upTo > span.upTo);
     return position >= span.upTo;
+  }
+}
+
+// Whether changed is an edit of the node at path of practice, or of a node under it, before the edit or after it, as a
+// pane showing that node with what is under it reads it again for.
+export function changesAtOrUnder(changed: NodeChanged, practice: string, path: string): boolean {
+  const atOrUnder = (each: string | null) => each !== null && (each === path || each.startsWith(`${path}/`));
+  return changed.practice === practice && (atOrUnder(changed.path) || atOrUnder(changed.path_after));
+}
+
+// A pane that reads its content again for the edits the graph's following tells it of: which changed nodes it shows,
+// the positions of its own edits (none while it shows nothing), whether one of its own is still saving, how it reads
+// again, given the last position told, -1 when the log could not say, and what it lets go of when the log went back.
+export interface PaneReadAgain<Changed> {
+  shows(changed: Changed): boolean;
+  readonly madeHere: ChangesMadeHere | null;
+  readonly isSaving: boolean;
+  readAgain(upTo: number): void;
+  wentBack?(): void;
+}
+
+// The edits a pane is told of, weighed once its own edits have answered, so an edit of its own is known by its answer's
+// positions before it is taken for one made elsewhere. For every edit made elsewhere that changed a node the pane shows,
+// and when the log cannot say which nodes changed, the pane reads again, once for all those told meanwhile.
+export class EditsMadeElsewhere<Changed> implements ChangesShown<Changed> {
+  #told: { changed: Changed[] | null; span: ChangesSpan | null }[] = [];
+  #looking: ReturnType<typeof setTimeout> | null = null;
+  #stopped = false;
+
+  constructor(private readonly pane: PaneReadAgain<Changed>) {}
+
+  async changedAt(changed: Changed[], span: ChangesSpan): Promise<void> {
+    this.#told.push({ changed, span });
+    this.#lookAfter(0);
+  }
+
+  // The log cannot say which nodes changed, as after the cdd server started again, when its positions begin low and
+  // name other edits than those the pane wrote or waited for (seventh judge of card 17d7688e8ff0, F3).
+  async rootsChanged(): Promise<void> {
+    this.pane.wentBack?.();
+    this.pane.madeHere?.forget();
+    this.#told.push({ changed: null, span: null });
+    this.#lookAfter(0);
+  }
+
+  // Weighs nothing more, as when the pane is closed.
+  stop(): void {
+    this.#stopped = true;
+    if (this.#looking) clearTimeout(this.#looking);
+  }
+
+  #lookAfter(milliseconds: number): void {
+    this.#looking ??= setTimeout(() => this.#lookedAt(), milliseconds);
+  }
+
+  #lookedAt(): void {
+    this.#looking = null;
+    if (this.#stopped) return;
+    if (this.pane.isSaving) return this.#lookAfter(OWN_EDITS_LOOKED_AT_MILLISECONDS);
+    const elsewhere = this.#told.filter(({ changed, span }) => !changed || !span || this.#isElsewhere(changed, span));
+    this.#told = [];
+    if (elsewhere.length) this.pane.readAgain(Math.max(-1, ...elsewhere.map(({ span }) => span?.upTo ?? -1)));
+  }
+
+  // Whether span holds an edit not the pane's own that changed a node it shows; its own spans are let go of either way.
+  #isElsewhere(changed: Changed[], span: ChangesSpan): boolean {
+    const madeHere = this.pane.madeHere;
+    return madeHere !== null && !madeHere.holdsAll(span) && changed.some((each) => this.pane.shows(each));
   }
 }
 

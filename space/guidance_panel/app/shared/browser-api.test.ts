@@ -174,6 +174,27 @@ describe('A read a page makes again and again, in turn', () => {
       await vi.advanceTimersByTimeAsync(59_999);
       expect(started).toBe(1);
     });
+
+    // Card 17d7688e8ff0, B1: what the change log tells every edit of, such as an opened story's scenarios, is read again
+    // only when an edit asks.
+    it('should read again only when asked, given no wait', async () => {
+      let started = 0;
+      const reads = new ReadInTurn(async () => { started += 1; return true; }, null);
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(600_000);
+      void reads.asked();
+      expect(started).toBe(2);
+    });
+  });
+
+  describe('given no wait after a read that answered, whose reads all failed', () => {
+    it('should go on reading again after the last failed wait', async () => {
+      let started = 0;
+      const reads = new ReadInTurn(async () => { started += 1; return false; }, null);
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(2_000 + 4_000 + 8_000 + 16_000 + 32_000 + 32_000);
+      expect(started).toBe(7);
+    });
   });
 
   describe('once stopped', () => {

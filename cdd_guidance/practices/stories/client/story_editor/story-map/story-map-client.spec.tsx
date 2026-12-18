@@ -177,8 +177,8 @@ function followingFaked() {
   return {
     following,
     joinedAfter,
-    edited: (span = { after: position, upTo: ++position }, practice = 'stories') => {
-      for (const pane of panes) void pane.changedAt([{ practice, path: 'ep-epic01', path_after: 'ep-epic01' }], span)
+    edited: (span = { after: position, upTo: ++position }, practice = 'stories', path = 'ep-epic01') => {
+      for (const pane of panes) void pane.changedAt([{ practice, path, path_after: path }], span)
     },
     goneDown: () => failed('fetch failed', "Following the edits of the session's graph in the Story UI"),
   }
@@ -1679,20 +1679,25 @@ describe('a story whose scenarios its own scenarios file holds', () => {
     epics: [{ ...inFile(CHECKOUT_FLOW.epics[0]!), epics: [{ ...inFile(sub), stories: [{ ...inFile(story(OPEN_STORY_UI, FIRST_STORY)), scenarios: [{ ...inFile(pressed), steps: pressed.steps.map(inFile), examples: [] }] }] }] }],
   }
   const showOf = (file: string) => `/api/story-map/${encodeURIComponent(file)}/show`
+  // Where the change log stands as each map is read: an edit made elsewhere moves it on.
+  let logAt = 100
+  beforeEach(() => { logAt = 100 })
   // The board's server: the story map and the scenarios file each answer show with their own map, and graph.batch makes
   // every edit.
-  const opened = async (posted: Posted[] = []) => {
+  const opened = async (posted: Posted[] = [], following: ChangesFollowing | null = null) => {
     vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
       posted.push({ path, body: JSON.parse(String(init.body)) })
+      if (path.endsWith('/cdd/progress')) return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })
       const batch = path.endsWith('/graph/batch') ? batchAnswered(JSON.parse(String(init.body)).edits, { 'story.new_scenario': madeInTree('sc-new0001', 'New Scenario', 'Scenario', SCENARIOS_FILE) }) : null
-      const answer = batch ?? (path === showOf(FILE) ? WITH_SCENARIOS_FILE : path.includes(encodeURIComponent(SCENARIOS_FILE)) ? SCENARIOS_MAP : null)
+      const answer = batch ?? (path === showOf(FILE) ? { ...WITH_SCENARIOS_FILE, position: logAt } : path.includes(encodeURIComponent(SCENARIOS_FILE)) ? { ...SCENARIOS_MAP, position: logAt } : null)
       if (!answer) throw new TypeError('fetch failed')
       return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
     })
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={following} />)
     await screen.findAllByText(FIRST_STORY)
     return posted
   }
+  const scenariosReads = (posted: Posted[]) => posted.filter(each => each.path === showOf(SCENARIOS_FILE)).length
   const openStory = () => fireEvent.click(screen.getByText(FIRST_STORY).closest('.story-card-header')!)
 
   it('should read no scenarios file for a story nobody opened', async () => {
@@ -1735,6 +1740,43 @@ describe('a story whose scenarios its own scenarios file holds', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand All' }))
     await screen.findByDisplayValue('A press opens the editor')
     expect([screen.getAllByDisplayValue('A press opens the editor').length, posted.filter(each => each.path === showOf(SCENARIOS_FILE)).length]).toEqual([1, 1])
+  })
+
+  // Card 17d7688e8ff0, B1: an opened story's scenarios are read when it is opened, and again only when the graph's change
+  // log names the story or a node under it; a chat's edit of a scenario showed nowhere until the story was opened again.
+  describe('with the story opened while the graph is followed', () => {
+    const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+
+    const openedAndFollowed = async () => {
+      const followed = followingFaked()
+      const posted = await opened([], followed.following)
+      openStory()
+      await screen.findByDisplayValue('A press opens the editor')
+      return { posted, followed }
+    }
+
+    it('should read the scenarios file again once an edit made elsewhere changes a node under the story', async () => {
+      const { posted, followed } = await openedAndFollowed()
+      logAt = 101
+      followed.edited(undefined, 'stories', `${OPEN_STORY_UI}/${SCENARIO}`)
+      await later(300)
+      expect(scenariosReads(posted)).toBe(2)
+    })
+
+    it('should not read the scenarios file again for an edit of a node outside the story', async () => {
+      const { posted, followed } = await openedAndFollowed()
+      logAt = 101
+      followed.edited(undefined, 'stories', TRACE_STORY)
+      await later(300)
+      expect(scenariosReads(posted)).toBe(1)
+    })
+
+    it('should read the scenarios file no more while nothing is edited for a minute', async () => {
+      const { posted } = await openedAndFollowed()
+      await later(61_000)
+      expect(scenariosReads(posted)).toBe(1)
+    })
   })
 })
 

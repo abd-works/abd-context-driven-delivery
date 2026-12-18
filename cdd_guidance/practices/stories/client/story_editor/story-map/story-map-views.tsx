@@ -28,7 +28,7 @@ import type { BatchEdit } from '@cdd/cdd-shared';
 import { canMoveUnder, delivers, epicsShown, incrementOf, newStep } from './story-map-node-reading';
 import { addedAfter, headedBy, holderOf, insertedBefore, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
-import { GraphChangesFollowed, type ChangesShown, type ChangesSpan, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
+import { EditsMadeElsewhere, GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
 import { SessionClientGenerated, type ChangedNodeData } from '@cdd/space/session/session';
 import {
   AcceptanceTestsView,
@@ -179,6 +179,9 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
   const [client, setClient] = useState<StoryMapClient | null>(null);
   const [failedRead, setFailedRead] = useState<string | null>(null);
   const [catchingUp, setCatchingUp] = useState<string | null>(null);
+  // The page's one following of the graph, joined for the map's session, which what the canvas reads beside the map,
+  // the scenarios of a story opened, joins too; none before the map is read, or with no following.
+  const [followed, setFollowed] = useState<GraphChangesJoined<ChangedNodeData> | null>(null);
   const readAgain = useRef<() => void>(() => {});
   useEffect(() => {
     const { api, failures, editing, refusal, serverAnswered } = calls;
@@ -242,31 +245,18 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
       doing = context;
       return reads.asked();
     };
-    // The edits the graph's following told of, looked at once the page's own edits have answered, so an edit of the
-    // page's own is known by its answer's positions before it is taken for one made elsewhere.
-    let told: { changed: ChangedNodeData[] | null; span: ChangesSpan | null }[] = [];
-    let looking: ReturnType<typeof setTimeout> | null = null;
-    const lookedAtTold = () => {
-      looking = null;
-      if (stopped) return;
-      if (editing.current || held?.isSavingAny) return void (looking = setTimeout(lookedAtTold, READ_OWED_LOOKS_MILLISECONDS));
-      const map = held;
-      const elsewhere = told.filter(({ changed, span }) => !changed || !span || (map !== null && !map.madeHere.holdsAll(span) && changed.some(node => node.practice === map.shown.practice)));
-      told = [];
-      for (const { span } of elsewhere) if (span) wanted = Math.max(wanted, span.upTo);
-      if (elsewhere.length) void readFor('Reading the story map again after an edit made elsewhere');
-    };
-    const shown: ChangesShown<ChangedNodeData> = {
-      changedAt: async (changed, span) => { told.push({ changed, span }); looking ??= setTimeout(lookedAtTold, 0); },
-      // The log cannot say which nodes changed, as after the cdd server started again, when its positions begin low and
-      // name other edits than those the page wrote or waited for (seventh judge, F3).
-      rootsChanged: async () => {
-        wanted = -1;
-        held?.madeHere.forget();
-        told.push({ changed: null, span: null });
-        looking ??= setTimeout(lookedAtTold, 0);
+    // The edits the graph's following tells of, weighed once the page's own edits have answered: one made elsewhere of
+    // a node of the map's practice has the map read again until a map holds it.
+    const shown = new EditsMadeElsewhere<ChangedNodeData>({
+      shows: (node) => node.practice === held?.shown.practice,
+      get madeHere() { return held?.madeHere ?? null; },
+      get isSaving() { return editing.current || (held?.isSavingAny ?? false); },
+      readAgain: (upTo) => {
+        wanted = Math.max(wanted, upTo);
+        void readFor('Reading the story map again after an edit made elsewhere');
       },
-    };
+      wentBack: () => { wanted = -1; },
+    });
     // The following's call held open failed, as when the cdd server went down: the map is read at once, so the page
     // shows the failure a read meets, with Retry, and reads again until it answers; a read that answers leaves the
     // following's own failure to be told.
@@ -282,18 +272,20 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
       if (!following || joined?.session === session) return;
       joined?.leave();
       // Joined at the position the map was read at, so an edit made between the read and the join is told (F1).
-      joined = { session, ...following(api, session, followingFailed).join(shown, map.client.position) };
+      const followedNow = following(api, session, followingFailed);
+      joined = { session, ...followedNow.join(shown, map.client.position) };
+      setFollowed(followedNow);
     };
     void readFor('Opening the story map in the Story UI');
     readAgain.current = () => void readFor('Reading the story map again from Retry');
     return () => {
       stopped = true;
       reads.stop();
-      if (looking) clearTimeout(looking);
+      shown.stop();
       joined?.leave();
     };
   }, [calls, file, following]);
-  return { client, failedRead, catchingUp, readAgain: () => readAgain.current() };
+  return { client, failedRead, catchingUp, followed, readAgain: () => readAgain.current() };
 }
 
 // The change saved on the map, shown again first when showFirst, as a Retry asks: a change names its nodes by path, so
@@ -365,7 +357,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures,
     return { api: new StoryMapApi(refused), failures, editing, refusal, serverAnswered, refusedEntries: new RefusedEntries() };
   }, [failures]);
   const { api } = calls;
-  const { client, failedRead, catchingUp, readAgain } = useStoryMapReading(file, calls, following);
+  const { client, failedRead, catchingUp, followed, readAgain } = useStoryMapReading(file, calls, following);
   const { edit, retryOf, repeatOnceServerAnswers } = useStoryMapEdit(client, calls);
   useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
   // Every failure shown has a Retry: a refused edit saves again, a failed read reads again.
@@ -386,7 +378,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures,
   useEffect(() => (client ? calls.refusedEntries.namedBy(client.places) : undefined), [client, calls]);
   // A failure dismissed lets go of what the person typed in an edit it refused: each field shows the map again.
   const dismissFailure = () => { failures.dismiss(); calls.refusedEntries.letGo(); };
-  return { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries: calls.refusedEntries };
+  return { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries: calls.refusedEntries, followed };
 }
 
 // Which nodes the person has opened, by id.
@@ -1433,17 +1425,22 @@ function useStoryInScenariosFiles(story: StoryData): StoryOnItsMap[] {
   const [maps, setMaps] = useState<StoryMapClient[]>([]);
   const [, drawAgain] = useState(0);
   const files = story.scenarios_files.join(FILES_APART);
+  const storyPath = story.read_path;
   useEffect(() => {
     if (!opened || !files) return;
     let stopped = false;
     // Each file's scenarios show as soon as that file answers, so a slow file never holds back the others.
     const read = files.split(FILES_APART);
     setMaps([]);
-    read.forEach((file) => void opened.read(file).then((map) => {
-      if (!stopped && map) setMaps((held) => [...held.filter((each) => each.file !== map.file), map].sort((one, other) => read.indexOf(one.file) - read.indexOf(other.file)));
-    }));
-    return () => { stopped = true; };
-  }, [opened, files]);
+    const shownNow = (map: StoryMapClient) => {
+      if (!stopped) setMaps((held) => [...held.filter((each) => each.file !== map.file), map].sort((one, other) => read.indexOf(one.file) - read.indexOf(other.file)));
+    };
+    const followings = read.map((file) => opened.followed(file, storyPath, shownNow));
+    return () => {
+      stopped = true;
+      followings.forEach((following) => following.stop());
+    };
+  }, [opened, files, storyPath]);
   useEffect(() => {
     const stopListening = maps.map((map) => map.onChanged(() => drawAgain((count) => count + 1)));
     return () => stopListening.forEach((stop) => stop());
@@ -1707,7 +1704,7 @@ function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: (change: C
 }
 
 export function StoryMapWorkspaceView({ file, failures, following = null }: StoryMapWorkspaceViewProps) {
-  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries } = useStoryMapPage(file, failures, following);
+  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries, followed } = useStoryMapPage(file, failures, following);
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const { theme, setTheme } = useColorMode();
   const panning = useCanvasPanning();
@@ -1722,7 +1719,7 @@ export function StoryMapWorkspaceView({ file, failures, following = null }: Stor
           <div className="loading"><span className="status-dot pending" />Loading story map…</div>
         </>;
   }
-  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} refusedEntries={refusedEntries} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
+  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} refusedEntries={refusedEntries} followed={followed} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
 }
 
 type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandNode' | 'collapseNode' | 'expandDescendants' | 'collapseAll'> & {
@@ -1846,7 +1843,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   const folds = useFoldsAndWidths(map.file);
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
   useUnfoldWhereNodesLand(shown.epics, folds);
-  const scenariosFiles = useMemo(() => new ScenariosFilesOpened(map.api), [map.api]);
+  const scenariosFiles = useMemo(() => new ScenariosFilesOpened(map.api, props.followed), [map.api, props.followed]);
   // The map's sending, lent to every node view on the canvas, and the entry hook it draws each of their edits from.
   const sending = useMemo(() => new EnteredEdits(client, edit), [client, edit]);
   const parts = useMemo<NodeViewParts>(() => ({ entered: (entered) => sending.entered(entered) }), [sending]);

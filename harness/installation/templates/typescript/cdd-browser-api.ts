@@ -53,8 +53,9 @@ export const READ_AGAIN_AFTER_FAILURES_MS = [2_000, 4_000, 8_000, 16_000, 32_000
 // A read a page makes again and again, such as its whole story map: whatever asks for it, the following of the graph's
 // edits, a timer, a Retry or the page opening, one read is out at a time. A read asked for while one is out is owed, and
 // one read follows it however many asked, answering each of them. A read that failed is read again after the waits of
-// failedWaits, each longer; one that answered is read again after answeredWaitMs, unless something asks sooner. read
-// answers whether it brought what it reads; it shows its own failures and never throws.
+// failedWaits, each longer; one that answered is read again after answeredWaitMs, unless something asks sooner, and only
+// when something asks with answeredWaitMs null, as for what the change log tells every edit of, the scenarios of a story
+// opened. read answers whether it brought what it reads; it shows its own failures and never throws.
 export class ReadInTurn {
   private out: Promise<boolean> | null = null
   // The read owed while one is out, and how to answer those who asked for it once it is made.
@@ -65,7 +66,7 @@ export class ReadInTurn {
 
   constructor(
     private readonly read: () => Promise<boolean>,
-    private readonly answeredWaitMs: number,
+    private readonly answeredWaitMs: number | null,
     private readonly failedWaits: (failedBefore: number) => number | null = CallingAgain.atWaits(READ_AGAIN_AFTER_FAILURES_MS),
   ) {}
 
@@ -112,11 +113,15 @@ export class ReadInTurn {
     this.owed = null
     if (this.stopped) return void owed?.made(Promise.resolve(false))
     if (owed) return void owed.made(this.readNow())
-    this.next = setTimeout(() => void this.asked(), this.waitAfterRead())
+    const wait = this.waitAfterRead()
+    if (wait !== null) this.next = setTimeout(() => void this.asked(), wait)
   }
 
-  private waitAfterRead(): number {
-    return this.failedInARow ? this.failedWaits(this.failedInARow - 1) ?? this.answeredWaitMs : this.answeredWaitMs
+  // How long until the next read: after a failure, the failed waits' next, past the last as long as after a read that
+  // answered, or the last failed wait when nothing reads again after an answer; none after an answer with no wait.
+  private waitAfterRead(): number | null {
+    if (!this.failedInARow) return this.answeredWaitMs
+    return this.failedWaits(this.failedInARow - 1) ?? this.answeredWaitMs ?? READ_AGAIN_AFTER_FAILURES_MS.at(-1)!
   }
 }
 
