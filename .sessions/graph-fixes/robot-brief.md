@@ -121,7 +121,7 @@ Robots in this one checkout share git's index. Commit only your own paths with `
 
 After every install the lead reopens the Graph app (`app.open` Graph) and checks it answers, so the person never finds the panel down after a build.
 
-### Judge rubric: how nodes are loaded, edited and written
+## Judge rubric: how nodes are loaded, edited and written
 
 The person, 2026-12-18: "part of the edit / move/ read approach that is crtitical we are religous about please add to judge rubruc". Every builder follows these, and a judge answers each as yes or no for every card that touches how a node is read, shown, edited or written. A no fails the card.
 
