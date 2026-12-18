@@ -171,8 +171,9 @@ export class StoryMapClient {
 
   // What the person entered on the node at path, drawn on the map at once (enteredOn) while send saves it, and kept
   // drawn once it saved, since graph.batch answers no map: at the path the graph names the node by now, when the edit,
-  // a rename, gave it another. A refused entry is kept for the field it was typed in before its drawing is taken back,
-  // and let go once it saves.
+  // a rename, gave it another, the node moved there before the entry is drawn on it, since the entry finds its node by
+  // that path. A refused entry is kept for the field it was typed in before its drawing is taken back, and let go once
+  // it saves.
   async entered(path: string, entry: NodeEntry, send: () => Answer): Answer {
     const typed = typedIn(entry)
     const kept = (refused: boolean) => {
@@ -190,7 +191,7 @@ export class StoryMapClient {
       if (!answered) throw new NotSaved(this.whyRefused)
       return answered
     }
-    return this.sentAfterTheOthers(path, drawn, sending, () => (map, saved) => repathed(path, saved(path))(drawn(map, saved), saved))
+    return this.sentAfterTheOthers(path, drawn, sending, () => (map, saved) => drawn(repathed(path, saved(path))(map, saved), saved))
   }
 
   // What the person typed into field of the node at path in an edit that was refused; none once it saved or the

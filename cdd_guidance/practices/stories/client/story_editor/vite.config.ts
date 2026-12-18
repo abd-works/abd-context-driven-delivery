@@ -10,6 +10,9 @@ const resolved = (path: string): string => fileURLToPath(new URL(path, import.me
 // The board's server, which serves this page at /story-map and answers its /api calls (space/kanban's ports.json).
 const BOARD = 'http://127.0.0.1:8778'
 
+// Where the story tests of the stories the Story UI draws sit: the epic Author Story Maps under story_tests.
+const STORY_UI_STORY_TESTS = '../../../../../story_tests/author-story-maps'
+
 // The generated story map classes sit in the install, outside this package, so they take React from here.
 export default defineConfig({
   base: `${STORY_MAP_PAGE}/`,
@@ -19,11 +22,21 @@ export default defineConfig({
       '@cdd': resolved('../../../../../.claude/language-adapters/typescript'),
       react: resolved('./node_modules/react'),
       '@monaco-editor/react': resolved('./node_modules/@monaco-editor/react'),
+      // The page-tier story tests of the Story UI's stories sit in story_tests, outside this package, and take its test
+      // library from here.
+      '@testing-library/react': resolved('./node_modules/@testing-library/react'),
     },
   },
   build: { outDir: 'dist', emptyOutDir: true },
-  server: { proxy: { '/api': BOARD } },
-  // Node 25 and later give every process a localStorage of their own, which is undefined without a file to keep it in and
-  // hides jsdom's, so the tests run with it off and read jsdom's.
-  test: { environment: 'jsdom', poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } } },
+  // The story tests in story_tests are served to the test run from the repository's top.
+  server: { proxy: { '/api': BOARD }, fs: { allow: [resolved('../../../../..')] } },
+  test: {
+    // The page's own specs, and the page-tier story tests of the Story UI's stories in story_tests (*.story.ui.test.tsx;
+    // the *.story.ui.spec.ts beside them are Playwright's).
+    include: ['**/*.{test,spec}.?(c|m)[jt]s?(x)', `${STORY_UI_STORY_TESTS}/**/*.story.ui.test.tsx`],
+    environment: 'jsdom',
+    // Node 25 and later give every process a localStorage of their own, which is undefined without a file to keep it in
+    // and hides jsdom's, so the tests run with it off and read jsdom's.
+    poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
+  },
 })

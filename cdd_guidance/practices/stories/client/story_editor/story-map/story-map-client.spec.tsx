@@ -375,6 +375,22 @@ describe('an edit through the story map tools', () => {
     })
   })
 
+  // A rename gives the node the path its new name makes, which graph.batch answers as the node changed: the page draws
+  // the node there under its new name, not there under its old one (Assign Stories To Increments, A story moved into or
+  // out of an increment is edited at its own place afterwards).
+  describe('with a rename the graph answers at the path the new name gives the story', () => {
+    const ACROSS = 'st-across1'
+    const renamedAcross = async () => {
+      const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({}, { 'story.rename': madeInTree(ACROSS, 'Trace Story Across Artifacts', 'Story') }) })), CHECKOUT_FLOW)
+      await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), 'Trace Story Across Artifacts')
+      return client
+    }
+
+    it('should draw the story at that path under its new name', async () => {
+      expect(rowsOf(await renamedAcross())[0]!.stories.map(each => [each.read_path, each.name])).toEqual([[OPEN_STORY_UI, 'Open Story UI Side Panel From Chat Bar'], [ACROSS, 'Trace Story Across Artifacts']])
+    })
+  })
+
   describe('with a second edit made while the first still saves', () => {
     // graph.batch answering each edit only when the spec lets it, one at a time, in the order the edits came.
     function answeringInTurn() {

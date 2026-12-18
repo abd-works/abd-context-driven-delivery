@@ -14,9 +14,11 @@
       "@cdd/*": ["../../../../../.claude/language-adapters/typescript/*"],
       "react": ["./node_modules/@types/react"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
-      "@monaco-editor/react": ["./node_modules/@monaco-editor/react"]
+      "@monaco-editor/react": ["./node_modules/@monaco-editor/react"],
+      "@testing-library/react": ["./node_modules/@testing-library/react"],
+      "vitest": ["./node_modules/vitest"]
     },
     "baseUrl": "."
   },
-  "include": ["*.ts", "*.tsx", "story-map"]
+  "include": ["*.ts", "*.tsx", "story-map", "../../../../../story_tests/author-story-maps/**/*.story.ui.test.tsx"]
 }
