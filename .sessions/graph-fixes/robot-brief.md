@@ -54,6 +54,15 @@ A card whose work does not fit the chain stops and goes to the lead as a design 
 
 **Every report names, for each file changed, its layer (1 to 7).** A file that fits no layer is named as that, which is the judge's first check.
 
+## What the refactor changes, and what it only moves
+
+From the person on 2026-12-18: "KG code , gnerated code etc NONE of tast s beign refsctoed its just mkving folder locatrins; ONlty rthe apps are bbeing rtefactored to use node sub types", and then "but you need to vlook athe apps in case base is missing stuff".
+
+- The generated code and the base components are not rewritten. They move to their new folders and keep working as they do.
+- Only the apps are refactored: each drops its own node code and draws every node through a sub-type of that node's generated view, kept in the practice's `web/<app>/` folder.
+- **Read each app's node code before deleting it, and compare it with the base.** Where the app does something for a node that the base does not do, such as a way of reading, a state while loading, or a way of naming an edit, that is something the base is missing: add it to the base, once, in the template the base is generated from, with a failing example first, and then delete it from the app. Never leave it in the app, and never copy it into a second app. This is the one change the base gets, and it wins over a card's words that say to leave a gap in the app.
+- The report lists each thing added to the base, the app it came from, and its example.
+
 ## A judge checks every card
 
 From the person on 2026-12-18: every item in the queue is judged, each one, not a theme or an increment at a time. This replaces "judged together, once the theme is built" in the global instructions, for this session.
