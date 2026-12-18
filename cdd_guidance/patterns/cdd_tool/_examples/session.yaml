@@ -191,3 +191,16 @@ panel.apps.guidance_panel:
           opens: -> panel.apps.guidance_panel
         # no cddClientStory and no cddServerStory: Session's generated client, view, routes and adapter have
         # no hand-written sub-type
+
+# The story itself, a third root, in the story map's area of the Knowledge Graph. It names one place for each of
+# its tests, so a missing test shows as an empty place on the story.
+"Switch Session":
+  type: cddToolStory
+  is: stories.story
+  path: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session
+  domainStory: -> switch_session_story.test.py          # [1]; exists
+  heavyStory: none                                      # [0..1]; the domain story stubs nothing
+  sharedStory: -> switch-session.story.shared.ts        # [0..1]; needed, an app shows Session; not written
+  e2eStory: -> switch-session.story.ui.spec.ts          # [0..1]; needed with the shared story; not written
+  clientStory: none                                     # [0..1]; no generated client or view of Session is extended by hand
+  serverStory: none                                     # [0..1]; no generated routes or adapter of Session is extended by hand
