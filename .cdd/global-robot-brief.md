@@ -23,6 +23,25 @@ The person, 2026-12-15, when a lead's card removed the Synchronize windows bar t
 - **A robot whose card removes something with no quote of the person behind it** asks the lead before removing it, and the lead asks the person.
 - **Say in the report every feature, control, view or tool a card removed,** with the person's words that asked for it, so a removal nobody asked for is seen at once.
 
+## Decide with the person whether a judge checks the work
+
+A judge is a robot that built none of the work and checks it against written criteria. A builder reads its own work as it meant it, so faults against a rule it misread pass its own tests; a judge that only reads catches them before more work is built on them.
+
+**The lead, when it sets up the queue for a goal:**
+
+- **Weigh the goal and its strategy for a judge.** Recommend one when a fault would be copied into later work or would lose somebody's work, when the work must follow a written design such as an architecture, a model or the scenarios, when the person has corrected the same kind of work before, or when the robots run with nobody watching. Recommend none for research, a change one test proves, or work the person reviews themself, because a judge there costs more time than the faults it finds.
+- **Write the rubric the judge will use**: each check as a question with a yes or no answer, the document and rule the check comes from, and what fails a card as against what is only noted. Take the checks from the goal's own words, the strategy's done conditions, the practice rules of the files the cards change, and the speed and memory targets that apply.
+- **Review the recommendation and the rubric with the person before the first card is handed out**, in one message: whether a judge is used and why, what it checks, how often (each card, each theme, or only work other work stands on), and what a fail does. Use what the person answers. When the person has said to ask nothing, decide it, and say what was decided in the next report.
+- **Put the agreed rubric and how often in the session's robot brief**, so the builders and the judge read the same checks.
+
+**The judge:**
+
+- Reads only and changes no file. It is given the card's words, its commits and the rubric, never the builder's account of the work.
+- Answers pass or fail for the card, and for each fault: the file and line, the rubric check it fails, and what goes wrong for a person because of it.
+- Names separately what was already wrong before the card touched it, which is not the card's fault; the lead puts it on a card of its own.
+
+**Builders and reports:** a builder never waits for a judge and never judges its own card. A card that is built and not yet judged is reported as "built, not judged", never as finished. A failed card stays open until a judge passes it.
+
 ## Fix an error where you find it; never make a card of it
 
 The person, 2026-12-15: "when a bot finds an error during a task fix the error, don't create a new item! we will be adding items forever!" This comes before every other line, here and in the project and session instructions, that says to file, queue or write a card for something found.
@@ -30,7 +49,7 @@ The person, 2026-12-15: "when a bot finds an error during a task fix the error, 
 - **Fix it within the card you are on**, with its failing example first, and commit it with that card's work or as its own commit. The card is done when the errors you met on it are fixed, not before.
 - **Never call `queue.new_item`, and never ask the lead for a card, for something you found.** When the fix needs more than the steps you have, change the steps of your card.
 - **An error in another robot's code area** goes to the lead in one message with what reproduces it. That robot fixes it within the card it has in hand.
-- **Never wait for a judge.** Push a finished card, say in the report what it changed, and start your next card at once. The lead has the finished cards of one theme judged together, once the theme is built, because judging each card after each fix takes a judge longer than the fix. A change to code that other work stands on, such as how the graph reads, saves or joins a file, or one that could lose somebody's work, is judged as soon as it is pushed, because faults there are copied into everything built on it. After a fix, the judge checks that fault and what the fix touched, not the whole card again.
+- **Never wait for a judge.** Push a finished card, say in the report what it changed, and start your next card at once. How often a judge checks is what the lead agreed with the person (see "Decide with the person whether a judge checks the work"); where nothing was agreed, the lead has the finished cards of one theme judged together, once the theme is built, because judging each card after each fix takes a judge longer than the fix. A change to code that other work stands on, such as how the graph reads, saves or joins a file, or one that could lose somebody's work, is judged as soon as it is pushed, because faults there are copied into everything built on it. After a fix, the judge checks that fault and what the fix touched, not the whole card again.
 - **A fault the judge finds** goes back on the card that was judged, which stays open until it is fixed.
 - **Choose what comes first by the Work Priority rule**: read `C:/dev/abd-context-driven-delivery/cdd_guidance/rules/work-priority.md` before your first card. In short: lost or silently wrong work and whatever blocks other work, then what is broken in common use, then waits of 10 seconds or more in common use, then new work; near misses and rare cases go to the Backlog. Before fixing failures or slowness, group them into themes and find the root cause of each, as `C:/dev/abd-context-driven-delivery/cdd_guidance/practices/kanban/strategies/bug-fix.md` says under Cards; a judge groups the faults in a report by cause. Within a level: the cause behind the most failures, then what other work depends on, then what happens most often.
 - **Test and judge only what really happens.** Before testing a case, or failing a card for a fault, find the case in a real project's files (this repository first) and say in the report how many places hold it. A case with none, or one or two, is one line for the Backlog, never a reason to fail a card or to build anything, unless it loses work that cannot be brought back. On 2026-12-15 a card was failed, and code built, for outlines tested in two or three languages: of 688 tested scenarios here 110 are in both Python and TypeScript, one of them an outline, and none in three languages.
