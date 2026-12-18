@@ -3,7 +3,11 @@ their steps use, and what the person checks. Each one is a markdown file, so a n
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 from pathlib import Path
+
+from harness.chat.chat import CHATS_FOLDER
+from harness.installation.json_file import JsonFile
 
 # The folder of the strategies CDD keeps, beside this module so they ship with CDD.
 STRATEGIES = Path(__file__).parent / "strategies"
@@ -11,10 +15,15 @@ STRATEGIES = Path(__file__).parent / "strategies"
 _WHEN_IT_FITS = "When it fits"
 # How it opens the line saying which increment of the story map its work is delivered in.
 _INCREMENT = "Increment"
+# How it opens the line saying what to do before a second card of it is cut for one area, such as bug-fix's ask to find
+# the causes first; a strategy without one cuts cards with no such check.
+_BEFORE_SECOND_CARD = "Before a second card"
+_CARDS = "Cards"
+_RULES = "Rules"
 _BOTS = "Bots"
 _CHANGE = "Change strategy when"
 # The headings every strategy has, in the order its file gives them.
-_HEADINGS = ("Context", _BOTS, "Cards", "Practices", "Tests", "Checks", "Rules", _CHANGE)
+_HEADINGS = ("Context", _BOTS, _CARDS, "Practices", "Tests", "Checks", _RULES, _CHANGE)
 # A link to another strategy's file, which lies in the same folder.
 _STRATEGY_LINK = re.compile(r"\]\(([\w-]+)\.md\)")
 
@@ -85,6 +94,18 @@ class Strategy:
         return self._line(_INCREMENT)
 
     @property
+    def before_second_card(self) -> str:
+        """What to do before a second card of it is cut for an area that holds one open, such as finding the causes
+        first; empty when it asks nothing."""
+        return self._line(_BEFORE_SECOND_CARD)
+
+    @property
+    def cards_and_rules(self) -> str:
+        """Its Cards and its Rules, after the whole path of its file: what the lead keeps in front of it while it cuts
+        cards of it."""
+        return f"File: {self._file}\n\n## {_CARDS}\n{self.part(_CARDS)}\n\n## {_RULES}\n{self.part(_RULES)}"
+
+    @property
     def bot_setups(self) -> list[BotSetup]:
         """Who does each part of the work, in the order the work goes."""
         lines = self.part(_BOTS).splitlines()
@@ -134,3 +155,45 @@ class Strategies:
 
     def every(self) -> list[Strategy]:
         return [self.load(name) for name in self.names]
+
+
+class ChatIdNotAnId(ValueError):
+    """A chat id that is a path, or empty, which would read or write outside the chats folder."""
+
+    def __init__(self, chat: str) -> None:
+        super().__init__(f"{chat!r} is not a chat id")
+        self.chat = chat
+
+
+# What a chat id never holds, so the folder it names stays inside the chats folder.
+_PATH_MARKS = ("/", "\\", ":", "..")
+# The file in a chat's folder that keeps when the chat last read each strategy.
+READINGS_FILE = "strategies-read.json"
+
+
+class StrategyReadings:
+    """When one chat last read each strategy, kept in the chat's folder, so the prompt queue can tell whether the lead
+    has the strategy of a card in front of it as it cuts the card."""
+
+    def __init__(self, folder: Path) -> None:
+        self._file = JsonFile(folder / READINGS_FILE)
+
+    @classmethod
+    def of_chat(cls, chat: str) -> StrategyReadings:
+        """The readings of the chat whose id is chat, in its folder of the chats folder. An empty id, or one holding a
+        folder separator, a drive or two dots, is refused, so nothing is written outside the chats folder."""
+        if not chat.strip() or any(mark in chat for mark in _PATH_MARKS):
+            raise ChatIdNotAnId(chat)
+        return cls(CHATS_FOLDER.path / chat)
+
+    def read(self, name: str) -> None:
+        """Keep that the chat read the strategy called name now."""
+        with self._file.held():
+            self._file.write({**self._file.read(), name: datetime.now(timezone.utc).isoformat()})
+
+    def is_read_since(self, name: str, moment: datetime | None) -> bool:
+        """Whether the chat read the strategy called name at or after moment; with no moment, whether it ever read it."""
+        read = self._file.read().get(name)
+        if not read:
+            return False
+        return moment is None or datetime.fromisoformat(read) >= moment

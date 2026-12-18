@@ -4,6 +4,8 @@
 
 **Increment:** none. The defect belongs to a story an increment already delivered.
 
+**Before a second card:** stop cutting. Gather every defect known in this area, group them into themes and find the root cause of each, as Cards says, then cut one card for each cause and fold the symptom cards into it; a card cut for each symptom fixes the same cause again and again.
+
 ## Context
 1. The steps, data and error text that show the defect, from whoever saw it.
 2. A sandbox to reproduce it in, with a copy of the data and outside systems stubbed. Never reproduce it on the live system.

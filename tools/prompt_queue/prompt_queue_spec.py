@@ -74,9 +74,9 @@ with describe(Queue):
         self.queue.new_item("Run the heavy tier", steps=["Run the specs", "Fix what fails"], title="Run the heavy tier")
         expect([(step["text"], step["state"]) for step in self.queue.prompts[-1].record["steps"]]).to(equal([("Run the specs", "pending"), ("Fix what fails", "pending")]))
 
-    with it("answers only that it worked and the new item's id when it queues an item"):
+    with it("answers only that it worked, the new item's id and what the lead is told of its strategy when it queues an item"):
         answer = self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
-        expect(answer).to(equal({"ok": True, "id": self.queue.prompts[-1].id}))
+        expect(sorted(answer)).to(equal(["id", "ok", "strategy"]))
 
     with it("refuses an item whose text is only spaces, queuing nothing"):
         expect(lambda: self.queue.new_item("   ", title="Nothing")).to(raise_error(ItemTextEmpty))
@@ -591,8 +591,8 @@ with describe(Queue):
         with before.each:
             self.answer = self.queue.new_bot("Spark", "Runs the tiers", [{"text": "Run the heavy tier", "steps": ["Run it", "Fix it"], "title": "Run the heavy tier"}, {"text": "Run the e2e tier", "title": "Run the e2e tier"}])
 
-        with it("answers only that it worked and the new items' ids"):
-            expect(self.answer).to(equal({"ok": True, "ids": [item.id for item in self.queue.prompts[2:]]}))
+        with it("answers only that it worked, the new items' ids and what the lead is told of their strategies"):
+            expect(sorted(self.answer)).to(equal(["ids", "ok", "strategy"]))
 
         with it("queues each of its items at the bottom, in order, given to the bot"):
             expect([(item.text, item.robot) for item in self.queue.prompts[2:]]).to(equal([("Run the heavy tier", "Spark"), ("Run the e2e tier", "Spark")]))

@@ -108,7 +108,7 @@ with describe("a robot's session"):
     with it("hands a robot its card with no session while session per robot is off"):
         self.queue.open_robot_session("Bolt", PAUSE_BUTTON)
         card = self.queue.hand_out({})["cards"][0]
-        expect(sorted(card)).to(equal(["bot", "id", "text"]))
+        expect(sorted(card)).to(equal(["bot", "id", "other_cards", "strategy", "strategy_file", "text"]))
 
     with it("refuses a session the call cannot find, giving the robot none"):
         expect(lambda: self.queue.bot("Bolt").open_session(".sessions/gone/session.json", call=NoSessionCall())).to(raise_error(RobotSessionNotFound))

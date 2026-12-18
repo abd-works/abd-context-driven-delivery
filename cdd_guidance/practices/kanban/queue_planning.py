@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from cdd_guidance.practices.kanban.strategy import Strategies
+from cdd_guidance.practices.kanban.strategy import Strategies, StrategyReadings
 from harness.agent_tools import agent_instructions, agent_tool, agent_toolset, tools
 from harness.installation.files import skill
 from harness.mcp.mcp_annotations import mcp
@@ -34,10 +34,15 @@ class QueuePlanning:
 
     @mcp
     @agent_tool
-    def strategy(self, name: str) -> str:
+    def strategy(self, name: str, chat: str = "") -> str:
         """Answer the strategy called name, after the whole path of its file, which the bots' instructions link: when
-        it fits, the context it needs, its bots, cards, practices, checks and rules, and when to change to another."""
+        it fits, the context it needs, its bots, cards, practices, checks and rules, and when to change to another.
+        chat: the id of the chat reading it, which the lead passes as it passes it to every queue call: the queue then
+        knows the strategy is in front of the lead, and leaves its Cards and Rules out of the answer to the next card
+        cut of it. Read it before cutting the cards of a goal and again as the work goes on."""
         kept = Strategies().load(name)
+        if chat.strip():
+            StrategyReadings.of_chat(chat).read(kept.name)
         return f"File: {kept.file}\n\n{kept.text}"
 
     @mcp
