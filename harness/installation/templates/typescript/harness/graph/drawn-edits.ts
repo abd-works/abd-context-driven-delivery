@@ -55,9 +55,10 @@ export interface EditDrawer<Shown> {
   drawn(drawing: Drawing<Shown>): DrawnEdit<Shown>;
 }
 
-// One edit drawn on one pane: kept there as the graph answered it, or taken back.
+// One edit drawn on one pane: kept there as the graph answered it, drawing what the answer gives, or taken back. A pane
+// that shows more than its drawing, such as the Content Viewer's chosen nodes, reads the answer itself (answer).
 export interface DrawnEdit<Shown> {
-  answered(drawing: Drawing<Shown>): void;
+  answered(drawing: Drawing<Shown>, answer: unknown): void;
   takenBack(): void;
 }
 
@@ -143,7 +144,7 @@ export class PageSending<Shown> {
     try {
       const answer = await this.#inTurn(send);
       const drawn = answered ? answered(answer) : drawing;
-      for (const edit of edits) edit.answered(drawn);
+      for (const edit of edits) edit.answered(drawn, answer);
       return answer;
     } catch (failure) {
       for (const edit of edits) edit.takenBack();

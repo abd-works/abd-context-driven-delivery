@@ -299,6 +299,29 @@ describe('Show Node Editor As Pane', () => {
     })
   })
 
+  // Fault 5 of the second judge of card 5257b958bc64: the chosen nodes were read again after every edit of any pane.
+  describe('with an edit answered in another pane', () => {
+    const answerNaming = (node_id: string, path: string, files_written: string[]) => {
+      const blank = blankExplorerEntryData()
+      const entry = { ...blank, node: { ...blank.node, node_id, path } }
+      return { edits: [{ tool: 'story.rename', position: 1, failure: '', refusal: '', told: {}, made: [], changed: [{ entry, under: '', after: '' }] }], answer: null, failed: false, files_written, files_waiting: [], formats_written: [], first_position: 1, last_position: 1 }
+    }
+    const readsAfter = async (answer: ReturnType<typeof answerNaming>) => {
+      await choose('scenario')
+      const readAgain = vi.spyOn(page.nodes, 'readAgain')
+      await act(() => page.edits.drawnAndSent(trees => trees, async () => answer))
+      return readAgain.mock.calls.length
+    }
+
+    it('should not read the chosen nodes again when it changed none of them', async () => {
+      expect(await readsAfter(answerNaming('other', 'sell-books/other', [DATA]))).toBe(0)
+    })
+
+    it('should read them again when it changed a file one of them is written in', async () => {
+      expect(await readsAfter(answerNaming('other', 'sell-books/other', [SCENARIOS]))).toBe(1)
+    })
+  })
+
   // With no Knowledge Graph tree beside it to draw on, the Node Editor still says Saving and Saved, or why an edit was not
   // saved, through a shared sending of its own (DrawnEdits), as every node view says it.
   describe('with no tree beside it', () => {

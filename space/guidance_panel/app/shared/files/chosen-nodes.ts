@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import { GraphClientGenerated, blankExplorerEntryData, type ExplorerEntryData, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
+import { GraphClientGenerated, blankExplorerEntryData, type BatchAnsweredData, type ExplorerEntryData, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { RangeData, SessionFileData } from '@cdd/space/session/session'
 
 import type { DrawnEdit, EditDrawer, SaidSending } from '@cdd/harness/graph/drawn-edits'
@@ -78,9 +78,11 @@ export class ChosenNodes {
   }
 
   // How the page draws an edit on the chosen nodes: at once, until the graph answers it; then the chosen nodes are read
-  // again, which an edit may have changed, once their pane has given the node as it is now (nodeChanged) or let it go
-  // (nodeRemoved). Saved is said as the edit answers, so a read again that is slow or fails never holds it back or turns
-  // it into a failure: that read tells its own failure.
+  // again when the answer changed one of them (changedBy), once their pane has given the node as it is now (nodeChanged)
+  // or let it go (nodeRemoved), and not for an edit of nodes none of them is (second judge of card 5257b958bc64, fault
+  // 5). Saved is said as the edit answers, so a read again that is slow or fails never holds it back or turns it into a
+  // failure: that read tells its own failure. Each read again, or answer that needs none, tells the page's sending how
+  // many places the chosen nodes show (PageSending.read), so the page lets a place go once every pane has read it.
   private readonly drawer: EditDrawer<ExplorerTrees> = {
     drawn: (drawing): DrawnEdit<ExplorerTrees> => {
       this.drawings = [...this.drawings, drawing]
@@ -90,13 +92,47 @@ export class ChosenNodes {
         this.store.change(() => ({}))
       }
       return {
-        answered: () => {
+        answered: (_drawing, answer) => {
           undrawn()
-          void this.readAgain().catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit', { kind: 'file_display' }))
+          const placesGiven = this.page.edits.places.given
+          if (!this.changedBy(answer)) return this.shownThrough(placesGiven)
+          this.readsOut += 1
+          void this.readAgain()
+            .catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit', { kind: 'file_display' }))
+            .finally(() => {
+              this.readsOut -= 1
+              this.shownThrough(placesGiven)
+            })
         },
         takenBack: undrawn,
       }
     },
+  }
+
+  // How many reads again after an edit are still out: while one is, the chosen nodes may show a place it is reading.
+  private readsOut = 0
+
+  // Whether answer, an edit's answer through graph.batch, changed a chosen node or the node the Node Editor edits: it
+  // changed or made a node one of them is, or is under, or wrote a file one of them is written in, whose lines it may
+  // have moved.
+  private changedBy(answer: unknown): boolean {
+    const batch = answer as Partial<BatchAnsweredData> | null
+    if (!batch?.edits) return false
+    const places = this.page.edits.places
+    const touched = batch.edits.flatMap(edit => [...edit.made, ...edit.changed]).map(({ entry }) => entry.node)
+    const written = batch.files_written ?? []
+    const edited = this.edited?.node
+    const shown = [...this.all.map(node => ({ nodeId: node.nodeId, path: node.nodePath, files: [node.path, node.source?.node.source?.file ?? ''] })), ...(edited ? [{ nodeId: edited.node_id, path: edited.path, files: [edited.source?.file ?? ''] }] : [])]
+    return shown.some(({ nodeId, path, files }) => {
+      const now = path && places.pathNow(path)
+      return touched.some(each => each.node_id === nodeId || (!!now && !!each.path && (now === each.path || now.startsWith(`${each.path}/`)))) || written.some(each => files.some(file => !!file && (file === each || file.endsWith(`/${each}`))))
+    })
+  }
+
+  // The chosen nodes show every place given by placesGiven where the graph names it, unless an edit is still drawn on
+  // them or a read again is still out.
+  private shownThrough(placesGiven: number): void {
+    if (!this.drawings.length && !this.readsOut) this.page.edits.read(this.drawer, placesGiven)
   }
 
   get all(): ChosenNode[] {

@@ -21,6 +21,9 @@ const STORY_MAP = '.context/story-map.md'
 // Onboard as the Knowledge Graph's tree answers it.
 const ONBOARD = { node_id: 'onboard', name: 'Onboard', type: 'Story', type_label: 'Story', practice: 'stories', path: 'onboard', source: { file: STORY_MAP, start_line: 3, end_line: 3 } } as NodeData
 
+// graph.batch's answer to the rename of Onboard to Join Up, which wrote the story map.
+const JOINED_UP = { edits: [{ tool: 'story.rename', position: 1, failure: '', refusal: '', told: {}, made: [], changed: [{ entry: { node: { ...ONBOARD, node_id: 'join-up', name: 'Join Up', path: 'join-up' } }, under: '', after: '' }] }], answer: null, failed: false, files_written: [STORY_MAP], files_waiting: [], formats_written: [], first_position: 1, last_position: 1 }
+
 // A server that answers the one story chosen, Onboard, as its tree does, and nothing else.
 class OnboardServer implements CddApi {
   async post<Result>(path: string): Promise<Result | null> {
@@ -36,7 +39,7 @@ class OnboardServer implements CddApi {
 describe('Show Node Editor As Pane', () => {
   describe('A read again that fails after a Node Editor edit is told beside Saved', () => {
     let page: FilesPage
-    let answer: (said: string) => void = () => undefined
+    let answer: (said: typeof JOINED_UP) => void = () => undefined
     let renamed: Promise<unknown> = Promise.resolve()
 
     beforeAll(() => {
@@ -51,12 +54,12 @@ describe('Show Node Editor As Pane', () => {
     })
 
     it('When the Person renames Onboard to Join Up in the Node Editor', () => {
-      renamed = page.nodes.editorSending.sent(trees => trees, () => new Promise<string>(answered => { answer = answered }))
+      renamed = page.nodes.editorSending.sent(trees => trees, () => new Promise<typeof JOINED_UP>(answered => { answer = answered }))
     })
 
     it('But the read again of the chosen nodes after the rename fails', async () => {
       vi.spyOn(page.nodes, 'readAgain').mockRejectedValue(new Error('the graph did not answer'))
-      answer('answered')
+      answer(JOINED_UP)
       await renamed
     })
 
