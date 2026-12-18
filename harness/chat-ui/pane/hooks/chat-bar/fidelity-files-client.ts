@@ -17,6 +17,9 @@ import type { FidelityProgressClient } from './fidelity-progress-client'
 // panes to show (space/guidance_panel/app/page-link.ts reads them).
 const MASTER_APP = 'Graph'
 const FILES_PANES = 'file-explorer,content-viewer'
+// The files button opens the page on its Knowledge Graph pane, where the person works; the page's own switches turn on
+// the File Explorer and the Content Viewer from there.
+const GRAPH_PANES = 'knowledge-graph'
 const BOARD_PAGE = '/'
 
 // A page of the board's server, the board started first when it is not running, naming this chat, which the page sends
@@ -35,15 +38,15 @@ async function openBoardPage($: EngineInterface, what: string, query: Record<str
   if (problem) await showFailure($, `${what} did not open: ${problem}`, `Opening ${link} in Claude's Browser pane`)
 }
 
-// The files of the chat's session in the guidance page, whose panel selects which of them show; file is opened first.
-async function openSessionFiles($: EngineInterface, what: string, session: string, file = ''): Promise<void> {
+// The chat's session in the guidance page, on the panes named; file is opened first.
+async function openSessionFiles($: EngineInterface, what: string, session: string, file = '', panes = FILES_PANES): Promise<void> {
   let url: string
   try {
     url = (await openApp($, MASTER_APP)).url
   } catch (failure) {
     return shownAsFailure($, `${what} did not open: the ${MASTER_APP} app did not start`, `Opening ${what}, calling app.open for the ${MASTER_APP} app`)(failure)
   }
-  const link = await projectPageUrl($, url, { [CHAT_QUERY]: await $.session.id(), session, panes: FILES_PANES, ...(file ? { file } : {}) })
+  const link = await projectPageUrl($, url, { [CHAT_QUERY]: await $.session.id(), session, panes, ...(file ? { file } : {}) })
   const problem = await openInBrowserPane($, link)
   if (problem) await showFailure($, `${what} did not open: ${problem}`, `Opening ${link} in Claude's Browser pane`)
 }
@@ -57,11 +60,11 @@ export async function openFiles($: EngineInterface, fidelity: FidelityProgressCl
   await openSessionFiles($, `${fidelity.slug} files`, fidelity.progress.ticket.name)
 }
 
-// The shown stage's files, every practice's, for the files button: the page's panel shows the stages and practices this
-// bar shows, and a change made in either shows in both.
+// The files button: the session in the Graph app's page, on its Knowledge Graph pane. The page's panel shows the stages
+// and practices this bar shows, and a change made in either shows in both.
 export async function openStageFiles($: EngineInterface, chatBar: ChatBarClient): Promise<void> {
   if (!chatBar.stageFidelitySlugs.length) return
-  await openSessionFiles($, `${chatBar.shownStages.join(' · ')} files`, chatBar.sessionName)
+  await openSessionFiles($, `The Graph app on ${chatBar.shownStages.join(' · ')}`, chatBar.sessionName, '', GRAPH_PANES)
 }
 
 // The files of the chat's session: a ticket chat's session name opens them.
