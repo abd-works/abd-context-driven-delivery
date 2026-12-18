@@ -4221,5 +4221,31 @@ describe('a Story UI page following the edits of its session\'s graph', () => {
     await later(60_000)
     expect(reads(posted)).toBe(2)
   })
+
+  // Card 1fdf43015170, the seventh judge's F10: the minute's read ran while nobody could see the page, as with its tab
+  // behind another or the Graph app's pane hidden, which hides the frame's document too.
+  describe('while the page is hidden', () => {
+    const hiddenIs = (isHidden: boolean) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (isHidden ? 'hidden' : 'visible') })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    afterEach(() => { hiddenIs(false) })
+
+    it('should not read the map again a minute after its last read', async () => {
+      const { posted } = await opened()
+      hiddenIs(true)
+      await later(180_000)
+      expect(reads(posted)).toBe(1)
+    })
+
+    it('should read the map once when the page is shown again', async () => {
+      const { posted } = await opened()
+      hiddenIs(true)
+      await later(180_000)
+      hiddenIs(false)
+      await later(100)
+      expect(reads(posted)).toBe(2)
+    })
+  })
 })
 

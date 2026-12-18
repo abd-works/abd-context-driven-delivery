@@ -187,6 +187,39 @@ describe('A read a page makes again and again, in turn', () => {
     });
   });
 
+  // Card 1fdf43015170, the seventh judge's F10: the Story UI read its whole map once a minute while nobody could see it.
+  describe('on a page that is hidden', () => {
+    // A page hidden until shown is called, as a browser tab put behind another is.
+    const pageHidden = () => {
+      let isHidden = true;
+      const told = new Set<() => void>();
+      return {
+        page: { get isHidden() { return isHidden; }, onShown: (shown: () => void) => { told.add(shown); return () => void told.delete(shown); } },
+        shown: () => { isHidden = false; for (const each of [...told]) each(); },
+      };
+    };
+
+    it('should make no timed read while it stays hidden', async () => {
+      let started = 0;
+      const hidden = pageHidden();
+      const reads = new ReadInTurn(async () => { started += 1; return true; }, 60_000, undefined, hidden.page);
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(started).toBe(1);
+    });
+
+    it('should read once when it is shown again', async () => {
+      let started = 0;
+      const hidden = pageHidden();
+      const reads = new ReadInTurn(async () => { started += 1; return true; }, 60_000, undefined, hidden.page);
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(600_000);
+      hidden.shown();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(started).toBe(2);
+    });
+  });
+
   describe('given no wait after a read that answered, whose reads all failed', () => {
     it('should go on reading again after the last failed wait', async () => {
       let started = 0;

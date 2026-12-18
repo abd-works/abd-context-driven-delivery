@@ -56,18 +56,42 @@ export const READ_AGAIN_AFTER_FAILURES_MS = [2_000, 4_000, 8_000, 16_000, 32_000
 // failedWaits, each longer; one that answered is read again after answeredWaitMs, unless something asks sooner, and only
 // when something asks with answeredWaitMs null, as for what the change log tells every edit of, the scenarios of a story
 // opened. read answers whether it brought what it reads; it shows its own failures and never throws.
+// Whether the page can be seen, and what it calls once it is shown again: the document's own visibility, so a frame
+// is hidden with the page that frames it. A page with no document, as on a server, is always shown.
+export interface PageShown {
+  readonly isHidden: boolean
+  onShown(shown: () => void): () => void
+}
+
+export const DOCUMENT_SHOWN: PageShown = {
+  get isHidden() {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden'
+  },
+  onShown(shown) {
+    if (typeof document === 'undefined') return () => {}
+    const seen = () => { if (document.visibilityState !== 'hidden') shown() }
+    document.addEventListener('visibilitychange', seen)
+    return () => document.removeEventListener('visibilitychange', seen)
+  },
+}
+
+// A timed read, after a wait, is not made while the page is hidden, where nobody sees what it brings: it is made once
+// the page is shown again (card 1fdf43015170, seventh judge, F10). A read asked for is made hidden or not.
 export class ReadInTurn {
   private out: Promise<boolean> | null = null
   // The read owed while one is out, and how to answer those who asked for it once it is made.
   private owed: { read: Promise<boolean>; made: (read: Promise<boolean>) => void } | null = null
   private failedInARow = 0
   private next: ReturnType<typeof setTimeout> | null = null
+  // Lets go of waiting for the page to be shown again, while a timed read waits for it.
+  private waitingToBeShown: (() => void) | null = null
   private stopped = false
 
   constructor(
     private readonly read: () => Promise<boolean>,
     private readonly answeredWaitMs: number | null,
     private readonly failedWaits: (failedBefore: number) => number | null = CallingAgain.atWaits(READ_AGAIN_AFTER_FAILURES_MS),
+    private readonly page: PageShown = DOCUMENT_SHOWN,
   ) {}
 
   // Whether a read is out now.
@@ -91,11 +115,14 @@ export class ReadInTurn {
   stop(): void {
     this.stopped = true
     if (this.next) clearTimeout(this.next)
+    this.waitingToBeShown?.()
   }
 
   private readNow(): Promise<boolean> {
     if (this.next) clearTimeout(this.next)
     this.next = null
+    this.waitingToBeShown?.()
+    this.waitingToBeShown = null
     const reading = this.read().then(answered => {
       this.ended(answered)
       return answered
@@ -114,7 +141,14 @@ export class ReadInTurn {
     if (this.stopped) return void owed?.made(Promise.resolve(false))
     if (owed) return void owed.made(this.readNow())
     const wait = this.waitAfterRead()
-    if (wait !== null) this.next = setTimeout(() => void this.asked(), wait)
+    if (wait !== null) this.next = setTimeout(() => this.timedRead(), wait)
+  }
+
+  // The read a wait ends in: made now on a page that is shown, else once the page is shown again.
+  private timedRead(): void {
+    this.next = null
+    if (!this.page.isHidden) return void this.asked()
+    this.waitingToBeShown ??= this.page.onShown(() => void this.asked())
   }
 
   // How long until the next read: after a failure, the failed waits' next, past the last as long as after a read that
