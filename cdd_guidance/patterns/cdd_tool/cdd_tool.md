@@ -22,13 +22,25 @@ Python domain class  →  agentic operation  →  MCP tool (the installer publis
 
 ### Participants
 
-- **Domain module**: a Python package holding domain classes, with its `.context/module-context.md`, such as `space/kanban` or `space/session`.
-- **Domain class**: a Python class annotated `@agent_toolset`, holding the state, rules and decisions of one domain object, such as `Ticket` or `Session`.
+The participants are listed in the order a call passes through them, from the app a person uses down to the Python that decides, and then the pieces that publish and generate the rest.
+
+- **App**: a folder of `panel/apps/`, such as the guidance panel in `panel/apps/guidance_panel/`. It holds a page, where the page's panes sit, and the app's server, which serves the generated routes. Its page creates one generated client object for each domain object it shows, such as `SessionClientGenerated.named(api, name)` for a session, and passes it as `client` to the generated view, or to a hand-written sub-type of it, which it draws in a pane. An app reads nothing itself, keeps no copy of a domain object's data, decides nothing about it, and names no MCP tool.
+- **Hand-written sub-type**: a class that extends a generated client, or a component that builds on a generated view, written by hand beside the domain class when several apps need UI logic the generator cannot produce. Apps use the sub-type in place of the generated piece, so that logic is written once.
+- **Generated view state and view**: `use{Object}(client)` gives a view the client's state and draws it again when an operation answers, and `{Object}ViewGenerated` draws each data field and operation, which a practice presentation builds on.
+- **Generated client**: `{Object}ClientGenerated`, in the browser. It posts each operation to its route.
+- **Generated model**: `{Object}` with its data type `{Object}Data`, the class's data fields typed for TypeScript.
+- **Generated edits**: `{Object}Edits`, which gives each operation as one entry of `graph.batch`, so several edits are sent in one call.
+- **Generated routes**: `{object}Paths` and `{object}Routes`, one route for each operation, `/{toolset}/<identity>/<verb>`, run on the app's server.
+- **Generated adapter**: `{Object}Adapter`, on the app's server. It calls the MCP tool through `CddConnection`.
+- **Base component**: a template in `harness/installation/templates/typescript/`, installed as `@cdd/...`, which every generated file builds on: `cdd-connection`, `cdd-shared`, `cdd-views`, `cdd-files`, `cdd-browser-api`, `cdd-page-failures`.
+- **MCP tool**: an operation served by the cdd server as `{toolset}.{operation}`, such as `session.choose_workpath`.
 - **Toolset**: the domain class as it is published. Its name is the class's name in kebab case, such as `session` or `backlog-item`, and every tool of the class starts with it. It is not a class of its own.
+- **Domain class**: a Python class annotated `@agent_toolset`, holding the state, rules and decisions of one domain object, such as `Ticket` or `Session`.
 - **Shared base**: a base class annotated `@hosted_only`, whose published operations each subclass publishes under its own name, such as `SessionLogTools`, which gives `Session` its `mark_loop` and `append_log` tools.
 - **Agentic operation**: an operation annotated `@agent_tool` (and `@mcp`, to be served) that an agent or an app runs, such as `Session.choose_workpath`. Without `@agent_tool` an operation is plain Python.
 - **Agentic instructions**: an operation annotated `@agent_instructions` that answers text the agent is handed to follow, rather than an object.
 - **Data field**: a property annotated `@data_field` that the generated TypeScript reads as part of the domain object's data, such as `Session.title`.
+- **Domain module**: a Python package holding domain classes, with its `.context/module-context.md`, such as `space/kanban` or `space/session`.
 - **Annotation**: a Python decorator the installer reads from a class, an operation or a property. The kinds are:
   - Python: `@agent_toolset`, `@agent_tool`, `@agent_instructions` (`harness/agent_tools/agent_tools.py`)
   - MCP: `@mcp`, `@long_call` (`harness/mcp/mcp_annotations.py`)
@@ -36,28 +48,22 @@ Python domain class  →  agentic operation  →  MCP tool (the installer publis
   - hooks: `@hook` (`harness/hooks/hooks.py`)
   - what is not published: `@noDeploy`, `@hosted_only` (`harness/annotations/annotation.py`)
   - TypeScript: `@language_adapter`, `@data_field`, `@identity`, `@edits` (`harness/installation/data_class.py`)
-- **MCP tool**: an operation served by the cdd server as `{toolset}.{operation}`, such as `session.choose_workpath`.
-- **Skill, command, rules file and hook**: an operation or its instructions installed into the install folder (`.claude/`, `.cursor/`): a skill as `<ide>/skills/<name>/SKILL.md`, a slash command as `<ide>/commands/<name>.md` (such as `/current-session` from `Sessions.current`), an always-on rules file under `<ide>/rules/`, and a hook Claude Code or Cursor runs on an event.
-- **Generated model**: `{Object}` with its data type `{Object}Data`, the class's data fields typed for TypeScript.
-- **Generated client**: `{Object}ClientGenerated`, in the browser. It posts each operation to its route.
-- **Generated routes**: `{object}Paths` and `{object}Routes`, one route for each operation, `/{toolset}/<identity>/<verb>`, run on the app's server.
-- **Generated adapter**: `{Object}Adapter`, on the app's server. It calls the MCP tool through `CddConnection`.
-- **Generated edits**: `{Object}Edits`, which gives each operation as one entry of `graph.batch`, so several edits are sent in one call.
-- **Generated view state and view**: `use{Object}(client)` gives a view the client's state and draws it again when an operation answers, and `{Object}ViewGenerated` draws each data field and operation, which a practice presentation builds on.
-- **Base component**: a template in `harness/installation/templates/typescript/`, installed as `@cdd/...`, which every generated file builds on: `cdd-connection`, `cdd-shared`, `cdd-views`, `cdd-files`, `cdd-browser-api`, `cdd-page-failures`.
-- **Hand-written sub-type**: a class that extends a generated client, or a component that builds on a generated view, written by hand beside the domain class when several apps need UI logic the generator cannot produce. Apps use the sub-type in place of the generated piece, so that logic is written once.
-- **App**: a folder of `panel/apps/`, such as the guidance panel in `panel/apps/guidance_panel/`. It holds a page, where the page's panes sit, and the app's server, which serves the generated routes. Its page creates one generated client object for each domain object it shows, such as `SessionClientGenerated.named(api, name)` for a session, and passes it as `client` to the generated view, or to a hand-written sub-type of it, which it draws in a pane. An app reads nothing itself, keeps no copy of a domain object's data, decides nothing about it, and names no MCP tool.
 - **Installer**: the classes that read the annotations and publish the MCP tools, install the skills, commands, rules files and hooks, and generate the language adapters. `Installer` (`harness/installation/installer.py`) drives them. They are `SkillInstallation`, `CommandInstallation` and `RulesInstallation` (`harness/installation/files.py`), `McpInstallation` (`harness/mcp/mcp_server.py`), and `LanguageAdapters`, `TypeScriptToolset`, `TypeScriptViews` and `GeneratedPlaces` (`harness/installation/language_adapter.py`).
+- **Skill, command, rules file and hook**: an operation or its instructions installed into the install folder (`.claude/`, `.cursor/`): a skill as `<ide>/skills/<name>/SKILL.md`, a slash command as `<ide>/commands/<name>.md` (such as `/current-session` from `Sessions.current`), an always-on rules file under `<ide>/rules/`, and a hook Claude Code or Cursor runs on an event.
 
 ### Worked example: Session
 
-The model below is written in the Clean Engineering model notation: `+` is public, `<<Stereotype>>` says what kind of participant a class is, a `//` line is a note on the member above it, and `->` is a call on another class. It has two parts. **The example** is the app that draws a session, the one domain class followed here, `Session`, and what is generated for it: another domain class gives the same classes under its own name. **The fixed pieces** are the same for every domain class: nobody writes them again.
+The model below is written in the Clean Engineering model notation: `+` is public, `<<Stereotype>>` says what kind of participant a class is, a `//` line is a note on the member above it, and `->` is a call on another class.
+
+The classes are in the order a call passes through them: the app's page in the browser, the app's server, then Python in the cdd server. Each class's stereotype says whether it is written by hand or generated. These are **the example**: the app that draws a session, the one domain class followed here, `Session`, and what is generated for it. Another domain class gives the same classes under its own name. **The fixed pieces**, after them, are the same for every domain class: nobody writes them again.
 
 Every name was checked against the code on 2026-12-18. The generated files are ignored by git and are generated again by each install. Only the members this document follows are listed.
 
-#### The example: the app, written by hand
+#### The example, in the browser: the app's page and what it draws
 
 **App:** the guidance panel, `panel/apps/guidance_panel/`. An app is a page, where the page's panes sit, and a server of its own. It holds no state of a domain object and decides nothing about one.
+
+**Generated files:** `session.ts` and `session-views.tsx`, in the install folder's `language-adapters/typescript/space/session/`, imported as `@cdd/space/session/session`.
 
 ### GuidancePage
 
@@ -74,6 +80,67 @@ GuidancePage <<App page>>
 	// or a hand-written sub-type of the view, where one exists
 	// never session.show() or any other read: the view reads
 ```
+
+### Hand-written sub-type
+
+None for a session today. Where several apps need UI logic the generator cannot produce, it is written once beside the domain class, and each app places it where it would have placed the generated piece.
+
+```
+SessionView <<Hand-written sub-type>>
++ SessionView({ client }): ReactNode
+	// builds on SessionViewGenerated and adds only what the generator cannot produce
+	-> SessionViewGenerated({ client, fields, operations })
+```
+
+### SessionViewGenerated
+
+```
+SessionViewGenerated <<Generated view>>
++ useSession(client): Session
+	// the view state: draws the view again when the client changes
++ SessionViewGenerated({ client, fields, operations })
+	// reads the session first with `show()`, then draws each data field and offers each operation
+	// `choose_workpath` names no field with `@edits`, so it is offered as a form and the workpath is shown read-only
+```
+
+### SessionClientGenerated
+
+Runs in the browser. Each operation posts to its route and takes on the state the answer holds.
+
+```
+SessionClientGenerated <<Generated client>>
++ SessionClientGenerated : Session
++ named(api: CddApi, session: string): SessionClientGenerated
+------
++ show(): Promise<this | null>
+	-> POST `/session/:session/show`
++ chooseWorkpath(path): Promise<this | null>
+	-> POST `/session/:session/choose-workpath`
+```
+
+### Session
+
+```
+Session <<Generated model>>
++ Session(state: SessionData | null)
+------
++ name, title, branch, workpath
+	// one for each data field of the Python class, typed by `SessionData`
++ onChanged(drawAgain): void
+	// a view asks to be drawn again when an operation answers
+```
+
+### SessionEdits
+
+```
+SessionEdits <<Generated edits>>
++ chooseWorkpath(path): BatchEdit
+	// gives `{ tool: 'session.choose_workpath', arguments: { session, path } }`, one entry of `graph.batch`
+```
+
+#### The example, on the app's server
+
+The routes and the adapter are generated, in the same `session.ts`.
 
 ### filesRoutes
 
@@ -98,18 +165,32 @@ server.ts <<App server>>
 	// the server names no MCP tool itself
 ```
 
-### Hand-written sub-type
+### sessionRoutes
 
-None for a session today. Where several apps need UI logic the generator cannot produce, it is written once beside the domain class, and each app places it where it would have placed the generated piece.
+One route for each operation, run on the app's server, with `sessionPaths` naming each path.
 
 ```
-SessionView <<Hand-written sub-type>>
-+ SessionView({ client }): ReactNode
-	// builds on SessionViewGenerated and adds only what the generator cannot produce
-	-> SessionViewGenerated({ client, fields, operations })
+sessionRoutes <<Generated routes>>
++ `/session/:session/choose-workpath`
+	-> SessionAdapter.fromRequest(cdd, request).chooseWorkpath(path)
 ```
 
-#### The example: the domain class, written by hand
+### SessionAdapter
+
+Runs on the app's server. Each operation calls the MCP tool of the same name.
+
+```
+SessionAdapter <<Generated adapter>>
++ SessionAdapter : Session
++ fromRequest(cdd: CddConnection, request: CddRequest): SessionAdapter
+------
++ show(): Promise<this>
+	-> CddConnection.call('session.show', { session })
++ chooseWorkpath(path): Promise<this>
+	-> CddConnection.call('session.choose_workpath', { session, path })
+```
+
+#### The example, in the cdd server: the Python domain class, written by hand
 
 **Module:** `space/session`
 
@@ -145,81 +226,6 @@ SessionLogTools <<Shared base>>
 + <<agentic operation>> mark_loop(call: ToolCall): str
 + <<agentic operation>> append_log(call: ToolCall, note: str): str
 	// `@mcp @command(name="append-log") @agent_tool`: the MCP tool `session.append_log` and the slash command `/append-log`
-```
-
-#### The example: generated for Session
-
-**Files:** `session.ts` and `session-views.tsx`, in the install folder's `language-adapters/typescript/space/session/`, imported as `@cdd/space/session/session`.
-
-### Session
-
-```
-Session <<Generated model>>
-+ Session(state: SessionData | null)
-------
-+ name, title, branch, workpath
-	// one for each data field of the Python class, typed by `SessionData`
-+ onChanged(drawAgain): void
-	// a view asks to be drawn again when an operation answers
-```
-
-### SessionClientGenerated
-
-Runs in the browser. Each operation posts to its route and takes on the state the answer holds.
-
-```
-SessionClientGenerated <<Generated client>>
-+ SessionClientGenerated : Session
-+ named(api: CddApi, session: string): SessionClientGenerated
-------
-+ show(): Promise<this | null>
-	-> POST `/session/:session/show`
-+ chooseWorkpath(path): Promise<this | null>
-	-> POST `/session/:session/choose-workpath`
-```
-
-### sessionRoutes
-
-One route for each operation, run on the app's server, with `sessionPaths` naming each path.
-
-```
-sessionRoutes <<Generated routes>>
-+ `/session/:session/choose-workpath`
-	-> SessionAdapter.fromRequest(cdd, request).chooseWorkpath(path)
-```
-
-### SessionAdapter
-
-Runs on the app's server. Each operation calls the MCP tool of the same name.
-
-```
-SessionAdapter <<Generated adapter>>
-+ SessionAdapter : Session
-+ fromRequest(cdd: CddConnection, request: CddRequest): SessionAdapter
-------
-+ show(): Promise<this>
-	-> CddConnection.call('session.show', { session })
-+ chooseWorkpath(path): Promise<this>
-	-> CddConnection.call('session.choose_workpath', { session, path })
-```
-
-### SessionEdits
-
-```
-SessionEdits <<Generated edits>>
-+ chooseWorkpath(path): BatchEdit
-	// gives `{ tool: 'session.choose_workpath', arguments: { session, path } }`, one entry of `graph.batch`
-```
-
-### SessionViewGenerated
-
-```
-SessionViewGenerated <<Generated view>>
-+ useSession(client): Session
-	// the view state: draws the view again when the client changes
-+ SessionViewGenerated({ client, fields, operations })
-	// reads the session first with `show()`, then draws each data field and offers each operation
-	// `choose_workpath` names no field with `@edits`, so it is offered as a form and the workpath is shown read-only
 ```
 
 #### The fixed pieces: the same for every domain class
