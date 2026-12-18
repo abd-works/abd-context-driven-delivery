@@ -11,7 +11,7 @@ import { isNewEntry, onRoot, removedOn, renamedOn, sentOn, type PageEdit } from 
 import { reorderHandlers } from '@cdd/harness/graph/sibling-drag';
 import { useOnMap } from '@practices/stories/web/story-map-shown';
 import type { StoryMapClient } from '@practices/stories/web/story-map-client';
-import { NEW_NAMES, isOtherKeyword, newStep, stepsInOrder, type StepInOrder } from '@practices/stories/web/stories-on-the-map';
+import { isOtherKeyword, newStep, stepsInOrder, type StepInOrder } from '@practices/stories/web/stories-on-the-map';
 
 import { RemoveButton } from './node-buttons';
 import { ScenarioNameField, ScenarioPanelShown, type StepRowShown } from './scenario-panel';
@@ -34,7 +34,7 @@ export function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit
   return (
     <ScenarioPanelShown
       header={<ScenarioHeaderControls scenario={scenario} />}
-      onAddStep={() => edit(() => map.added({ ...newStep(scenario, 'given'), name: NEW_NAMES.step }))}
+      onAddStep={() => edit(() => map.namedAdded(newStep(scenario, 'given'), ''))}
       steps={stepsInOrder(scenario).map(rowOf)}
       examples={<ExampleTableView scenario={scenario} />}
     />

@@ -8,7 +8,8 @@
 // being added. Every other edit is drawn by the base (RootNodes), from the lists the generated kinds say hold each node.
 import type { NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 import { RootNodes, type NodeAdded } from '@cdd/harness/graph/root-nodes'
-import type { MadeNode, ShownOn } from '@cdd/harness/graph/root-shown-whole'
+import { childOfType, type MadeNode, type ShownOn } from '@cdd/harness/graph/root-shown-whole'
+import type { ChildKind } from '@cdd/cdd-node-kinds'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
@@ -232,12 +233,17 @@ export function newStep(scenario: ScenarioData, keyword: StepKeyword): NewNode {
   return { parent: scenario.read_path, kind: 'step', keyword }
 }
 
-// The name a new node of each kind takes when the person types none.
-export const NEW_NAMES = { epic: 'New Epic', subEpic: 'New SubEpic', story: 'New Story', scenario: 'New Scenario', step: 'New step', increment: 'New Increment' } as const
+// The type of node each kind of add adds, as its parent's class names its children (child_kinds), and the type of the
+// node it is added under, the map itself for one added at its top.
+const ADDED_AS = { epic: 'Epic', story: 'Story', scenario: 'Scenario', increment: 'Increment' } as const
+const ADDED_UNDER = { epic: 'Epic', story: 'Epic', scenario: 'Story', step: 'Scenario', increment: 'StoryMap' } as const
 
-// The name the new node adding takes when the person types none: a new epic at the top is an epic, under another a
-// sub-epic.
-export function newNameOf(adding: NewNode): string {
-  if (adding.kind === 'epic') return adding.parent === null ? NEW_NAMES.epic : NEW_NAMES.subEpic
-  return NEW_NAMES[adding.kind]
+// The kind of child adding is, as its parent's generated kind declares it (the base's childOfType): a step by the
+// keyword it is added with, a node at the map's top as the map's own child.
+export function childKindOf(adding: NewNode): ChildKind {
+  const parent = adding.parent === null ? 'StoryMap' : ADDED_UNDER[adding.kind]
+  const type = adding.kind === 'step' ? writtenAsPython(adding.keyword ?? 'given') : ADDED_AS[adding.kind]
+  const child = childOfType(STORIES_NODE_KINDS, parent, type)
+  if (!child) throw new Error(`A ${parent} adds no ${type}.`)
+  return child
 }

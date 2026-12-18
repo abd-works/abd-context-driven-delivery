@@ -845,20 +845,34 @@ with description("a language adapter"):
                 expect(self.epic).to(contain("  nodeTypes: ['Epic', 'SubEpic'],\n"))
 
             with it("should build each child it adds as the edit graph.batch is sent, by what a person calls the child"):
-                expect(self.epic).to(contain("{ label: 'Sub-epic', edit: (place, name, before) => new EpicEdits(place.file, place.read_path).newEpic(name, before) }"))
+                expect(self.epic).to(contain("{ type: 'Epic', label: 'Sub-epic', newName: 'New SubEpic', edit: (place, name, before) => new EpicEdits(place.file, place.read_path).newEpic(name, before) }"))
+
+            with it("should name the type of node each child is, so a page picks the child's add by its type"):
+                offered = next(line for line in self.epic.splitlines() if line.startswith("  childKinds: "))
+                expect([offered.count("type: 'Epic'"), offered.count("type: 'Story'")]).to(equal([1, 1]))
+
+            with it("should give each child the name its class declares it takes when none is typed, as an epic's sub-epic"):
+                expect(self.epic).to(contain("label: 'Sub-epic', newName: 'New SubEpic',"))
+
+            with it("should give each child its class declares no name for New and its type, as a story's scenario"):
+                expect(self.story).to(contain("label: 'Scenario', newName: 'New Scenario',"))
+
+            with it("should give a child a tool written by hand adds the name its class declares, as a scenario's step"):
+                offered = next(line for line in self.scenario.splitlines() if line.startswith("  childKinds: "))
+                expect(offered.count("newName: 'New step'")).to(equal(offered.count("label: ")))
 
             with it("should send the sibling a child goes before when its add takes one, each optional argument between sent as undefined, as an epic's story"):
-                expect(self.epic).to(contain("{ label: 'Story', edit: (place, name, before) => new EpicEdits(place.file, place.read_path).newStory(name, undefined, undefined, before) }"))
+                expect(self.epic).to(contain("{ type: 'Story', label: 'Story', newName: 'New Story', edit: (place, name, before) => new EpicEdits(place.file, place.read_path).newStory(name, undefined, undefined, before) }"))
 
             with it("should offer each child its name alone adds, as a story's scenario"):
-                expect(self.story).to(contain("{ label: 'Scenario', edit: (place, name, before) => new StoryEdits(place.file, place.read_path).newScenario(name, before) }"))
+                expect(self.story).to(contain("{ type: 'Scenario', label: 'Scenario', newName: 'New Scenario', edit: (place, name, before) => new StoryEdits(place.file, place.read_path).newScenario(name, before) }"))
 
             with it("should offer no child whose add needs more than its name, as a story's background needs its givens"):
                 offered = next(line for line in self.story.splitlines() if line.startswith("  childKinds: "))
                 expect(offered).not_to(contain("label: 'Background'"))
 
             with it("should offer each child a tool written by hand adds, with what the tool is given besides the name typed, as a scenario's Then through new_step"):
-                expect(self.scenario).to(contain("{ label: 'Then', edit: (place, name) => new ScenarioEdits(place.file, place.read_path).newStep('then', name) }"))
+                expect(self.scenario).to(contain("{ type: 'Then', label: 'Then', newName: 'New step', edit: (place, name) => new ScenarioEdits(place.file, place.read_path).newStep('then', name) }"))
 
             with it("should offer every step type a scenario adds, Given, When and Then, in that order"):
                 offered = next(line for line in self.scenario.splitlines() if line.startswith("  childKinds: "))
@@ -869,7 +883,7 @@ with description("a language adapter"):
                 expect(self.scenario).to(contain("operations={offeredBeside('moveBefore', 'moveUnder', 'newStep', 'remove', 'rename')}"))
 
             with it("should name a node its tools find by its file alone by that file, as a story map's"):
-                expect(self.story_map).to(contain("{ label: 'Epic', edit: (place, name, before) => new StoryMapEdits(place.file).newEpic(name, before) }"))
+                expect(self.story_map).to(contain("{ type: 'Epic', label: 'Epic', newName: 'New Epic', edit: (place, name, before) => new StoryMapEdits(place.file).newEpic(name, before) }"))
 
             with it("should name the types it moves under"):
                 expect(self.epic).to(contain("  movableUnder: ['Epic', 'SubEpic'],\n"))

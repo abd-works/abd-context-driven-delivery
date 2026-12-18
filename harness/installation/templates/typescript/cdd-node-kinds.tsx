@@ -26,10 +26,12 @@ export type NodeClient = {
   show?(): Promise<{ toJSON(): unknown } | null>
 }
 
-// One kind of child a node adds through its own node tool, such as an epic's story through epic.new_story, under what
-// a person calls it, built as the edit graph.batch is sent for the node at place and the name typed: just before the
-// child at the path before, when its tool takes one and a page gives it, else last, in one edit.
-export type ChildKind = { label: string; edit: (place: NodePlace, name: string, before?: string) => BatchEdit }
+// One kind of child a node adds through its own node tool, such as an epic's story through epic.new_story: the type of
+// node it is, as its parent's class declares it (an epic's 'Epic' and 'Story', a scenario's 'Given'), what a person calls
+// it, the name it takes when the person types none, as Python says it (New SubEpic, New step), and the edit graph.batch
+// is sent for the node at place and the name typed: just before the child at the path before, when its tool takes one
+// and a page gives it, else last, in one edit.
+export type ChildKind = { type: string; label: string; newName: string; edit: (place: NodePlace, name: string, before?: string) => BatchEdit }
 
 // What a practice node class declares in Python, generated beside its views: the name its tools are published under,
 // the types of graph node they take, how to build its client and draw its whole view, the children it adds, the types

@@ -1017,7 +1017,7 @@ class _NodeKind:
 
     def offered(self, shown: list[AdapterMethod]) -> list[str]:
         """The operations of the view a page offers beside it: the base edits and each child's add."""
-        beside = {*_OFFERED_BESIDE, *(operation.name for _label, operation, _sent in self._children())}
+        beside = {*_OFFERED_BESIDE, *(operation.name for _child, operation, _sent in self._children())}
         return sorted(operation.name for operation in shown if operation.name in beside)
 
     def lines(self, whole: str) -> list[str]:
@@ -1031,7 +1031,7 @@ class _NodeKind:
             f"  nodeTypes: [{self._quoted(self._kind.loaded_types())}],",
             f"  client: ({', '.join(['api', *(_PLACE_HELD[name][2] for name in self._identity)])}) => {owner.client_name}.named({self._held(2)}),",
             f"  whole: (api, node) => {whole},",
-            f"  childKinds: [{', '.join(self._child(label, operation, sent) for label, operation, sent in self._children())}],",
+            f"  childKinds: [{', '.join(self._child(child, operation, sent) for child, operation, sent in self._children())}],",
             f"  movableUnder: [{self._quoted(getattr(self._kind, 'movable_under', ()) if mover else ())}],",
             *([f"  moveUnder: (place, parent) => {self._edits()}.moveUnder({self._parent_sent(mover)}),"] if mover else []),
             f"  editableFields: [{self._quoted(getattr(self._kind, 'editable_fields', {}))}],",
@@ -1081,16 +1081,27 @@ class _NodeKind:
         return f"new {self._owner.edits_name}({', '.join(_PLACE_HELD[name][0] for name in self._identity)})"
 
     def _children(self) -> list[tuple[str, AdapterMethod, str]]:
-        """Each child kind the class declares a person adds by the name they type alone, under what a person calls it,
-        with the operation that adds it and the arguments it is sent: the name alone to a ``new_<type>`` whose add takes
-        nothing else (``child_kinds``), and to a tool written by hand the name as the argument it types and the rest as
-        the class gives them (``child_added_by``, *AddedBy*), such as a scenario's Then, ``newStep('then', name)``. A
-        child declared there that its tool cannot add stops the install (*ChildNotAddedByItsTool*)."""
-        labels = getattr(self._kind, "child_labels", {})
+        """Each child kind the class declares a person adds by the name they type alone, by its type, with the operation
+        that adds it and the arguments it is sent: the name alone to a ``new_<type>`` whose add takes nothing else
+        (``child_kinds``), and to a tool written by hand the name as the argument it types and the rest as the class
+        gives them (``child_added_by``, *AddedBy*), such as a scenario's Then, ``newStep('then', name)``. A child
+        declared there that its tool cannot add stops the install (*ChildNotAddedByItsTool*)."""
         added = [(kind, self._operations.get(Name(f"new_{Name(kind).snake}").camel)) for kind in getattr(self._kind, "child_kinds", {})]
-        declared = [(labels.get(kind) or _PythonName(Name(kind).snake).label, operation, self._named(operation)) for kind, operation in added if operation and operation.required == ["name"]]
-        by_hand = [(labels.get(kind) or kind, *self._added_by(kind, by)) for kind, by in getattr(self._kind, "child_added_by", {}).items()]
+        declared = [(kind, operation, self._named(operation)) for kind, operation in added if operation and operation.required == ["name"]]
+        by_hand = [(kind, *self._added_by(kind, by)) for kind, by in getattr(self._kind, "child_added_by", {}).items()]
         return [*declared, *by_hand]
+
+    def _label(self, child: str) -> str:
+        """What a person calls a child of type child: its class's ``child_labels`` where the type's own name does not say
+        it, as an epic's epics are its Sub-epics, else the type's name as a person reads it."""
+        labels = getattr(self._kind, "child_labels", {})
+        return labels.get(child) or (child if child in getattr(self._kind, "child_added_by", {}) else _PythonName(Name(child).snake).label)
+
+    def _new_name(self, child: str) -> str:
+        """The name a child of type child takes when the person types none: its class's ``child_new_names``, as an
+        epic's sub-epic is New SubEpic and a scenario's step New step, else New and the type, as a story's New Scenario,
+        so a page names a new node as Python says and keeps no list of its own."""
+        return getattr(self._kind, "child_new_names", {}).get(child) or f"New {child}"
 
     def _named(self, operation: AdapterMethod) -> str:
         """The arguments a ``new_<type>`` whose add takes nothing else but its name is sent: the name typed, and the
@@ -1134,10 +1145,11 @@ class _NodeKind:
             raise ChildNotAddedByItsTool(self._owner.name, child, argument, by.tool)
         return "undefined"
 
-    def _child(self, label: str, operation: AdapterMethod, sent: str) -> str:
-        """One kind of child as the + adds it: with the sibling it goes before when its tool takes one."""
+    def _child(self, child: str, operation: AdapterMethod, sent: str) -> str:
+        """One kind of child as the + adds it, by its type, what a person calls it and the name it takes when none is
+        typed: with the sibling it goes before when its tool takes one."""
         taken = f"place, name, {_PLACE}" if _PLACE in sent.split(", ") else "place, name"
-        return f"{{ label: '{label}', edit: ({taken}) => {self._edits()}.{operation.name}({sent}) }}"
+        return f"{{ type: '{child}', label: '{self._label(child)}', newName: '{self._new_name(child)}', edit: ({taken}) => {self._edits()}.{operation.name}({sent}) }}"
 
     def _parent_sent(self, mover: AdapterMethod) -> str:
         """The parent as the move_under takes it: a path for one that names it by its path, else its place."""

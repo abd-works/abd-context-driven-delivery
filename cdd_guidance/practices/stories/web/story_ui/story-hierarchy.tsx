@@ -13,7 +13,7 @@ import { UNASSIGNED_BAND, useIncrementDrop } from '@practices/stories/web/increm
 import { EPIC_LIST_KEY, MapDrops, type DragKind } from '@practices/stories/web/map-drops';
 import type { Delivered, MapOpened, MapOpenedChange } from '@practices/stories/web/map-opened';
 import { storyOnEveryMap, useStoryInScenariosFiles } from '@practices/stories/web/scenarios-files';
-import { addedAfter, delivers, headedBy, holderOf, incrementOf, isEpicsOwnLane, NEW_NAMES, storiesShown, unassignedIn } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, delivers, headedBy, holderOf, incrementOf, isEpicsOwnLane, storiesShown, unassignedIn } from '@practices/stories/web/stories-on-the-map';
 import type { StoryMapClient } from '@practices/stories/web/story-map-client';
 import { OnMapContext, useOnMap, useScenariosShown } from '@practices/stories/web/story-map-shown';
 
@@ -388,7 +388,7 @@ export function StoryHierarchyView({
 
       {/* Add Increment button */}
       {showIncrements && (
-        <AddIncrementButton gridRow={rows.addIncrement(increments.length)} onAdd={() => edit(() => map.addIncrement(NEW_NAMES.increment))} />
+        <AddIncrementButton gridRow={rows.addIncrement(increments.length)} onAdd={() => edit(() => map.namedAdded({ parent: null, kind: 'increment' }, ''))} />
       )}
     </HierarchyGrid>
   );
@@ -410,7 +410,7 @@ export function StoryExpansionPanel({ story, edit, onOpenFile }: { story: StoryD
       description={<DescriptionEditor node={story} kind="story" />}
       acceptanceTests={<AcceptanceTestsView files={story.acceptance_tests} onOpen={onOpenFile} />}
       scenariosShown={scenariosShown}
-      onAddScenario={() => edit(() => addedTo.map.added({ parent: addedTo.story.read_path, kind: 'scenario', name: NEW_NAMES.scenario }))}
+      onAddScenario={() => edit(() => addedTo.map.namedAdded({ parent: addedTo.story.read_path, kind: 'scenario' }, ''))}
       scenarios={holders.flatMap(({ map, story: holder }) => holder.scenarios.map((sc) => ({
         key: `${holder.file}:${sc.read_path}`,
         drag: reorderHandlers(scenarioDragRef, sc.read_path, () => holder.scenarios.map((s) => s.read_path), (ids) => edit(() => map.reorder(holder.scenarios, ids))),

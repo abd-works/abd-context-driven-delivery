@@ -10,7 +10,7 @@
 // is added (useNodeBeingNamed). Beside it, EnteredEdits lends the root's sending to the node views drawn on it. Written by the CDD installer into the language adapters from
 // harness/installation/templates/typescript/harness/graph/root-shown-whole.ts: change the template, not this.
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import type { NodeKind } from '../../cdd-node-kinds';
+import type { ChildKind, NodeKind } from '../../cdd-node-kinds';
 import type { BatchEdit, CddApi } from '../../cdd-shared';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
 import { EditsMadeOnPage } from './root-reading';
@@ -73,6 +73,11 @@ export type MadeNode = NodeReference & { data: unknown | null };
 // that type's name (story-map for StoryMap).
 export const kindOfType = (kinds: NodeKind[], type: string): NodeKind | undefined =>
   kinds.find(kind => kind.nodeTypes.includes(type)) ?? kinds.find(kind => kind.tools === type.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase());
+
+// The kind of child a node of parentType adds of type, as its kind declares it: the edit that adds it and the name it
+// takes when the person types none; none when that kind adds no such child.
+export const childOfType = (kinds: NodeKind[], parentType: string, type: string): ChildKind | undefined =>
+  kindOfType(kinds, parentType)?.childKinds.find(child => child.type === type);
 
 // The node a drag moved among siblings, whose paths stood in order before, and the node now after it, none when it went
 // last; none at all when order moves no node.

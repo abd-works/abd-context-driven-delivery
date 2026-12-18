@@ -494,6 +494,17 @@ describe('a node added on the page that is still saving', () => {
     expect(rowsOf(client)[0]!.stories[0]!.scenarios.map(each => each.name)).toEqual(['A press opens the editor', 'A second press closes the editor'])
   })
 
+  // Card cb64efdd777e item 1: the name a node added with none typed takes is Python's, read from its parent's
+  // generated kind, so the page keeps no list of its own (the e2e specs assert these words).
+  it('should show a node added with no name typed under the name its parent\'s kind gives a new one of its kind', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    const epic = epicsOf(client)[0]!
+    void client.namedAdded({ parent: null, kind: 'epic' }, '')
+    void client.namedAdded({ parent: epic.read_path, kind: 'epic' }, '')
+    void client.namedAdded({ parent: null, kind: 'increment' }, '')
+    expect([epicsOf(client).at(-1)!.name, rowsOf(client).at(-1)!.name, incrementsOf(client).at(-1)!.name]).toEqual(['New Epic', 'New SubEpic', 'New Increment'])
+  })
+
   it('should show a new increment last before its save answers', () => {
     const { client } = savingClient(CHECKOUT_FLOW)
     void client.addIncrement('Later Still')

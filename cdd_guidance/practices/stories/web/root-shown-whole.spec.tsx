@@ -11,7 +11,7 @@ import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
-import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, kindOfType, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
+import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, childOfType, kindOfType, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
 import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
@@ -238,6 +238,15 @@ describe('a root a page shows whole', () => {
   describe('the kind of a node of a type (kindOfType)', () => {
     it('should be the kind whose tools name the graph\'s nodes of that type, else the kind published under the type\'s name', () => {
       expect([kindOfType([BOOK, MARGIN_NOTE], 'Book')?.tools, kindOfType([BOOK, MARGIN_NOTE], 'MarginNote')?.tools, kindOfType([BOOK], 'Shelf')]).toEqual(['book', 'margin-note', undefined])
+    })
+  })
+
+  describe('the kind of child a node of a type adds of a type (childOfType)', () => {
+    // A shelf whose kind adds a book, as its generated kind names the child's type and the name a new one takes.
+    const SHELF_KIND: NodeKind = { ...kind('shelf', ['Shelf'], false), childKinds: [{ type: 'Book', label: 'Volume', newName: 'New Volume', edit: (place, name) => ({ tool: 'shelf.new_book', arguments: { file: place.file, name } }) }] }
+
+    it('should be the child its parent\'s kind adds of that type, with the name a new one takes', () => {
+      expect([childOfType([SHELF_KIND, BOOK], 'Shelf', 'Book')?.newName, childOfType([SHELF_KIND, BOOK], 'Shelf', 'Gloss'), childOfType([BOOK], 'Shelf', 'Book')]).toEqual(['New Volume', undefined, undefined])
     })
   })
 

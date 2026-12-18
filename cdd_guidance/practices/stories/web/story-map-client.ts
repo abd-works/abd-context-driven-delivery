@@ -7,7 +7,7 @@ import { ScenarioEdits } from '@practices/stories/web/generated/model/scenario'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
-import { MAP_NODES, delivered, enteredOn, newNameOf, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
+import { MAP_NODES, childKindOf, delivered, enteredOn, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
 
 import { BEING_NAMED, type NodeEntry, type NodeReference } from '@cdd/harness/graph/node-view'
 import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type Side } from '@cdd/harness/graph/root-shown-whole'
@@ -101,9 +101,9 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
     return shownAdded({ ...node, name: '', read_path: BEING_NAMED }, this.file)
   }
 
-  // The new node named added, with the name typed, or the name a new node of its kind takes.
+  // The new node named added, with the name typed, or the name its parent's kind gives a new one of its kind (Python's).
   namedAdded(node: NewNode, name: string): Answer {
-    return this.added({ ...node, name: name || newNameOf(node) })
+    return this.added({ ...node, name: name || childKindOf(node).newName })
   }
 
   // The edit the parent at parent adds the node shown with, by its kind: an epic or an increment at the map's top
