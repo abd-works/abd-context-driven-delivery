@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { blankExplorerEntryData, type BatchAnsweredData } from '@cdd/harness/graph/graph';
 import { DrawnEdits, NodeNotAdded, NodePlaces, PLACES_KEPT, PageSending } from '@cdd/harness/graph/drawn-edits';
@@ -330,6 +332,56 @@ describe('the places of a page with a pane put on it again', () => {
       const { list } = givenPastKept();
       list.read(ADD_BOOK, list.reading());
       expect(list.hasDroppedPlaces).toBe(false);
+    });
+  });
+
+  // Fault 5 of card 17d7688e8ff0's step 8: a pane follows the page's places from the first time it is put on the page
+  // (f6248adca), holding itself weakly there, so a pane taken off and kept by nothing is let go, and the page stops
+  // telling it of the places it gives.
+  describe('with the pane taken off the page and kept by nothing', () => {
+    setFlagsFromString('--expose-gc');
+    const collectGarbage = runInNewContext('gc') as () => void;
+    const collected = async () => {
+      for (let each = 0; each < 3; each += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        collectGarbage();
+      }
+    };
+    // The name of each pane taken off that was collected; held by the describe, since a registry nobody holds is
+    // collected with what it watches and tells nothing.
+    const letGoNames: string[] = [];
+    const letGo = new FinalizationRegistry<string>((name) => void letGoNames.push(name));
+    // A pane that read once, put on the page and taken off, with nothing left holding it but what the page holds.
+    const takenOff = (page: PageSending<string>, name: string) => {
+      const list = new DrawnEdits<string>('read', () => undefined, undefined, page, moved);
+      list.read(ADD_BOOK, list.reading());
+      list.joined()();
+      letGo.register(list, name);
+    };
+
+    it('should be let go though the page keeps giving places', async () => {
+      const { page } = twoPanes();
+      takenOff(page, 'let go');
+      page.places.movedTo('sell-books/epic-0', { file: FILE, read_path: 'sell-books/epic-0-renamed' });
+      await collected();
+      expect(letGoNames).toContain('let go');
+    });
+
+    it('should no longer be told of a place the page gives once let go', async () => {
+      const { page } = twoPanes();
+      const following = page.places.following.bind(page.places);
+      const stopped: string[] = [];
+      vi.spyOn(page.places, 'following').mockImplementation((follow) => {
+        const stop = following(follow);
+        return () => {
+          stopped.push('stopped');
+          stop();
+        };
+      });
+      takenOff(page, 'no longer told');
+      await collected();
+      page.places.movedTo('sell-books/epic-0', { file: FILE, read_path: 'sell-books/epic-0-renamed' });
+      expect(stopped).toEqual(['stopped']);
     });
   });
 
