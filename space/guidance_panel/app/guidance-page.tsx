@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { PanesView } from '@panes-app/panes-view';
+import { RefusedEntriesKeptBy } from '@cdd/harness/graph/node-view';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { isBrowserNotice } from './browser-notices';
 
@@ -56,7 +57,9 @@ export function GuidancePage() {
       <GuidancePanelView panel={panel} rightPanel={rightPanel} comments={shownFiles?.sessionComments ?? null} look={look} failures={failures} files={shownFiles} />
       <div className="guidance-page-body">
         <SessionCommentsContext.Provider value={shownFiles?.sessionComments ?? null}>
-          <PanesView panes={panel.panes.shown} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.selection.practicesOn, panel.patterns.shown?.on ?? null, panel.selection.graphFilter, panel.selection.graphCounted, files, (practice) => void rightPanel?.openPractice(practice, panel.selection.fidelitiesCountedOf(practice))) : null} onMakeParent={(kind, isParent) => void panel.panes.makeParent(kind, isParent)} onTurnOff={(kind) => void panel.panes.turnOn(kind, false)} />
+          <PanesOfFiles files={shownFiles}>
+            <PanesView panes={panel.panes.shown} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.selection.practicesOn, panel.patterns.shown?.on ?? null, panel.selection.graphFilter, panel.selection.graphCounted, files, (practice) => void rightPanel?.openPractice(practice, panel.selection.fidelitiesCountedOf(practice))) : null} onMakeParent={(kind, isParent) => void panel.panes.makeParent(kind, isParent)} onTurnOff={(kind) => void panel.panes.turnOn(kind, false)} />
+          </PanesOfFiles>
         </SessionCommentsContext.Provider>
         <RightPanelView panel={rightPanel} files={shownFiles} />
         <FailuresPaneView failures={failures} files={shownFiles} />
@@ -64,6 +67,12 @@ export function GuidancePage() {
       {shownFiles ? <ToastsView page={shownFiles} /> : null}
     </div>
   );
+}
+
+// The panes, every node view in them keeping a refused entry by the page's files (FilesPage.refusedEntries), once for
+// the page; the Story UI keeps its own inside, since its map sends through a sending of its own.
+function PanesOfFiles({ files, children }: { files: FilesPage | null; children: ReactNode }) {
+  return files ? <RefusedEntriesKeptBy entries={files.refusedEntries}>{children}</RefusedEntriesKeptBy> : <>{children}</>;
 }
 
 // The UI of each pane the app has, by the pane's kind, on the session open in the page. A UI is made anew for another

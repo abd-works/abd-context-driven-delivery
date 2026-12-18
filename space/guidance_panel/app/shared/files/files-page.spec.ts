@@ -1270,3 +1270,15 @@ describe('View File In Source View Before Its Folds', () => {
     })
   })
 })
+
+// Fault 4 of the third judge of card 5257b958bc64: only the Story UI kept what a person typed in a refused entry by the
+// page, so a File Explorer or Node Editor node view drawn again at a node's new path lost the words. The guidance page
+// keeps them once for every pane (FilesPage.refusedEntries), following each node the page's sending moves.
+describe('a refused entry kept by the guidance page', () => {
+  it('should follow its node where the page renamed it', () => {
+    const page = pageOf(new FakeFilesServer(), 'release-2', STAGE_LINK)
+    page.refusedEntries.keep('sell-books/fill-cart', 'name', 'Pick Books', {})
+    page.edits.places.movedTo('sell-books/fill-cart', { file: '.context/story-map.md', read_path: 'sell-books/choose-books' })
+    expect(page.refusedEntries.kept('sell-books/choose-books', 'name')).toBe('Pick Books')
+  })
+})

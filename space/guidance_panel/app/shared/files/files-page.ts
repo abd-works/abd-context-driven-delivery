@@ -1,5 +1,6 @@
 import type { CddApi } from '@cdd/cdd-shared'
 import { PageSending } from '@cdd/harness/graph/drawn-edits'
+import { RefusedEntries } from '@cdd/harness/graph/node-view'
 import { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
@@ -61,6 +62,11 @@ export class FilesPage {
   // The page's one sending of edits, which every pane showing nodes joins: the Knowledge Graph's tree, the File Explorer's
   // graph list and the chosen nodes the Content Viewer and the Node Editor show, so an edit made in any is drawn in all.
   readonly edits = new PageSending<ExplorerTrees>()
+  // What a person typed in each refused edit of a node view drawn on the page, kept once for every pane by the node's
+  // place and following it where the page's sending moves it, as the Story UI keeps its own (third judge of card
+  // 5257b958bc64, fault 4: the File Explorer's and the Node Editor's node views each kept their own, and lost the words
+  // once drawn again at the node's new path).
+  readonly refusedEntries = new RefusedEntries()
   // The page's one following of the session's graph (session.graph_changes_after), which every pane showing nodes joins,
   // so a node a chat edits changes in each pane showing it through one call held open.
   readonly changes: GraphChangesFollowed
@@ -97,6 +103,7 @@ export class FilesPage {
     fixSending: FixSendingClientGenerated = new FixSendingClientGenerated(api),
   ) {
     this.fixSending = fixSending
+    this.refusedEntries.namedBy(this.edits.places)
     this.session = SessionClientGenerated.named(api, link.sessionFile)
     this.ticket = TicketClientGenerated.named(api, link.ticket)
     this.notices = new FilesNotices(this.store, api, fixSending)
