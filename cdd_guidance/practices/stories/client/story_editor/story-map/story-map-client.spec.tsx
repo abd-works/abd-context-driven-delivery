@@ -22,7 +22,7 @@ import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import { EntriesCaughtBy, referenceOf, removalAsked, type NodeEntered, type NodeReference } from '@cdd/harness/graph/node-view'
 import { StoryMapClientGenerated, type FormatStateData, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
-import { shownAdding, type StepKeyword } from '@practices/stories/web/stories-on-the-map'
+import { insertedBefore, shownAdding, type StepKeyword } from '@practices/stories/web/stories-on-the-map'
 
 import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 import { StoryMapClient } from './story-map-client'
@@ -488,6 +488,16 @@ describe('an edit through the story map tools', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() })), CHECKOUT_FLOW)
     await client.reorder(rowsOf(client)[0]!.stories, [TRACE_STORY, OPEN_STORY_UI])
     expect(rowsOf(client)[0]!.stories.map(each => each.read_path)).toEqual([TRACE_STORY, OPEN_STORY_UI])
+  })
+
+  // Card 1fdf43015170, the seventh judge's F7: a node dragged in from another list, such as a scenario dropped among
+  // stories, joins the order the drop gives (insertedBefore), and is none of the siblings, so nothing moves.
+  it('should move nothing and send nothing for a node dropped in from another list', async () => {
+    const posted: Posted[] = []
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() }, posted)), CHECKOUT_FLOW)
+    const siblings = rowsOf(client)[0]!.stories
+    await client.reorder(siblings, insertedBefore(siblings.map(each => each.read_path), SCENARIO, TRACE_STORY))
+    expect([posted, rowsOf(client)[0]!.stories.map(each => each.read_path)]).toEqual([[], [OPEN_STORY_UI, TRACE_STORY]])
   })
 
   // Card b8d37dd83b62: a move to another parent gives the node another path, which the graph's answer names (changed),
