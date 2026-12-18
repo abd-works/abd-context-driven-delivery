@@ -3,7 +3,6 @@ import type { NodeKind } from '@cdd/cdd-node-kinds'
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic'
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment'
 import { ScenarioEdits } from '@practices/stories/web/generated/model/scenario'
-import { StepEdits } from '@practices/stories/web/generated/model/step'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
@@ -107,8 +106,7 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
     if (shown.kind === 'epic') return shown.parent === null ? this.client.edits.newEpic(shown.name, before) : new EpicEdits(this.file, parent).newEpic(shown.name, before)
     if (shown.kind === 'story') return new EpicEdits(this.file, parent).newStory(shown.name, undefined, undefined, before)
     if (shown.kind === 'scenario') return new StoryEdits(this.file, parent).newScenario(shown.name, before)
-    if (shown.kind === 'step') return new ScenarioEdits(this.file, parent).newStep(shown.keyword ?? 'given', shown.name)
-    return new StepEdits(this.file, parent).newContinuation(shown.keyword ?? 'and', shown.name)
+    return new ScenarioEdits(this.file, parent).newStep(shown.keyword ?? 'given', shown.name)
   }
 
   // The story added as shown given to the increment it was added in: drawn at once, sent once its add answered, and

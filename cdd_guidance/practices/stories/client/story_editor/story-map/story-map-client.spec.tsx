@@ -475,11 +475,11 @@ describe('an edit through the story map tools', () => {
     })
   })
 
-  it("should chain a new And step onto the scenario's last step, through that step's own tool", async () => {
+  it("should send a new And step to its scenario's own tool, which chains it onto the last step itself", async () => {
     const posted: Posted[] = []
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'step.new_continuation': madeInTree('st-and0002', 'the editor shows', 'Step') }) }, posted)), WITH_EXAMPLES)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'scenario.new_step': madeInTree('st-and0002', 'the editor shows', 'Step') }) }, posted)), WITH_EXAMPLES)
     await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'and', 'the editor shows')
-    expect(editsSent(posted)).toEqual([['step.new_continuation', { file: FILE, read_path: STEP, keyword: 'and', text: 'the editor shows' }]])
+    expect(editsSent(posted)).toEqual([['scenario.new_step', { file: FILE, read_path: SCENARIO, step_type: 'and', text: 'the editor shows' }]])
   })
 
   it('should write a new Given step through its scenario\'s own tool', async () => {
@@ -489,10 +489,10 @@ describe('an edit through the story map tools', () => {
     expect(editsSent(posted)).toEqual([['scenario.new_step', { file: FILE, read_path: SCENARIO, step_type: 'given', text: 'the editor shows' }]])
   })
 
-  it('should show a new And step chained onto the last step at once, before its save answers', () => {
+  it('should show a new And step last in its scenario at once, with the keyword picked, before its save answers', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, savingUntilAnswered(null).send), WITH_EXAMPLES)
     void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'and', 'the editor shows')
-    expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.ands.map(each => each.text)).toEqual(['the editor is installed', 'the editor shows'])
+    expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps.map(each => [each.keyword, each.text]).at(-1)).toEqual(['and', 'the editor shows'])
   })
 
   it('should send a keyword picked in the step editor at once, without the text being left', async () => {

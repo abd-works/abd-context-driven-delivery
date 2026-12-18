@@ -217,38 +217,32 @@ function cellEntered(path: string, field: string, text: string): ShownEdit {
   return changed(path, node => (node.row ? { ...node, row: { ...(node.row as Record<string, string>), [field]: text } } : { ...node, [heldAs(field)]: text }))
 }
 
-// An epic, sub-epic, story, scenario, increment, step or And step whose add is still saving, or still being named: where
-// the page shows it, under the node carrying parent (the map's top for null) and ahead of the node carrying before, else
-// last, the increment carrying increment that delivers a story added in its lane, a step's keyword, whose words are its
-// name, and the path the page shows it with. A step or an And is added last and carries no before: the step before a
-// new step's place decides whether it is chained onto it as an And, so its add takes no place (Scenario.new_step).
+// An epic, sub-epic, story, scenario, increment or step whose add is still saving, or still being named: where the page
+// shows it, under the node carrying parent (the map's top for null) and ahead of the node carrying before, else last,
+// the increment carrying increment that delivers a story added in its lane, a step's keyword, whose words are its name,
+// and the path the page shows it with. A step is added last and carries no before: Python decides whether a step of any
+// keyword is chained onto the step before it, as an And or a But is (Scenario.new_step), so its add takes no place.
 type AddingOf<Kind, Before> = { parent: string | null; kind: Kind; name: string; before?: Before; increment?: string; keyword?: StepKeyword; read_path: string }
-export type Adding = AddingOf<'epic' | 'story' | 'scenario' | 'increment', string> | AddingOf<'step' | 'and', never>
+export type Adding = AddingOf<'epic' | 'story' | 'scenario' | 'increment', string> | AddingOf<'step', never>
 
 // An add as asked for, kind by kind, without what Key names, such as the path the page shows it with, which the page
-// gives it once asked: a step or an And still carries no before.
+// gives it once asked: a step still carries no before.
 export type AddingWithout<Key extends keyof Adding> = Adding extends infer Each ? (Each extends Adding ? Omit<Each, Key> : never) : never
 
 // A node about to be added, as an add button describes it before its name is typed: where it goes and what kind it is,
-// taken kind by kind, so a step or an And still carries no before.
+// taken kind by kind, so a step still carries no before.
 export type NewNode = AddingWithout<'read_path' | 'name'>
 
-// adding drawn ahead of the node at before, else last; a step or an And, whose add takes no place, stays last.
+// adding drawn ahead of the node at before, else last; a step, whose add takes no place, stays last.
 export function placedAhead(adding: Adding, before: string | undefined): Adding {
-  switch (adding.kind) {
-    case 'step':
-    case 'and':
-      return adding
-    default:
-      return { ...adding, before }
-  }
+  return adding.kind === 'step' ? adding : { ...adding, before }
 }
 
 // The node an add shows while its save runs, as the data a saved node of its kind is sent with, carrying the path the
 // page shows it with and its kind as its label, which Delete asks by until the graph says its question.
 export function shownAdding(adding: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData | StepData {
   const node = (type: string) => ({ node_id: adding.read_path, name: adding.name, type, path: adding.read_path, read_path: adding.read_path, source: null, type_label: type, removal_question: '', practice: 'stories', file, file_named_by_tools: file, description_text: '' })
-  if (adding.kind === 'step' || adding.kind === 'and') return { ...node('Step'), text: adding.name, keyword: adding.keyword ?? 'given', keywords_allowed: [adding.keyword ?? 'given'], ands: [] }
+  if (adding.kind === 'step') return { ...node('Step'), text: adding.name, keyword: adding.keyword ?? 'given', keywords_allowed: [adding.keyword ?? 'given'], ands: [] }
   if (adding.kind === 'story') return { ...node('Story'), scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
   if (adding.kind === 'scenario') return { ...node('Scenario'), steps: [], examples: [] }
   if (adding.kind === 'increment') return { ...node('Increment'), stories: [] }
@@ -258,7 +252,7 @@ export function shownAdding(adding: Adding, file: string): StoryMapData['epics']
 // A node added, as the page shows it while it is named and saved: under its parent, and in the increment it was added
 // in, when it was added in an increment's lane.
 export function shownAdded(adding: Adding, file: string): ShownEdit {
-  const placed = added(shownAdding(adding, file), adding.parent, adding.before, adding.kind === 'and' ? 'ands' : undefined)
+  const placed = added(shownAdding(adding, file), adding.parent, adding.before)
   if (!adding.increment) return placed
   const inIncrement = delivered({ file, read_path: adding.read_path }, adding.increment)
   return (map, saved) => inIncrement(placed(map, saved), saved)
@@ -343,20 +337,18 @@ export function incrementOf(increments: IncrementData[], story: NodeReference): 
   return increments.find(increment => delivers(increment, story))
 }
 
-// A new step of scenario: an And or But step is chained onto the scenario's last step, and is a Given while it has none.
+// A new step of scenario with keyword, any of the five: drawn last in the scenario at once, and put where Python puts
+// it, an And or But chained onto the scenario's last step and a Given while it has none (Scenario.new_step).
 export function newStep(scenario: ScenarioData, keyword: StepKeyword): NewNode {
-  const last = scenario.steps.at(-1)
-  if ((keyword === 'and' || keyword === 'but') && last) return { parent: last.read_path, kind: 'and', keyword }
-  return { parent: scenario.read_path, kind: 'step', keyword: keyword === 'and' || keyword === 'but' ? 'given' : keyword }
+  return { parent: scenario.read_path, kind: 'step', keyword }
 }
 
 // The name a new node of each kind takes when the person types none.
 export const NEW_NAMES = { epic: 'New Epic', subEpic: 'New SubEpic', story: 'New Story', scenario: 'New Scenario', step: 'New step', increment: 'New Increment' } as const
 
 // The name the new node adding takes when the person types none: a new epic at the top is an epic, under another a
-// sub-epic, and an And or But line a step.
+// sub-epic.
 export function newNameOf(adding: NewNode): string {
   if (adding.kind === 'epic') return adding.parent === null ? NEW_NAMES.epic : NEW_NAMES.subEpic
-  if (adding.kind === 'and') return NEW_NAMES.step
   return NEW_NAMES[adding.kind]
 }
