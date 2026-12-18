@@ -274,6 +274,12 @@ export function storiesShown(epic: EpicData): StoryData[] {
   return [...epic.stories, ...epic.epics.flatMap(storiesShown)]
 }
 
+// The story at path, under an epic of epics at any depth; none when they hold no story there. A story has the same path
+// on every file the knowledge graph reads it from, so a scenarios file's map finds the story the story map shows.
+export function storyAt(epics: EpicData[], path: string): StoryData | undefined {
+  return epics.flatMap(storiesShown).find(story => story.read_path === path)
+}
+
 // The paths of every sub-epic and story epic holds, at any depth.
 export function idsWithin(epic: EpicData): ReadonlySet<string> {
   return new Set([...epicsWithin(epic), ...storiesShown(epic)].map(node => node.read_path))

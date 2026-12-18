@@ -12,7 +12,7 @@ import { StoryMapApi, isServerAway } from './story-map-api';
 import { AddedButNotPlaced, StoryMapClient } from '@practices/stories/web/story-map-client';
 import { EnteredEdits, NamingContext, useNodeBeingNamed, type PageEdit } from '@cdd/harness/graph/root-shown-whole';
 import { WaitShownView } from './story-map-progress';
-import { ScenariosFilesOpened } from './story-map-scenarios-files';
+import { scenariosFilesOpened, ScenariosFilesContext, useStoryInScenariosFiles, type StoryOnItsMap } from '@practices/stories/web/scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import type { EpicData } from '@practices/stories/web/generated/model/epic';
@@ -34,7 +34,6 @@ import {
   everyEpicByPath,
   holds,
   lanes,
-  storyAt,
   colTemplate,
   computeColumnLayout,
   computeDisplayIds,
@@ -639,49 +638,6 @@ export function StoryHierarchyView({
 }
 
 
-// What every lane on the page does the same way: fold, open, click and edit, and the widths it is dragged to.
-// An expanded story: its description, its acceptance tests and its scenarios, each scenario dragged to reorder.
-// The scenarios files the page has opened, shared by every story card on the canvas.
-const ScenariosFilesContext = createContext<ScenariosFilesOpened | null>(null);
-// The story's scenarios files joined into one value, so a card reads them again only when the list changes.
-const FILES_APART = '\n';
-
-// The story as each of its scenarios files holds it, read when the story is opened, each edited through its file's own
-// map and drawn again when that map answers an edit. A file that holds no story at the story's path shows nothing.
-// A story as the map of one of its files holds it, edited through that map.
-type StoryOnItsMap = { map: StoryMapClient; story: StoryData };
-
-function useStoryInScenariosFiles(story: StoryData): StoryOnItsMap[] {
-  const opened = useContext(ScenariosFilesContext);
-  const [maps, setMaps] = useState<StoryMapClient[]>([]);
-  const [, drawAgain] = useState(0);
-  const files = story.scenarios_files.join(FILES_APART);
-  const storyPath = story.read_path;
-  useEffect(() => {
-    if (!opened || !files) return;
-    let stopped = false;
-    // Each file's scenarios show as soon as that file answers, so a slow file never holds back the others.
-    const read = files.split(FILES_APART);
-    setMaps([]);
-    const shownNow = (map: StoryMapClient) => {
-      if (!stopped) setMaps((held) => [...held.filter((each) => each.file !== map.file), map].sort((one, other) => read.indexOf(one.file) - read.indexOf(other.file)));
-    };
-    const followings = read.map((file) => opened.followed(file, storyPath, shownNow));
-    return () => {
-      stopped = true;
-      followings.forEach((following) => following.stop());
-    };
-  }, [opened, files, storyPath]);
-  useEffect(() => {
-    const stopListening = maps.map((map) => map.onChanged(() => drawAgain((count) => count + 1)));
-    return () => stopListening.forEach((stop) => stop());
-  }, [maps]);
-  return maps.flatMap((map) => {
-    const held = storyAt(map.shown.epics, story.read_path);
-    return held ? [{ map, story: held }] : [];
-  });
-}
-
 // An opened story: its description, its acceptance tests and its scenarios, those the story map writes and those each
 // of its scenarios files holds, each edited through the map of the file that holds it and dragged to reorder among the
 // scenarios of that file. A new scenario goes into its first scenarios file, else through the story map's own story,
@@ -919,7 +875,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   const folds = useFoldsAndWidths(map.file);
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
   useUnfoldWhereNodesLand(shown.epics, folds);
-  const scenariosFiles = useMemo(() => new ScenariosFilesOpened(map.api, props.followed), [map.api, props.followed]);
+  const scenariosFiles = useMemo(() => scenariosFilesOpened(map.api, props.followed), [map.api, props.followed]);
   // The map's sending, lent to every node view on the canvas, and the entry hook it draws each of their edits from.
   const sending = useMemo(() => new EnteredEdits(client, edit), [client, edit]);
   const parts = useMemo<NodeViewParts>(() => ({ entered: (entered) => sending.entered(entered) }), [sending]);

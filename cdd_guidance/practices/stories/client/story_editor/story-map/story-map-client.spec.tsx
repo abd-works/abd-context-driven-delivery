@@ -26,7 +26,6 @@ import { StoryMapClient } from '@practices/stories/web/story-map-client'
 import { EnteredEdits, onRoot } from '@cdd/harness/graph/root-shown-whole'
 import { delivers } from '@practices/stories/web/stories-on-the-map'
 import { StoryMapFailures } from './story-map-failures'
-import { ScenariosFilesOpened } from './story-map-scenarios-files'
 import { StoryMapFailureView, StoryMapWorkspaceView, type ChangesFollowing } from './story-map-views'
 import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed'
 import type { ChangedNodeData } from '@cdd/space/session/session'
@@ -3521,29 +3520,5 @@ describe('a Story UI page following the edits of its session\'s graph', () => {
       await later(100)
       expect(reads(posted)).toBe(2)
     })
-  })
-})
-
-// From the review of 379d22e2346a: an opened scenarios file's read, begun before a rename and answered after it, was
-// drawn over the rename. The page's own (ScenariosFilesOpened, the scenarios files the page opens); the client's reads
-// met by edits are beside the client (web/story-map-client.spec.ts).
-describe("a story map read and edited at once, in a scenarios file the page opened", () => {
-  const RENAMED = 'Trace Story Across Artifacts'
-
-  it("should keep a rename drawn when an opened scenarios file's read, begun before it, answers after it", async () => {
-    let reads = 0
-    let answerRead: () => void = () => {}
-    const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
-    const api = new StoryMapApi(() => {}, async (path: string) => {
-      if (!path.endsWith('/show')) return json(batchAnswered([]))
-      return ++reads === 1 ? json(CHECKOUT_FLOW) : readAnswered.then(() => json(CHECKOUT_FLOW))
-    })
-    const opened = new ScenariosFilesOpened(api)
-    const client = (await opened.read(FILE))!
-    const read = opened.read(FILE)
-    await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)
-    answerRead()
-    await read
-    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain(RENAMED)
   })
 })

@@ -1,11 +1,10 @@
 // How the Story UI lays out the story map's nodes as Python sends them (StoryMapData), kept by hand in its presentation
 // of Stories nodes: the lanes a top epic's stories are drawn in, what a folded lane and its Delete say it holds, the
-// story a scenarios file's map shows, the columns of a scenario's table of examples, and what an add describes of the
+// columns of a scenario's table of examples, and what an add describes of the
 // new node the person is still naming. Each only arranges what the page draws; whether an action is allowed is
 // Python's to decide.
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
-import type { StoryData } from '@practices/stories/web/generated/model/story'
 import { epicsWithin, storiesShown } from '@practices/stories/web/stories-on-the-map'
 
 // "1 story", "2 stories": a count and what it counts, as a question about a deletion names them.
@@ -25,12 +24,6 @@ export function lanes(epic: EpicData): EpicData[] {
 // Every epic and sub-epic of epics, at any depth, by path.
 export function everyEpicByPath(epics: EpicData[]): Map<string, EpicData> {
   return new Map(epics.flatMap(epic => [epic, ...epicsWithin(epic)]).map(each => [each.read_path, each] as const))
-}
-
-// The story at path, under an epic of epics at any depth; none when they hold no story there. A story has the same path
-// on every file the knowledge graph reads it from, so a scenarios file's map finds the story the story map shows.
-export function storyAt(epics: EpicData[], path: string): StoryData | undefined {
-  return epics.flatMap(storiesShown).find(story => story.read_path === path)
 }
 
 // The columns of a scenario's one table of examples: every field any example has, in the order they first appear.

@@ -1,0 +1,40 @@
+// The scenarios files a page opens, the Stories sub-type's part (layer 5, kept by hand, logic-is-sub-typed-once): the
+// story map shows only the scenarios its own file writes, so an opened story reads each file its scenarios_files names
+// through a map of that file's own, read beside the page's map by the base (RootsReadBeside), and edits its scenarios
+// through that map, so every edit goes to the file that holds them. Each file has one map, shared by every card showing
+// a story it holds. What the base cannot say, and this part does: which files an opened story has, and which story of a
+// file's map it is.
+import { createContext, useContext } from 'react'
+import type { CddApi } from '@cdd/cdd-shared'
+import type { GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
+import { RootsReadBeside, useRootsReadBeside } from '@cdd/harness/graph/root-reading'
+import type { ChangedNodeData } from '@cdd/space/session/session'
+import type { StoryData } from '@practices/stories/web/generated/model/story'
+import { StoryMapClient } from '@practices/stories/web/story-map-client'
+import { storyAt } from '@practices/stories/web/stories-on-the-map'
+
+// The scenarios files a page has opened, one map each.
+export type ScenariosFilesOpened = RootsReadBeside<StoryMapClient, ChangedNodeData>
+
+// The scenarios files a page opens through api, read again for the edits its one following of the graph tells of; none
+// on a page that follows nothing.
+export function scenariosFilesOpened(api: CddApi, following: GraphChangesJoined<ChangedNodeData> | null = null): ScenariosFilesOpened {
+  return new RootsReadBeside<StoryMapClient, ChangedNodeData>(file => new StoryMapClient(api, null, file), following)
+}
+
+// The scenarios files the page has opened, shared by every story card on it.
+export const ScenariosFilesContext = createContext<ScenariosFilesOpened | null>(null)
+
+// A story as the map of one of its scenarios files holds it, edited through that map.
+export type StoryOnItsMap = { map: StoryMapClient; story: StoryData }
+
+// The story as each of its scenarios files holds it, read when the story is opened and again only when an edit made
+// elsewhere names the story or a node under it, each edited through its file's own map and drawn again when that map
+// answers an edit. A file that holds no story at the story's path shows nothing.
+export function useStoryInScenariosFiles(story: StoryData): StoryOnItsMap[] {
+  const maps = useRootsReadBeside(useContext(ScenariosFilesContext), story.scenarios_files, story.read_path)
+  return maps.flatMap(map => {
+    const held = storyAt(map.shown.epics, story.read_path)
+    return held ? [{ map, story: held }] : []
+  })
+}

@@ -10,7 +10,8 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 
 import { ReadInTurn } from '../../cdd-browser-api';
-import { EditsMadeElsewhere, type ChangesMadeHere, type GraphChangesJoined } from './graph-changes-followed';
+import { changesAtOrUnder, EditsMadeElsewhere, type ChangesMadeHere, type GraphChangesJoined } from './graph-changes-followed';
+import type { NodeChanged } from './tree-reading';
 
 // The page reads its root whole again this long after its last read answered, though no edit the graph's change log told
 // of named it: only for what the log never tells, the root's file changed by hand and, on a page with no file, another
@@ -185,3 +186,109 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
   }, [calls, file, following, reading]);
   return { root, failedRead, catchingUp, followed, readAgain: () => readAgain.current() };
 }
+
+// A root read beside the one a page shows whole, as the Story UI reads the scenarios files of a story it opened: a root
+// that says where it stands (RootShown) and reads itself again through its own tool, taking the answer on.
+export interface RootReadBeside<Self> extends RootShown<Self> {
+  show(): Promise<Self | null>;
+}
+
+// The roots a page reads beside the one it shows whole, several at once, each by its file: a root is read when a view
+// first asks for it, and one read of it is shared by every view showing it, so a file being read is not read again until
+// that read answers. While a view follows the node at a path of a root, the root is read again only once the graph's
+// following tells of an edit made elsewhere of that node or a node under it, in turn (ReadInTurn), until a read holds
+// that edit; a root no edit names is never read again, so a page left still reads nothing. A read that fails is read
+// again after growing waits. following is the page's one following of the graph, none on a page that follows nothing.
+export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends NodeChanged> {
+  readonly #held = new Map<string, Root>();
+  readonly #reading = new Map<string, Promise<Root | null>>();
+
+  // unread is a root of file not read yet, to read it through.
+  constructor(
+    private readonly unread: (file: string) => Root,
+    private readonly following: GraphChangesJoined<Changed> | null = null,
+  ) {}
+
+  // The root of file as it holds it now: the one already read, read again, else a new one. A read that fails answers
+  // null, and the page shows its failure as it shows every other.
+  read(file: string): Promise<Root | null> {
+    const running = this.#reading.get(file);
+    if (running) return running;
+    const read = (this.#held.get(file) ?? this.unread(file)).show().then((shown) => {
+      if (shown) this.#held.set(file, shown);
+      return shown;
+    });
+    this.#reading.set(file, read);
+    const forget = () => { this.#reading.delete(file); };
+    read.then(forget, forget);
+    return read;
+  }
+
+  // The node at path of the root of file, while a view shows it: read now, and again as the top of this class says. Each
+  // read is handed to shown.
+  followed(file: string, path: string, shown: (root: Root) => void): { stop: () => void } {
+    let wanted = -1;
+    let root: Root | null = this.#held.get(file) ?? null;
+    const reads = new ReadInTurn(async () => {
+      const read = await this.read(file).catch(() => null);
+      if (!read) return false;
+      root = read;
+      shown(read);
+      return read.position >= wanted;
+    }, null);
+    const edits = new EditsMadeElsewhere<Changed>({
+      shows: (changed) => root !== null && changesAtOrUnder(changed, root.practice, path),
+      get madeHere() { return root?.madeHere ?? null; },
+      get isSaving() { return root?.isSavingAny ?? false; },
+      readAgain: (upTo) => {
+        wanted = Math.max(wanted, upTo);
+        void reads.asked();
+      },
+      wentBack: () => { wanted = -1; },
+    });
+    const joined = this.following?.join(edits);
+    void reads.asked();
+    return {
+      stop: () => {
+        reads.stop();
+        edits.stop();
+        joined?.leave();
+      },
+    };
+  }
+}
+
+// The roots of files, in their order, that hold the node at path, read beside the page's root and followed while the view
+// is drawn (RootsReadBeside.followed): each shows as soon as its read answers, so a slow file never holds back the
+// others, and the view is drawn again each time a root's answer or edit changes what it shows. None while roots is none.
+export function useRootsReadBeside<Root extends RootReadBeside<Root> & { readonly file: string; onChanged(listener: () => void): () => void }, Changed extends NodeChanged>(
+  roots: RootsReadBeside<Root, Changed> | null,
+  files: readonly string[],
+  path: string,
+): Root[] {
+  const [held, setHeld] = useState<Root[]>([]);
+  const [, drawAgain] = useState(0);
+  const joinedFiles = files.join(FILES_APART);
+  useEffect(() => {
+    if (!roots || !joinedFiles) return;
+    let stopped = false;
+    const read = joinedFiles.split(FILES_APART);
+    setHeld([]);
+    const shownNow = (root: Root) => {
+      if (!stopped) setHeld((was) => [...was.filter((each) => each.file !== root.file), root].sort((one, other) => read.indexOf(one.file) - read.indexOf(other.file)));
+    };
+    const followings = read.map((file) => roots.followed(file, path, shownNow));
+    return () => {
+      stopped = true;
+      followings.forEach((following) => following.stop());
+    };
+  }, [roots, joinedFiles, path]);
+  useEffect(() => {
+    const stopListening = held.map((root) => root.onChanged(() => drawAgain((count) => count + 1)));
+    return () => stopListening.forEach((stop) => stop());
+  }, [held]);
+  return held;
+}
+
+// The files a view reads beside its root, joined into one value, so the view reads them again only when the list changes.
+const FILES_APART = '\n';

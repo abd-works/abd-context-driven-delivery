@@ -7,7 +7,6 @@ export {
   exampleColumns,
   holds,
   lanes,
-  storyAt,
 } from './lanes'
 export { StepLine } from './step-line'
 export { ExampleCellField, ExampleCellShown, ExampleTable } from './example-table'
