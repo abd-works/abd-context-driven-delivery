@@ -94,8 +94,8 @@ function serverAnswer(hub: WindowsHub, operation: string, body: Record<string, u
   if (operation === 'filter_choices') return { node_types: [], offered_node_types: [], relationships: [], rules: [] }
   if (operation === 'graph_trees') return { trees: [storiesTree()], files_waiting: [], rebuilt_because: '' }
   if (operation === 'graph_branch' && body.node_id === FORMAT_EPIC.id) return entryOf(FORMAT_EPIC, [entryOf(TOGGLE_FORMATS)])
-  // The story's lines, as graph.source answers them: in the story map, at its line.
-  if (operation === 'source' && body.node_id === TOGGLE_FORMATS.id) {
+  // The story's lines, as session.graph_source answers them: in the story map, named from the project, at its line.
+  if (operation === 'graph_source' && body.node_id === TOGGLE_FORMATS.id) {
     return { node: entryOf(TOGGLE_FORMATS).node, owner: '', text: '### Toggle Formats', files: [STORY_MAP], members: [], heading_folds: [], reaches: [], whole_part: null }
   }
   // The highest nodes the story map holds, as session.file_nodes answers them: its epics, by practice and path.
