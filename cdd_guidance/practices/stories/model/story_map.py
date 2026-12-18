@@ -31,7 +31,7 @@ from harness.graph.node_links import JoinedLinks, LinkEdit, LinkText
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
-from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
+from harness.graph.graph import MARKDOWN_SUFFIXES, Graph, counted, listed
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, edits, identity, language_adapter
 from harness.mcp.mcp_annotations import idempotent, mcp
@@ -372,6 +372,12 @@ class StoryNode(PersistentNode, ABC):
     # The node type this object's graph node takes: its semantic type, unless a kind of node records itself as another
     # (a step as Given, When or Then; an epic under another as SubEpic).
     recorded_type = property(ModelNode.semantic_type)
+
+    @property
+    def removed_with(self) -> str:
+        """What goes with it when it is removed, as the question before a removal says it: nothing, unless its kind says
+        what it holds, since only its kind knows which of its parts a person counts."""
+        return ""
 
     @classmethod
     def copy_of(cls, source: "StoryNode") -> "StoryNode":
@@ -1710,6 +1716,13 @@ class Increment(StoryNode):
         self.stories = stories or []
         self.retires: List["Story"] = []
 
+    @property
+    @data_field
+    def removal_question(self) -> str:
+        """The question before its removal says its stories stay, since it only names the stories it delivers, which
+        stay under their epics."""
+        return f'Delete the increment "{self.name}"? Its stories stay on the map. Are you sure?'
+
     def _copy_fields(self, original: "Increment", copy_part: CopyPart) -> None:
         """Its fields, delivering the same stories; a map that copies its stories as well hands the copy those."""
         self.sequential_order, self.description_text, self.source = original.sequential_order, original.description_text, original.source
@@ -2137,6 +2150,11 @@ class Step(CodeHeld):
     @ands.setter
     def ands(self, ands: List["Step"]) -> None:
         self._ands.refill(ands)
+
+    @property
+    def removed_with(self) -> str:
+        """The steps chained onto it, which go with it; nothing when none is."""
+        return counted(len(self._ands), "step chained onto it", "steps chained onto it") if self._ands else ""
 
     @property
     @data_field
@@ -3072,6 +3090,11 @@ class Scenario(Grounded):
         return list(self.examples.values())
 
     @property
+    def removed_with(self) -> str:
+        """Its steps and its examples, which go with it."""
+        return listed([counted(len(self.steps), "step", "steps"), counted(len(self.examples), "example", "examples")])
+
+    @property
     def parts(self) -> List["StoryNode"]:
         return [*self.steps, *self.examples.values()]
 
@@ -3856,6 +3879,11 @@ class Story(Grounded):
         self._scenarios.refill(scenarios)
 
     @property
+    def removed_with(self) -> str:
+        """Its scenarios, which go with it."""
+        return counted(len(self.scenarios), "scenario", "scenarios")
+
+    @property
     @data_field(key="story_type")
     def kind(self) -> str:
         """user, system or technical."""
@@ -4523,6 +4551,15 @@ class Epic(CodeHeld):
     def is_sub_epic(self) -> bool:
         """An epic nested under another epic."""
         return isinstance(self.parent, Epic)
+
+    @property
+    def removal_kind(self) -> str:
+        return "sub-epic" if self.is_sub_epic else "epic"
+
+    @property
+    def removed_with(self) -> str:
+        """Its sub-epics and stories at any depth, which go with it, as its folded lane says them too."""
+        return listed([counted(len(self.descendants.epics()), "sub-epic", "sub-epics"), counted(len(self.descendants.stories()), "story", "stories")])
 
     @property
     def recorded_type(self) -> str:

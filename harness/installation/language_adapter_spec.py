@@ -344,7 +344,7 @@ with description("a language adapter"):
 
                 with it("should write a nested shape whole, every field of it empty too"):
                     blank = self.graph[self.graph.index("export function blankExplorerEntryData") :]
-                    expect(blank).to(contain("    node: { node_id: '', name: '', type: '', source: null, type_label: '', practice: '', path: '', file_named_by_tools: '' },\n"))
+                    expect(blank).to(contain("    node: { node_id: '', name: '', type: '', source: null, type_label: '', removal_question: '', practice: '', path: '', file_named_by_tools: '' },\n"))
 
                 with it("should write no blank of data no page draws before it is answered"):
                     expect(self.graph).not_to(contain("function blankNodeData"))

@@ -377,6 +377,18 @@ def _format_of_place(name: str) -> str:
     second file of that format (``Node.written_at``)."""
     return name.split("#", 1)[0]
 
+def counted(count: int, one: str, many: str) -> str:
+    """`1 story`, `2 stories`: a count and what it counts, as the question before a removal names them."""
+    return f"{count} {one if count == 1 else many}"
+
+
+def listed(said: list[str]) -> str:
+    """`a`, `a and b`, `a, b and c`: each of said, as a sentence lists them; empty for none."""
+    if len(said) <= 1:
+        return "".join(said)
+    return f"{', '.join(said[:-1])} and {said[-1]}"
+
+
 class Node:
     """children is the list populate writes on this node. Direct edges are the children. Grouped and relationship edges sit under one child named for the kind.
 
@@ -483,6 +495,28 @@ class Node:
         """What a person reads the node's type as, which every view draws its kind by: the label its practice gives the
         type, such as Class for OoadClass, else the type's own name (``NODE_TYPE_TABLES``)."""
         return NODE_TYPE_TABLES.label_of(self.type)
+
+    @property
+    @data_field
+    def removal_question(self) -> str:
+        """What a page asks before it removes the node: its kind, its name and what goes with it, such as `Delete the
+        scenario "Pay", with 3 steps and 1 example? Are you sure?`. Every page that removes a node asks this, so the
+        Knowledge Graph, the File Explorer and the Story UI ask alike and none counts what goes for itself."""
+        goes = self.removed_with
+        return f'Delete the {self.removal_kind} "{self.name}"{f", with {goes}" if goes else ""}? Are you sure?'
+
+    @property
+    def removal_kind(self) -> str:
+        """What the question before a removal calls the node's kind: its type label, each word apart."""
+        return " ".join(Name(self.type_label).words)
+
+    @property
+    def removed_with(self) -> str:
+        """What goes with the node when it is removed, in words: each kind of node the graph holds directly under it,
+        counted, such as `3 classes and 1 module`; empty when none. Only the nodes directly under it are counted, never a
+        file read or a walk further down, since every entry a view is sent asks it."""
+        kinds = Counter(child.type_label for child in self.children if not child.is_group)
+        return listed([counted(count, " ".join(Name(label).words), Name(label).many_of_kind) for label, count in kinds.items()])
 
     @property
     @data_field(key="practice")

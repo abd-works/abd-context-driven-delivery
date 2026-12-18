@@ -53,7 +53,7 @@ const SEARCH_BOOKS_PATH = 'sell-books/browse-catalogue/search-books'
 const SEARCH_THE_CATALOGUE_PATH = 'sell-books/browse-catalogue/search-the-catalogue'
 const FIND_BOOKS_PATH = 'increments/find-books'
 const BUY_BOOKS_PATH = 'increments/buy-books'
-const node = (path: string, name: string, type: string) => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, path, read_path: path, source: null, practice: 'stories', file: FILE, file_named_by_tools: FILE, description_text: '' })
+const node = (path: string, name: string, type: string) => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, removal_question: '', path, read_path: path, source: null, practice: 'stories', file: FILE, file_named_by_tools: FILE, description_text: '' })
 const story = (name: string): StoryData => ({ ...node(pathOf(BROWSE_CATALOGUE, name), name, 'Story'), story_type: 'user', actor: '', scenarios: [], acceptance_tests: [], scenarios_files: [] }) as StoryData
 const increment = (name: string, delivers: string[] = []): IncrementData => ({ ...node(pathOf('increments', name), name, 'Increment'), stories: delivers.map(each => ({ file: FILE, read_path: pathOf(BROWSE_CATALOGUE, each) })) }) as IncrementData
 

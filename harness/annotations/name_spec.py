@@ -18,6 +18,9 @@ with description("a Name") as self:
         with it("should become kebab case"):
             expect(Name("CleanEngineering").kebab).to(equal("clean-engineering"))
 
+        with it("should say more than one of its kind, each word apart and the last made plural"):
+            expect([Name(kind).many_of_kind for kind in ("BoundedContext", "Story", "OoadClass", "Key")]).to(equal(["bounded contexts", "stories", "ooad classes", "keys"]))
+
     with description("written in snake case"):
         with it("should become camel case"):
             expect(Name("set_wip_limit").camel).to(equal("setWipLimit"))

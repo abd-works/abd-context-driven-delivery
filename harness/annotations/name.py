@@ -39,6 +39,19 @@ class Name:
         return f"{'an' if spoken[:1] in tuple('aeiou') else 'a'} {spoken}"
 
     @property
+    def many_of_kind(self) -> str:
+        """`bounded contexts` for `BoundedContext`, `stories` for `Story`, `classes` for `Class`: the name of a kind as
+        a person says more than one of them, each word apart, the last made plural."""
+        *first, last = self.words or [""]
+        if last.endswith(("s", "x", "ch", "sh")):
+            last += "es"
+        elif last.endswith("y") and last[-2:-1] not in tuple("aeiou"):
+            last = last[:-1] + "ies"
+        else:
+            last += "s"
+        return " ".join([*first, last])
+
+    @property
     def kebab(self) -> str:
         """`story-map`: how a slug, a skill, a command, or a published tool is named."""
         return "-".join(self.words)

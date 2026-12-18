@@ -46,7 +46,7 @@ const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: asyn
 // A node's source as graph.source answers it, from a fixture that names the node's place beside what the answer adds.
 type SourceFixture = { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number; owner: string; text: string; files: string[]; heading_folds: HeadingFoldData[]; members: NodeSourceData[]; reaches: ReachedOnData[] };
 function sourced({ node_id, name, type, file, start_line, end_line, ...answer }: SourceFixture): NodeSourceData {
-  return { node: { node_id, name, type, type_label: type, practice: '', source: { file, start_line, end_line }, path: '', file_named_by_tools: '' }, whole_part: null, ...answer };
+  return { node: { node_id, name, type, type_label: type, removal_question: '', practice: '', source: { file, start_line, end_line }, path: '', file_named_by_tools: '' }, whole_part: null, ...answer };
 }
 
 const foldMarks = vi.hoisted(() => ({

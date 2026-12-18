@@ -11,7 +11,7 @@ from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import FILES 
 
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode
-from harness.graph.graph import Node, Source
+from harness.graph.graph import Node, RelationshipGroup, Source
 from harness.graph.node_metric import NodeMetric
 from harness.graph.saved_graph import NodeIdentity
 from harness.graph.spec_support import reopened_from_save
@@ -37,17 +37,29 @@ with description("a node of the graph sent as data"):
         self.switch_on = Node(None, SWITCH_ON, Source("desk/lamp.py", 10, 16))
         self.light = Node(None, LIGHT, Source("desk/lamp.py", 20, 22))
 
-    with it("should send its id, name, type, the label a person reads it by, practice, source, and the path and file its tools name it by under the model's names"):
+    with it("should send its id, name, type, the label a person reads it by, what a page asks before removing it, practice, source, and the path and file its tools name it by under the model's names"):
         expect(data_of(self.switch_on)).to(equal({
             "node_id": "desk/lamp.py::Lamp.switch_on",
             "name": "switch_on",
             "type": "Operation",
             "type_label": "Operation",
+            "removal_question": 'Delete the operation "switch_on"? Are you sure?',
             "practice": "",
             "source": {"file": "desk/lamp.py", "start_line": 10, "end_line": 16},
             "path": "switch-on",
             "file_named_by_tools": "",
         }))
+
+    with context("holding nodes of two kinds directly under it, and a group of its edges"):
+        with before.all:
+            self.desk = Node(None, NodeIdentity(type="Module", node_id="desk", name="desk"), Source("desk/lamp.py", 1, 1))
+            classes = [Node(None, NodeIdentity(type="OoadClass", node_id=f"desk/lamp.py::{name}", name=name), Source("desk/lamp.py", 1, 1)) for name in ("Lamp", "Bulb")]
+            module = Node(None, NodeIdentity(type="Module", node_id="desk/shade", name="shade"), Source("desk/shade.py", 1, 1))
+            group = RelationshipGroup(None, NodeIdentity(type="invokes", node_id="desk::invokes", name="invokes"), None)
+            self.desk.children.extend([*classes, module, group])
+
+        with it("should ask whether to delete it with each kind under it counted, its group of edges left out"):
+            expect(data_of(self.desk)["removal_question"]).to(equal('Delete the module "desk", with 2 classes and 1 module? Are you sure?'))
 
     with context("joined to another by an edge"):
         with it("should send the edge's kind, display, the ids of its ends and its facts"):

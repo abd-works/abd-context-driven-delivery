@@ -18,7 +18,7 @@ const fileNameOf = (path: string): string => path.split('/').at(-1) ?? path
 export function sourceOf(file: SessionFileData, members: NodeSourceData[] = []): NodeSourceData {
   const lines = file.text.split('\n').length
   const headingFolds = file.folds.filter(fold => fold.kind === 'section').map(fold => ({ anchor: fold.name, start_line: fold.range.start_line, end_line: fold.range.end_line }))
-  const node = { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, type_label: FILE_NODE, practice: '', path: '', file_named_by_tools: '', source: { file: file.path, start_line: 1, end_line: lines } }
+  const node = { node_id: file.path, name: fileNameOf(file.path), type: FILE_NODE, type_label: FILE_NODE, removal_question: '', practice: '', path: '', file_named_by_tools: '', source: { file: file.path, start_line: 1, end_line: lines } }
   return { node, owner: '', files: [file.path], text: file.text, members, heading_folds: headingFolds, reaches: file.reaches, whole_part: null }
 }
 
