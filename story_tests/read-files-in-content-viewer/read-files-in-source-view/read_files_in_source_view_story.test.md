@@ -225,7 +225,7 @@ Requested by the person on 2026-11-16: the source view is as tall as its file, s
 
 *Given* checkout-flow's session holds *order.py*, whose line 14 is wider than the source view
 *When* the Person scrolls sideways over the source view, or scrolls with shift held
-*Then* the [source view](../../../space/guidance_panel/app/shared/source/SourceView.tsx) scrolls *order.py*'s lines sideways, and the page stays as wide as the window
+*Then* the [source view](../../../panel/apps/guidance_panel/shared/source/SourceView.tsx) scrolls *order.py*'s lines sideways, and the page stays as wide as the window
 *And* the wheel without shift still scrolls the page up and down
 
 #### Scenario: Wrap long lines in the source view
@@ -234,7 +234,7 @@ Requested by the person on 2026-11-16.
 
 *Given* the Files app shows *order.py* with its long lines unwrapped
 *When* the Person turns on Wrap lines
-*Then* the [source view](../../../space/guidance_panel/app/shared/source/SourceView.tsx) wraps line 14 onto the lines below it, and grows as tall as the wrapped file
+*Then* the [source view](../../../panel/apps/guidance_panel/shared/source/SourceView.tsx) wraps line 14 onto the lines below it, and grows as tall as the wrapped file
 *And* the Files app keeps Wrap lines on for the next file the Person opens
 
 #### Scenario: Show the source view in Cursor's default colours with an orange cursor
