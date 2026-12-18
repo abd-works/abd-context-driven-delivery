@@ -256,10 +256,18 @@ describe('the folds an earlier Story UI left in the browser', () => {
     expect(left.removedOf).toEqual([])
   })
 
-  it('should not be carried when the session holds the page\'s folds already, and be left where they are', () => {
+  // Card cb64efdd777e, the second judging's fault A: a copy left in the browser once the session answered for its map
+  // would come back the day the person undid every fold the session held.
+  it('should not be carried when the session holds the page\'s folds already, and be removed from the browser', () => {
     const left = leftInBrowser(['top'])
     const taken = new MapOpenedKept(session, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], ['stories:Increment:built'])), NONE, left)!
-    expect([[...taken.folded], left.removedOf]).toEqual([['increments/built'], []])
+    expect([[...taken.folded], left.removedOf]).toEqual([['increments/built'], ['map.md']])
+  })
+
+  it('should be removed from the browser when the session holds nothing and the browser held nothing to carry', () => {
+    const left = leftInBrowser(null)
+    new MapOpenedKept(session, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], [])), NONE, left)
+    expect(left.removedOf).toEqual(['map.md'])
   })
 })
 

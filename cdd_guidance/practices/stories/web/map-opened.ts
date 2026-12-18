@@ -207,7 +207,9 @@ export class MapOpenedKept {
   // each page under the name the session answered it by; none when they were taken already or the read named no page.
   // On the first read the session holds nothing for either page, the folds left in the browser for map's file are
   // carried over, the Unassigned band's among them: shown, sent to the session at once, and that file's alone removed
-  // from the browser once the session kept them.
+  // from the browser once the session kept them, left there when it refused them or could not be reached. Once the
+  // session answered for the map and nothing is carried, whether it held folds or not, that file's copy is removed at
+  // once, so folds the person undid never come back from the browser.
   taken(map: StoryMapData, was: MapOpened, left: FoldsLeftInBrowser): MapOpened | null {
     const [cardsHeld, lanesHeld] = map.pages_open_nodes ?? []
     if (!cardsHeld || !lanesHeld || this.#pages) return null
@@ -220,7 +222,10 @@ export class MapOpenedKept {
     const held = opened.foldingOnly(opened.folded, pages.lanes.isEntryClosed(UNASSIGNED_BAND))
     const heldNothing = [cards, lanes].every(page => [page.openNodeIds, page.closedNodeIds, page.openEntries ?? [], page.closedEntries ?? []].every(kept => !kept.length))
     const carried = heldNothing ? left.read(map.file) : null
-    if (!carried) return held
+    if (!carried) {
+      left.removed(map.file)
+      return held
+    }
     pages.lanes.close(MAP_NODES.idsOf(map, carried.folded))
     pages.lanes.entriesClosedNow([], carried.unassignedFolded ? [UNASSIGNED_BAND] : [])
     void pages.lanes.keptNow().then(isKept => isKept && left.removed(map.file))
