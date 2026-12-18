@@ -21,6 +21,9 @@ export const CALL_AGAIN_MS = 5_000
 export const RESTART_MS = 120_000
 
 const READS = ['/story-map/open-in-session', '/story-map/show']
+// The page's own two reads of the story map, which its ReadInTurn read makes again by itself: the map of the session
+// open in the project, and a map read by its file.
+const isMapRead = (path: string): boolean => path === '/story-map/open-in-session' || /^\/story-map\/[^/]+\/show$/.test(path)
 // What the cdd server answers a read of the session's map with once its graph's nodes changed and other calls held the
 // graph for the whole of the longest wait (StoryMapCatchingUp in shown_maps.py): no map, since the one from before
 // those edits is wrong, and no failure either, since nothing failed. The board's server answers it 503 with this kind
@@ -91,14 +94,24 @@ export class StoryMapApi extends BrowserApi {
   // not saved (StoryMapClient.edited).
   refusal: string | null = null
 
+  // A read is a route the cdd server marks as one (the base's), or one of the page's own reads of the map.
+  protected isRead(path: string): boolean {
+    return isMapRead(path) || super.isRead(path)
+  }
+
   protected headers(): Record<string, string> {
     return { [BOARD_HEADER]: 'story-ui' }
   }
 
   // A call refused while the server restarts is called again once it is back, as callingAgain says, before its
-  // refusal is shown. A read answered that the map is catching up answers no map, and says so in catchingUp.
+  // refusal is shown. A read the restart failed, once sent no more, is thrown as the base's ReadFailed, which says no
+  // edit was lost, except the page's own reads of the map, which read again by themselves. A read answered that the map
+  // is catching up answers no map, and says so in catchingUp.
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    const answer = answerOf<Result>(path, await this.reached(path, body, this.callingAgain))
+    const met = await this.reached(path, body, this.callingAgain)
+    const readFailed = isMapRead(path) ? null : this.readFailedOf(path, met)
+    if (readFailed) throw readFailed
+    const answer = answerOf<Result>(path, met)
     if (!(answer instanceof Refusal)) {
       if (READS.includes(path)) this.catchingUp = null
       return answer
@@ -113,7 +126,7 @@ export class StoryMapApi extends BrowserApi {
   // lost nothing, since the page reads the map again by itself.
   private refused(message: string, path: string, body: Record<string, unknown> = {}): null {
     this.refusal = message
-    const outcome = READS.includes(path)
+    const outcome = this.isRead(path)
       ? 'The story map could not be read; the page reads it again by itself. Fix the cause so the next read brings the map.'
       : "The edit was not saved: fix the cause, then make this call again so the person's edit is saved."
     this.failed(message, `Calling ${path} with ${JSON.stringify(body)} from the Story UI. ${outcome}`)

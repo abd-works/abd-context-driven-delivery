@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CallingAgain } from '@cdd/cdd-browser-api'
+import { CallingAgain, ReadFailed } from '@cdd/cdd-browser-api'
 import { CALL_AGAIN_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 
 type Posted = { path: string }
@@ -98,6 +98,27 @@ describe('a Story UI call to the board server', () => {
     it('should tell the chat the edit was not saved', async () => {
       const told: string[] = []
       const api = new StoryMapApi((_failure, context) => told.push(context), async () => new Response(JSON.stringify({ error: 'no story there' }), { status: 400 }), 'project', CallingAgain.NEVER)
+      await api.post('/story/x/rename', { name: 'Trace' })
+      expect(told[0]).toContain('The edit was not saved')
+    })
+  })
+
+  // Card 17d7688e8ff0: a read the cdd server's restart cut off kept nothing and lost nothing, so the chat is not told an
+  // edit went unsaved; the base's ReadFailed says what it is, and the page makes the read again.
+  describe('that reads and is cut off by the cdd server\'s restart', () => {
+    const cutOff: Send = async () => new Response(JSON.stringify({ error: 'ToolCallStopped: the server stopped', kind: 'ToolCallStopped' }), { status: 503 })
+
+    it('should be thrown as ReadFailed, telling the chat nothing', async () => {
+      const told: string[] = []
+      const api = new StoryMapApi((_failure, context) => told.push(context), cutOff, 'project', CallingAgain.NEVER)
+      const read = api.post('/session/s1/graph-changes-after', { position: 3 })
+      await expect(read).rejects.toBeInstanceOf(ReadFailed)
+      expect(told).toEqual([])
+    })
+
+    it('should still tell the chat an edit the restart stopped was not saved', async () => {
+      const told: string[] = []
+      const api = new StoryMapApi((_failure, context) => told.push(context), cutOff, 'project', CallingAgain.NEVER)
       await api.post('/story/x/rename', { name: 'Trace' })
       expect(told[0]).toContain('The edit was not saved')
     })
