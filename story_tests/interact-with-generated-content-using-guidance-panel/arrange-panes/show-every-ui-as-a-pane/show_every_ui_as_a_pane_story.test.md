@@ -140,7 +140,8 @@ Each UI is a pane below the guidance panel, drawn from its own folder of the one
 The person, 2026-12-15: "the KG shouldn't have its own copy of the content viewer; this IS the content viewer; just scope to node(s) not files".
 
 *Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) shows the Knowledge Graph app and the Content Viewer, each a [pane](../../../../harness/panes/.context/panes-model.md#pane)
-*And* *add_book_to_cart_story.test.md* holds the scenario *Add a book in stock* on its lines 42 to 53
+*And* *add_book_to_cart_story.test.md* holds the scenario *Add a book in stock* on its lines 42 to 53  
+  *And* the Knowledge Graph app is the parent, which the Content Viewer follows  
 *When* the Person presses the scenario *Add a book in stock* in the Knowledge Graph app's tree
 *Then* the Content Viewer shows that scenario alone: the name of its file, then lines 42 to 53 rendered as a page, with Source a press away
 *And* it shows the rules that scenario runs above its lines, each coloured by what it found
@@ -152,7 +153,8 @@ The person, 2026-12-15: "the KG shouldn't have its own copy of the content viewe
 The person, 2026-12-15: "callouts still don't work for the KG, FIX". Changed 2026-12-17 (card 2dc248f02571, review of c4f072ef9c9d): the graph answers a node named by its heading alone with its whole part, everything below the heading up to the next as high, with its text and folds (`NodeSource.whole_part`, from the sections the graph keeps on the node's own File node), so the Content Viewer neither slices the file nor matches a heading's text: `harness/graph/node_source_spec.py`.
 
 *Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) shows the Knowledge Graph app and the Content Viewer, each a [pane](../../../../harness/panes/.context/panes-model.md#pane)
-*And* the graph names an epic and a story of *story-map.md* by the line of its heading
+*And* the graph names an epic and a story of *story-map.md* by the line of its heading  
+  *And* the Knowledge Graph app is the parent, which the Content Viewer follows  
 *When* the Person presses the epic *Fill Cart* in the Knowledge Graph app
 *Then* the Content Viewer shows the story map from that epic's heading up to the next epic, rendered
 *And* each story with a link in it carries the callout it has in the whole file
@@ -218,7 +220,8 @@ The person, 2026-12-15: "callouts work when file viewer is open; file viewer ope
 
 #### Scenario: Turn the Content Viewer on for a chosen node
 
-*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) has the Knowledge Graph app on and the Content Viewer off
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) has the Knowledge Graph app on and the Content Viewer off  
+  *And* the Knowledge Graph app is the parent, which the Content Viewer follows  
 *When* the Person presses the scenario *Add a book in stock* in the Knowledge Graph app's tree
 *Then* the Content Viewer turns on and shows that scenario
 
@@ -275,8 +278,7 @@ Decided by the lead, 2026-12-16 (card c4f072ef9c9d): the chat bar's format chips
 *And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the Knowledge Graph app shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) the practice trees of Stories and Clean Engineering only, the practices the panel has on
-*And* it keeps its site navigation and its list of connectors, behind one Filters button
-*But* it draws no source of a node, which the Content Viewer shows, no practice, pattern, node type or rules list, no Violations switch, no session choice, no failure toasts and no sync bar of its own
+*But* it draws no Filters button, no site navigation and no list of connectors, no source of a node, which the Content Viewer shows, no practice, pattern, node type or rules list, no Violations switch, no session choice, no failure toasts and no sync bar of its own
 
 
 #### Scenario: Load the graph of the session the panel switches to
