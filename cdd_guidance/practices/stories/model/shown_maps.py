@@ -70,8 +70,11 @@ class ShownMaps:
     Session is still there"). It tries for them every TRIED_EVERY_SECONDS and holds neither between tries, as
     ``GraphReads.unchanging_after_answer`` waits for the reads with the turn let go, so the edits behind it take the
     turn meanwhile. After TRIED_ALONE tries, each try waits up to WAITED_IN_LINE_SECONDS in line for the turn, so a steady
-    stream of edits, which leaves the turn free at no moment a try alone comes, lets it in between two of them. After
-    WAITED_AT_MOST_SECONDS it answers *StoryMapCatchingUp*, never the old map (cards 15cabd7b3499, d2da51596261)."""
+    stream of edits, which leaves the turn free at no moment a try alone comes, lets it in between two of them. While it
+    tries it is named as waiting for the reads (``WaitedLock.waiting_in_line``), so a read in the background, such as the
+    read of every file (*EveryFileRead*), which lets the reads go only to a call waiting for them, lets it in: before, it
+    held them from the poll for minutes (card 9b39e3b56078). After WAITED_AT_MOST_SECONDS it answers
+    *StoryMapCatchingUp*, never the old map (cards 15cabd7b3499, d2da51596261)."""
 
     def __init__(self, clock: PollClock | None = None) -> None:
         self._held: WeakKeyDictionary[object, _Shown] = WeakKeyDictionary()
@@ -88,6 +91,18 @@ class ShownMaps:
             return held.shown
         # A map of the nodes the graph holds now is answered at once during an edit or a read; any other waits for them.
         unchanged = held is not None and held.revision == revision
+        # Named as waiting for the reads while it tries, so a read in the background gives way to it.
+        with session.graph.reads.changing.waiting_in_line():
+            shown = self._made_once_free(session, made, held if unchanged else None)
+        if shown is held:
+            return held.shown
+        with self._lock:
+            self._held[session.session_graph] = shown
+        return shown.shown
+
+    def _made_once_free(self, session: Session, made: Callable[[], StoryMap], unchanged: _Shown | None) -> _Shown:
+        """The map made once the graph's turn and reads are free; unchanged, the map shown of the nodes the graph holds
+        now, at once when they are not; *StoryMapCatchingUp* after WAITED_AT_MOST_SECONDS."""
         started = self._clock.now()
         tries = 0
         while True:
@@ -95,17 +110,14 @@ class ShownMaps:
             in_line = 0.0 if tries < TRIED_ALONE else min(WAITED_IN_LINE_SECONDS, WAITED_AT_MOST_SECONDS - waited)
             shown = self._made_if_free(session, made, in_line)
             if shown is not None:
-                break
+                return shown
             tries += 1
             waited = self._clock.now() - started
-            if unchanged:
-                return held.shown
+            if unchanged is not None:
+                return unchanged
             if waited >= WAITED_AT_MOST_SECONDS:
                 raise StoryMapCatchingUp(session.name, waited)
             self._clock.sleep(min(TRIED_EVERY_SECONDS, WAITED_AT_MOST_SECONDS - waited))
-        with self._lock:
-            self._held[session.session_graph] = shown
-        return shown.shown
 
     @staticmethod
     def _made_if_free(session: Session, made: Callable[[], StoryMap], in_line: float) -> _Shown | None:

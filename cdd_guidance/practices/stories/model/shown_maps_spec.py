@@ -5,6 +5,7 @@ other threads hold them."""
 
 import json
 import shutil
+from contextlib import contextmanager
 
 from expects import be_a, equal, expect, raise_error
 from mamba import after, before, context, description, it
@@ -80,12 +81,24 @@ class _Lock:
         self._clock = clock
         self.held_elsewhere = False
         self.given_in_line = False
+        # A read in the background, as the read of every file (EveryFileRead), holds the lock for minutes and lets it go
+        # only while a call is named as waiting for it (GraphReads.give_way).
+        self.gives_way_to_waiters = False
+        self.waiting_now = 0
         self.held_here = 0
         self.tried_alone = 0
         self.waited_in_line = 0
 
+    @contextmanager
+    def waiting_in_line(self):
+        self.waiting_now += 1
+        try:
+            yield
+        finally:
+            self.waiting_now -= 1
+
     def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
-        if not self.held_elsewhere:
+        if not self.held_elsewhere or (self.gives_way_to_waiters and self.waiting_now):
             self.held_here += 1
             return True
         if not blocking:
@@ -102,6 +115,9 @@ class _Lock:
 
     def take_if_free(self) -> bool:
         return self.acquire(blocking=False)
+
+    def take_within(self, seconds: float) -> bool:
+        return self.acquire(timeout=seconds)
 
     def release(self) -> None:
         self.held_here -= 1
@@ -227,6 +243,22 @@ with description("the story map the Story UI polls"):
 
         with it("should answer that the map is catching up"):
             expect(lambda: self.shown_maps.shown_for(self.graph.session, self.maps)).to(raise_error(StoryMapCatchingUp))
+
+    # 2026-12-18 from 06:50: the read of every file (EveryFileRead) held the graph's reads for minutes, letting them go
+    # only to a call named as waiting for them (GraphReads.give_way); the poll, which only tried, never was, so every
+    # poll of graph-fixes and main was refused after 30 s and the Story UI showed no map (card 9b39e3b56078).
+    with context("polled again after the nodes changed, while a read of every file in the background holds the reads for minutes"):
+        with before.all:
+            _polled_again(self, changed=True)
+            self.graph.reads.held_elsewhere = True
+            self.graph.reads.gives_way_to_waiters = True
+            self.shown = self.shown_maps.shown_for(self.graph.session, self.maps)
+
+        with it("should show the map made once the read gave way to it"):
+            expect(self.shown).to(equal("map 2"))
+
+        with it("should no longer be named as waiting for the reads once it is answered"):
+            expect(self.graph.reads.waiting_now).to(equal(0))
 
     with context("polled again with nothing changed while another edit holds the turn"):
         with before.all:

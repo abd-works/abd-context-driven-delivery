@@ -11,7 +11,7 @@ import ctypes
 import sys
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from typing import Callable, Iterable, Iterator, TypeVar
 
 if sys.platform == "win32":
@@ -505,6 +505,13 @@ class WaitedLock:
     def waiters(self) -> frozenset[int]:
         """The threads waiting now to take the lock."""
         return self._waiters.now
+
+    def waiting_in_line(self) -> AbstractContextManager[None]:
+        """Name this thread among the threads waiting to take the lock while inside, though it only tries for the lock
+        (``take_if_free``, ``take_within``) between other work: a holder running in the background gives way to it as
+        to any call waiting (``GraphReads.give_way``). The Story UI's poll, which only tried, was never named, so the
+        read of every file held the graph's reads from it for minutes and every poll was refused (card 9b39e3b56078)."""
+        return self._waiters.waiting(lambda: self.held_by)
 
     @property
     def held_by(self) -> str:

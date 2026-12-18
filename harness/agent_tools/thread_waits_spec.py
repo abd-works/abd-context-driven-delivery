@@ -207,6 +207,17 @@ with description("a lock whose taking counts as waiting"):
             holder = _held_by_another_thread(self.lock, WAIT_SECONDS)
             expect(_waits_behind_seen(self.lock, holder)).to(equal(f"the thread {holder.name}"))
 
+    # Card 9b39e3b56078: the Story UI's poll only tries for the graph's reads, so the read of every file, which lets them
+    # go only to a thread waiting for them, held them from it for minutes.
+    with context("that a thread only tries for, between other work"):
+
+        with it("should name that thread as waiting while it is in line"):
+            expect(_named_in_line(self.lock)).to(equal(frozenset({threading.get_ident()})))
+
+        with it("should name it no longer once it left the line"):
+            _named_in_line(self.lock)
+            expect(self.lock.waiters).to(equal(frozenset()))
+
     with context("that is free"):
 
         with it("should name no thread waiting to take it"):
@@ -346,6 +357,13 @@ with description("a turn whose wait counts as waiting"):
                 self.turn.release()
 
             expect(_waited_while(take)).to(equal(0.0))
+
+
+def _named_in_line(lock: WaitedLock) -> frozenset[int]:
+    """The threads lock names as waiting while this thread is in line for it."""
+    line = lock.waiting_in_line()
+    with line:
+        return lock.waiters
 
 
 def _waiters_seen(lock: WaitedLock | WaitedTurn) -> str:
