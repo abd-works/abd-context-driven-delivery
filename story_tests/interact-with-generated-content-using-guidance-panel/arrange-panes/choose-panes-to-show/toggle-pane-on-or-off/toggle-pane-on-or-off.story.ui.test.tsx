@@ -70,7 +70,7 @@ describe('Toggle Pane On Or Off', () => {
   })
 
   describe('Turn a pane off from its title', () => {
-    const server = new PanesServer([pane(STORY_UI, 'Story UI', true, true, 0.4), pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', true, true, 0.3), pane(FILE_EXPLORER, 'File Explorer', true, true, 0.3)])
+    const server = new PanesServer([pane(STORY_UI, 'Story UI', true, true, 0.3), pane(KNOWLEDGE_GRAPH, 'Knowledge Graph', true, true, 0.4), pane(FILE_EXPLORER, 'File Explorer', true, true, 0.3)])
     afterAll(cleanup)
 
     it('Given the guidance panel is open on the repo abd-cdd', async () => {
@@ -103,8 +103,9 @@ describe('Toggle Pane On Or Off', () => {
     })
 
     // Each pane's share is its width as the pane layout answers it (PaneLayout.width_of), drawn as its flex grow (PaneView).
+    // The Knowledge Graph app kept 0.4 and the File Explorer 0.3, so they keep 4 to 3: an even split fails here.
     it('And the Knowledge Graph app and the File Explorer share the row, keeping the proportion they had to each other', () => {
-      expect(sharesShown()).toEqual([0.5, 0.5])
+      expect(sharesShown()).toEqual([0.571, 0.429])
     })
   })
 
