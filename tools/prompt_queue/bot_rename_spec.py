@@ -4,8 +4,11 @@ from mamba import after, before, context, describe, it
 from expects import equal, expect, raise_error
 
 from harness.installation.json_file import JsonFile
-from tools.prompt_queue.prompt_queue import Queue, RobotNameTaken
+from tools.prompt_queue.prompt_queue import Queue, RobotNameTaken, RobotSession
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+
+GEARS_SESSION = RobotSession(session="band-view", session_file=".sessions/band-view/session.json", branch="band-view", worktree="C:/dev/repo-band-view")
 
 
 with describe("a robot renamed from the queue band"):
@@ -59,6 +62,23 @@ with describe("a robot renamed from the queue band"):
         finally:
             JsonFile.write = write
         expect(len(writes)).to(equal(1))
+
+    with context("that the robot has a kind, a session and is paused"):
+        with before.each:
+            self.queue.bot("Gears").set_kind("strategic")
+            self.queue.open_robot_session("Gears", GEARS_SESSION)
+            self.queue.bot("Gears").pause()
+            self.writes = []
+            write = JsonFile.write
+            JsonFile.write = lambda file, value: (self.writes.append(value), write(file, value))[1]
+            try:
+                self.queue.bot("Gears").rename("Cogs")
+            finally:
+                JsonFile.write = write
+
+        with it("writes its cards, theme, kind, session and pause under the new name in the same save"):
+            saved = self.writes[0]
+            expect(([prompt["robot"] for prompt in saved["prompts"]], saved["themes"], saved["kinds"], list(saved["robot_sessions"]), saved["paused_robots"])).to(equal((["Cogs", "Cogs", "Sparky"], {"Cogs": "The band's view"}, {"Cogs": "strategic"}, ["Cogs"], ["Cogs"])))
 
     with context("that the robot has a theme and no cards"):
         with before.each:

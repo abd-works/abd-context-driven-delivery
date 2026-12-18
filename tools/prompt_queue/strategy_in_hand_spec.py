@@ -124,11 +124,18 @@ with describe(Queue):
     with context("that the queue's file was kept before a chat's strategies were kept in hand, with the time its last card was cut"):
         with before.each:
             self.file = Path(SPEC_FOLDERS.made()) / "old-prompt-queue.json"
-            InMemoryJsonFile.put_text(self.file, json.dumps({"prompts": [], "last_card_cut": "2026-12-17T10:00:00+00:00"}))
+            InMemoryJsonFile.put_text(self.file, json.dumps({"prompts": [{"id": "open00000001", "text": "Write the scenarios", "title": "Write the scenarios", "robot": "Gears"}], "themes": {"Gears": "The band's view"}, "last_card_cut": "2026-12-17T10:00:00+00:00"}))
             Queue("chat-strategy", self.file).new_item(BUG_FIX_CARD, title="Keep open entries open")
+            self.saved = json.loads(InMemoryJsonFile.text_of(self.file))
 
         with it("leaves that time out of the file when it next saves the queue"):
-            expect(json.loads(InMemoryJsonFile.text_of(self.file))).not_to(have_key("last_card_cut"))
+            expect(self.saved).not_to(have_key("last_card_cut"))
+
+        with it("keeps the cards it held and the new card in the same save"):
+            expect([prompt["text"] for prompt in self.saved["prompts"]]).to(equal(["Write the scenarios", BUG_FIX_CARD]))
+
+        with it("keeps each robot's theme in the same save"):
+            expect(self.saved["themes"]).to(equal({"Gears": "The band's view"}))
 
     with context("that the lead cuts a card naming no strategy"):
         with before.each:
