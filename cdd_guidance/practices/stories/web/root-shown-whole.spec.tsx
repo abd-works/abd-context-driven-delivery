@@ -11,7 +11,7 @@ import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
-import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, kindOfType, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useNodeBeingNamed, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
+import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, kindOfType, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useNodeBeingNamed, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
 import type { FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
@@ -36,7 +36,11 @@ class BookEdits {
 }
 const kind = (tools: string, nodeTypes: string[], moves: boolean): NodeKind => ({
   tools, nodeTypes, whole: () => null, childKinds: [], movableUnder: [], editableFields: [],
-  client: (_api, file, readPath) => ({ edits: moves ? bookEdits(file, readPath) : { rename: bookEdits(file, readPath).rename } }),
+  client: (api, file, readPath) => ({
+    edits: moves ? bookEdits(file, readPath) : { rename: bookEdits(file, readPath).rename },
+    // A book's own read, as its generated client's show reads the node alone; a margin note's kind reads none.
+    ...(moves ? { show: async () => { const read = await api.post<Book>(`/book/${readPath}/show`, {}); return read ? { toJSON: () => read } : null } } : {}),
+  }),
 })
 const BOOK = kind('book', ['Book'], true)
 // A kind whose graph nodes are of other types than the one its data says, as a step is held as its Given, When or Then.
@@ -87,7 +91,12 @@ class Shelf extends RootShownWhole<ShelfData, ShelfClient> implements NamesNewNo
       const added = book(path, name)
       return at < 0 ? { ...root, books: [...root.books, added] } : { ...root, books: [...root.books.slice(0, at), added, ...root.books.slice(at)] }
     }
-    return this.addedAs(adding, shelved(adding.read_path, before), (node, ahead) => shelved(node.read_path, ahead), (named, ahead) => ({ tool: 'shelf.new_book', arguments: { name, parent: named, before: ahead } }))
+    // The book the add made, drawn from its own read when it answered one, else as it was added.
+    const made = (node: MadeNode, ahead: string | undefined): ShownOn<ShelfData> => (root, saved) => {
+      const drawn = shelved(node.read_path, ahead)(root, saved)
+      return node.data ? { ...drawn, books: drawn.books.map(each => (each.read_path === node.read_path ? (node.data as Book) : each)) } : drawn
+    }
+    return this.addedAs(adding, shelved(adding.read_path, before), made, (named, ahead) => ({ tool: 'shelf.new_book', arguments: { name, parent: named, before: ahead } }))
   }
   beingNamed(_node: NewBook): ShownOn<ShelfData> { return root => ({ ...root, books: [...root.books, book('being-named', '')] }) }
   namedAdded(_node: NewBook, name: string) { return this.add(name || 'New Book') }
@@ -217,6 +226,20 @@ describe('a root a page shows whole', () => {
       const drawnAtOnce = shelf.shown.books.map(each => each.read_path)
       await added
       expect({ drawnAtOnce, answered: shelf.shown.books.map(each => each.read_path) }).toEqual({ drawnAtOnce: ['a', 'adding-1', 'b', 'c'], answered: ['a', 'made-Dee', 'b', 'c'] })
+    })
+
+    it('should read the node its add made through its kind\'s own client alone, and draw it from what that read answers', async () => {
+      const posted: Posted[] = []
+      const shelf = shelfOf({ '/book/made-Dee/show': { ...book('made-Dee', 'Dee, as the graph wrote it') } }, posted)
+      await shelf.add('Dee', null, 'b')
+      expect({ calls: posted.map(each => each.path), names: names(shelf) }).toEqual({ calls: ['/api/graph/batch', '/api/book/made-Dee/show'], names: ['a', 'Dee, as the graph wrote it', 'b', 'c'] })
+    })
+
+    it('should draw the node its add made as it was added when its own read is refused, reading nothing else', async () => {
+      const posted: Posted[] = []
+      const shelf = shelfOf({}, posted)
+      await shelf.add('Dee', null, 'b')
+      expect({ calls: posted.map(each => each.path), paths: shelf.shown.books.map(each => each.read_path) }).toEqual({ calls: ['/api/graph/batch', '/api/book/made-Dee/show'], paths: ['a', 'made-Dee', 'b', 'c'] })
     })
 
     it('should refuse a node added under a parent whose own add was refused, naming why', async () => {

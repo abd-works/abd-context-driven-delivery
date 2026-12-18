@@ -9,6 +9,7 @@
 // path; saved names the path the graph gives a node now (NodePlaces.pathNow), once an add or a move answered.
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
+import type { MadeNode } from '@cdd/harness/graph/root-shown-whole'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
@@ -242,11 +243,35 @@ export function placedAhead(adding: Adding, before: string | undefined): Adding 
 // page shows it with and its kind as its label, which Delete asks by until the graph says its question.
 export function shownAdding(adding: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData | StepData {
   const node = (type: string) => ({ node_id: adding.read_path, name: adding.name, type, path: adding.read_path, read_path: adding.read_path, source: null, type_label: type, removal_question: '', practice: 'stories', file, file_named_by_tools: file, description_text: '' })
-  if (adding.kind === 'step') return { ...node('Step'), text: adding.name, keyword: adding.keyword ?? 'given', keywords_allowed: [adding.keyword ?? 'given'], ands: [] }
+  if (adding.kind === 'step') return { ...node('Step'), text: adding.name, keyword: writtenAsPython(adding.keyword ?? 'given'), keywords_allowed: [writtenAsPython(adding.keyword ?? 'given')], ands: [] }
   if (adding.kind === 'story') return { ...node('Story'), scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
   if (adding.kind === 'scenario') return { ...node('Scenario'), steps: [], examples: [] }
   if (adding.kind === 'increment') return { ...node('Increment'), stories: [] }
   return { ...node(adding.parent ? 'SubEpic' : 'Epic'), epics: [], stories: [] }
+}
+
+// A keyword picked, as Python writes a step's keyword (Given, And): the page sends it in lower case, as the tool takes it.
+const writtenAsPython = (keyword: StepKeyword): string => keyword.charAt(0).toUpperCase() + keyword.slice(1)
+
+// The node the add of adding made, drawn where the graph put it once its add answered (the base's addedAs), from what
+// Python read of it alone (made.data), else, when that read was refused, as it was added: ahead of the node at before;
+// a step under the step or scenario its path names, since Python chains an And or But, and a step of the last step's
+// type, under the scenario's last step (Scenario.new_step), so the page guesses no place of its own.
+export function shownMade(adding: Adding, made: MadeNode, before: string | undefined): ShownEdit {
+  const placed = placedAhead({ ...adding, read_path: made.read_path, increment: undefined }, before)
+  const node = (made.data ?? shownAdding(placed, made.file)) as MapNode & { type: string }
+  if (placed.kind !== 'step') return added(node, placed.parent, placed.before)
+  return stepMadeUnder(node, made.read_path.slice(0, Math.max(made.read_path.lastIndexOf('/'), 0)), placed.parent)
+}
+
+// A step made drawn last under the node its path names, a step's ands or a scenario's steps; under the scenario it was
+// added to when the map holds no node at that path.
+function stepMadeUnder(step: MapNode & { type: string }, parent: string, scenario: string | null): ShownEdit {
+  return (map, saved) => {
+    const named = found(map, saved(parent))
+    if (!named) return added(step, scenario, undefined, 'steps')(map, saved)
+    return added(step, parent, undefined, Array.isArray(named.ands) ? 'ands' : 'steps')(map, saved)
+  }
 }
 
 // A node added, as the page shows it while it is named and saved: under its parent, and in the increment it was added

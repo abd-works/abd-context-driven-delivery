@@ -64,6 +64,11 @@ export type Side = 'before' | 'after';
 // the node at before, else last; and the path the page shows it at until the graph's answer names it.
 export type NodeAdding = { parent: string | null; before?: string; read_path: string };
 
+// A node an add made, as the graph's answer names it, with what its kind's own generated client read of it alone (data),
+// Python's own, such as the keyword a step was given and the step it was chained under: null when its kind reads none or
+// the read was refused, so the page draws it as it was added, where the answer names it.
+export type MadeNode = NodeReference & { data: unknown | null };
+
 // The kind of kinds a node of type is: the kind whose tools name the graph's nodes of that type, else, for a type the
 // graph holds under others, as a step is held as the Given, When or Then it is, the kind whose tools are published under
 // that type's name (story-map for StoryMap).
@@ -324,11 +329,13 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   }
 
   // adding sent through graph.batch with the edit its parent adds it with (edit, given its parent's path and the node it
-  // goes ahead of, each as the graph names it now), drawn at once by shown and, once the graph answers, by made: at the
-  // path the answer's made names, where the file holds it, ahead of the node at before as the graph names it, so the next
-  // edit names it there. A node added under a parent whose own add was refused is refused, naming why.
-  protected addedAs(adding: NodeAdding, shown: ShownOn<Data>, made: (node: NodeReference, before: string | undefined) => ShownOn<Data>, edit: (parent: string, before: string | undefined) => BatchEdit): Promise<this | null> {
-    const answered = (node: NodeReference): ShownOn<Data> => {
+  // goes ahead of, each as the graph names it now), drawn at once by shown and, once the graph answers and the node it
+  // made is read alone through its kind's generated client, by made: at the path the answer's made names, where the file
+  // holds it, ahead of the node at before as the graph names it, from what Python read of it, so the next edit names it
+  // there and nothing the page guessed is left drawn. A node added under a parent whose own add was refused is refused,
+  // naming why.
+  protected addedAs(adding: NodeAdding, shown: ShownOn<Data>, made: (node: MadeNode, before: string | undefined) => ShownOn<Data>, edit: (parent: string, before: string | undefined) => BatchEdit): Promise<this | null> {
+    const answered = (node: MadeNode): ShownOn<Data> => {
       const before = this.places.placedBy(adding.before);
       return (root, saved) => made(node, before ? saved(before) : undefined)(root, saved);
     };
@@ -348,19 +355,28 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
 
   // The add of adding sent: the node the graph made, its path kept for the edits made on it meanwhile, or why it was not
   // made, which a node added under it names.
-  private async addSent(adding: NodeAdding, edit: (parent: string, before: string | undefined) => BatchEdit): Promise<NodeReference> {
+  private async addSent(adding: NodeAdding, edit: (parent: string, before: string | undefined) => BatchEdit): Promise<MadeNode> {
     return this.madeFor(adding, edit).catch((failure: unknown) => {
       this.places.notMade(adding.read_path, failure instanceof Error ? failure.message : String(failure));
       throw failure;
     });
   }
 
-  // The node the add of adding made, under its parent as the graph names it now.
-  private async madeFor(adding: NodeAdding, edit: (parent: string, before: string | undefined) => BatchEdit): Promise<NodeReference> {
+  // The node the add of adding made, under its parent as the graph names it now, with what its own read answered.
+  private async madeFor(adding: NodeAdding, edit: (parent: string, before: string | undefined) => BatchEdit): Promise<MadeNode> {
     const parent = adding.parent === null ? '' : this.parentNamed(adding.parent);
-    const made = this.places.made(adding.read_path, await this.batched([edit(parent, this.places.placedBy(adding.before) ?? undefined)]));
+    const answer = await this.batched([edit(parent, this.places.placedBy(adding.before) ?? undefined)]);
+    const made = this.places.made(adding.read_path, answer);
     if (!made) throw new NotSaved('The graph answered the add with no node made.');
-    return made;
+    return { ...made, data: await this.readAlone(made, answer.edits[0]?.made?.[0]?.entry.node.type ?? '') };
+  }
+
+  // node, of type, read alone through its kind's generated client: one call of that node, never the root or its file;
+  // null when its kind reads none or the read was refused or failed, as the add itself was made.
+  private async readAlone(node: NodeReference, type: string): Promise<unknown | null> {
+    const client = kindOfType(this.kinds, type)?.client(this.api, node.file, node.read_path);
+    const read = client?.show ? await client.show().catch(() => null) : null;
+    return read ? read.toJSON() : null;
   }
 
   // The path the parent shown at path is named by now; refused, naming why, when its own add was refused.

@@ -6,10 +6,10 @@ import { ScenarioEdits } from '@practices/stories/web/generated/model/scenario'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
-import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, namedNow, newNameOf, placedAhead, shownAdded, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
+import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, namedNow, newNameOf, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
 
 import { BEING_NAMED, type NodeEntry, type NodeReference } from '@cdd/harness/graph/node-view'
-import { NotSaved, RootShownWhole, type NamesNewNodes, type Side } from '@cdd/harness/graph/root-shown-whole'
+import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type Side } from '@cdd/harness/graph/root-shown-whole'
 import type { EditsMadeOnPage } from '@cdd/harness/graph/root-reading'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.
@@ -77,12 +77,13 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
   }
 
   // A node added through graph.batch with the edit its parent's own generated edits add it with, by its kind, shown
-  // where it was added at once, as every edit is, and drawn where the graph's answer names it (the base's addedAs). A
+  // where it was added at once, as every edit is, and drawn where the graph's answer names it, from Python's own read of
+  // the node made (the base's addedAs, web/stories-on-the-map.ts shownMade). A
   // story's giving to the increment whose lane it was added in is an edit of its own, drawn at once with the add and sent
   // once the add answered (placed), so a refused giving leaves the story shown where the file holds it.
   async added(added: AddingWithout<'read_path'>): Answer {
     const shown: Adding = { ...added, read_path: this.addingPath() }
-    const made = (node: NodeReference, before: string | undefined) => shownAdded(placedAhead({ ...shown, read_path: node.read_path, increment: undefined }, before), node.file)
+    const made = (node: MadeNode, before: string | undefined) => shownMade(shown, node, before)
     const add = this.addedAs(shown, shownAdded(shown, this.file), made, (parent, before) => this.addEdit(shown, parent, before))
     if (shown.increment === undefined) return add
     const [answer] = await Promise.all([add, this.placed(shown)])

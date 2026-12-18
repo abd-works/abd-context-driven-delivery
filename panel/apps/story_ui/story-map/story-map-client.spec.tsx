@@ -489,10 +489,12 @@ describe('an edit through the story map tools', () => {
     expect(editsSent(posted)).toEqual([['scenario.new_step', { file: FILE, read_path: SCENARIO, step_type: 'given', text: 'the editor shows' }]])
   })
 
-  it('should show a new And step last in its scenario at once, with the keyword picked, before its save answers', () => {
-    const client = new StoryMapClient(new StoryMapApi(() => {}, savingUntilAnswered(null).send), WITH_EXAMPLES)
-    void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'and', 'the editor shows')
-    expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps.map(each => [each.keyword, each.text]).at(-1)).toEqual(['and', 'the editor shows'])
+  it("should show a new And step under the last step's ands once its add answers, as Python chained it", async () => {
+    const made = `${STEP}/st-and0002`
+    const read = `/step/${encodeURIComponent(FILE)}/${encodeURIComponent(made)}/show`
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'scenario.new_step': madeInTree(made, 'the editor shows', 'Given') }), [read]: step(made, 'And', 'the editor shows') })), WITH_EXAMPLES)
+    await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'and', 'the editor shows')
+    expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps.map(each => [each.keyword, each.ands.map(and => [and.keyword, and.text])])).toEqual([['Given', [['And', 'the editor is installed'], ['And', 'the editor shows']]]])
   })
 
   it('should send a keyword picked in the step editor at once, without the text being left', async () => {
@@ -876,7 +878,9 @@ describe('A story added in an increment lane whose giving to the increment is re
   // Through Artifacts, in no increment.
   const [OPEN, TRACE] = CHECKOUT_FLOW.epics[0]!.epics[0]!.stories as [StoryMapData['epics'][number]['stories'][number], StoryMapData['epics'][number]['stories'][number]]
   const ADDED_IN_PLACE: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [{ ...CHECKOUT_FLOW.epics[0]!.epics[0]!, stories: [OPEN, NEW_STORY, TRACE] }] }] }
-  const refusingTheGiving = (posted: Posted[] = []) => new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/show': ADDED_IN_PLACE, '/graph/batch': graphRefusing({ 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }, 'increment.add_story', GIVING_REFUSED) }, posted)), CHECKOUT_FLOW)
+  // The new story's own read, once its add answers (the base's addedAs), answered with the story as the graph holds it.
+  const STORY_READ = `/story/${encodeURIComponent(FILE)}/${encodeURIComponent(ADDED)}/show`
+  const refusingTheGiving = (posted: Posted[] = []) => new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ [STORY_READ]: NEW_STORY, '/show': ADDED_IN_PLACE, '/graph/batch': graphRefusing({ 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }, 'increment.add_story', GIVING_REFUSED) }, posted)), CHECKOUT_FLOW)
   const addedInTheIncrement = async (client: StoryMapClient) => {
     const row = rowsOf(client)[0]!
     await newStory(client, row, NEW_STORY.name, row.stories[1], incrementsOf(client)[0]).catch(() => null)
@@ -903,7 +907,7 @@ describe('A story added in an increment lane whose giving to the increment is re
   it('should read the map again once the giving is refused', async () => {
     const posted: Posted[] = []
     await addedInTheIncrement(refusingTheGiving(posted))
-    expect(posted.map(each => each.path.split('/').at(-1))).toEqual(['batch', 'batch', 'show'])
+    expect(posted.map(each => each.path)).toEqual(['/api/graph/batch', `/api${STORY_READ}`, '/api/graph/batch', '/api/story-map/.context%2Fstory-map.md/show'])
   })
 
   // Card 023f562ce304: whatever stops the giving, the file still holds the story where the add put it, so the page reads it.
@@ -911,8 +915,8 @@ describe('A story added in an increment lane whose giving to the increment is re
     const posted: Posted[] = []
     let batches = 0
     const answering = (sent: { edits: BatchEdit[] }) => (batches++ === 0 ? batchAnswered(sent.edits, { 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }) : {})
-    await addedInTheIncrement(new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/show': ADDED_IN_PLACE, '/graph/batch': answering }, posted)), CHECKOUT_FLOW))
-    expect(posted.map(each => each.path.split('/').at(-1))).toEqual(['batch', 'batch', 'show'])
+    await addedInTheIncrement(new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ [STORY_READ]: NEW_STORY, '/show': ADDED_IN_PLACE, '/graph/batch': answering }, posted)), CHECKOUT_FLOW))
+    expect(posted.map(each => each.path)).toEqual(['/api/graph/batch', `/api${STORY_READ}`, '/api/graph/batch', '/api/story-map/.context%2Fstory-map.md/show'])
   })
 
   it("should name its parent's refusal for a story added under a sub-epic whose add was refused", async () => {

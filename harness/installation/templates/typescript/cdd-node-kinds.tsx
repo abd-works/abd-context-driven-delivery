@@ -18,10 +18,12 @@ export type NodeEdits = {
   editField?(field: string, text: string): BatchEdit
 }
 
-// What a page reads of a practice node's generated client: the edits it builds. A node whose place its file gives it,
-// such as an outline example's in its table, builds no moveBefore, so no drop moves it before another.
+// What a page reads of a practice node's generated client: the edits it builds, and its own read of the node alone
+// (show), as a page reads a node an add made, Python's own data of it, without the root it is in. A node whose place its
+// file gives it, such as an outline example's in its table, builds no moveBefore, so no drop moves it before another.
 export type NodeClient = {
   readonly edits: NodeEdits
+  show?(): Promise<{ toJSON(): unknown } | null>
 }
 
 // One kind of child a node adds through its own node tool, such as an epic's story through epic.new_story, under what

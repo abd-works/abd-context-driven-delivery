@@ -9,12 +9,13 @@ import { describe, expect, it } from 'vitest'
 
 import { referenceOf } from '@cdd/harness/graph/node-view'
 import type { MadeInTreeData } from '@cdd/harness/graph/graph'
+import type { StepData } from '@practices/stories/web/generated/model/step'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { delivers, epicsShown } from '@practices/stories/web/stories-on-the-map'
 import { StoryMapClient } from '@practices/stories/web/story-map-client'
 import { exampleColumns, lanes } from '@practices/stories/web/story_ui'
 import {
-  AnsweringApi, json, FILE, node, SUB_EPIC, story, OPEN_STORY_UI, TRACE_STORY, INCREMENT, TRACE_SCOPE, CHECKOUT_FLOW, EXAMPLE, step,
+  AnsweringApi, json, FILE, node, SUB_EPIC, story, OPEN_STORY_UI, TRACE_STORY, INCREMENT, TRACE_SCOPE, CHECKOUT_FLOW, EXAMPLE, STEP, step,
   WITH_EXAMPLES, type Posted, mapOf, rowsOf, storyNamed, epicsOf, incrementsOf, incrementOfStory, enteredRename, enteredDescription,
   enteredRemove, newStory, newSubEpic, newScenario, newStepOf, serverAnswering, savingUntilAnswered, madeInTree, batchAnswered,
   graphAnswering, editsSent,
@@ -281,6 +282,59 @@ describe('A node added in the Story UI editor shows once, where it was added', (
     const increments = () => incrementsOf(client).map(each => each.name)
     const shown = await drawnWhileAdding(client, () => increments().filter(name => name === 'Trace Work Across Apps'), () => client.addIncrement('Trace Work Across Apps'))
     expect([Math.max(...shown), increments()]).toEqual([1, ['Integrate Practice Content Editor Apps', 'Trace Work Across Apps']])
+  })
+})
+
+// Card 1fdf43015170, fault 3: Python decides where a new step goes and the keyword it takes (Scenario.new_step chains an
+// And or But, and a step of the last step's type, under the last step), so the page draws the step its add made from
+// that step's own read (the base's addedAs), under the parent its path names, never from a guess of its own.
+describe('a new step, drawn where Python puts it with the keyword Python gives it', () => {
+  const THEN = 'st-then001'
+  const withSteps = (steps: StepData[]): StoryMapData => {
+    const sub = WITH_EXAMPLES.epics[0]!.epics[0]!
+    const opened = sub.stories[0]!
+    return { ...WITH_EXAMPLES, epics: [{ ...WITH_EXAMPLES.epics[0]!, epics: [{ ...sub, stories: [{ ...opened, scenarios: [{ ...opened.scenarios[0]!, steps }] }] }] }] }
+  }
+  const GIVEN_THEN = withSteps([step(STEP, 'Given', 'the chat bar is open'), step(THEN, 'Then', 'the editor opens')])
+  const scenarioOf = (client: StoryMapClient) => rowsOf(client)[0]!.stories[0]!.scenarios[0]!
+  const drawn = (client: StoryMapClient) => scenarioOf(client).steps.map(each => [each.keyword, each.text, each.ands.map(and => [and.keyword, and.text, and.keywords_allowed])])
+  const stepShow = (path: string) => `/step/${encodeURIComponent(FILE)}/${encodeURIComponent(path)}/show`
+  // The board's server answering a new step's add with the node made at path, and that step's own read with read.
+  const adding = (map: StoryMapData, path: string, read: StepData | null, posted: Posted[] = []) => {
+    const answers: Record<string, unknown> = { '/graph/batch': graphAnswering({ 'scenario.new_step': madeInTree(path, read?.text ?? 'the editor shows', 'Then') }) }
+    if (read) answers[stepShow(path)] = read
+    return new StoryMapClient(new AnsweringApi(serverAnswering(answers, posted)), map)
+  }
+
+  it("should draw a new And added after a Then under the Then's ands, with the keyword And and And, But allowed, once its add answers", async () => {
+    const client = adding(GIVEN_THEN, `${THEN}/st-and0002`, step(`${THEN}/st-and0002`, 'And', 'the editor shows'))
+    await newStepOf(client, scenarioOf(client), 'and', 'the editor shows')
+    expect(drawn(client)).toEqual([['Given', 'the chat bar is open', []], ['Then', 'the editor opens', [['And', 'the editor shows', ['And', 'But']]]]])
+  })
+
+  it('should draw a new Given added after a Given chained under it, as Python answers it', async () => {
+    const client = adding(WITH_EXAMPLES, `${STEP}/st-and0002`, step(`${STEP}/st-and0002`, 'And', 'the board is open'))
+    await newStepOf(client, scenarioOf(client), 'given', 'the board is open')
+    expect(drawn(client)).toEqual([['Given', 'the chat bar is open', [['And', 'the editor is installed', ['And', 'But']], ['And', 'the board is open', ['And', 'But']]]]])
+  })
+
+  it('should read only the step its add made once the add answers, never the map or its file', async () => {
+    const posted: Posted[] = []
+    const client = adding(GIVEN_THEN, `${THEN}/st-and0002`, step(`${THEN}/st-and0002`, 'And', 'the editor shows'), posted)
+    await newStepOf(client, scenarioOf(client), 'and', 'the editor shows')
+    expect(posted.map(each => each.path)).toEqual(['/api/graph/batch', `/api${stepShow(`${THEN}/st-and0002`)}`])
+  })
+
+  it('should draw a new step being added last in its scenario, its keyword written as Python writes it, until its add answers', () => {
+    const client = new StoryMapClient(new AnsweringApi(savingUntilAnswered(null).send), GIVEN_THEN)
+    void newStepOf(client, scenarioOf(client), 'and', 'the editor shows')
+    expect(drawn(client).at(-1)).toEqual(['And', 'the editor shows', []])
+  })
+
+  it("should draw a new step under the parent its add's answer names, with the keyword picked, when its own read is refused", async () => {
+    const client = adding(GIVEN_THEN, `${THEN}/st-and0002`, null)
+    await newStepOf(client, scenarioOf(client), 'and', 'the editor shows')
+    expect(drawn(client)).toEqual([['Given', 'the chat bar is open', []], ['Then', 'the editor opens', [['And', 'the editor shows', ['And']]]]])
   })
 })
 
