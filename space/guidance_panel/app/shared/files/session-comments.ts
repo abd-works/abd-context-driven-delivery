@@ -2,9 +2,15 @@ import type { NodeData } from '@cdd/harness/graph/graph'
 import { FileCommentsClientGenerated, type FileCommentData, type SubjectCommentData } from '@cdd/space/session/files/file-comments'
 import type { CommentComposing, CommentHandling, CommentTarget } from '@comment-box/comment-box-view'
 
-import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
+import { DOCUMENT_SHOWN } from '@cdd/cdd-browser-api'
+
+import type { FilesPage } from './files-page'
 import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'
 import { reasonOf } from './reason'
+
+// While a comment is with a chat, the comments are read again this often, so the panel shows it processed once the chat
+// has worked on it, and the file it is on is read again then (ShownContentFollowed.commentsChangedOn).
+export const SENT_REFRESH_MILLISECONDS = 2_000
 
 // Every comment of the session open in the page, on lines of a file or on a node, in the one FileComments client every
 // pane uses: the Content Viewer's comments on lines go through it, a node any pane draws is commented on through it, kept
@@ -14,6 +20,10 @@ import { reasonOf } from './reason'
 export class SessionComments implements CommentHandling {
   readonly client: FileCommentsClientGenerated
   private readAgainTimer: ReturnType<typeof setTimeout> | null = null
+  // Lets go of waiting for the page to be shown again, while a read again waits for it.
+  private waitingToBeShown: (() => void) | null = null
+  // The state of each comment as last read, by its anchor, with the file it is on.
+  private statesRead: Map<string, { state: string; file: string }> | null = null
   // Who shows the comments now: the guidance panel, a pane of files. The comments are asked for again only while one does.
   private followers = 0
   // Which ask is the latest: an ask answered after a newer one, or after the last follower left, asks nothing more.
@@ -51,12 +61,31 @@ export class SessionComments implements CommentHandling {
     try {
       await this.client.show()
       this.failed(false)
+      this.stateRead()
     } catch (failure) {
       this.page.notices.fail(`The session's comments were not read: ${reasonOf(failure)}`, 'Reading the comments of the session open in the guidance page')
       this.failed(true)
     }
     if (ask !== this.asking || !this.followers) return
-    if (this.every.some(comment => comment.state === 'sent')) this.readAgainTimer = setTimeout(() => void this.read(), SENT_REFRESH_MILLISECONDS)
+    if (this.every.some(comment => comment.state === 'sent')) this.readAgainTimer = setTimeout(() => this.readAgainShown(), SENT_REFRESH_MILLISECONDS)
+  }
+
+  // The read again a wait ends in: at once on a page that is shown, else once it is shown again, since nobody sees it.
+  private readAgainShown(): void {
+    this.readAgainTimer = null
+    if (!DOCUMENT_SHOWN.isHidden) return void this.read()
+    this.waitingToBeShown = DOCUMENT_SHOWN.onShown(() => void this.read())
+  }
+
+  // The comments as just read: the files of those whose state changed since the last read are told to what the
+  // Content Viewer shows, which reads them again (card 17d7688e8ff0, B2).
+  private stateRead(): void {
+    const now = new Map(this.every.map(comment => [comment.anchor, { state: comment.state, file: 'range' in comment ? comment.range.path : comment.on }]))
+    const before = this.statesRead
+    this.statesRead = now
+    if (!before) return
+    const changedOn = [...now].filter(([anchor, { state }]) => before.get(anchor)?.state !== state).map(([, { file }]) => file)
+    if (changedOn.length) this.page.shownContent.commentsChangedOn([...new Set(changedOn)])
   }
 
   // Whether the comments have not been read because their last read failed.
@@ -84,6 +113,8 @@ export class SessionComments implements CommentHandling {
     this.asking += 1
     if (this.readAgainTimer) clearTimeout(this.readAgainTimer)
     this.readAgainTimer = null
+    this.waitingToBeShown?.()
+    this.waitingToBeShown = null
   }
 
   // Every comment, on lines and then on nodes, each with what it is on in Python's words; none until they are read.

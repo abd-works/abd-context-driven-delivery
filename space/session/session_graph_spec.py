@@ -575,7 +575,7 @@ with description("a session's graph"):
             _session_of_its_own(self)
             self.log = self.session.session_graph.changes
             self.log.append(NodeChange("stories.Epic", "orders", ".context/story-map.md", "rename", {"name": "Purchases"}, practice="stories", new_path="purchases"))
-            self.log.append(NodeChange("stories.Epic", "returns", ".context/story-map.md", "remove", {}, practice="stories"))
+            self.log.append(NodeChange("stories.Epic", "returns", ".context/story-map.md", "remove", {}, practice="stories", held_in={"drawio": ".context/story-map.drawio"}))
 
         with after.all:
             self.home.close()
@@ -584,7 +584,7 @@ with description("a session's graph"):
             expect(self.session.graph_changes_after(-1)).to(equal(GraphChanges(2, [])))
 
         with it("should answer each node edited past its position, where each stands after the edit"):
-            expect(self.session.graph_changes_after(0)).to(equal(GraphChanges(2, [ChangedNode("stories", "orders", "purchases"), ChangedNode("stories", "returns", None)])))
+            expect(self.session.graph_changes_after(0)).to(equal(GraphChanges(2, [ChangedNode("stories", "orders", "purchases", [".context/story-map.md"]), ChangedNode("stories", "returns", None, [".context/story-map.md", ".context/story-map.drawio"])])))
 
         with context("with no edit past its position"):
             with it("should answer once its wait is up, at the same position with no node"):

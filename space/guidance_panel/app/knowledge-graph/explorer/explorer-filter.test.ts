@@ -18,7 +18,7 @@ function entry(path: string, children: ExplorerEntryData[] = []): ExplorerEntryD
 // The stories tree: the epic sell-books with the story add-book holding the scenario add-one.
 const TREES = new ExplorerTrees([entry('', [entry('sell-books', [entry('sell-books/add-book', [entry('sell-books/add-book/add-one')])])])]);
 
-const REMOVED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book/add-one', path_after: null }];
+const REMOVED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book/add-one', path_after: null, files: [] }];
 
 // What the trees on the page were read with: sell-books's stories in the story map.
 const SHOWN = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map.md'] };
@@ -73,7 +73,7 @@ describe('a Knowledge Graph reading again the entries an edit of the graph chang
   // From the review of card 3f0cc373d03d: one flag for every entry hid a second entry's failure behind the first's, and
   // another entry's read answering told the first entry's run of failures again.
   describe('with two entries edited where they stand', () => {
-    const editedAt = (path: string): ChangedNodeData => ({ practice: 'stories', path, path_after: path });
+    const editedAt = (path: string): ChangedNodeData => ({ practice: 'stories', path, path_after: path, files: [] });
     const EPIC = editedAt('sell-books');
     const STORY = editedAt('sell-books/add-book');
 
@@ -103,7 +103,7 @@ describe('a Knowledge Graph reading again the entries an edit of the graph chang
 // The person, 2026-12-17: "why does KG keep refreshing": an entry an edit changed that the graph no longer held, such as
 // one a chat removed or moved meanwhile, had the whole trees read again, closing every open entry (card ad6c6621f2ec).
 describe('a Knowledge Graph reading again an entry the graph no longer holds', () => {
-  const STORY_EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book', path_after: 'sell-books/add-book' }];
+  const STORY_EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book', path_after: 'sell-books/add-book', files: [] }];
 
   it('should read the entry above it again, and not the whole trees', async () => {
     const asked: string[] = [];
@@ -128,7 +128,7 @@ describe('a Knowledge Graph reading again an entry the graph no longer holds', (
 // twice at once.
 describe('a Knowledge Graph reading again two entries the graph no longer holds', () => {
   const SIBLINGS = new ExplorerTrees([entry('', [entry('fill-cart', [entry('fill-cart/add-book'), entry('fill-cart/change-quantity')])])]);
-  const BOTH_EDITED: ChangedNodeData[] = ['fill-cart/add-book', 'fill-cart/change-quantity'].map((path) => ({ practice: 'stories', path, path_after: path }));
+  const BOTH_EDITED: ChangedNodeData[] = ['fill-cart/add-book', 'fill-cart/change-quantity'].map((path) => ({ practice: 'stories', path, path_after: path, files: [] }));
 
   it('should read the entry above them once', async () => {
     const asked: string[] = [];
@@ -204,8 +204,8 @@ describe('a Knowledge Graph with nothing chosen in the guidance panel', () => {
 // before the edit until some later edit named it.
 describe('a Knowledge Graph whose read again of an entry fails', () => {
   afterEach(() => vi.restoreAllMocks());
-  const STORY_EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book', path_after: 'sell-books/add-book' }];
-  const EPIC_EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books' }];
+  const STORY_EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book', path_after: 'sell-books/add-book', files: [] }];
+  const EPIC_EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books', files: [] }];
 
   it('should read the entry again at the next edit, though that edit does not name it', async () => {
     vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
@@ -331,7 +331,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
 // another filter; each example fails with its finally taken out of ExplorerFilter.
 describe('a Knowledge Graph whose read again of an entry, begun before an edit answered, ends without landing', () => {
   afterEach(() => vi.restoreAllMocks());
-  const EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books' }];
+  const EDITED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books', files: [] }];
   const settled = () => new Promise((done) => setTimeout(done, 0));
 
   it('should let the edit go once the entry read again fails', async () => {

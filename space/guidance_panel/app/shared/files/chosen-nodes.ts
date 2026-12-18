@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from 'react'
 
 import { GraphClientGenerated, blankExplorerEntryData, type BatchAnsweredData, type ExplorerEntryData, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
-import type { RangeData, SessionFileData } from '@cdd/space/session/session'
+import type { RangeData } from '@cdd/space/session/session'
 
 import type { DrawnEdit, EditDrawer, SaidSending } from '@cdd/harness/graph/drawn-edits'
 import { ExplorerTrees, type TreeDrawing } from '@cdd/harness/graph/explorer-trees'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
 import type { SyncedSelection, WindowSync } from '../sync/window-sync'
-import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
+import type { FilesPage } from './files-page'
 import type { ChosenNode, EditedNode, FilesStore, PressedPlace } from './files-state'
 import { partKeyOf } from './open-files'
 import { listAnswered, reasonOf } from './reason'
@@ -53,7 +53,6 @@ const entryOfChosen = ({ nodeId, name, nodePath, source }: ChosenNode): Explorer
 // each file listed below it.
 export class ChosenNodes {
   private readonly graph: GraphClientGenerated
-  private timer: ReturnType<typeof setTimeout> | null = null
   // The tree drawings of the edits the page sent and the graph has not answered yet, from any pane, drawn on the chosen
   // nodes (shown), in the order they were sent.
   private drawings: TreeDrawing[] = []
@@ -94,6 +93,7 @@ export class ChosenNodes {
       return {
         answered: (_drawing, answer) => {
           undrawn()
+          this.page.shownContent.ownEditAnswered(answer)
           const placesGiven = this.page.edits.places.given
           if (!this.changedBy(answer)) return this.shownThrough(placesGiven)
           this.readsOut += 1
@@ -133,6 +133,11 @@ export class ChosenNodes {
   // them or a read again is still out.
   private shownThrough(placesGiven: number): void {
     if (!this.drawings.length && !this.readsOut) this.page.edits.read(this.drawer, placesGiven)
+  }
+
+  // Whether an edit the page sent is still drawn, its answer not come yet.
+  get isSaving(): boolean {
+    return this.drawings.length > 0
   }
 
   get all(): ChosenNode[] {
@@ -348,14 +353,10 @@ export class ChosenNodes {
     return under.length === 1 ? under[0]! : file
   }
 
-  // The chosen nodes read again, as when the person comes back to the page or a comment on one was kept.
+  // The chosen nodes read again, as when the person comes back to the page, a comment on one was kept, or the change log
+  // names one of them.
   async readAgain(): Promise<void> {
     await Promise.all(this.ids.map(nodeId => this.read(nodeId)))
-  }
-
-  stopRefreshing(): void {
-    if (this.timer) clearTimeout(this.timer)
-    this.timer = null
   }
 
   // Fix this one on a rule a chosen node breaks: the fix Python writes from the node and the rule goes to the chat chosen
@@ -444,18 +445,10 @@ export class ChosenNodes {
     this.ofFile(path, node => ({ ...node, file, isReadingFile: false }))
     // What the callouts on its lines open in turn, read beside it as a whole file's is.
     void this.page.members.read(path)
-    this.followSent(file)
   }
 
   private ofFile(path: string, change: (node: ChosenNode) => ChosenNode): void {
     this.page.store.change(({ nodes }) => ({ nodes: nodes.map(node => (node.path === path ? change(node) : node)) }))
-  }
-
-  // While a comment on a chosen node's file is with the chat, the nodes are read again, so the chat's change shows.
-  private followSent(file: SessionFileData): void {
-    if (!file.comments.some(comment => comment.state === 'sent')) return
-    this.stopRefreshing()
-    this.timer = setTimeout(() => void this.readAgain(), SENT_REFRESH_MILLISECONDS)
   }
 
   private tell(nodeId: string, failure: unknown): void {

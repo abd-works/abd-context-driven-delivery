@@ -411,7 +411,7 @@ describe('Follow An Edit Made In A Chat', () => {
       const { page, server, stop } = await showingGraph()
       const root = (page.state.graph.trees ?? [])[0].node
       const before = server.posts.length
-      server.chatEdited([{ practice: root.practice, path: 'checkout', path_after: 'check-out' }])
+      server.chatEdited([{ practice: root.practice, path: 'checkout', path_after: 'check-out', files: [] }])
       await settled()
       stop()
       const read = server.posts.slice(before).map(post => post.path.split('/').pop())
@@ -430,7 +430,7 @@ describe('Follow An Edit Made In A Chat', () => {
       page.fileBar.show('folders')
       await settled()
       const before = server.posts.length
-      server.chatEdited([{ practice: root.practice, path: 'checkout', path_after: 'check-out' }])
+      server.chatEdited([{ practice: root.practice, path: 'checkout', path_after: 'check-out', files: [] }])
       await settled()
       stop()
       expect(graphReads(server, before)).toEqual([])
@@ -442,7 +442,7 @@ describe('Follow An Edit Made In A Chat', () => {
       page.fileBar.show('folders')
       await settled()
       const before = server.posts.length
-      server.chatEdited([{ practice: root.practice, path: 'checkout', path_after: 'check-out' }])
+      server.chatEdited([{ practice: root.practice, path: 'checkout', path_after: 'check-out', files: [] }])
       await settled()
       page.fileBar.show('graph')
       await settled()

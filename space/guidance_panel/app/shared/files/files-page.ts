@@ -1,7 +1,7 @@
 import type { CddApi } from '@cdd/cdd-shared'
 import { PageSending } from '@cdd/harness/graph/drawn-edits'
 import { RefusedEntries } from '@cdd/harness/graph/node-view'
-import { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
+import { EditsMadeElsewhere, GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { NodeTree } from '@cdd/harness/graph/node-tree'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
@@ -35,14 +35,12 @@ import { GuidanceSelector } from './guidance-selector'
 import { LinkedFile, followsALink } from './linked-file'
 import { OpenFiles } from './open-files'
 import { PageFrames } from './page-frames'
+import { ShownContentFollowed } from './shown-content-followed'
 import { reasonOf } from './reason'
 
-// While a comment on the open file is with a chat, the file is read again this often, so the chat's change and the
-// comment's processed state show without a reload. Nothing else is read again: never the list, never a board.
-export const SENT_REFRESH_MILLISECONDS = 2_000
-
-// The Files app's page: the files its link names, read once, and the one open, read when opened and again while a
-// comment on it is with a chat. A .drawio file shows in the draw.io editor instead, and a whiteboard file as its board.
+// The Files app's page: the files its link names, read once, and the one open, read when opened and again when the
+// change log names a node it holds or a comment on it changes state (ShownContentFollowed). A .drawio file shows in the
+// draw.io editor instead, and a whiteboard file as its board.
 export class FilesPage {
   readonly store = new FilesStore()
   readonly session: SessionClientGenerated
@@ -94,7 +92,8 @@ export class FilesPage {
   // The Content Viewer's and the Node Editor's own windows, each the parent, a child or off, as every pane is.
   readonly viewerSync: WindowSync
   readonly editorSync: WindowSync
-  private refreshTimer: ReturnType<typeof setTimeout> | null = null
+  // What the Content Viewer shows, read again for the edits made elsewhere that the page's following names in it.
+  readonly shownContent: ShownContentFollowed
   // The link's line shows in the file the link opens until the person opens another file or selects a node.
   private showsLinkedLine = true
   // Whether the open files are drawn anywhere: with none drawing them, a file pressed is marked open and not read.
@@ -127,6 +126,7 @@ export class FilesPage {
     this.tree = NodeTree.fromPage<ChangedNodeData>(this.edits, this.changes, () => this.session, (reason, doing) => this.notices.fail(reason, doing, { kind: 'graph_view' }), "the Graph app's tree")
     this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), fixSending, this.edits, this.changes, this.tree)
     this.nodes = new ChosenNodes(this, showViewer, showEditor)
+    this.shownContent = new ShownContentFollowed(this)
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)
     this.sync = new WindowSync(api, 'file-explorer', 'File Explorer', reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))
@@ -162,8 +162,6 @@ export class FilesPage {
       window.removeEventListener('focus', reread)
       stopFollowing()
       stopSyncing()
-      this.stopRefreshing()
-      this.nodes.stopRefreshing()
       stopComments()
     }
   }
@@ -213,29 +211,47 @@ export class FilesPage {
     const stopGraph = this.graph.follow()
     const stopTree = this.tree.followsChanges()
     const stopCallouts = this.followFilters()
+    const elsewhere = new EditsMadeElsewhere(this.shownContent)
+    const { leave } = this.changes.join(elsewhere)
     return () => {
       stopGraph()
       stopTree()
       stopCallouts()
+      leave()
+      elsewhere.stop()
     }
   }
 
   // Reads the open files and the nodes chosen again whenever the guidance selection changes, such as a stage turned on
   // or a practice turned off: which callouts each holds for it is the session's answer. While the graph view reads the
   // session's graph, the files wait for it, since what a step invokes and observes comes from that graph; they are read
-  // once its trees arrive. Answers what stops it.
+  // once its trees arrive. The trees read again for any other reason, such as a branch opened or an edit drawn, read
+  // nothing: an edit the files show is told by the change log (ShownContentFollowed). Answers what stops it.
   private followFilters(): () => void {
     let readFor = this.callouts.readFor
     let trees = this.state.graph.trees
     return this.store.subscribe(() => {
       const { graph } = this.state
-      const now = this.callouts.readFor
-      if (graph.isReading || (now === readFor && graph.trees === trees)) return
-      readFor = now
       if (trees !== graph.trees) this.nodes.acceptRules(nodeId => this.graph.rulesHeld(nodeId))
       trees = graph.trees
+      const now = this.callouts.readFor
+      if (graph.isReading || now === readFor) return
+      readFor = now
       void this.readOpenAgain()
     })
+  }
+
+  // What the Content Viewer shows, read again for an edit made elsewhere or a comment that changed state on it: the open
+  // file, each file beside it, the file a link opened, and the chosen nodes.
+  async readShownAgain(): Promise<void> {
+    await Promise.all([this.readOpenAgain(), this.nodes.readAgain(), this.linkedFile.readAgain()])
+  }
+
+  // The files the Content Viewer shows whole or in part: the open file, each beside it, the file a link opened, and the
+  // file of each chosen node.
+  get shownFiles(): string[] {
+    const { openPath, moreFiles, linked, nodes } = this.state
+    return [...new Set([openPath, ...moreFiles.map(file => file.path), linked?.path ?? '', ...nodes.map(node => node.path)].filter(Boolean))]
   }
 
   // The open file and each file open beside it, read again as the session answers them now.
@@ -352,7 +368,6 @@ export class FilesPage {
   async forget(path: string): Promise<void> {
     const open = this.state.openPath
     if (open === path || open.startsWith(`${path}/`)) {
-      this.stopRefreshing()
       this.store.change(() => ({ openPath: '', file: null }))
     }
     await (this.state.scope === 'all' ? this.readEveryFile() : this.listAgain())
@@ -445,14 +460,12 @@ export class FilesPage {
     const linked = this.state.linked
     if (!linked) return
     this.showsLinkedLine = false
-    this.stopRefreshing()
     this.store.change(({ graph }) => ({ openPath: linked.path, file: linked.file, openAnchor: linked.anchor, linked: null, nodes: [], moreFiles: [], graph: { ...graph, selected: [] } }))
     void this.refreshOpen()
   }
 
   // The chosen nodes in place of the file open whole, which is open no longer.
   showNodesOnly(nodes: ChosenNode[]): void {
-    this.stopRefreshing()
     this.store.change(({ graph }) => ({ nodes, openPath: '', file: null, moreFiles: [], problem: '', isReadingFolds: false, graph: { ...graph, selected: [] } }))
   }
 
@@ -513,7 +526,7 @@ export class FilesPage {
   // Reads the file at path, marked open, for the view that draws it.
   private async readOpen(path: string): Promise<void> {
     // A .drawio file shows in the draw.io editor beside the file list, which reads the file itself.
-    if (isDrawio(path)) return this.stopRefreshing()
+    if (isDrawio(path)) return
     // The File Explorer marks the file open and leaves reading it to the Content Viewer that follows it.
     if (!this.drawsFiles) return
     if (!isWhiteboard(path)) await this.showSource(path)
@@ -530,7 +543,6 @@ export class FilesPage {
   private async refreshOpen(): Promise<void> {
     const path = this.state.openPath
     if (!path || !this.drawsFiles) return
-    this.stopRefreshing()
     // A whiteboard file is only a pointer to its board in Claude, so nothing is read from it.
     if (isWhiteboard(path)) return
     try {
@@ -540,7 +552,6 @@ export class FilesPage {
       this.store.change(() => ({ file, problem: '', isReadingFolds: false }))
       if (file) void this.members.read(path)
       if (file) this.notices.fixes.showMissingLinksOf(file)
-      if (file?.comments.some(comment => comment.state === 'sent')) this.refreshTimer = setTimeout(() => void this.refreshOpen(), SENT_REFRESH_MILLISECONDS)
     } catch (failure) {
       this.store.change(() => ({ problem: `${path} did not open: ${reasonOf(failure)}`, isReadingFolds: false }))
       this.notices.fail(`The Files app did not open ${path}: ${reasonOf(failure)}`, `Opening ${path} in the Files app, calling session.file`, { isShownOnPage: true, kind: 'file_display' })
@@ -564,11 +575,6 @@ export class FilesPage {
   private withRulesAsked(file: SessionFileData | null): SessionFileData | null {
     const { isRead: rules, isCrossFile: crossFile } = this.chosenRules
     return file && !rules && !crossFile ? { ...file, violations: [] } : file
-  }
-
-  private stopRefreshing(): void {
-    if (this.refreshTimer) clearTimeout(this.refreshTimer)
-    this.refreshTimer = null
   }
 
   // Open a whiteboard or design canvas in Claude Desktop's artifact panel, beside the chat: the page cannot reach that

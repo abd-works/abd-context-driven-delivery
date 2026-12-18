@@ -13,7 +13,7 @@ export function entry(path: string, children: ExplorerEntryData[] = [], leftOut 
 }
 
 export function changed(path: string, path_after: string | null): ChangedNodeData {
-  return { practice: 'stories', path, path_after };
+  return { practice: 'stories', path, path_after, files: [] };
 }
 
 // The stories tree: the epic sell-books, with the sub-epic fill-cart holding the story add-book, and the sub-epic

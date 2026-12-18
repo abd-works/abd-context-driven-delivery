@@ -24,7 +24,7 @@ const TREES = new ExplorerTrees([
 ]);
 
 function changed(path: string, path_after: string | null, practice = 'stories'): ChangedNodeData {
-  return { practice, path, path_after };
+  return { practice, path, path_after, files: [] };
 }
 
 describe('the entries an edit of the graph has read again', () => {

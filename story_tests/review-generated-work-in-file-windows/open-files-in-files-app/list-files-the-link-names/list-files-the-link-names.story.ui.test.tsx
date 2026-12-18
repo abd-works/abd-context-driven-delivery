@@ -24,11 +24,14 @@ const entry = (path: string): FileEntryData => ({ path, exists: true, is_changed
 // story map until answersNoList is set, then answers no list of files.
 class ListingServer implements CddApi {
   answersNoList = false
+  private logAsked = 0
 
   async post<Result>(path: string): Promise<Result | null> {
     if (path.startsWith('/session/') && path.endsWith('/show')) return { practices: {} } as Result
     if (path.endsWith('/listed-files')) return (this.answersNoList ? null : { files: [entry(ORDER), entry(STORY_MAP)], hidden_by_formats: [] }) as Result | null
     if (path.endsWith('/guidance-selection')) return { version: 1, fidelities: ['stories-story-map'], stages: [], practices: [], formats: [] } as Result
+    // The change log, which no edit moves: where it stands, then a call held open, as the server holds it.
+    if (path.endsWith('/graph-changes-after')) return (this.logAsked++ === 0 ? { position: 0, changed: [] } : new Promise<never>(() => undefined)) as Result
     return null
   }
 }

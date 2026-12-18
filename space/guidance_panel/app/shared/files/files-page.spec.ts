@@ -1,7 +1,7 @@
 // The Files app's acceptance tests for what only the page shows, story by story as
 // story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md writes them; what the
 // session answers is proved by story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.domain.spec.py.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import type { GuidanceSelectionData, RulesCollectionData } from '@cdd/space/session/session'
@@ -34,11 +34,25 @@ class FakeFilesServer implements CddApi {
   rulesOn: string[] = []
   isCrossFile = false
   private readonly waiting: (() => void)[] = []
+  // The change log: where it stands, and the page's call held open past it until an edit is told.
+  logPosition = 0
+  private heldChanges: ((answer: unknown) => void)[] = []
+  // What session.file answers for the file open, when a test gives it, and the session's comments.
+  openFile: object | null = null
+  comments: object[] = []
+
+  // An edit a chat made, told to the page's held call: the nodes it changed, each with the files it wrote.
+  told(changed: { practice: string; path: string; path_after: string | null; files: string[] }[]): void {
+    this.logPosition += 1
+    for (const told of this.heldChanges.splice(0)) told({ position: this.logPosition, changed })
+  }
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.posts.push({ path, body })
     // The session's change log, which no edit moves here: where it stands, then a call held open, as the server holds it.
-    if (path.endsWith('/graph-changes-after')) return (Number(body.position) < 0 ? { position: 0, changed: [] } : new Promise<never>(() => undefined)) as Result
+    if (path.endsWith('/graph-changes-after')) return (Number(body.position) < 0 ? { position: this.logPosition, changed: [] } : new Promise(told => this.heldChanges.push(told))) as Result
+    if (path.endsWith('/file') && this.openFile) return { ...this.openFile, path: String(body.path) } as Result
+    if (path.includes('/file-comments/') && path.endsWith('/show')) return { session_file: '', comments: this.comments, subject_comments: [], not_sent_count: 0, processed_count: 0 } as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
     if (path.startsWith('/session/') && path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
@@ -1280,5 +1294,86 @@ describe('a refused entry kept by the guidance page', () => {
     page.refusedEntries.keep('sell-books/fill-cart', 'name', 'Pick Books', {})
     page.edits.places.movedTo('sell-books/fill-cart', { file: '.context/story-map.md', read_path: 'sell-books/choose-books' })
     expect(page.refusedEntries.kept('sell-books/choose-books', 'name')).toBe('Pick Books')
+  })
+})
+
+// Card 17d7688e8ff0, B1 and B2: the Content Viewer reads a file it shows again only when the change log names it, or
+// when a comment on it changes state, never on a timer and never because the graph list's trees were read again.
+describe('Follow The Open File As The Graph Changes', () => {
+  const OPEN = '.context/stories-story-map.md'
+  const reads = (server: FakeFilesServer) => server.posted('/file').length
+  const SENT = { text: 'Shorter', state: 'sent', anchor: 'a1', range: { path: OPEN, start_line: 1, end_line: 1 }, on: OPEN }
+
+  async function opened(): Promise<{ page: FilesPage; server: FakeFilesServer; stop: () => void }> {
+    const server = new FakeFilesServer()
+    server.workpathFiles = WORKPATH_FILES
+    server.openFile = { text: '# Map', language: 'markdown', rendered_form: '', comments: [SENT], changes: [], folds: [], outline_fold_lines: [], steps: [], reaches: [], callouts: [], violations: [], files_left: '' }
+    server.comments = [SENT]
+    const page = pageOf(server, 'release-2', `${STAGE_LINK}&file=${OPEN}`)
+    const stop = openedInPanel(page)
+    await settled()
+    return { page, server, stop }
+  }
+
+  describe('with a comment on the open file sent to a chat, and nothing changing', () => {
+    it('should read the file no more over a still minute', async () => {
+      vi.useFakeTimers()
+      try {
+        const opening = opened()
+        await vi.advanceTimersByTimeAsync(10)
+        const { server, stop } = await opening
+        const before = reads(server)
+        await vi.advanceTimersByTimeAsync(60_000)
+        stop()
+        expect(reads(server)).toBe(before)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  describe("with the graph list's trees read again", () => {
+    it('should not read the open file again', async () => {
+      const { page, server, stop } = await opened()
+      const before = reads(server)
+      page.store.change(({ graph }) => ({ graph: { ...graph, trees: [] } }))
+      await settled()
+      stop()
+      expect(reads(server)).toBe(before)
+    })
+  })
+
+  describe("with a chat's edit of a node the open file holds told by the change log", () => {
+    it('should read the open file again once', async () => {
+      const { server, stop } = await opened()
+      const before = reads(server)
+      server.told([{ practice: 'stories', path: 'sell-books', path_after: 'sell-books', files: [OPEN] }])
+      await new Promise(resolve => setTimeout(resolve, 50))
+      stop()
+      expect(reads(server)).toBe(before + 1)
+    })
+  })
+
+  describe("with a chat's edit told of a node in another file", () => {
+    it('should not read the open file again', async () => {
+      const { server, stop } = await opened()
+      const before = reads(server)
+      server.told([{ practice: 'ddd', path: 'orders', path_after: 'orders', files: ['.context/ddd-model.md'] }])
+      await new Promise(resolve => setTimeout(resolve, 50))
+      stop()
+      expect(reads(server)).toBe(before)
+    })
+  })
+
+  describe('with the comment on the open file processed by the chat', () => {
+    it('should read the open file again', async () => {
+      const { page, server, stop } = await opened()
+      const before = reads(server)
+      server.comments = [{ ...SENT, state: 'processed' }]
+      await page.sessionComments.read()
+      await settled()
+      stop()
+      expect(reads(server)).toBe(before + 1)
+    })
   })
 })
