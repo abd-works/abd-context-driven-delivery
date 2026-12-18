@@ -31,28 +31,22 @@ import {
   addedAfter,
   canMoveUnder,
   delivers,
-  epicRemoval,
   epicsShown,
   everyEpicByPath,
   exampleColumns,
-  exampleRemoval,
   headedBy,
   holderOf,
   holds,
   idsWithin,
   incrementOf,
-  incrementRemoval,
   isBeingNamed,
   isEditable,
   keywordOf,
   keywordsTaken,
   lanes,
   newStep,
-  scenarioRemoval,
-  stepRemoval,
   storiesShown as storiesWithin,
   storyAt,
-  storyRemoval,
   type NewNode,
 } from './story-map-node-reading';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
@@ -1668,7 +1662,7 @@ function EpicLane({ lane, kind, isTop, laneClass, style, dragHandlers, onAddAfte
               title={names.add}
               adds={onAddAfter}
             />
-            <RemoveNodeButton title={names.remove} question={epicRemoval(lane, kind === 'epic' || isTop)} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, EpicEdits, lane, (edits) => edits.remove()), false)} />
+            <RemoveNodeButton title={names.remove} question={lane.removal_question} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, EpicEdits, lane, (edits) => edits.remove()), false)} />
           </span>}
         </div>
       </div>
@@ -1762,7 +1756,7 @@ function IncrementLabel({
         }}
         onBlur={(e) => send(e.currentTarget, edited)}
       />
-      <RemoveNodeButton title="Delete Increment" question={incrementRemoval(increment)} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, IncrementEdits, increment, (edits) => edits.remove()), false)} />
+      <RemoveNodeButton title="Delete Increment" question={increment.removal_question} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, IncrementEdits, increment, (edits) => edits.remove()), false)} />
       </>); }}</StoriesNodeViewGenerated>
     </div>
   );
@@ -1850,7 +1844,7 @@ function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeCli
               {isExpanded ? '▲' : '▼'}
             </button>
             <AddNodeButton className="node-btn plus-btn" title="Add Story" adds={storyAdded(following)} />
-            <RemoveNodeButton title="Delete Story" question={storyRemoval(story)} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, StoryEdits, story, (edits) => edits.remove()), false)} />
+            <RemoveNodeButton title="Delete Story" question={story.removal_question} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, StoryEdits, story, (edits) => edits.remove()), false)} />
           </span>
         </div>
       </div>
@@ -2156,7 +2150,7 @@ function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
           }}
           onBlur={(e) => save(e.currentTarget)}
         />
-        <RemoveNodeButton title="Delete Scenario" question={scenarioRemoval(scenario)} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ScenarioEdits, scenario, (edits) => edits.remove()), false)} />
+        <RemoveNodeButton title="Delete Scenario" question={scenario.removal_question} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ScenarioEdits, scenario, (edits) => edits.remove()), false)} />
       </>);
     }}</StoriesNodeViewGenerated>
   );
@@ -2195,7 +2189,7 @@ function StepEditor({ step, chained }: { step: StepData; chained: boolean }) {
             onBlur={(e) => save(e.currentTarget)}
           />
         </span>
-        <RemoveNodeButton title="Delete Step" question={stepRemoval(step)} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, StepEdits, step, (edits) => edits.remove()), false)} />
+        <RemoveNodeButton title="Delete Step" question={step.removal_question} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, StepEdits, step, (edits) => edits.remove()), false)} />
       </>);
     }}</StoriesNodeViewGenerated>
   );
@@ -2225,7 +2219,7 @@ function ExampleTableView({ scenario }: { scenario: ScenarioData }) {
                     : <StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <ExampleCellEditor label={`${column} of ${example.name}`} value={example.row[column]!} shown={edited.refused(column) ?? example.row[column]!} onSave={(text) => void edited.sent({ operation: 'editField', values: { field: column, text } }, savedOn(map, ExampleEdits, example, (edits) => edits.editField(column, text)), false)} />}</StoriesNodeViewGenerated>}
                 </td>
               ))}
-              <td><StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <RemoveNodeButton title="Delete Example" question={exampleRemoval(example)} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ExampleEdits, example, (edits) => edits.remove()), false)} />}</StoriesNodeViewGenerated></td>
+              <td><StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <RemoveNodeButton title="Delete Example" question={example.removal_question} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ExampleEdits, example, (edits) => edits.remove()), false)} />}</StoriesNodeViewGenerated></td>
             </tr>
           ))}
         </tbody>

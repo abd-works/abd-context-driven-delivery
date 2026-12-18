@@ -87,7 +87,7 @@ function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage;
       <button type="button" className="node-edit" title={`Edit ${labelOf(entry)} in the Node Editor`} aria-label={`Edit ${labelOf(entry)}`} onClick={() => void page.graph.edit(entry)}>
         Edit
       </button>
-      {removes ? <NodeRemoveView name={labelOf(entry)} onRemove={removes} /> : null}
+      {removes ? <NodeRemoveView node={{ name: labelOf(entry), removal_question: entry.node.removal_question }} onRemove={removes} /> : null}
     </div>
   )
 }

@@ -150,14 +150,3 @@ export function isEditable(example: ExampleData, column: string): boolean {
   return !(column === 'example' && example.named_by_its_place)
 }
 
-// What Delete asks before it removes a node: its kind, its name, and what goes with it.
-const asked = (kind: string, name: string, removedWith = ''): string => `Delete the ${kind} "${name}"${removedWith ? `, with ${removedWith}` : ''}? Are you sure?`
-
-export const epicRemoval = (epic: EpicData, isTop: boolean): string => asked(isTop ? 'epic' : 'sub-epic', epic.name, holds(epic))
-export const storyRemoval = (story: StoryData): string => asked('story', story.name, counted(story.scenarios.length, 'scenario', 'scenarios'))
-export const scenarioRemoval = (scenario: ScenarioData): string =>
-  asked('scenario', scenario.name, `${counted(scenario.steps.length, 'step', 'steps')} and ${counted(scenario.examples.length, 'example', 'examples')}`)
-export const stepRemoval = (step: StepData): string => asked('step', step.name, step.ands.length ? counted(step.ands.length, 'step chained onto it', 'steps chained onto it') : '')
-export const exampleRemoval = (example: ExampleData): string => asked('example', example.name)
-// An increment's stories stay on the map.
-export const incrementRemoval = (increment: IncrementData): string => `Delete the increment "${increment.name}"? Its stories stay on the map. Are you sure?`

@@ -38,7 +38,7 @@ export function NodeGraphView({ node, editing, creations = [], shownUnder }: { n
       {editing.edit ? (
         <button type="button" className="node-edit" title={`Edit ${node.name} in the Node Editor`} aria-label={`Edit ${node.name}`} data-testid="node-edit" onClick={() => editing.edit?.(node)}>✎</button>
       ) : null}
-      {removes ? <NodeRemoveView name={node.name} onRemove={() => void removed(editing, node).catch((error) => editFailed(error, `remove ${node.name}`))} /> : null}
+      {removes ? <NodeRemoveView node={node} onRemove={() => void removed(editing, node).catch((error) => editFailed(error, `remove ${node.name}`))} /> : null}
       {childAdds.length > 0 ? (
         adding ? (
           <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node, creation, name, shownUnder).catch((error) => editFailed(error, `add ${creation.label} to ${node.name}`)); }} />

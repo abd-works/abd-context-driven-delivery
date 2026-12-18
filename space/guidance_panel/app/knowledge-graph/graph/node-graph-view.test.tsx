@@ -29,7 +29,7 @@ function editingThatKeeps(posted: { path: string; body: Record<string, unknown> 
 const EDITING = editingThatKeeps([]);
 
 function nodeOf(type: string, path: string): NodeData {
-  return { node_id: path, name: path, type, type_label: type, practice: 'stories', source: { file: FILE, start_line: 1, end_line: 2 }, path, file_named_by_tools: FILE } as NodeData;
+  return { node_id: path, name: path, type, type_label: type, removal_question: `Delete the ${type.toLowerCase()} "${path}"? Are you sure?`, practice: 'stories', source: { file: FILE, start_line: 1, end_line: 2 }, path, file_named_by_tools: FILE } as NodeData;
 }
 
 // An increment as the graph answers it: written in the thin slice, and named by its tools by the story map's file.
@@ -83,7 +83,7 @@ describe('A tree entry of the Knowledge Graph', () => {
       await new Promise((settled) => setTimeout(settled, 0));
       const calls = [confirmed.mock.calls.length, posted.mock.calls.length];
       confirmed.mockRestore();
-      expect([asked, calls, screen.queryByTestId('node-remove-ask'), Boolean(screen.getByTestId('node-remove'))]).toEqual(['Remove sell/checkout?YesNo', [0, 0], null, true]);
+      expect([asked, calls, screen.queryByTestId('node-remove-ask'), Boolean(screen.getByTestId('node-remove'))]).toEqual(['Delete the story "sell/checkout"? Are you sure?YesNo', [0, 0], null, true]);
     });
 
     const removedWith = async (post: () => Promise<unknown>) => {

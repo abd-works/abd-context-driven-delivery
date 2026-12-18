@@ -3057,19 +3057,29 @@ describe('an edit on the page that is still saving', () => {
 
 describe('a node deleted on the page', () => {
   const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
+  // What Delete asks is the question the graph says of each node (removal_question, counted by the Python node, card
+  // 5257b958bc64, B9), where the page counted it itself.
+  const ASKING: StoryMapData = {
+    ...WITH_EXAMPLES,
+    epics: [{
+      ...WITH_EXAMPLES.epics[0]!,
+      removal_question: 'Delete the epic "Move Work Forward From Chat Bar", with 1 sub-epic and 1 story? Are you sure?',
+      epics: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!, removal_question: `Delete the sub-epic "${SUB_EPIC_NAME}", with 0 sub-epics and 1 story? Are you sure?` }],
+    }],
+  }
   const pressDelete = async (title: string) => {
     fireEvent.click(screen.getAllByTitle(title)[0]!)
     return screen.findByRole('dialog', { name: `${title} dialog` })
   }
 
   it('should ask whether the person is sure, naming the sub-epic and the sub-epics and stories that go with it', async () => {
-    await openedPage({}, CHAT)
+    await openedPage({ '/show': ASKING }, CHAT)
     const asked = await pressDelete('Delete SubEpic')
     expect(asked.textContent).toContain(`Delete the sub-epic "${SUB_EPIC_NAME}", with 0 sub-epics and 1 story? Are you sure?`)
   })
 
   it('should ask about an epic naming every sub-epic and story under it', async () => {
-    await openedPage({}, CHAT)
+    await openedPage({ '/show': ASKING }, CHAT)
     const asked = await pressDelete('Delete Epic')
     expect(asked.textContent).toContain('Delete the epic "Move Work Forward From Chat Bar", with 1 sub-epic and 1 story? Are you sure?')
   })
@@ -3420,6 +3430,7 @@ describe('a sub-epic holding sub-epics on the page', () => {
       ...CHECKOUT_FLOW.epics[0]!,
       epics: [{
         ...node(SUB_EPIC, STEER, 'Epic'),
+        removal_question: `Delete the sub-epic "${STEER}", with 2 sub-epics and 3 stories? Are you sure?`,
         stories: [],
         epics: [
           { ...node('ep-open001', OPEN, 'Epic'), epics: [], stories: [story(OPEN_STORY_UI, 'Open Story UI Side Panel From Chat Bar'), story('st-choose1', 'Choose Ticket Workpath')] },
