@@ -1,7 +1,7 @@
 // How the Story UI draws adding a node, kept by hand in its presentation of Stories nodes: the add button and the name
-// field of the new node, over the naming the Stories sub-type lends the page's node views (NamingContext).
+// field of the new node, over the naming the base lends the page's node views (NamingContext).
 import type React from 'react';
-import { useNaming } from '@practices/stories/web/story-map-shown';
+import { useNaming } from '@cdd/harness/graph/root-shown-whole';
 import type { NewNode } from '@practices/stories/web/stories-on-the-map';
 
 import { AddButton, NewNameField } from './node-buttons';
@@ -9,7 +9,7 @@ import { AddButton, NewNameField } from './node-buttons';
 // An add, drawn by AddButton: the new node's card shows at once where the add puts it, its name field focused to type
 // into (NewNodeNameField), and nothing is sent until the person names it. adds is where the new node goes and its kind.
 export function AddNodeButton({ adds, ...drawn }: { className: string; title: string; buttonLabel?: string; style?: React.CSSProperties; adds: NewNode }) {
-  const naming = useNaming();
+  const naming = useNaming<NewNode>();
   return <AddButton {...drawn} onAdd={() => naming.begin(adds)} />;
 }
 

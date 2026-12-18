@@ -4,11 +4,15 @@
 // kind's generated {Kind}Edits make, and drawn where the graph's answer names the node it made or changed. A read of
 // the root begun before an edit and answered after it is dropped, not drawn over the edit's answer. It holds the
 // generated client and composes it, never extends it (cdd_architecture adapter-is-generated). A practice sub-types it
-// once, in its web package, with what only its root has: how its generated client is made, how an entry and a new path
-// are drawn on its data, and the edits of its own kinds (logic-is-sub-typed-once). Beside it, EnteredEdits lends the
-// root's sending to the node views drawn on it. Written by the CDD installer into the language adapters from
+// once, in its web package, with what only its root has: how its generated client is made, how an entry, a move and a
+// new node are drawn on its data, and the add edits of its own kinds (logic-is-sub-typed-once); a node is moved among
+// its siblings with the edits its kind's generated client builds (NodeKind), and a new node is named in place before it
+// is added (useNodeBeingNamed). Beside it, EnteredEdits lends the root's sending to the node views drawn on it. Written by the CDD installer into the language adapters from
 // harness/installation/templates/typescript/harness/graph/root-shown-whole.ts: change the template, not this.
+import { createContext, useContext, useMemo, useState } from 'react';
+import type { NodeKind } from '../../cdd-node-kinds';
 import type { BatchEdit, CddApi } from '../../cdd-shared';
+import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '../../space/session/practices/fidelity-session-output';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
 import { ChangesMadeHere } from './graph-changes-followed';
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type Drawing, type EditSending, type ReadStarted, type Saving } from './drawn-edits';
@@ -46,7 +50,42 @@ export type Moving = (named: (node: NodeReference) => NodeReference) => BatchEdi
 // An api that says why the server refused its last call, as a page's api does.
 type Refusing = { readonly refusal?: string | null };
 
+// A node of a root as the views draw it: what its tools name it by, and its type as Python sends it.
+export type NodeOfType = NodeReference & { type: string };
+
+// A node no edit moves among its siblings, as an outline's example is not: its kind's client builds no move before or
+// after another.
+export class NotMovable extends Error {}
+
+// Which side of another node a node is moved to.
+export type Side = 'before' | 'after';
+
+// Where a node added goes on a root, as its add names it: under the node at parent, the root's top for null, ahead of
+// the node at before, else last; and the path the page shows it at until the graph's answer names it.
+export type NodeAdding = { parent: string | null; before?: string; read_path: string };
+
+// The kind of kinds a node of type is: the kind whose tools name the graph's nodes of that type, else, for a type the
+// graph holds under others, as a step is held as the Given, When or Then it is, the kind whose tools are published under
+// that type's name (story-map for StoryMap).
+export const kindOfType = (kinds: NodeKind[], type: string): NodeKind | undefined =>
+  kinds.find(kind => kind.nodeTypes.includes(type)) ?? kinds.find(kind => kind.tools === type.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase());
+
+// The node a drag moved among siblings, whose paths stood in order before, and the node now after it, none when it went
+// last; none at all when order moves no node.
+export function movedInOrder(before: string[], order: string[]): { moved: string; before: string | undefined } | undefined {
+  const without = (nodes: string[], node: string) => nodes.filter(each => each !== node).join('\n');
+  const moved = order.find((node, index) => node !== before[index] && without(before, node) === without(order, node));
+  if (moved === undefined) return undefined;
+  return { moved, before: order[order.indexOf(moved) + 1] };
+}
+
+// A root whose generated client writes the session's formats, as the story map's does: the session's choice of formats
+// for the fidelity, and a format written with every change it is missing.
+type WritesFormats<Data> = { readonly formats: FidelitySessionOutputData; activateFormat(format: string): Promise<{ toJSON(): Data } | null> };
+
 export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
+  // How many nodes the page has added, numbering the path of its own each is shown at until the graph names it.
+  private addedSoFar = 0;
   // The generated client of the root, holding the root as last answered: made again from each answer the page takes on,
   // so a read dropped as older than an edit's answer never shows through it.
   #client: Client;
@@ -81,6 +120,13 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // Every node of the root named at the path the graph names it by now, as a rename or a move to another parent leaves
   // a node and every node under it.
   protected abstract namedNow(root: Data, saved: (path: string) => string): Data;
+
+  // The kinds of node of the root's practice, as the installer generated them from its Python node classes
+  // ({PRACTICE}_NODE_KINDS): each kind's client builds the edits a node of it moves with.
+  protected abstract get kinds(): NodeKind[];
+
+  // The node at path drawn moved just before, or just after, the node at other, in other's list.
+  protected abstract movedBeside(path: string, other: string, side: Side): ShownOn<Data>;
 
   // The session and the practice the root was read at, as the base's reading of a page's root joins the graph's
   // following by them (RootShown).
@@ -125,6 +171,45 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
     const sent = edit(new edits(named.file, named.read_path));
     this.placedAfter(node.read_path, sent, named.read_path, await this.batched([sent]));
     return this;
+  }
+
+  // node moved before other, in other's list, which may be under another parent: sent through graph.batch as the node's
+  // own move before that node, built by its kind's generated client.
+  moveBefore(node: NodeOfType, other: NodeOfType): Promise<this | null> {
+    return this.moved(node.read_path, this.movedBeside(node.read_path, other.read_path, 'before'), [this.movingBeside(node, other, 'before')]);
+  }
+
+  // node dropped in a list of siblings goes before the node before names, else last: its own move after the last of
+  // them, one edit. A list with no other node is moved into by its kind's move under.
+  moveInto(node: NodeOfType, siblings: NodeOfType[], before?: NodeOfType): Promise<this | null> {
+    const at = siblings.findIndex(each => each.read_path === node.read_path);
+    if (at >= 0 && siblings[at + 1]?.read_path === before?.read_path) return Promise.resolve(this);
+    if (before) return this.moveBefore(node, before);
+    const last = siblings.filter(each => each.read_path !== node.read_path).at(-1);
+    if (!last) return Promise.resolve(this);
+    return this.moved(node.read_path, this.movedBeside(node.read_path, last.read_path, 'after'), [this.movingBeside(node, last, 'after')]);
+  }
+
+  // A drag reports the order the siblings take: the node dropped goes before the one now after it, else last.
+  async reorder(siblings: NodeOfType[], order: string[]): Promise<this | null> {
+    const byPath = new Map(siblings.map(node => [node.read_path, node]));
+    const drag = movedInOrder(siblings.map(node => node.read_path), order);
+    const moved = drag && byPath.get(drag.moved);
+    if (!moved) return this;
+    return this.moveInto(moved, siblings, byPath.get(drag.before ?? ''));
+  }
+
+  // A format turned on or off here is the session's choice for the fidelity, the one the chat bar's chips show, and the
+  // next edit renders to it.
+  chooseFormat<Root extends RootShownWhole<Data, Client & WritesFormats<Data>>>(this: Root, format: string, isChosen: boolean): Promise<Root | null> {
+    const formats = new FidelitySessionOutputClientGenerated(this.api, this.client.formats);
+    return this.edited('', DRAWS_NOTHING, async () => ((await formats.chooseFormat(format, isChosen)) ? this.show() : null));
+  }
+
+  // A format that is off, behind or failed written: it writes every change it is missing, and the root answered says
+  // where it stands.
+  writeFormat<Root extends RootShownWhole<Data, Client & WritesFormats<Data>>>(this: Root, format: string): Promise<Root | null> {
+    return this.edited('', DRAWS_NOTHING, () => this.taken(client => client.activateFormat(format)));
   }
 
   // The root as last answered, as its generated client holds it: the views read its own fields here.
@@ -234,6 +319,23 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
     return this.sentAfterTheOthers(path, shown, () => this.movesSent(path, batches), () => (root, saved) => shown(this.namedNow(root, saved), saved));
   }
 
+  // A path of the page's own for a node being added, until the graph's answer names it.
+  protected addingPath(): string {
+    return `adding-${++this.addedSoFar}`;
+  }
+
+  // adding sent through graph.batch with the edit its parent adds it with (edit, given its parent's path and the node it
+  // goes ahead of, each as the graph names it now), drawn at once by shown and, once the graph answers, by made: at the
+  // path the answer's made names, where the file holds it, ahead of the node at before as the graph names it, so the next
+  // edit names it there. A node added under a parent whose own add was refused is refused, naming why.
+  protected addedAs(adding: NodeAdding, shown: ShownOn<Data>, made: (node: NodeReference, before: string | undefined) => ShownOn<Data>, edit: (parent: string, before: string | undefined) => BatchEdit): Promise<this | null> {
+    const answered = (node: NodeReference): ShownOn<Data> => {
+      const before = this.places.placedBy(adding.before);
+      return (root, saved) => made(node, before ? saved(before) : undefined)(root, saved);
+    };
+    return this.sentAfterTheOthers(adding.read_path, shown, () => this.addSent(adding, edit), answered);
+  }
+
   // Why the server refused the last call, as the page says it.
   protected get whyRefused(): string {
     return (this.api as Refusing).refusal || 'The server refused the edit.';
@@ -243,6 +345,46 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
     const answered = await save();
     if (!answered) throw new NotSaved(this.whyRefused);
     return answered;
+  }
+
+  // The add of adding sent: the node the graph made, its path kept for the edits made on it meanwhile, or why it was not
+  // made, which a node added under it names.
+  private async addSent(adding: NodeAdding, edit: (parent: string, before: string | undefined) => BatchEdit): Promise<NodeReference> {
+    return this.madeFor(adding, edit).catch((failure: unknown) => {
+      this.places.notMade(adding.read_path, failure instanceof Error ? failure.message : String(failure));
+      throw failure;
+    });
+  }
+
+  // The node the add of adding made, under its parent as the graph names it now.
+  private async madeFor(adding: NodeAdding, edit: (parent: string, before: string | undefined) => BatchEdit): Promise<NodeReference> {
+    const parent = adding.parent === null ? '' : this.parentNamed(adding.parent);
+    const made = this.places.made(adding.read_path, await this.batched([edit(parent, this.places.placedBy(adding.before) ?? undefined)]));
+    if (!made) throw new NotSaved('The graph answered the add with no node made.');
+    return made;
+  }
+
+  // The path the parent shown at path is named by now; refused, naming why, when its own add was refused.
+  private parentNamed(path: string): string {
+    try {
+      return this.places.named({ file: this.file, read_path: path }).read_path;
+    } catch (failure) {
+      if (failure instanceof NodeNotAdded) throw new NotSaved(`Its parent was not added: ${failure.why}`);
+      throw failure;
+    }
+  }
+
+  // node's own move before or after other, built by its kind's generated client, each named as its tools name it when
+  // the move is sent; a kind whose client builds no such move is NotMovable.
+  private movingBeside(node: NodeOfType, other: NodeOfType, side: Side): Moving {
+    const kind = kindOfType(this.kinds, node.type);
+    const edits = (place: NodeReference) => kind?.client(this.api, place.file, place.read_path).edits;
+    const move = (place: NodeReference) => (side === 'before' ? edits(place)?.moveBefore : edits(place)?.moveAfter);
+    if (!move(node)) throw new NotMovable(`A ${node.type} is not moved ${side} another.`);
+    return named => {
+      const built = edits(named(node))!;
+      return side === 'before' ? built.moveBefore!(named(other)) : built.moveAfter!(named(other));
+    };
   }
 
   // The batches of a move sent in turn: the path the node had and the one the first batch's answer gave it.
@@ -373,4 +515,48 @@ export class EnteredEdits<Root extends AnyRoot> implements EditSending<Root['sho
     await this.edit(async () => (answer = (await edited()) as Root | null));
     return answer as T;
   }
+}
+
+// A new node the person is naming, shown where its add puts it with nothing sent yet: one at a time, begun by an add
+// button, sent with the name typed, or dropped.
+export interface Naming<NewNode> {
+  begin(adding: NewNode): void;
+  finish(name: string): Promise<unknown>;
+  cancel(): void;
+}
+
+// A root whose page names a new node in place before adding it: how the node being named is drawn, with no name and
+// nothing sent, and how it is added once named, with the name typed or the one a new node of its kind takes.
+export interface NamesNewNodes<NewNode, Data> {
+  beingNamed(node: NewNode): ShownOn<Data>;
+  namedAdded(node: NewNode, name: string): Promise<unknown>;
+}
+
+// The naming a page lends the node views drawn on its root.
+export const NamingContext = createContext<Naming<unknown> | null>(null);
+
+export function useNaming<NewNode>(): Naming<NewNode> {
+  const naming = useContext(NamingContext);
+  if (!naming) throw new Error('A new node is named outside the root it is added to.');
+  return naming as Naming<NewNode>;
+}
+
+// The root shown with the new node being named drawn where its add puts it, and the naming that begins,
+// sends or drops it: named, it is added through the page's edit.
+export function useNodeBeingNamed<NewNode, Root extends AnyRoot & NamesNewNodes<NewNode, Root['shown']>>(root: Root, edit: PageEdit<Root>): { shown: Root['shown']; naming: Naming<NewNode> } {
+  const [named, setNamed] = useState<NewNode | null>(null);
+  const answered = root.shown;
+  const shown = useMemo(() => (named ? root.beingNamed(named)(answered, (path: string) => path) : answered), [named, answered, root]);
+  const naming = useMemo<Naming<NewNode>>(() => ({
+    begin: (adding) => setNamed(adding),
+    finish: (name) => {
+      setNamed(null);
+      if (!named) return Promise.resolve(null);
+      let answer: Promise<Root | null> = Promise.resolve(null);
+      void edit(() => (answer = root.namedAdded(named, name) as Promise<Root | null>));
+      return answer;
+    },
+    cancel: () => setNamed(null),
+  }), [named, root, edit]);
+  return { shown, naming };
 }

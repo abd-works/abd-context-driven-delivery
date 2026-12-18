@@ -6,7 +6,7 @@ import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, movedBefore, movedInOrder, renamed, unfoldedWithIncrement } from './stories-on-the-map'
+import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, movedBefore, renamed, unfoldedWithIncrement } from './stories-on-the-map'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, epics, stories: stories.map(story => ({ read_path: story }) as StoryData) }) as EpicData
@@ -53,16 +53,6 @@ describe('an edit drawn on the story map at once', () => {
 
   it('should draw a move before another node in that node\'s list', () => {
     expect(storiesOf(movedBefore('top/c', 'top/a')(MAP, AS_SAVED))).toEqual(['top/c', 'top/a', 'top/b'])
-  })
-})
-
-describe('an order a drag gives siblings', () => {
-  it('should name the node moved and the one now after it', () => {
-    expect([movedInOrder(['a', 'b', 'c'], ['c', 'a', 'b']), movedInOrder(['a', 'b', 'c'], ['b', 'c', 'a'])]).toEqual([{ moved: 'c', before: 'a' }, { moved: 'a', before: undefined }])
-  })
-
-  it('should name no node for an order that moves none', () => {
-    expect(movedInOrder(['a', 'b'], ['a', 'b'])).toBeUndefined()
   })
 })
 

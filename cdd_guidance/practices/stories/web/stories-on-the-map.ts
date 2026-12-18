@@ -264,15 +264,6 @@ export function shownAdded(adding: Adding, file: string): ShownEdit {
   return (map, saved) => inIncrement(placed(map, saved), saved)
 }
 
-// The node a drag moved among siblings, whose paths stood in order before, and the node now after it, none when it went
-// last; none at all when order moves no node.
-export function movedInOrder(before: string[], order: string[]): { moved: string; before: string | undefined } | undefined {
-  const without = (nodes: string[], node: string) => nodes.filter(each => each !== node).join('\n')
-  const moved = order.find((node, index) => node !== before[index] && without(before, node) === without(order, node))
-  if (moved === undefined) return undefined
-  return { moved, before: order[order.indexOf(moved) + 1] }
-}
-
 // What the Story Map's answer says read across its nodes that is not yet the generator's or the base's: the stories and
 // paths an epic holds, the epics a session's scope shows, the increment delivering a story, where an epic may move, and
 // where a new step goes. Each only arranges what a page shows: whether an action is allowed is Python's to decide

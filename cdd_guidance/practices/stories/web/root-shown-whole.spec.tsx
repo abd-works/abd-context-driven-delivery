@@ -1,0 +1,256 @@
+// The base's root a page shows whole (@cdd/harness/graph/root-shown-whole, written from
+// harness/installation/templates/typescript/harness/graph/root-shown-whole.ts), proved on a root of its own, a shelf of
+// books, so no Stories drawing stands between the examples and the base. Kept here, where the Story UI's vitest runs it
+// (cdd_guidance/practices/stories/client/story_editor: npx vitest run ../../web), since the template folder holds no
+// examples. The fakes of the board's server are the Stories web package's shared ones (story-map-spec-support.ts).
+import { act, renderHook } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+
+import type { NodeKind } from '@cdd/cdd-node-kinds'
+import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
+import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
+import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
+import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
+import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, kindOfType, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useNodeBeingNamed, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
+import type { FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
+import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
+
+const FILE = 'shelf.md'
+type Book = NodeReference & { name: string; type: string }
+type ShelfData = { file: string; books: Book[]; formats: FidelitySessionOutputData }
+const FORMATS: FidelitySessionOutputData = { session_file: 's', practice_name: 'shelves', name: 'catalogue', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown'] }
+const book = (read_path: string, name = read_path): Book => ({ file: FILE, read_path, name, type: 'Book' })
+const SHELF: ShelfData = { file: FILE, books: [book('a'), book('b'), book('c')], formats: FORMATS }
+
+// A book's edits as its generated client would build them, each naming its own tool.
+const bookEdits = (file: string, read_path: string) => ({
+  rename: (name: string): BatchEdit => ({ tool: 'book.rename', arguments: { file, read_path, name } }),
+  remove: (): BatchEdit => ({ tool: 'book.remove', arguments: { file, read_path } }),
+  moveBefore: (other: NodeReference): BatchEdit => ({ tool: 'book.move_before', arguments: { file, read_path, other } }),
+  moveAfter: (other: NodeReference): BatchEdit => ({ tool: 'book.move_after', arguments: { file, read_path, other } }),
+})
+class BookEdits {
+  constructor(readonly file: string, readonly readPath: string) {}
+  rename(name: string) { return bookEdits(this.file, this.readPath).rename(name) }
+  remove() { return bookEdits(this.file, this.readPath).remove() }
+}
+const kind = (tools: string, nodeTypes: string[], moves: boolean): NodeKind => ({
+  tools, nodeTypes, whole: () => null, childKinds: [], movableUnder: [], editableFields: [],
+  client: (_api, file, readPath) => ({ edits: moves ? bookEdits(file, readPath) : { rename: bookEdits(file, readPath).rename } }),
+})
+const BOOK = kind('book', ['Book'], true)
+// A kind whose graph nodes are of other types than the one its data says, as a step is held as its Given, When or Then.
+const MARGIN_NOTE = kind('margin-note', ['Gloss', 'Footnote'], false)
+
+class ShelfClient implements RootClient<ShelfData> {
+  readonly position = 0
+  constructor(readonly api: CddApi, private readonly state: ShelfData | null) {}
+  get isRead() { return this.state !== null }
+  get formats() { return this.toJSON().formats }
+  toJSON() { return this.state ?? { file: FILE, books: [], formats: FORMATS } }
+  async show() { return this.answered(this.api.post<ShelfData>('/shelf/show', {})) }
+  async activateFormat(format: string) { return this.answered(this.api.post<ShelfData>('/shelf/activate-format', { format })) }
+  private async answered(read: Promise<ShelfData | null>) { const state = await read; return state ? new ShelfClient(this.api, state) : null }
+}
+
+type NewBook = { before?: string }
+const changedBook = (path: string, change: (each: Book) => Book | null): ShownOn<ShelfData> => (root, saved) => ({ ...root, books: root.books.flatMap(each => (each.read_path === saved(path) ? (change(each) ?? []) : [each])) })
+
+class Shelf extends RootShownWhole<ShelfData, ShelfClient> implements NamesNewNodes<NewBook, ShelfData> {
+  protected clientOf(state: ShelfData | null) { return new ShelfClient(this.api, state) }
+  protected unread() { return new ShelfClient(this.api, null) }
+  protected get kinds() { return [BOOK, MARGIN_NOTE] }
+  get session() { return 's' }
+  get practice() { return 'shelves' }
+  protected entryShown(path: string, entry: NodeEntry): ShownOn<ShelfData> {
+    if ('field' in entry) return DRAWS_NOTHING
+    if (entry.operation === 'remove') return changedBook(path, () => null)
+    return changedBook(path, each => ({ ...each, name: String(entry.values.name) }))
+  }
+  protected namedNow(root: ShelfData, saved: (path: string) => string): ShelfData {
+    return { ...root, books: root.books.map(each => ({ ...each, read_path: saved(each.read_path) })) }
+  }
+  protected movedBeside(path: string, other: string, side: Side): ShownOn<ShelfData> {
+    return (root, saved) => {
+      const moved = root.books.find(each => each.read_path === saved(path))
+      if (!moved) return root
+      const rest = root.books.filter(each => each !== moved)
+      const at = rest.findIndex(each => each.read_path === saved(other)) + (side === 'after' ? 1 : 0)
+      return { ...root, books: [...rest.slice(0, at), moved, ...rest.slice(at)] }
+    }
+  }
+  // A book added on the shelf, or under a parent book, as the shelf's own add sends it.
+  add(name: string, parent: string | null = null, before?: string) {
+    const adding = { parent, before, read_path: this.addingPath() }
+    const shelved = (path: string, ahead: string | undefined): ShownOn<ShelfData> => (root) => {
+      const at = ahead ? root.books.findIndex(each => each.read_path === ahead) : -1
+      const added = book(path, name)
+      return at < 0 ? { ...root, books: [...root.books, added] } : { ...root, books: [...root.books.slice(0, at), added, ...root.books.slice(at)] }
+    }
+    return this.addedAs(adding, shelved(adding.read_path, before), (node, ahead) => shelved(node.read_path, ahead), (named, ahead) => ({ tool: 'shelf.new_book', arguments: { name, parent: named, before: ahead } }))
+  }
+  beingNamed(_node: NewBook): ShownOn<ShelfData> { return root => ({ ...root, books: [...root.books, book('being-named', '')] }) }
+  namedAdded(_node: NewBook, name: string) { return this.add(name || 'New Book') }
+}
+
+// The graph's answer to graph.batch: each edit made, a new book made at made-<its name>, and an edit naming Refused
+// refused.
+const graph = (sent: { edits: BatchEdit[] }): BatchAnsweredData => {
+  const answer = batchAnswered(sent.edits, { 'shelf.new_book': madeInTree(`made-${String(sent.edits[0]!.arguments.name)}`, String(sent.edits[0]!.arguments.name), 'Book', FILE) })
+  const refused = sent.edits.some(each => each.arguments.name === 'Refused')
+  return refused ? { ...answer, edits: answer.edits.map(each => ({ ...each, failure: 'No such shelf.', refusal: 'No such shelf.' })) } : answer
+}
+const shelfOf = (answers: Record<string, unknown> = {}, posted: Posted[] = []) => new Shelf(new AnsweringApi(serverAnswering({ '/graph/batch': graph, ...answers }, posted)), SHELF, FILE)
+const names = (shelf: Shelf) => shelf.shown.books.map(each => each.name)
+const edited = (refused?: string): NodeEdited & { saves: Promise<unknown>[] } => {
+  const saves: Promise<unknown>[] = []
+  return { saves, refused: () => refused, sent: async (_entry, send) => { const save = send(); saves.push(save); return save } }
+}
+
+describe('a root a page shows whole', () => {
+  describe('with a node view sending its edits on it', () => {
+    it('should send an edit through graph.batch with the edit its kind builds (sentOn)', async () => {
+      const posted: Posted[] = []
+      const shelf = shelfOf({}, posted)
+      const view = edited()
+      sentOn(view, shelf, book('b'), { operation: 'rename', values: { name: 'Bee' } }, BookEdits, each => each.rename('Bee'))
+      await Promise.all(view.saves)
+      expect(editsSent(posted)).toEqual([['book.rename', { file: FILE, read_path: 'b', name: 'Bee' }]])
+    })
+
+    it('should send a removal through its kind\'s remove (removedOn)', async () => {
+      const posted: Posted[] = []
+      const view = edited()
+      removedOn(view, shelfOf({}, posted), book('c'), BookEdits)()
+      await Promise.all(view.saves)
+      expect(editsSent(posted).map(([tool]) => tool)).toEqual(['book.remove'])
+    })
+
+    it('should send a name only when it is new, not the words of the rename refused before (renamedOn)', () => {
+      const view = edited('Refused name')
+      const rename = renamedOn(view, shelfOf(), book('a', 'Ay'), BookEdits)
+      rename('Ay')
+      rename('Refused name')
+      expect(view.saves).toHaveLength(0)
+    })
+  })
+
+  describe('with an entry a node view handed over (EnteredEdits)', () => {
+    it('should draw the edit on the root at once and keep it once saved', async () => {
+      const shelf = shelfOf()
+      const sending = new EnteredEdits(shelf, async change => { await change(); return true })
+      sending.entered({ node: onRoot(shelf, book('a')), kind: 'book', practice: 'shelves', entry: { operation: 'rename', values: { name: 'Ay' } } })
+      const sent = sending.sent(DRAWS_NOTHING, () => shelf.saved(BookEdits, book('a'), each => each.rename('Ay')))
+      const drawnAtOnce = names(shelf)
+      await sent
+      expect({ drawnAtOnce, kept: names(shelf), saving: shelf.saving.state }).toEqual({ drawnAtOnce: ['Ay', 'b', 'c'], kept: ['Ay', 'b', 'c'], saving: 'saved' })
+    })
+
+    it('should take a refused edit back and say why', async () => {
+      const shelf = shelfOf()
+      const answer = await shelf.entered('a', { operation: 'rename', values: { name: 'Refused' } }, () => shelf.saved(BookEdits, book('a'), each => each.rename('Refused')))
+      expect({ answer, shown: names(shelf), said: shelf.saving }).toEqual({ answer: null, shown: ['a', 'b', 'c'], said: expect.objectContaining({ state: 'failed' }) })
+    })
+  })
+
+  describe('with a read begun before an edit and answered after it', () => {
+    it('should drop the read, not draw it over the edit\'s answer', async () => {
+      let answerRead: (state: ShelfData) => void = () => {}
+      const shelf = shelfOf({ '/shelf/show': () => new Promise<ShelfData>(resolve => { answerRead = resolve }) })
+      const read = shelf.show()
+      await shelf.entered('a', { operation: 'rename', values: { name: 'Ay' } }, () => shelf.saved(BookEdits, book('a'), each => each.rename('Ay')))
+      answerRead(SHELF)
+      await read
+      expect(names(shelf)).toEqual(['Ay', 'b', 'c'])
+    })
+  })
+
+  describe('with a node moved among its siblings', () => {
+    it('should send the move its kind\'s generated client builds, and draw it at once', async () => {
+      const posted: Posted[] = []
+      const shelf = shelfOf({}, posted)
+      const moved = shelf.moveBefore(book('c'), book('a'))
+      const drawnAtOnce = names(shelf)
+      await moved
+      expect({ drawnAtOnce, sent: editsSent(posted) }).toEqual({ drawnAtOnce: ['c', 'a', 'b'], sent: [['book.move_before', { file: FILE, read_path: 'c', other: { file: FILE, read_path: 'a' } }]] })
+    })
+
+    it('should move a node dropped last after the last of its siblings, and send nothing for a drop where it stands', async () => {
+      const posted: Posted[] = []
+      const shelf = shelfOf({}, posted)
+      await shelf.moveInto(book('a'), SHELF.books, book('b'))
+      await shelf.reorder(SHELF.books, ['b', 'c', 'a'])
+      expect({ shown: names(shelf), sent: editsSent(posted).map(([tool, args]) => [tool, args.read_path]) }).toEqual({ shown: ['b', 'c', 'a'], sent: [['book.move_after', 'a']] })
+    })
+
+    it('should refuse a node whose kind builds no move (NotMovable)', () => {
+      expect(() => shelfOf().moveBefore({ ...book('n'), type: 'MarginNote' }, book('a'))).toThrow(NotMovable)
+    })
+
+    it('should take the move back and throw MoveRefused when the graph refuses it', async () => {
+      const shelf = shelfOf({ '/graph/batch': (sent: { edits: BatchEdit[] }) => ({ ...batchAnswered(sent.edits), edits: batchAnswered(sent.edits).edits.map(each => ({ ...each, failure: 'Locked.', refusal: 'Locked.' })) }) })
+      await expect(shelf.moveBefore(book('c'), book('a'))).rejects.toThrow(MoveRefused)
+      expect(names(shelf)).toEqual(['a', 'b', 'c'])
+    })
+  })
+
+  describe('an order a drag gives siblings (movedInOrder)', () => {
+    it('should name the node moved and the one now after it', () => {
+      expect([movedInOrder(['a', 'b', 'c'], ['c', 'a', 'b']), movedInOrder(['a', 'b', 'c'], ['b', 'c', 'a'])]).toEqual([{ moved: 'c', before: 'a' }, { moved: 'a', before: undefined }])
+    })
+
+    it('should name no node for an order that moves none', () => {
+      expect(movedInOrder(['a', 'b'], ['a', 'b'])).toBeUndefined()
+    })
+  })
+
+  describe('the kind of a node of a type (kindOfType)', () => {
+    it('should be the kind whose tools name the graph\'s nodes of that type, else the kind published under the type\'s name', () => {
+      expect([kindOfType([BOOK, MARGIN_NOTE], 'Book')?.tools, kindOfType([BOOK, MARGIN_NOTE], 'MarginNote')?.tools, kindOfType([BOOK], 'Shelf')]).toEqual(['book', 'margin-note', undefined])
+    })
+  })
+
+  describe('with a node added', () => {
+    it('should draw it at once and then at the path the graph\'s answer names', async () => {
+      const shelf = shelfOf()
+      const added = shelf.add('Dee', null, 'b')
+      const drawnAtOnce = shelf.shown.books.map(each => each.read_path)
+      await added
+      expect({ drawnAtOnce, answered: shelf.shown.books.map(each => each.read_path) }).toEqual({ drawnAtOnce: ['a', 'adding-1', 'b', 'c'], answered: ['a', 'made-Dee', 'b', 'c'] })
+    })
+
+    it('should refuse a node added under a parent whose own add was refused, naming why', async () => {
+      const shelf = shelfOf()
+      const parent = shelf.add('Refused')
+      const child = shelf.add('Child', 'adding-1')
+      expect([await parent, await child, shelf.saving]).toEqual([null, null, expect.objectContaining({ state: 'failed' })])
+    })
+  })
+
+  describe('with the session\'s formats', () => {
+    it('should choose a format through the session\'s output and show the root again', async () => {
+      const posted: Posted[] = []
+      const shelf = shelfOf({ '/choose-format': FORMATS, '/shelf/show': SHELF }, posted)
+      await shelf.chooseFormat('drawio', true)
+      expect(posted.map(each => each.path.split('/').at(-1))).toEqual(['choose-format', 'show'])
+    })
+
+    it('should write a format through the root\'s own activate format', async () => {
+      const posted: Posted[] = []
+      await shelfOf({ '/shelf/activate-format': SHELF }, posted).writeFormat('drawio')
+      expect(posted.map(each => each.body)).toEqual([{ format: 'drawio' }])
+    })
+  })
+
+  describe('with a new node being named (useNodeBeingNamed)', () => {
+    it('should draw the node being named with nothing sent, then add it with the name typed', async () => {
+      const posted: Posted[] = []
+      const shelf = shelfOf({}, posted)
+      const { result } = renderHook(() => useNodeBeingNamed(shelf, async change => { await change(); return true }))
+      act(() => result.current.naming.begin({}))
+      const named = result.current.shown.books.map(each => each.read_path)
+      await act(async () => { await result.current.naming.finish('Eee') })
+      expect({ named, sent: editsSent(posted).map(([tool, args]) => [tool, args.name]) }).toEqual({ named: ['a', 'b', 'c', 'being-named'], sent: [['shelf.new_book', 'Eee']] })
+    })
+  })
+})

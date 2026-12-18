@@ -10,7 +10,7 @@ import { NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeViewPa
 
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { AddedButNotPlaced, StoryMapClient } from '@practices/stories/web/story-map-client';
-import { EnteredEdits } from '@cdd/harness/graph/root-shown-whole';
+import { EnteredEdits, NamingContext, useNodeBeingNamed } from '@cdd/harness/graph/root-shown-whole';
 import { WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
@@ -20,7 +20,7 @@ import type { IncrementData } from '@practices/stories/web/generated/model/incre
 import type { StoryData } from '@practices/stories/web/generated/model/story';
 import { addedAfter, canMoveUnder, delivers, epicsShown, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, NEW_NAMES, storiesShown as storiesWithin, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map';
 import { useIncrementDrop } from '@practices/stories/web/increment-drop';
-import { NamingContext, OnMapContext, useNodeBeingNamed, useOnMap, type Change, type Edit } from '@practices/stories/web/story-map-shown';
+import { OnMapContext, useOnMap, type Change, type Edit } from '@practices/stories/web/story-map-shown';
 import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';

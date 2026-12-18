@@ -1,16 +1,16 @@
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
+import type { NodeKind } from '@cdd/cdd-node-kinds'
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic'
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment'
 import { ScenarioEdits } from '@practices/stories/web/generated/model/scenario'
 import { StepEdits } from '@practices/stories/web/generated/model/step'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
-import { delivered, enteredOn, movedAfter, movedBefore, movedInOrder, movedUnder, namedNow, placedAhead, shownAdded, type Adding, type AddingWithout, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
-import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
+import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
+import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, namedNow, newNameOf, placedAhead, shownAdded, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
 
-import { DRAWS_NOTHING, NodeNotAdded } from '@cdd/harness/graph/drawn-edits'
-import type { NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
-import { NotSaved, RootShownWhole, type EditsOf, type Moving } from '@cdd/harness/graph/root-shown-whole'
+import { BEING_NAMED, type NodeEntry, type NodeReference } from '@cdd/harness/graph/node-view'
+import { NotSaved, RootShownWhole, type NamesNewNodes, type Side } from '@cdd/harness/graph/root-shown-whole'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.
 export type Answer = Promise<StoryMapClient | null>
@@ -27,24 +27,12 @@ export class AddedButNotPlaced extends Error {
   }
 }
 
-// The edits a node of the map moves before or after another with, by the kind of node the map sends it as.
-type MovedBefore = { moveBefore(other: NodeReference): BatchEdit; moveAfter(other: NodeReference): BatchEdit }
-const MOVED_AS: Record<string, EditsOf<MovedBefore>> = { Epic: EpicEdits, SubEpic: EpicEdits, Story: StoryEdits, Scenario: ScenarioEdits, Step: StepEdits, Increment: IncrementEdits }
-
-// A node of the map no edit moves, as an example is not: its kind has no move before another.
-export class NotMovable extends Error {}
-
-// A node of the map as the views draw it: its kind, as Python sends it, and what its tools name it by.
-type NodeOnMap = NodeReference & { type: string }
-
 // The story map every Stories page shows whole, as the Story UI does: the root the base shows whole (RootShownWhole),
 // read and sent as every root is, with what only a story map has, kept once in the Stories sub-type: its generated
-// client, how an entry and a new path are drawn on its data (web/stories-on-the-map.ts), each kind's add and move, an
-// increment's giving and taking back of a story, how a drag the views report as a new order becomes one move before a
-// sibling, and the formats the map is written to.
-export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientGenerated> {
-  private addedSoFar = 0
-
+// client, its kinds of node, how an entry, a move and a new node are drawn on its data (web/stories-on-the-map.ts), each
+// kind's add, an epic's move under another, and an increment's giving and taking back of a story. Moving a node among
+// its siblings, the formats and the naming of a new node are the base's.
+export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientGenerated> implements NamesNewNodes<NewNode, StoryMapData> {
   constructor(api: CddApi, state: StoryMapData | null = null, file: string = state?.file ?? '') {
     super(api, state, file)
   }
@@ -55,6 +43,14 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
 
   protected unread(): StoryMapClientGenerated {
     return StoryMapClientGenerated.named(this.api, this.file)
+  }
+
+  protected get kinds(): NodeKind[] {
+    return STORIES_NODE_KINDS
+  }
+
+  protected movedBeside(path: string, other: string, side: Side): ShownEdit {
+    return side === 'before' ? movedBefore(path, other) : movedAfter(path, other)
   }
 
   protected entryShown(path: string, entry: NodeEntry): ShownEdit {
@@ -81,57 +77,32 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
   }
 
   // A node added through graph.batch with the edit its parent's own generated edits add it with, by its kind, shown
-  // where it was added at once, as every edit is. Once the graph answers, the node is drawn at the path the answer's
-  // made names, where the file holds it, so the next edit names it there; until then it carries a path of the page's
-  // own. A node added ahead of another is put there by its add, one edit; a story's giving to the increment whose lane
-  // it was added in is an edit of its own, drawn at once with the add and sent once the add answered (placed), so a
-  // refused giving leaves the story shown where the file holds it.
+  // where it was added at once, as every edit is, and drawn where the graph's answer names it (the base's addedAs). A
+  // story's giving to the increment whose lane it was added in is an edit of its own, drawn at once with the add and sent
+  // once the add answered (placed), so a refused giving leaves the story shown where the file holds it.
   async added(added: AddingWithout<'read_path'>): Answer {
-    const shown: Adding = { ...added, read_path: `adding-${++this.addedSoFar}` }
-    const file = this.file
-    const answered = (made: NodeReference): ShownEdit => {
-      const before = this.places.placedBy(shown.before)
-      return (map, saved) => shownAdded(placedAhead({ ...shown, read_path: made.read_path, increment: undefined }, before ? saved(before) : undefined), made.file)(map, saved)
-    }
-    const add = this.sentAfterTheOthers(shown.read_path, shownAdded(shown, file), () => this.addSent(shown), answered)
+    const shown: Adding = { ...added, read_path: this.addingPath() }
+    const made = (node: NodeReference, before: string | undefined) => shownAdded(placedAhead({ ...shown, read_path: node.read_path, increment: undefined }, before), node.file)
+    const add = this.addedAs(shown, shownAdded(shown, this.file), made, (parent, before) => this.addEdit(shown, parent, before))
     if (shown.increment === undefined) return add
     const [answer] = await Promise.all([add, this.placed(shown)])
     return answer
   }
 
-  // The add of shown sent: the node the graph made, its path kept for the edits made on it meanwhile, or why it was not
-  // made, which a node added under it names.
-  private async addSent(shown: Adding): Promise<NodeReference> {
-    return this.madeFor(shown).catch((failure: unknown) => {
-      this.places.notMade(shown.read_path, failure instanceof Error ? failure.message : String(failure))
-      throw failure
-    })
+  // The new node being named drawn where its add puts it, with no name and nothing sent.
+  beingNamed(node: NewNode): ShownEdit {
+    return shownAdded({ ...node, name: '', read_path: BEING_NAMED }, this.file)
   }
 
-  // The node the add of shown made, under its parent as the graph names it now; refused under a parent whose own add
-  // was refused, naming why.
-  private async madeFor(shown: Adding): Promise<NodeReference> {
-    const parent = shown.parent === null ? '' : this.parentNamed(shown.parent)
-    const made = this.places.made(shown.read_path, await this.batched([this.addEdit(shown, parent)]))
-    if (!made) throw new NotSaved('The graph answered the add with no node made.')
-    return made
-  }
-
-  // The path the parent shown at path is named by now; refused, naming why, when its own add was refused.
-  private parentNamed(path: string): string {
-    try {
-      return this.places.named({ file: this.file, read_path: path }).read_path
-    } catch (failure) {
-      if (failure instanceof NodeNotAdded) throw new NotSaved(`Its parent was not added: ${failure.why}`)
-      throw failure
-    }
+  // The new node named added, with the name typed, or the name a new node of its kind takes.
+  namedAdded(node: NewNode, name: string): Answer {
+    return this.added({ ...node, name: name || newNameOf(node) })
   }
 
   // The edit the parent at parent adds the node shown with, by its kind: an epic or an increment at the map's top
-  // through the map's own edits. Each but a step goes before the node it was added ahead of, as the graph names it now,
-  // and last when that node's own add was refused.
-  private addEdit(shown: Adding, parent: string): BatchEdit {
-    const before = this.places.placedBy(shown.before) ?? undefined
+  // through the map's own edits. Each but a step goes before the node at before, the one it was added ahead of as the
+  // graph names it now, and last when that node's own add was refused.
+  private addEdit(shown: Adding, parent: string, before: string | undefined): BatchEdit {
     if (shown.kind === 'increment') return this.client.edits.newIncrement(shown.name, before)
     if (shown.kind === 'epic') return shown.parent === null ? this.client.edits.newEpic(shown.name, before) : new EpicEdits(this.file, parent).newEpic(shown.name, before)
     if (shown.kind === 'story') return new EpicEdits(this.file, parent).newStory(shown.name, undefined, undefined, before)
@@ -180,23 +151,6 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
     return this.added({ parent: null, kind: 'increment', name })
   }
 
-  // node moved before other, in other's list, which may be under another parent: sent through graph.batch as the
-  // node's own move before that node.
-  moveBefore(node: NodeOnMap, other: NodeOnMap): Answer {
-    return this.moved(node.read_path, movedBefore(node.read_path, other.read_path), [this.movedBefore(node, other)])
-  }
-
-  // node dropped in a list of siblings goes before the node before names, else last: its own move after the last of
-  // them, one edit (card f997629e01a8). A list with no other node is moved into by epic.move_under.
-  moveInto(node: NodeOnMap, siblings: NodeOnMap[], before?: NodeOnMap): Answer {
-    const at = siblings.findIndex(each => each.read_path === node.read_path)
-    if (at >= 0 && siblings[at + 1]?.read_path === before?.read_path) return Promise.resolve(this)
-    if (before) return this.moveBefore(node, before)
-    const last = siblings.filter(each => each.read_path !== node.read_path).at(-1)
-    if (!last) return Promise.resolve(this)
-    return this.moved(node.read_path, movedAfter(node.read_path, last.read_path), [this.movedAfterIt(node, last)])
-  }
-
   // epic moved, with every node under it, to be the last sub-epic of parent, which may hold none yet: shown there at
   // once, and saved as one move naming parent.
   moveUnder(epic: EpicData, parent: EpicData): Answer {
@@ -211,41 +165,5 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
 
   stopDelivering(increment: IncrementData, story: NodeReference): Answer {
     return this.moved(story.read_path, delivered(story, null), [named => new IncrementEdits(named(increment).file, named(increment).read_path).removeStory(named(story))])
-  }
-
-  // node's own move before other, each named as its tools name it when the move is sent.
-  private movedBefore(node: NodeOnMap, other: NodeOnMap): Moving {
-    const edits = MOVED_AS[node.type]
-    if (!edits) throw new NotMovable(`A ${node.type} is not moved before another.`)
-    return named => new edits(named(node).file, named(node).read_path).moveBefore(named(other))
-  }
-
-  // node's own move after other, each named as its tools name it when the move is sent.
-  private movedAfterIt(node: NodeOnMap, other: NodeOnMap): Moving {
-    const edits = MOVED_AS[node.type]
-    if (!edits) throw new NotMovable(`A ${node.type} is not moved after another.`)
-    return named => new edits(named(node).file, named(node).read_path).moveAfter(named(other))
-  }
-
-  // A drag reports the order the siblings take: the node dropped goes before the one now after it, else last.
-  async reorder(siblings: NodeOnMap[], order: string[]): Answer {
-    const byPath = new Map(siblings.map(node => [node.read_path, node]))
-    const drag = movedInOrder(siblings.map(node => node.read_path), order)
-    const moved = drag && byPath.get(drag.moved)
-    if (!moved) return this
-    return this.moveInto(moved, siblings, byPath.get(drag.before ?? ''))
-  }
-
-  // A format turned on or off here is the session's choice for the fidelity, the one the chat bar's chips show, and the
-  // next edit renders to it.
-  chooseFormat(format: string, isChosen: boolean): Answer {
-    const formats = new FidelitySessionOutputClientGenerated(this.api, this.client.formats)
-    return this.edited('', DRAWS_NOTHING, async () => ((await formats.chooseFormat(format, isChosen)) ? this.show() : null))
-  }
-
-  // A format that is off, behind or failed written: it writes every change it is missing, and the map answered says
-  // where it stands.
-  writeFormat(format: string): Answer {
-    return this.edited('', DRAWS_NOTHING, () => this.taken(client => client.activateFormat(format)))
   }
 }

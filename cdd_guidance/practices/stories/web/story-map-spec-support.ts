@@ -141,14 +141,15 @@ export const newSubEpic = (client: StoryMapClient, epic: EpicData, name: string,
 export const newScenario = (client: StoryMapClient, story: NodeReference, name: string) => client.added({ parent: story.read_path, kind: 'scenario', name })
 export const newStepOf = (client: StoryMapClient, scenario: ScenarioData, keyword: StepKeyword, text: string) => client.added({ ...newStep(scenario, keyword), name: text })
 
-// The board's server as the page reaches it: it answers each path from answers, and refuses the rest as down.
+// The board's server as the page reaches it: it answers each path from answers, an answer made by a function once it
+// settles, and refuses the rest as down.
 export function serverAnswering(answers: Record<string, unknown>, posted: Posted[] = []) {
   return async (path: string, init: RequestInit): Promise<Response> => {
     posted.push({ path, body: JSON.parse(String(init.body)) })
     const tool = Object.keys(answers).find(each => path.endsWith(each))
     if (!tool) throw new TypeError('fetch failed')
     const answer = answers[tool]
-    const answered = typeof answer === 'function' ? answer(JSON.parse(String(init.body))) : answer
+    const answered = await (typeof answer === 'function' ? answer(JSON.parse(String(init.body))) : answer)
     return new Response(JSON.stringify(answered), { status: 200, headers: { 'content-type': 'application/json' } })
   }
 }
