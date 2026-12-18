@@ -52,3 +52,14 @@ export { useCanvasPanning, type CanvasPanning } from './canvas-panning'
 export { StoryMapToolbarShown, useColorMode, type ColorMode, type Toggle } from './toolbar'
 export { DEFAULT_STORY_WIDTH, NARROWEST_STORY_WIDTH, useColumnWidths, useStoryWidths } from './widths'
 export { StoryExpansionShown, type ScenarioRowShown } from './story-expansion'
+export {
+  AddIncrementButton,
+  EmptyParentDropZone,
+  HierarchyGrid,
+  IncrementBand,
+  IncrementCardsBand,
+  KeptColumnWidth,
+  StoryCell,
+  UnassignedLabel,
+  type GridPlace,
+} from './hierarchy-grid'

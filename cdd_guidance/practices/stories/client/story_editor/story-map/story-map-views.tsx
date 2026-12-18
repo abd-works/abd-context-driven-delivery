@@ -30,11 +30,7 @@ import { addedAfter, headedBy, holderOf, insertedBefore, shownAdded, type Adding
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import {
   AcceptanceTestsView,
-  FocusButton,
-  FoldButton,
-  ResizeHandle,
   RowButtons,
-  UPWARDS,
   type RowOfCards,
   BEING_NAMED,
   DescriptionField,
@@ -97,6 +93,14 @@ import {
   useColumnWidths,
   useStoryWidths,
   StoryExpansionShown,
+  AddIncrementButton,
+  EmptyParentDropZone,
+  HierarchyGrid,
+  IncrementBand,
+  IncrementCardsBand,
+  KeptColumnWidth,
+  StoryCell,
+  UnassignedLabel,
 } from '@practices/stories/web/story_ui';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
@@ -712,22 +716,24 @@ export function StoryHierarchyView({
   // A story's cell, in the spine or an increment: at its column, cut off when titles are hugged or its column was
   // sized, with the handle that sizes it.
   const storyCell = (story: StoryData, rowType: string, gridRow: number, card: React.ReactNode, lane = '') => (
-    <div
+    <StoryCell
       key={story.read_path}
-      data-row-type={rowType}
-      className={`story-cell${hugTitles || widths.has(story.read_path) ? ' clipped' : ''}${lane}`}
-      style={{ gridRow, gridColumn: storyCol.get(story.read_path) }}
+      name={story.name}
+      rowType={rowType}
+      place={{ gridRow, gridColumn: storyCol.get(story.read_path) }}
+      clipped={hugTitles || widths.has(story.read_path)}
+      lane={lane}
+      onResize={(width) => setWidth(story.read_path, width)}
     >
       {card}
-      <ResizeHandle name={story.name} onResize={(width) => setWidth(story.read_path, width)} />
-    </div>
+    </StoryCell>
   );
   // An increment folds up, not sideways: each story it hides keeps its column a card wide, so the map keeps its width
   // and stays where it was scrolled to. A column the person dragged to a width, or sized to the titles above it, keeps
   // its width without one.
   const keptColumnWidths = (stories: StoryData[], gridRow: number) => (hugTitles ? [] : stories
     .filter((story) => storyCol.has(story.read_path) && !widths.has(story.read_path))
-    .map((story) => <div key={`kept-width-${story.read_path}`} className="folded-story-width" aria-hidden="true" style={{ gridRow, gridColumn: storyCol.get(story.read_path) }} />));
+    .map((story) => <KeptColumnWidth key={`kept-width-${story.read_path}`} place={{ gridRow, gridColumn: storyCol.get(story.read_path) }} />));
 
   // Grid row constants — keep in sync with test assertions
   const ROW_EPICS = 1;
@@ -918,19 +924,7 @@ export function StoryHierarchyView({
      *   5 + 2*i   → Increment i label (spans all columns)
      *   5 + 2*i+1 → Increment i story cards
      */
-    <div
-      ref={gridRef}
-      className={`story-hierarchy-view${hugTitles ? ' hug-titles' : ''}`}
-      style={{
-        display: 'grid',
-        gridTemplateColumns: gridCols,
-        rowGap: 'var(--row-gap)',
-        columnGap: 'var(--row-gap)',
-        alignItems: 'start',
-        '--story-width': `${storyWidth}px`,
-      } as React.CSSProperties}
-      {...containerDragHandlers}
-    >
+    <HierarchyGrid gridRef={gridRef} columns={gridCols} hugTitles={hugTitles} storyWidth={storyWidth} drop={containerDragHandlers}>
       {/* ── Rows 1–2: the buttons at the left of the epic row and the sub-epic row, in the first column ── */}
       {epics.length > 0 && <RowButtons row={epicRow} gridRow={ROW_EPICS} />}
       {epics.length > 0 && <RowButtons row={subEpicRow} gridRow={ROW_SUB_EPICS} />}
@@ -983,19 +977,19 @@ export function StoryHierarchyView({
             // The "+" button stays small/visible, but the drop target spans the whole
             // reserved cell — otherwise half of a widened empty-Epic slot has nothing
             // listening for the drop and a dragged SubEpic silently fails to land.
-            <div
+            <EmptyParentDropZone
               key={`sub-empty-${epic.read_path}`}
-              className={`empty-parent-dropzone${isDropScopeActive(dropEdge, epic.read_path) ? ' drop-target-active' : ''}`}
-              data-epic-id={epic.read_path}
-              style={{ gridRow: ROW_SUB_EPICS, gridColumn: `${epicAt.start} / span ${epicAt.span}`, alignSelf: 'stretch' }}
-              {...makeDropLastZone(() => acceptsInside(epic), epic.read_path, dragVisuals)}
+              parent={{ 'data-epic-id': epic.read_path }}
+              isActive={isDropScopeActive(dropEdge, epic.read_path)}
+              place={{ gridRow: ROW_SUB_EPICS, gridColumn: `${epicAt.start} / span ${epicAt.span}` }}
+              drop={makeDropLastZone(() => acceptsInside(epic), epic.read_path, dragVisuals)}
             >
               <AddNodeButton
                 className="node-btn plus-btn row-lead-plus"
                 title="Add SubEpic"
                 adds={{ parent: epic.read_path, kind: 'epic', before: epic.epics[0]?.read_path }}
               />
-            </div>,
+            </EmptyParentDropZone>,
           ] : [];
         // Each lane is drawn where the layout put it, under another epic too while it is dragged or held there.
         return [...emptyZone, ...lanes(epic).map((sub) => {
@@ -1036,19 +1030,18 @@ export function StoryHierarchyView({
           const increment = incrementOfStory(story);
           if (increment) edit(() => map.stopDelivering(increment, story));
         });
-        const over = dragOverIncrementId === UNASSIGNED ? ' drag-over' : '';
+        const isOver = dragOverIncrementId === UNASSIGNED;
         return (<>
-          <div className={`increment-row${over}${unassignedLane}`} style={{ gridRow: ROW_UNASSIGNED_LABEL, gridColumn: `1 / span ${totalCols}` }} {...unassignedDrop}>
-            <div className="increment-label unassigned-label">
-              <FoldButton kind="increment" name="Unassigned" isFolded={folded.has(UNASSIGNED)} onToggle={() => toggleIncrement(UNASSIGNED, (story) => !incrementOfStory(story))} glyphs={UPWARDS} />
-              <FocusButton name="Unassigned" onFocus={() => focusIncrement(UNASSIGNED, (story) => !incrementOfStory(story))} />
-              <span>Unassigned</span>
-              <span className="unassigned-hint">drop a story here to take it out of its increment</span>
-            </div>
-          </div>
+          <IncrementBand isOver={isOver} lane={unassignedLane} gridRow={ROW_UNASSIGNED_LABEL} columns={totalCols} drop={unassignedDrop}>
+            <UnassignedLabel
+              isFolded={folded.has(UNASSIGNED)}
+              onToggleFold={() => toggleIncrement(UNASSIGNED, (story) => !incrementOfStory(story))}
+              onFocus={() => focusIncrement(UNASSIGNED, (story) => !incrementOfStory(story))}
+            />
+          </IncrementBand>
           {folded.has(UNASSIGNED) && keptColumnWidths(storiesShown.filter((story) => !incrementOfStory(story)), ROW_UNASSIGNED_LABEL)}
           {!folded.has(UNASSIGNED) && (
-            <div className={`increment-cards-dropzone${over}${unassignedLane}`} style={{ gridRow: ROW_SPINE, gridColumn: `1 / span ${totalCols}`, alignSelf: 'stretch' }} {...unassignedDrop} />
+            <IncrementCardsBand isOver={isOver} lane={unassignedLane} gridRow={ROW_SPINE} columns={totalCols} drop={unassignedDrop} />
           )}
         </>);
       })()}
@@ -1065,19 +1058,20 @@ export function StoryHierarchyView({
             return [
               // Same reasoning as the empty-Epic dropzone above — the "+" button stays
               // small, but the drop target spans the whole reserved (now 2-column) cell.
-              <div
+              <EmptyParentDropZone
                 key={`story-empty-${sub.read_path}`}
-                className={`empty-parent-dropzone${isDropScopeActive(dropEdge, sub.read_path) ? ' drop-target-active' : ''}${unassignedLane}`}
-                data-sub-epic-id={sub.read_path}
-                style={{ gridRow: ROW_SPINE, gridColumn: `${subAt.start} / span ${subAt.span}`, alignSelf: 'stretch' }}
-                {...makeDropLastZone(() => dragKindRef.current === 'story', sub.read_path, dragVisuals)}
+                parent={{ 'data-sub-epic-id': sub.read_path }}
+                isActive={isDropScopeActive(dropEdge, sub.read_path)}
+                lane={unassignedLane}
+                place={{ gridRow: ROW_SPINE, gridColumn: `${subAt.start} / span ${subAt.span}` }}
+                drop={makeDropLastZone(() => dragKindRef.current === 'story', sub.read_path, dragVisuals)}
               >
                 <AddNodeButton
                   className="node-btn plus-btn row-lead-plus"
                   title="Add Story"
                   adds={{ parent: sub.read_path, kind: 'story' }}
                 />
-              </div>,
+              </EmptyParentDropZone>,
             ];
           }
           if (showIncrements && folded.has(UNASSIGNED)) return [];
@@ -1106,11 +1100,7 @@ export function StoryHierarchyView({
             {/* Increment label — full-width drop target for story assignment. Highlight is
                 driven by shared dragOverIncrementId (not local DOM classList) so it lights
                 up together with the cards band below as ONE zone, not two flickering ones. */}
-            <div
-              className={`increment-row${dragOverIncrementId === inc.read_path ? ' drag-over' : ''}`}
-              style={{ gridRow: labelRow, gridColumn: `1 / span ${totalCols}` }}
-              {...storyDrop}
-            >
+            <IncrementBand isOver={dragOverIncrementId === inc.read_path} gridRow={labelRow} columns={totalCols} drop={storyDrop}>
               <IncrementLabel
                 increment={inc}
                 dragHandlers={makeDragHandlers(incDragRef, inc.read_path, () => increments.map((i) => i.read_path), (order) => edit(() => map.reorder(increments, order)))}
@@ -1118,7 +1108,7 @@ export function StoryHierarchyView({
                 onToggleFold={() => toggleIncrement(inc.read_path, delivered)}
                 onFocus={() => focusIncrement(inc.read_path, delivered)}
               />
-            </div>
+            </IncrementBand>
             {/* A folded increment keeps only its name bar, which still takes a dropped story. */}
             {folded.has(inc.read_path) && keptColumnWidths(storiesShown.filter(delivered), labelRow)}
             {!folded.has(inc.read_path) && (<>
@@ -1127,11 +1117,7 @@ export function StoryHierarchyView({
                 alignSelf: 'stretch' overrides the grid's default 'start' so this
                 fills the row's full height (matching its tallest story card)
                 instead of collapsing to zero since the div itself has no content. */}
-            <div
-              className={`increment-cards-dropzone${dragOverIncrementId === inc.read_path ? ' drag-over' : ''}`}
-              style={{ gridRow: cardsRow, gridColumn: `1 / span ${totalCols}`, alignSelf: 'stretch' }}
-              {...storyDrop}
-            />
+            <IncrementCardsBand isOver={dragOverIncrementId === inc.read_path} gridRow={cardsRow} columns={totalCols} drop={storyDrop} />
             {/* Increment story cards — placed at their story column positions */}
             {epics.flatMap((epic) =>
               lanes(epic).flatMap((sub) => {
@@ -1147,14 +1133,9 @@ export function StoryHierarchyView({
 
       {/* Add Increment button */}
       {showIncrements && (
-        <button
-          className="add-root-btn"
-          title="Add Increment"
-          style={{ gridRow: incAddRow(increments.length), gridColumn: 1 }}
-          onClick={() => edit(() => map.addIncrement(NEW_NAMES.increment))}
-        >+ Increment</button>
+        <AddIncrementButton gridRow={incAddRow(increments.length)} onAdd={() => edit(() => map.addIncrement(NEW_NAMES.increment))} />
       )}
-    </div>
+    </HierarchyGrid>
   );
 }
 
