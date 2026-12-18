@@ -330,6 +330,15 @@ class Windows:
             followed = [] if asking.sync == OFF else [message for message in self._messages if message.version > version and self._follows(asking, message)]
             return followed + [self._windows_changed()] if asking.read_at < self._windows_changed_at else followed
 
+    @idempotent
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def since_each(self, versions: dict[str, int]) -> dict[str, list[WindowMessage]]:
+        """What each window of versions follows after the version it gives, as since answers each alone: one ask for
+        every window of a page, whose panes asked once a second each. Asking keeps each window open."""
+        return {window: self.since(window, version) for window, version in versions.items()}
+
     @mcp
     @agent_tool
     @noSessionLog

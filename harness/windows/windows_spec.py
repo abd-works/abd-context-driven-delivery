@@ -84,6 +84,24 @@ with describe(Windows):
         with it("should not be read again once a window asked past its version"):
             expect(said(self.windows.since("viewer-1", self.windows.version))).to(be_empty)
 
+    # Card 17d7688e8ff0: a page asked once a second for each of its windows; it now asks once for all of them.
+    with describe("the windows of one page asking together"):
+        with before.each:
+            self.windows.publish("explorer-1", "selection", '{"files": [{"path": "src/order.py"}]}')
+            self.answered = self.windows.since_each({"viewer-1": 0, "graph-1": self.windows.version, "explorer-1": 0})
+
+        with it("should answer each window what it follows after the version it gives, as one ask of its own would"):
+            expect({window: topics(messages) for window, messages in self.answered.items()}).to(equal({"viewer-1": [("explorer-1", "selection")], "graph-1": [], "explorer-1": []}))
+
+        with it("should keep each window that asked open"):
+            self.clock.now = WINDOW_CLOSED_AFTER_SECONDS / 2
+            self.windows.since_each({"viewer-1": 0})
+            self.clock.now = WINDOW_CLOSED_AFTER_SECONDS * 1.2
+            expect([window.window for window in self.windows.windows]).to(equal(["viewer-1"]))
+
+        with it("should tell a window the hub does not hold that the windows changed"):
+            expect(told(self.windows.since_each({"gone-1": 0})["gone-1"])).to(equal([("", WINDOWS_CHANGED)]))
+
     with describe("a window made the parent"):
         with before.each:
             self.windows.choose_sync("graph-1", PARENT)
