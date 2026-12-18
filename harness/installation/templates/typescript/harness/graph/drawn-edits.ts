@@ -1,7 +1,9 @@
 // The base every view that edits a node of the knowledge graph sends its edits through, kept beside the graph's client
 // (graph.ts), as the base node is: drawn at once, sent, then drawn as the graph answered it, with Saving, Saved and why an
-// edit was not saved. A page's own view, such as the Knowledge Graph's trees or the Story UI's map, sets what an edit
-// draws and what its answer says; a generated node view sets neither, draws nothing and still says Saving and Saved
+// edit was not saved. A page sends every edit once (PageSending), whichever of its panes makes it, and each pane showing
+// nodes joins that sending with its own drawing (DrawnEdits), so an edit made in one pane is drawn at once in every pane
+// of the page. A page's own view, such as the Knowledge Graph's trees or the Story UI's map, sets what an edit draws and
+// what its answer says; a generated node view sets neither, draws nothing and still says Saving and Saved
 // (useEditSending, in node-edits-views.tsx).
 
 import type { BatchAnsweredData } from './graph';
@@ -47,6 +49,132 @@ export type EditOrder = 'at once' | 'in order';
 
 type Drawn<Shown> = { draw: Drawing<Shown>; answeredAt: number | null };
 
+// A pane of a page as the page's sending draws each edit on it: at once, then as the graph answered it, or taken back
+// when it failed (DrawnEdits, or a pane's own drawing of what it shows, such as the Content Viewer's chosen nodes).
+export interface EditDrawer<Shown> {
+  drawn(drawing: Drawing<Shown>): DrawnEdit<Shown>;
+}
+
+// One edit drawn on one pane: kept there as the graph answered it, or taken back.
+export interface DrawnEdit<Shown> {
+  answered(drawing: Drawing<Shown>): void;
+  takenBack(): void;
+}
+
+// The one sending of the edits a page makes, whichever of its panes makes them: each edit is drawn at once on every pane
+// joined, sent once, then drawn on each as the graph answered it, or taken back from each when it failed; and every pane
+// names a node by the one record of where the graph names it now (places), so an edit made in one pane is drawn in the
+// others showing the node and the next edit in any of them names it where it is (card 5257b958bc64, B10: each pane had a
+// sending of its own, and an edit made in the Node Editor showed in the Knowledge Graph's tree only after a read). The
+// pane that made an edit says Saving and Saved for it (saidBy), as the person looks where they made it.
+export class PageSending<Shown> {
+  readonly places = new NodePlaces();
+  #panes = new Set<EditDrawer<Shown>>();
+  // The edits sent so far, one after another, when they are sent in order: the next is sent once this settles.
+  #sending: Promise<unknown> = Promise.resolve();
+
+  // order says when each edit is sent.
+  constructor(private readonly order: EditOrder = 'at once') {}
+
+  // pane draws every edit the page sends from now on, until the call answered is made, as a pane taken off the page does.
+  join(pane: EditDrawer<Shown>): () => void {
+    this.#panes.add(pane);
+    return () => {
+      this.#panes.delete(pane);
+    };
+  }
+
+  // A sending of the page whose edits say is told Saving, Saved and why one failed of: a pane's, or a node view's.
+  saidBy(say: (saving: Saving) => void): SaidSending<Shown> {
+    return new SaidSending(this, say);
+  }
+
+  // drawing drawn at once on every pane joined, and send sent; once it answers, answered(answer) drawn on each in its
+  // place, when given; when it fails, taken back from each and the failure thrown.
+  async drawnAndSent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>): Promise<T> {
+    const edits = [...this.#panes].map((pane) => pane.drawn(drawing));
+    try {
+      const answer = await this.#inTurn(send);
+      const drawn = answered ? answered(answer) : drawing;
+      for (const edit of edits) edit.answered(drawn);
+      return answer;
+    } catch (failure) {
+      for (const edit of edits) edit.takenBack();
+      throw failure;
+    }
+  }
+
+  // send sent now, or, in order, once every edit sent before it has answered.
+  #inTurn<T>(send: () => Promise<T>): Promise<T> {
+    if (this.order === 'at once') return send();
+    const sent = this.#sending.then(send);
+    this.#sending = sent.catch(() => null);
+    return sent;
+  }
+}
+
+// The page's sending as one pane or node view sends through it, saying Saving while an edit it made is unanswered, Saved
+// once every one is, with what their answers said beside it (AnswerSaid), or why the last failed until the next is sent.
+export class SaidSending<Shown> implements EditSending<Shown> {
+  #saving: Saving = { state: 'idle' };
+  // What the answers of the edits sent since the pane last said Saved or why one failed said beside Saved.
+  #notes: string[] = [];
+  #unanswered = 0;
+
+  constructor(
+    private readonly page: PageSending<Shown>,
+    private readonly say: (saving: Saving) => void,
+  ) {}
+
+  // What the pane says of the edits it sent.
+  get saving(): Saving {
+    return this.#saving;
+  }
+
+  get places(): NodePlaces {
+    return this.page.places;
+  }
+
+  async sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>, said?: AnswerSaid<T>): Promise<T> {
+    if (this.#saving.state !== 'saving') this.#notes = [];
+    this.#unanswered += 1;
+    // Saving is said once the edit is drawn, so a pane shows the edit and Saving together, never Saving over what it
+    // showed before the edit.
+    this.#saving = { state: 'saving' };
+    const answering = this.page.drawnAndSent(drawing, send, answered);
+    this.say(this.#saving);
+    try {
+      const answer = await answering;
+      this.#unanswered -= 1;
+      const note = said?.(answer);
+      if (note) this.#notes.push(note);
+      // A failure stays said until the next edit is sent, so an edit answering after it never hides it.
+      this.#said(this.#hasFailed() || this.#unanswered > 0 ? this.#saving : this.#saved());
+      return answer;
+    } catch (failure) {
+      this.#unanswered -= 1;
+      this.#said({ state: 'failed', reason: failure instanceof Error ? failure.message : String(failure) });
+      throw failure;
+    }
+  }
+
+  // Saved, with what the answers said beside it, when any said something.
+  #saved(): Saving {
+    return this.#notes.length > 0 ? { state: 'saved', note: this.#notes.join('\n') } : { state: 'saved' };
+  }
+
+  // Whether the pane says an edit failed; read through a call, since another edit's send may have changed it meanwhile.
+  #hasFailed(): boolean {
+    return this.#saving.state === 'failed';
+  }
+
+  #said(saving: Saving): void {
+    this.#saving = saving;
+    this.say(saving);
+  }
+}
+
+
 // A read of the trees, numbered when it starts, with how many edits had answered then: each of them it shows.
 export type ReadStarted = { number: number; answersBefore: number };
 
@@ -58,8 +186,9 @@ export type ReadStarted = { number: number; answersBefore: number };
 // 283f5dc7c4af, GitHub #269). Each drawing gives the same trees drawn twice, so a read that shows it already is drawn
 // on harmlessly. Every edit starts a read of its own, so reads answer out of order: one that started before the read
 // shown now is dropped, since it would draw over the newer trees and take away a node just added or moved (card
-// a3baa9fdbf12).
-export class DrawnEdits<Shown> implements EditSending<Shown> {
+// a3baa9fdbf12). A view joins the sending of the page it is on (PageSending), so every edit the page makes is drawn on it,
+// whichever pane made it, and says Saving and Saved for the edits it sends itself.
+export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> {
   #read: Shown;
   #drawn: Drawn<Shown>[] = [];
   #answers = 0;
@@ -68,27 +197,36 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
   // The reads started and not landed yet, by number, with how many edits had answered when each started: an answered
   // edit stays drawn while one of them started before its answer, since that read lands without it.
   #readsOut = new Map<number, number>();
-  #saving: Saving = { state: 'idle' };
-  // What the answers of the edits sent since the pane last said Saved or why one failed said beside Saved (AnswerSaid).
-  #notes: string[] = [];
-  // The edits sent so far, one after another, when they are sent in order: the next is sent once this settles.
-  #sending: Promise<unknown> = Promise.resolve();
-  readonly places = new NodePlaces();
+  readonly #said: SaidSending<Shown>;
 
-  // shown is told what to show and what the pane says of the edits, each time either changes; carried says what a read
-  // keeps of the drawings on it, and order when each edit is sent.
+  // shown is told what to show and what the pane says of the edits it sent, each time either changes; carried says what a
+  // read keeps of the drawings on it; page is the sending of the page the view is on, which it joins, a page of its own
+  // when it is the page's only view.
   constructor(
     read: Shown,
     private readonly shown: (shown: Shown, saving: Saving) => void,
     private readonly carried: CarriedOnRead<Shown> = (each) => each,
-    private readonly order: EditOrder = 'at once',
+    private readonly page: PageSending<Shown> = new PageSending<Shown>(),
   ) {
     this.#read = read;
+    this.#said = page.saidBy(() => this.#show());
+    page.join(this);
   }
 
-  // What the pane says of the edits sent.
+  // The view joins its page's sending again, as a pane drawn again after it was taken off the page does; the call
+  // answered takes it off.
+  joined(): () => void {
+    return this.page.join(this);
+  }
+
+  // What the pane says of the edits it sent.
   get saving(): Saving {
-    return this.#saving;
+    return this.#said.saving;
+  }
+
+  // Where the graph names each node the page edits now, one record for every pane of the page.
+  get places(): NodePlaces {
+    return this.page.places;
   }
 
   // A read of the trees starting now, given back to read with the trees it answers.
@@ -154,54 +292,36 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
     this.#drawn = this.#drawn.filter((each) => each.answeredAt === null || each.answeredAt > oldest);
   }
 
-  async sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>, said?: AnswerSaid<T>): Promise<T> {
+  // Sends the edit through the page's sending, drawn on every pane of the page, and says Saving and Saved for it here.
+  sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>, said?: AnswerSaid<T>): Promise<T> {
+    return this.#said.sent(drawing, send, answered, said);
+  }
+
+  // drawing drawn at once on what the view shows; once the graph answers the edit, the drawing its answer gives is drawn
+  // on the read shown, and on each read that started before the answer; taken back when the edit failed.
+  drawn(drawing: Drawing<Shown>): DrawnEdit<Shown> {
     const drawn: Drawn<Shown> = { draw: drawing, answeredAt: null };
     this.#drawn = [...this.#drawn, drawn];
-    if (this.#saving.state !== 'saving') this.#notes = [];
-    this.#saving = { state: 'saving' };
     this.#show();
-    try {
-      const answer = await this.#inTurn(send);
-      if (answered) drawn.draw = answered(answer);
-      drawn.answeredAt = ++this.#answers;
-      // The read shown holds the edit as answered from now on, so it is not drawn again on every change of what shows,
-      // however long no read comes; a read started before the answer draws it again (read).
-      this.#read = drawn.draw(this.#read);
-      this.#letGo();
-      const note = said?.(answer);
-      if (note) this.#notes.push(note);
-      // A failure stays said until the next edit is sent, so an edit answering after it never hides it.
-      if (!this.#hasFailed() && this.#drawn.every((each) => each.answeredAt !== null)) this.#saving = this.#saved();
-      this.#show();
-      return answer;
-    } catch (failure) {
-      this.#drawn = this.#drawn.filter((each) => each !== drawn);
-      this.#saving = { state: 'failed', reason: failure instanceof Error ? failure.message : String(failure) };
-      this.#show();
-      throw failure;
-    }
-  }
-
-  // send sent now, or, in order, once every edit sent before it has answered.
-  #inTurn<T>(send: () => Promise<T>): Promise<T> {
-    if (this.order === 'at once') return send();
-    const sent = this.#sending.then(send);
-    this.#sending = sent.catch(() => null);
-    return sent;
-  }
-
-  // Saved, with what the answers said beside it, when any said something.
-  #saved(): Saving {
-    return this.#notes.length > 0 ? { state: 'saved', note: this.#notes.join('\n') } : { state: 'saved' };
-  }
-
-  // Whether the pane says an edit failed; read through a call, since the edit's own send may have changed it meanwhile.
-  #hasFailed(): boolean {
-    return this.#saving.state === 'failed';
+    return {
+      answered: (answered) => {
+        drawn.draw = answered;
+        drawn.answeredAt = ++this.#answers;
+        // The read shown holds the edit as answered from now on, so it is not drawn again on every change of what shows,
+        // however long no read comes; a read started before the answer draws it again (read).
+        this.#read = answered(this.#read);
+        this.#letGo();
+        this.#show();
+      },
+      takenBack: () => {
+        this.#drawn = this.#drawn.filter((each) => each !== drawn);
+        this.#show();
+      },
+    };
   }
 
   #show(): void {
-    this.shown(this.#drawnOnRead(), this.#saving);
+    this.shown(this.#drawnOnRead(), this.#said.saving);
   }
 
   // The read with every edit not answered yet drawn on it; those answered are drawn on the read already.

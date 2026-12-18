@@ -59,7 +59,9 @@ describe("A practice's generated node view", () => {
         </EditsSentThrough>,
       );
       await savedDescription();
-      expect([said.map((each) => each.state), screen.queryByTestId('edit-saving')]).toEqual([['saving', 'saved'], null]);
+      // The page's view shows again as the edit is drawn and answered, saying the same each time until it changes.
+      const sayings = said.map((each) => each.state).filter((state, at, all) => state !== all[at - 1]);
+      expect([sayings, screen.queryByTestId('edit-saving')]).toEqual([['saving', 'saved'], null]);
     });
   });
 

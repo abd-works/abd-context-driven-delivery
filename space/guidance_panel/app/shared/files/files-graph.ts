@@ -1,5 +1,5 @@
 import { CddCallRefused, type BatchEdit, type CddApi, type CddProgress } from '@cdd/cdd-shared'
-import { DrawnEdits } from '@cdd/harness/graph/drawn-edits'
+import { DrawnEdits, type PageSending, type ReadStarted } from '@cdd/harness/graph/drawn-edits'
 import { GraphClientGenerated, type BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '../source/violation-prompt'
@@ -10,7 +10,6 @@ import { ChosenRules } from './chosen-rules'
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
 import { ExplorerTrees } from '../graph/explorer-trees'
-import type { ReadStarted } from '@cdd/harness/graph/drawn-edits'
 import type { ChosenNodes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
@@ -62,8 +61,8 @@ export class FilesGraph {
   private areaChanges = 0
   // The patterns the panel has on, which the session lays over its graph.
   private patterns = ''
-  // The trees as the graph last read them, with every edit sent drawn on them, which the graph list shows and the node
-  // views of its entries send their edits through (EditsSentThrough).
+  // The trees as the graph last read them, with every edit the page sent drawn on them, whichever pane made it, which the
+  // graph list shows and the node views of its entries send their edits through (EditsSentThrough).
   readonly edits: DrawnEdits<ExplorerTrees>
 
   constructor(
@@ -75,8 +74,9 @@ export class FilesGraph {
     private readonly nodes: () => ChosenNodes,
     private readonly showLines: (selected: SelectedNode[]) => Promise<void>,
     private readonly fixSending: FixSendingClientGenerated,
+    page: PageSending<ExplorerTrees>,
   ) {
-    this.edits = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (shown, saving) => this.store.change(({ graph }) => ({ graph: { ...graph, trees: shown.entries, saving } })))
+    this.edits = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (shown, saving) => this.store.change(({ graph }) => ({ graph: { ...graph, trees: shown.entries, saving } })), undefined, page)
   }
 
   // The files the graph is read for: those the bar lists that are there to read.

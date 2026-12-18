@@ -2,7 +2,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 
 import { CddCallRefused } from '../../cdd-shared'
-import { DRAWS_NOTHING, DrawnEdits, type AnswerSaid, type Drawing, type EditSending, type Saving } from './drawn-edits'
+import { DRAWS_NOTHING, PageSending, type AnswerSaid, type Drawing, type EditSending, type Saving } from './drawn-edits'
 
 // What a view says of the edits sent, the same in every view that edits the graph (the Knowledge Graph, the Node
 // Editor, the Story UI and every generated node view): Saving while one is unanswered, Saved once every one is, with
@@ -45,8 +45,8 @@ export function EditsSentThrough<Shown>({ sending, drawing = DRAWS_NOTHING, chil
 // node view sets neither, so its answers say nothing beside Saved and the SavingView says them.
 export type EditOptions = { said?: AnswerSaid<unknown>; savingView?: (saving: Saving) => ReactNode }
 
-// How a node view sends its edits: sent runs send through the sending a page lent, else through the view's own, which
-// draws nothing, and answers what send answered, or nothing when the server refused it (*CddCallRefused*), since the
+// How a node view sends its edits: sent runs send through the sending a page lent, else through a page sending of the
+// view's own, which draws nothing, and answers what send answered, or nothing when the server refused it (*CddCallRefused*), since the
 // sending says Not saved with the refusal's words already; any other failure goes on to the page's failure pane. saying
 // is what the view shows of its own edits, the SavingView, and nothing when a page lent its sending, since the page says
 // it where it says every other edit.
@@ -57,7 +57,7 @@ export type ViewSending = { sent<T>(send: () => Promise<T>): Promise<T | null>; 
 export function useEditSending({ said, savingView = (saving) => <SavingView saving={saving} /> }: EditOptions = {}): ViewSending {
   const lent = useContext(Lent)
   const [saving, setSaving] = useState<Saving>({ state: 'idle' })
-  const own = useMemo(() => new DrawnEdits<null>(null, (_shown, now) => setSaving(now)), [])
+  const own = useMemo(() => new PageSending<null>().saidBy(setSaving), [])
   const sent = async <T,>(send: () => Promise<T>): Promise<T | null> => {
     try {
       return await (lent ? lent(send, said) : own.sent(DRAWS_NOTHING, send, undefined, said))

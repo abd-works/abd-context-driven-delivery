@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
-import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from './explorer-trees';
 
 // Card a3baa9fdbf12, from the review of card 283f5dc7c4af: every edit sent reads the trees again, and a read takes
@@ -281,7 +281,7 @@ describe('Edits drawn on the Knowledge Graph trees', () => {
 describe('Edits sent in order', () => {
   function editsInOrder() {
     const shown: { trees: ExplorerTrees; saving: Saving } = { trees: ExplorerTrees.NONE, saving: { state: 'idle' } };
-    const drawn = new DrawnEdits(mapOf('sell', 'ship'), (trees, saving) => { shown.trees = trees; shown.saving = saving; }, (read) => read, 'in order');
+    const drawn = new DrawnEdits(mapOf('sell', 'ship'), (trees, saving) => { shown.trees = trees; shown.saving = saving; }, (read) => read, new PageSending('in order'));
     const epics = () => shown.trees.entries[0]?.children.map((each) => each.node.node_id) ?? [];
     return { drawn, epics };
   }

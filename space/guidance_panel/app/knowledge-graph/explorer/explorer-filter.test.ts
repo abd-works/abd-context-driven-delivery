@@ -247,7 +247,7 @@ describe('a Knowledge Graph an edit is sent through', () => {
     const graphTrees = vi.fn(async () => null);
     const filter = filterReading(async () => null);
     (filter as unknown as { state: { source: { current: { session: unknown } } } }).state.source.current.session = { graphTrees, graphBranch: async () => null };
-    await filter.sent((trees) => trees.withRenamed('id:sell-books', 'Sell Books Online'), async () => ({ edits: [] }));
+    await filter.sending.sent((trees) => trees.withRenamed('id:sell-books', 'Sell Books Online'), async () => ({ edits: [] }));
     await new Promise((settled) => setTimeout(settled, 0));
     expect(graphTrees).not.toHaveBeenCalled();
   });
@@ -275,7 +275,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     const branch = held<ExplorerEntryData | null>();
     const filter = filterReading(() => branch.asked, drawn);
     const opened = filter.openBranch('id:sell-books');
-    await filter.sent(RENAMED, async () => null);
+    await filter.sending.sent(RENAMED, async () => null);
     branch.fail(new Error('The server answered 500 to /session/graph_branch.'));
     await opened;
     expect(drawn.editsDrawn).toBe(0);
@@ -286,7 +286,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     const branch = held<ExplorerEntryData | null>();
     const filter = filterReading(() => branch.asked, drawn);
     const opened = filter.openBranch('id:sell-books');
-    await filter.sent(RENAMED, async () => null);
+    await filter.sending.sent(RENAMED, async () => null);
     branch.answer(null);
     await opened;
     expect(drawn.editsDrawn).toBe(0);
@@ -298,7 +298,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     const filter = filterReading(async () => null, drawn, () => trees.asked);
     const shown = filter.show();
     shown.catch(() => undefined);
-    await filter.sent(RENAMED, async () => null);
+    await filter.sending.sent(RENAMED, async () => null);
     trees.fail(new Error('The server answered 500 to /session/graph_trees.'));
     await expect(shown).rejects.toThrow('500');
     expect(drawn.editsDrawn).toBe(0);
@@ -312,7 +312,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     const asked = [...reads];
     const filter = filterReading(async () => null, drawn, () => asked.shift()!.asked);
     const shown = filter.show();
-    await filter.sent(RENAMED, async () => null);
+    await filter.sending.sent(RENAMED, async () => null);
     (filter as unknown as { state: { panelFilter: { current: string } } }).state.panelFilter.current = JSON.stringify({ stories: ['check-out'] });
     reads[0].answer({ trees: [] });
     await new Promise((settled) => setTimeout(settled, 0));
@@ -337,7 +337,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const branch = held<ExplorerEntryData | null>();
     const changed = filterReading(() => branch.asked, drawn);
     const readAgain = changed.changedAt(EDITED);
-    await changed.sent(RENAMED, async () => null);
+    await changed.sending.sent(RENAMED, async () => null);
     branch.fail(new Error('The server answered 500 to /session/graph_branch.'));
     await readAgain;
     expect(drawn.editsDrawn).toBe(0);
@@ -350,7 +350,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const branch = held<ExplorerEntryData | null>();
     const changed = filterReading(() => branch.asked, drawn, () => held<unknown>().asked);
     void changed.changedAt(EDITED);
-    await changed.sent(RENAMED, async () => null);
+    await changed.sending.sent(RENAMED, async () => null);
     branch.answer(null);
     await settled();
     expect(drawn.editsDrawn).toBe(0);
@@ -361,7 +361,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const branch = held<ExplorerEntryData | null>();
     const changed = filterReading(() => branch.asked, drawn);
     const readAgain = changed.changedAt(EDITED);
-    await changed.sent(RENAMED, async () => null);
+    await changed.sending.sent(RENAMED, async () => null);
     (changed as unknown as { state: { shown: { current: unknown } } }).state.shown.current = { filter: { stories: ['check-out'] }, paths: ['.context/story-map.md'] };
     branch.answer(entry('sell-books'));
     await readAgain;
@@ -377,7 +377,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const filter = filterReading(async () => null, drawn, () => asked.shift()!.asked);
     const shown = filter.show();
     shown.catch(() => undefined);
-    await filter.sent(RENAMED, async () => null);
+    await filter.sending.sent(RENAMED, async () => null);
     (filter as unknown as { state: { panelFilter: { current: string } } }).state.panelFilter.current = JSON.stringify({ stories: ['check-out'] });
     reads[0].answer({ trees: [] });
     await settled();

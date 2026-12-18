@@ -3,8 +3,8 @@ import { useSyncExternalStore } from 'react'
 import { GraphClientGenerated, blankExplorerEntryData, type ExplorerEntryData, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { RangeData, SessionFileData } from '@cdd/space/session/session'
 
-import { DRAWS_NOTHING, DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits'
-import { ExplorerTrees, type TreeDrawing, type TreeSending } from '../graph/explorer-trees'
+import type { DrawnEdit, EditDrawer, SaidSending } from '@cdd/harness/graph/drawn-edits'
+import { ExplorerTrees, type TreeDrawing } from '../graph/explorer-trees'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
 import type { SyncedSelection, WindowSync } from '../sync/window-sync'
@@ -46,13 +46,6 @@ const entryOfChosen = ({ nodeId, name, nodePath, source }: ChosenNode): Explorer
   return { ...blank, node: { ...node, name }, label: name }
 }
 
-// An edit answered is drawn on the chosen nodes already, when its send gave the node as it is now (nodeChanged) or let it
-// go (nodeRemoved), and the chosen nodes are read again after it, so its answer draws nothing more here.
-const ANSWER_DRAWN_ALREADY = (): DrawnLater => composed => composed
-
-// The drawings of the edits not answered yet, as one: each edit's tree drawing after those sent before it.
-type DrawnLater = (composed: TreeDrawing) => TreeDrawing
-
 // The nodes a person chose, in the Knowledge Graph's tree, the File Explorer's graph list or another window, in the order
 // they were pressed: the one place the page keeps them, which every tree marks and the Content Viewer shows, each with
 // its own lines and rules. A node shows once the graph answers its lines and the session its file, which says
@@ -61,15 +54,15 @@ type DrawnLater = (composed: TreeDrawing) => TreeDrawing
 export class ChosenNodes {
   private readonly graph: GraphClientGenerated
   private timer: ReturnType<typeof setTimeout> | null = null
-  private treeSending: TreeSending | null = null
-  // The tree drawings of the edits sent and not answered yet, drawn on the chosen nodes (shown).
-  private drawing: TreeDrawing = DRAWS_NOTHING
-  // How every edit sent through sending is drawn on the chosen nodes at once, taken back when it fails, and, with no tree
-  // beside the Node Editor, said Saving, Saved or why it was not saved, as every node view says it.
-  private readonly drawnHere = new DrawnEdits<TreeDrawing>(DRAWS_NOTHING, (drawing) => {
-    this.drawing = drawing
-    this.store.change(() => ({}))
-  })
+  // The tree drawings of the edits the page sent and the graph has not answered yet, from any pane, drawn on the chosen
+  // nodes (shown), in the order they were sent.
+  private drawings: TreeDrawing[] = []
+  // How the Node Editor sends an edit: through the page's one sending (PageSending), drawn at once on every pane of the
+  // page, the chosen nodes included, and said Saving, Saved, with what the edit's answer said beside it, or why it was
+  // not saved, in the Node Editor.
+  readonly editorSending: SaidSending<ExplorerTrees>
+  // How the Content Viewer sends an edit of a chosen node, through the same sending, said in the Content Viewer.
+  readonly viewerSending: SaidSending<ExplorerTrees>
 
   // showViewer turns the Content Viewer on when it is off, so a node pressed always shows; showEditor turns the Node
   // Editor on, as Edit on a node does.
@@ -79,6 +72,31 @@ export class ChosenNodes {
     private readonly showEditor: () => void = () => undefined,
   ) {
     this.graph = new GraphClientGenerated(page.api)
+    this.editorSending = page.edits.saidBy(() => this.store.change(() => ({})))
+    this.viewerSending = page.edits.saidBy(() => this.store.change(() => ({})))
+    page.edits.join(this.drawer)
+  }
+
+  // How the page draws an edit on the chosen nodes: at once, until the graph answers it; then the chosen nodes are read
+  // again, which an edit may have changed, once their pane has given the node as it is now (nodeChanged) or let it go
+  // (nodeRemoved). Saved is said as the edit answers, so a read again that is slow or fails never holds it back or turns
+  // it into a failure: that read tells its own failure.
+  private readonly drawer: EditDrawer<ExplorerTrees> = {
+    drawn: (drawing): DrawnEdit<ExplorerTrees> => {
+      this.drawings = [...this.drawings, drawing]
+      this.store.change(() => ({}))
+      const undrawn = () => {
+        this.drawings = this.drawings.filter(each => each !== drawing)
+        this.store.change(() => ({}))
+      }
+      return {
+        answered: () => {
+          undrawn()
+          void this.readAgain().catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit', { kind: 'file_display' }))
+        },
+        takenBack: undrawn,
+      }
+    },
   }
 
   get all(): ChosenNode[] {
@@ -88,8 +106,8 @@ export class ChosenNodes {
   // The chosen nodes as the Content Viewer shows them: each edit sent and not answered yet drawn on them, as the Node
   // Editor and the Knowledge Graph's tree draw it, so a node renamed shows its new name at once and a node removed goes.
   get shown(): ChosenNode[] {
-    if (this.drawing === DRAWS_NOTHING) return this.all
-    const drawn = this.drawing(new ExplorerTrees(this.all.map(entryOfChosen)))
+    if (!this.drawings.length) return this.all
+    const drawn = this.drawings.reduce((trees, drawing) => drawing(trees), new ExplorerTrees(this.all.map(entryOfChosen)))
     return this.all.flatMap(node => {
       const now = drawn.nodeOf(node.nodeId)
       return now ? [{ ...node, name: now.name, nodePath: now.path }] : []
@@ -123,47 +141,6 @@ export class ChosenNodes {
     if (window) await this.chooseIn(window, pressed)
     else this.chooseToEdit(pressed)
     this.showEditor()
-  }
-
-  // How the Node Editor and the Content Viewer send an edit: drawn on the chosen nodes at once (shown), then through the
-  // Knowledge Graph's sending, while its pane shows a tree to draw the edit on at once and to say Saving and Saved over,
-  // else said Saving and Saved, with what the edit's answer said beside it, in the Node Editor, the chosen nodes read again
-  // once the edit answers. Saved is said as the edit answers, so a read again that is slow or fails never holds it back or
-  // turns it into a failure: that read tells its own failure. It is one sending for the page's life, which asks at each
-  // edit whether a tree shows, so a view drawn before the Knowledge Graph's pane opened sends through its tree too.
-  readonly sending: TreeSending = this.pageSending()
-
-  private pageSending(): TreeSending {
-    const nodes = this
-    return {
-      // The places the tree's sending keeps while it shows, so the Node Editor names a node as the tree does.
-      get places() {
-        return (nodes.treeSending ?? nodes.drawnHere).places
-      },
-      sent: (drawing, send, answered, said) => nodes.sentHere(drawing, send, answered, said),
-    }
-  }
-
-  private readonly sentHere: TreeSending['sent'] = async (drawing, send, answered, said) => {
-    const drawnAfter: DrawnLater = composed => trees => drawing(composed(trees))
-    const tree = this.treeSending
-    if (tree) return this.drawnHere.sent(drawnAfter, () => tree.sent(drawing, send, answered, said), ANSWER_DRAWN_ALREADY)
-    const answer = await this.drawnHere.sent(drawnAfter, send, ANSWER_DRAWN_ALREADY, said)
-    await this.readAgain().catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit in the Node Editor', { kind: 'file_display' }))
-    return answer
-  }
-
-  // What the Node Editor says of its edits: nothing while a tree sends them, which says it in its own pane.
-  get saving(): Saving {
-    return this.treeSending ? { state: 'idle' } : this.drawnHere.saving
-  }
-
-  // The Knowledge Graph pane sends the Node Editor's edits through sending while it shows; the call answered stops it.
-  sendEditsThrough(sending: TreeSending): () => void {
-    this.treeSending = sending
-    return () => {
-      if (this.treeSending === sending) this.treeSending = null
-    }
   }
 
   // The node nodeId as an edit changed it, such as a rename, which gives it another name, id and path: the Node Editor

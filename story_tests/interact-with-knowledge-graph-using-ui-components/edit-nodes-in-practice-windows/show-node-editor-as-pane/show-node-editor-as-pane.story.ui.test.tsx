@@ -51,7 +51,7 @@ describe('Show Node Editor As Pane', () => {
     })
 
     it('When the Person renames Onboard to Join Up in the Node Editor', () => {
-      renamed = page.nodes.sending.sent(trees => trees, () => new Promise<string>(answered => { answer = answered }))
+      renamed = page.nodes.editorSending.sent(trees => trees, () => new Promise<string>(answered => { answer = answered }))
     })
 
     it('But the read again of the chosen nodes after the rename fails', async () => {

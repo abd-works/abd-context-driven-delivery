@@ -216,9 +216,9 @@ describe('Refactor Content Viewer To Use Practice Model Shaped UI Components', (
 
   describe("An edit drawn on the Knowledge Graph's tree is drawn in the Content Viewer too", () => {
     const server = new StoryMapServer()
-    // The Knowledge Graph's tree as its pane draws its edits (ExplorerFilter.sent): the story's entry, each edit drawn on it at once.
+    // The Knowledge Graph's tree as its pane draws the page's edits (ExplorerFilter.sending): the story's entry, joined to
+    // the page's one sending, so each edit any pane of the page makes is drawn on it at once.
     let tree = new ExplorerTrees([entryOf(NODES['add-one-book']!)])
-    const treeSending = new DrawnEdits<ExplorerTrees>(tree, shown => { tree = shown })
     let page: FilesPage
 
     afterAll(cleanup)
@@ -227,8 +227,8 @@ describe('Refactor Content Viewer To Use Practice Model Shaped UI Components', (
       page = await editedBeside(server)
     })
 
-    it("And the Knowledge Graph pane shows its tree, which sends the Node Editor's edits", () => {
-      act(() => void page.nodes.sendEditsThrough(treeSending))
+    it('And the Knowledge Graph pane shows its tree, which draws every edit the page sends', () => {
+      act(() => void new DrawnEdits<ExplorerTrees>(tree, shown => { tree = shown }, undefined, page.edits))
     })
 
     it('When the Person renames the story Add a book in the Node Editor', () => {

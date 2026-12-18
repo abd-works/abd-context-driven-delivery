@@ -3,8 +3,8 @@ import type { Held } from './held';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
-import { ExplorerTrees, carryFirstIds, type TreeDrawing, type TreeSending } from '../../shared/graph/explorer-trees';
-import { DrawnEdits, type AnswerSaid, type NodePlaces, type Saving } from '@cdd/harness/graph/drawn-edits';
+import { ExplorerTrees, carryFirstIds } from '../../shared/graph/explorer-trees';
+import { DrawnEdits, type PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
 import { entriesToReadAgain, entryAbove, practiceRoots, type ChangesShown } from './graph-changes';
@@ -59,7 +59,7 @@ interface ExplorerFilterState {
 
 // The trees the pane keeps and the filter they are read with: what the guidance panel has chosen, its only filter (the
 // person, 2026-12-15: "you can kill this we dont need connectors any more").
-export class ExplorerFilter implements TreeSending, ChangesShown {
+export class ExplorerFilter implements ChangesShown {
   constructor(private readonly state: ExplorerFilterState) {}
 
   // The trees held: those last read, with the widest node types read since, and every edit sent since drawn on them.
@@ -107,17 +107,13 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
     return this.state.saving[0];
   }
 
-  // Draws the edit on the trees at once and sends it; once it answers, draws it as its answer says the graph holds it
-  // (DrawnEdits), and what the answer said is said beside Saved. The trees are not read again: the answer names the nodes
-  // the edit made and changed, and the call that follows the session's edits reads the entries any edit changed
-  // (GraphChangesFollowed), where a whole read after every edit took 10-18 s on this repository's graph (card dd2a52877138).
-  sent<T>(drawing: TreeDrawing, send: () => Promise<T>, answered?: (answer: T) => TreeDrawing, said?: AnswerSaid<T>): Promise<T> {
-    return this.state.drawn.sent(drawing, send, answered, said);
-  }
-
-  // Where the graph names each node the trees show now, kept by the trees' sending (NodePlaces).
-  get places(): NodePlaces {
-    return this.state.drawn.places;
+  // How the tree sends an edit: drawn on the trees at once, and on every other pane of the page, then as its answer says
+  // the graph holds it (DrawnEdits), with what the answer said beside Saved. The trees are not read again: the answer
+  // names the nodes the edit made and changed, and the call that follows the session's edits reads the entries any edit
+  // changed (GraphChangesFollowed), where a whole read after every edit took 10-18 s on this repository's graph (card
+  // dd2a52877138).
+  get sending(): DrawnEdits<ExplorerTrees> {
+    return this.state.drawn;
   }
 
   // Whether no node is in what the guidance panel has chosen.
@@ -360,7 +356,8 @@ function filesNamed(count: number): string {
 // a stage turned off, or turned on again, is shown by keeping them to it in the page, with no read; any other change of
 // the filter or the files reads the trees again in place; a change of what the panel counts alone reads the counts
 // again, never the trees (card 23e0d20ab2a5). A load under way or still to start reads the trees with the newest filter.
-export function useExplorerFilter(status: LoadStatus, panelFilter: string | null, source: SessionFiles, rulesCounted = '', practicesOn: string[] | null = null): ExplorerFilter {
+// The trees join the page's sending (page) while the pane shows, so an edit made in any pane of the page is drawn on them.
+export function useExplorerFilter(status: LoadStatus, panelFilter: string | null, source: SessionFiles, page: PageSending<ExplorerTrees>, rulesCounted = '', practicesOn: string[] | null = null): ExplorerFilter {
   const latest = useRef('null');
   const filesKey = source.paths.join('\n');
   const readFor = useRef({ filter: `${panelFilter}\n${filesKey}`, counted: rulesCounted });
@@ -372,7 +369,9 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   const [, showSaving] = saving;
   const drawn = useRef<DrawnEdits<ExplorerTrees> | null>(null);
   const treesNow = useRef<ExplorerTrees>(ExplorerTrees.NONE);
-  drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { treesNow.current = shown; showTrees(shown); showSaving(said); }, carryFirstIds);
+  drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { treesNow.current = shown; showTrees(shown); showSaving(said); }, carryFirstIds, page);
+  const trees = drawn.current;
+  useEffect(() => trees.joined(), [trees]);
   const practices = useRef<string[] | null>(null);
   practices.current = practicesOn;
   const filter = new ExplorerFilter({

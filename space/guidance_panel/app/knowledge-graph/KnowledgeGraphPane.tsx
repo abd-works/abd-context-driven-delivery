@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 import type { SessionClientGenerated } from '@cdd/space/session/session';
+import type { PageSending } from '@cdd/harness/graph/drawn-edits';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useGraphLoad } from './explorer/graph-load';
 import { useGraphChangesFollowed } from './explorer/graph-changes';
@@ -13,7 +14,7 @@ import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
-import type { TreeSending } from '../shared/graph/explorer-trees';
+import type { ExplorerTrees } from '../shared/graph/explorer-trees';
 import { PanelSavingView } from '../shared/panel-saving-view';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
@@ -28,27 +29,21 @@ import { api, sync } from './graph/graph-page';
 // once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter,
 // read again too when what the panel counts changes (rulesCounted), so each node's count stands beside the panel's;
 // its rules and violations show only as the panel's rules are on (rulesShownOf). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
+// The tree joins the page's one sending of edits (edits), so an edit made in any pane of the page is drawn on it at once,
+// and one made in the tree is drawn in every other pane.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
 // onAskPanelAgain asks the guidance panel for what it has not answered, which Retry does once the pane stopped waiting for
 // it; why the panel did not answer shows on the guidance panel's error icon, never in this pane.
 // onOpenViolations opens a practice's violations in the right panel, as a press on a count in the tree asks.
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, edits, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; edits: PageSending<ExplorerTrees>; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const practices = practicesOn === null ? null : practicesOn.split(',').filter(Boolean);
-  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, rulesCounted ?? '', practices);
+  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, edits, rulesCounted ?? '', practices);
   const graph = useGraphLoad(filter, status, practices === null || patternsOn === null ? null : { practices, patterns: patternsOn });
   const following = useWindowFollowing(filter, nodes, session);
   // An edit made anywhere, such as by a chat, reads again the entries it changed (GraphChangesFollowed).
   useGraphChangesFollowed(session, filter);
-  // The Node Editor's edits are sent as the tree's own are while this pane shows: drawn on the tree at once, with
-  // Saving and Saved, then as the graph answered them (ChosenNodes.sendEditsThrough).
-  // Made once for the pane and lent once, not again on every drawing of it: each edit is sent through the filter as
-  // the pane last drew it.
-  const drawnFilter = useRef(filter);
-  drawnFilter.current = filter;
-  const sending = useMemo(() => sentAndShown(drawnFilter, nodes), [nodes]);
-  useEffect(() => nodes.sendEditsThrough(sending), [nodes, sending]);
   // What the person enters in the tree goes to the one place the page catches it, as what they enter in a node's view does.
   const caught = useEntriesCaught();
   const panelWait = usePanelWait(practicesOn === null || patternsOn === null || nodeFilter === null, onAskPanelAgain);
@@ -74,25 +69,10 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
         <p className="load-said" role="status">{status.said}</p>
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <PanelSavingView saving={filter.saving} pane="Knowledge Graph" />
-        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
+        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending: filter.sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
       </div>
     </div>
   );
-}
-
-// An edit is drawn on the tree at once and as the graph answered it (ExplorerFilter.sent); the lines of the nodes chosen,
-// which the Content Viewer shows and an edit may change, are read again once it answers, never the trees.
-function sentAndShown(filter: { current: ExplorerFilter }, nodes: ChosenNodes): TreeSending {
-  return {
-    async sent(drawing, send, answered, said) {
-      const answer = await filter.current.sent(drawing, send, answered, said);
-      void nodes.readAgain();
-      return answer;
-    },
-    get places() {
-      return filter.current.places;
-    },
-  };
 }
 
 // How long the pane waits for the guidance panel's choice before it stops showing it waits: about as long as a person

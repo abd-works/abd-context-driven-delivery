@@ -36,7 +36,7 @@ section: body
 #### Scenario: An edit drawn on the Knowledge Graph's tree is drawn in the Content Viewer too
 
 *Given* the Person chose the story *Add one book* in the Content Viewer and pressed Edit on it  
-  *And* the Knowledge Graph pane shows its tree, which sends the Node Editor's edits  
+  *And* the Knowledge Graph pane shows its tree, which draws every edit the page sends  
 *When* the Person renames the story *Add a book* in the Node Editor  
 *Then* the Knowledge Graph's tree names the story *Add a book* at once  
   *And* the Content Viewer names the story *Add a book* at once too

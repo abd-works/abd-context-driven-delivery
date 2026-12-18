@@ -33,7 +33,7 @@ export function ChosenNodesView({ page }: { page: FilesPage }) {
   const isSeveral = nodes.length > 1
   return (
     <section className="open-file" aria-label="Chosen nodes">
-      <PanelSavingView saving={page.nodes.saving} pane="Content Viewer" />
+      <PanelSavingView saving={page.nodes.viewerSending.saving} pane="Content Viewer" />
       {isSeveral ? <OpenFilesBarView page={page} /> : null}
       {nodes.map(node => (
         <NodePartView key={partKeyOf(node)} page={page} node={node} isOneOfSeveral={isSeveral} />
@@ -44,7 +44,7 @@ export function ChosenNodesView({ page }: { page: FilesPage }) {
 
 // A chosen node of a practice's kind is drawn on its practice's generated base view, as the File Explorer's graph list
 // draws one, its node read when it was chosen, so what the person enters on it reaches the page's catch and its edits
-// are sent as the page sends every chosen node's (ChosenNodes.sending); any other part, such as a folder's range, as it is.
+// are sent as the page sends every chosen node's (ChosenNodes.viewerSending); any other part, such as a folder's range, as it is.
 function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean }) {
   const graphNode = node.source?.node
   const kind = graphNode ? NODE_VIEWS.of(graphNode) : null
@@ -52,7 +52,7 @@ function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: C
   const part = <NodePartLinesView page={page} node={node} isOneOfSeveral={isOneOfSeveral} />
   if (!kind || !BaseView) return part
   return (
-    <EditsSentThrough sending={page.nodes.sending}>
+    <EditsSentThrough sending={page.nodes.viewerSending}>
       <BaseView node={READ_WHEN_CHOSEN} kind={kind.tools}>
         {() => part}
       </BaseView>
@@ -147,7 +147,7 @@ function NodeHeadView({ page, node, isOneOfSeveral, isCollapsed }: { page: Files
         </button>
       ) : null}
       {graphNode ? (
-        <NodeNameView node={{ ...graphNode, node_id: node.nodeId, name: node.name, path: node.nodePath || graphNode.path }} editing={filesPageEditing(page, page.nodes.sending)}>
+        <NodeNameView node={{ ...graphNode, node_id: node.nodeId, name: node.name, path: node.nodePath || graphNode.path }} editing={filesPageEditing(page, page.nodes.viewerSending)}>
           <span className="chosen-node-name">{node.name}</span>
         </NodeNameView>
       ) : (

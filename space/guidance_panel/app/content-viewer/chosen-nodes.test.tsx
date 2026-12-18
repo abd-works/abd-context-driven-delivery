@@ -5,7 +5,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import { NodePlaces } from '@cdd/harness/graph/drawn-edits'
+import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits'
+import { blankExplorerEntryData } from '@cdd/harness/graph/graph'
+
+import { ExplorerTrees, type TreeDrawing } from '../shared/graph/explorer-trees'
 
 import { FilesPage } from '../shared/files/files-page'
 import { linkTo } from '../shared/files/panel-of-files'
@@ -281,38 +284,65 @@ describe('Show Node Editor As Pane', () => {
   // saved, through a shared sending of its own (DrawnEdits), as every node view says it.
   describe('with no tree beside it', () => {
     it('should say Saving while an edit is unanswered', () => {
-      void page.nodes.sending.sent(trees => trees, () => new Promise(() => {}))
-      expect(page.nodes.saving).toEqual({ state: 'saving' })
+      void page.nodes.editorSending.sent(trees => trees, () => new Promise(() => {}))
+      expect(page.nodes.editorSending.saving).toEqual({ state: 'saving' })
     })
 
     it('should say Saved once the edit answers', async () => {
-      await page.nodes.sending.sent(trees => trees, async () => 'answered')
-      expect(page.nodes.saving).toEqual({ state: 'saved' })
+      await page.nodes.editorSending.sent(trees => trees, async () => 'answered')
+      expect(page.nodes.editorSending.saving).toEqual({ state: 'saved' })
     })
 
     // From the review of e2baba0d1aa1: the read again of the chosen nodes ran inside the save, so a slow read held Saved
     // back and a failed one said the saved edit was not saved.
     it('should say Saved once the edit answers while the chosen nodes are still read again', async () => {
       vi.spyOn(page.nodes, 'readAgain').mockReturnValue(new Promise(() => {}))
-      void page.nodes.sending.sent(trees => trees, async () => 'answered')
-      await waitFor(() => expect(page.nodes.saving).toEqual({ state: 'saved' }))
+      void page.nodes.editorSending.sent(trees => trees, async () => 'answered')
+      await waitFor(() => expect(page.nodes.editorSending.saving).toEqual({ state: 'saved' }))
     })
 
     it('should say Saved when the edit answered and only the read again failed', async () => {
       vi.spyOn(page.nodes, 'readAgain').mockRejectedValue(new Error('the graph did not answer'))
-      await page.nodes.sending.sent(trees => trees, async () => 'answered')
-      expect(page.nodes.saving).toEqual({ state: 'saved' })
+      await page.nodes.editorSending.sent(trees => trees, async () => 'answered')
+      expect(page.nodes.editorSending.saving).toEqual({ state: 'saved' })
     })
 
     it('should say why an edit was not saved', async () => {
-      await page.nodes.sending.sent(trees => trees, async () => { throw new Error('the rename was refused') }).catch(() => undefined)
-      expect(page.nodes.saving).toEqual({ state: 'failed', reason: 'the rename was refused' })
+      await page.nodes.editorSending.sent(trees => trees, async () => { throw new Error('the rename was refused') }).catch(() => undefined)
+      expect(page.nodes.editorSending.saving).toEqual({ state: 'failed', reason: 'the rename was refused' })
     })
 
-    it('should say nothing of its own while a tree sends its edits', () => {
-      page.nodes.sendEditsThrough({ sent: () => new Promise(() => {}), places: new NodePlaces() })
-      void page.nodes.sending.sent(trees => trees, () => new Promise(() => {}))
-      expect(page.nodes.saving).toEqual({ state: 'idle' })
+  })
+
+  // The page sends every edit once (PageSending), whichever pane makes it: each pane showing nodes joins it with its own
+  // drawing, so an edit made in the Node Editor is drawn at once in the Knowledge Graph's tree and the File Explorer's
+  // graph list too, and the pane that made it alone says Saving (card 5257b958bc64, B10).
+  describe('with a tree and the File Explorer\'s graph list joined to the page\'s sending', () => {
+    const entry = { ...blankExplorerEntryData(), label: 'Add one book', node: { ...blankExplorerEntryData().node, node_id: 'add-one-book', name: 'Add one book' } }
+    const removedAll: TreeDrawing = () => new ExplorerTrees([])
+    let tree: ExplorerTrees
+    let treeSaving: Saving
+
+    beforeEach(() => {
+      tree = new ExplorerTrees([entry])
+      treeSaving = { state: 'idle' }
+      new DrawnEdits(tree, (shown, saving) => { tree = shown; treeSaving = saving }, undefined, page.edits)
+      page.graph.edits.read(new ExplorerTrees([entry]), page.graph.edits.reading())
+    })
+
+    it('should draw an edit made in the Node Editor at once in the tree and the graph list', () => {
+      void page.nodes.editorSending.sent(removedAll, () => new Promise(() => {}))
+      expect([tree.entries, page.state.graph.trees]).toEqual([[], []])
+    })
+
+    it('should say Saving in the Node Editor alone', () => {
+      void page.nodes.editorSending.sent(removedAll, () => new Promise(() => {}))
+      expect([page.nodes.editorSending.saving, treeSaving, page.state.graph.saving]).toEqual([{ state: 'saving' }, { state: 'idle' }, { state: 'idle' }])
+    })
+
+    it('should take the edit back in the tree and the graph list when the graph refuses it', async () => {
+      await page.nodes.editorSending.sent(removedAll, async () => { throw new Error('the remove was refused') }).catch(() => undefined)
+      expect([tree.entries.length, page.state.graph.trees?.length]).toEqual([1, 1])
     })
   })
 })
