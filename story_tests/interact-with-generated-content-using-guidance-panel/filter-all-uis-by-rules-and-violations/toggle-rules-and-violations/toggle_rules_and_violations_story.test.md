@@ -125,3 +125,11 @@ An agent, or a page that lists no session's files, reads a file without the file
 *Then* ++ticket code++ shows, beside its own broken rules, those only the rules that compare files find, such as operation-has-a-proving-test on ++Ticket.activate++  
 *When* the Person opens ++board code++ with Cross-file on while the read of every file it begins is still under way  
 *Then* ++board code++ shows its text and its broken rules in one read, under a second, without waiting for that read of every file, and says the read is under way
+
+#### Scenario: Turn Rules off so no rule is read or counted
+
+*Given* the guidance panel shows Rules on and each practice's count of violations  
+*When* the Person turns Rules off in the guidance panel  
+*Then* the session keeps Rules off, every practice's count shows 0, and no pane reads a file with its rules or shows a broken rule on a node  
+*When* the Person turns Rules on again  
+*Then* the counts and the broken rules show as before

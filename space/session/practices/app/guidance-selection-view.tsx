@@ -7,7 +7,7 @@ import { PracticeViolationsView } from './practice-violations-view'
 import { StageSelectionView } from './stage-selection-view'
 
 // The part of the selection a press toggles, as Session.toggle_guidance names it.
-export type SelectionPart = 'stage' | 'practice' | 'format' | 'master' | 'files' | 'rules' | 'rule' | 'cross_file'
+export type SelectionPart = 'stage' | 'practice' | 'format' | 'master' | 'files' | 'rules' | 'rule' | 'cross_file' | 'rules_counted'
 
 type GuidanceSelectionViewProps = {
   selection: GuidanceSelectionData | null
@@ -17,7 +17,8 @@ type GuidanceSelectionViewProps = {
 
 // The session's guidance selection: its stages, then its practices, each chip with the one count of its violations over
 // the fidelities the stages turn on (PracticeViolationsView), then the format groups the fidelities they cover
-// offer, each group hidden while it has nothing to show, then which files every pane shows, then Cross-file.
+// offer, each group hidden while it has nothing to show, then which files every pane shows, then Rules, which turns
+// every count and show of a broken rule off for the session, then Cross-file.
 export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }: GuidanceSelectionViewProps) {
   if (!selection) return null
   return (
@@ -43,6 +44,9 @@ export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }:
         </div>
       )}
       <FilesShownView selection={selection} onShow={name => onToggle('files', name)} />
+      <button type="button" className="cross-file-toggle rules-counted-toggle" aria-pressed={selection.are_rules_counted} title="Rules: count and show broken rules in every pane; off, no rule is read or counted, so the panes show the graph alone" onClick={() => onToggle('rules_counted', '')}>
+        Rules
+      </button>
       <button type="button" className="cross-file-toggle" aria-pressed={selection.is_cross_file} title="Cross-file: the rules that link files and practices, beside each file's own; the graph reads the whole working copy first, which takes far longer" onClick={() => onToggle('cross_file', '')}>
         Cross-file
       </button>

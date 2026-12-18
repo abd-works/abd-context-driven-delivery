@@ -54,6 +54,8 @@ class SessionRulesChosen:
         """Each violation of the rules called slugs the session's live graph holds on the nodes of practice: those its
         checks found or its saved graph kept, and those each file's own read found (*SessionGraph.violations_held*).
         It never makes a graph, reads a file or runs a rule, so the panel never waits for one."""
+        if not self.are_counted:
+            return []
         wanted = set(slugs)
         return [violation for violation in self._session.session_graph.violations_held(practice) if violation.rule in wanted]
 
@@ -61,7 +63,7 @@ class SessionRulesChosen:
         """Whether every pane shows violation: its rule is on, in the collection of its practice that holds it, and, for
         a rule only the whole working copy finds, Cross-file is on. A rule no collection of the session's practices
         holds, such as a scanner's, shows while any collection of its practice is on."""
-        if violation.runs_over_all and not self.is_cross_file:
+        if not self.are_counted or (violation.runs_over_all and not self.is_cross_file):
             return False
         output = self._session.own_practices.get(violation.practice)
         if output is None:
@@ -74,6 +76,20 @@ class SessionRulesChosen:
         if not holding:
             return any(self.collection_on(collection.key) for collection in collections)
         return any(self.collection_on(collection.key) and not self.rule_off(collection[violation.rule].key) for collection in holding)
+
+    @property
+    def are_counted(self) -> bool:
+        """Whether the session counts and shows violations of rules at all (Rules, in the guidance panel): on until the
+        person turns it off, to see the panes without any rule read or counted. While off, no violation is handed over
+        (``violations_of``) and none shows (``shows``), whatever collection is on."""
+        return self._fields.rules_counted
+
+    def count(self, is_on: bool) -> None:
+        """Turn Rules on or off: whether the session counts and shows violations of rules at all."""
+        def turned(fields) -> None:
+            fields.guidance.rules_counted = is_on
+
+        self._changed(turned, f"rules turned {'on' if is_on else 'off'}")
 
     @property
     def _fields(self):

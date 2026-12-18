@@ -221,6 +221,15 @@ class SelectionFields:
     def version(self, number: int) -> None:
         self._raw["version"] = number
 
+    @property
+    def rules_counted(self) -> bool:
+        """Whether the session counts and shows violations of rules at all: yes until the person turns Rules off."""
+        return bool(self._raw.get("rules_counted", True))
+
+    @rules_counted.setter
+    def rules_counted(self, is_on: bool) -> None:
+        self._raw["rules_counted"] = is_on
+
 
 class SessionFields:
     """What one session.json holds, each field typed: the session's name, title, scope, workpath, tags, overlays, parent

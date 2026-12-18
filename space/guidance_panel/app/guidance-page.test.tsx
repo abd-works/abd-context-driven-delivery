@@ -61,7 +61,7 @@ const rulesOf = (on: string[]) =>
 const CHECKOUT_CHAT: ChatData = { id: 'checkout-chat', name: 'checkout', is_busy: false, folder: WORKTREE };
 const BILLING_CHAT: ChatData = { id: 'billing-chat', name: 'billing', is_busy: true, folder: REPOSITORY };
 const session = (name: string, root: string) => ({ name, session_file: name, root, repo_name: 'abd-cdd' }) as SessionData;
-const selection = (version: number, on: string[], stages: string[] = ['Specification'], rulesOn: string[] = [], isCrossFile = false): GuidanceSelectionData => ({
+const selection = (version: number, on: string[], stages: string[] = ['Specification'], rulesOn: string[] = [], isCrossFile = false, areRulesCounted = true): GuidanceSelectionData => ({
   version,
   is_stage_chosen: true,
   stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map((title) => ({ name: title.toLowerCase(), title, is_selected: stages.includes(title) })),
@@ -79,6 +79,7 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
   files_shown: 'session',
   rules: rulesOf(rulesOn),
   is_cross_file: isCrossFile,
+  are_rules_counted: areRulesCounted,
   change_count: 0,
   changes_mark: '',
   commands: {},
@@ -110,6 +111,7 @@ class GuidancePageServer {
   // The collections of rules turned on and Cross-file, as the session keeps them, and how many presses changed them.
   rulesOn: string[] = [];
   isCrossFile = false;
+  areRulesCounted = true;
   presses = 0;
   // The page's waiting reads of a session's selection, each answered once the selection changes elsewhere.
   waitingReads: { session: string; answered: (selection: GuidanceSelectionData) => void }[] = [];
@@ -204,8 +206,9 @@ class GuidancePageServer {
       const named = String(body.name);
       if (body.part === 'rules') this.rulesOn = this.rulesOn.includes(named) ? this.rulesOn.filter((key) => key !== named) : [...this.rulesOn, named];
       if (body.part === 'cross_file') this.isCrossFile = !this.isCrossFile;
+      if (body.part === 'rules_counted') this.areRulesCounted = !this.areRulesCounted;
       this.presses += 1;
-      const pressed = selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile);
+      const pressed = selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile, this.areRulesCounted);
       const rules = pressed.rules.map((each) => (each.key === 'clean_engineering/code' ? { ...each, violation_count: this.codeCountAfterPress } : each));
       return { ...pressed, rules, files_shown: body.part === 'files' ? body.name : 'session' };
     }
@@ -508,6 +511,17 @@ describe('the guidance panel choosing which rules every pane shows and where fix
       ['DDD', '0', 'violation-count'],
       ['BDD', '0', 'violation-count'],
     ]);
+  });
+
+  // The person, 2026-12-17: "we need a turn rules off button so we can isolate the issues without calculating rule
+  // counts all the time".
+  it('should draw Rules on, and turn it off in the session when pressed', async () => {
+    await openPage();
+    const rules = await within(panel()).findByRole('button', { name: 'Rules' });
+    const before = rules.getAttribute('aria-pressed');
+    await userEvent.click(rules);
+    await waitFor(() => expect(within(panel()).getByRole('button', { name: 'Rules' }).getAttribute('aria-pressed')).toBe('false'));
+    expect([before, server.areRulesCounted]).toEqual(['true', false]);
   });
 
   it('should draw Cross-file as a toggle of its own, apart from the files shown', async () => {

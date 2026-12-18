@@ -109,6 +109,9 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 + covered_stages: list[str]
 + commands: dict[str, str]
 
+//
++ are_rules_counted: bool
+
 // Telling the Session
 + changed(): None
 	-> Session.changed

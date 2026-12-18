@@ -361,3 +361,26 @@ def _(s):
         shown = sorted({violation["violation"]["rule"] for violation in world.board["violations"]})
         under_way = EVERY_FILE_UNDER_WAY in world.board["files_left"]
         expect([world.board["text"], shown, world.board_seconds < OPENS_WITHIN_SECONDS, under_way]).to(equal([BOARD_TEXT, world.board_own, True, True]))
+
+
+@shared_stories.scenario("Toggle Rules And Violations", "Turn Rules off so no rule is read or counted")
+def _(s):
+    @s.given("the guidance panel shows Rules on and each practice's count of violations")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person turns Rules off in the guidance panel")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the session keeps Rules off, every practice's count shows 0, and no pane reads a file with its rules or shows a broken rule on a node")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person turns Rules on again")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the counts and the broken rules show as before")
+    def _(world):
+        raise NotImplementedError

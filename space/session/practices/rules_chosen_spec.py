@@ -85,6 +85,23 @@ with description("the rules a session's panes show") as self:
         with it("should keep it on"):
             expect(self.chosen.is_cross_file).to(equal(True))
 
+    with it("should count rules before the person turns Rules off"):
+        expect(self.chosen.are_counted).to(equal(True))
+
+    with context("with Rules turned off"):
+        with before.each:
+            self.chosen.count(False)
+
+        with it("should keep them off in session.json"):
+            expect(SessionRulesChosen(SimpleNamespace(record=self.record)).are_counted).to(equal(False))
+
+        with it("should raise the guidance selection's version, so every open page hears it"):
+            expect(self.guidance.changes).to(equal(1))
+
+        with it("should count them again once Rules is turned on again"):
+            self.chosen.count(True)
+            expect(self.chosen.are_counted).to(equal(True))
+
     with context("with a live graph that has read the practice"):
         with before.each:
             graph = _graph("stories", [_node("verb-noun-format", "verb-noun-format"), _node("plain-english-gwt-steps")])
@@ -92,6 +109,10 @@ with description("the rules a session's panes show") as self:
 
         with it("should hand over the violations of the rules asked about"):
             expect([violation.rule for violation in self.chosen.violations_of("stories", ["verb-noun-format"])]).to(equal(["verb-noun-format", "verb-noun-format"]))
+
+        with it("should hand over none while Rules is off, never asking the graph"):
+            self.chosen.count(False)
+            expect(self.chosen.violations_of("stories", ["verb-noun-format"])).to(equal([]))
 
         with it("should hand over none of a practice it has not read"):
             expect(self.chosen.violations_of("ddd", ["verb-noun-format"])).to(equal([]))
@@ -127,6 +148,10 @@ with description("a broken rule a page of the session reads") as self:
 
         with it("should show"):
             expect(self.chosen.shows(self.found)).to(equal(True))
+
+        with it("should not show while Rules is off"):
+            self.chosen.count(False)
+            expect(self.chosen.shows(self.found)).to(equal(False))
 
         with it("should not show once its rule is turned off alone"):
             self.chosen.turn_rule_off("stories/story_map/verb-noun-format", True)

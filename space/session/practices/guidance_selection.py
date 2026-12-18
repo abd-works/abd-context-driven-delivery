@@ -40,8 +40,8 @@ _GUIDANCE_CHANGED = threading.Condition()
 
 # The part of the selection a press toggles: a stage, a practice, a format group, the format group the others follow,
 # which files every pane shows, a collection of rules, one rule, or the rules only the whole working copy finds.
-SelectionPart = Literal["stage", "practice", "format", "master", "files", "rules", "rule", "cross_file"]
-SELECTION_PARTS = ("stage", "practice", "format", "master", "files", "rules", "rule", "cross_file")
+SelectionPart = Literal["stage", "practice", "format", "master", "files", "rules", "rule", "cross_file", "rules_counted"]
+SELECTION_PARTS = ("stage", "practice", "format", "master", "files", "rules", "rule", "cross_file", "rules_counted")
 # The format group a stage's fidelities are aligned from while no person made another the master (the person,
 # 2026-12-16: "discovery --> diagram / spec-> markdown (expect UX-> claude aritifact) / imple-> code"); a master a person
 # makes is the master of every fidelity.
@@ -295,6 +295,13 @@ class GuidanceSelection:
             master.make_master()
         return groups
 
+    @property
+    @data_field
+    def are_rules_counted(self) -> bool:
+        """Whether the session counts and shows violations of rules at all (Rules): while off, every count is 0 and no
+        pane reads a file with its rules."""
+        return self._session.rules_chosen.are_counted
+
     def _stages_led_by(self, groups: list[FormatGroup]) -> dict[str, list[str]]:
         """The titles of the stages whose covered fidelities each group leads, by its label, as format alignment leads
         each fidelity from the groups chosen of those it offers; one label while every fidelity is led from the same."""
@@ -517,7 +524,7 @@ class GuidanceSelection:
         if part == "files":
             self._show_files(name)
             return self
-        if part in ("rules", "rule", "cross_file"):
+        if part in ("rules", "rule", "cross_file", "rules_counted"):
             self._turn_rules(part, name)
             return self
         if part == "master":
@@ -543,6 +550,9 @@ class GuidanceSelection:
         chosen = self._session.rules_chosen
         if part == "cross_file":
             chosen.turn_cross_file_on(not chosen.is_cross_file)
+            return
+        if part == "rules_counted":
+            chosen.count(not chosen.are_counted)
             return
         collections = self.rules
         if part == "rules":
