@@ -831,6 +831,10 @@ class FidelityGuidance(Guidance):
     """What each format it declares cannot hold and where that content is kept, as its practice document's
     ``leaves_out`` says for the format: a drawing holds no description, which stays in the markdown file. Whoever picks
     a format that holds less is told here what the file will not carry."""
+    writes_through: tuple[str, ...] = ()
+    """The fidelities of its own practice whose node tools write all it changes, as its practice document's
+    ``writes_through`` names them: Stories' hardening corrects scenarios and story tests through the scenarios and
+    acceptance tests fidelities' tools, so it declares no outputs of its own. None names any."""
     given_title: str = ""
     """The title its practice document's ``title`` gives it, where its name in words does not read as one: UX's ``ia``
     is titled Information architecture."""
@@ -859,8 +863,8 @@ class FidelityGuidance(Guidance):
 
     def _apply_settings(self, block_fields: dict[str, Any]) -> None:
         """Take the settings its block's ```yaml gives it: the stage it is in, its current format group, the files it writes
-        in each format, its worked example and what each format leaves out of it, its Clean Engineering companion, and
-        what a validate judges it on. A setting it does not know
+        in each format, its worked example and what each format leaves out of it, the fidelities it writes through, its Clean
+        Engineering companion, and what a validate judges it on. A setting it does not know
         is the reader's, such as a rules block's ``globs``, and stays unread here."""
         if "stage" in block_fields:
             self.stage = str(block_fields["stage"] or "")
@@ -882,6 +886,8 @@ class FidelityGuidance(Guidance):
             self.leaves_out = {str(Format(str(format))): str(words) for format, words in said.items()}
         if "reviews_files_of" in block_fields:
             self.reviews_files_of = tuple(str(name) for name in block_fields["reviews_files_of"] or ())
+        if "writes_through" in block_fields:
+            self.writes_through = tuple(str(name) for name in block_fields["writes_through"] or ())
         if "title" in block_fields:
             self.given_title = str(block_fields["title"] or "")
         if "short_title" in block_fields:

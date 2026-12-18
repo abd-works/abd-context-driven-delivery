@@ -16,10 +16,10 @@ from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 
 
 def writes_files_of_its_own(fidelity) -> bool:
-    """Whether the fidelity holds Guidance or Rules of its own and is not a hardening fidelity. One with only an Overview,
-    which describes it, such as BDD's hardening, is still to be written; a hardening fidelity, such as Stories', writes
-    through the node tools of the fidelities before it and into the end-to-end review's runs, never files of its own."""
-    return fidelity.stage != "hardening" and bool(fidelity.guidance or fidelity.rules.prose.strip())
+    """Whether the fidelity holds Guidance or Rules of its own and names no fidelities it writes through. One with only an
+    Overview, which describes it, such as BDD's hardening, is still to be written; one that writes only through the node
+    tools of other fidelities, as Stories' hardening says it does, has no files of its own to declare."""
+    return not fidelity.writes_through and bool(fidelity.guidance or fidelity.rules.prose.strip())
 
 
 with description("a fidelity's declared outputs") as self:
@@ -60,8 +60,8 @@ with description("a fidelity's declared outputs") as self:
             self.practices = [Stories(), Ddd(), Ux(), CleanEngineering(), Bdd()]
 
         # A fidelity with no Guidance and no Rules of its own, such as BDD's hardening, which holds only the Overview that
-        # describes it, is held empty until the person writes it, so it declares no outputs yet; a hardening fidelity
-        # declares none at all, since it writes only through the fidelities before it and the end-to-end review.
+        # describes it, is held empty until the person writes it, so it declares no outputs yet; a fidelity that says
+        # which fidelities it writes through (writes_through) declares none at all.
         with it("should leave no written fidelity without declared outputs"):
             missing = [
                 f"{type(practice).__name__}.{name}"
@@ -70,6 +70,15 @@ with description("a fidelity's declared outputs") as self:
                 if writes_files_of_its_own(fidelity) and not fidelity.outputs
             ]
             expect(missing).to(be_empty)
+
+        with it("should excuse from declaring outputs only Stories' hardening, which names the fidelities it writes through"):
+            excused = [
+                f"{type(practice).__name__}.{name}: {', '.join(fidelity.writes_through)}"
+                for practice in self.practices
+                for name, fidelity in practice.fidelities.entries.items()
+                if fidelity.writes_through
+            ]
+            expect(excused).to(equal(["Stories.hardening: scenarios, acceptance_tests"]))
 
         with it("should leave every fidelity without a root folder"):
             rooted = [

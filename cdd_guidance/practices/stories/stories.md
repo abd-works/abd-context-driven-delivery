@@ -402,6 +402,7 @@ If this change will not stay here, follow `practices/stories/stories-scenarios.m
 
 ```yaml
 stage: hardening
+writes_through: [scenarios, acceptance_tests]
 ```
 
 #### Overview
