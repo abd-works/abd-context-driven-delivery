@@ -1,6 +1,6 @@
 // The Story UI editor's views: the story map as epics, sub-epics, stories and scenarios, edited in place. The views
 // draw the map as the Python story model sends it, with each edit still saving drawn on it (StoryMapClient.shown), read
-// through the plain functions of story-map-node-reading.ts, and each card sends its edits through graph.batch with its
+// through the plain functions of story-map-node-reading.ts and web/story_ui/lanes.ts, and each card sends its edits through graph.batch with its
 // kind's generated edits (StoryMapClient.saved); nothing here holds a story map of its own.
 
 import React, { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
@@ -25,29 +25,24 @@ import { StepEdits, type StepData } from '@practices/stories/web/generated/model
 import { StoryEdits, type StoryData } from '@practices/stories/web/generated/model/story';
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map';
 import type { BatchEdit } from '@cdd/cdd-shared';
+import { canMoveUnder, delivers, epicsShown, incrementOf, isEditable, keywordOf, keywordsTaken, newStep } from './story-map-node-reading';
+import { addedAfter, headedBy, holderOf, reorderIds, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
+import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import {
   BEING_NAMED,
-  canMoveUnder,
-  delivers,
-  epicsShown,
   everyEpicByPath,
   exampleColumns,
   holds,
   idsWithin,
-  incrementOf,
   isBeingNamed,
-  isEditable,
-  keywordOf,
-  keywordsTaken,
   lanes,
-  newStep,
+  ShownInput,
+  ShownTextArea,
   storiesShown as storiesWithin,
   storyAt,
+  useShownIn,
   type NewNode,
-} from './story-map-node-reading';
-import { addedAfter, headedBy, holderOf, reorderIds, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
-import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
-import { ShownInput, ShownTextArea, useShownIn } from '@practices/stories/web/story_ui';
+} from '@practices/stories/web/story_ui';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
 // page following the open session shows the ticket activated last.

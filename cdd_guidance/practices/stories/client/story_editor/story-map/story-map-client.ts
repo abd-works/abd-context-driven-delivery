@@ -13,7 +13,7 @@ import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type ReadStarted, 
 import type { NodeEntry } from '@cdd/harness/graph/node-view'
 
 import { StoryMapApi } from './story-map-api'
-import type { NodeReference } from './story-map-node-reading'
+import type { NodeReference } from '@practices/stories/web/story_ui'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.
 export type Answer = Promise<StoryMapClient | null>
@@ -68,7 +68,7 @@ export type Moving = (named: (node: NodeReference) => NodeReference) => BatchEdi
 // The story map the Story UI shows: the one the Python story model holds in its file, which every edit changes through
 // that node's own tool, each sent through graph.batch with the edits its kind's generated {Kind}Edits make, drawn at
 // once and kept drawn, and drawn where the graph's answer names the node it made or changed. The views read the map
-// as Python sends it (shown, StoryMapData) with the plain functions of story-map-node-reading.ts; what only the page
+// as Python sends it (shown, StoryMapData) with the plain functions of story-map-node-reading.ts and web/story_ui/lanes.ts; what only the page
 // knows is here: what each edit still saving draws, the paths the graph gave nodes since the map was read, and how a
 // drag the views report as a new order becomes one move before a sibling. It holds the story map's generated client and
 // composes it, never extends it (cdd_architecture adapter-is-generated): the client held is the map as last answered,

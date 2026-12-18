@@ -16,7 +16,7 @@ import type { StoryMapData } from '@practices/stories/web/generated/model/story-
 
 import { StoryMapApi } from './story-map-api'
 import { StoryMapClient } from './story-map-client'
-import { lanes } from './story-map-node-reading'
+import { lanes } from '@practices/stories/web/story_ui'
 
 const FILE = '.context/story-map.md'
 const node = (path: string, name: string, type: string) => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, removal_question: '', path, read_path: path, source: null, practice: 'stories', file: FILE, file_named_by_tools: FILE, description_text: '' })
