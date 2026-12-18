@@ -36,7 +36,7 @@ export function GuidancePanelView({ panel, rightPanel, comments, look, failures,
       </div>
       <div className="guidance-panel-sending">
         <LookToggleView look={look} />
-        <FixSendingView fixSending={panel.fixSending.client} onChoose={(chat) => void panel.fixSending.choose(chat)} onTurn={(isOn) => void panel.fixSending.sendDirectly(isOn)} />
+        <FixSendingView fixSending={panel.panelFixSending.client} onChoose={(chat) => void panel.panelFixSending.choose(chat)} onTurn={(isOn) => void panel.panelFixSending.sendDirectly(isOn)} />
         {comments ? <SessionCommentsView comments={comments} onShowList={() => rightPanel?.showComments()} /> : null}
         <FailureIconView failures={failures} files={files} />
       </div>

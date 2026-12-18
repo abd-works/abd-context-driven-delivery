@@ -28,7 +28,7 @@ export function useSessionFiles(panel: GuidancePanel): FilesPage | null {
   const isViewing = panel.panes.isOn(CONTENT_VIEWER);
   const isShown = panel.panes.isOn(FILE_EXPLORER) || panel.panes.isOn(KNOWLEDGE_GRAPH) || isViewing;
   const page = useMemo(
-    () => (session ? new FilesPage(pageApi, new FilesLink(session, window.location.search), () => showContentViewer(panel), () => showNodeEditor(panel), panel.fixSending.client) : null),
+    () => (session ? new FilesPage(pageApi, new FilesLink(session, window.location.search), () => showContentViewer(panel), () => showNodeEditor(panel), panel.panelFixSending.client) : null),
     [session?.root, session?.name],
   );
   // A newer build of the page's server says once, where the page's failures are, that the page must be reloaded.

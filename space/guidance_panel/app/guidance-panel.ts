@@ -18,7 +18,9 @@ import { SelectionFollowed } from './selection-followed';
 export class GuidancePanel {
   readonly sessions: SessionsClientGenerated;
   readonly panes: PanelPanes;
-  readonly fixSending: PanelFixSending;
+  // Where messages go, as the panel reads and changes it; named apart from the generated client every pane sends
+  // through (fixSending), whose every call the page's server must answer (files-routes.spec).
+  readonly panelFixSending: PanelFixSending;
   readonly patterns: PanelPatterns;
   readonly selection: SelectionFollowed;
   // The session being opened, until its checkout answers; empty otherwise.
@@ -45,7 +47,7 @@ export class GuidancePanel {
     this.calls = new PanelCalls(failed);
     this.sessions = new SessionsClientGenerated(api);
     this.panes = new PanelPanes(api, this.calls);
-    this.fixSending = new PanelFixSending(api, this.calls);
+    this.panelFixSending = new PanelFixSending(api, this.calls);
     this.patterns = new PanelPatterns(api, this.calls);
     this.selection = new SelectionFollowed(api, this.calls);
   }
@@ -72,7 +74,7 @@ export class GuidancePanel {
     if (this.isLinkOpened) return this.refresh();
     const { session, panes } = this.link;
     this.isLinkOpened = true;
-    await Promise.all([this.openSessionOf(session), this.panes.open(panes), this.fixSending.read(chatOfPage())]);
+    await Promise.all([this.openSessionOf(session), this.panes.open(panes), this.panelFixSending.read(chatOfPage())]);
     this.link.opened();
   }
 
@@ -93,7 +95,7 @@ export class GuidancePanel {
   async refresh(): Promise<void> {
     if (this.opening) return;
     const filterUnread = this.openSession ? this.readMissingChoice() : Promise.resolve();
-    await Promise.all([this.readOwnSession(), this.panes.open([]), this.fixSending.read(), filterUnread]);
+    await Promise.all([this.readOwnSession(), this.panes.open([]), this.panelFixSending.read(), filterUnread]);
     await this.patterns.read();
   }
 

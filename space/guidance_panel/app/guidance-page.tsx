@@ -40,7 +40,7 @@ export function GuidancePage() {
     void panel.open();
     const comeBack = () => void panel.refresh();
     window.addEventListener('focus', comeBack);
-    const stopWatching = panel.fixSending.watch();
+    const stopWatching = panel.panelFixSending.watch();
     return () => {
       window.removeEventListener('focus', comeBack);
       stopWatching();
