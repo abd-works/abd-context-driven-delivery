@@ -260,6 +260,25 @@ describe('Show Node Editor As Pane', () => {
     }
     const storyRemoved = () => act(() => page.nodes.nodeRemoved({ node_id: 'story', path: STORY_PATH }))
 
+    // Fault 2 of the second judge of card 5257b958bc64: the chosen nodes kept a path of their own for each node an edit
+    // changed; they name each node by the page's record of places (NodePlaces), as every pane does.
+    describe('with the sub-epic above them renamed since they were pressed', () => {
+      const renamed = () => page.edits.places.movedTo('sell-books/fill-cart', { file: STORY_MAP, read_path: 'sell-books/choose-books' })
+
+      it('should leave none of them marked once the story is removed at the path the graph names it by now', async () => {
+        await pressedBehind(nodeAt('scenario', `${STORY_PATH}/add-one-book`))
+        renamed()
+        act(() => page.nodes.nodeRemoved({ node_id: 'story', path: 'sell-books/choose-books/add-book-to-cart' }))
+        expect(page.nodes.markedIn(behind)).toEqual([])
+      })
+
+      it('should show a node chosen under it at the path the graph names it by now', async () => {
+        await act(() => page.nodes.choose(nodeAt('scenario', `${STORY_PATH}/add-one-book`)))
+        renamed()
+        expect(page.nodes.shown.map(node => node.nodePath)).toEqual(['sell-books/choose-books/add-book-to-cart/add-one-book'])
+      })
+    })
+
     it('should leave none of them marked in a pane that does not drive the Content Viewer', async () => {
       await pressedBehind(nodeAt('scenario', `${STORY_PATH}/add-one-book`), nodeAt('step', `${STORY_PATH}/add-one-book/step-1`))
       storyRemoved()

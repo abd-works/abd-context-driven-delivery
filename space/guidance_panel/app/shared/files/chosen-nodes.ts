@@ -105,10 +105,14 @@ export class ChosenNodes {
 
   // The chosen nodes as the Content Viewer shows them: each edit sent and not answered yet drawn on them, as the Node
   // Editor and the Knowledge Graph's tree draw it, so a node renamed shows its new name at once and a node removed goes.
+  // Each is named by the path the page's record of places names it by now (NodePlaces), which every pane of the page names
+  // a node by, so a node under one renamed shows its new path before the chosen nodes are read again.
   get shown(): ChosenNode[] {
-    if (!this.drawings.length) return this.all
-    const drawn = this.drawings.reduce((trees, drawing) => drawing(trees), new ExplorerTrees(this.all.map(entryOfChosen)))
-    return this.all.flatMap(node => {
+    const places = this.page.edits.places
+    const named = this.all.map(node => ({ ...node, nodePath: node.nodePath && places.pathNow(node.nodePath) }))
+    if (!this.drawings.length) return named
+    const drawn = this.drawings.reduce((trees, drawing) => drawing(trees), new ExplorerTrees(named.map(entryOfChosen)))
+    return named.flatMap(node => {
       const now = drawn.nodeOf(node.nodeId)
       return now ? [{ ...node, name: now.name, nodePath: now.path }] : []
     })
@@ -143,14 +147,15 @@ export class ChosenNodes {
     this.showEditor()
   }
 
-  // The node nodeId as an edit changed it, such as a rename, which gives it another name, id and path: the Node Editor
-  // edits it as it is now, and the chosen and pressed nodes take its new id and path, so the next edit names it where it
-  // is (GitHub #271: a second rename from the Node Editor named the old path).
+  // The node nodeId as an edit changed it, such as a rename, which gives it another name and id: the Node Editor edits it
+  // as the graph answered it (GitHub #271: a second rename from the Node Editor named the old path), and the chosen and
+  // pressed nodes take its new id and name, by which they are read and marked. Their paths stay as pressed or read: each
+  // is named where it is now by the page's record of places (NodePlaces), the one record every pane names a node by.
   nodeChanged(nodeId: string, node: NodeData): void {
-    const now = (place: PressedPlace): PressedPlace => (place.nodeId === nodeId ? { nodeId: node.node_id, nodePath: node.path } : place)
+    const now = (place: PressedPlace): PressedPlace => (place.nodeId === nodeId ? { ...place, nodeId: node.node_id } : place)
     this.store.change(({ edited, nodes, pressed }) => ({
       edited: edited?.nodeId === nodeId ? { nodeId: node.node_id, name: node.name, node } : edited,
-      nodes: nodes.map(each => (each.nodeId === nodeId ? { ...each, nodeId: node.node_id, name: node.name, nodePath: node.path } : each)),
+      nodes: nodes.map(each => (each.nodeId === nodeId ? { ...each, nodeId: node.node_id, name: node.name } : each)),
       pressed: Object.fromEntries(Object.entries(pressed).map(([window, places]) => [window, places.map(now)])),
     }))
   }
@@ -158,9 +163,12 @@ export class ChosenNodes {
   // The node an edit removed, with every node under it: the Node Editor edits none of them, showing that none is
   // chosen, and no pane shows or marks them, a node still being read included, by the path it was pressed with (card
   // 7cb68d2b7fa1: a node removed with the tree's ✕ stayed in the Node Editor until another was chosen; card
-  // d0bd7ea6b8b4: the nodes under it stayed marked). A node is under it when its path starts with the removed node's path.
+  // d0bd7ea6b8b4: the nodes under it stayed marked). A node is under it when its path starts with the removed node's path,
+  // each named where the page's record of places names it now, so a node under one renamed since it was pressed goes too.
   nodeRemoved(removed: Pick<NodeData, 'node_id' | 'path'>): void {
-    const isGone = (nodeId: string, path = '') => nodeId === removed.node_id || (!!removed.path && path.startsWith(`${removed.path}/`))
+    const places = this.page.edits.places
+    const gone = removed.path && places.pathNow(removed.path)
+    const isGone = (nodeId: string, path = '') => nodeId === removed.node_id || (!!gone && !!path && places.pathNow(path).startsWith(`${gone}/`))
     this.store.change(({ edited, nodes, pressed }) => ({
       edited: edited && isGone(edited.nodeId, edited.node?.path) ? null : edited,
       nodes: nodes.filter(each => !isGone(each.nodeId, each.nodePath)),

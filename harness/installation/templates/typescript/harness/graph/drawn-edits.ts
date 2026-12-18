@@ -76,6 +76,8 @@ export class PageSending<Shown> {
   // Each pane joined, with how many places were given when the last read it shows started: every place given by then
   // it shows where the graph names it; a pane that has shown no read since it joined holds every place.
   #readThrough = new Map<EditDrawer<Shown>, number>();
+  // The path each edit still saving was made on, once for each such edit (savingOn).
+  #savingAt: string[] = [];
   // The edits sent so far, one after another, when they are sent in order: the next is sent once this settles.
   #sending: Promise<unknown> = Promise.resolve();
 
@@ -100,6 +102,29 @@ export class PageSending<Shown> {
     if (!this.#readThrough.has(pane)) return;
     this.#readThrough.set(pane, Math.max(this.#readThrough.get(pane) ?? 0, placesGiven));
     this.#letGoWhatEveryPaneRead();
+  }
+
+  // send sent, the node shown at path saving until it answers, however it answers (isSaving).
+  async savingOn<T>(path: string, send: () => Promise<T>): Promise<T> {
+    this.#savingAt.push(path);
+    try {
+      return await send();
+    } finally {
+      this.#savingAt.splice(this.#savingAt.indexOf(path), 1);
+    }
+  }
+
+  // Whether an edit made on the node shown at path is still saving, the node named where the graph names it now, so a
+  // node renamed or moved while its edit saves still shows it saving (second judge of card 5257b958bc64, fault 2: the
+  // Story UI kept the paths saving itself, each by the path its edit was made at).
+  isSaving(path: string): boolean {
+    const now = this.places.pathNow(path);
+    return this.#savingAt.some((each) => this.places.pathNow(each) === now);
+  }
+
+  // Whether any edit of the page is still saving.
+  get isSavingAny(): boolean {
+    return this.#savingAt.length > 0;
   }
 
   #letGoWhatEveryPaneRead(): void {
@@ -250,6 +275,21 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   // Where the graph names each node the page edits now, one record for every pane of the page.
   get places(): NodePlaces {
     return this.page.places;
+  }
+
+  // send sent, the node shown at path saving until it answers (PageSending.savingOn).
+  savingOn<T>(path: string, send: () => Promise<T>): Promise<T> {
+    return this.page.savingOn(path, send);
+  }
+
+  // Whether an edit made on the node shown at path is still saving, wherever the graph names it now.
+  isSaving(path: string): boolean {
+    return this.page.isSaving(path);
+  }
+
+  // Whether any edit of the page is still saving.
+  get isSavingAny(): boolean {
+    return this.page.isSavingAny;
   }
 
   // A read of the trees starting now, given back to read with the trees it answers.

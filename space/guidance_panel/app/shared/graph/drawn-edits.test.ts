@@ -333,3 +333,27 @@ describe('Edits sent at once', () => {
     expect(sentSoFar).toEqual(['sell', 'ship']);
   });
 });
+
+// Fault 2 of the second judge of card 5257b958bc64: the Story UI kept the paths of the nodes saving itself, by the path
+// each edit was made at, so a node renamed or moved while its edit saved no longer showed it saving. The page's sending
+// keeps which nodes are saving, named through its record of places.
+describe('the nodes a page has edits saving on', () => {
+  const savingUnderRenamedEpic = () => {
+    const page = new PageSending<string>();
+    let answer: (value: string) => void = () => undefined;
+    const saved = page.savingOn('sell-books/add-book', () => new Promise<string>((resolve) => { answer = resolve; }));
+    page.places.movedTo('sell-books', { file: '.context/story-map.md', read_path: 'shop-books' });
+    return { page, saved, answer: () => answer('saved') };
+  };
+
+  it('should say a node is saving at the path the graph names it by now', () => {
+    expect(savingUnderRenamedEpic().page.isSaving('shop-books/add-book')).toBe(true);
+  });
+
+  it('should say it is saving no longer once its edit answers', async () => {
+    const { page, saved, answer } = savingUnderRenamedEpic();
+    answer();
+    await saved;
+    expect([page.isSaving('shop-books/add-book'), page.isSavingAny]).toEqual([false, false]);
+  });
+});

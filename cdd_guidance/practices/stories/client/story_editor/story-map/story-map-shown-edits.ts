@@ -104,16 +104,12 @@ function moved(path: string, place: (list: MapNode[], node: MapNode) => MapNode[
   }
 }
 
-// The node at from, and every node under it, named at to, where a move to another parent put it, as the graph's answer
-// to the move names it (changed), and each increment delivering it naming it there too; a map holding nothing at from,
-// as one read after the move does, is drawn as it is.
-export function repathed(from: string, to: string): ShownEdit {
-  const moved = (path: string) => (path === from ? to : path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : path)
-  return map => {
-    if (from === to || !found(map, from)) return map
-    const named = eachList(map, list => list.map(each => (moved(each.read_path) === each.read_path ? each : { ...each, read_path: moved(each.read_path), path: moved(each.read_path) })))
-    return { ...named, increments: named.increments.map(increment => ({ ...increment, stories: increment.stories.map(story => ({ ...story, read_path: moved(story.read_path) })) })) }
-  }
+// Every node of the map, and each increment delivering it, named at the path the graph names it by now (saved: the page's
+// record of places, NodePlaces.pathNow, kept by its sending), as a rename or a move to another parent leaves a node and
+// every node under it; a node no edit moved keeps its path.
+export const namedNow: ShownEdit = (map, saved) => {
+  const named = eachList(map, list => list.map(each => (saved(each.read_path) === each.read_path ? each : { ...each, read_path: saved(each.read_path), path: saved(each.read_path) })))
+  return { ...named, increments: named.increments.map(increment => ({ ...increment, stories: increment.stories.map(story => ({ ...story, read_path: saved(story.read_path) })) })) }
 }
 
 // node put under the node carrying parent, the map's top for null, in the list of its kind (key, for a list its kind

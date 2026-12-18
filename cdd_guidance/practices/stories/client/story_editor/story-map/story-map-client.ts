@@ -13,7 +13,7 @@ import type { NodeEntry } from '@cdd/harness/graph/node-view'
 
 import { StoryMapApi } from './story-map-api'
 import type { NodeReference } from './story-map-node-reading'
-import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, repathed, shownAdded, type Adding, type ShownEdit } from './story-map-shown-edits'
+import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, namedNow, shownAdded, type Adding, type ShownEdit } from './story-map-shown-edits'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.
 export type Answer = Promise<StoryMapClient | null>
@@ -91,18 +91,17 @@ export class StoryMapClient {
   private drawnMap: StoryMapData | null = null
   // The number of the read the map held came from: a read started before it is dropped, as the shared sending drops it.
   private readShown = 0
-  // The path of the node each edit still saving was made on, once for each such edit.
-  private readonly savingPaths: string[] = []
   private addedSoFar = 0
 
-  // Whether an edit's save on the node at path is still running.
+  // Whether an edit's save on the node at path is still running, wherever the graph names the node now; the page's
+  // sending keeps which nodes are saving (DrawnEdits.isSaving).
   isSaving(path: string): boolean {
-    return this.savingPaths.includes(path)
+    return this.drawn?.isSaving(path) ?? false
   }
 
   // Whether any edit made on the page is still waiting to save or saving.
   get isSavingAny(): boolean {
-    return this.savingPaths.length > 0
+    return this.drawn?.isSavingAny ?? false
   }
 
   // What the page says of the edits sent: nothing before the first, Saving while one is unanswered, Saved once every
@@ -134,7 +133,7 @@ export class StoryMapClient {
       if (!answered) throw new NotSaved(this.whyRefused)
       return answered
     }
-    return this.sentAfterTheOthers(path, drawn, sending, () => (map, saved) => drawn(repathed(path, saved(path))(map, saved), saved))
+    return this.sentAfterTheOthers(path, drawn, sending, () => (map, saved) => drawn(namedNow(map, saved), saved))
   }
 
   // An edit of node made with its kind's generated edits (Edits, such as StoryEdits), naming the node where the graph
@@ -200,23 +199,17 @@ export class StoryMapClient {
   // drawn at once on the node at path and, once send answers, what answered draws from its answer; a refusal takes the
   // drawing back and answers null.
   private async sentAfterTheOthers<T>(path: string, shown: ShownEdit, send: () => Promise<T>, answered: (answer: T) => ShownEdit): Answer {
-    this.savingPaths.push(path)
     try {
-      await this.drawnEdits.sent(map => shown(map, (each: string) => this.places.pathNow(each)), () => this.settledOn(path, send), answer => map => answered(answer)(map, (each: string) => this.places.pathNow(each)))
+      // The node is saving from the moment the edit is made, while it waits for the edits made before it too.
+      await this.drawnEdits.savingOn(path, () => this.drawnEdits.sent(map => shown(map, (each: string) => this.places.pathNow(each)), send, answer => map => answered(answer)(map, (each: string) => this.places.pathNow(each))))
       return this
     } catch (failure) {
       // A node whose add was refused names nothing to edit: its edit is not saved, as the sending has said why.
       if (failure instanceof NotSaved || failure instanceof NodeNotAdded) return null
       throw failure
-    }
-  }
-
-  // What send answers, the node at path no longer saving once it has.
-  private async settledOn<T>(path: string, send: () => Promise<T>): Promise<T> {
-    try {
-      return await send()
     } finally {
-      this.savingPaths.splice(this.savingPaths.indexOf(path), 1)
+      // The node is saving no longer once its edit has answered and been drawn: the views draw it so.
+      this.toldViews()
     }
   }
 
@@ -246,18 +239,17 @@ export class StoryMapClient {
   // the second once the first answered, naming the node where the first put it. A node whose add was refused moves
   // nowhere, saying why; a move the graph refused is thrown as MoveRefused.
   private moved(path: string, shown: ShownEdit, batches: [Moving, ...Moving[]]): Answer {
-    return this.sentAfterTheOthers(path, shown, () => this.movesSent(path, batches), now => (now ? (map, saved) => shown(repathed(now.from, now.to)(map, saved), saved) : shown))
+    return this.sentAfterTheOthers(path, shown, () => this.movesSent(path, batches), () => (map, saved) => shown(namedNow(map, saved), saved))
   }
 
   // The batches of a move sent in turn: the path the node had and the one the first batch's answer gave it, when it
   // gave it another.
-  private async movesSent(path: string, [first, ...after]: Moving[]): Promise<{ from: string; to: string } | null> {
+  private async movesSent(path: string, [first, ...after]: Moving[]): Promise<void> {
     const from = this.places.pathNow(path)
     const refused = (why: string) => new MoveRefused(why)
     const sent = first!(node => this.places.named(node))
-    const moved = this.placedAfter(path, sent, from, await this.batched([sent], refused))
+    this.placedAfter(path, sent, from, await this.batched([sent], refused))
     for (const each of after) await this.batched([each(node => this.places.named(node))], refused)
-    return moved
   }
 
   // The node shown at path where answer to edit, sent naming it at named, put it: named there from now on, with every
