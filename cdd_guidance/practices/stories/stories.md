@@ -282,16 +282,19 @@ stage: implementation
 clean_engineering: code
 outputs:
   python:
-    - "story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.shared.py"
-    - "story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.domain.spec.py"
-    - "story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.server.spec.py"
     - "story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.py"
-    - "story_tests/{epic}/{epic_slug}.story.shared.py"
-    - "story_tests/{epic}/{epic_slug}.story.domain.spec.py"
-    - "story_tests/{epic}/{epic_slug}.story.server.spec.py"
     - "story_tests/{epic}/{story}/{story_snake}_story.test.py"
     - "{module}/{concept}_examples.py"
     - "story_tests/**/story_test.py"
+    # Read only, never written for a new story: the shared, domain and server tier files some sub-epics and epics
+    # still hold. They stay declared so the graph and the file lists keep reading their scenarios until each is moved
+    # into one story test per story; a file no fidelity declares is read by no practice.
+    - "story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.shared.py"
+    - "story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.domain.spec.py"
+    - "story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.server.spec.py"
+    - "story_tests/{epic}/{epic_slug}.story.shared.py"
+    - "story_tests/{epic}/{epic_slug}.story.domain.spec.py"
+    - "story_tests/{epic}/{epic_slug}.story.server.spec.py"
   typescript:
     - "story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.shared.ts"
     - "story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.domain.spec.ts"
@@ -338,7 +341,13 @@ Ask these before writing anything at this fidelity, then say back in plain Engli
 
 Ask which concrete case proves the outcome, which system already holds the starting state, and what a person can check when the action finishes. Write the examples from those answers.
 
-**Produce:** a story whose scenarios are written as one runnable file, `{story_snake}_story.test.{lang}` with its steps' bodies filled in, is its own acceptance test. Otherwise, per lowest sub-epic, `{sub_epic_slug}.story.shared.{lang}` registers shared scenarios; `{sub_epic_slug}.story.domain.spec.{lang}` replays them at domain tier (domain is the only tier with one layer in the filename); `{sub_epic_slug}.story.server.spec.{lang}` and other tier specs name the tier explicitly before `spec`. Markdown scenarios stay `{story_snake}_story.test.md`. Shared Given/When/Then helpers stay `story_test.py` / `story-test.ts` / `story-test.js`. Example fixtures in TypeScript and JavaScript sit in the epic's `examples/` folder (`{concept}.examples.ts`); Python ones sit beside the code they build (`{module}/{concept}_examples.py`, as `space/kanban/session_board_examples.py` does), because a story folder's name holds hyphens, which no Python import can name.
+**Produce:**
+
+- **Python:** one story test for each story, `{story_snake}_story.test.py` in the story's folder (`story_tests/{epic}/{sub-epic}/{story}/`), its scenarios written with their steps' bodies filled in. Each step calls the Python domain directly: a Given seeds state through its real owner, a When calls the domain operation it tests, the same one the MCP tool calls, and a Then asserts what that operation answered. Python is the domain, and the cdd server is a thin wrapper that hands each tool call to one domain operation, so a story test that called the domain once per layer would run the same code two or three times and prove nothing more. Write no shared, domain or server tier file for a Python story (`.story.shared.py`, `.story.domain.spec.py`, `.story.server.spec.py`): some sub-epics still hold them and are read until they are moved into one story test per story, but a new story never adds one.
+- **Python helpers:** put what several story tests share in an ordinary module they import by its package path: the named examples and the `seed_…` functions that store them sit beside the code they build (`{module}/{concept}_examples.py`, as `space/kanban/changed_artifact_examples.py` does), because a story folder's name holds hyphens, which no Python import can name. The step library stays `story_test.py`.
+- **A check that needs the real cdd server** goes where the CDD architecture's Testing section puts it, never in a Python story test: the tool spec of each `{object}.{operation}` beside its toolset, as a `*_heavy_spec.py` when it starts the real server, for the arguments a caller sends through the published schema; and, in a TypeScript application, the test that calls `{Object}Adapter` against a real cdd server on a throwaway project. A story test that starts the server to reach a Python operation it could call directly pays the server's start-up on every run and fails for reasons the story is not about.
+- **TypeScript and JavaScript:** a story whose scenarios are written as one runnable file, `{story_snake}_story.test.{lang}` with its steps' bodies filled in, is its own acceptance test. Otherwise, per lowest sub-epic, `{sub_epic_slug}.story.shared.{lang}` registers shared scenarios; `{sub_epic_slug}.story.domain.spec.{lang}` replays them at domain tier; `{sub_epic_slug}.story.server.spec.{lang}` and other tier specs name the tier explicitly before `spec`. Their example fixtures sit in the epic's `examples/` folder (`{concept}.examples.ts`), and their step library is `story-test.ts` / `story-test.js`.
+- **Markdown** scenarios stay `{story_snake}_story.test.md`.
 
 #### Guidance
 
@@ -362,7 +371,7 @@ Rough story-test index for a **partition** pass or first cut — for each story,
 
 ```yaml
 alwaysApply: false
-globs: "**/*.story.shared.*,**/*.story.domain.spec.*,**/*.story.server.spec.*,**/*.story.ui.spec.*,**/*_story.test.*,**/*story_test*,**/*story-test*,**/*-sketch.md"
+globs: "**/*.story.shared.ts,**/*.story.shared.js,**/*.story.domain.spec.ts,**/*.story.domain.spec.js,**/*.story.server.spec.ts,**/*.story.server.spec.js,**/*.story.ui.spec.*,**/*_story.test.*,**/*story_test*,**/*story-test*,**/*-sketch.md"
 ```
 
 Whenever you create, alter, or delete Spec-by-Example / acceptance tests, or production code they support. Follow these rules.

@@ -7,24 +7,24 @@
 # Acceptance tests template (Python) — refer to cdd_guidance/references/language-tools.md for tooling.
 #
 # A story test is its scenarios file in code with every step's body filled in: each Given seeds state through its
-# real owner, each When calls the domain operation it tests, each Then asserts what the product answered. The files
-# this fidelity writes, one shape each below:
+# real owner, each When calls the domain operation it tests, the same one the MCP tool calls, and each Then asserts
+# what that operation answered. A Python story test calls the Python domain directly: the cdd server only hands each
+# tool call to one domain operation, so a story test is one file for each story, never a shared file replayed at a
+# domain tier and a server tier. The files this fidelity writes, one shape each below:
 #
 # ```
 # story_tests/{epic}/{sub-epic}/
-#   {story}/{story_snake}_story.test.py          # one story, run on its own (FILE 1)
-#   {sub_epic_slug}.story.shared.py              # scenarios every tier replays (FILE 2)
-#   {sub_epic_slug}.story.domain.spec.py         # the shared scenarios on the domain objects (FILE 3)
-#   {sub_epic_slug}.story.server.spec.py         # the same scenarios through the server (FILE 3, other tier)
-# {module}/{concept}_examples.py                 # named examples, beside the code they build (FILE 4)
+#   {story}/{story_snake}_story.test.py          # one story test for each story (FILE 1)
+# {module}/{concept}_examples.py                 # named examples and their seeds, beside the code they build (FILE 2)
 #
 # # Machinery — copy once per tests tree if missing:
 #   practices/stories/templates/py/story_test.py → tests/story_test.py
 # ```
 #
-# Write a story as FILE 1 when one tier proves it; write FILES 2 and 3 when the sub-epic's stories run at more than
-# one tier, so each tier replays one copy of the steps. Python examples sit beside the code they build, because a
-# story folder's name holds hyphens, which no Python import can name.
+# What several story tests share sits in an ordinary module they import by its package path, such as the examples
+# module beside the code it builds, because a story folder's name holds hyphens, which no Python import can name. A
+# check that needs the real cdd server is no story test: it is the tool spec beside the toolset, a *_heavy_spec.py when
+# it starts the server.
 
 # FILE 1: story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.py
 from expects import equal, expect
@@ -51,28 +51,7 @@ with story("{Story Verb–Noun}"):
             expect(self.refusal.value).to(equal(None))
 
 
-# FILE 2: story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.shared.py
-# Steps reach the product only through the world a tier hands them, so every tier replays the same steps.
-def {story_snake}(world) -> None:
-    with story("{Story Verb–Noun}"):
-        with scenario("{actor} {does the main flow}"):
-            with given("{the state the scenario starts from}"):
-                world.seed(STORED_{EXAMPLE})
-            with when("{actor} {does the action}"):
-                world.answer = world.{ClassName}.load(STORED_{EXAMPLE}.identity).{operation}(STORED_{EXAMPLE}.value)
-            with then("{the outcome a person can check}"):
-                expect(world.answer.{property}).to(equal(STORED_{EXAMPLE}.expected))
-
-
-# FILE 3: story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.domain.spec.py (server: .story.server.spec.py)
-# The tier names its world: the domain objects themselves, or the same operations through the server.
-from {sub_epic_slug}_story_shared import {story_snake}
-from {module}.{tier}_world import {Tier}World
-
-{story_snake}({Tier}World())
-
-
-# FILE 4: {module}/{concept}_examples.py — one named example for each example the scenarios name.
+# FILE 2: {module}/{concept}_examples.py — one named example for each example the scenarios name.
 STORED_{EXAMPLE} = {ClassName}Example(identity="{id}", value="{value}", expected="{expected}")
 
 

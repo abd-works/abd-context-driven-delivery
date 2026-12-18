@@ -37,17 +37,21 @@ with description("a fidelity's declared outputs") as self:
         with before.each:
             self.outputs = Stories().fidelities["acceptance_tests"].outputs
 
-        with it("should list the sub-epic's three tier files and a story's one runnable file first"):
-            expect([path.rsplit("/", 1)[-1] for path in self.outputs["python"][:4]]).to(equal([
-                "{sub_epic_slug}.story.shared.py", "{sub_epic_slug}.story.domain.spec.py",
-                "{sub_epic_slug}.story.server.spec.py", "{story_snake}_story.test.py",
+        with it("should list a story's one story test first, for a story under a sub-epic and one directly under an epic"):
+            expect(self.outputs["python"][:2]).to(equal([
+                "story_tests/{epic}/{sub-epic}/{story}/{story_snake}_story.test.py",
+                "story_tests/{epic}/{story}/{story_snake}_story.test.py",
             ]))
 
-        with it("should list the same four files for an epic that holds its stories directly, then the examples files and the step library"):
-            expect(self.outputs["python"][4:]).to(equal([
-                "story_tests/{epic}/{epic_slug}.story.shared.py", "story_tests/{epic}/{epic_slug}.story.domain.spec.py",
-                "story_tests/{epic}/{epic_slug}.story.server.spec.py", "story_tests/{epic}/{story}/{story_snake}_story.test.py",
-                "{module}/{concept}_examples.py", "story_tests/**/story_test.py",
+        with it("should list the examples files and the step library next"):
+            expect(self.outputs["python"][2:4]).to(equal(["{module}/{concept}_examples.py", "story_tests/**/story_test.py"]))
+
+        # Some sub-epics and epics still hold a shared, domain and server tier file; they stay declared, last, so the
+        # graph keeps reading their scenarios until each is moved into one story test per story.
+        with it("should list the shared, domain and server tier files last, read until they are moved"):
+            expect([path.rsplit("/", 1)[-1] for path in self.outputs["python"][4:]]).to(equal([
+                "{sub_epic_slug}.story.shared.py", "{sub_epic_slug}.story.domain.spec.py", "{sub_epic_slug}.story.server.spec.py",
+                "{epic_slug}.story.shared.py", "{epic_slug}.story.domain.spec.py", "{epic_slug}.story.server.spec.py",
             ]))
 
     with context("with every practice loaded"):
