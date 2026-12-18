@@ -10,10 +10,9 @@ import { delivered, enteredOn, movedAfter, movedBefore, movedInOrder, movedUnder
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type ReadStarted, type Saving } from '@cdd/harness/graph/drawn-edits'
-import type { NodeEntry } from '@cdd/harness/graph/node-view'
+import type { NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 
 import { StoryMapApi } from './story-map-api'
-import type { NodeReference } from '@practices/stories/web/story_ui'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.
 export type Answer = Promise<StoryMapClient | null>

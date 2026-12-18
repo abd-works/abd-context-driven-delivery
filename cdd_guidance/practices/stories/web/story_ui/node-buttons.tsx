@@ -3,7 +3,7 @@
 // app's, handed in.
 import type React from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { NodeRemoval, type RemovableNode, type RemovalAsked } from '@cdd/harness/graph/node-view';
+import { NodeNaming, NodeRemoval, type RemovableNode, type RemovalAsked } from '@cdd/harness/graph/node-view';
 
 // An add: onAdd shows the new node's card where the add puts it; a double-click on the button opens nothing behind it.
 export function AddButton({ className, title, buttonLabel = '+', style, onAdd }: {
@@ -26,9 +26,9 @@ export function AddButton({ className, title, buttonLabel = '+', style, onAdd }:
   );
 }
 
-// The name field of a new node, on its card where the add put it, focused as it shows. Enter names it with what was
-// typed, which may be nothing; Escape drops it. Leaving the field names it when a name was typed and drops it when none
-// was, so a stray click away never leaves a card nobody named. Each field names or drops its node once.
+// The name field of a new node, on its card where the add put it, focused as it shows: the Story UI's look of the base's
+// one naming of a node being added (NodeNaming), which names it on Enter or on leaving with a name typed, and drops it on
+// Escape or on leaving with none.
 export function NewNameField({ kind, placeholder, className, onNamed, onDropped }: {
   kind: string;
   placeholder: string;
@@ -36,31 +36,23 @@ export function NewNameField({ kind, placeholder, className, onNamed, onDropped 
   onNamed: (name: string) => void;
   onDropped: () => void;
 }) {
-  const [typed, setTyped] = useState('');
-  const settled = useRef(false);
-  const once = (act: () => void) => {
-    if (settled.current) return;
-    settled.current = true;
-    act();
-  };
-  const named = (name: string) => once(() => onNamed(name.trim()));
-  const dropped = () => once(onDropped);
   return (
-    <input
-      className={`${className} new-node-name`}
-      aria-label={`Name of the new ${kind}`}
-      autoFocus
-      placeholder={placeholder}
-      value={typed}
-      onClick={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
-      onChange={(e) => setTyped(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); named(typed); }
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dropped(); }
-      }}
-      onBlur={() => (typed.trim() ? named(typed) : dropped())}
-    />
+    <NodeNaming onNamed={onNamed} onDropped={onDropped}>
+      {(naming) => (
+        <input
+          className={`${className} new-node-name`}
+          aria-label={`Name of the new ${kind}`}
+          autoFocus
+          placeholder={placeholder}
+          value={naming.typed}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onChange={(e) => naming.typedAs(e.target.value)}
+          onKeyDown={naming.keyPressed}
+          onBlur={naming.left}
+        />
+      )}
+    </NodeNaming>
   );
 }
 

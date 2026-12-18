@@ -19,7 +19,7 @@ import { ScenarioEdits, type ScenarioData } from '@practices/stories/web/generat
 import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
-import { EntriesCaughtBy, removalAsked, type NodeEntered } from '@cdd/harness/graph/node-view'
+import { EntriesCaughtBy, referenceOf, removalAsked, type NodeEntered, type NodeReference } from '@cdd/harness/graph/node-view'
 import { StoryMapClientGenerated, type FormatStateData, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { shownAdding, type StepKeyword } from '@practices/stories/web/stories-on-the-map'
 
@@ -27,7 +27,7 @@ import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, S
 import { StoryMapClient } from './story-map-client'
 import { EnteredEdits, onMap } from './story-map-entered-edits'
 import { delivers, epicsShown, incrementOf, keywordsTaken, newStep } from './story-map-node-reading'
-import { exampleColumns, lanes, referenceOf, type NodeReference } from '@practices/stories/web/story_ui'
+import { exampleColumns, lanes } from '@practices/stories/web/story_ui'
 import { StoryMapFailures } from './story-map-failures'
 import { ScenariosFilesOpened } from './story-map-scenarios-files'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'

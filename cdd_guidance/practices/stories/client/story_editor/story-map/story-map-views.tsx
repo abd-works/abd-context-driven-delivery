@@ -7,7 +7,7 @@ import React, { Component, createContext, useCallback, useContext, useEffect, us
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 import type { FormatStateData } from '@practices/stories/web/generated/model/story-map';
 import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-views';
-import { NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
+import { BEING_NAMED, isBeingNamed, NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
@@ -32,7 +32,6 @@ import {
   AcceptanceTestsView,
   RowButtons,
   type RowOfCards,
-  BEING_NAMED,
   DescriptionField,
   ExampleCellField,
   ExampleCellShown,
@@ -41,7 +40,6 @@ import {
   exampleColumns,
   holds,
   idsWithin,
-  isBeingNamed,
   lanes,
   StepLine,
   storiesShown as storiesWithin,

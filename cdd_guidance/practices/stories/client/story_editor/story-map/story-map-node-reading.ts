@@ -11,7 +11,8 @@ import type { ScenarioData } from '@practices/stories/web/generated/model/scenar
 import type { StepData } from '@practices/stories/web/generated/model/step'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import type { StepKeyword } from '@practices/stories/web/stories-on-the-map'
-import { idsWithin, type NewNode, type NodeReference } from '@practices/stories/web/story_ui'
+import type { NodeReference } from '@cdd/harness/graph/node-view'
+import { idsWithin, type NewNode } from '@practices/stories/web/story_ui'
 
 export const STEP_KEYWORDS: readonly StepKeyword[] = ['given', 'when', 'then', 'and', 'but']
 const SCENARIO_KEYWORDS: readonly StepKeyword[] = ['given', 'when', 'then']

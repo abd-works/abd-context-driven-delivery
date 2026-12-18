@@ -214,6 +214,50 @@ export function removalAsked(node: { name: string; type_label: string; removal_q
   return `Delete the ${kind} "${node.name}"? Are you sure?`
 }
 
+// What a tool names a node by: the file the graph read it from and its path there.
+export type NodeReference = { file: string; read_path: string }
+
+// What a tool names node by, and nothing else of it.
+export const referenceOf = (node: NodeReference): NodeReference => ({ file: node.file, read_path: node.read_path })
+
+// The path a page shows a new node with while the person types its name, before its add is sent.
+export const BEING_NAMED = 'being-named'
+
+// Whether node is the new node the person is still naming, which nothing has been sent for yet.
+export const isBeingNamed = (node: { read_path: string }): boolean => node.read_path === BEING_NAMED
+
+// The name field of a node being added, as a page's look over it reads it: what was typed, typedAs as the person types,
+// keyPressed for each key, and left when the field loses the focus.
+export type NodeNamed = {
+  typed: string
+  typedAs(text: string): void
+  keyPressed(event: { key: string; preventDefault(): void; stopPropagation(): void }): void
+  left(): void
+}
+
+// The one way every page names a node being added: Enter names it with what was typed, trimmed, which may be nothing;
+// Escape drops it. Leaving the field names it when a name was typed and drops it when none was, so a stray click away
+// never leaves a node nobody named. It names or drops its node once; each page draws only its own look (children).
+export function NodeNaming({ onNamed, onDropped, children }: { onNamed: (name: string) => void; onDropped: () => void; children: (naming: NodeNamed) => ReactNode }): ReactNode {
+  const [typed, setTyped] = useState('')
+  const settled = useRef(false)
+  const once = (act: () => void) => {
+    if (settled.current) return
+    settled.current = true
+    act()
+  }
+  const named = () => once(() => onNamed(typed.trim()))
+  const dropped = () => once(onDropped)
+  const keyPressed: NodeNamed['keyPressed'] = (event) => {
+    if (event.key !== 'Enter' && event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.key === 'Enter') named()
+    else dropped()
+  }
+  return children({ typed, typedAs: setTyped, keyPressed, left: () => (typed.trim() ? named() : dropped()) })
+}
+
 // A node that can be asked about before it is removed: its name, its kind and the question its Python node says.
 export type RemovableNode = { name: string; type_label: string; removal_question: string }
 
