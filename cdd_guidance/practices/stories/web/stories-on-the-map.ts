@@ -200,6 +200,9 @@ export function stepsInOrder(scenario: ScenarioData): StepInOrder[] {
   return scenario.steps.map(step => inOrder(step, scenario.steps, false))
 }
 
+// Whether lane, drawn under the top epic top, is the lane of top's own stories, which is top itself.
+export const isEpicsOwnLane = (top: EpicData, lane: EpicData): boolean => lane.read_path === top.read_path
+
 // The stories opening a lane opens: in an epic's own lane only the epic's own stories, else every story the lane's epic
 // holds at any depth.
 export const storiesOpenedWith = (lane: EpicData, isEpicsOwnLane: boolean): StoryData[] => (isEpicsOwnLane ? lane.stories : storiesShown(lane))
@@ -219,6 +222,9 @@ export function delivers(increment: IncrementData, story: NodeReference): boolea
 export function incrementOf(increments: IncrementData[], story: NodeReference): IncrementData | undefined {
   return increments.find(increment => delivers(increment, story))
 }
+
+// Which stories the Unassigned band shows: those no increment of increments delivers.
+export const unassignedIn = (increments: IncrementData[]) => (story: NodeReference): boolean => !incrementOf(increments, story)
 
 // A new step of scenario with keyword, any of the five: drawn last in the scenario at once, and put where Python puts
 // it, an And or But chained onto the scenario's last step and a Given while it has none (Scenario.new_step).

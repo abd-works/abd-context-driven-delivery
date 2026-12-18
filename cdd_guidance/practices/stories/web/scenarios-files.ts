@@ -28,6 +28,14 @@ export const ScenariosFilesContext = createContext<ScenariosFilesOpened | null>(
 // A story as the map of one of its scenarios files holds it, edited through that map.
 export type StoryOnItsMap = { map: StoryMapClient; story: StoryData }
 
+// The maps an opened story's scenarios are drawn through, the story map's own first and then each scenarios file's, and
+// the one a new scenario is added through: the first scenarios file, else the story map's own story, which writes the
+// story its first scenarios file.
+export function storyOnEveryMap(map: StoryMapClient, story: StoryData, inFiles: StoryOnItsMap[]): { holders: StoryOnItsMap[]; addedTo: StoryOnItsMap } {
+  const onMap = { map, story }
+  return { holders: [onMap, ...inFiles], addedTo: inFiles[0] ?? onMap }
+}
+
 // The story as each of its scenarios files holds it, read when the story is opened while its scenarios are shown, and
 // again only when an edit made elsewhere names the story or a node under it, each edited through its file's own map and
 // drawn again when that map answers an edit. A file that holds no story at the story's path shows nothing, and no file

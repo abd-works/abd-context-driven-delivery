@@ -35,6 +35,17 @@ export class MapDrops {
     this.#storiesByPath = new Map(epics.flatMap(storiesShown).map(story => [story.read_path, story] as const))
   }
 
+  // Whether a drag of kind lands in a lane that holds no story yet: only a story does, since a lane's place is for stories.
+  landsInEmptyLane(kind: DragKind | null): boolean {
+    return kind === 'story'
+  }
+
+  // Whether a drag of kind over a lane shows it landing inside the lane: an epic or a sub-epic does, never a story, which
+  // lands among the lane's stories.
+  landsInside(kind: DragKind | null | undefined): boolean {
+    return kind !== 'story'
+  }
+
   // The story at path the page draws; none when it draws none there.
   storyAt(path: string): StoryData | undefined {
     return this.#storiesByPath.get(path)

@@ -56,6 +56,19 @@ describe('a lane of the story map folded', () => {
   })
 })
 
+describe('everything on the map shown and folded at once', () => {
+  it('should unfold every card and increment, unfold Unassigned and open every story, whatever was folded (Expand All)', () => {
+    const was = new MapOpened(new Set(), new Set(['top', 'top/sub', 'inc']), true)
+    const shown = was.everythingShown(['top', 'top/sub'], [{ read_path: 'inc' } as IncrementData], ['top/sub/one'])
+    expect({ folded: [...shown.folded], unassigned: shown.isUnassignedFolded, opened: [...shown.opened] }).toEqual({ folded: [], unassigned: false, opened: ['top/sub/one'] })
+  })
+
+  it('should fold every top epic and close every card (Collapse All)', () => {
+    const folded = NONE.opening(['top/sub/one']).everythingFolded([epic('top'), epic('other')])
+    expect({ folded: [...folded.folded], opened: [...folded.opened] }).toEqual({ folded: ['top', 'other'], opened: [] })
+  })
+})
+
 describe('an increment folded and focused on the map', () => {
   const PICKING = epic('top/fill/pick', [], ['top/fill/pick/choose'])
   const MAP = [epic('top', [epic('top/fill', [PICKING]), epic('top/pay')]), epic('ship', [epic('ship/pack', [], ['ship/pack/box'])])]

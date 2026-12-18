@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import { StoryMapClient } from '@practices/stories/web/story-map-client'
-import { scenariosFilesOpened, ScenariosFilesContext, useStoryInScenariosFiles, type ScenariosFilesOpened } from '@practices/stories/web/scenarios-files'
+import { scenariosFilesOpened, ScenariosFilesContext, storyOnEveryMap, useStoryInScenariosFiles, type ScenariosFilesOpened } from '@practices/stories/web/scenarios-files'
 import { AnsweringApi, CHECKOUT_FLOW, FILE, OPEN_STORY_UI, batchAnswered, enteredRename, json, rowsOf, storyNamed } from './story-map-spec-support'
 
 const SCENARIOS_FILE = 'story_tests/move-work-forward-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md'
@@ -27,6 +27,23 @@ const storyIn = (map: StoryMapData, story = OPENED, scenariosShown = true) => {
   const wrapper = ({ children }: { children: ReactNode }) => createElement(ScenariosFilesContext.Provider, { value: opened }, children)
   return { asked, ...renderHook(() => useStoryInScenariosFiles(story, scenariosShown), { wrapper }) }
 }
+
+describe('the maps an opened story\'s scenarios are drawn and added through', () => {
+  const onMap = new StoryMapClient(new AnsweringApi(async () => json(CHECKOUT_FLOW)), CHECKOUT_FLOW)
+  const inFile = { map: new StoryMapClient(new AnsweringApi(async () => json(CHECKOUT_FLOW)), { ...CHECKOUT_FLOW, file: SCENARIOS_FILE }), story: OPENED }
+
+  it('should draw the scenarios the story map writes, then those each scenarios file holds', () => {
+    expect(storyOnEveryMap(onMap, OPENED, [inFile]).holders.map(({ map }) => map.file)).toEqual([FILE, SCENARIOS_FILE])
+  })
+
+  it('should add a new scenario to the first scenarios file', () => {
+    expect(storyOnEveryMap(onMap, OPENED, [inFile]).addedTo.map.file).toBe(SCENARIOS_FILE)
+  })
+
+  it('should add a new scenario through the story map\'s own story when the story has no scenarios file', () => {
+    expect(storyOnEveryMap(onMap, OPENED, []).addedTo.map.file).toBe(FILE)
+  })
+})
 
 describe('an opened story read as each of its scenarios files holds it', () => {
   it('should show the story as its scenarios file holds it, through that file\'s own map', async () => {

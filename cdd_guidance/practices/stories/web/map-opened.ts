@@ -81,6 +81,17 @@ export class MapOpened {
     return new MapOpened(this.opened, new Set([...this.folded].filter(path => !unfolded.has(path))), this.isUnassignedFolded)
   }
 
+  // Expand All: every card and increment unfolded, the Unassigned band unfolded, and every story opened with its
+  // scenarios, whether or not Show Scenarios is on (the person, 2026-12-17).
+  everythingShown(cards: string[], increments: IncrementData[], stories: string[]): MapOpened {
+    return this.unfolding([...cards, ...increments.map(increment => increment.read_path)]).unfoldingUnassigned().opening(stories)
+  }
+
+  // Collapse All: every top epic folded and every card closed.
+  everythingFolded(epics: EpicData[]): MapOpened {
+    return this.folding(epics.map(epic => epic.read_path)).closedAll()
+  }
+
   // The Unassigned band unfolded, every other fold as it was.
   unfoldingUnassigned(): MapOpened {
     return this.foldingOnly(this.folded, false)

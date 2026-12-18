@@ -70,6 +70,16 @@ describe('an epic or sub-epic dragged over another, landing inside it', () => {
   })
 })
 
+describe('what a drag of each kind may drop on', () => {
+  it('should let only a story drop in a lane that holds no story yet', () => {
+    expect([drops.landsInEmptyLane('story'), drops.landsInEmptyLane('sub-epic'), drops.landsInEmptyLane(null)]).toEqual([true, false, false])
+  })
+
+  it('should never show a story dragged over a lane as landing inside it, as an epic or sub-epic does', () => {
+    expect([drops.landsInside('story'), drops.landsInside('sub-epic'), drops.landsInside(undefined)]).toEqual([false, true, true])
+  })
+})
+
 describe('the move a drop on the story map sends', () => {
   it('should move a story dropped before another into its lane, before that story', async () => {
     expect(await movesMade(drops.moveOf('story', 'st-two', { listKey: 'ep-sub', beforeId: 'st-one' }))).toEqual([['moveInto', 'st-two', 'st-one,st-two', 'st-one']])

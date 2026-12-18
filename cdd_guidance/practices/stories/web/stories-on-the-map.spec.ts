@@ -4,12 +4,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
+import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
 import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
 import type { StepData } from '@practices/stories/web/generated/model/step'
 
-import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, isOtherKeyword, MAP_NODES, newStoryIn, stepsInOrder, storiesOpenedWith, storyAfter, unfoldedWithIncrement } from './stories-on-the-map'
+import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, isOtherKeyword, MAP_NODES, newStoryIn, stepsInOrder, isEpicsOwnLane, storiesOpenedWith, storyAfter, unassignedIn, unfoldedWithIncrement } from './stories-on-the-map'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, type: 'Epic', epics, stories: stories.map(story => ({ read_path: story, type: 'Story' }) as StoryData) }) as EpicData
@@ -107,5 +108,19 @@ describe('the steps of a scenario as their lines are dragged', () => {
     const second = { read_path: 's/2', ands: [] } as unknown as StepData
     const [one, two] = stepsInOrder({ steps: [first, second] } as unknown as ScenarioData)
     expect([one!.among, one!.chained, one!.ands[0]!.among, one!.ands[0]!.chained, two!.ands]).toEqual([[first, second], false, [and], true, []])
+  })
+})
+
+describe('the stories the Unassigned band shows', () => {
+  it('should hold a story no increment delivers and leave out one an increment delivers', () => {
+    const increments = [{ read_path: 'inc', stories: [{ file: 'map.md', read_path: 'top/one' }] } as unknown as IncrementData]
+    const unassigned = unassignedIn(increments)
+    expect([unassigned({ read_path: 'top/one' } as StoryData), unassigned({ read_path: 'top/two' } as StoryData)]).toEqual([false, true])
+  })
+})
+
+describe('the lane of a top epic\'s own stories', () => {
+  it('should be the top epic itself, not one of the sub-epics under it', () => {
+    expect([isEpicsOwnLane(FILL, FILL), isEpicsOwnLane(FILL, NESTED)]).toEqual([true, false])
   })
 })
