@@ -43,7 +43,7 @@ import { DrawioViewer } from './server/drawio-viewer';
 import { ProjectFolderMissingError, connectionOf, filesRoutes, serveFiles, textOf } from './server/files-routes';
 import { PageFiles } from './server/page-files';
 import { SERVER_BUILD } from './server/server-build';
-import { isCutOff } from './server/cut-off';
+import { catchingUpKindOf, isCutOff } from './server/cut-off';
 import { BUILD_HEADER, CUT_OFF_HEADER } from './answer-headers';
 import { keepConnectionsOpen } from './server/keep-alive';
 import { isFromThisMachine } from './server/this-machine';
@@ -92,6 +92,11 @@ async function answer(route: CddRoute, request: Request, response: Response): Pr
   } catch (failure) {
     if (isCutOff(failure)) {
       response.status(CUT_OFF).setHeader(CUT_OFF_HEADER, '1').json({ error: textOf(failure) });
+      return;
+    }
+    const catchingUp = catchingUpKindOf(failure);
+    if (catchingUp) {
+      response.status(CUT_OFF).json({ error: textOf(failure), kind: catchingUp });
       return;
     }
     const status = REFUSALS.some((refusal) => failure instanceof refusal) ? BAD_REQUEST : FAILED;

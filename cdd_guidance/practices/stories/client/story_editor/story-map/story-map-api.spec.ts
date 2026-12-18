@@ -74,4 +74,32 @@ describe('a Story UI call to the board server', () => {
       expect(api.catchingUp).toBeNull()
     })
   })
+  // Card 17d7688e8ff0: a read the server refused was told to the chat bar as "The edit was not saved", though a read
+  // saves nothing.
+  describe('that reads the story map and is refused', () => {
+    const refusing: Send = async () => new Response(JSON.stringify({ error: 'cdd story-map.open_in_session failed: KeyError: no map' }), { status: 502 })
+
+    it('should tell the chat the map could not be read and that the page reads it again by itself', async () => {
+      const told: string[] = []
+      const api = new StoryMapApi((_failure, context) => told.push(context), refusing, 'project', CallingAgain.NEVER)
+      await api.post('/story-map/open-in-session')
+      expect(told[0]).toContain('The story map could not be read; the page reads it again by itself.')
+    })
+
+    it('should not say an edit was not saved', async () => {
+      const told: string[] = []
+      const api = new StoryMapApi((_failure, context) => told.push(context), refusing, 'project', CallingAgain.NEVER)
+      await api.post('/story-map/open-in-session')
+      expect(told[0]).not.toContain('not saved')
+    })
+  })
+
+  describe('that edits and is refused', () => {
+    it('should tell the chat the edit was not saved', async () => {
+      const told: string[] = []
+      const api = new StoryMapApi((_failure, context) => told.push(context), async () => new Response(JSON.stringify({ error: 'no story there' }), { status: 400 }), 'project', CallingAgain.NEVER)
+      await api.post('/story/x/rename', { name: 'Trace' })
+      expect(told[0]).toContain('The edit was not saved')
+    })
+  })
 })

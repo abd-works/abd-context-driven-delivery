@@ -10,3 +10,13 @@ export function isCutOff(failure: unknown): boolean {
   if (failure instanceof CddNotConnectedError) return true
   return failure instanceof CddToolError && STOPPED_BY_RESTART.test(failure.message)
 }
+
+// The kind the cdd server names a read of the story map by that found its graph held by other calls for the whole of
+// the longest wait (StoryMapCatchingUp, shown_maps.py): nothing failed, and the next read brings the map. It is
+// answered 503 with this kind, as the board's server answers it (http-exception.ts), so the Story UI says the map is
+// catching up instead of telling the chat bar a failure.
+const CATCHING_UP = 'StoryMapCatchingUp'
+
+export function catchingUpKindOf(failure: unknown): string | undefined {
+  return failure instanceof CddToolError && failure.message.includes(`${CATCHING_UP}: `) ? CATCHING_UP : undefined
+}

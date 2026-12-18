@@ -108,12 +108,15 @@ export class StoryMapApi extends BrowserApi {
     return catchingUp ? null : this.refused(answer.message, path, body)
   }
 
-  // The chat told of a refused call is told the call itself, its path and what it sent, so it can fix the cause and
-  // make the same call again, which saves the edit the person made.
+  // The chat told of a refused call is told the call itself, its path and what it sent, so it can fix the cause. A
+  // refused edit is the person's edit not saved, made again once the cause is fixed; a refused read saved nothing and
+  // lost nothing, since the page reads the map again by itself.
   private refused(message: string, path: string, body: Record<string, unknown> = {}): null {
     this.refusal = message
-    const context = `Calling ${path} with ${JSON.stringify(body)} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.`
-    this.failed(message, context)
+    const outcome = READS.includes(path)
+      ? 'The story map could not be read; the page reads it again by itself. Fix the cause so the next read brings the map.'
+      : "The edit was not saved: fix the cause, then make this call again so the person's edit is saved."
+    this.failed(message, `Calling ${path} with ${JSON.stringify(body)} from the Story UI. ${outcome}`)
     return null
   }
 }
