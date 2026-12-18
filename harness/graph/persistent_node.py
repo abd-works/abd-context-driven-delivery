@@ -2074,6 +2074,8 @@ class PersistentNode(ModelNode):
         if change.operation == "remove":
             self._written_in_other_formats(change, drawings)
             return
+        if drawings and not self._drawings_passed_where_none(change):
+            return
         try:
             node = self.persisted_on.node_changed_by(change, call)
         except LookupError as gone:
@@ -2083,6 +2085,20 @@ class PersistentNode(ModelNode):
         if node is not self:
             node.took_over_from(self)
         node._written_in_other_formats(change, drawings)
+
+    def _drawings_passed_where_none(self, change: NodeChange) -> bool:
+        """Pass change in each drawing's format that has no drawing beside a file this node is written in
+        (``_drawn_in``), since it has nothing of the node to draw, as a story map's drawings hold no step; whether a
+        drawing is left to draw it. Passed before the node is looked for again, a step renamed in a batch that then
+        removed a step before it was looked for at the number the removal took from it, and every drawing was told as
+        failing on the scenarios file and kept the change waiting (issue 288)."""
+        log, left = self.persisted_on.changes, False
+        for format in self._other_formats(drawings=True):
+            if self._drawn_in(format) is not None:
+                left = True
+                continue
+            self._passed_in([each for each in self.fidelity_formats_on(format) if not log.holds(each, change.position)], change.position)
+        return left
 
     def took_over_from(self, edited: PersistentNode) -> None:
         """Take what edited, the node in hand when the edit was made, found before the edit and the other formats

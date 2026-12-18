@@ -3009,8 +3009,11 @@ class Graph(GraphExplorer):
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
             # the formats are synched again until a pass writes nothing.
             while caught_up != 0:
-                caught_up = sum(self._synched(each, synch) for each in synch.formats)
-                synch.written += caught_up
+                caught_up = 0
+                for each in synch.formats:
+                    taken = self._synched(each, synch)
+                    synch.took(each, taken)
+                    caught_up += taken
                 if synch.is_turn_over:
                     return False
         return True

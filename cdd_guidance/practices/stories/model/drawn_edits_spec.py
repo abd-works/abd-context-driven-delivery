@@ -74,3 +74,27 @@ with description("a story map's edits as its drawings write them") as self:
 
         with it("should make each edit within 5 seconds"):
             expect({tool: round(seconds, 2) for tool, seconds in self.took.items() if seconds > EDIT_TARGET_SECONDS}).to(be_empty)
+
+    # Issue 288: a batch renamed a step and removed a step before it; each drawing, drawn after the answer, looked for the
+    # renamed step at the number it had before the removal, found none, and was told as failing on the scenarios file.
+    with context("of a step renamed, with a step before it removed, in one batch"):
+        with before.all:
+            shop = Shop()
+            edits = [
+                {"tool": "step.rename", "arguments": {"file": SCENARIOS, "read_path": f"{ONE_BOOK}/step-3", "name": "the Cart total is 6"}},
+                {"tool": "step.remove", "arguments": {"file": SCENARIOS, "read_path": f"{ONE_BOOK}/step-1"}},
+            ]
+            self.answered = shop.answer("graph.batch", edits=edits)
+            log = shop.graph.changes
+            self.failed = {drawing: log.failure_of(drawing) for drawing in DRAWINGS if log.failure_of(drawing)}
+            self.waiting = {written.key: [change.position for change in log.waiting_for(written)] for written in shop.graph.active_fidelity_formats if log.waiting_for(written)}
+            self.scenarios = shop.text(SCENARIOS)
+
+        with it("should write both edits in the scenarios"):
+            expect(("the Cart total is 6" in self.scenarios, "has an empty Cart" in self.scenarios.split("#### Scenario: Add one book")[1].split("####")[0])).to(equal((True, False)))
+
+        with it("should tell no drawing as failing, since no drawing holds a step"):
+            expect(self.failed).to(equal({}))
+
+        with it("should leave no format waiting on either edit"):
+            expect(self.waiting).to(equal({}))

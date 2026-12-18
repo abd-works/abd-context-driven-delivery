@@ -44,6 +44,8 @@ class GraphSynch:
         # Each drawing this synch drew, with the log's last position then, so a drawing two fidelities keep is drawn once.
         self.drawn: dict[Path, int] = {}
         self.written = 0
+        # How many changes each fidelity's format took in this synch, written or passed, by its key.
+        self.formats_written: dict[str, int] = {}
         # Each file this synch wrote, as the log names it, in the order first written.
         self._files_wrote: dict[str, None] = {}
         self._graph = graph
@@ -79,6 +81,12 @@ class GraphSynch:
 
         return [each for each in self._graph.active_fidelity_formats if not (self.leaves_drawings and each.format in DRAWN_FORMATS)]
 
+    def took(self, written: FidelityFormat, changes: int) -> None:
+        """Count changes more as taken, written or passed, by a fidelity's format (written) in this synch."""
+        if changes:
+            self.written += changes
+            self.formats_written[written.key] = self.formats_written.get(written.key, 0) + changes
+
     def turn_begun(self) -> None:
         self._turn_began = time.perf_counter()
         self._moved_on = False
@@ -102,7 +110,7 @@ class GraphSynch:
         waiting = [{"format": each.key, "position": changes[0].position, "failure": log.failure_of(each.format)} for each, changes in behind if changes]
         waiting += [{"format": each.written.key, "position": each.change.position, "failure": f"{each.said}: {why}"} for written in self._graph.active_fidelity_formats for each in log.undone_drawings(written) if (why := log.why_not_drawn(each))]
         waiting += [{"format": each.format, "position": each.change.position if each.change is not None else 0, "failure": each.said} for each in self._graph.files_waiting.failures]
-        return FormatsSynched(self.written, log.last_position, waiting, self._files_written)
+        return FormatsSynched(self.written, log.last_position, waiting, self._files_written, formats_written=self.formats_written)
 
     @property
     def _files_written(self) -> list[str]:

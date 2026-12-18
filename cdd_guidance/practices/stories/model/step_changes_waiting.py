@@ -219,8 +219,13 @@ class StepChangesWaiting:
         return waiting
 
     def _is_written(self, change: NodeChange) -> bool:
+        """Whether a fidelity's format of this format wrote change in its story tests: it holds the change, and was owed
+        it, the change made after the place the log follows it from (``ChangeLog.follows_after``), as
+        ``PersistentNode._wrote_in_files`` has it. The python of a story's scenarios, chosen again after a step was
+        renamed and a step before it removed, held both with nothing written; the rename was then written alone, at a
+        place the removal had not yet moved, did not line up, and was passed as written (issue 288)."""
         log = self._graph.changes
-        return any(log.holds(each, change.position) for each in self._graph.active_fidelity_formats if each.practice == change.practice and each.format == self._format)
+        return any(log.holds(each, change.position) and change.position > (log.follows_after(each) or 0) for each in self._graph.active_fidelity_formats if each.practice == change.practice and each.format == self._format)
 
     def _is_taken(self, steps: _StepsInTest) -> bool:
         """Write the change on steps; whether their story test took it. One that says why it did not (*StoryTestLeft*)

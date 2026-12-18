@@ -478,6 +478,10 @@ with description("graph.synch over many changes of its change log"):
         with it("should write every change once they are read"):
             expect((self.synched.written, self.synched.waiting)).to(equal((3, [])))
 
+        # Issue 288: graph.synch answered written 1 and named no file, and so did not say which format took the change.
+        with it("should say how many changes each format took"):
+            expect(self.synched.formats_written).to(equal({"shop/map/html": 3}))
+
     with context("that an edit waits for while it writes"):
         with before.all:
             self.graph = _HeldGraph(self.folder / "waited")

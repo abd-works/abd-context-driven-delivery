@@ -144,11 +144,14 @@ class FormatsSynched:
     """What a synch wrote: how many changes the active formats were written, the files it wrote and drew, each from the
     folder the graph was read from (``files_written``), the last position the log holds, and each
     change a format could not write, so it still waits there (``waiting``): the fidelity's format, the change's position
-    and what failed on its last write, empty when it waits behind no failure of its own."""
+    and what failed on its last write, empty when it waits behind no failure of its own. How many changes each fidelity's
+    format took (``formats_written``) says which format a count with no file named was: a change a format holds nothing
+    of, as a story map's drawing holds no step, is taken with no file written (issue 288)."""
 
     def __init__(self, written: int, last_position: int, waiting: list[dict[str, object]] | None = None, files_written: list[str] | None = None,
-                 stopped_waiting: list[str] | None = None, written_by_synch: list[str] | None = None) -> None:
+                 stopped_waiting: list[str] | None = None, written_by_synch: list[str] | None = None, formats_written: dict[str, int] | None = None) -> None:
         self._written = written
+        self._formats_written = dict(formats_written or {})
         self._last_position = last_position
         self._waiting = list(waiting or [])
         self._files_written = list(files_written or [])
@@ -157,7 +160,7 @@ class FormatsSynched:
 
     def letting_go(self, stopped_waiting: list[str], written_by_synch: list[str]) -> FormatsSynched:
         """This answer, of a discard in one format, with the files it had stop waiting and those the next synch writes."""
-        return FormatsSynched(self._written, self._last_position, self._waiting, self._files_written, stopped_waiting, written_by_synch)
+        return FormatsSynched(self._written, self._last_position, self._waiting, self._files_written, stopped_waiting, written_by_synch, self._formats_written)
 
     @property
     @data_field
@@ -185,6 +188,12 @@ class FormatsSynched:
     @data_field
     def written(self) -> int:
         return self._written
+
+    @property
+    @data_field
+    def formats_written(self) -> dict[str, int]:
+        """How many changes each fidelity's format took, written or passed, by its key, such as ``stories/story_map/drawio``."""
+        return dict(self._formats_written)
 
     @property
     @data_field
