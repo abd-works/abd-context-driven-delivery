@@ -1,10 +1,10 @@
 ## Language
 
-The *File Explorer* and the *Content Viewer* show the files of the session open in the guidance panel and turn a person's reading into work for the chat that opened it. It keeps no state of its own on disk: the session owns its practices, its files and their comments, and the page only shows what the session answers and asks it to change. Classes are TypeScript in the master app (`space/guidance_panel/app`) unless named otherwise; *Session*, *PracticeSessionOutput*, *FileComments* and *Chat* are the Python owners, reached through their generated clients.
+The *File Explorer* and the *Content Viewer* show the files of the session open in the guidance panel and turn a person's reading into work for the chat that opened it. It keeps no state of its own on disk: the session owns its practices, its files and their comments, and the page only shows what the session answers and asks it to change. Classes are TypeScript in the master app (`panel/apps/guidance_panel`) unless named otherwise; *Session*, *PracticeSessionOutput*, *FileComments* and *Chat* are the Python owners, reached through their generated clients.
 
 # space/guidance_panel
 
-The Files app's classes, TypeScript in the master app (`space/guidance_panel/app`).
+The Files app's classes, TypeScript in the master app (`panel/apps/guidance_panel`).
 
 ## FilesLink (shared/files/files-link.ts)
 

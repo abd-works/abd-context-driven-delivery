@@ -12,7 +12,7 @@ The seven checks:
 - **(f)** failures told on the panel's error icon only
 - **(g)** story tests in the CDD layout (`AGENTS.md`: one `{story}_story.test.py` per story, page tests `*.story.ui.test.tsx`, all in `story_tests/<epic>/<sub-epic>/`)
 
-Paths below are from the repository root. `app/` means `space/guidance_panel/app/`; `story-map/` means `panel/apps/story_ui/story-map/`.
+Paths below are from the repository root. `app/` means `panel/apps/guidance_panel/`; `story-map/` means `panel/apps/story_ui/story-map/`.
 
 ## Counts
 

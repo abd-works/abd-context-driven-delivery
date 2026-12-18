@@ -10,7 +10,7 @@ format: md
 
 **Module:** `harness/content_viewer`
 
-The Content Viewer as a pane of its own, built in the master app, `space/guidance_panel/app/content-viewer`. Its views are written by hand and kept; each reads its object through that object's generated client and keeps no state of its own: the files open are its Pane's open nodes, the callouts are the graph's edges, and what it shows is filtered by the guidance panel and the Graph.
+The Content Viewer as a pane of its own, built in the master app, `panel/apps/guidance_panel/content-viewer`. Its views are written by hand and kept; each reads its object through that object's generated client and keeps no state of its own: the files open are its Pane's open nodes, the callouts are the graph's edges, and what it shows is filtered by the guidance panel and the Graph.
 
 - **Purpose:** read any file the session works with beside the nodes of the knowledge graph it holds, and move from a line to any node it is linked to.
 - **Seam (terms):** ContentViewerApp, ContentViewerView, NodeCalloutView

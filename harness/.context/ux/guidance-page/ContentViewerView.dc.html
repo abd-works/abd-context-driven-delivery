@@ -57,7 +57,7 @@ class Component extends DCLogic {
       // a node chosen in any pane (chosen-nodes-view.tsx): its rules above its own lines, and its whole file a press away
       isNode: !!v.node, rules: v.rules || [],
         fileLines: (v.lines || []).map(l => ({ n: l.n, text: l.text, style: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: pre; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; border-radius: 2px; padding: 0 4px; ' + mark(l.mark),
-          // A changed line as the Files app's source view marks it (space/guidance_panel/app/content-viewer/file-marks.ts, files.css):
+          // A changed line as the Files app's source view marks it (panel/apps/guidance_panel/content-viewer/file-marks.ts, files.css):
           // a 3px bar between the line number and the text, the change colour (accent-soft, where the app uses its select blue) for a changed line, green for an added one, a red
           // rule where lines were removed; hovering the bar shows what changed it and the lines it replaced.
           changeStyle: 'width: 3px; margin-left: 3px; flex-shrink: 0; align-self: stretch; cursor: default; '
