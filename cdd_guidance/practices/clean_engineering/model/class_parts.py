@@ -44,6 +44,13 @@ def members_called(oclass: "OoadClass", name: str) -> list:
     return exact or [each for each in members if Name(each.name).kebab == Name(name).kebab]
 
 
+def is_private_member(member: "Property | Operation") -> bool:
+    """Whether member is private: named with a leading `_`, as Python marks it, or declared private by its language,
+    as TypeScript's `private` and a card's `-` do. A Python read marks no member private, so the name alone says it; a
+    name both opened and closed by `__`, such as `__eq__`, is Python's own and public."""
+    return (member.name.startswith("_") and not member.name.endswith("__")) or member.is_private
+
+
 class ClassPartNotEditable(ValueError):
     """A relationship, a concept or an invariant is edited where the class cannot write it: one it does not hold, one it
     holds already, or one its formats would read as something else; the refusal says which, and what it holds."""

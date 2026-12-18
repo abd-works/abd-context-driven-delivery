@@ -37,10 +37,11 @@ from cdd_guidance.practices.clean_engineering.model.card_references import CardR
 from cdd_guidance.practices.clean_engineering.model.names_in_place import CodeNamesInPlace, NamesInPlace
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
-from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, INVARIANT_EDITS, PART_EDITS, RELATIONSHIP_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
+from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, INVARIANT_EDITS, PART_EDITS, RELATIONSHIP_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, is_private_member, members_called, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.folder_node import FolderNode
+from cdd_guidance.practices.clean_engineering.model.new_class import ClassNotAddable, NewClass
 from cdd_guidance.practices.clean_engineering.model.module_card_files import ModuleRemoval
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, PublicSources
 from cdd_guidance.practices.clean_engineering.model.member_overrides import with_overrides
@@ -152,21 +153,16 @@ class MemberNotRenamable(ValueError):
         self.name = name
 
 
-def _is_private(member: "Property | Operation") -> bool:
-    """Whether member is private: named with a leading `_`, or declared private by its language."""
-    return member.name.startswith("_") or member.is_private
-
-
 def _after_its_kind(members: list, member: "Property | Operation") -> list:
     """members with member put just after the last of them of its own kind, public or private; a public member with no
     public one before it goes before the first private one, and a private one with none goes last, so the public
     members stay before the private ones."""
-    private = _is_private(member)
-    kind = [at for at, each in enumerate(members) if _is_private(each) == private]
+    private = is_private_member(member)
+    kind = [at for at, each in enumerate(members) if is_private_member(each) == private]
     if kind:
         at = kind[-1] + 1
     else:
-        at = len(members) if private else next((at for at, each in enumerate(members) if _is_private(each)), len(members))
+        at = len(members) if private else next((at for at, each in enumerate(members) if is_private_member(each)), len(members))
     return [*members[:at], member, *members[at:]]
 
 
@@ -276,15 +272,16 @@ class OoadClass(OoadNode):
         whichever folder the code of this class is in. Under that folder, not under this class's parent, which is the
         folder of its code or another file's node, so an add beside any card of a module's model document is written
         (card 68ad8c8d44f3); where code declares the class already, it is held once, at the path the code gives it
-        (``_joined_with_code``). Named by the code that declares it, the new class is declared just after it in that code,
-        description its doc comment, and held beside it, at the path the code gives it (``_declared_after``)."""
+        (``_joined_with_code``); where none does, it is declared in a file named for it in the folder of this class's
+        code (``_declared_in_own_file``). Named by the code that declares it, the new class is declared just after it in
+        that code, description its doc comment, and held beside it, at the path the code gives it (``_declared_after``)."""
         if Format(self.lines_format).is_code:
             return self._declared_after(name, description)
         markdown = type(self).kind_written_by(self._graph_node.practice.formats.adapter_class("markdown"))
         heading = self._own_heading_lines("add")
         lines = markdown(name, 1, intent=description.strip()).card_beside(heading.text[0])
         holder = self._graph_node.practice.reading.model_documents.holder_of(self.change_file)
-        if not self._declared_in_code(name):
+        if not self._declared_in_code(name) and not self._declared_in_own_file(name, description):
             self._declared_in_code_too(name, description)
         return self._joined_with_code(self._taken_in(heading, lambda: heading.put_after(lines), holder))
 
@@ -1888,6 +1885,33 @@ class OoadClass(OoadNode):
             return there[0], path
         cards = [place.file for node in in_graph.nodes_at_path(path) for place in node.places.values() if PurePosixPath(place.file).suffix == PurePosixPath(file).suffix]
         return next(iter(cards), file), path
+
+    def _declared_in_own_file(self, name: str, description: str) -> bool:
+        """Declare a class called name, description its doc comment, in a file named for it in the folder of this class's
+        code, as ``module.new_class`` declares one (*NewClass*), in the first active code format that declares this
+        class, and have the graph read it, so the card written next is joined to it (``_joined_with_code``); whether it
+        was declared. Not where the graph holds no node of that folder, or the folder takes no class in a file named
+        for it, as a language whose files open with more than a class, or has one of the name: it is then declared
+        beside this class (``_declared_in_code_too``). Card dea1ebf31dac: MemberPlace added beside ClassMove's card was
+        declared in class_move.py, the file of the class beside it."""
+        node = self._graph_node
+        in_graph = node.practice.reading.in_graph
+        for format, place in node.places.items():
+            writing = {fidelity.name for fidelity in self.fidelities_writing_in(format)} if Format(format).is_code else set()
+            if not any(each.fidelity in writing for each in self.fidelity_formats_on(format)):
+                continue
+            folder = PurePosixPath(place.file).parent.as_posix()
+            holder = next((each for kind in ("Package", "Module") for each in in_graph.nodes(kind) if each.source.file == folder), None)
+            if holder is None:
+                return False
+            try:
+                added = NewClass(holder, name, description, "")
+                added.document = None
+                added.checked().made()
+            except ClassNotAddable:
+                return False
+            return True
+        return False
 
 
 class ClassArrows:

@@ -489,8 +489,9 @@ with story("Add Edit Delete And Move Practice Graph Node"):
             self.answered = self.shop.call("ooad-class.new_class_after", file=_SHOP_CARD, read_path="shop/ledger", name="Receipt", description="What a sale gives the shopper.")
         with then("the model card holds Receipt's card just after Ledger's"):
             expect(self.shop.texts[_SHOP_CARD]).to(equal(f"{_SHOP[_SHOP_CARD]}\n## Receipt\n\nWhat a sale gives the shopper.\n"))
-        with and_("shop/ledger.py declares Receipt just after Ledger, its description as its doc comment"):
-            expect(self.shop.texts[_LEDGER_CODE]).to(equal(f'{_SHOP[_LEDGER_CODE]}\n\nclass Receipt:\n    """What a sale gives the shopper."""\n\n    pass\n'))
+        with and_("shop/receipt.py, a file of its own in the folder of shop/ledger.py, declares Receipt, its description as its doc comment, and shop/ledger.py stays as it was"):
+            texts = self.shop.texts
+            expect((texts.get("shop/receipt.py"), texts[_LEDGER_CODE])).to(equal(('class Receipt:\n    """What a sale gives the shopper."""\n\n    pass\n', _SHOP[_LEDGER_CODE])))
         with and_("the Agent is answered Receipt at shop/receipt, the one path the graph holds it at"):
             held = [node.path for node in self.shop.graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass") if node.name == "Receipt"]
             expect((self.answered["path"], held)).to(equal(("shop/receipt", ["shop/receipt"])))

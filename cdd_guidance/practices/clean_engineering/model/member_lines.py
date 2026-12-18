@@ -8,7 +8,7 @@ import re
 from dataclasses import replace
 from typing import TYPE_CHECKING, List, Optional
 
-from cdd_guidance.practices.clean_engineering.model.class_parts import members_called
+from cdd_guidance.practices.clean_engineering.model.class_parts import is_private_member, members_called
 from cdd_guidance.practices.clean_engineering.model.concepts import concept_in
 from cdd_guidance.practices.clean_engineering.model.member_declaration import DeclaredParameter, MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
@@ -307,12 +307,13 @@ class MemberLines:
         return [*lines[:max(fields)], *block, *lines[max(fields):]] if fields else [*lines[:start], *block, "", *lines[start:]]
 
     def _followed_by(self, member: "Operation | Property") -> Optional[Operation]:
-        """The first operation of the class member goes before; none when it goes after them all."""
+        """The first operation of the class member goes before; none when it goes after them all. A Python class marks its
+        private operations by name alone, so a public one goes before the first `_` one (card dea1ebf31dac)."""
         operations = sorted(self.read.operations, key=lambda each: each.line or 0)
         if isinstance(member, Property) or self.read.is_constructor(member):
             return next(iter(operations), None)
-        private = [each for each in operations if each.is_private and not self.read.is_constructor(each)]
-        return private[0] if private and not member.is_private else None
+        private = [each for each in operations if is_private_member(each) and not self.read.is_constructor(each)]
+        return private[0] if private and not is_private_member(member) else None
 
     def _span(self, member: "Operation | Property") -> tuple[int, int]:
         """The first line of member's own lines and the line after the last, counted from the class's first."""

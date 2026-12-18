@@ -28,10 +28,12 @@ class EditsTakenOutTold:
 
     @property
     def said(self) -> str:
+        """Every file saved over, then each edit gone, in the order the log made them, with the files it is gone from by
+        name: the order the log wrote one edit in its files says nothing to the person reading."""
         files, by_edit = sorted({each.file for each in self.edits}), {}
         for each in sorted(self.edits, key=lambda each: (each.at, each.file)):
             by_edit.setdefault(each.edit, []).append(each)
-        gone = "; ".join(f"{each[0].said} in {', '.join(made.file for made in each)}" for each in by_edit.values())
+        gone = "; ".join(f"{each[0].said} in {', '.join(sorted(made.file for made in each))}" for each in by_edit.values())
         return f"{', '.join(files)} {'were' if len(files) > 1 else 'was'} saved outside this session without edits made there in the last day, as an editor does that had the file open since before them. Gone from {'them' if len(files) > 1 else 'it'}: {gone}"
 
     @property

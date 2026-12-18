@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from cdd_guidance.practices.clean_engineering.model.class_parts import members_called
+from cdd_guidance.practices.clean_engineering.model.class_parts import is_private_member, members_called
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 
@@ -51,4 +51,4 @@ class MemberPlace:
             return "field"
         if self.code.read.is_constructor(member):
             return "constructor"
-        return "private" if member.is_private else "public"
+        return "private" if is_private_member(member) else "public"

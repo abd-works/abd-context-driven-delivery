@@ -123,5 +123,15 @@ with description("the imports a class moved to another module reads"):
     with it("should go under the type checks of the new file, which are written when it has none"):
         written = PythonImports(["import threading", "", "", "class Till:", "    pass"], "till/till.py").with_type_lines(["from shop.ledger import Ledger", "from desk.desk import Desk"])
         expect(written).to(equal(
-            ["import threading", "", "from typing import TYPE_CHECKING", "", "if TYPE_CHECKING:", "    from shop.ledger import Ledger", "    from desk.desk import Desk", "", "", "class Till:", "    pass"]
+            ["import threading", "from typing import TYPE_CHECKING", "", "if TYPE_CHECKING:", "    from shop.ledger import Ledger", "    from desk.desk import Desk", "", "", "class Till:", "    pass"]
         ))
+
+    # Card dea1ebf31dac: ooad-class.move_to MemberPlace wrote `from typing import TYPE_CHECKING` after the project's imports.
+    with it("should import TYPE_CHECKING among the standard library's imports, before the project's own"):
+        written = PythonImports(["from pathlib import Path", "", "from shop.ledger import Ledger", "", "", "class Till:", "    pass"], "till/till.py").with_type_lines(["from desk.desk import Desk"])
+        expect(written[:6]).to(equal(["from pathlib import Path", "from typing import TYPE_CHECKING", "", "from shop.ledger import Ledger", "", "if TYPE_CHECKING:"]))
+
+    with it("should take out an import nothing in the file reads any more, and its type checks once they import nothing"):
+        lines = ["from pathlib import Path", "from typing import TYPE_CHECKING", "", "from shop.ledger import Journal, Ledger", "", "if TYPE_CHECKING:", "    from desk.desk import Desk", "", "", "class Till:", "    def kept(self) -> Ledger:", "        return Ledger([])"]
+        written = PythonImports(lines, "till/till.py").without_unread(["from pathlib import Path", "from shop.ledger import Journal", "from desk.desk import Desk"])
+        expect(written).to(equal(["from shop.ledger import Ledger", "", "", "class Till:", "    def kept(self) -> Ledger:", "        return Ledger([])"]))

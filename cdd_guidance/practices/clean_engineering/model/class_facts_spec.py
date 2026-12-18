@@ -134,6 +134,10 @@ ADDED = (
     Fact("an operation its class answers", _DESK, "new_member", {"declaration": "{static} empty(): Desk"},
          {DESK_CARD: "+ {static} empty(): Desk\n", DESK: '    @staticmethod\n    def empty() -> "Desk":\n        raise NotImplementedError\n'}),
     Fact("a private operation", _DESK, "new_member", {"declaration": "- tidy(): None"}, {DESK: "    def _tidy(self) -> None:\n        raise NotImplementedError\n"}),
+    # Card dea1ebf31dac: ooad-class.new_member put MemberLines.put_after after the private _end, since a Python class
+    # marks its private members by name alone.
+    Fact("a public operation added to a class with a private one", _DESK, "new_member", {"declaration": "tally(): int"},
+         {DESK: "    def tally(self) -> int:\n        raise NotImplementedError\n\n    def _tidy(self) -> None:\n"}),
     Fact("the operation just added declared again", _DESK, "edit_member", {"member": f"{_DESK}/opened", "declaration": "opened(count: int): Desk"},
          {DESK_CARD: "+ {static} opened(count: int): Desk\n", DESK: "    def opened(cls, count: int)"}),
     Fact("a TypeScript property shown by a getter", _DRAWER, "new_member", {"declaration": "isOpen: boolean {property}"},
@@ -654,3 +658,77 @@ with description("the classes extending a class, in a graph opened by names that
 
     with it("should not read a file that names it only in a comment or a string"):
         expect(self.notes_read).to(equal(False))
+
+
+_STOCK = "shop/stock.py"
+_STOCKED = {**FILES, _STOCK: '''"""The shop's stock."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from shop.ledger import Ledger
+
+if TYPE_CHECKING:
+    from shop.ledger import Journal
+
+
+class Stock:
+    """What the shop holds."""
+
+    def kept(self) -> Ledger:
+        return Ledger([])
+
+
+class Crate:
+    """A box of goods, kept in a room. It is opened once."""
+
+    def opened(self, at: Path) -> Journal:
+        raise NotImplementedError
+'''}
+
+
+# Card dea1ebf31dac: ooad-class.move_to MemberPlace from class_move.py to member_place.py left the imports only it read in
+# class_move.py, and wrote member_place.py with `from typing import TYPE_CHECKING` after the project's own imports and
+# no doc comment of its own.
+with description("a class moved to a file of its own, from a file whose other class reads less"):
+    with before.all:
+        shop = ShopOnGraph(_STOCKED)
+        shop.edited(OoadClass, "shop/crate", _STOCK, "move_to", {"to": "shop/crate.py"})
+        self.left, self.moved = shop.text_of(_STOCK), shop.text_of("shop/crate.py")
+        shop.removed()
+
+    with it("should take out of the file it left each import only the class read"):
+        expect(self.left).to(equal('''"""The shop's stock."""
+
+from __future__ import annotations
+
+from shop.ledger import Ledger
+
+
+class Stock:
+    """What the shop holds."""
+
+    def kept(self) -> Ledger:
+        return Ledger([])
+'''))
+
+    with it("should open its new file with a doc comment, then the standard library's imports before the project's"):
+        expect(self.moved).to(equal('''"""Crate. A box of goods, kept in a room."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from shop.ledger import Journal
+
+
+class Crate:
+    """A box of goods, kept in a room. It is opened once."""
+
+    def opened(self, at: Path) -> Journal:
+        raise NotImplementedError
+'''))

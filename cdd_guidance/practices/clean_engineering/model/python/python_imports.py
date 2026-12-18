@@ -12,13 +12,14 @@ from __future__ import annotations
 import ast
 import builtins
 import io
+import sys
 import tokenize
 from collections.abc import Iterable, Iterator
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
-from cdd_guidance.practices.clean_engineering.model.python.doc_lines import LINE_WIDTH
+from cdd_guidance.practices.clean_engineering.model.python.doc_lines import LINE_WIDTH, doc_comment_lines
 from cdd_guidance.practices.clean_engineering.model.python.package_imports import with_what_stood_beside
 
 _FUTURE = "__future__"
@@ -122,8 +123,34 @@ class PythonImports:
         if last is None:
             at = self._after_preamble()
             return [*self._lines[:at], line, "", *self._lines[at:]] if at else [line, "", *self._lines]
-        apart = [""] if _top_package(last) != _top_package(statement) else []
+        among = self._among_its_group(statement, line)
+        if among is not None:
+            return among
+        apart = [""] if _group(last) != _group(statement) else []
         return [*self._lines[:last.end_lineno], *apart, line, *self._lines[last.end_lineno:]]
+
+    def _among_its_group(self, statement: ast.stmt, line: str) -> list[str] | None:
+        """The file's lines with line, statement's import of the standard library, put among the file's opening imports
+        of the standard library, after the last whose module comes before its own in the order of the alphabet, else
+        before the first, or before the first other import with a blank line between, as isort groups them; none when
+        no import of another group follows them, so line goes last (card dea1ebf31dac: `from typing import
+        TYPE_CHECKING` was written after the project's own imports)."""
+        opening = self._opening_imports()
+        if _group(statement) != _STANDARD or not any(_group(each) != _STANDARD for each in opening):
+            return None
+        standard = [each for each in opening if _group(each) == _STANDARD]
+        before = [each for each in standard if _module_named(each) <= _module_named(statement)]
+        if before:
+            return [*self._lines[: before[-1].end_lineno], line, *self._lines[before[-1].end_lineno:]]
+        first = standard[0] if standard else opening[0]
+        return [*self._lines[: first.lineno - 1], line, *([] if standard else [""]), *self._lines[first.lineno - 1:]]
+
+    def _opening_imports(self) -> list[ast.Import | ast.ImportFrom]:
+        """The file's opening imports, those before its first other statement, but for `from __future__`."""
+        last = self._last_import()
+        if last is None:
+            return []
+        return [each for each in self._tree.body if each.lineno <= last.lineno and _imports_names(each)]
 
     def _joined(self, statement: ast.stmt, among: list[ast.stmt]) -> list[str] | None:
         """The file's lines with the names statement imports put in the first `from` import of the same module among,
@@ -310,6 +337,45 @@ class PythonImports:
             end += 1
         return end
 
+    def without_unread(self, imports: list[str]) -> list[str]:
+        """The file's lines without each name of imports, import statements of one name each, that the file imports and
+        no statement of it reads any more, the other names of that import kept and what stood beside it kept; an ``if
+        TYPE_CHECKING:`` left importing nothing goes, and so does the import of TYPE_CHECKING once nothing reads it.
+        As they are when every such name is still read (card dea1ebf31dac: a class moved out of a file left the
+        imports only it read there)."""
+        named = {_bound(alias) for line in imports for alias in ast.parse(line).body[0].names}
+        unread = {name for name in named if not self.reads(name)}
+        lines = list(self._lines)
+        emptied = False
+        for statement in reversed(self._tree.body):
+            inner = statement.body if _is_checking_types(statement) else [statement]
+            kept = {id(each): [alias for alias in each.names if _bound(alias) not in unread] for each in inner if _imports_names(each)}
+            if not kept or all(len(names) == len(each.names) for each in inner if id(each) in kept for names in [kept[id(each)]]):
+                continue
+            if _is_checking_types(statement) and len(kept) == len(inner) and not any(kept.values()):
+                lines = _taken_out(lines, statement.lineno, statement.end_lineno)
+                emptied = True
+                continue
+            for each in reversed(inner):
+                if id(each) in kept and len(kept[id(each)]) != len(each.names):
+                    lines = _written_with(lines, each, kept[id(each)])
+        if emptied:
+            return PythonImports(lines, self._file, self._read_from).without_unread(["from typing import TYPE_CHECKING"])
+        return lines
+
+    def opening_doc_for(self, block: list[str]) -> list[str]:
+        """The doc comment a new file that block, lines declaring one class, is moved into opens with, as this file opens
+        with one: the class's name, then the first sentence of its own doc comment; none when this file has no doc
+        comment, so a file moved out of one written without them is written without one too (card dea1ebf31dac)."""
+        if not (self._tree.body and _is_doc(self._tree.body[0])):
+            return []
+        declared = next((each for each in ast.parse("\n".join(block)).body if isinstance(each, ast.ClassDef)), None)
+        if declared is None:
+            return []
+        said = " ".join((ast.get_docstring(declared) or "").split())
+        first = said.split(". ")[0].rstrip(".")
+        return doc_comment_lines(f"{declared.name}. {first}." if first else f"{declared.name}.", "")
+
 
 def _is_type_checking(test: ast.expr) -> bool:
     """Whether test is `TYPE_CHECKING` or `typing.TYPE_CHECKING`, which is true for a type checker alone."""
@@ -319,6 +385,38 @@ def _is_type_checking(test: ast.expr) -> bool:
 def names_bound(statement: ast.Import | ast.ImportFrom) -> list[str]:
     """Each name an import statement gives the file it is in."""
     return [_bound(alias) for alias in statement.names]
+
+
+def _imports_names(statement: ast.stmt) -> bool:
+    """Whether statement imports names a file reads: any import but `from __future__`."""
+    return isinstance(statement, ast.Import) or (isinstance(statement, ast.ImportFrom) and statement.module != _FUTURE)
+
+
+def _written_with(lines: list[str], statement: ast.Import | ast.ImportFrom, kept: list[ast.alias]) -> list[str]:
+    """lines with statement, an import, written importing kept alone, what stood beside it kept; taken out with the
+    blank line it leaves doubled when it keeps none."""
+    indent = lines[statement.lineno - 1][: statement.col_offset]
+    names = ", ".join(_spelled(alias) for alias in kept)
+    written = [f"{indent}from {_dotted(statement)} import {names}" if isinstance(statement, ast.ImportFrom) else f"{indent}import {names}"] if kept else []
+    beside = with_what_stood_beside(written, lines, statement, indent)
+    if beside:
+        return [*lines[: statement.lineno - 1], *beside, *lines[statement.end_lineno:]]
+    return _taken_out(lines, statement.lineno, statement.end_lineno)
+
+
+def _taken_out(lines: list[str], first: int, last: int) -> list[str]:
+    """lines without lines first to last, counted from 1, and without as many of the blank lines that then meet as the
+    shorter of the two runs held, so imports keep one blank line between groups and a class keeps two above it."""
+    left = [*lines[: first - 1], *lines[last:]]
+    above = len(left[: first - 1]) - len(_without_blank_end(left[: first - 1]))
+    below = next((at for at, line in enumerate(left[first - 1:]) if line.strip()), len(left) - first + 1)
+    return [*left[: first - 1], *left[first - 1 + min(above, below):]] if first > 1 else left[below:]
+
+
+def _without_blank_end(lines: list[str]) -> list[str]:
+    while lines and not lines[-1].strip():
+        lines = lines[:-1]
+    return lines
 
 
 def _is_checking_types(statement: ast.stmt) -> bool:
@@ -417,6 +515,23 @@ def annotations_among(nodes: Iterable[ast.AST]) -> Iterator[ast.expr]:
             yield node.annotation
         if isinstance(node, ast.AnnAssign):
             yield node.annotation
+
+
+_STANDARD = "standard library"
+
+
+def _group(statement: ast.stmt) -> str:
+    """The group isort puts an import in: the standard library's, else the top-level package it reads from, empty for a
+    relative import."""
+    top = _top_package(statement)
+    return _STANDARD if top in sys.stdlib_module_names else top
+
+
+def _module_named(statement: ast.stmt) -> str:
+    """The module an import names, by which isort orders the imports of one group."""
+    if isinstance(statement, ast.Import):
+        return statement.names[0].name
+    return getattr(statement, "module", None) or ""
 
 
 def _top_package(statement: ast.stmt) -> str:

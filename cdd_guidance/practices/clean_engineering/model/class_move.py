@@ -124,7 +124,7 @@ class ClassMove:
         return {
             target: self._target_lines(target, block, needed),
             **{file: after for file, after in moved.items() if after != self._held(file)},
-            source: self._source_lines(lines.file_without(), source),
+            source: self._source_lines(lines.file_without(), source, needed),
         }
 
     @property
@@ -207,24 +207,29 @@ class ClassMove:
     def _is_there(self, file: str) -> bool:
         return (self._root / file).is_file()
 
-    def _source_lines(self, held: list[str], source: str) -> list[str]:
-        """held, the lines of the file the class left, with the class imported from its new one when the file still reads
-        it."""
+    def _source_lines(self, held: list[str], source: str, needed: ReadImports) -> list[str]:
+        """held, the lines of the file the class left, without each import needed names that nothing left there reads
+        (card dea1ebf31dac), and with the class imported from its new one when the file still reads it."""
+        held = self._imports(held, source).without_unread([*needed.lines, *needed.type_lines])
         imports = self._written.file_imports(held, source)
         return imports.with_import(self._module_for(self.target, source), self._class.name) if imports.reads(self._class.name) else held
 
     def _target_lines(self, target: str, block: list[str], needed: ReadImports) -> list[str]:
         """The lines of target with block at their end, two blank lines above it, the imports it needs among target's
-        own, and the class imported from the file it leaves no more."""
+        own, each in its group, and the class imported from the file it leaves no more. A new file opens with a doc
+        comment naming the class, as the file it leaves does (card dea1ebf31dac)."""
         held = self._without_the_class(self._held(target), target, "") if self._is_there(target) else []
         while held and not held[-1].strip():
             held.pop()
         if held:
             lines = self._written.file_imports([*held, "", "", *block], target).with_lines(needed.lines)
         else:
+            doc = self._imports(self._held(self._place.file), self._place.file).opening_doc_for(block)
             future = [line for line in needed.lines if line.startswith("from __future__")]
             rest = [line for line in needed.lines if line not in future]
-            lines = [*future, *([""] if future and rest else []), *rest, *(["", ""] if needed.lines else []), *block]
+            imports = [*future, *([""] if future and rest else []), *rest]
+            opening = [*doc, *([""] if doc and imports else []), *imports]
+            lines = [*opening, *(["", ""] if opening else []), *block]
         return self._written.file_imports(lines, target).with_type_lines(needed.type_lines)
 
     def _importers(self, source: str, target: str) -> list[str]:

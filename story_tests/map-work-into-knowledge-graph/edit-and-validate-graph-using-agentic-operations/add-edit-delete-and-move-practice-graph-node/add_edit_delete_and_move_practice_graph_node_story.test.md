@@ -150,7 +150,7 @@
 *Given* the model card of the module shop holds the class Ledger, which shop/ledger.py declares, its model written in markdown and python  
 *When* the Agent adds the class Receipt after Ledger on that card through ooad-class.new_class_after  
 *Then* the model card holds Receipt's card just after Ledger's  
-  *And* shop/ledger.py declares Receipt just after Ledger, its description as its doc comment  
+  *And* shop/receipt.py, a file of its own in the folder of shop/ledger.py, declares Receipt, its description as its doc comment, and shop/ledger.py stays as it was  
   *And* the Agent is answered Receipt at shop/receipt, the one path the graph holds it at
 
 #### Scenario: A step added after a step of its own type is written as an And of that step
