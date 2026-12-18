@@ -10,7 +10,7 @@ import type { StoryMapData } from '@practices/stories/web/generated/model/story-
 import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
 import type { StepData } from '@practices/stories/web/generated/model/step'
 
-import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, isOtherKeyword, MAP_NODES, newStoryIn, stepsInOrder, isEpicsOwnLane, storiesOpenedWith, storyAfter, unassignedIn, unfoldedWithIncrement } from './stories-on-the-map'
+import { addedAfter, epicsWithin, scenariosShownAmong, foldedForFocus, headedBy, holderOf, isOtherKeyword, MAP_NODES, newStoryIn, stepsInOrder, isEpicsOwnLane, storiesOpenedWith, storyAfter, unassignedIn, unfoldedWithIncrement } from './stories-on-the-map'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, type: 'Epic', epics, stories: stories.map(story => ({ read_path: story, type: 'Story' }) as StoryData) }) as EpicData
@@ -122,5 +122,20 @@ describe('the stories the Unassigned band shows', () => {
 describe('the lane of a top epic\'s own stories', () => {
   it('should be the top epic itself, not one of the sub-epics under it', () => {
     expect([isEpicsOwnLane(FILL, FILL), isEpicsOwnLane(FILL, NESTED)]).toEqual([true, false])
+  })
+})
+
+// Card cb64efdd777e item 6: the Story UI's framing page decided this by testing the word 'Scenario' itself.
+describe('the node types the stages chosen in the guidance panel show', () => {
+  it('should show scenarios when none are told, as on a page opened on its own', () => {
+    expect(scenariosShownAmong([])).toBe(true)
+  })
+
+  it('should show no scenarios when the types told hold no scenario kind, as with Discovery alone', () => {
+    expect(scenariosShownAmong(['Epic', 'Story', 'SubEpic'])).toBe(false)
+  })
+
+  it('should show scenarios when the types told hold a type of the scenario kind', () => {
+    expect(scenariosShownAmong(['Epic', 'Scenario', 'Story'])).toBe(true)
   })
 })

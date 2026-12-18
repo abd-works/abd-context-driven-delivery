@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import type { ChangedNodeData, ChangesShown, ChangesSpan, GraphChangesJoined } from '@practices/stories/web'
+import { scenariosShownAmong, type ChangedNodeData, type ChangesShown, type ChangesSpan, type GraphChangesJoined } from '@practices/stories/web'
 
 // What passes between the Story UI and the guidance page that frames it as a pane (panel/apps/guidance_panel/story-ui):
 // the Story UI hands the page each failure it meets, which the page shows on its error icon, where every pane's
@@ -46,9 +46,10 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
     return this.framing !== null
   }
 
-  // Whether the stages chosen show scenarios: Discovery alone shows stories without them.
-  get showsScenarios(): boolean {
-    return this.types.length === 0 || this.types.includes('Scenario')
+  // The node types the stages chosen in the guidance panel show: empty, every type, until it says and on a page opened
+  // on its own.
+  get typesShown(): readonly string[] {
+    return this.types
   }
 
   showFailure(failure: string, context: string): void {
@@ -101,7 +102,8 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
 // The framing page of this window, one for the page.
 export const FRAMING_PAGE = FramingPage.ofWindow(window)
 
-// Whether the stages chosen in the framing page show scenarios, which the page hands the story map it draws.
+// Whether the stages chosen in the framing page show scenarios, as the Stories practice decides from the node types it
+// shows (scenariosShownAmong), which the page hands the story map it draws.
 export function useScenariosShownByFrame(): boolean {
-  return useSyncExternalStore(FRAMING_PAGE.subscribe, () => FRAMING_PAGE.showsScenarios)
+  return scenariosShownAmong(useSyncExternalStore(FRAMING_PAGE.subscribe, () => FRAMING_PAGE.typesShown))
 }

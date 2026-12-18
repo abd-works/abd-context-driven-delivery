@@ -44,16 +44,12 @@ describe('a Story UI framed in the guidance page', () => {
       expect(told([]).posted).toEqual([{ cdd: FRAMED_READY }])
     })
 
-    it('should show no scenarios while Discovery alone is chosen', () => {
-      expect(told(['Epic', 'Story', 'SubEpic']).page.showsScenarios).toBe(false)
-    })
-
-    it('should show scenarios while Specification is chosen too', () => {
-      expect(told(['Epic', 'Scenario', 'Story']).page.showsScenarios).toBe(true)
+    it('should hold the node types the guidance page shows', () => {
+      expect(told(['Epic', 'Story', 'SubEpic']).page.typesShown).toEqual(['Epic', 'Story', 'SubEpic'])
     })
 
     it('should take no node types from a window of another origin', () => {
-      expect(told(['Epic'], 'http://elsewhere.test').page.showsScenarios).toBe(true)
+      expect(told(['Epic'], 'http://elsewhere.test').page.typesShown).toEqual([])
     })
   })
 })
@@ -63,7 +59,7 @@ describe('a Story UI page opened on its own', () => {
     const page = new FramingPage(null, ORIGIN)
     const failures = new StoryMapFailures('', () => chatApi([]), page)
     failures.fail('The story map did not load', 'Reading the story map')
-    expect([failures.shown, page.showsScenarios]).toEqual(['The story map did not load', true])
+    expect([failures.shown, page.typesShown]).toEqual(['The story map did not load', []])
   })
 })
 
