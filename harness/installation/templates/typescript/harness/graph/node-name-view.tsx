@@ -1,11 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import type { NodeData } from '@cdd/harness/graph/graph';
-import { editFailed, NodeEditRefused, renamed, renames, type NodeEditing } from '@cdd/harness/graph/node-edits';
-import { NameInput, RefusalView } from '@cdd/harness/graph/node-graph-view';
-import type { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
-import type { FilesPage } from '../files/files-page';
-import { reasonOf } from '../files/reason';
-import type { TreeSending } from '@cdd/harness/graph/explorer-trees';
+import type { NodeData } from './graph';
+import { editFailed, NodeEditRefused, renamed, renames, type NodeEditing } from './node-edits';
+import { NameInput, RefusalView } from './node-graph-view';
 
 // A node's name, as every pane that draws nodes shows it: the Knowledge Graph's tree, the File Explorer's graph list and
 // the Content Viewer (the person, 2026-12-17: "double click a node name --> edit box for node, esc cancel, enter saves
@@ -36,17 +32,4 @@ export function NodeNameView({ node, editing, children }: { node: NodeData; edit
       {refusal ? <RefusalView refusal={refusal} onClose={closeRefusal} /> : null}
     </span>
   );
-}
-
-// How a pane of the Files app edits the nodes it draws, through sending, with the node views the pane's app registers
-// (views): the File Explorer's graph list through its trees' edits, the Content Viewer through the chosen nodes' sending. The chosen nodes take a node an edit changed, and a
-// failure that is no refusal is told among the page's failures.
-export function filesPageEditing(page: FilesPage, sending: TreeSending, views: NodeGraphViews): NodeEditing {
-  return {
-    views,
-    api: page.api,
-    sending,
-    changed: (nodeId, node) => page.nodes.nodeChanged(nodeId, node),
-    failed: (failure, context) => page.notices.fail(`The Files app did not ${context}: ${reasonOf(failure)}`, `Renaming a node in place, calling graph.batch`, { kind: 'graph_view' }),
-  };
 }

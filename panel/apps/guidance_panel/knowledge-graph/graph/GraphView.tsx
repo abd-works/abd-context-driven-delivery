@@ -7,7 +7,7 @@ import type { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
 import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
 import { LoadProgressView } from '../../shared/graph/LoadProgressView';
 import { NodeCommentView } from '../../shared/files/node-comment-view';
-import { NodeNameView } from '../../shared/graph/node-name-view';
+import { NodeNameView } from '@cdd/harness/graph/node-name-view';
 import { NodeGraphView, nodeDragging, useDragEndedWhenGone, type NodeAround, type NodeDrop } from '@cdd/harness/graph/node-graph-view';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 
