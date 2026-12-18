@@ -69,16 +69,19 @@ panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area
       └─ no cddClientStory, no cddServerStory: nothing generated for Session is extended by hand
 ```
 
-The story is a third root, in the story map's area, with one named place for each of its tests:
+The two roots above are in the Clean Engineering practice. The story is in the Stories practice, where the story map already holds it under its epic and sub-epic. The overlay adds one named place for each of its tests:
 
 ```
-Switch Session  (cddToolStory)  is a stories.story
-├─ domainStory  → switch_session_story.test.py     [1]      exists
-├─ heavyStory   none                               [0..1]   the domain story stubs nothing
-├─ sharedStory  → switch-session.story.shared.ts   [0..1]   needed, an app shows Session; not written
-├─ e2eStory     → switch-session.story.ui.spec.ts  [0..1]   needed with the shared story; not written
-├─ clientStory  none                               [0..1]   nothing generated is extended by hand
-└─ serverStory  none                               [0..1]   nothing generated is extended by hand
+Stories practice
+└─ Interact With Generated Content Using Guidance Panel  (epic)
+   └─ Work In A Session  (sub-epic)
+      └─ Switch Session  (cddToolStory)  is a stories.story
+         ├─ domainStory  → switch_session_story.test.py     [1]      exists
+         ├─ heavyStory   none                               [0..1]   the domain story stubs nothing
+         ├─ sharedStory  → switch-session.story.shared.ts   [0..1]   needed, an app shows Session; not written
+         ├─ e2eStory     → switch-session.story.ui.spec.ts  [0..1]   needed with the shared story; not written
+         ├─ clientStory  none                               [0..1]   nothing generated is extended by hand
+         └─ serverStory  none                               [0..1]   nothing generated is extended by hand
 ```
 
 ## What the hierarchy needs from the schema
