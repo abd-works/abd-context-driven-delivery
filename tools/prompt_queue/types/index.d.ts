@@ -119,6 +119,8 @@ declare module 'claude-code' {
       robotAgents: Record<string, string>
       // The robots the person stopped, so a restart does not report them gone and their cards stay theirs.
       stoppedRobots: string[]
+      // Each reviewed card's reviewer sub-agent, by the card's id: a reviewer is never taken for the card's robot.
+      cardReviewers: Record<string, string>
       // The robot cards this chat was asked to have reviewed, so each is reviewed once.
       reviewAsked: string[]
       // The robots started by an Agent call that has not answered yet, by the call's id, with the sub-agent and the
