@@ -193,7 +193,7 @@ cddGeneratedAdapter:
   - calls: cddMcpTool [1..*]    # link: the MCP tools it calls
   - through: cddBaseComponent [1]    # link: the connection it reaches the cdd server by
   - runBy: cddGeneratedRoutes [1]    # owns: the routes that call it; the other end of runs
-  - extendedBy: cddHandWrittenAdapter [0..1]    # owns: a hand-written sub-type; the other end of its baseClass
+  - extendedBy: cddHandWrittenAdapter [0..1]    # owns: a hand-written class that sub-types or wraps it; the other end of its baseClass or wraps
 
 cddGeneratedRoutes:
   # recognised by: the constants {object}Paths and {object}Routes; Clean Engineering keeps no node for a constant
@@ -216,7 +216,7 @@ cddGeneratedClient:
   - baseClass: cddGeneratedModel [1]    # from class: narrowed, its base class must be this type
   - postsTo: cddGeneratedRoutes [1]    # the routes its calls are sent to
   - dependsOn: cddGeneratedEdits [0..1]    # from class: narrowed; owns: the edits class it sends through graph.batch
-  - extendedBy: cddHandWrittenClient [0..1]    # owns: a hand-written sub-type; the other end of its baseClass
+  - extendedBy: cddHandWrittenClient [0..1]    # owns: a hand-written class that sub-types or wraps it; the other end of its baseClass or wraps
   - readBy: cddGeneratedViewState [1]    # owns: the function that gives a view its state; the other end of reads
   - shownBy: cddGeneratedView [1..*]    # owns: the views that offer its data and operations; the other end of shows
   where:
@@ -276,17 +276,19 @@ cddHandWrittenAdapter:
     - the server story (stories overlay) is the unit test of this class
 
 cddHandWrittenClient:
-  # recognised by: a TypeScript class that extends a cddGeneratedClient, written beside the domain class and outside
+  # recognised by: a TypeScript class that extends or holds a cddGeneratedClient, written beside the domain class and outside
   # every cddApp
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - path: "{module}/{file}.ts"    # the file that holds it: a constraint, not a node
   - name: string
   - isGenerated: false    # true when the installer writes it at every install; false when written by hand
-  - baseClass: cddGeneratedClient [1]    # from class: narrowed, its base class must be this type
+  - baseClass: cddGeneratedClient [0..1]    # from class: narrowed, when it sub-types, its base class must be this type
+  - wraps: cddGeneratedClient [0..1]    # link: the generated client it holds and passes calls to, when it wraps
   - usedBy: cddAppRoot [1..*]    # link: the app roots that instantiate it
   where:
     - it holds UI logic the generator cannot produce and several apps need, written once
-    - an app instantiates it in place of the generated client it extends
+    - it has a baseClass, a wraps, or both
+    - an app instantiates it in place of the generated client it sub-types or wraps
 
 cddHandWrittenView:
   # recognised by: a component that wraps a cddGeneratedView, drawing it with fields or operations of its own, written beside the
