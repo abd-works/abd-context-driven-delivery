@@ -1,0 +1,86 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile cddDrawn="14258de7fd8230307395e0a45b412cf3" host="CleanEngineering.diagram.drawio">
+  <diagram name="harness/apps" id="page-harness-apps">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="1340" math="0" shadow="0">
+      <root>
+        <UserObject label="" id="0" cddSourceFormat="markdown" cddSourceDocument="# harness/apps&#10;&#10;The CDD web apps a person opens beside the chat: each module that owns an app makes it once and registers it with *App*, the one registry, and `app.open` installs and readies it.&#10;&#10;- **Purpose:** Give every module that owns a web app one way to register it, install it, and say where it answers, apart from the module that diagnoses installs.&#10;- **Seam (terms):** App, Apps (`APPS`), AppPackage, AppPage, AppServer, NodeScript, Npm, AppSources, PortProbe, AppServerStarts, AppServerStartsUnreadable, AppServerBusy, AppStatus, AppNotStarted, AppNotRegistered, PackageNotInstalled; the MCP operations `app.open` and `app.install`&#10;- **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/mcp, harness/process&#10;&#10;## App&#10;&#10;One CDD web app a person opens beside the chat (Kanban, Graph, Story UI), and the one registry of them. The module that owns each app makes it once and registers it: the Graph app in harness/graph, from `GRAPH_APP_PORTS`; the CDD Kanban and the Story UI editor in space/kanban.&#10;&#10;+ App(label: str, package: AppPackage, page: AppPage)&#10;------&#10;+ label: str&#10;+ package: AppPackage&#10;+ status: AppStatus&#10;+ port: int | None&#10;+ url: str&#10;+ server: AppServer&#10;+ left_running: str | None&#10;----&#10;+ register(): App&#10;+ registered(): list[App]&#10;+ load(app: str, project: Path | str): App&#10;+ open(call: ToolCall): App&#10;+ install(): App&#10;---&lt;&lt;raises&gt;&gt;--&gt; AppNotRegistered&#10;---&lt;&lt;raises&gt;&gt;--&gt; AppNotStarted&#10;---&lt;&lt;aggregation&gt;&gt;--&gt; AppServer&#10;---&lt;&lt;annotated with&gt;&gt;--&gt; LanguageAdapter&#10;&#10;## AppServer&#10;&#10;The server an app answers from, which whoever opens the app starts as an orphan process through OrphanStart, apart from the cdd server's process tree, so it keeps answering when its lane replaces that cdd server: the folder it runs in, the command that starts it (node on its script, through tsx for TypeScript), and the ports it tries in turn. Its folder is read from its lane's runtime record each time, so a server an install starts again after a pin runs in the new build, never in the one the pin is deleting. Each start, stop and restart holds its port (`AppServerStarts.held`) from the probe to the record of what it started, so two chats opening one app at once start one server. A server found answering on its port is kept unless *AppServerStarts* says it was started in another folder, such as a build its lane has left, or nobody wrote it down and it runs this app's own script from one of the app's own folders (the one it starts it in, the checkout's, or the same folder in a build of its lane), read from the process's working folder or the script's whole path on its command line, each side read through its links to its real path, so a linked folder or a short name such as JEFFA~1 matches; a script named only relatively by a process whose working folder the system does not say is left running, with a log line naming its port, process and command line, since it may be another project's; a script below its folder, as the board's packages/session-board/serve.ts is, is compared whole, and a quoted part of the command line, such as a folder with a space in it, is read whole; then it is stopped and started again there. A server of a script of the same name in another project's folder, such as another checkout's Graph app on start.ts, is that project's. Another program nobody wrote down is somebody else's, and is left running and logged.&#10;&#10;+ AppServer(folder: Path, script: str, ports: tuple[int, ...])&#10;------&#10;+ folder: str&#10;+ command: list[str]&#10;+ port: int | None&#10;+ left_running: str | None&#10;----&#10;+ start(): int&#10;+ stop(): bool&#10;+ restart(): bool&#10;---&lt;&lt;uses&gt;&gt;--&gt; AppServerStarts&#10;&#10;## ServerFound&#10;&#10;What a server answering on an app server's port is to it (ServerFinding: replace, keep, another program's, or unknown since its folder cannot be read), and the process listening there; AppServer asks it without changing anything, and its start acts on it.&#10;&#10;## ServerFinding&#10;&#10;What a server answering on an app server's port is to it: one to replace with its own, one to keep, another program's, or one whose folder cannot be read, so whose it is is not known.&#10;&#10;## AppServerStarts&#10;&#10;Which folder each app server CDD started runs from, and the process it started, by the server's first port, kept in its lane's home (app-servers.json), so whoever opens an app next can tell a server running in the folder it would start it in from one left in a build its lane has since left, or one nobody recorded starting.&#10;&#10;+ AppServerStarts(home: Path)&#10;------&#10;----&#10;+ held(port: int, server: str): Iterator[None]&#10;+ started(port: int, process: RunningProcess, folder: str): None&#10;+ folder_of(port: int, process: RunningProcess): str | None&#10;---&lt;&lt;raises&gt;&gt;--&gt; AppServerStartsUnreadable&#10;---&lt;&lt;raises&gt;&gt;--&gt; AppServerBusy&#10;&#10;## AppServerBusy&#10;&#10;Another opener of the app server on a port held it past the wait (HOLD_SECONDS), so this one neither probed nor started it; says which server, by its command and folder, and which port. It is the LockFileHeld of harness/process, which named only the holder's process id.&#10;&#10;## AppPackage&#10;&#10;The npm package an app installs from, which installs itself: its folder, `package.json`, the sources its install reads, and npm. It keeps the fingerprint of what each install read beside what that install wrote, so an install with nothing changed takes no npm.&#10;&#10;+ AppPackage(folder: Path, imports: tuple[Path, ...] = (), npm: Npm | None = None)&#10;------&#10;+ is_installed: bool&#10;+ is_current: bool&#10;----&#10;+ install(label: str): None&#10;---&lt;&lt;raises&gt;&gt;--&gt; PackageNotInstalled&#10;"><mxCell />
+        </UserObject><mxCell id="1" parent="0" />
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;App&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ label: str&lt;br/&gt;+ package: AppPackage&lt;br/&gt;+ status: AppStatus&lt;br/&gt;+ port: int | None&lt;br/&gt;+ url: str&lt;br/&gt;+ server: AppServer&lt;br/&gt;+ left_running: str | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ App(label: str, package: AppPackage, page: AppPage)&lt;br/&gt;+ register(): App&lt;br/&gt;+ registered(): list[App]&lt;br/&gt;+ load(app: str, project: Path | str): App&lt;br/&gt;+ open(call: ToolCall): App&lt;br/&gt;+ install(): App&lt;br/&gt;&lt;/p&gt;" link="apps-model.md#app" id="harness-apps--app">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/apps;" vertex="1" parent="1">
+            <mxGeometry x="560" y="60" width="320" height="254" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AppServer&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: str&lt;br/&gt;+ command: list[str]&lt;br/&gt;+ port: int | None&lt;br/&gt;+ left_running: str | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ AppServer(folder: Path, script: str, ports: tuple[int, ...])&lt;br/&gt;+ start(): int&lt;br/&gt;+ stop(): bool&lt;br/&gt;+ restart(): bool&lt;br/&gt;&lt;/p&gt;" link="apps-model.md#appserver" id="harness-apps--appserver">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/apps;" vertex="1" parent="1">
+            <mxGeometry x="60" y="440" width="360" height="174" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ServerFound&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="apps-model.md#serverfound" id="harness-apps--serverfound">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/apps;" vertex="1" parent="1">
+            <mxGeometry x="60" y="920" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ServerFinding&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="apps-model.md#serverfinding" id="harness-apps--serverfinding">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/apps;" vertex="1" parent="1">
+            <mxGeometry x="60" y="1060" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AppServerStarts&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ AppServerStarts(home: Path)&lt;br/&gt;+ held(port: int, server: str): Iterator[None]&lt;br/&gt;+ started(port: int, process: RunningProcess, folder: str): None&lt;br/&gt;+ folder_of(port: int, process: RunningProcess): str | None&lt;br/&gt;&lt;/p&gt;" link="apps-model.md#appserverstarts" id="harness-apps--appserverstarts">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/apps;" vertex="1" parent="1">
+            <mxGeometry x="60" y="610" width="380" height="110" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AppServerBusy&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="apps-model.md#appserverbusy" id="harness-apps--appserverbusy">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/apps;" vertex="1" parent="1">
+            <mxGeometry x="60" y="780" width="200" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;AppPackage&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ is_installed: bool&lt;br/&gt;+ is_current: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ AppPackage(folder: Path, imports: tuple[Path, ...] = (), npm: Npm | None = None)&lt;br/&gt;+ install(label: str): None&lt;br/&gt;&lt;/p&gt;" link="apps-model.md#apppackage" id="harness-apps--apppackage">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/apps;" vertex="1" parent="1">
+            <mxGeometry x="520" y="440" width="480" height="110" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="2" value="package" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;unmarked=package;" edge="1" source="harness-apps--app" target="harness-apps--apppackage" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="720" y="400" />
+              <mxPoint x="730" y="400" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="3" value="server «aggregation»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.25;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;unmarked=server;" edge="1" source="harness-apps--app" target="harness-apps--appserver" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="640" y="400" />
+              <mxPoint x="240" y="400" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="5" value="«uses»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=1.0;exitY=0.5172;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0;entryY=0.4545;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-apps--appserver" target="harness-apps--appserverstarts" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="530" />
+              <mxPoint x="450" y="380" />
+              <mxPoint x="20" y="380" />
+              <mxPoint x="20" y="660" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="6" value="«raises»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.2632;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-apps--appserverstarts" target="harness-apps--appserverbusy" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      <mxCell id="harness-installation--languageadapter" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: harness/installation»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;LanguageAdapter&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ language: str&lt;br/&gt;+ shares_file_views: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="440" width="340" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="4" value="«annotated with»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.75;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-apps--app" target="harness-installation--languageadapter" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="800" y="400" />
+              <mxPoint x="1210" y="400" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
