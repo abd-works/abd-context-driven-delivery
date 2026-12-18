@@ -28,9 +28,11 @@ cddApp:
   - path: "panel/apps/{app}/"
   - name: string
   - page: cddAppPage [1]
-  - server: cddAppServer [1]
+  - server: cddAppServer [0..1]
+  - panes: cddApp [0..*]
   where:
-    - it holds a page, where the page's panes sit, and a server of its own
+    - it holds a page and where the page's panes sit
+    - an app opened on its own holds one server; an app shown only as a pane of another app holds none, and its routes are served by the server of the app that shows it
     - it holds no state of a domain object and decides nothing about one
 
 cddAppPage:
@@ -57,6 +59,8 @@ cddAppServer:
   - serves: cddGeneratedRoutes [1..*]
   - through: cddBaseComponent [1]
   where:
+    - one per app that is opened on its own, never one shared across such apps
+    - it serves the generated routes of every domain object its app and the app's panes show
     - it answers each route by running it with the CddConnection of the request's project
     - it writes no route of its own for a domain object and names no MCP tool
 
