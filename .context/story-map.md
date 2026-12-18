@@ -2489,6 +2489,8 @@ Intended (2026-12-08, `.sessions/main/plan-change-log-persistence.md`); Observed
 
 ### (S:system) Knowledge Graph --> Report Often-Changed Modules Many Import
 
+### (S:system) Knowledge Graph --> Incorporate Node Edit Into Every Format
+
 ## (E) Build Practice Trees From Source
 
 The knowledge graph reads each practice's files into a tree of its own, then links the trees: a step to the operations it invokes, an example to the classes it shows.
