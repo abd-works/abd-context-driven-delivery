@@ -21,6 +21,7 @@ class Root implements RootShown<Root> {
 const failuresSaid = () => {
   const said: string[] = []
   const failures: RootReadFailures = {
+    onDismissed: () => () => {},
     fail: (reason, context) => void said.push(`${context}: ${reason}`),
     failWith: (thrown, context) => void said.push(`${context}: ${(thrown as Error).message}`),
   }

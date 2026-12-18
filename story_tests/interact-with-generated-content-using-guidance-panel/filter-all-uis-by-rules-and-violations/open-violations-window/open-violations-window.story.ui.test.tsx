@@ -65,6 +65,7 @@ const SELECTION = {
   ],
   files_shown: 'session',
   is_cross_file: false,
+  shows_scenarios: true,
 } as unknown as GuidanceSelectionData
 
 // The page as the right panel reaches it: the session answers each report asked for, or holds it while reading is set,

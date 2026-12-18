@@ -77,9 +77,12 @@ export interface RootShown<Self, Started = unknown> {
   takeOn(read: Self, started: Started): unknown;
 }
 
-// Where a page's reads and edits fail to: each failure said with what the page was doing.
+// Where a page's reads and edits fail to: each failure said with what the page was doing, and the person dismissing
+// the page's failures where they are listed, such as on the error icon of the page that frames it, told to follower
+// until the answer is called.
 export interface RootReadFailures {
   fail(reason: string, context: string): void;
+  onDismissed(follower: () => void): () => void;
   failWith(thrown: unknown, context: string): void;
 }
 

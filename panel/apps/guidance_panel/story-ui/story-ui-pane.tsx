@@ -6,25 +6,22 @@ import type { ChangedNodeData } from '@cdd/space/session/session';
 import { PaneSync } from '@panes-app/pane-actions';
 
 import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
-import { FRAMED_CHOSEN, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMED_READY, FRAMED_SAID, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
+import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
 import type { ChosenNodes } from '../shared/files/chosen-nodes';
+import type { GraphFailures } from '../shared/graph-failures';
 import type { PageLook } from '../shared/page-look';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { isPaneOfThisPage, type WindowSync } from '../shared/sync/window-sync';
 
-// The node types a graph filter of the guidance selection names (SelectionFollowed.graphFilter, as JSON); none named,
-// so every type shows, while every stage is chosen or the filter is not read yet.
-function typesOf(graphFilter: string | null): string[] {
-  const filter = graphFilter ? (JSON.parse(graphFilter) as { types?: string[] } | null) : null;
-  return filter?.types ?? [];
-}
-
 // The Story UI pane: the Story UI editor's own page, framed under the guidance panel and served by the page's server, so
 // its edits go through the same cdd server as every other pane. It is framed rather than drawn into the page because its
-// stylesheet and theme set the whole document's look. The page's own query goes with it: ?chat= names the chat its
-// failures are told to, and ?project= the project whose story map it opens. Each failure the Story UI meets it hands to
-// this page (failed), which lists it on the error icon with every other pane's, and it is told the node types the stages
-// chosen show (graphFilter); an edit it could not save it hands over too (said), shown there and told to no chat, once it says it is ready and each time they change, so Discovery alone shows no scenario.
+// stylesheet and theme set the whole document's look. The page's own query goes with it: ?chat= names the chat whose
+// file viewer shows a story's acceptance tests, and ?project= the project whose story map it opens. Each failure the
+// Story UI meets it hands to this page's failures, which list it on the error icon with every other pane's; an edit it
+// could not save it hands over too (said), shown there and told to no chat. When the person dismisses one of those on the
+// error icon, the Story UI is told, and lets go of what the person typed in the edits it refused. It is told whether the
+// stages chosen show scenarios, as the guidance selection answers it (scenariosShown), once it says it is ready and each
+// time that changes, so Discovery alone shows no scenario.
 // It hands the Story UI the look the page wears (look), once it says it is ready and each time the panel's toggle
 // changes it, so the whole page shows one look and the Story UI offers no switch of its own.
 // It hands the Story UI each edit of the session's graph the page's one following of it tells (changes), so the Story UI
@@ -36,8 +33,10 @@ function typesOf(graphFilter: string | null): string[] {
 // page's window chose are chosen on this page too, as the Knowledge Graph follows them. The nodes a person opens and
 // closes in the Story UI are handed to its window, and those the windows synced with it open and close are handed down,
 // so the Story UI and the other panes open and close the same nodes, both ways, while neither is off.
-export function StoryUiPane({ failed, said, graphFilter, changes, look, sync, nodes }: { failed: (failure: string, context: string) => void; said: (said: string) => void; graphFilter: string | null; changes: GraphChangesJoined<ChangedNodeData>; look: Pick<PageLook, 'worn' | 'onChanged'>; sync: WindowSync; nodes: Pick<ChosenNodes, 'chooseIn' | 'follow'> }) {
+export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nodes }: { failures: Pick<GraphFailures, 'fail' | 'say' | 'onDismissed'>; scenariosShown: boolean; changes: GraphChangesJoined<ChangedNodeData>; look: Pick<PageLook, 'worn' | 'onChanged'>; sync: WindowSync; nodes: Pick<ChosenNodes, 'chooseIn' | 'follow'> }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  // The failures the Story UI handed this page, whose dismissal it is told of.
+  const handed = useRef(new Set<string>()).current;
   const handedOn = (message: FramedMessage) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
   useEffect(() => {
     const stopSelection = sync.onSelection(async (selected, from) => {
@@ -57,13 +56,19 @@ export function StoryUiPane({ failed, said, graphFilter, changes, look, sync, no
     rootsChanged: async () => void handedOn({ cdd: FRAMED_GRAPH_CHANGES, changed: null, span: null }),
   });
   useEffect(() => {
-    const told = () => handedOn({ cdd: FRAMED_NODE_TYPES, types: typesOf(graphFilter) });
+    const told = () => handedOn({ cdd: FRAMED_SCENARIOS_SHOWN, shown: scenariosShown });
     const lookTold = () => handedOn({ cdd: FRAMED_LOOK, look: look.worn });
     const taken = (event: MessageEvent) => {
       const message = event.data as FramedMessage | null;
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
-      if (message?.cdd === FRAMED_FAILURE) failed(message.failure, message.context);
-      if (message?.cdd === FRAMED_SAID) said(message.said);
+      if (message?.cdd === FRAMED_FAILURE) {
+        handed.add(message.failure);
+        failures.fail(message.failure, message.context);
+      }
+      if (message?.cdd === FRAMED_SAID) {
+        handed.add(message.said);
+        failures.say(message.said);
+      }
       if (message?.cdd === FRAMED_OPENED) sync.opened(message.opened, message.closed);
       if (message?.cdd === FRAMED_CHOSEN) for (const { nodeId, name } of message.nodes) void nodes.chooseIn(sync, { nodeId, name, rules: [] });
       if (message?.cdd !== FRAMED_READY) return;
@@ -73,11 +78,15 @@ export function StoryUiPane({ failed, said, graphFilter, changes, look, sync, no
     window.addEventListener('message', taken);
     told();
     const stopLooking = look.onChanged(lookTold);
+    const stopDismissed = failures.onDismissed((failure) => {
+      if (handed.delete(failure)) handedOn({ cdd: FRAMED_DISMISSED });
+    });
     return () => {
       window.removeEventListener('message', taken);
       stopLooking();
+      stopDismissed();
     };
-  }, [failed, said, graphFilter, look, sync, nodes]);
+  }, [failures, scenariosShown, look, sync, nodes]);
   return (
     <>
       <PaneSync>

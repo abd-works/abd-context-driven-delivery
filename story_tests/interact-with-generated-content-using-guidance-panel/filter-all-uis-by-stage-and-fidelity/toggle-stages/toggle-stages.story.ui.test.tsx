@@ -37,6 +37,7 @@ const selection = (version: number, chosen: string[]): GuidanceSelectionData =>
     files_shown: 'session',
     rules: [],
     is_cross_file: false,
+    shows_scenarios: true,
     change_count: 0,
     changes_mark: '',
   }) as unknown as GuidanceSelectionData

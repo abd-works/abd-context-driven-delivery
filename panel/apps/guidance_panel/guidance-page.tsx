@@ -58,7 +58,7 @@ export function GuidancePage() {
       <div className="guidance-page-body">
         <SessionCommentsContext.Provider value={shownFiles?.sessionComments ?? null}>
           <PanesOfFiles files={shownFiles}>
-            <PanesView panes={panel.panes.shown} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.selection.practicesOn, panel.patterns.shown?.on ?? null, panel.selection.graphFilter, panel.selection.graphCounted, files, (practice) => void rightPanel?.openPractice(practice, panel.selection.fidelitiesCountedOf(practice))) : null} onMakeParent={(kind, isParent) => void panel.panes.makeParent(kind, isParent)} onTurnOff={(kind) => void panel.panes.turnOn(kind, false)} />
+            <PanesView panes={panel.panes.shown} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.selection.practicesOn, panel.patterns.shown?.on ?? null, panel.selection.graphFilter, panel.selection.graphCounted, panel.selection.guidance?.shows_scenarios ?? true, files, (practice) => void rightPanel?.openPractice(practice, panel.selection.fidelitiesCountedOf(practice))) : null} onMakeParent={(kind, isParent) => void panel.panes.makeParent(kind, isParent)} onTurnOff={(kind) => void panel.panes.turnOn(kind, false)} />
           </PanesOfFiles>
         </SessionCommentsContext.Provider>
         <RightPanelView panel={rightPanel} files={shownFiles} />
@@ -77,14 +77,14 @@ function PanesOfFiles({ files, children }: { files: FilesPage | null; children: 
 
 // The UI of each pane the app has, by the pane's kind, on the session open in the page. A UI is made anew for another
 // session, so nothing of the session before stays in it.
-function paneUis(session: string, practicesOn: string | null, patternsOn: string | null, graphFilter: string | null, graphCounted: string | null, files: FilesPage, openViolations: (practice: string) => void): Record<string, ReactNode> {
+function paneUis(session: string, practicesOn: string | null, patternsOn: string | null, graphFilter: string | null, graphCounted: string | null, scenariosShown: boolean, files: FilesPage, openViolations: (practice: string) => void): Record<string, ReactNode> {
   const bounded = (title: string, ui: ReactNode) => (
     <PaneErrorBoundary key={session} title={title} failed={failures.fail}>
       {ui}
     </PaneErrorBoundary>
   );
   return {
-    'story-ui': bounded('Story UI', <StoryUiPane failed={failures.fail} said={failures.say} graphFilter={graphFilter} changes={files.changes} look={look} sync={files.storyUiSync} nodes={files.nodes} />),
+    'story-ui': bounded('Story UI', <StoryUiPane failures={failures} scenariosShown={scenariosShown} changes={files.changes} look={look} sync={files.storyUiSync} nodes={files.nodes} />),
     'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} graphCounted={graphCounted} files={files} openViolations={openViolations} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} />),

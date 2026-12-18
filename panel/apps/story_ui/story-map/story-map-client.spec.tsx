@@ -26,7 +26,7 @@ import { EnteredEdits, onRoot } from '@cdd/harness/graph/root-shown-whole'
 import { delivers } from '@practices/stories/web/stories-on-the-map'
 import { StoryMapFailures } from './story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView, type ChangesFollowing } from './story-map-views'
-import { FRAMED_FAILURE, FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMING_PAGE, FramingPage } from './story-map-framing'
+import { FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_SCENARIOS_SHOWN, FRAMING_PAGE, FramingPage } from './story-map-framing'
 import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed'
 import type { ChangedNodeData } from '@cdd/space/session/session'
 import {
@@ -692,6 +692,15 @@ describe('a card or lane edit the story map tools refuse', () => {
         expect(shows()).toBe(typed)
       })
 
+      // The judge's fault 8 on card 1fdf43015170: the failure is dismissed where it is listed, on the guidance panel.
+      it('should show what the map holds again once the failure is dismissed on the guidance panel', async () => {
+        await openedRefusingOnce(tool)
+        entered(typed)
+        await refusalSaid()
+        dismissedOnPanel()
+        await waitFor(() => expect(shows()).toBe(was))
+      })
+
       // Card 023f562ce304: leaving the field a refused edit shows in untouched sends nothing again.
       it('should send nothing again when the person leaves the refused field untouched', async () => {
         const posted = await openedRefusingOnce(tool)
@@ -1172,12 +1181,21 @@ const CHAT_ANSWER = { message: '1', kind: 'failure', text: '', sent_at: 0, state
 const saidToFrame: { failure: string; context: string }[] = []
 afterEach(() => { saidToFrame.length = 0 })
 // The Story UI's failures, framed as it always is, as a pane of the guidance page; chat is the chat that opened it.
-const framed = (chat: string) => new StoryMapFailures(chat, new FramingPage({
-  postMessage: (message: { cdd: string; failure: string; context: string }) => {
-    if (message.cdd === FRAMED_FAILURE) saidToFrame.push({ failure: message.failure, context: message.context })
-  },
-} as unknown as Window, 'http://127.0.0.1:6173'))
+const FRAME_ORIGIN = 'http://127.0.0.1:6173'
+const framesListening: (() => void)[] = []
+afterEach(() => { framesListening.splice(0).forEach(stop => stop()) })
+const framed = (chat: string) => {
+  const frame = new FramingPage({
+    postMessage: (message: { cdd: string; failure: string; context: string }) => {
+      if (message.cdd === FRAMED_FAILURE) saidToFrame.push({ failure: message.failure, context: message.context })
+    },
+  } as unknown as Window, FRAME_ORIGIN)
+  framesListening.push(frame.listenOn(window))
+  return new StoryMapFailures(chat, frame)
+}
 const failuresToFrame = () => saidToFrame.map(each => each.failure)
+// The guidance page dismissing, on its error icon, a failure the Story UI handed it.
+const dismissedOnPanel = () => act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_DISMISSED }, origin: FRAME_ORIGIN })))
 // Once the page has handed a refusal to the guidance page.
 const refusalSaid = () => waitFor(() => expect(saidToFrame.length).toBeGreaterThan(0))
 
@@ -1907,12 +1925,12 @@ describe('a story map folded on the page', () => {
       const stopListening = FRAMING_PAGE.listenOn(window)
       try {
         await opened()
-        act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_NODE_TYPES, types: ['Epic', 'SubEpic', 'Story'] }, origin: window.location.origin })))
+        act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_SCENARIOS_SHOWN, shown: false }, origin: window.location.origin })))
         const openBefore = document.querySelectorAll('.story-card.expanded').length
         fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
         expect(document.querySelectorAll('.story-card.expanded').length).toBe(openBefore)
       } finally {
-        act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_NODE_TYPES, types: [] }, origin: window.location.origin })))
+        act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_SCENARIOS_SHOWN, shown: true }, origin: window.location.origin })))
         stopListening()
       }
     })

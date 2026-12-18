@@ -178,6 +178,7 @@ class FakeFilesServer implements CddApi {
       ],
       rules: ['stories/story_map', 'ddd/bounded_context'].map((key): RulesCollectionData => ({ key, is_on: this.rulesOn.includes(key), violation_count: 0, rules: [] })),
       is_cross_file: this.isCrossFile,
+      shows_scenarios: true,
       fidelities,
     } as GuidanceSelectionData
   }

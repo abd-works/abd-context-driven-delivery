@@ -2,10 +2,8 @@
 // chosen there decide whether a story shows its scenarios (the person, 2026-12-17).
 import { describe, expect, it } from 'vitest'
 
-import type { CddApi } from '@cdd/cdd-shared'
-
 import { StoryMapFailures } from './story-map-failures'
-import { FRAMED_CHOSEN, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_NODE_TYPES, FRAMED_READY, FramingPage } from './story-map-framing'
+import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_READY, FRAMED_SCENARIOS_SHOWN, FramingPage } from './story-map-framing'
 
 const ORIGIN = 'http://127.0.0.1:6173'
 
@@ -31,25 +29,45 @@ describe('a Story UI framed in the guidance page', () => {
     })
   })
 
-  describe('told the node types the stages chosen show', () => {
-    const told = (types: string[], origin = ORIGIN) => {
+  // The judge's fault 1 on card 1fdf43015170: whether scenarios show is the guidance selection's answer
+  // (GuidanceSelection.shows_scenarios), which the guidance page hands down as it is.
+  describe('told whether the stages chosen show scenarios', () => {
+    const told = (shown: boolean, origin = ORIGIN) => {
       const framing = framingWindow()
       const page = new FramingPage(framing.window, ORIGIN)
-      page.listenOn(window)
-      window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_NODE_TYPES, types }, origin }))
+      const stop = page.listenOn(window)
+      window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_SCENARIOS_SHOWN, shown }, origin }))
+      stop()
       return { page, posted: framing.posted }
     }
 
-    it('should ask the guidance page for them once it listens', () => {
-      expect(told([]).posted).toEqual([{ cdd: FRAMED_READY }])
+    it('should ask the guidance page for it once it listens', () => {
+      expect(told(true).posted).toEqual([{ cdd: FRAMED_READY }])
     })
 
-    it('should hold the node types the guidance page shows', () => {
-      expect(told(['Epic', 'Story', 'SubEpic']).page.typesShown).toEqual(['Epic', 'Story', 'SubEpic'])
+    it('should show scenarios until the guidance page says', () => {
+      expect(new FramingPage(framingWindow().window, ORIGIN).scenariosShown).toBe(true)
     })
 
-    it('should take no node types from a window of another origin', () => {
-      expect(told(['Epic'], 'http://elsewhere.test').page.typesShown).toEqual([])
+    it('should hold what the guidance page says', () => {
+      expect(told(false).page.scenariosShown).toBe(false)
+    })
+
+    it('should take nothing from a window of another origin', () => {
+      expect(told(false, 'http://elsewhere.test').page.scenariosShown).toBe(true)
+    })
+  })
+
+  // The judge's fault 8 on card 1fdf43015170: a failure the person dismissed on the guidance panel's error icon.
+  describe('told a failure it handed was dismissed', () => {
+    it('should tell each follower of the dismissals', () => {
+      const page = new FramingPage(framingWindow().window, ORIGIN)
+      const stop = page.listenOn(window)
+      let dismissed = 0
+      page.onDismissed(() => void (dismissed += 1))
+      window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_DISMISSED }, origin: ORIGIN }))
+      stop()
+      expect(dismissed).toBe(1)
     })
   })
 })

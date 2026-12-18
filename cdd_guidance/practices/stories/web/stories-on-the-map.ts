@@ -219,13 +219,6 @@ export function stepsInOrder(scenario: ScenarioData): StepInOrder[] {
 }
 
 // Whether lane, drawn under the top epic top, is the lane of top's own stories, which is top itself.
-// Whether the node types the stages chosen in the guidance panel show hold scenarios: a type of the scenario kind among
-// them, or none told at all, which shows every type, as on a page opened on its own. Discovery alone shows stories
-// without their scenarios.
-export function scenariosShownAmong(types: readonly string[]): boolean {
-  return types.length === 0 || types.some(type => scenarioKind.nodeTypes.includes(type))
-}
-
 export const isEpicsOwnLane = (top: EpicData, lane: EpicData): boolean => lane.read_path === top.read_path
 
 // The stories opening a lane opens: in an epic's own lane only the epic's own stories, else every story the lane's epic

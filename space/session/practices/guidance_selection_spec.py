@@ -267,3 +267,24 @@ with description("the node types a guidance selection narrows every view to") as
 
         with it("should name no file a node must be written in"):
             expect("written_in" in self.selection.graph_filter).to(equal(False))
+
+
+# Card 1fdf43015170, the judge's fault 1: whether the stages chosen show a story's scenarios is the selection's answer,
+# which every page reads; no page works it out from the node types shown.
+with description("whether a guidance selection shows the scenarios of a story") as self:
+    with before.all:
+        from cdd_guidance.practices.stories.stories import Stories
+
+        self.stories = Stories()
+
+    with it("should not show them with Discovery alone chosen"):
+        selection = _selection_choosing(self.stories, ["discovery"], _LiveGraphRules("stories", "verb-noun-format"))
+        expect(selection.shows_scenarios).to(equal(False))
+
+    with it("should show them with Specification chosen beside it"):
+        selection = _selection_choosing(self.stories, ["discovery", "specification"], _LiveGraphRules("stories", "verb-noun-format"))
+        expect(selection.shows_scenarios).to(equal(True))
+
+    with it("should show them with every stage chosen, as every node type shows"):
+        selection = _selection_choosing(self.stories, ["discovery", "specification", "implementation", "hardening"], _LiveGraphRules("stories", "verb-noun-format"))
+        expect(selection.shows_scenarios).to(equal(True))

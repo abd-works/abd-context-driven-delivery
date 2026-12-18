@@ -458,6 +458,16 @@ class GuidanceSelection:
 
     @property
     @data_field
+    def shows_scenarios(self) -> bool:
+        """Whether the stages chosen show the scenarios a story holds, so every page that draws stories, such as the
+        Story UI, shows or hides them as this says: shown while every node type shows, else while the types the
+        fidelities covered write hold the scenario's. Discovery alone shows stories without their scenarios (the person,
+        2026-12-17)."""
+        types = self.node_types_shown
+        return not types or any(node_type in types for node_type in SchemaKey("scenario").node_types)
+
+    @property
+    @data_field
     def change_count(self) -> int:
         """How many files of the session's folders changed since the last commit, whatever is chosen."""
         return len(self._uncommitted.files())

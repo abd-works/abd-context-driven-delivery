@@ -20,6 +20,7 @@ export class GraphFailures extends ChatToldFailures {
   // The failures taken off the pane after the chat was told of them, which the chat is told of again when they recur.
   private readonly toTellAgain = new Set<string>();
   private readonly listeners = new Set<FailuresListener>();
+  private readonly dismissedFollowers = new Set<(failure: string) => void>();
   // Whether the person opened the failure list from the error icon; it opens only when they press the icon, never when
   // a failure comes (the person, 2026-12-17: "you need to notify the icon on the panel and hover to see details, and
   // click to see error list").
@@ -69,6 +70,14 @@ export class GraphFailures extends ChatToldFailures {
   dismiss(failure: string): void {
     this.toTellAgain.add(failure);
     this.change(this.failures.filter((shown) => shown.failure !== failure));
+    this.dismissedFollowers.forEach((follower) => follower(failure));
+  }
+
+  // follower is told each failure the person takes off the failure pane, such as a pane framed on the page whose own
+  // edits it refused, until the answer is called.
+  onDismissed(follower: (failure: string) => void): () => void {
+    this.dismissedFollowers.add(follower);
+    return () => void this.dismissedFollowers.delete(follower);
   }
 
   protected show(failure: string): void {

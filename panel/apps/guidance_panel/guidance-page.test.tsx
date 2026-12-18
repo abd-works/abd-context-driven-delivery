@@ -79,6 +79,7 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
   files_shown: 'session',
   rules: rulesOf(rulesOn),
   is_cross_file: isCrossFile,
+  shows_scenarios: true,
   are_rules_counted: areRulesCounted,
   change_count: 0,
   changes_mark: '',

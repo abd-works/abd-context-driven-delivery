@@ -86,7 +86,8 @@ export interface RootPageCalls<Api extends RootReadApi> extends RootReadCalls<Ap
 // The page of a root shown whole, the same for every practice's page that shows one: the root read as reading says,
 // its edits made and repeated as repeated says, each failure said through the calls' failures, which a pane hands to
 // the page that frames it. What the person typed in a refused edit follows its node where an answer moves it (the
-// root's record of places).
+// root's record of places), and is let go once the person dismisses the page's failures, each field showing the root
+// again.
 export function useRootPage<Api extends RootReadApi, Root extends RootShown<Root, Started> & RootEdited<Root> & { readonly places: NodePlaces }, Changed extends { practice: string }, Started = unknown>(
   file: string | null,
   calls: RootPageCalls<Api>,
@@ -99,5 +100,6 @@ export function useRootPage<Api extends RootReadApi, Root extends RootShown<Root
   const { edit, repeatOnceServerAnswers } = useRootEdits(root, calls, repeated);
   useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
   useEffect(() => (root ? refusedEntries.namedBy(root.places) : undefined), [root, refusedEntries]);
+  useEffect(() => calls.failures.onDismissed(() => refusedEntries.letGo()), [calls, refusedEntries]);
   return { root, edit, catchingUp, refusedEntries, followed };
 }

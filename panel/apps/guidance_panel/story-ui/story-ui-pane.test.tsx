@@ -6,7 +6,7 @@ import type { CddApi } from '@cdd/cdd-shared';
 import type { Look } from '../shared/page-look';
 import type { PressedNode } from '../shared/files/chosen-nodes';
 import { WindowSync, type SyncedOpened, type SyncedSelection } from '../shared/sync/window-sync';
-import { FRAMED_CHOSEN, FRAMED_LOOK, FRAMED_OPENED, FRAMED_READY } from '../../story_ui/story-map/story-map-framing';
+import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_LOOK, FRAMED_OPENED, FRAMED_READY, FRAMED_SCENARIOS_SHOWN } from '../../story_ui/story-map/story-map-framing';
 import { StoryUiPane } from './story-ui-pane';
 
 afterEach(cleanup);
@@ -42,8 +42,24 @@ class NodesChosen {
 // A hub that answers nothing, so the pane's window joins and asks without a cdd server.
 const NO_HUB: CddApi = { post: async () => null } as unknown as CddApi;
 
+// The guidance page's failures as the pane reaches them: those handed to it, and the person dismissing one on the error
+// icon.
+class FailuresListed {
+  readonly failed: string[] = [];
+  private readonly followers = new Set<(failure: string) => void>();
+  readonly fail = (failure: string): void => void this.failed.push(failure);
+  readonly say = (said: string): void => void this.failed.push(said);
+  onDismissed(follower: (failure: string) => void): () => void {
+    this.followers.add(follower);
+    return () => void this.followers.delete(follower);
+  }
+  dismiss(failure: string): void {
+    this.followers.forEach((follower) => follower(failure));
+  }
+}
+
 // The Story UI pane framed under the guidance panel, with what it posts to the Story UI's window.
-function shown(look: LookShown = new LookShown('light')) {
+function shown(look: LookShown = new LookShown('light'), scenariosShown = true, failures = new FailuresListed()) {
   const sync = new WindowSync(NO_HUB, 'story-ui', 'Story UI', () => undefined, 'story-ui-1');
   const followers: ((selection: SyncedSelection, window: string) => unknown)[] = [];
   vi.spyOn(sync, 'onSelection').mockImplementation((follower) => {
@@ -57,7 +73,7 @@ function shown(look: LookShown = new LookShown('light')) {
   });
   const shared = vi.spyOn(sync, 'opened').mockImplementation(() => undefined);
   const nodes = new NodesChosen();
-  render(<StoryUiPane failed={() => undefined} said={() => undefined} graphFilter={null} changes={NO_CHANGES} look={look} sync={sync} nodes={nodes} />);
+  render(<StoryUiPane failures={failures} scenariosShown={scenariosShown} changes={NO_CHANGES} look={look} sync={sync} nodes={nodes} />);
   const frame = document.querySelector('iframe.story-ui-pane') as HTMLIFrameElement;
   const posted = vi.spyOn(frame.contentWindow!, 'postMessage');
   const said = (data: unknown) => act(() => void window.dispatchEvent(new MessageEvent('message', { data, origin: window.location.origin, source: frame.contentWindow })));
@@ -67,7 +83,8 @@ function shown(look: LookShown = new LookShown('light')) {
   const selected = (selection: SyncedSelection, window: string) => act(async () => void (await Promise.all(followers.map((follower) => follower(selection, window)))));
   const openedTold = () => posted.mock.calls.map(([message]) => message as { cdd: string }).filter((message) => message.cdd === FRAMED_OPENED);
   const followedOpened = (change: SyncedOpened, window: string) => act(async () => void (await Promise.all(openedFollowers.map((follower) => follower(change, window)))));
-  return { ready, looksTold, said, nodes, chosenTold, selected, shared, openedTold, followedOpened };
+  const toldOf = (cdd: string) => posted.mock.calls.map(([message]) => message as { cdd: string }).filter((message) => message.cdd === cdd);
+  return { ready, looksTold, said, nodes, chosenTold, selected, shared, openedTold, followedOpened, toldOf };
 }
 
 // The Story UI wears the guidance page's look, one look for the whole page (the person, 2026-12-18: "dark mode light
@@ -129,5 +146,30 @@ describe('the Story UI pane opening and closing nodes with the other windows', (
     const { followedOpened, openedTold } = shown();
     await followedOpened({ opened: ['stories:Story:two'], closed: [] }, 'knowledge-graph-1');
     expect(openedTold()).toEqual([{ cdd: FRAMED_OPENED, opened: ['stories:Story:two'], closed: [] }]);
+  });
+});
+
+// The judge's faults 1, 2 and 8 on card 1fdf43015170: the pane hands the Story UI the guidance selection's own answer of
+// whether scenarios show, and tells it when the person dismissed on the error icon a failure it handed.
+describe('the Story UI pane told by the guidance page', () => {
+  it('should tell the Story UI whether the stages chosen show scenarios, as the selection answers', () => {
+    const { ready, toldOf } = shown(new LookShown('light'), false);
+    ready();
+    expect(toldOf(FRAMED_SCENARIOS_SHOWN).at(-1)).toEqual({ cdd: FRAMED_SCENARIOS_SHOWN, shown: false });
+  });
+
+  it('should tell the Story UI a failure it handed was dismissed on the error icon', async () => {
+    const failures = new FailuresListed();
+    const { said, toldOf } = shown(new LookShown('light'), true, failures);
+    await said({ cdd: FRAMED_FAILURE, failure: 'Not saved: the markdown does not read it back', context: 'An edit in the Story UI' });
+    act(() => failures.dismiss('Not saved: the markdown does not read it back'));
+    expect(toldOf(FRAMED_DISMISSED)).toEqual([{ cdd: FRAMED_DISMISSED }]);
+  });
+
+  it('should tell it nothing of a failure of another pane dismissed', () => {
+    const failures = new FailuresListed();
+    const { toldOf } = shown(new LookShown('light'), true, failures);
+    act(() => failures.dismiss('The Knowledge Graph did not load'));
+    expect(toldOf(FRAMED_DISMISSED)).toEqual([]);
   });
 });

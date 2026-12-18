@@ -20,6 +20,7 @@ class Root implements RootEdited<Root> {
 const failuresSaid = () => {
   const said: string[] = []
   const failures: RootReadFailures = {
+    onDismissed: () => () => {},
     fail: (reason) => void said.push(reason),
     failWith: (thrown) => void said.push((thrown as Error).message),
   }
