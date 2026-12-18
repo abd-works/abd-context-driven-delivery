@@ -3,7 +3,7 @@ import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
-import { GraphChangesFollowed, type ChangesShown } from '@cdd/harness/graph/graph-changes-followed';
+import { ChangesMadeHere, GraphChangesFollowed, type ChangesShown, type ChangesSpan } from '@cdd/harness/graph/graph-changes-followed';
 import { entriesToReadAgain, practiceRoots } from '@cdd/harness/graph/node-tree';
 
 // An entry of the stories practice at path, as the explorer sends it, with the entries below it.
@@ -166,5 +166,45 @@ describe("a page following the edits of its session's graph", () => {
     await settled();
     joined.leave();
     expect(failed).toEqual(["Following the edits of the session's graph in the Graph app, calling session.graph_changes_after: the cdd server is not running"]);
+  });
+});
+
+// Card 17d7688e8ff0, B2 for the Story UI: the Story UI read its whole map (1.11 MB) every two seconds to find a chat's
+// edits, its own edits among them, which it had drawn at once already.
+describe('a pane told the positions of the change log its edits were made at', () => {
+  it('should be told the positions past the one it waited past, up to the last', async () => {
+    const spans: ChangesSpan[] = [];
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 9, changed: [changed('sell-books', 'sell-books')] }], []), () => undefined, 'the Story UI');
+    const joined = followed.join({ changedAt: async (_nodes, span) => void spans.push(span), rootsChanged: async () => undefined });
+    await settled();
+    joined.leave();
+    expect(spans).toEqual([{ after: 7, upTo: 9 }]);
+  });
+
+  it('should find a span wholly its own edits, made by its batches', () => {
+    const made = new ChangesMadeHere();
+    made.made({ first_position: 8, last_position: 8 });
+    made.made({ first_position: 9, last_position: 10 });
+    expect(made.holdsAll({ after: 7, upTo: 10 })).toBe(true);
+  });
+
+  it('should not find a span its own when another edit came between its batches', () => {
+    const made = new ChangesMadeHere();
+    made.made({ first_position: 8, last_position: 8 });
+    made.made({ first_position: 10, last_position: 10 });
+    expect(made.holdsAll({ after: 7, upTo: 10 })).toBe(false);
+  });
+
+  it('should not count a batch that kept no change', () => {
+    const made = new ChangesMadeHere();
+    made.made({ first_position: 0, last_position: 0 });
+    expect(made.holdsAll({ after: 7, upTo: 8 })).toBe(false);
+  });
+
+  it('should let go of its batches once a span past them is told', () => {
+    const made = new ChangesMadeHere();
+    made.made({ first_position: 8, last_position: 8 });
+    made.holdsAll({ after: 7, upTo: 8 });
+    expect(made.holdsAll({ after: 7, upTo: 8 })).toBe(false);
   });
 });

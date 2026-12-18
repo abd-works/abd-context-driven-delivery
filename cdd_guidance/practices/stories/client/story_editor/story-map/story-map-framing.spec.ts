@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { CddApi } from '@cdd/cdd-shared'
 
 import { StoryMapFailures } from './story-map-failures'
-import { FRAMED_FAILURE, FRAMED_NODE_TYPES, FRAMED_READY, FramingPage } from './story-map-framing'
+import { FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_NODE_TYPES, FRAMED_READY, FramingPage } from './story-map-framing'
 
 const ORIGIN = 'http://127.0.0.1:6173'
 
@@ -66,3 +66,31 @@ describe('a Story UI page opened on its own', () => {
     expect([failures.shown, page.showsScenarios]).toEqual(['The story map did not load', true])
   })
 })
+
+// Card 17d7688e8ff0, B2: the Story UI framed in the Graph app takes the edits of the session's graph from the page's one
+// following of it, so it holds no call of its own open and reads no map every two seconds.
+describe('a Story UI framed in the Graph app, told the edits of its graph', () => {
+  const told = (data: unknown, origin = ORIGIN) => {
+    const page = new FramingPage(framingWindow().window, ORIGIN)
+    const heard: string[] = []
+    const stop = page.listenOn(window)
+    const joined = page.join({ changedAt: async (changed, span) => void heard.push(`${changed.map(node => node.path).join(',')} ${span.after}-${span.upTo}`), rootsChanged: async () => void heard.push('roots') })
+    window.dispatchEvent(new MessageEvent('message', { data, origin }))
+    joined.leave()
+    stop()
+    return heard
+  }
+
+  it('should tell what it joined each node changed, with the positions of the change log', () => {
+    expect(told({ cdd: FRAMED_GRAPH_CHANGES, changed: [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books' }], span: { after: 7, upTo: 8 } })).toEqual(['sell-books 7-8'])
+  })
+
+  it('should tell it every root changed when the log cannot say which nodes changed', () => {
+    expect(told({ cdd: FRAMED_GRAPH_CHANGES, changed: null, span: null })).toEqual(['roots'])
+  })
+
+  it('should take no edits from a window of another origin', () => {
+    expect(told({ cdd: FRAMED_GRAPH_CHANGES, changed: null, span: null }, 'http://elsewhere.test')).toEqual([])
+  })
+})
+

@@ -7,7 +7,7 @@ import './workspace.css'
 import { CALLED_AGAIN_UNTIL_DELIVERED, StoryMapApi } from './story-map/story-map-api'
 import { StoryMapFailures } from './story-map/story-map-failures'
 import { FRAMING_PAGE } from './story-map/story-map-framing'
-import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map/story-map-views'
+import { CHANGES_FOLLOWED, StoryMapFailureView, StoryMapWorkspaceView } from './story-map/story-map-views'
 
 // The page opens the Stories file its ?file= link names, as the chat bar's file viewer links it; with none it follows
 // the story map of the session open in the project. Its ?chat= link names the chat it was opened beside, whose file
@@ -25,7 +25,7 @@ window.addEventListener('unhandledrejection', event => failures.failWith(event.r
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <StoryMapFailureView failures={failures}>
-      <StoryMapWorkspaceView file={file} failures={failures} />
+      <StoryMapWorkspaceView file={file} failures={failures} following={CHANGES_FOLLOWED} />
     </StoryMapFailureView>
   </React.StrictMode>,
 )

@@ -30,7 +30,9 @@ import { delivers, epicsShown, incrementOf, newStep } from './story-map-node-rea
 import { exampleColumns, lanes } from '@practices/stories/web/story_ui'
 import { StoryMapFailures } from './story-map-failures'
 import { ScenariosFilesOpened } from './story-map-scenarios-files'
-import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
+import { StoryMapFailureView, StoryMapWorkspaceView, type ChangesFollowing } from './story-map-views'
+import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed'
+import type { ChangedNodeData } from '@cdd/space/session/session'
 
 const FILE = '.context/story-map.md'
 // The parts every node of the map is sent with: its graph node's, its file and path, and its description.
@@ -156,6 +158,26 @@ const madeInTree = (path: string, name: string, type: string, file = FILE): Made
 
 // The graph's answer to the edits of one graph.batch: each made in order; the one whose tool made names makes that node,
 // and the one whose tool changed names leaves that node where the graph holds it now, as a move to another parent does.
+// The graph's following of the page's session, faked (card 17d7688e8ff0, B2): edited tells the page a node of its map was
+// edited elsewhere, as a chat's edit is, at the next position of the change log; goneDown, that the call it holds open
+// failed, as when the cdd server went down.
+function followingFaked() {
+  const panes = new Set<ChangesShown<ChangedNodeData>>()
+  let failed: (reason: string, doing: string) => void = () => {}
+  let position = 100
+  const following: ChangesFollowing = (_api, _session, fail) => {
+    failed = fail
+    return { join: shown => { panes.add(shown); return { leave: () => void panes.delete(shown) } } }
+  }
+  return {
+    following,
+    edited: (span = { after: position, upTo: ++position }, practice = 'stories') => {
+      for (const pane of panes) void pane.changedAt([{ practice, path: 'ep-epic01', path_after: 'ep-epic01' }], span)
+    },
+    goneDown: () => failed('fetch failed', "Following the edits of the session's graph in the Story UI"),
+  }
+}
+
 function batchAnswered(edits: BatchEdit[], made: Record<string, MadeInTreeData> = {}, changed: Record<string, MadeInTreeData> = {}): BatchAnsweredData {
   const answered = edits.map((edit, at) => ({ tool: edit.tool, position: at + 1, failure: '', refusal: '', told: {}, made: made[edit.tool] ? [made[edit.tool]!] : [], changed: changed[edit.tool] ? [changed[edit.tool]!] : [] }))
   return { edits: answered, answer: null, failed: false, files_written: [FILE], files_waiting: [], formats_written: ['markdown'], first_position: 1, last_position: edits.length }
@@ -1353,7 +1375,7 @@ describe('A read begun before an edit and answered after it leaves the edit show
   beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
 
   it('should still show the rename once the read begun before it answers', async () => {
-    // The first read answers at once; the next, begun by the two-second timer, answers only when the spec lets it, with
+    // The first read answers at once; the next, begun by an edit made elsewhere, answers only when the spec lets it, with
     // the map as it was before the rename; graph.batch makes the rename at once.
     let reads = 0
     let answerRead: () => void = () => {}
@@ -1363,9 +1385,11 @@ describe('A read begun before an edit and answered after it leaves the edit show
       if (path.endsWith('/show')) return ++reads === 1 ? json(CHECKOUT_FLOW) : readAnswered.then(() => json(CHECKOUT_FLOW))
       return json(batchAnswered(JSON.parse(String(init.body)).edits))
     })
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
     await screen.findAllByDisplayValue(SUB_EPIC_NAME)
-    await later(2_100)
+    followed.edited()
+    await later(100)
     const field = screen.getByDisplayValue(SUB_EPIC_NAME)
     fireEvent.change(field, { target: { value: RENAMED } })
     fireEvent.blur(field)
@@ -1397,10 +1421,12 @@ describe('a field the map renames while the person is in it', () => {
       posted.push(path)
       return json(CHECKOUT_FLOW)
     })
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
     const field = (await screen.findAllByDisplayValue(SUB_EPIC_NAME))[0]! as HTMLTextAreaElement
     field.focus()
-    await later(2_100)
+    followed.edited()
+    await later(100)
     fireEvent.blur(field)
     field.blur()
     return { field, posted }
@@ -2587,9 +2613,11 @@ describe('with the cdd server not answering', () => {
   it('should show the page what failed, still showing the story as it was', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
     await screen.findAllByText('Trace Story Through Artifacts')
     vi.stubGlobal('fetch', serverAnswering({}))
+    followed.goneDown()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_000)
     })
@@ -2760,7 +2788,8 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     vi.stubGlobal('fetch', (path: string, init: RequestInit) => (server.up ? answering(path, init) : Promise.reject(new TypeError('fetch failed'))))
     return server
   }
-  const render_ = () => render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />)
+  let followed = followingFaked()
+  const render_ = () => render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} following={followed.following} />)
   // What has answered drawn, waiting on real macrotasks alone, since waitFor would wait on the faked clock.
   const settled = () => act(async () => {
     for (let turn = 0; turn < 10; turn++) await new Promise(resolve => setImmediate(resolve))
@@ -2786,12 +2815,16 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
 
   // Fake timers alone, with no real time moving the clock: under load a clock moved by real time read the map once
   // more while the server was down, and the chat was told SERVER_DOWN twice (as Panel's describes, bab81bcef).
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] }) })
+  beforeEach(() => {
+    followed = followingFaked()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  })
   afterEach(() => { vi.useRealTimers() })
 
   it('should show the failure a read meets with Retry and Fix with AI Chat', async () => {
     const server = await opened([])
     server.up = false
+    followed.goneDown()
     await aReadLater()
     const band = screen.getByRole('alert')
     expect([band.textContent?.startsWith(SERVER_DOWN), within(band).getAllByRole('button').map(button => button.textContent)]).toEqual([true, ['Retry', 'Fix with AI Chat', 'Dismiss']])
@@ -2801,6 +2834,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     const posted: Posted[] = []
     const server = await opened(posted)
     server.up = false
+    followed.goneDown()
     await aReadLater()
     server.up = true
     await later(CALL_AGAIN_MS + 100)
@@ -2810,6 +2844,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
   it('should take the failure away by itself once the server answers again', async () => {
     const server = await opened([])
     server.up = false
+    followed.goneDown()
     await aReadLater()
     server.up = true
     await aReadLater()
@@ -2819,6 +2854,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
   it('should read the map again from Retry', async () => {
     const server = await opened([])
     server.up = false
+    followed.goneDown()
     await aReadLater()
     server.up = true
     fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }))
@@ -2841,6 +2877,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     const posted: Posted[] = []
     const server = await opened(posted, { '/graph/batch': graphAnswering() })
     server.up = false
+    followed.goneDown()
     const field = screen.getByDisplayValue(EPIC_NAME)
     fireEvent.change(field, { target: { value: `${EPIC_NAME} Now` } })
     fireEvent.blur(field)
@@ -2857,6 +2894,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     const server = await opened(posted)
     for (const _restart of [1, 2]) {
       server.up = false
+      followed.goneDown()
       await aReadLater()
       server.up = true
       await later(CALL_AGAIN_MS + 100)
@@ -2942,15 +2980,17 @@ describe('a failure on a Story UI page a chat opened', () => {
     })
   })
 
-  describe('that the read every two seconds meets again', () => {
+  describe('that the reads after the following failed meet again', () => {
     it('should send the failure to the chat once', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const posted: Posted[] = []
       const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
       vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
-      render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
+      const followed = followingFaked()
+      render(<StoryMapWorkspaceView file={FILE} failures={failures} following={followed.following} />)
       await screen.findAllByText('Trace Story Through Artifacts')
       vi.stubGlobal('fetch', serverAnswering({}))
+      followed.goneDown()
       await act(async () => {
         await vi.advanceTimersByTimeAsync(6_000)
       })
@@ -3535,11 +3575,13 @@ describe('a sub-epic holding sub-epics on the page', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const answers: Record<string, unknown> = { '/show': NESTED }
       vi.stubGlobal('fetch', serverAnswering(answers))
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      const followed = followingFaked()
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
       await screen.findAllByText('Trace Story Through Artifacts')
       for (const name of folding) fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${name}` }))
       answers['/show'] = MOVED_INTO_OPEN
-      await act(async () => { await vi.advanceTimersByTimeAsync(2_100) })
+      followed.edited()
+      await act(async () => { await vi.advanceTimersByTimeAsync(100) })
     }
     afterEach(() => { vi.useRealTimers() })
 
@@ -3984,11 +4026,69 @@ describe('a Story UI page following the open session while its map catches up wi
 
   it('should say so again over the map shown when a later read answers that it is catching up', async () => {
     server.catchingUp = false
-    openedNow()
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={null} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
     await screen.findAllByText('Trace Story Through Artifacts')
     server.catchingUp = true
-    await later(2_000)
+    followed.edited()
+    await later(100)
     expect(catchingUpShown()?.textContent).toContain(SAID)
+  })
+})
+
+// Card 17d7688e8ff0, B2 for the Story UI: the page read the whole map, 1.11 MB on this repository, every two seconds
+// to find the edits made elsewhere, and each read waited 30 s and was refused while other chats' edits held the graph.
+// It now reads it again once the graph's following tells it of an edit of a Stories node it did not make itself.
+describe('a Story UI page following the edits of its session\'s graph', () => {
+  const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
+  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const reads = (posted: Posted[]) => posted.filter(post => post.path.endsWith('/show')).length
+  const opened = async () => {
+    const posted: Posted[] = []
+    vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW, '/graph/batch': graphAnswering() }, posted))
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    await screen.findAllByDisplayValue(SUB_EPIC_NAME)
+    return { posted, followed }
+  }
+
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('should not read the map again while it sits still', async () => {
+    const { posted } = await opened()
+    await later(30_000)
+    expect(reads(posted)).toBe(1)
+  })
+
+  it('should read the map again once a Stories node is edited elsewhere', async () => {
+    const { posted, followed } = await opened()
+    followed.edited()
+    await later(100)
+    expect(reads(posted)).toBe(2)
+  })
+
+  it('should not read the map again for an edit of another practice', async () => {
+    const { posted, followed } = await opened()
+    followed.edited(undefined, 'ddd')
+    await later(100)
+    expect(reads(posted)).toBe(1)
+  })
+
+  it('should not read the map again for its own edit, drawn at once already', async () => {
+    const { posted, followed } = await opened()
+    const field = screen.getByDisplayValue(SUB_EPIC_NAME)
+    fireEvent.change(field, { target: { value: 'Open Editor Apps From Chat Bar' } })
+    fireEvent.blur(field)
+    followed.edited({ after: 0, upTo: 1 })
+    await later(1_000)
+    expect([reads(posted), screen.getAllByDisplayValue('Open Editor Apps From Chat Bar').length > 0]).toEqual([1, true])
+  })
+
+  it('should read the map again a minute after its last read, for a file changed by hand, which the change log never tells', async () => {
+    const { posted } = await opened()
+    await later(60_000)
+    expect(reads(posted)).toBe(2)
   })
 })
 

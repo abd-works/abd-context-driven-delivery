@@ -27,6 +27,8 @@ import type { BatchEdit } from '@cdd/cdd-shared';
 import { canMoveUnder, delivers, epicsShown, incrementOf, newStep } from './story-map-node-reading';
 import { addedAfter, headedBy, holderOf, insertedBefore, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
+import { GraphChangesFollowed, type ChangesShown, type ChangesSpan, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
+import { SessionClientGenerated, type ChangedNodeData } from '@cdd/space/session/session';
 import {
   AcceptanceTestsView,
   RowButtons,
@@ -100,9 +102,23 @@ import {
   UnassignedLabel,
 } from '@practices/stories/web/story_ui';
 
-// The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
-// page following the open session shows the ticket activated last.
-const READ_EVERY_MILLISECONDS = 2_000;
+// The page reads its map whole again this often, though no edit the graph's change log tells of named it: only for what
+// the log never tells, a story-map file changed by hand and, on a page with no file, another session opened in the
+// project. Every node edit, a chat's among them, reaches the page through the graph's following at once (card
+// 17d7688e8ff0, B2): the read every two seconds it replaces asked for the whole map, 1.11 MB on this repository, thirty
+// times a minute, and each waited 30 s and was refused while other chats' edits held the graph.
+const READ_FOR_HAND_EDITS_MILLISECONDS = 60_000;
+// How soon the page reads again while it shows no map or its last read failed, as when the cdd server was down or the
+// map was catching up with edits, so the map shows by itself once the server can answer.
+const READ_AFTER_A_FAILURE_MILLISECONDS = 2_000;
+// How often a read owed for an edit made elsewhere looks again whether the page's own edits have answered.
+const READ_OWED_LOOKS_MILLISECONDS = 250;
+
+// How the page is told the edits of its session's graph: the page framing it hands on its one following of the graph,
+// as the Graph app does; a page opened alone follows the session of the map it shows itself, with one call held open.
+export type ChangesFollowing = (api: StoryMapApi, session: string, failed: (reason: string, doing: string) => void) => GraphChangesJoined<ChangedNodeData>;
+export const CHANGES_FOLLOWED: ChangesFollowing = (api, session, failed) =>
+  FRAMING_PAGE.isFramed ? FRAMING_PAGE : new GraphChangesFollowed(() => SessionClientGenerated.named(api, session), failed, 'the Story UI');
 
 // An edit a view makes: a call on a node, or on the map, that answers the map as its file now holds it.
 type Change = () => Answer;
@@ -152,11 +168,13 @@ interface StoryMapPageCalls {
   refusedEntries: RefusedEntries;
 }
 
-// The map the page shows, read when the page opens and again every READ_EVERY_MILLISECONDS, except while an edit is
-// under way or the last read has not answered: a slow read is never joined by another, which would only wait behind it.
-// A read of the file already shown is taken on by the client the views hold. A read that fails shows its failure, which
-// Retry reads again for; the next read that answers takes it away and tells the page the server answers again.
-function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
+// The map the page shows, read when the page opens, again once the graph's following tells of an edit of a Stories node
+// the page did not draw itself (StoryMapClient.madeHere), and again READ_FOR_HAND_EDITS_MILLISECONDS after the last read
+// that answered for what the change log never tells, or READ_AFTER_A_FAILURE_MILLISECONDS after one that failed; never while an edit is under way or the last read has not answered: a read owed meanwhile is
+// read once they end, and a slow read is never joined by another, which would only wait behind it. A read of the file
+// already shown is taken on by the client the views hold. A read that fails shows its failure, which Retry reads again
+// for; the next read that answers takes it away and tells the page the server answers again.
+function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, following: ChangesFollowing | null) {
   const [client, setClient] = useState<StoryMapClient | null>(null);
   const [failedRead, setFailedRead] = useState<string | null>(null);
   const [catchingUp, setCatchingUp] = useState<string | null>(null);
@@ -167,8 +185,11 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
     let reading = false;
     let held: StoryMapClient | null = null;
     let failed: string | null = null;
+    // When the last read answered with a map; none while no read has, or since the last read failed.
+    let answeredAt: number | null = null;
     const failedWith = (failure: string | null) => { failed = failure; setFailedRead(failure); };
     const answered = () => {
+      answeredAt = Date.now();
       if (failed && failures.shown === failed) failures.dismiss();
       if (failed) failedWith(null);
       serverAnswered.current();
@@ -181,8 +202,12 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
       const next = file ? await new StoryMapClient(api, null, file).show() : await StoryMapClient.inOpenSession(api);
       if (stopped) return;
       setCatchingUp(api.catchingUp);
-      if (!next) return void (refusal.current && failedWith(refusal.current));
+      if (!next) {
+        answeredAt = null;
+        return void (refusal.current && failedWith(refusal.current));
+      }
       answered();
+      followed(next);
       if (held && held.file === next.file) return void held.takeOn(next, started);
       held = next;
       setClient(next);
@@ -193,14 +218,56 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
       try { await readOnce(); } finally { reading = false; }
     };
     const readReporting = (context: string) => read().catch((thrown: unknown) => {
+      answeredAt = null;
       failures.failWith(thrown, context);
       failedWith(failures.shown);
     });
+    // The edits the graph's following told of, looked at once the page's own edits and reads have answered, so an edit
+    // of the page's own is known by its answer's positions before it is taken for one made elsewhere.
+    let told: { changed: ChangedNodeData[] | null; span: ChangesSpan | null }[] = [];
+    let looking: ReturnType<typeof setTimeout> | null = null;
+    const lookedAtTold = () => {
+      looking = null;
+      if (stopped) return;
+      if (editing.current || reading || held?.isSavingAny) return void (looking = setTimeout(lookedAtTold, READ_OWED_LOOKS_MILLISECONDS));
+      const map = held;
+      const elsewhere = told.filter(({ changed, span }) => !changed || !span || (map !== null && !map.madeHere.holdsAll(span) && changed.some(node => node.practice === map.shown.practice)));
+      told = [];
+      if (elsewhere.length) void readReporting('Reading the story map again after an edit made elsewhere');
+    };
+    const shown: ChangesShown<ChangedNodeData> = {
+      changedAt: async (changed, span) => { told.push({ changed, span }); looking ??= setTimeout(lookedAtTold, 0); },
+      rootsChanged: async () => { told.push({ changed: null, span: null }); looking ??= setTimeout(lookedAtTold, 0); },
+    };
+    // The following's call held open failed, as when the cdd server went down: the map is read at once, so the page
+    // shows the failure a read meets, with Retry, and reads again soon until it answers; a read that answers leaves the
+    // following's own failure to be told.
+    const followingFailed = (reason: string, doing: string) => {
+      answeredAt = null;
+      void readReporting(doing).then(() => { if (answeredAt !== null) failures.fail(reason, doing); });
+    };
+    // The graph's following of the session the map shown is in, joined once the map is read and joined again for
+    // another session's map.
+    let joined: { session: string; leave: () => void } | null = null;
+    const followed = (map: StoryMapClient) => {
+      const session = map.client.formats.session_file;
+      if (!following || joined?.session === session) return;
+      joined?.leave();
+      joined = { session, ...following(api, session, followingFailed).join(shown) };
+    };
     void readReporting('Opening the story map in the Story UI');
     readAgain.current = () => void readReporting('Reading the story map again from Retry');
-    const timer = setInterval(() => void readReporting('Reading the story map again every two seconds'), READ_EVERY_MILLISECONDS);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [calls, file]);
+    const timer = setInterval(() => {
+      if (answeredAt === null) void readReporting('Reading the story map again after a read that failed');
+      else if (Date.now() - answeredAt >= READ_FOR_HAND_EDITS_MILLISECONDS) void readReporting('Reading the story map again for a file changed by hand');
+    }, READ_AFTER_A_FAILURE_MILLISECONDS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      if (looking) clearTimeout(looking);
+      joined?.leave();
+    };
+  }, [calls, file, following]);
   return { client, failedRead, catchingUp, readAgain: () => readAgain.current() };
 }
 
@@ -259,7 +326,7 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
 
 // The story map a page shows: the file its link names, else the story map of the session open in the project. Every
 // failure, from a call, a read or an edit, goes through failures.fail: shown on the page and sent to the opening chat.
-export function useStoryMapPage(file: string | null, failures: StoryMapFailures) {
+export function useStoryMapPage(file: string | null, failures: StoryMapFailures, following: ChangesFollowing | null = null) {
   const failure = useSyncExternalStore(failures.subscribe, () => failures.shown);
   const fix = useSyncExternalStore(failures.subscribe, () => failures.fix);
   const editing = useRef(false);
@@ -273,7 +340,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
     return { api: new StoryMapApi(refused), failures, editing, refusal, serverAnswered, refusedEntries: new RefusedEntries() };
   }, [failures]);
   const { api } = calls;
-  const { client, failedRead, catchingUp, readAgain } = useStoryMapReading(file, calls);
+  const { client, failedRead, catchingUp, readAgain } = useStoryMapReading(file, calls, following);
   const { edit, retryOf, repeatOnceServerAnswers } = useStoryMapEdit(client, calls);
   useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
   // Every failure shown has a Retry: a refused edit saves again, a failed read reads again.
@@ -1527,6 +1594,9 @@ interface StoryMapWorkspaceViewProps {
   // What failed on the page, shown here and sent to the chat the page was opened beside (its ?chat= link), whose file
   // viewer also shows a story's acceptance tests; that chat is empty for a page no chat opened.
   failures: StoryMapFailures;
+  // How the page is told the edits of its session's graph (CHANGES_FOLLOWED); none, as for a page test that tells it
+  // no edit, reads the map again only for a file changed by hand.
+  following?: ChangesFollowing | null;
 }
 
 // The failure across the top of the page: red as it happened; yellow while the chat that was sent it fixes it, with the
@@ -1611,8 +1681,8 @@ function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: (change: C
   );
 }
 
-export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewProps) {
-  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries } = useStoryMapPage(file, failures);
+export function StoryMapWorkspaceView({ file, failures, following = null }: StoryMapWorkspaceViewProps) {
+  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries } = useStoryMapPage(file, failures, following);
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const { theme, setTheme } = useColorMode();
   const panning = useCanvasPanning();

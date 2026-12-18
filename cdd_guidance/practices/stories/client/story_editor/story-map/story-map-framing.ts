@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
+import type { ChangesShown, ChangesSpan, GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
+import type { ChangedNodeData } from '@cdd/space/session/session'
+
 // What passes between the Story UI and the guidance page that frames it as a pane (space/guidance_panel/app/story-ui):
 // the Story UI hands the page each failure it meets, which the page shows on its error icon, where every pane's
 // failures are listed, and the page hands the Story UI the node types the stages chosen in the guidance panel show.
@@ -11,17 +14,24 @@ export const FRAMED_FAILURE = 'cdd-story-ui-failure'
 export const FRAMED_SAID = 'cdd-story-ui-said'
 export const FRAMED_READY = 'cdd-story-ui-ready'
 export const FRAMED_NODE_TYPES = 'cdd-story-ui-node-types'
+// The graph's edits, handed on from the framing page's one following of its session's graph (GraphChangesFollowed), so
+// the Story UI framed holds no call of its own open: the nodes changed with the positions of the change log they were
+// made at, or, with no nodes, that the log cannot say which changed.
+export const FRAMED_GRAPH_CHANGES = 'cdd-story-ui-graph-changes'
 
 export type FramedMessage =
   | { cdd: typeof FRAMED_FAILURE; failure: string; context: string }
   | { cdd: typeof FRAMED_SAID; said: string }
   | { cdd: typeof FRAMED_READY }
   | { cdd: typeof FRAMED_NODE_TYPES; types: string[] }
+  | { cdd: typeof FRAMED_GRAPH_CHANGES; changed: ChangedNodeData[] | null; span: ChangesSpan | null }
 
-export class FramingPage {
+export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
   // The node types the framing page shows; empty, every type, until it says and while every stage is chosen.
   private types: string[] = []
   private readonly listeners = new Set<() => void>()
+  // What on this page is told the graph's edits the framing page hands on.
+  private readonly changesShown = new Set<{ readonly shown: ChangesShown<ChangedNodeData> }>()
 
   // framing is the window that frames this one, null for a page opened on its own.
   constructor(private readonly framing: Window | null, private readonly origin: string) {}
@@ -47,11 +57,20 @@ export class FramingPage {
     this.send({ cdd: FRAMED_SAID, said })
   }
 
+  // Tells shown each edit of the graph the framing page hands on from now on, until leave is called.
+  join(shown: ChangesShown<ChangedNodeData>): { leave: () => void } {
+    const joined = { shown }
+    this.changesShown.add(joined)
+    return { leave: () => void this.changesShown.delete(joined) }
+  }
+
   // Take what the framing page says from now on, and ask it for the node types it shows now; returns how to stop.
   listenOn(page: Window): () => void {
     const taken = (event: MessageEvent) => {
       const message = event.data as FramedMessage | null
-      if (event.origin !== this.origin || message?.cdd !== FRAMED_NODE_TYPES) return
+      if (event.origin !== this.origin) return
+      if (message?.cdd === FRAMED_GRAPH_CHANGES) return this.changesTold(message.changed, message.span)
+      if (message?.cdd !== FRAMED_NODE_TYPES) return
       this.types = message.types
       for (const listener of this.listeners) listener()
     }
@@ -63,6 +82,10 @@ export class FramingPage {
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  private changesTold(changed: ChangedNodeData[] | null, span: ChangesSpan | null): void {
+    for (const { shown } of this.changesShown) void (changed && span ? shown.changedAt(changed, span) : shown.rootsChanged())
   }
 
   private send(message: FramedMessage): void {

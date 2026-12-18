@@ -9,6 +9,7 @@ import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/w
 import { delivered, enteredOn, movedAfter, movedBefore, movedInOrder, movedUnder, namedNow, shownAdded, type Adding, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
+import { ChangesMadeHere } from '@cdd/harness/graph/graph-changes-followed'
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type ReadStarted, type Saving } from '@cdd/harness/graph/drawn-edits'
 import type { NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 
@@ -77,6 +78,9 @@ export class StoryMapClient {
   // a read dropped as older than an edit's answer never shows through it.
   #client: StoryMapClientGenerated
   readonly #listeners = new Set<() => void>()
+  // The positions of the change log the page's own edits wrote, so the graph's following reads the map again for no
+  // edit the page drew at once itself.
+  readonly madeHere = new ChangesMadeHere()
 
   constructor(
     readonly api: CddApi,
@@ -229,6 +233,7 @@ export class StoryMapClient {
   private async batched(edits: BatchEdit[], refused: (why: string) => Error = why => new NotSaved(why)): Promise<BatchAnsweredData> {
     const answer = await new GraphClientGenerated(this.api).batch(edits)
     if (!answer) throw new NotSaved(this.whyRefused)
+    this.madeHere.made(answer)
     const failed = answer.edits.find(each => each.failure)
     if (failed) throw refused(failed.refusal || failed.failure)
     if (answer.files_waiting.length) await this.show()
@@ -424,8 +429,8 @@ export class StoryMapClient {
 
   // The map another client of the same file read, taken on here, so the views holding this client draw it: started is
   // the number the read was given when it started (readStarting), so a read answered after an edit it started before
-  // is dropped. A read the same as the map shown is not drawn again: the page reads every two seconds, and drawing a
-  // large map again each time keeps the page too busy to follow what the person types.
+  // is dropped. A read the same as the map shown is not drawn again: drawing a large map again keeps the page too busy to
+  // follow what the person types.
   takeOn(read: StoryMapClient, started: ReadStarted = this.readStarting()): this {
     const state = read.client.toJSON()
     if (!this.isShownAlready(JSON.stringify(state))) return this.readAt(state, started)

@@ -19,19 +19,52 @@ export interface GraphChangesAsked<Changed> {
   graphChangesAfter(position: number): Promise<GraphChangesAnswered<Changed> | null>;
 }
 
-// What a pane does with the nodes an edit changed: reads again what shows them; and, when the change log cannot say
-// which nodes changed, as after the cdd server started again, the root of each practice it shows.
+// The positions of the change log a pane is told of at once: past after, up to and with upTo.
+export type ChangesSpan = { after: number; upTo: number };
+
+// What a pane does with the nodes an edit changed: reads again what shows them, those the edits of span changed, which
+// a pane that drew its own edits at once reads nothing for (ChangesMadeHere); and, when the change log cannot say which
+// nodes changed, as after the cdd server started again, the root of each practice it shows.
 export interface ChangesShown<Changed> {
-  changedAt(changed: Changed[]): Promise<void>;
+  changedAt(changed: Changed[], span: ChangesSpan): Promise<void>;
   rootsChanged(): Promise<void>;
+}
+
+// What a pane joins to be told the graph's changes: the page's one following (GraphChangesFollowed), or what hands it
+// on, such as a framing page's messages to the page it frames.
+export interface GraphChangesJoined<Changed> {
+  join(shown: ChangesShown<Changed>): { leave: () => void };
+}
+
+// The positions of the change log a pane's own edits wrote, each graph.batch answer's first to last position, so a
+// change the log tells it of that is wholly its own, drawn at once already, is read for nothing. A span told is let go of
+// with every position at or before it, so the record holds only the edits not yet told.
+export class ChangesMadeHere {
+  #made: ChangesSpan[] = [];
+
+  // A graph.batch answer of the pane's: the changes it kept, none when it kept none (positions 0).
+  made(answer: { first_position: number; last_position: number }): void {
+    if (answer.first_position > 0 && answer.last_position >= answer.first_position) this.#made.push({ after: answer.first_position - 1, upTo: answer.last_position });
+  }
+
+  // Whether every change of span is one of the pane's own; the record lets go of every position up to span's last.
+  holdsAll(span: ChangesSpan): boolean {
+    let position = span.after;
+    for (const made of [...this.#made].sort((one, other) => one.after - other.after)) {
+      if (made.after > position) break;
+      position = Math.max(position, made.upTo);
+    }
+    this.#made = this.#made.filter((made) => made.upTo > span.upTo);
+    return position >= span.upTo;
+  }
 }
 
 // The page's one call held open on the session's graph. It first asks where the change log stands, then waits past that
 // position, and tells every pane joined each node changed after it; a log that went back, or that names no node past it,
 // has each pane read again the root of each practice it shows. It follows while a pane is joined, and stops when the
 // last one leaves. The first failure of a run of them is told, and it goes on asking.
-export class GraphChangesFollowed<Changed> {
-  readonly #panes = new Set<{ shown: ChangesShown<Changed> }>();
+export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed> {
+  readonly #panes = new Set<{ readonly shown: ChangesShown<Changed> }>();
   #running: { isStopped: boolean } | null = null;
   #hasFailed = false;
 
@@ -42,13 +75,12 @@ export class GraphChangesFollowed<Changed> {
     private readonly app: string,
   ) {}
 
-  // Tells shown each change from now on, until the function answered is called; the newest shown it is handed.
-  join(shown: ChangesShown<Changed>): { now: (shown: ChangesShown<Changed>) => void; leave: () => void } {
+  // Tells shown each change from now on, until leave is called.
+  join(shown: ChangesShown<Changed>): { leave: () => void } {
     const pane = { shown };
     this.#panes.add(pane);
     if (!this.#running) void this.#follow((this.#running = { isStopped: false }));
     return {
-      now: (newest) => void (pane.shown = newest),
       leave: () => {
         this.#panes.delete(pane);
         if (this.#panes.size || !this.#running) return;
@@ -71,13 +103,13 @@ export class GraphChangesFollowed<Changed> {
       position = answer.position;
       if (was < 0) continue;
       if (answer.position === was) await waited(QUIET_MILLISECONDS);
-      else await this.#told(answer.position < was || answer.changed.length === 0 ? null : answer.changed);
+      else await this.#told(answer.position < was || answer.changed.length === 0 ? null : answer.changed, { after: was, upTo: answer.position });
     }
   }
 
   // Tells every pane joined the nodes changed, or, with null, that the log cannot say which.
-  async #told(changed: Changed[] | null): Promise<void> {
-    await Promise.all([...this.#panes].map(({ shown }) => (changed ? shown.changedAt(changed) : shown.rootsChanged())));
+  async #told(changed: Changed[] | null, span: ChangesSpan): Promise<void> {
+    await Promise.all([...this.#panes].map(({ shown }) => (changed ? shown.changedAt(changed, span) : shown.rootsChanged())));
   }
 
   async #answered(position: number, running: { isStopped: boolean }): Promise<GraphChangesAnswered<Changed> | null> {
@@ -99,11 +131,12 @@ function waited(milliseconds: number): Promise<void> {
 }
 
 // Joins shown, as it is at each render, to the page's following of the graph while the component shows.
-export function useGraphChangesFollowed<Changed>(followed: GraphChangesFollowed<Changed>, shown: ChangesShown<Changed>): void {
-  const joined = useRef<ReturnType<GraphChangesFollowed<Changed>['join']> | null>(null);
-  joined.current?.now(shown);
+export function useGraphChangesFollowed<Changed>(followed: GraphChangesJoined<Changed>, shown: ChangesShown<Changed>): void {
+  const joined = useRef<ReturnType<GraphChangesJoined<Changed>['join']> | null>(null);
+  const newest = useRef(shown);
+  newest.current = shown;
   useEffect(() => {
-    const joining = followed.join(shown);
+    const joining = followed.join({ changedAt: (changed, span) => newest.current.changedAt(changed, span), rootsChanged: () => newest.current.rootsChanged() });
     joined.current = joining;
     return () => {
       joining.leave();
