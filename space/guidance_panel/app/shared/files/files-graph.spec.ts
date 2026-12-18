@@ -144,6 +144,24 @@ class FakeFilesServer implements CddApi {
     }
   }
 
+  // The nodes each page shows open, by their ids, as the session keeps them (OpenNodes) once keepsOpenNodes is set: a
+  // whole read for a page answers them, each open with the entries below it; a branch opened on a page and the nodes a
+  // page opened and closed are kept. Unset, the session says nothing of them, as a cdd server older than the page.
+  keepsOpenNodes = false
+  private readonly openNodes = new Map<string, Set<string>>()
+
+  private openOn(page: string): Set<string> {
+    if (!this.openNodes.has(page)) this.openNodes.set(page, new Set())
+    return this.openNodes.get(page)!
+  }
+
+  private nodesShown(page: string, opened: string[], closed: string[]) {
+    const open = this.openOn(page)
+    opened.forEach(nodeId => open.add(nodeId))
+    closed.forEach(nodeId => open.delete(nodeId))
+    return { page, open_nodes: [], position: this.changeLog.length }
+  }
+
   // The nodes each edit a chat made changed, in the order made: the change log's position is how many there are.
   private readonly changeLog: ChangedNodeData[][] = []
   private readonly changesWaiting: (() => void)[] = []
@@ -178,7 +196,10 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/listed-files')) return { files: this.workpathFiles().filter(file => file.is_listed), hidden_by_formats: [] } as Result
     if (path.endsWith('/files-under-workpath')) await this.workpathFilesHeld
     if (path.endsWith('/files-under-workpath')) return this.workpathFiles() as Result
+    if (path.endsWith('/graph-trees') && this.keepsOpenNodes && body.page) return { ...(await this.heldTrees(body.paths as string[], this.openOn(String(body.page)))), open_node_ids: [...this.openOn(String(body.page))] } as Result
     if (path.endsWith('/graph-trees')) return (await this.heldTrees(body.paths as string[])) as Result
+    if (path.endsWith('/graph-nodes-shown') && this.keepsOpenNodes) return this.nodesShown(String(body.page), body.opened as string[], body.closed as string[]) as Result
+    if (path.endsWith('/graph-branch') && this.keepsOpenNodes && body.opened_on) this.openOn(String(body.opened_on)).add(String(body.node_id))
     if (path.endsWith('/graph-members') && this.membersAnswer !== undefined) return this.membersAnswer as Result
     if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
     if (path === '/graph/source') await this.heldSources.get(String(body.node_id))
@@ -261,7 +282,7 @@ class FakeFilesServer implements CddApi {
     return paths.includes(node.file) || CHECKOUT_FLOW_NODES.some(child => child.parent === node.id && this.holds(child, paths))
   }
 
-  private entry(node: SeedNode, paths: string[], isOpened: boolean): ExplorerEntryData {
+  private entry(node: SeedNode, paths: string[], isOpened: boolean, open: Set<string> = new Set()): ExplorerEntryData {
     const below = CHECKOUT_FLOW_NODES.filter(child => child.parent === node.id && this.holds(child, paths))
     const node_id = node.shows ?? node.id
     // Every entry keeps its node's rules, open or closed.
@@ -272,16 +293,17 @@ class FakeFilesServer implements CddApi {
     const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
     const violation_total = node.violationTotal ?? 0
     if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length, is_unread: false, violation_total } as unknown as ExplorerEntryData
-    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0, is_unread: false, violation_total } as unknown as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, open.has(child.id), open)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0, is_unread: false, violation_total } as unknown as ExplorerEntryData
   }
 
-  private trees(paths: string[]): ExplorerEntryData[] {
-    return CHECKOUT_FLOW_NODES.filter(node => !node.parent && this.holds(node, paths)).map(root => this.entry(root, paths, true))
+  // The roots of the files at paths, each answered with the entries below it, and each node of open below them too.
+  private trees(paths: string[], open: Set<string>): ExplorerEntryData[] {
+    return CHECKOUT_FLOW_NODES.filter(node => !node.parent && this.holds(node, paths)).map(root => this.entry(root, paths, true, open))
   }
 
-  private async heldTrees(paths: string[]): Promise<{ trees: ExplorerEntryData[]; rebuilt_because: string }> {
+  private async heldTrees(paths: string[], open: Set<string> = new Set()): Promise<{ trees: ExplorerEntryData[]; rebuilt_because: string }> {
     if (this.held) await this.held
-    return { trees: this.trees(paths), rebuilt_because: this.rebuiltBecause }
+    return { trees: this.trees(paths, open), rebuilt_because: this.rebuiltBecause }
   }
 
   // A node read from a file's lines answers that range; any other, such as a practice's root or a folder, answers each
@@ -437,6 +459,42 @@ describe('Follow An Edit Made In A Chat', () => {
       await settled()
       stop()
       expect(graphReads(server, before)).toEqual([])
+    })
+  })
+})
+
+// Card 17d7688e8ff0, B3: the nodes the person opened in the graph list are kept by the session for the File Explorer's
+// page, so the list drawn again, as the page opened again draws it, shows them open from its one read of the trees.
+describe('Keep The Nodes Opened In The Graph List', () => {
+  describe("with Clean Engineering and Ticket opened in checkout-flow's graph list, on a session that keeps them", () => {
+    const openedThenDrawnAgain = async () => {
+      const server = new FakeFilesServer()
+      server.keepsOpenNodes = true
+      const first = await showingGraph(server)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await first.page.graph.toggle(entryNamed(first.page, 'Clean Engineering'))
+        await first.page.graph.toggle(entryNamed(first.page, 'Ticket'))
+        await vi.advanceTimersByTimeAsync(2500)
+      } finally {
+        vi.useRealTimers()
+      }
+      first.stop()
+      const before = server.posts.length
+      const again = await showingGraph(server)
+      again.stop()
+      const reads = server.posts.slice(before).filter(post => post.path.endsWith('/graph-trees') || post.path.endsWith('/graph-branch')).map(post => `${post.path.split('/').pop()} ${String(post.body.page ?? post.body.node_id)}`)
+      return { page: again.page, reads }
+    }
+
+    it('should show Ticket open with the operations below it once the list is drawn again', async () => {
+      const { page } = await openedThenDrawnAgain()
+      expect([page.graph.isOpen(entryNamed(page, 'Clean Engineering')), page.graph.isOpen(entryNamed(page, 'Ticket')), page.graph.childrenOf(entryNamed(page, 'Ticket')).length > 0]).toEqual([true, true, true])
+    })
+
+    it('should read them with one read of the trees for the File Explorer and no branch of its own', async () => {
+      const { reads } = await openedThenDrawnAgain()
+      expect(reads).toEqual(['graph-trees file-explorer'])
     })
   })
 })
