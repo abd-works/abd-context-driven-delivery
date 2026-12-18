@@ -60,8 +60,12 @@ From the person on 2026-12-18: "KG code , gnerated code etc NONE of tast s beign
 
 - The generated code and the base components are not rewritten. They move to their new folders and keep working as they do.
 - Only the apps are refactored: each drops its own node code and draws every node through a sub-type of that node's generated view, kept in the practice's `web/<app>/` folder.
-- **Read each app's node code before deleting it, and compare it with the base.** Where the app does something for a node that the base does not do, such as a way of reading, a state while loading, or a way of naming an edit, that is something the base is missing: add it to the base, once, in the template the base is generated from, with a failing example first, and then delete it from the app. Never leave it in the app, and never copy it into a second app. This is the one change the base gets, and it wins over a card's words that say to leave a gap in the app.
-- The report lists each thing added to the base, the app it came from, and its example.
+- **Read each app's node code before deleting it, and decide where each piece goes** (the person, 2026-12-18: "if tis common logic stick it in the base; if its gernatable great if not sub type! ive saiod this a millon times!"):
+  1. **Logic every node needs, common to the apps:** it goes in the base. Where the generator can produce it, add it to the template the base is generated from, so every practice gets it.
+  2. **Logic the generator cannot produce:** it goes in one hand-written sub-type of the generated base, in the practice's `web/` folder, and every presentation of that practice builds on that sub-type.
+  3. **How one app draws a node:** it goes in that app's presentation, `web/<app>/`, a sub-type holding drawing and layout only.
+  Nothing of a node is left in an app, and nothing is written in two places. A failing example comes first for anything added to the base or a sub-type. This wins over a card's words that say to leave a gap in the app.
+- The report lists each piece, which of the three it was, where it went, the app it came from, and its example.
 
 ## A judge checks every card
 
