@@ -526,6 +526,24 @@ describe("Share The Knowledge Graph's Tree", () => {
       joined.leave()
       expect([page.state.graph.saving.state, said.some(saving => saving.state === 'saving')]).toEqual(['saving', false])
     })
+
+    it('should keep the trees the Knowledge Graph shows when a read the list asks for fails, and tell the failure', async () => {
+      const server = new FakeFilesServer()
+      const page = pageOf(server, 'checkout-flow', LINK)
+      const joined = knowledgeGraphOf(page, [])
+      const stop = openedInPanel(page)
+      await settled()
+      page.showScope('session')
+      page.fileBar.show('graph')
+      await settled()
+      page.tree.wantChecked()
+      await settled()
+      server.treesAnswer = "the server's lane cannot run session.graph_trees"
+      await page.graph.read()
+      stop()
+      joined.leave()
+      expect([page.tree.trees.entries.length > 0, page.state.failures.map(shown => shown.failure)]).toEqual([true, [expect.stringContaining("the server's lane cannot run session.graph_trees")]])
+    })
   })
 
   // Card 17d7688e8ff0, step 6: the list shows its nodes whenever the File Explorer is on, whatever the Knowledge Graph's

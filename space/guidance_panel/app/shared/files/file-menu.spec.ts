@@ -293,6 +293,29 @@ describe('Add File Or Folder To Area', () => {
       expect(await treesReadAfterAdding('docs/notes.md')).toBe(0)
     })
   })
+
+  // Card 17d7688e8ff0, step 6: the Knowledge Graph's tree is the page's, and the session narrows it to its areas too.
+  describe('with the Knowledge Graph shown and the files listed in folders', () => {
+    it('should read the Knowledge Graph\'s trees again once a node was added', async () => {
+      const server = new FakeFilesServer()
+      const page = pageOf(server, 'release-2', LINK)
+      const joined = page.tree.joinedBy({
+        wanted: () => (page.graph.paths.length ? { filter: { types: ['Epic'] }, paths: page.graph.paths, answeredFor: '' } : null),
+        readsWhole: async reading => void (await reading),
+      })
+      const stop = openedInPanel(page)
+      await settled()
+      page.tree.wantChecked()
+      await settled()
+      const readBefore = server.posted('/graph-trees').length
+      page.menu.open('shop/cart.py', 40, 80)
+      await page.menu.addToArea('areas_impacted')
+      await settled()
+      stop()
+      joined.leave()
+      expect(server.posted('/graph-trees').length - readBefore).toBe(1)
+    })
+  })
 })
 
 describe('Validate File Or Folder From File Menu', () => {
