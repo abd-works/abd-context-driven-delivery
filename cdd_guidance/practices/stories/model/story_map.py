@@ -3042,6 +3042,10 @@ class StepType(str, Enum):
     THEN = "then"
 
 
+# The words a line chained onto a step opens with: a scenario given one adds it to its last step (Scenario.new_step).
+CONTINUATION_KEYWORDS = ("and", "but")
+
+
 @language_adapter(language="typescript")
 @agent_toolset
 class Scenario(Grounded):
@@ -3150,15 +3154,19 @@ class Scenario(Grounded):
     @agent_tool
     @persisted
     def new_step(self, step_type: str, text: str) -> "StoryMap":
-        """Add a step saying text, of step_type (given, when or then, in any case), after this scenario's steps; save
-        its story map and return it. A step of the type its last step has continues that step: it is chained onto it
-        as an And, as ``Step.new_continuation`` chains one, so a second Given or Then is never written with its keyword
-        again (the scenarios' ``and-chaining`` rule). Any other step_type is refused with StoryMapEditRefused. Every practice linking the scenario's steps is told (``OpenedStoryMap.saved_and_told``), so a UX interaction
+        """Add a step saying text, of step_type (given, when, then, and or but, in any case), after this scenario's
+        steps; save its story map and return it. A step of the type its last step has continues that step: it is chained
+        onto it as an And, as ``Step.new_continuation`` chains one, so a second Given or Then is never written with its
+        keyword again (the scenarios' ``and-chaining`` rule). An And or But is chained onto the last step the same way,
+        and is a Given while the scenario has no step, so a page offering every keyword decides none of this (card
+        1fdf43015170, F8). Any other step_type is refused with StoryMapEditRefused. Every practice linking the scenario's steps is told (``OpenedStoryMap.saved_and_told``), so a UX interaction
         pairing the When a new Then answers takes it among its Thens."""
-        kinds = [kind.value for kind in StepType]
-        if step_type.strip().lower() not in kinds:
-            raise StoryMapEditRefused(self, "new_step", f"a step is a Given, When or Then, not {step_type}")
-        kind = StepType(step_type.strip().lower())
+        word = step_type.strip().lower()
+        if word in CONTINUATION_KEYWORDS and self.steps:
+            return self.steps[-1].new_continuation(word.capitalize(), text)
+        if word not in [kind.value for kind in StepType] + list(CONTINUATION_KEYWORDS):
+            raise StoryMapEditRefused(self, "new_step", f"a step is a Given, When, Then, And or But, not {step_type}")
+        kind = StepType.GIVEN if word in CONTINUATION_KEYWORDS else StepType(word)
         if self.steps and self.steps[-1].step_type == kind:
             return self.steps[-1].new_continuation("And", text)
         added = type(self).step_class(text, kind, len(self.steps) + 1)
