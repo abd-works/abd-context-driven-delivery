@@ -210,6 +210,61 @@ export class ReadInTurn {
   }
 }
 
+// What a page does with the call it holds open: says each failure, and says once that the server answered the call with
+// nothing, as a server with no such tool does, since the page then waits on it no more.
+export interface HeldCallTold {
+  failed(cause: unknown): void
+  missing(): void
+}
+
+// One call a page holds open on what it waits on, such as the session's comments (file-comments.show_after): the server
+// answers it as soon as what it waits on changes, and the next is held at once while the page still wants it, never on a
+// timer. A call that failed is said and held again after waits that grow (ReadInTurn), and none is held on a hidden page
+// until it is shown again. A call answered with nothing is said once and held no more, so the page neither asks again
+// at once over and over nor stops waiting without saying so. call resolves to what it read, null when it read nothing,
+// and throws when it failed.
+export class HeldCall {
+  readonly #calls: ReadInTurn
+  #isMissing = false
+
+  constructor(
+    private readonly call: () => Promise<unknown>,
+    private readonly isWanted: () => boolean,
+    private readonly told: HeldCallTold,
+    failedWaits?: (failedBefore: number) => number | null,
+    page: PageShown = DOCUMENT_SHOWN,
+  ) {
+    this.#calls = new ReadInTurn(() => this.#held(), () => (this.#isHeld ? 0 : null), failedWaits, page)
+  }
+
+  // Holds the call when the page wants it and none is held; the server's answer holds the next.
+  hold(): void {
+    if (this.#isHeld && !this.#calls.isOut) void this.#calls.asked()
+  }
+
+  // Holds no more, as when nothing on the page waits any longer.
+  stop(): void {
+    this.#calls.stop()
+  }
+
+  get #isHeld(): boolean {
+    return !this.#isMissing && this.isWanted()
+  }
+
+  async #held(): Promise<boolean> {
+    try {
+      if ((await this.call()) === null) {
+        this.#isMissing = true
+        this.told.missing()
+      }
+      return true
+    } catch (cause) {
+      this.told.failed(cause)
+      return false
+    }
+  }
+}
+
 // How long reads of the cdd server's progress must keep failing before a page reports it: one read the server did not
 // answer in time says nothing, and the next read works.
 export const PROGRESS_FAILING_REPORT_MS = 10_000

@@ -2,11 +2,16 @@ import type { NodeData } from '@cdd/harness/graph/graph'
 import { FileCommentsClientGenerated, type FileCommentData, type SubjectCommentData } from '@cdd/space/session/files/file-comments'
 import type { CommentComposing, CommentHandling, CommentTarget } from '@comment-box/comment-box-view'
 
-import { ReadInTurn } from '@cdd/cdd-browser-api'
+import { HeldCall, ReadInTurn } from '@cdd/cdd-browser-api'
 
 import type { FilesPage } from './files-page'
 import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'
 import { reasonOf } from './reason'
+
+// What the error icon says when the server answers the wait on the comments with nothing, as a server without
+// file-comments.show_after does: the page then shows a comment with a chat as sent until it is read again.
+const WAIT_MISSING = "The session's comments are not waited on: the cdd server answered file-comments.show_after with nothing, so a comment a chat works on shows as sent until the page reads the comments again"
+const WAITING_ON_COMMENTS = 'Waiting on the comments of the session open in the guidance page'
 
 // Every comment of the session open in the page, on lines of a file or on a node, in the one FileComments client every
 // pane uses: the Content Viewer's comments on lines go through it, a node any pane draws is commented on through it, kept
@@ -18,12 +23,8 @@ export class SessionComments implements CommentHandling {
   // The reads asked for, one in turn (ReadInTurn): as the page starts and whenever it reads the files it shows again.
   private reads: ReadInTurn | null = null
   // While something follows the comments and one is with a chat, the one call held open on them (show_after), answered
-  // as soon as they change, such as a comment the chat has worked on, now processed, made again as each answers, after waits
-  // that grow while the server does not answer, and none on a hidden page; never a read on a timer.
-  private waits: ReadInTurn | null = null
-  // Whether the last wait was answered: a server that answers it with nothing, such as one that has no such call, is
-  // waited on no more, so the page never asks it again at once over and over.
-  private isWaitAnswered = true
+  // as soon as they change, such as a comment the chat has worked on, now processed (HeldCall); never a read on a timer.
+  private waits: HeldCall | null = null
   // The state of each comment as last read, by its anchor, with the file it is on.
   private statesRead: Map<string, { state: string; file: string }> | null = null
   // Who shows the comments now: the guidance panel, a pane of files. The comments are asked for again only while one does.
@@ -41,8 +42,11 @@ export class SessionComments implements CommentHandling {
   // once nothing else follows them, they are asked for no more, even by an ask already on its way.
   follow(): () => void {
     this.followers += 1
-    this.reads ??= new ReadInTurn(() => this.readOnce(() => this.client.show()), null)
-    this.waits ??= new ReadInTurn(() => this.readOnce(async () => (this.isWaitAnswered = (await this.client.showAfter(this.client.version)) !== null)), () => (this.isWithAChat && this.isWaitAnswered ? 0 : null))
+    this.reads ??= new ReadInTurn(() => this.readOnce(), null)
+    this.waits ??= new HeldCall(() => this.waitedOn(), () => this.followers > 0 && this.isWithAChat, {
+      failed: failure => this.failedToRead(failure),
+      missing: () => this.page.notices.fail(WAIT_MISSING, WAITING_ON_COMMENTS),
+    })
     void this.read()
     let isFollowing = true
     return () => {
@@ -58,7 +62,7 @@ export class SessionComments implements CommentHandling {
   // processed once the chat has worked on it. A read that fails is said.
   async read(): Promise<void> {
     if (this.reads) await this.reads.asked()
-    else await this.readOnce(() => this.client.show())
+    else await this.readOnce()
   }
 
   // Whether a comment is with a chat, so the page waits on the comments until the chat has worked on it.
@@ -66,20 +70,35 @@ export class SessionComments implements CommentHandling {
     return this.every.some(comment => comment.state === 'sent')
   }
 
-  // One read of the comments, made by read: whether it answered. While something follows them and a comment is with a
-  // chat, the page waits on them, one call held open at a time.
-  private async readOnce(read: () => Promise<unknown>): Promise<boolean> {
+  // One read of the comments, made by read: whether it answered.
+  private async readOnce(): Promise<boolean> {
     try {
-      await read()
-      this.failed(false)
-      this.stateRead()
-      if (this.followers && this.isWithAChat && this.isWaitAnswered && !this.waits?.isOut) void this.waits?.asked()
+      await this.client.show()
+      this.answered()
       return true
     } catch (failure) {
-      this.page.notices.fail(`The session's comments were not read: ${reasonOf(failure)}`, 'Reading the comments of the session open in the guidance page')
-      this.failed(true)
+      this.failedToRead(failure)
       return false
     }
+  }
+
+  // One wait on the comments, held open until they change: what it read, null when the server answered nothing.
+  private async waitedOn(): Promise<unknown> {
+    const answer = await this.client.showAfter(this.client.version)
+    if (answer) this.answered()
+    return answer
+  }
+
+  // The comments were read: drawn, and waited on while something follows them and one is with a chat.
+  private answered(): void {
+    this.failed(false)
+    this.stateRead()
+    this.waits?.hold()
+  }
+
+  private failedToRead(failure: unknown): void {
+    this.page.notices.fail(`The session's comments were not read: ${reasonOf(failure)}`, 'Reading the comments of the session open in the guidance page')
+    this.failed(true)
   }
 
   // The comments as just read: the files of those whose state changed since the last read are told to what the

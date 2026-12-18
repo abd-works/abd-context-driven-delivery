@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BrowserApi, CallingAgain, isUnanswered, namesARestart, PROGRESS_FAILING_REPORT_MS, READ_NOT_ANSWERED, ReadFailed, ReadInTurn, ServerProgress, type Reached, type Send } from '@cdd/cdd-browser-api';
+import { BrowserApi, CallingAgain, isUnanswered, namesARestart, PROGRESS_FAILING_REPORT_MS, READ_NOT_ANSWERED, ReadFailed, ReadInTurn, HeldCall, ServerProgress, type Reached, type Send } from '@cdd/cdd-browser-api';
 import type { CddProgress } from '@cdd/cdd-shared';
 
 // Card 5257b958bc64, B6: every page's api calls again a call the cdd server's restart left unanswered or refused, in one
@@ -397,6 +397,102 @@ describe("The cdd server's progress a page follows", () => {
       expect(failed.filter((each) => each.startsWith('long')).length).toBeGreaterThan(0);
       expect(failed[0]).toBe('Error: not connected');
       expect(failed[1]).toBe('Error: not connected');
+    });
+  });
+});
+
+// Card b4ff53a63098, step 7 (a): a page that waits on what it shows, such as the session's comments, holds one call
+// open on it, answered as soon as it changes, in one place of the base (HeldCall), where the guidance page kept its own
+// wait state; step 8 (e): a server with no such call is said on the page's error icon, never left unsaid.
+describe('A call a page holds open on what it waits on', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  // A call held until let go, answering what answers gives, counting each start.
+  const heldCalls = (answers: (unknown | Error)[]) => {
+    const let_go: (() => void)[] = [];
+    const call = () => new Promise<unknown>((answer, fail) => let_go.push(() => {
+      const next = answers.length ? answers.shift() : {};
+      if (next instanceof Error) fail(next);
+      else answer(next);
+    }));
+    return { call, let_go, get started() { return let_go.length; } };
+  };
+  const told = () => {
+    const said: string[] = [];
+    return { said, failed: (cause: unknown) => void said.push(`failed: ${String(cause)}`), missing: () => void said.push('missing') };
+  };
+
+  describe('while it is wanted', () => {
+    it('should hold one call, however many times it is asked to hold', async () => {
+      const calls = heldCalls([]);
+      const held = new HeldCall(calls.call, () => true, told());
+      held.hold();
+      held.hold();
+      held.hold();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(calls.started).toBe(1);
+    });
+
+    it('should hold the next call as soon as one is answered', async () => {
+      const calls = heldCalls([{ version: 8 }]);
+      const held = new HeldCall(calls.call, () => true, told());
+      held.hold();
+      calls.let_go[0]!();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls.started).toBe(2);
+    });
+  });
+
+  describe('once it is no longer wanted', () => {
+    it('should hold no next call', async () => {
+      let isWanted = true;
+      const calls = heldCalls([{ version: 8 }]);
+      const held = new HeldCall(calls.call, () => isWanted, told());
+      held.hold();
+      isWanted = false;
+      calls.let_go[0]!();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(calls.started).toBe(1);
+    });
+  });
+
+  describe('whose call fails', () => {
+    it('should tell the failure and hold it again after 2 s, then after 4 s', async () => {
+      const started: number[] = [];
+      const said = told();
+      const held = new HeldCall(async () => { started.push(Date.now()); throw new Error('not connected'); }, () => true, said);
+      const start = Date.now();
+      held.hold();
+      await vi.advanceTimersByTimeAsync(2_000 + 4_000);
+      held.stop();
+      expect(started.map((at) => at - start)).toEqual([0, 2_000, 6_000]);
+      expect(said.said).toEqual(['failed: Error: not connected', 'failed: Error: not connected', 'failed: Error: not connected']);
+    });
+  });
+
+  describe('on a server that answers it with nothing, as one with no such call', () => {
+    it('should say it once and hold it no more, however often it is asked to hold', async () => {
+      const said = told();
+      const calls = heldCalls([null]);
+      const held = new HeldCall(calls.call, () => true, said);
+      held.hold();
+      calls.let_go[0]!();
+      await vi.advanceTimersByTimeAsync(0);
+      held.hold();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect({ started: calls.started, said: said.said }).toEqual({ started: 1, said: ['missing'] });
+    });
+  });
+
+  describe('once stopped', () => {
+    it('should hold no call when asked to hold', async () => {
+      const calls = heldCalls([]);
+      const held = new HeldCall(calls.call, () => true, told());
+      held.stop();
+      held.hold();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(calls.started).toBe(0);
     });
   });
 });
