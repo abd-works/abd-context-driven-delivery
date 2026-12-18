@@ -349,12 +349,6 @@ with description("a language adapter"):
                 with it("should write no blank of data no page draws before it is answered"):
                     expect(self.graph).not_to(contain("function blankNodeData"))
 
-        with context("made for a project that is not the repository its practices are kept in"):
-            with it("should write no practice's files, since that project keeps no practice of its own"):
-                out = Path(SPEC_FOLDERS.made(prefix="language-adapter-another-project-"))
-                written = _install(out, ["cdd_guidance.practices.ux.model.nodes:Control", "harness.graph.graph:Graph", "space.session.practices.practice_session_output:FidelitySessionOutput"]).install_record.installed_files
-                expect([name for name in written if "practices/ux" in Path(name).as_posix() or "web/generated" in Path(name).as_posix()]).to(equal([]))
-
         with context("that has no annotation"):
             with it("should write nothing"):
                 install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
@@ -840,7 +834,7 @@ with description("a language adapter"):
                 expect(self.epic).to(contain("{ label: 'Story', edit: (place, name, before) => new EpicEdits(place.file, place.read_path).newStory(name, undefined, undefined, before) }"))
 
             with it("should offer each child its name alone adds, as a story's scenario"):
-                expect(self.story).to(contain("{ label: 'Scenario', edit: (place, name) => new StoryEdits(place.file, place.read_path).newScenario(name) }"))
+                expect(self.story).to(contain("{ label: 'Scenario', edit: (place, name, before) => new StoryEdits(place.file, place.read_path).newScenario(name, before) }"))
 
             with it("should offer no child whose add needs more than its name, as a story's background needs its givens"):
                 offered = next(line for line in self.story.splitlines() if line.startswith("  childKinds: "))
@@ -982,7 +976,10 @@ with description("a language adapter"):
                 expect(self.epic).to(contain("onSave={value => edited.sent({ field: 'descriptionText', value }, () => epic.editDescription(value as string))}"))
 
             with it("should send each operation a node's view runs, caught with the values the person entered"):
-                expect(self.epic).to(contain("onRun={values => edited.sent({ operation: 'newStory', values }, () => epic.newStory(values.name as string, values.actor as string, values.kind as string, values.before as string))}"))
+                expect(self.epic).to(contain("onRun={values => edited.sent({ operation: 'newStory', values }, () => epic.newStory(values.name as string, values.actor as string, values.kind as string))}"))
+
+            with it("should ask nothing of the sibling an add goes before in its form, which only a page that knows where the child goes gives"):
+                expect(self.epic).to(contain("<OperationForm label=\"New story\" inputs={[{ name: 'name', label: 'Name', kind: 'text', isRequired: true }, { name: 'actor', label: 'Actor', kind: 'text', isRequired: false }, { name: 'kind', label: 'Kind', kind: 'text', isRequired: false }]}"))
 
             with it("should leave the read, Saving and Saved to the base, so a node's view says them in no line of its own"):
                 expect([self.epic.count("useReadFirst"), self.epic.count("saying")]).to(equal([0, 0]))

@@ -415,6 +415,12 @@ class AdapterMethod:
         return self.mcp_name.rpartition(".")[2].startswith("new_")
 
     @property
+    def asked(self) -> dict[str, Any]:
+        """The arguments its form asks a person for: each but the sibling an add goes before, which only a page that
+        knows where the child goes gives (``ChildKind.edit``), so a form never asks for a node's path."""
+        return {name: value for name, value in self.properties.items() if name != _BEFORE}
+
+    @property
     def returns_itself(self) -> bool:
         """An instance operation whose tool answers with the object's own data takes on that state."""
         return not self.is_static and self.result == self._owner.data_name
@@ -1387,12 +1393,17 @@ class TypeScriptViews:
         return "values" if operation.properties else "()"
 
     def _sent(self, operation: AdapterMethod) -> str:
-        return ", ".join(f"values.{name} as {PublishedSchema(schema).typescript_type}" for name, schema in operation.properties.items())
+        """What its form sends: each value the form asked for, an argument it did not ask for between them sent as
+        undefined, and none after the last it asked for."""
+        sent = [f"values.{name} as {PublishedSchema(schema).typescript_type}" if name in operation.asked else "undefined" for name, schema in operation.properties.items()]
+        while sent and sent[-1] == "undefined":
+            sent.pop()
+        return ", ".join(sent)
 
     def _inputs(self, operation: AdapterMethod) -> str:
         inputs = [
             f"{{ name: '{name}', label: '{_PythonName(name).label}', kind: '{PublishedSchema(schema).input_kind}', isRequired: {'true' if name in operation.required else 'false'} }}"
-            for name, schema in operation.properties.items()
+            for name, schema in operation.asked.items()
         ]
         return f"[{', '.join(inputs)}]"
 
