@@ -13,7 +13,7 @@ from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource, Vio
 from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
 from space.session.files.graph_changes import GraphChanges
-from space.session.files.open_nodes import OpenNode, OpenNodes, OpenNodesHeld, PagesOpenNodes
+from harness.graph.open_nodes import OpenNode, OpenNodes, OpenNodesHeld, PagesOpenNodes
 from space.session.files.file_range import Range
 from space.session.files.node_spans import NodeSpans
 
@@ -104,14 +104,14 @@ class SessionExplorer:
     def open_nodes_held(self, page: str) -> OpenNodesHeld:
         """The open and closed nodes page keeps, each with the id of the node the graph holds at its place now; read
         while the graph's reads are held."""
-        kept = self.open_nodes_of(page)
-        return OpenNodesHeld(page, kept.open_nodes, self._node_ids_held(kept.open_nodes), kept.closed_nodes, self._node_ids_held(kept.closed_nodes))
+        return OpenNodesHeld.of(self.open_nodes_of(page), self._node_id_held_at)
 
-    def pages_open_nodes(self, pages: list[str]) -> list[OpenNodesHeld]:
-        """The open and closed nodes each of pages keeps, in the order named, as a read of a whole root answers them for
-        the pages it is shown on, such as the story map's for the Story UI's cards and lanes."""
-        with self.graph.reads.taken():
-            return [self.open_nodes_held(page) for page in dict.fromkeys(pages)]
+    def pages_kept_nodes(self, pages: list[str]) -> list[OpenNodes]:
+        """The open and closed nodes each of pages keeps, by practice and path, in the order named, followed through the
+        change log: for a read of a whole root already shown to find among its own nodes, as the story map's for the
+        Story UI's cards and lanes (``StoryMap.shown_on``). Never waits for the graph's reads, so that read is answered
+        at once while an edit or a whole read holds them (card 17d7688e8ff0, the second judging's fault 1)."""
+        return [self.open_nodes_of(page) for page in dict.fromkeys(pages)]
 
     def open_nodes_of(self, page: str) -> OpenNodes:
         """The nodes page shows open, kept in the session's work folder and followed through the session's change log."""
@@ -140,8 +140,11 @@ class SessionExplorer:
 
     def _node_ids_held(self, nodes: list[OpenNode]) -> list[str]:
         """The id of each of nodes the graph holds now, found by its practice and path."""
-        found = (self._node_held_at(node) for node in nodes)
-        return [node.node_id for node in found if node is not None]
+        return [node_id for node_id in (self._node_id_held_at(node) for node in nodes) if node_id]
+
+    def _node_id_held_at(self, open_node: OpenNode) -> str | None:
+        node = self._node_held_at(open_node)
+        return node.node_id if node is not None else None
 
     def _node_held_at(self, open_node: OpenNode) -> Node | None:
         practice = self.graph.practices.held.get(open_node.practice)

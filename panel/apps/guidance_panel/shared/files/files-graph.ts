@@ -35,7 +35,7 @@ const sectionRange = (foldOut: SourceCallout): RangeData => ({ path: foldOut.pat
 // rule that requires a judge listed for a reading. Either is shown with its message and opens the lines it names.
 export const isFailing = (rule: RuleOnNodeData): boolean => rule.status === 'violating' || rule.status === 'candidate'
 
-// The page the session keeps the File Explorer's open nodes for (OpenNodes, space/session/files/open_nodes.py).
+// The page the session keeps the File Explorer's open nodes for (OpenNodes, harness/graph/open_nodes.py).
 const FILE_EXPLORER_PAGE = 'file-explorer'
 
 // A rule's title, which a hover shows: its name, and what it found on its node when it found something.

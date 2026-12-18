@@ -5,6 +5,7 @@ other threads hold them."""
 
 import json
 import shutil
+import threading
 from contextlib import contextmanager
 
 from expects import be_a, equal, expect, raise_error
@@ -18,6 +19,8 @@ from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 _MAP_FILE = ".context/story-map.md"
+# How long a read of a held map may take before it is taken to have waited for the graph's reads.
+_ANSWERED_WITHIN_SECONDS = 1.0
 # Start Session is an empty epic heading, as on this repository's own story map.
 _STORY_MAP = (
     "# (E) Sell Books\n"
@@ -33,6 +36,26 @@ _STORY_MAP = (
     "\n"
     "### (S) Person --> Choose Repos Folder\n"
 )
+
+
+@contextmanager
+def _reads_held_elsewhere(reads):
+    """The graph's reads held by another thread, as an edit or a whole read holds them, while inside."""
+    held, let_go = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        with reads:
+            held.set()
+            let_go.wait()
+
+    holder = threading.Thread(target=hold, daemon=True)
+    holder.start()
+    held.wait()
+    try:
+        yield
+    finally:
+        let_go.set()
+        holder.join()
 
 
 class _Project:
@@ -231,6 +254,17 @@ with description("the story map the Story UI polls"):
 
         with it("should answer no page's nodes to a read that names no page, though it is the same map"):
             expect([self.without.pages_open_nodes, [epic.name for epic in self.without.epics] == [epic.name for epic in self.shown.epics]]).to(equal([[], True]))
+
+        # The second judging of card 17d7688e8ff0, fault 1: the pages' nodes were found in the graph while holding its
+        # reads, so the Story UI's read waited for any edit or whole read, which held it 4 minutes once.
+        with it("should answer the pages' nodes at once while another call holds the graph's reads"):
+            with _reads_held_elsewhere(self.project.call.session.graph.reads.changing):
+                answered: list = []
+                reader = threading.Thread(target=lambda: answered.append(StoryMap.open_in_session(pages=["story-ui"], call=self.project.call)), daemon=True)
+                reader.start()
+                reader.join(_ANSWERED_WITHIN_SECONDS)
+            reader.join()
+            expect([held.open_node_ids for held in answered[0].pages_open_nodes] if not reader.is_alive() and answered else "waited").to(equal([[self.node_id]]))
 
     with context("polled again after the nodes changed, while another call reads files into the graph for a moment"):
         with before.all:

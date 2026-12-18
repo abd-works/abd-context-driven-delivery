@@ -46,7 +46,7 @@ interface ExplorerFilterState {
   status: LoadStatus;
 }
 
-// The page the session keeps the Knowledge Graph's open nodes for (OpenNodes, space/session/files/open_nodes.py).
+// The page the session keeps the Knowledge Graph's open nodes for (OpenNodes, harness/graph/open_nodes.py).
 const KNOWLEDGE_GRAPH_PAGE = 'knowledge-graph';
 
 // The trees the pane keeps and the filter they are read with: what the guidance panel has chosen, its only filter (the

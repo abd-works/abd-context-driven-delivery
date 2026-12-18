@@ -38,7 +38,7 @@ from harness.whiteboard import Whiteboard
 from space.repo.mock_repo import MockGit, MockGitFacts
 from tools.prompt_queue.prompt_queue import ARCHIVE_FOLDER, WHOLE_FILE_COPY, Queue
 from space.repo.repo import Repo
-from space.session.files.open_nodes import OpenNode
+from harness.graph.open_nodes import OpenNode
 from space.session import Session, Sessions
 from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
 from harness.agent_tools.chat_pointer import ChatPointer

@@ -7,7 +7,7 @@ from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.change_log import ChangeLog, NodeChange
-from space.session.files.open_nodes import OpenNode, OpenNodesUnreadable, PageNameRefused, PagesOpenNodes
+from harness.graph.open_nodes import OpenNode, OpenNodesUnreadable, PageNameRefused, PagesOpenNodes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 MAP = ".context/story-map.md"

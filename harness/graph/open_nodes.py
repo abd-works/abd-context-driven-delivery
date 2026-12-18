@@ -7,7 +7,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.annotations.name import Name
 from harness.installation.data_class import data_field, data_fields
@@ -40,6 +40,14 @@ class OpenNodesHeld:
     open_node_ids: list[str]
     closed_nodes: list[OpenNode]
     closed_node_ids: list[str]
+
+    @classmethod
+    def of(cls, kept: OpenNodes, node_id_at: Callable[[OpenNode], str | None]) -> OpenNodesHeld:
+        """The open and closed nodes kept, each with the id node_id_at finds at its place now, leaving out each it finds
+        none for: the session's graph for a page reading its trees, or a map already shown, which holds the ids of its
+        own nodes, for the pages it is shown on (``StoryMap.shown_on``), so that read never waits for the graph."""
+        found = lambda nodes: [node_id for node_id in (node_id_at(node) for node in nodes) if node_id]
+        return cls(kept.page, kept.open_nodes, found(kept.open_nodes), kept.closed_nodes, found(kept.closed_nodes))
 
 
 class PageNameRefused(ValueError):

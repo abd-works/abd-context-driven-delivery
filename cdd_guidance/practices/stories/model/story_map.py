@@ -37,7 +37,7 @@ from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, edits, identity, language_adapter
 from harness.mcp.mcp_annotations import idempotent, mcp
 from harness.process.whole_path import whole_path
-from space.session.files.open_nodes import OpenNodesHeld
+from harness.graph.open_nodes import OpenNodes, OpenNodesHeld
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEMS, StoryMapFiles, is_screen_spec_file, is_story_map_file, map_files_beside, story_paths_in
@@ -3068,6 +3068,8 @@ class Scenario(Grounded):
     child_kinds = {"Background": {"givens": Needed(list)}}
     # Each step type a person adds by its text alone, through new_step, which is written by hand.
     child_added_by = {kind.value.title(): AddedBy("new_step", "text", step_type=kind.value) for kind in StepType}
+    # The name a step of any type takes when the person types none (*NodeKind*).
+    child_new_names = {kind.value.title(): "New step" for kind in StepType}
     # Its move_under is its own, written by hand, so no tool is made for it (*DeclaredTools*).
     movable_under = ("Story",)
     tool_details = {
@@ -4443,6 +4445,8 @@ class Epic(CodeHeld):
     # them (*DeclaredTools*); the Knowledge Graph's + and drop read them (*NodeKind*).
     child_kinds = {"Epic": {}, "Story": {}}
     child_labels = {"Epic": "Sub-epic"}
+    # The name an epic's sub-epic takes when the person types none; its story takes New Story (*NodeKind*).
+    child_new_names = {"Epic": "New SubEpic"}
     movable_under = ("Epic", "SubEpic")
     # Its move of its story tests follows the epic to its folder and keeps every path on the story map.
     moves_keeping_paths = CodeHeld.moves_keeping_paths | {"move_story_tests"}
@@ -4882,16 +4886,20 @@ class StoryMap(StoryNode, FormatAdapter):
 
         # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown.
         shown = SHOWN_MAPS.shown_for(session, made)
-        return shown.shown_on(session.pages_open_nodes(pages)) if pages else shown
+        return shown.shown_on(session.pages_kept_nodes(pages)) if pages else shown
 
     # The open and closed nodes of the pages a read named, answered with the map (shown_on); none for any other read.
     _pages_open_nodes: tuple["OpenNodesHeld", ...] = ()
 
-    def shown_on(self, held: list["OpenNodesHeld"]) -> "StoryMap":
-        """This map as answered to the pages held names, carrying the nodes each keeps open and closed: a copy that
-        shares every node, so the map held for the next read (*ShownMaps*) answers no page's nodes."""
+    def shown_on(self, kept: list["OpenNodes"]) -> "StoryMap":
+        """This map as answered to the pages kept names, carrying the nodes each keeps open and closed, each with the id
+        of this map's own part at its path: found among the parts the map holds, never in the graph, so the Story UI's
+        read is answered at once while an edit or a whole read holds the graph's reads, as the map itself is
+        (*ShownMaps*). A copy that shares every node, so the map held for the next read answers no page's nodes."""
+        ids = {part.read_path: part.node_id for part in self.written_parts if part.read_path and part.node_id}
+        practice = self.practice_key
         answered = copy.copy(self)
-        answered._pages_open_nodes = tuple(held)
+        answered._pages_open_nodes = tuple(OpenNodesHeld.of(page, lambda node: ids.get(node.path) if node.practice == practice else None) for page in kept)
         return answered
 
     @property
