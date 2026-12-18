@@ -12,7 +12,7 @@ import type { BatchEdit, CddApi } from '../../cdd-shared';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
 import { ChangesMadeHere } from './graph-changes-followed';
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type Drawing, type EditSending, type ReadStarted, type Saving } from './drawn-edits';
-import type { NodeEntered, NodeEntry, NodeReference } from './node-view';
+import type { NodeEdited, NodeEntered, NodeEntry, NodeReference } from './node-view';
 
 // An edit drawn on the root's data at once: saved names each path where the graph names its node now.
 export type ShownOn<Data> = (root: Data, saved: (path: string) => string) => Data;
@@ -319,6 +319,23 @@ export type NodeOnRoot<Root> = { readonly isRead: true; readonly root: Root; rea
 
 // The node view's node for node, on root.
 export const onRoot = <Root>(root: Root, node: { read_path: string }): NodeOnRoot<Root> => ({ isRead: true, root, read_path: node.read_path });
+
+// What the person entered on node, in the node view drawn on root that answered edited: drawn at once on root and saved
+// through the edit its kind's generated edits make (StoryEdits, EpicEdits ...), sent through graph.batch. Every node
+// view drawn on a root sends its edits this way, so each kind's view names only its entry and its edit.
+export function sentOn<Edits>(edited: NodeEdited, root: AnyRoot, node: NodeReference, entry: NodeEntry, edits: EditsOf<Edits>, edit: (edits: Edits) => BatchEdit): void {
+  void edited.sent(entry, () => root.saved(edits, node, edit), false);
+}
+
+// The removal of node, once the person has confirmed it, sent through its kind's generated remove.
+export const removedOn = <Edits extends { remove(): BatchEdit }>(edited: NodeEdited, root: AnyRoot, node: NodeReference, edits: EditsOf<Edits>) => (): void =>
+  sentOn(edited, root, node, { operation: 'remove', values: {} }, edits, (each) => each.remove());
+
+// A name the person gave node, sent through its kind's generated rename when it is new (isNewEntry), the words of a
+// refused rename included.
+export const renamedOn = <Edits extends { rename(name: string): BatchEdit }>(edited: NodeEdited, root: AnyRoot, node: NodeReference & { name: string }, edits: EditsOf<Edits>) => (name: string): void => {
+  if (isNewEntry(name, node.name, edited.refused('name'))) sentOn(edited, root, node, { operation: 'rename', values: { name } }, edits, (each) => each.rename(name));
+};
 
 // The root's sending, as a page lends it to the node views drawn on the root: each edit is drawn from what the person
 // entered in the node's view, the entry the base node view hands its entry hook just before it sends

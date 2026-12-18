@@ -323,3 +323,14 @@ export function newStep(scenario: ScenarioData, keyword: StepKeyword): NewNode {
   if ((keyword === 'and' || keyword === 'but') && last) return { parent: last.read_path, kind: 'and', keyword }
   return { parent: scenario.read_path, kind: 'step', keyword: keyword === 'and' || keyword === 'but' ? 'given' : keyword }
 }
+
+// The name a new node of each kind takes when the person types none.
+export const NEW_NAMES = { epic: 'New Epic', subEpic: 'New SubEpic', story: 'New Story', scenario: 'New Scenario', step: 'New step', increment: 'New Increment' } as const
+
+// The name the new node adding takes when the person types none: a new epic at the top is an epic, under another a
+// sub-epic, and an And or But line a step.
+export function newNameOf(adding: NewNode): string {
+  if (adding.kind === 'epic') return adding.parent === null ? NEW_NAMES.epic : NEW_NAMES.subEpic
+  if (adding.kind === 'and') return NEW_NAMES.step
+  return NEW_NAMES[adding.kind]
+}

@@ -51,3 +51,6 @@ export {
   UnassignedLabel,
   type GridPlace,
 } from './hierarchy-grid'
+export { AddNodeButton, NewNodeNameField } from './new-node-views'
+export { DescriptionEditor } from './description-editor'
+export { ScenarioPanel } from './scenario-views'

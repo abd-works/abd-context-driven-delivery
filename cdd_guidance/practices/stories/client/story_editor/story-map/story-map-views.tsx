@@ -6,47 +6,36 @@
 import React, { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-views';
-import { BEING_NAMED, isBeingNamed, NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
+import { isBeingNamed, NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
-import { AddedButNotPlaced, StoryMapClient, type Answer } from '@practices/stories/web/story-map-client';
+import { AddedButNotPlaced, StoryMapClient } from '@practices/stories/web/story-map-client';
 import { EnteredEdits, isNewEntry, onRoot } from '@cdd/harness/graph/root-shown-whole';
 import { WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic';
-import { ExampleEdits, type ExampleData } from '@practices/stories/web/generated/model/example';
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment';
-import { ScenarioEdits, type ScenarioData } from '@practices/stories/web/generated/model/scenario';
-import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step';
 import { StoryEdits, type StoryData } from '@practices/stories/web/generated/model/story';
-import type { StoryMapData } from '@practices/stories/web/generated/model/story-map';
 import type { BatchEdit } from '@cdd/cdd-shared';
-import { addedAfter, canMoveUnder, delivers, epicsShown, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, newStep, shownAdded, storiesShown as storiesWithin, unfoldedWithIncrement, type AddingWithout, type NewNode } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, canMoveUnder, delivers, epicsShown, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, NEW_NAMES, storiesShown as storiesWithin, unfoldedWithIncrement, type NewNode } from '@practices/stories/web/stories-on-the-map';
+import { NamingContext, OnMapContext, useNodeBeingNamed, useOnMap, type Change, type Edit } from '@practices/stories/web/story-map-shown';
 import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
 import { useRootReading, type RootRead, type RootReadCalls } from '@cdd/harness/graph/root-reading';
-import { useRootEdits, type RootChange, type RootEditsRepeated } from '@cdd/harness/graph/root-edits';
+import { useRootEdits, type RootEditsRepeated } from '@cdd/harness/graph/root-edits';
 import { SessionClientGenerated, type ChangedNodeData } from '@cdd/space/session/session';
 import {
   AcceptanceTestsView,
   RowButtons,
   type RowOfCards,
-  DescriptionField,
-  ExampleCellField,
-  ExampleCellShown,
-  ExampleTable,
   everyEpicByPath,
-  exampleColumns,
   holds,
   lanes,
-  StepLine,
   storyAt,
-  AddButton,
-  NewNameField,
   RemoveButton,
   StoryCardShown,
   NewStoryCard,
@@ -56,9 +45,6 @@ import {
   StoryNameField,
   IncrementLabelShown,
   IncrementControls,
-  ScenarioNameField,
-  ScenarioPanelShown,
-  type StepRowShown,
   colTemplate,
   computeColumnLayout,
   computeDisplayIds,
@@ -94,6 +80,10 @@ import {
   storyColumns,
   hierarchyRows,
   UnassignedLabel,
+  AddNodeButton,
+  NewNodeNameField,
+  DescriptionEditor,
+  ScenarioPanel,
 } from '@practices/stories/web/story_ui';
 
 // How the page is told the edits of its session's graph: the page framing it hands on its one following of the graph,
@@ -102,41 +92,11 @@ export type ChangesFollowing = (api: StoryMapApi, session: string, failed: (reas
 export const CHANGES_FOLLOWED: ChangesFollowing = (api, session, failed) =>
   FRAMING_PAGE.isFramed ? FRAMING_PAGE : new GraphChangesFollowed(() => SessionClientGenerated.named(api, session), failed, 'the Story UI');
 
-// An edit a view makes: a call on a node, or on the map, that answers the map as its file now holds it.
-type Change = RootChange<StoryMapClient>;
-// What a view hands every edit to: the page's edit, which shows it saving, says why one failed, and settles once the
-// change has answered, true when the map's file kept it.
-type Edit = (change: Change) => Promise<boolean> | void;
-
-// The map whose nodes the views under it draw and edit: the story map's, or a scenarios file's around its scenarios.
-const OnMapContext = createContext<StoryMapClient | null>(null);
-
-function useOnMap(): StoryMapClient {
-  const map = useContext(OnMapContext);
-  if (!map) throw new Error('A node of the story map is drawn outside the map it is on.');
-  return map;
-}
-
 // A node's generated edits (StoryEdits, EpicEdits ...), made for the node a tool names by its file and path.
 type EditsOf<Edits> = new (file: string, readPath: string) => Edits;
 
 // An edit of node on map, made with its kind's generated edits and sent through graph.batch.
 const savedOn = <Edits,>(map: StoryMapClient, edits: EditsOf<Edits>, node: { file: string; read_path: string }, edit: (edits: Edits) => BatchEdit): Change => () => map.saved(edits, node, edit);
-
-// The new node the person is naming, shown where its add puts it with nothing sent yet: one at a time, begun by an add
-// button, sent with the name typed, or dropped.
-interface Naming {
-  begin(adding: NewNode): void;
-  finish(name: string): Answer;
-  cancel(): void;
-}
-const NamingContext = createContext<Naming | null>(null);
-
-function useNaming(): Naming {
-  const naming = useContext(NamingContext);
-  if (!naming) throw new Error('A new node is named outside the map it is added to.');
-  return naming;
-}
 
 // What a page's reads and edits share, made once for its failures (RootReadCalls), with what the person typed in every
 // refused edit on the page's node views, let go together once the failure is dismissed.
@@ -1006,131 +966,6 @@ function StoryExpansionPanel({ story, edit, onOpenFile }: StoryCardProps) {
   );
 }
 
-// An add, drawn by AddButton: the new node's card shows at once where the add puts it, its name field focused to type
-// into (NewNodeNameField), and nothing is sent until the person names it. adds is where the new node goes and its kind.
-function AddNodeButton({ adds, ...drawn }: { className: string; title: string; buttonLabel?: string; style?: React.CSSProperties; adds: NewNode }) {
-  const naming = useNaming();
-  return <AddButton {...drawn} onAdd={() => naming.begin(adds)} />;
-}
-
-// The name field of a new node, drawn by NewNameField: named, the node is added with the name typed, or the name a new
-// node of its kind takes when nothing is typed; dropped, it goes.
-function NewNodeNameField(drawn: { kind: string; placeholder: string; className: string }) {
-  const naming = useNaming();
-  return <NewNameField {...drawn} onNamed={(name) => void naming.finish(name)} onDropped={() => naming.cancel()} />;
-}
-
-// A scenario on an opened story, drawn by the Story UI's presentation (ScenarioPanelShown): a dragged step reorders the
-// steps of its scenario, and an And or But line those chained onto its own step only, so each keeps a ref of its own.
-function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit: Edit }) {
-  const map = useOnMap();
-  const stepDragRef = useRef<string | null>(null);
-  const andDragRef = useRef<string | null>(null);
-  const rowOf = (step: StepData, among: StepData[], dragRef: { current: string | null }, chained: boolean): StepRowShown => ({
-    key: step.read_path,
-    drag: reorderHandlers(dragRef, step.read_path, () => among.map((s) => s.read_path), (ids) => edit(() => map.reorder(among, ids))),
-    line: <StepEditor step={step} chained={chained} />,
-    chained: chained ? [] : step.ands.map((and) => rowOf(and, step.ands, andDragRef, true)),
-  });
-  return (
-    <ScenarioPanelShown
-      header={<ScenarioHeaderControls scenario={scenario} />}
-      onAddStep={() => edit(() => map.added({ ...newStep(scenario, 'given'), name: NEW_NAMES.step }))}
-      steps={scenario.steps.map((step) => rowOf(step, scenario.steps, stepDragRef, false))}
-      examples={<ExampleTableView scenario={scenario} />}
-    />
-  );
-}
-
-// A scenario's name, drawn by ScenarioNameField, and its Delete, built on the Stories practice's base node view; the
-// name is sent through the scenario's rename when it is new.
-function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
-  const map = useOnMap();
-  return (
-    <StoriesNodeViewGenerated node={onRoot(map, scenario)} kind="scenario">{(edited) => {
-      const typed = edited.refused('name');
-      const named = (name: string) => {
-        if (isNewEntry(name, scenario.name, typed)) void edited.sent({ operation: 'rename', values: { name } }, savedOn(map, ScenarioEdits, scenario, (edits) => edits.rename(name)), false);
-      };
-      return (<>
-        <ScenarioNameField shown={typed ?? scenario.name} onNamed={named} />
-        <RemoveButton title="Delete Scenario" node={scenario} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ScenarioEdits, scenario, (edits) => edits.remove()), false)} />
-      </>);
-    }}</StoriesNodeViewGenerated>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// StepEditor — a step, drawn by the Story UI's presentation (StepLine) on the Stories practice's base node view. A
-// keyword is saved through the step's edit_keyword as soon as it is picked, the text through its rename when the field
-// is left or Enter pressed.
-// ---------------------------------------------------------------------------
-// chained: an And or But line chained onto a step, rather than a step of its scenario.
-function StepEditor({ step, chained }: { step: StepData; chained: boolean }) {
-  const map = useOnMap();
-  return (
-    <StoriesNodeViewGenerated node={onRoot(map, step)} kind="step">{(edited) => {
-      const typed = edited.refused('text');
-      const left = (text: string) => {
-        if (isNewEntry(text, step.text, typed)) void edited.sent({ field: 'text', value: text }, savedOn(map, StepEdits, step, (edits) => edits.rename(text)), false);
-      };
-      const picked = (picked: string) => {
-        if (picked.toLowerCase() !== step.keyword.toLowerCase()) void edited.sent({ field: 'keyword', value: picked }, savedOn(map, StepEdits, step, (edits) => edits.editKeyword(picked)), false);
-      };
-      return (
-        <StepLine
-          keyword={step.keyword}
-          keywords={step.keywords_allowed}
-          shown={typed ?? step.text}
-          onPicked={picked}
-          onLeft={left}
-          removal={<RemoveButton title="Delete Step" node={step} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, StepEdits, step, (edits) => edits.remove()), false)} />}
-        />
-      );
-    }}</StoriesNodeViewGenerated>
-  );
-}
-
-// A scenario's examples as the story model holds them: a row per example. Each cell its row has is edited through that
-// example's edit_field when it changes and the person leaves it or presses Enter; a column only other rows have stays
-// empty and read only.
-function ExampleTableView({ scenario }: { scenario: ScenarioData }) {
-  const map = useOnMap();
-  const cell = (example: ExampleData, column: string) => {
-    if (!(column in example.row)) return null;
-    const label = `${column} of ${example.name}`;
-    const value = example.row[column]!;
-    if (example.read_only_cells.includes(column)) return <ExampleCellShown label={label} value={value} />;
-    return (
-      <StoriesNodeViewGenerated node={onRoot(map, example)} kind="example">{(edited) => {
-        const shown = edited.refused(column) ?? value;
-        const left = (text: string) => { if (isNewEntry(text, value, shown)) void edited.sent({ operation: 'editField', values: { field: column, text } }, savedOn(map, ExampleEdits, example, (edits) => edits.editField(column, text)), false); };
-        return <ExampleCellField label={label} shown={shown} onLeft={left} />;
-      }}</StoriesNodeViewGenerated>
-    );
-  };
-  const removal = (example: ExampleData) => (
-    <StoriesNodeViewGenerated node={onRoot(map, example)} kind="example">{(edited) => <RemoveButton title="Delete Example" node={example} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ExampleEdits, example, (edits) => edits.remove()), false)} />}</StoriesNodeViewGenerated>
-  );
-  return <ExampleTable columns={exampleColumns(scenario)} examples={scenario.examples} cell={cell} removal={removal} />;
-}
-
-// What the story map says about a node, under its heading, built on the Stories practice's base node view; saved
-// through the node's edit_description when it changes.
-function DescriptionEditor({ node, kind }: { node: EpicData | StoryData; kind: 'epic' | 'story' }) {
-  const map = useOnMap();
-  const described = (text: string) => (kind === 'epic' ? savedOn(map, EpicEdits, node, (edits) => edits.editDescription(text)) : savedOn(map, StoryEdits, node, (edits) => edits.editDescription(text)));
-  return (
-    <StoriesNodeViewGenerated node={onRoot(map, node)} kind={kind}>{(edited) => {
-      const typed = edited.refused('descriptionText');
-      const left = (text: string) => {
-        if (isNewEntry(text.trim(), node.description_text, typed?.trim())) void edited.sent({ field: 'descriptionText', value: text }, described(text), false);
-      };
-      return <DescriptionField name={node.name} shown={typed ?? node.description_text} onLeft={left} />;
-    }}</StoriesNodeViewGenerated>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // StoryMapWorkspaceView — the page: toolbar, format toggles, the map, and what failed
 // ---------------------------------------------------------------------------
@@ -1203,7 +1038,6 @@ export class StoryMapFailureView extends Component<{ failures: StoryMapFailures;
   }
 }
 
-const NEW_NAMES = { epic: 'New Epic', subEpic: 'New SubEpic', story: 'New Story', scenario: 'New Scenario', step: 'New step', increment: 'New Increment' } as const;
 
 // One badge for each format the fidelity of the open file offers, coloured by where it stands against the session
 // graph's change log: green when it is active and has written every change, yellow when it is active and some wait,
@@ -1328,35 +1162,6 @@ function useStoryMapShown(client: StoryMapClient): StoryMapClient {
   const [, drawAgain] = useState(0);
   useEffect(() => client.onChanged(() => drawAgain((count) => count + 1)), [client]);
   return client;
-}
-
-// The new node the person is naming on map, kept by the page while it is named: drawn on the map shown where its add
-// puts it, under the path BEING_NAMED, and sent through map.added, with the name typed or the name a new node of its kind
-// takes, once named. One at a time: a second add pressed takes its place.
-function useNodeBeingNamed(map: StoryMapClient, edit: Edit): { shown: StoryMapData; naming: Naming } {
-  const [named, setNamed] = useState<NewNode | null>(null);
-  const answered = map.shown;
-  const shown = useMemo(() => (named ? shownAdded({ ...named, name: '', read_path: BEING_NAMED }, map.file)(answered, (path) => path) : answered), [named, answered, map.file]);
-  const naming = useMemo<Naming>(() => ({
-    begin: (adding) => setNamed(adding),
-    finish: (name) => {
-      setNamed(null);
-      if (!named) return Promise.resolve(null);
-      const adding: AddingWithout<'read_path'> = { ...named, name: name || newNameOf(named) };
-      let answer: Answer = Promise.resolve(null);
-      edit(() => (answer = map.added(adding)));
-      return answer;
-    },
-    cancel: () => setNamed(null),
-  }), [named, map, edit]);
-  return { shown, naming };
-}
-
-// The name a new node of its kind takes when the person types none.
-function newNameOf(adding: NewNode): string {
-  if (adding.kind === 'epic') return adding.parent === null ? NEW_NAMES.epic : NEW_NAMES.subEpic;
-  if (adding.kind === 'and') return NEW_NAMES.step;
-  return NEW_NAMES[adding.kind];
 }
 
 function StoryMapCanvasView(props: StoryMapCanvasProps) {
