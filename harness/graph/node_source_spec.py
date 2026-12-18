@@ -6,12 +6,12 @@ import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
-from expects import equal, expect
+from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.explorer import NodeSource
-from harness.graph.graph import Graph, Node
+from harness.graph.graph import Graph, Node, PathHeldTwiceError, PracticeNotOpenError
 from harness.graph.lines_reached import ReachedOn
 from harness.graph.location import Location
 from harness.graph.saved_graph import NodeIdentity
@@ -94,8 +94,25 @@ with description("a node's source"):
             with it("should be none at a path no node is at, as once the node was removed"):
                 expect(self.graph.source_at("stories", "move-work-on-board/gone")).to(equal(None))
 
-            with it("should be none for a practice the graph does not hold"):
-                expect(self.graph.source_at("ddd", "move-work-on-board")).to(equal(None))
+            # The judge of card 17d7688e8ff0, F4: none for a practice not open let a page take a node it shows for removed.
+            with it("should be refused, naming the practice, for a practice the graph has not opened"):
+                expect(lambda: self.graph.source_at("ddd", "move-work-on-board")).to(raise_error(PracticeNotOpenError, "the graph has not opened the practice 'ddd', so it cannot say what is at move-work-on-board"))
+
+        # The judge of card 17d7688e8ff0, F4: two siblings of one name share one path, which duplicate_paths reports; none
+        # there let a page take a node it shows for removed.
+        with context("read at a path two siblings of one name share"):
+            with before.all:
+                self.twice_root = Path(SPEC_FOLDERS.made())
+                (self.twice_root / STORY_MAP).parent.mkdir(parents=True)
+                (self.twice_root / STORY_MAP).write_text(STORY_MAP_TEXT + "\n## (E) Display Board\n", encoding="utf-8")
+                self.twice = Graph()
+                self.twice.load_files(str(self.twice_root), ["stories"], [STORY_MAP])
+
+            with after.all:
+                shutil.rmtree(self.twice_root, ignore_errors=True)
+
+            with it("should be refused, naming the path, as two nodes are there"):
+                expect(lambda: self.twice.source_at("stories", "move-work-on-board/display-board")).to(raise_error(PathHeldTwiceError, "two stories nodes are at move-work-on-board/display-board, so the graph cannot say which one is meant: give each sibling a name of its own"))
 
         with context("that is read from a folder, as a module is"):
             with before.all:

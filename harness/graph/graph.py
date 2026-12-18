@@ -90,6 +90,26 @@ class GraphFailure(Exception):
         self.detail = detail
 
 
+class PracticeNotOpenError(LookupError):
+    """Raised when a node is asked for at a place in a practice the graph has not opened: the graph cannot say whether a
+    node is there, so a page that shows one keeps it rather than taking it for removed."""
+
+    def __init__(self, practice: str, path: str) -> None:
+        super().__init__(f"the graph has not opened the practice {practice!r}, so it cannot say what is at {path}")
+        self.practice = practice
+        self.path = path
+
+
+class PathHeldTwiceError(LookupError):
+    """Raised when a node is asked for at a path two siblings of one name share, a fault ``duplicate_paths`` reports:
+    which one is meant is never guessed, and a page that shows one keeps it rather than taking it for removed."""
+
+    def __init__(self, practice: str, path: str) -> None:
+        super().__init__(f"two {practice} nodes are at {path}, so the graph cannot say which one is meant: give each sibling a name of its own")
+        self.practice = practice
+        self.path = path
+
+
 # The files a slice reads as markdown sections rather than code: a story map's and a scenario file's text.
 MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
 
@@ -1508,12 +1528,16 @@ class GraphExplorer:
     @mcp
     @agent_tool
     def source_at(self, practice: str, path: str) -> NodeSource | None:
-        """Return the source of the node of practice at path, as source answers it for a node's id: the practice's root at the path '', any other node at its path exactly. A page that shows a node follows it by the practice and path the change log names each changed node by, and reads it here where another chat's rename or move put it, since its old id names it as it was. None when no node of practice is there, as once the node was removed, or when the graph has no such practice open."""
+        """Return the source of the node of practice at path, as source answers it for a node's id: the practice's root at the path '', any other node at its path exactly. A page that shows a node follows it by the practice and path the change log names each changed node by, and reads it here where another chat's rename or move put it, since its old id names it as it was. None when no node of practice is there, as once the node was removed. Refused when the graph has not opened the practice (*PracticeNotOpenError*), or two siblings of one name share the path (*PathHeldTwiceError*), since neither says the node is gone."""
         opened = self.practices.opened.get(practice)
         if opened is None:
-            return None
+            raise PracticeNotOpenError(practice, path)
         in_graph = opened.reading.in_graph
-        node = in_graph.root if in_graph.root.path == path else in_graph.node_at_path(path)
+        if in_graph.root.path == path:
+            return self.source(in_graph.root.node_id)
+        node = in_graph.node_at_path(path)
+        if node is None and in_graph.nodes_at_path(path):
+            raise PathHeldTwiceError(practice, path)
         return self.source(node.node_id) if node is not None else None
 
     @idempotent
