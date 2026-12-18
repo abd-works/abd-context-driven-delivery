@@ -3,7 +3,7 @@ import type { ChangedNodeData } from '@cdd/space/session/session';
 import { PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { NodeTree } from '@cdd/harness/graph/node-tree';
-import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
+import { OpenNodesShown, PageOpenNodes } from '@cdd/harness/graph/open-nodes';
 import type { TreeReadWith } from '@cdd/harness/graph/tree-reading';
 import { FakeReads, entry, settled } from './node-tree-fixtures';
 
@@ -205,6 +205,74 @@ describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
       await tree.readWhole();
       await paused();
       expect([files.isOpen('id:sell-books'), reads.asked.filter((asked) => asked.startsWith('graph_branch'))]).toEqual([false, []]);
+    });
+  });
+});
+
+// The nodes any tree of nodes a page shows keeps open and closed (PageOpenNodes), such as the story map's cards, shown
+// closed until opened, and its lanes, shown open until folded: kept by their ids for the page, and sent together once the
+// person pauses (card 17d7688e8ff0, step 19).
+describe('the nodes a page shows open and closed (PageOpenNodes)', () => {
+  function keptOn(page = 'story-ui') {
+    const sent: string[] = [];
+    const failed: string[] = [];
+    const kept = new PageOpenNodes(page, () => ({ graphNodesShown: async (on: string, opened: string[], closed: string[]) => void sent.push(`${on} opened [${opened}] closed [${closed}]`) }), (reason, doing) => failed.push(`${doing}: ${reason}`), PAUSE);
+    return { kept, sent, failed };
+  }
+
+  describe('before the session said the page\'s nodes', () => {
+    it('should keep what opened and closed in the page alone, sending nothing', async () => {
+      const { kept, sent } = keptOn();
+      kept.open(['id:sell-books']);
+      kept.close(['id:check-out']);
+      await paused();
+      expect([sent, kept.isOpen('id:sell-books'), kept.isClosed('id:check-out')]).toEqual([[], true, true]);
+    });
+  });
+
+  describe('once the session said the page\'s nodes', () => {
+    it('should show each node it kept open as open and each it kept closed as closed, and any other as neither', () => {
+      const { kept } = keptOn();
+      kept.answered({ openNodeIds: ['id:sell-books'], closedNodeIds: ['id:check-out'] });
+      expect([kept.isOpen('id:sell-books'), kept.isClosed('id:check-out'), kept.isOpen('id:fill-cart'), kept.isClosed('id:fill-cart')]).toEqual([true, true, false, false]);
+    });
+
+    it('should send a node opened and a node closed together once, after the pause', async () => {
+      const { kept, sent } = keptOn();
+      kept.answered({ openNodeIds: [], closedNodeIds: [] });
+      kept.open(['id:sell-books']);
+      kept.close(['id:check-out']);
+      expect(sent).toEqual([]);
+      await paused();
+      expect(sent).toEqual(['story-ui opened [id:sell-books] closed [id:check-out]']);
+    });
+
+    it('should show a node closed that was open, and send nothing for one opened and closed again in one pause', async () => {
+      const { kept, sent } = keptOn();
+      kept.answered({ openNodeIds: ['id:sell-books'], closedNodeIds: [] });
+      kept.close(['id:sell-books']);
+      kept.open(['id:fill-cart']);
+      kept.close(['id:fill-cart']);
+      await paused();
+      expect([kept.isOpen('id:sell-books'), kept.isClosed('id:sell-books'), sent]).toEqual([false, true, ['story-ui opened [] closed [id:sell-books]']]);
+    });
+
+    it('should lay what the session says again under the changes not sent yet', () => {
+      const { kept } = keptOn();
+      kept.answered({ openNodeIds: ['id:sell-books'], closedNodeIds: ['id:check-out'] });
+      kept.close(['id:sell-books']);
+      kept.open(['id:check-out']);
+      kept.answered({ openNodeIds: ['id:sell-books'], closedNodeIds: ['id:check-out'] });
+      expect([kept.isClosed('id:sell-books'), kept.isOpen('id:check-out')]).toEqual([true, true]);
+    });
+
+    it('should say a send that failed, naming the page', async () => {
+      const failed: string[] = [];
+      const kept = new PageOpenNodes('story-ui', () => ({ graphNodesShown: async () => { throw new Error('the cdd server is restarting'); } }), (reason, doing) => failed.push(`${doing}: ${reason}`), PAUSE);
+      kept.answered({ openNodeIds: [], closedNodeIds: [] });
+      kept.open(['id:sell-books']);
+      await paused();
+      expect(failed).toEqual(['Keeping the nodes opened and closed on story-ui: the cdd server is restarting']);
     });
   });
 });

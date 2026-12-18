@@ -22,36 +22,35 @@ export interface OpenNodesTree {
 // How long the person pauses, in milliseconds, before the nodes opened and closed since the last pause are sent together.
 const SEND_PAUSE = 2000;
 
-export class OpenNodesShown {
-  // The ids of the nodes shown open, and the keys of the rows open that are no node, such as a node's metrics, which
-  // open in the page alone.
-  #nodes = new Set<string>();
-  readonly #rows = new Set<string>();
+// The ids of the nodes the session keeps a page showing open and showing closed.
+export type OpenNodesHeldIds = { openNodeIds: string[]; closedNodeIds: string[] };
+
+// The nodes a page shows open and those it shows closed, by their ids, kept by the session for that page (OpenNodes,
+// Python), so a page opened again draws them as the person left them: what any tree of nodes a page shows keeps, an
+// explorer's (OpenNodesShown) or a whole root's, such as the story map's cards, closed until opened, and its lanes, open
+// until folded. A node kept neither open nor closed shows as its page draws it at first. The opens and closes since the
+// session was last told are sent together once the person pauses, never one call for each; until the session has said
+// the page's nodes, they are kept in the page alone, since what it says is laid under them.
+export class PageOpenNodes {
+  #open = new Set<string>();
+  #closed = new Set<string>();
   // The nodes opened and closed since the session was last told.
-  readonly #opened = new Set<string>();
-  readonly #closed = new Set<string>();
+  readonly #openedSince = new Set<string>();
+  readonly #closedSince = new Set<string>();
   #sending: ReturnType<typeof setTimeout> | null = null;
-  // The nodes whose branch is being read, and the entry each open node's branch was last read for, so an open node whose
-  // entries an answer left out is read once for that answer.
-  readonly #opening = new Set<string>();
-  readonly #readFor = new Map<string, ExplorerEntryData>();
-  // Whether the session has said this page's open nodes: until then opens and closes are kept in the page alone, since
-  // what the session says is laid under them; and whether it is being asked.
   #isAnswered = false;
-  #isAsking = false;
   readonly #listeners = new Set<() => void>();
   #version = 0;
 
   constructor(
     // The page, as the session keeps its open nodes, such as knowledge-graph.
     readonly page: string,
-    private readonly tree: () => OpenNodesTree,
     private readonly sent: () => OpenNodesSent,
     private readonly failed: TreeFailed,
     private readonly pause = SEND_PAUSE,
   ) {}
 
-  // A number that changes each time a node opens, closes or ends opening, for a view to draw again on.
+  // A number that changes each time a node opens or closes, for a view to draw again on.
   get version(): number {
     return this.#version;
   }
@@ -62,12 +61,131 @@ export class OpenNodesShown {
     return () => void this.#listeners.delete(listener);
   };
 
+  // Whether the session has said this page's nodes, so the changes from now on are sent.
+  get isAnswered(): boolean {
+    return this.#isAnswered;
+  }
+
+  isOpen(nodeId: string): boolean {
+    return this.#open.has(nodeId);
+  }
+
+  isClosed(nodeId: string): boolean {
+    return this.#closed.has(nodeId);
+  }
+
+  // Shows each of nodeIds open, sent with the next pause; one the call that read it kept already (isKept), as a branch
+  // read naming the page does, is not sent again.
+  open(nodeIds: string[], isKept = false): void {
+    for (const nodeId of nodeIds) {
+      this.#open.add(nodeId);
+      this.#closed.delete(nodeId);
+      if (isKept) this.#closedSince.delete(nodeId);
+      else this.#sends(this.#closedSince, this.#openedSince, nodeId);
+    }
+    this.changedInPage();
+  }
+
+  // Shows each of nodeIds closed, sent with the next pause.
+  close(nodeIds: string[]): void {
+    for (const nodeId of nodeIds) {
+      this.#open.delete(nodeId);
+      this.#closed.add(nodeId);
+      this.#sends(this.#openedSince, this.#closedSince, nodeId);
+    }
+    this.changedInPage();
+  }
+
+  // Lets go of nodeId in the page alone, sending nothing, as of the id a node had before an edit gave it another.
+  forgot(nodeId: string): void {
+    this.#open.delete(nodeId);
+    this.#closed.delete(nodeId);
+  }
+
+  // The session said this page's nodes (held), with the changes not sent yet laid over them, and the nodes stillOpen
+  // kept open, such as those whose branch is being read; none held only marks the session as having answered.
+  answered(held: OpenNodesHeldIds | null, stillOpen: string[] = []): void {
+    this.#isAnswered = true;
+    if (held) {
+      this.#open = new Set([...held.openNodeIds.filter((nodeId) => !this.#closedSince.has(nodeId)), ...this.#openedSince, ...stillOpen]);
+      this.#closed = new Set([...held.closedNodeIds.filter((nodeId) => !this.#open.has(nodeId)), ...this.#closedSince]);
+    }
+    this.changedInPage();
+  }
+
+  // nodeId undoes a change not sent yet (undone), or is to be sent as one (kept), once the person pauses; nothing is sent
+  // before the session has said this page's nodes.
+  #sends(undone: Set<string>, kept: Set<string>, nodeId: string): void {
+    if (!this.#isAnswered || undone.delete(nodeId)) return;
+    kept.add(nodeId);
+    this.#sending ??= setTimeout(() => void this.#send(), this.pause);
+  }
+
+  async #send(): Promise<void> {
+    this.#sending = null;
+    const opened = [...this.#openedSince];
+    const closed = [...this.#closedSince];
+    this.#openedSince.clear();
+    this.#closedSince.clear();
+    if (!opened.length && !closed.length) return;
+    try {
+      await this.sent().graphNodesShown(this.page, opened, closed);
+    } catch (cause) {
+      this.failed(reasonOf(cause), `Keeping the nodes opened and closed on ${this.page}`);
+    }
+  }
+
+  // Tells every listener the page draws differently, such as a branch that began or ended being read, though no node
+  // opened or closed.
+  changedInPage(): void {
+    this.#version += 1;
+    for (const listener of [...this.#listeners]) listener();
+  }
+}
+
+// The nodes one pane shows open in an explorer tree: the page's open nodes (PageOpenNodes), with what an explorer tree
+// adds to them: a node's branch read once when its entry left its entries out, a renamed node kept open by the id it had,
+// and rows that are no node, open in the page alone.
+
+export class OpenNodesShown {
+  // The nodes shown open, kept by the session, and the keys of the rows open that are no node, such as a node's metrics,
+  // which open in the page alone.
+  readonly #kept: PageOpenNodes;
+  readonly #rows = new Set<string>();
+  // The nodes whose branch is being read, and the entry each open node's branch was last read for, so an open node whose
+  // entries an answer left out is read once for that answer.
+  readonly #opening = new Set<string>();
+  readonly #readFor = new Map<string, ExplorerEntryData>();
+  // Whether the session's open nodes for this page are being asked.
+  #isAsking = false;
+
+  constructor(
+    // The page, as the session keeps its open nodes, such as knowledge-graph.
+    readonly page: string,
+    private readonly tree: () => OpenNodesTree,
+    private readonly sent: () => OpenNodesSent,
+    private readonly failed: TreeFailed,
+    pause = SEND_PAUSE,
+  ) {
+    this.#kept = new PageOpenNodes(page, sent, failed, pause);
+  }
+
+  // A number that changes each time a node opens, closes or ends opening, for a view to draw again on.
+  get version(): number {
+    return this.#kept.version;
+  }
+
+  // listener is told of each change until the call answered is made.
+  get changed(): (listener: () => void) => () => void {
+    return this.#kept.changed;
+  }
+
   // Whether the entry of key is shown open: a node by its id, or by the id it had before an edit gave it another, so a
   // renamed node stays open; a row by its key.
   isOpen(key: string): boolean {
-    if (this.#rows.has(key) || this.#nodes.has(key)) return true;
+    if (this.#rows.has(key) || this.#kept.isOpen(key)) return true;
     const first = this.tree().trees.firstIdOf(key);
-    return first !== key && this.#nodes.has(first);
+    return first !== key && this.#kept.isOpen(first);
   }
 
   // Whether the branch of nodeId is being read, its entries not drawn yet.
@@ -81,7 +199,6 @@ export class OpenNodesShown {
     const opening = keys.filter((key) => !this.isOpen(key));
     if (!opening.length) return;
     const reads = opening.map((key) => this.#opens(key));
-    this.#told();
     await Promise.all(reads);
   }
 
@@ -90,14 +207,10 @@ export class OpenNodesShown {
     if (!this.isOpen(key)) return;
     const trees = this.tree().trees;
     const first = trees.firstIdOf(key);
-    this.#rows.delete(key);
-    if (trees.nodeOf(key)) {
-      this.#nodes.delete(key);
-      this.#nodes.delete(first);
-      this.#readFor.delete(key);
-      this.#sends(this.#opened, this.#closed, key);
-    }
-    this.#told();
+    if (!trees.nodeOf(key)) return void this.#rowChanged(() => this.#rows.delete(key));
+    this.#readFor.delete(key);
+    if (first !== key) this.#kept.forgot(first);
+    this.#kept.close([key]);
   }
 
   // Closes key when open, else opens it, answering once its branch, when read, has landed.
@@ -111,10 +224,8 @@ export class OpenNodesShown {
   // read answers. A read for another page, or for no page, changes nothing.
   answered(said: TreeReadSaid): void {
     if (said.page !== this.page || said.openNodeIds === null) return;
-    this.#isAnswered = true;
-    const opening = [...this.#opening].filter((nodeId) => this.#nodes.has(nodeId));
-    this.#nodes = new Set([...said.openNodeIds.filter((nodeId) => !this.#closed.has(nodeId)), ...this.#opened, ...opening]);
-    this.#told();
+    const opening = [...this.#opening].filter((nodeId) => this.#kept.isOpen(nodeId));
+    this.#kept.answered({ openNodeIds: said.openNodeIds, closedNodeIds: [] }, opening);
   }
 
   // The pane shows trees read for another page, such as the File Explorer on the Knowledge Graph's tree: its own open
@@ -122,11 +233,11 @@ export class OpenNodesShown {
   // area of a practice's root too (card 17d7688e8ff0); each that left its entries out is read in turn, the entries above
   // first.
   async askedOwn(): Promise<void> {
-    if (this.#isAnswered || this.#isAsking) return;
+    if (this.#kept.isAnswered || this.#isAsking) return;
     this.#isAsking = true;
     try {
       const answer = (await this.sent().graphNodesShown(this.page, [], [])) as { open_node_ids?: string[] } | null;
-      this.#isAnswered = true;
+      this.#kept.answered(null);
       await this.#openedAt(answer?.open_node_ids ?? []);
     } catch (cause) {
       this.failed(reasonOf(cause), `Reading the nodes ${this.page} shows open`);
@@ -146,46 +257,30 @@ export class OpenNodesShown {
   #opens(key: string): Promise<void> {
     const trees = this.tree().trees;
     const entry = trees.entryOf(key);
-    if (!entry || !trees.nodeOf(key)) return Promise.resolve(void this.#rows.add(key));
-    this.#nodes.add(key);
+    if (!entry || !trees.nodeOf(key)) return Promise.resolve(this.#rowChanged(() => this.#rows.add(key)));
     // A node whose branch is held, such as an area holding its epics, opens with no read; a node kept open under it whose
     // entry left its entries out, as one closed over it at the last whole read, reads them once (drawn).
-    if (!entry.children_left_out) return Promise.resolve(void this.#sends(this.#closed, this.#opened, key)).then(() => this.drawn(trees));
-    this.#closed.delete(key);
+    if (!entry.children_left_out) return Promise.resolve(this.#kept.open([key])).then(() => this.drawn(trees));
+    // The read names the page once the session has said its nodes, and so keeps it open itself.
+    this.#kept.open([key], true);
     this.#readFor.set(key, entry);
-    return this.#readBranch(key, this.#isAnswered ? this.page : undefined);
+    return this.#readBranch(key, this.#kept.isAnswered ? this.page : undefined);
   }
 
-  // nodeId undoes a change not sent yet (undone), or is to be sent as one (kept), once the person pauses; nothing is sent
-  // before the session has said this page's open nodes.
-  #sends(undone: Set<string>, kept: Set<string>, nodeId: string): void {
-    if (!this.#isAnswered || undone.delete(nodeId)) return;
-    kept.add(nodeId);
-    this.#sending ??= setTimeout(() => void this.#send(), this.pause);
-  }
-
-  async #send(): Promise<void> {
-    this.#sending = null;
-    const opened = [...this.#opened];
-    const closed = [...this.#closed];
-    this.#opened.clear();
-    this.#closed.clear();
-    if (!opened.length && !closed.length) return;
-    try {
-      await this.sent().graphNodesShown(this.page, opened, closed);
-    } catch (cause) {
-      this.failed(reasonOf(cause), `Keeping the nodes opened and closed on ${this.page}`);
-    }
+  // A row that is no node opened or closed, in the page alone.
+  #rowChanged(change: () => void): void {
+    change();
+    this.#kept.changedInPage();
   }
 
   async #readBranch(nodeId: string, openedOn: string | undefined): Promise<void> {
     this.#opening.add(nodeId);
-    this.#told();
+    this.#kept.changedInPage();
     try {
       await this.tree().openBranch(nodeId, openedOn);
     } finally {
       this.#opening.delete(nodeId);
-      this.#told();
+      this.#kept.changedInPage();
     }
     // An answer dropped for trees read again while it was out, such as after a change of filter, is read again for them.
     this.drawn(this.tree().trees);
@@ -199,17 +294,12 @@ export class OpenNodesShown {
       const found = left.map((nodeId) => [nodeId, trees.placedEntryOf(nodeId)] as const);
       const held = found.flatMap(([, entry]) => (entry ? [entry] : []));
       if (!held.length) return;
-      for (const entry of held) this.#nodes.add(entry.node.node_id);
-      this.#told();
+      this.#kept.open(held.map((entry) => entry.node.node_id), true);
       left = found.filter(([, entry]) => !entry).map(([nodeId]) => nodeId);
       await Promise.all(held.filter((entry) => entry.children_left_out > 0).map((entry) => this.#readBranch(entry.node.node_id, undefined)));
     }
   }
 
-  #told(): void {
-    this.#version += 1;
-    for (const listener of [...this.#listeners]) listener();
-  }
 }
 
 // The entries of the nodes shown open, under entries shown open, that their answer left the entries below out of; an
