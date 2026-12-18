@@ -13,6 +13,10 @@ const BOARD = 'http://127.0.0.1:8778'
 // Where the story tests of the stories the Story UI draws sit: the epic Author Story Maps under story_tests.
 const STORY_UI_STORY_TESTS = '../../../../../story_tests/author-story-maps'
 
+// The Stories practice's web package, whose hand-written sub-type of the generated Stories classes the Story UI draws on,
+// with the specs of that sub-type beside it.
+const STORIES_WEB = '../../web'
+
 // The generated story map classes sit in the Stories practice's web package, and what every practice shares in the
 // install, both outside this package, so they take React from here.
 export default defineConfig({
@@ -32,11 +36,11 @@ export default defineConfig({
   build: { outDir: 'dist', emptyOutDir: true },
   // The page's own folder, as vite serves it by default, and the story tests of the Story UI's stories, served to the test
   // run from story_tests.
-  server: { proxy: { '/api': BOARD }, fs: { allow: [resolved('.'), resolved(STORY_UI_STORY_TESTS)] } },
+  server: { proxy: { '/api': BOARD }, fs: { allow: [resolved('.'), resolved(STORY_UI_STORY_TESTS), resolved(STORIES_WEB)] } },
   test: {
-    // The page's own specs, and the page-tier story tests of the Story UI's stories in story_tests (*.story.ui.test.tsx;
-    // the *.story.ui.spec.ts beside them are Playwright's).
-    include: ['**/*.{test,spec}.?(c|m)[jt]s?(x)', `${STORY_UI_STORY_TESTS}/**/*.story.ui.test.tsx`],
+    // The page's own specs, the page-tier story tests of the Story UI's stories in story_tests (*.story.ui.test.tsx;
+    // the *.story.ui.spec.ts beside them are Playwright's), and the specs of the Stories web package's sub-type.
+    include: ['**/*.{test,spec}.?(c|m)[jt]s?(x)', `${STORY_UI_STORY_TESTS}/**/*.story.ui.test.tsx`, `${STORIES_WEB}/*.spec.ts`],
     environment: 'jsdom',
     // Node 25 and later give every process a localStorage of their own, which is undefined without a file to keep it in
     // and hides jsdom's, so the tests run with it off and read jsdom's.

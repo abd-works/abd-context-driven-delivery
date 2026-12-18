@@ -28,14 +28,11 @@ import type { StoryMapData } from '@practices/stories/web/generated/model/story-
 import type { BatchEdit } from '@cdd/cdd-shared';
 import {
   BEING_NAMED,
-  addedAfter,
   canMoveUnder,
   delivers,
   epicsShown,
   everyEpicByPath,
   exampleColumns,
-  headedBy,
-  holderOf,
   holds,
   idsWithin,
   incrementOf,
@@ -49,6 +46,7 @@ import {
   storyAt,
   type NewNode,
 } from './story-map-node-reading';
+import { addedAfter, headedBy, holderOf } from '@practices/stories/web/stories-on-the-map';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { shownAdded, type Adding } from './story-map-shown-edits';
 
