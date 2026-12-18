@@ -387,5 +387,25 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       await reading;
       expect([progress[0], progress.at(-1), progress.some((each) => each.log.includes('load: 1/2 stories'))]).toEqual([{ isReading: true, log: [] }, { isReading: false, log: ['load: 1/2 stories'] }, true]);
     });
+
+    // The second judging of card 17d7688e8ff0, fault 4: the progress was asked on a fixed timer of its own, as often
+    // while the cdd server did not answer as while it did, a second copy of what ReadInTurn does.
+    it('should ask for the progress less often while the cdd server does not answer it', async () => {
+      const reads = new HeldReads();
+      const { tree } = treeWanting(reads, { current: STORIES });
+      let asked = 0;
+      const api = {
+        post: async <Result>(): Promise<Result | null> => {
+          asked += 1;
+          throw new Error('The cdd server is not connected');
+        },
+      };
+      tree.progressFrom(api, () => undefined, 1);
+      const reading = tree.readWanted();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      reads.out.shift()!();
+      await reading;
+      expect(asked).toBe(1);
+    });
   });
 });

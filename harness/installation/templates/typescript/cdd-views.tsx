@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { CddCallRefused, type CddApi, type CddProgress } from './cdd-shared'
+import { ReadInTurn } from './cdd-browser-api'
 
 // The input a published argument type draws: text, a number, a checkbox, one string per line, or JSON for anything else.
 export type InputKind = 'text' | 'number' | 'check' | 'list' | 'json'
@@ -148,12 +149,18 @@ export function OperationForm({
 const PROGRESS_MILLISECONDS = 1000
 
 // The newest step of each call still running. A page shows it while it waits on a long operation, so a person can
-// tell work from a hang; it shows nothing once the calls have finished.
+// tell work from a hang; it shows nothing once the calls have finished. Asked in turn (ReadInTurn): every so often while
+// the cdd server answers, after longer waits while it does not, and not on a timer while the page is hidden.
 export function ProgressViewGenerated({ api, every = PROGRESS_MILLISECONDS }: { api: CddApi; every?: number }): ReactNode {
   const [steps, setSteps] = useState<CddProgress[]>([])
   useEffect(() => {
-    const timer = setInterval(() => void api.post<CddProgress[]>('/cdd/progress', {}).then(found => found && setSteps(found)), every)
-    return () => clearInterval(timer)
+    const reads = new ReadInTurn(async () => {
+      const found = await api.post<CddProgress[]>('/cdd/progress', {}).catch(() => null)
+      if (found) setSteps(found)
+      return found !== null
+    }, every)
+    reads.later()
+    return () => reads.stop()
   }, [api, every])
   if (steps.length === 0) return null
   return (

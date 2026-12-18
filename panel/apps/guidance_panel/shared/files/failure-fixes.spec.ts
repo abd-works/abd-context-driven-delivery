@@ -34,10 +34,13 @@ class FakeFilesServer implements CddApi {
   isTellingDown = false
   // The stage the chat has reported of its fix, as failure-fix.of answers it; none until the chat reports one.
   reportedFix: Record<string, string> = { state: '', root_cause: '', note: '' }
+  // Whether reading how the fix has come fails, as it does while the cdd server is down.
+  isFixReadDown = false
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.posts.push({ path, body })
     if (path === '/failure/describe') return { failure: body.failure, context: body.context, kind: body.kind, causes: body.kind ? CAUSES : [], fix_command: FIX_COMMAND } as Result
+    if (path === '/failure-fix/of' && this.isFixReadDown) throw new Error('the cdd server is not running')
     if (path === '/failure-fix/of') return { failure: body.failure, ...this.reportedFix } as Result
     if (path === '/fix-sending/send') return this.kept(String(body.text)) as Result
     if (path === '/fix-sending/tell-failure' && this.isTellingDown) throw new Error('the cdd server is not running')
@@ -238,6 +241,27 @@ describe('a failure the Files app shows', () => {
 
       it('should show the root cause the chat found', async () => {
         expect((await reported({ state: 'fixing', root_cause: 'The file was renamed', note: '' }))?.root_cause).toBe('The file was renamed')
+      })
+
+      // The second judging of card 17d7688e8ff0, fault 4: the fix was read on a fixed timer of its own (FailureFixWatch),
+      // a second copy of what ReadInTurn does: a read the server did not answer stopped it for good, and a hidden page
+      // read on.
+      it('should read again, after longer waits each time, while the cdd server does not answer', async () => {
+        vi.useFakeTimers()
+        const opened = await fixed()
+        opened.server.isFixReadDown = true
+        await vi.advanceTimersByTimeAsync(10 * FIX_READ_MS)
+        expect(opened.server.posts.filter(post => post.path === '/failure-fix/of')).toHaveLength(4)
+      })
+
+      it('should read nothing on its timer while the page is hidden', async () => {
+        vi.useFakeTimers()
+        const opened = await fixed()
+        const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+        opened.server.reportedFix = { state: 'fixing', root_cause: '', note: '' }
+        await vi.advanceTimersByTimeAsync(5 * FIX_READ_MS)
+        visibility.mockRestore()
+        expect(opened.server.posts.filter(post => post.path === '/failure-fix/of')).toHaveLength(0)
       })
 
       describe('and then reports the page must be reloaded', () => {

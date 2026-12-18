@@ -1,4 +1,5 @@
 import type { CddApi } from './cdd-shared'
+import { ReadInTurn } from './cdd-browser-api'
 import { FixSendingClientGenerated } from '__FIX_SENDING__'
 import { FailureFixClientGenerated, type FailureFixData } from '__FAILURE_FIX__'
 
@@ -22,10 +23,11 @@ export const FIX_STAGES_SAID: Record<string, string> = {
 
 // How far the chat's fix of one failure the page showed has come (failure-fix.of), read every FIX_READ_MS once the
 // chat has the failure, and handed to the page at each stage the chat reports: fixing, with the root cause once found;
-// then fixed, reload or reinstall, after which it stops reading. A read the api answers with nothing, because the
-// server did not answer, stops it too: the api has already said why on the page.
+// then fixed, reload or reinstall, after which it stops reading. Read in turn (ReadInTurn): after longer waits while the
+// cdd server does not answer, and not on its timer while the page is hidden. A read the api answers with nothing, because
+// the server did not answer, stops it too: the api has already said why on the page.
 export class FailureFixWatch {
-  private timer: ReturnType<typeof setTimeout> | null = null
+  private reads: ReadInTurn | null = null
 
   constructor(
     private readonly api: CddApi,
@@ -34,18 +36,31 @@ export class FailureFixWatch {
 
   watch(failure: string): void {
     this.stop()
-    const read = async (): Promise<void> => {
-      const fix = await FailureFixClientGenerated.of(this.api, failure)
-      if (!fix) return
-      if (fix.state) this.reported(fix)
-      if (!FINAL_STAGES.includes(fix.state)) this.timer = setTimeout(() => void read(), FIX_READ_MS)
-    }
-    this.timer = setTimeout(() => void read(), FIX_READ_MS)
+    const reads: ReadInTurn = new ReadInTurn(() => this.read(failure, reads), FIX_READ_MS)
+    this.reads = reads
+    reads.later()
   }
 
   stop(): void {
-    if (this.timer) clearTimeout(this.timer)
-    this.timer = null
+    this.reads?.stop()
+    this.reads = null
+  }
+
+  // One read of how far the fix of failure has come; answers whether the server answered it.
+  private async read(failure: string, reads: ReadInTurn): Promise<boolean> {
+    let fix: FailureFixData | null
+    try {
+      fix = await FailureFixClientGenerated.of(this.api, failure)
+    } catch {
+      return false
+    }
+    if (!fix) {
+      reads.stop()
+      return false
+    }
+    if (fix.state) this.reported(fix)
+    if (FINAL_STAGES.includes(fix.state)) reads.stop()
+    return true
   }
 }
 
