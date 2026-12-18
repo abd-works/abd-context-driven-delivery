@@ -23,7 +23,7 @@ Two epics that change the same module go to one bot. The discovery bot keeps the
 2. The first story, end to end, alone.
 3. The rest of the first epic, as one card.
 4. One card for each later epic, cut into stories only when its turn comes.
-5. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
+5. Last, hardening: one card for each epic's walk of the increment's scenarios by hand, the AI walking each scenario and then the person walking it from the numbered list the AI hands them, then one card for the final run, exploratory testing and then the regression run of every story test, as Stories hardening's Guidance says.
 
 Every card names the increment and the stories of it that it delivers.
 
@@ -31,7 +31,7 @@ Every card names the increment and the stories of it that it delivers.
 1. Discovery: `stories-story-map`. Add `ux-ia` when screens are added, `clean-engineering-modules` when modules are.
 2. Specification: `stories-scenarios`, `clean-engineering-model`, `ux-mockup`. Add `ddd-model` for new business concepts.
 3. Implementation: `stories-acceptance-tests`, `clean-engineering-code`, `ux-front-end-code`.
-4. Hardening: `stories-hardening` across the slice, as the last card.
+4. Hardening: `stories-hardening`, one card for each epic's walk, then the final run, across the slice.
 
 ## Tests
 When they run, as the [planning guide](../planning.md#8-say-when-the-tests-run) says:

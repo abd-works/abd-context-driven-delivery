@@ -30,14 +30,14 @@
 7. Code that already calls the API directly, moved behind the wrapper one operation at a time.
 8. The next integration, wrapped and tested the same way.
 9. The rest by value.
-10. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
+10. Last, hardening: one card for each epic's walk of the increment's scenarios by hand, the AI walking each scenario and then the person walking it from the numbered list the AI hands them, then one card for the final run, exploratory testing and then the regression run of every story test, as Stories hardening's Guidance says.
 
 ## Practices
 1. Context: `partition`, then `context-index.search` and `context-index.ask`.
 2. Discovery: `stories-story-map`, `clean-engineering-modules` with the integration as a module of its own.
 3. Specification: `stories-scenarios` with real requests and replies, `clean-engineering-model` for the interface, and `ddd-tactics` for the gateway behind it.
 4. Implementation: a real call first (TDD flow A), then `bdd-development` for the wrapper's own tests at the API, `stories-acceptance-tests` for the stories that use it, and `clean-engineering-code`.
-5. Hardening: `stories-hardening`, with the wrapper's tests run against the real API again before release.
+5. Hardening: `stories-hardening`, one card for each epic's walk, then the final run, with the wrapper's tests run against the real API again in the final run.
 
 ## Tests
 When they run, as the [planning guide](../planning.md#8-say-when-the-tests-run) says:

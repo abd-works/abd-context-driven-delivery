@@ -35,14 +35,14 @@ A boundary is a module, a user journey or an API. Tracing covers every boundary 
 5. For each boundary: scenarios of what it does today, then story tests that [wrap the running system](../planning.md#wrap-an-existing-system-in-story-tests) and pass on today's code.
 6. The stubs compared with the real contracts, by a bot that did not write them.
 7. Only then, cards that change behaviour, kept apart from the cards that describe it.
-8. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
+8. Last, hardening: one card for each epic's walk of the increment's scenarios by hand, the AI walking each scenario and then the person walking it from the numbered list the AI hands them, then one card for the final run, exploratory testing and then the regression run of every story test, as Stories hardening's Guidance says.
 
 ## Practices
 1. Context: `partition`, `context-setup`, and `context-index.search` and `context-index.ask` to find a passage later.
 2. Discovery, with the `document` action, which records what exists without correcting it: `clean-engineering-modules`, `stories-story-map`, `ddd-bounded-context`, and `ux-ia` from the captured screens.
 3. Specification, with `document`: `stories-scenarios` of today's behaviour, `ddd-model` for the domain interfaces the tests call, and `clean-engineering-model` of today's classes.
 4. Implementation: tests that pass on the current code, `stories-acceptance-tests` from the scenarios, through a wrapper for each way into the system, and `bdd-development` for a module that already has BDD tests. Then `clean-engineering-code` for approved changes.
-5. Hardening: exploratory testing (`exploratory-testing-supervisor`) where the scenarios and tests are thinnest.
+5. Hardening: `stories-hardening`, one card for each epic's walk, then the final run, its exploratory testing (`exploratory-testing-supervisor`) aimed where the scenarios and tests are thinnest.
 
 ## Tests
 When they run, as the [planning guide](../planning.md#8-say-when-the-tests-run) says:

@@ -24,13 +24,13 @@ The spine is the simplest flow that goes through every layer. Nobody else writes
 2. The spine: one story, end to end.
 3. One card for each cross-cutting concern on top of it: sign-in, then stored data, then running it.
 4. The rest by business value. Cut only the next three epics into stories.
-5. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
+5. Last, hardening: one card for each epic's walk of the increment's scenarios by hand, the AI walking each scenario and then the person walking it from the numbered list the AI hands them, then one card for the final run, exploratory testing and then the regression run of every story test, as Stories hardening's Guidance says.
 
 ## Practices
 1. Discovery: `stories-story-map`, `clean-engineering-modules`, `ddd-bounded-context`, `ux-ia`.
 2. Specification: `stories-scenarios`, `clean-engineering-model`, `ddd-model`, `ux-mockup`.
 3. Implementation: `stories-acceptance-tests`, `clean-engineering-code`, `ux-front-end-code`, with a pattern overlay once the stack is chosen.
-4. Hardening: `stories-hardening` before the first release.
+4. Hardening: `stories-hardening`, one card for each epic's walk, then the final run, before the first release.
 
 ## Tests
 When they run, as the [planning guide](../planning.md#8-say-when-the-tests-run) says:

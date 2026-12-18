@@ -35,7 +35,7 @@ Give each wrapping and moving bot its own session, worktree and sandbox. Write t
 6. The stubs compared with the real contracts.
 7. For each boundary: build it new, then pass the same story tests. The simplest goes first, then those others depend on, then the rest by value.
 8. Cutover: data, compatibility and the way back, on cards of their own.
-9. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
+9. Last, hardening: one card for each epic's walk of the increment's scenarios by hand, the AI walking each scenario and then the person walking it from the numbered list the AI hands them, then one card for the final run, exploratory testing and then the regression run of every story test, as Stories hardening's Guidance says.
 
 Wrapping and moving overlap. A boundary can move as soon as its own tests pass on the old system and its stubs are checked.
 
@@ -45,7 +45,7 @@ Wrapping and moving overlap. A boundary can move as soon as its own tests pass o
 3. Specification: `stories-scenarios` with the old system's real values, and `ddd-model` for the domain interfaces the tests call.
 4. Implementation, old system: `stories-acceptance-tests` for the stories, and `ddd-tactics` with the `document` action for the wrappers and stubs.
 5. Implementation, new system: `clean-engineering-model` and `clean-engineering-code`, until the same tests pass. `bdd-development` for modules tested directly.
-6. Hardening: `stories-hardening` on old and new side by side.
+6. Hardening: `stories-hardening`, one card for each epic's walk, then the final run, walking and running old and new side by side.
 
 ## Tests
 When they run, as the [planning guide](../planning.md#8-say-when-the-tests-run) says:

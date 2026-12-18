@@ -407,7 +407,7 @@ writes_through: [scenarios, acceptance_tests]
 
 #### Overview
 
-Make the release ready for production: test it by hand where its stories are thinly tested, run every story test as a regression, and turn each defect found into a scenario and a test.
+Make the release ready for production: walk every scenario of the increment by hand, one card for each epic, the AI first and then the person; then, in the final run, test it by hand where its stories are thinly tested and run every story test as a regression; and turn each defect found into a scenario and a test.
 
 #### Guidance
 

@@ -30,14 +30,14 @@ The review bot is never left out here, even with one bot building.
 3. Regulated data, audit trail and retention: one story to a card.
 4. Reporting and logging.
 5. The rest, at normal size.
-6. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
+6. Last, hardening: one card for each epic's walk of the increment's scenarios by hand, the AI walking each scenario and then the person walking it from the numbered list the AI hands them, then one card for the final run, exploratory testing and then the regression run of every story test, as Stories hardening's Guidance says.
 
 ## Practices
 1. Context: `partition`, `context-index.search` and `context-index.ask`, so each rule can be traced to its exact text.
 2. Discovery: `stories-story-map` with the regulated stories marked, `ddd-bounded-context`.
 3. Specification: `stories-scenarios` with the real limits, periods and amounts; `ddd-model`.
 4. Implementation: `stories-acceptance-tests`, which are the proof, then `clean-engineering-code`.
-5. Hardening: `stories-hardening`, regulated stories first, with exploratory testing (`exploratory-testing-supervisor`) of access, audit and retention.
+5. Hardening: `stories-hardening`, one card for each epic's walk, then the final run, regulated stories first in the walks, and the final run's exploratory testing (`exploratory-testing-supervisor`) aimed at access, audit and retention.
 
 ## Tests
 When they run, as the [planning guide](../planning.md#8-say-when-the-tests-run) says:
