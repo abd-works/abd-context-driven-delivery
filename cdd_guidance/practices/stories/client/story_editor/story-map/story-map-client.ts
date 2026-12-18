@@ -26,15 +26,18 @@ class NotSaved extends Error {}
 // refused call of the story map's tools.
 export class MoveRefused extends Error {}
 
-// A node added whose move into place, before the node it was added ahead of or into the increment it was added in, was
-// refused: the file holds it last under its parent, where the page shows it, and placedAgain sends only that move
-// again, which a Retry repeats in place of the add, so the node is never added twice.
+// A node added whose move into place, before the node it was added ahead of, or whose giving to the increment it was
+// added in, was refused: the file holds it where its add put it, where the page shows it, and placedAgain sends only
+// that move or giving again, which a Retry repeats in place of the add, so the node is never added twice. Only a step,
+// a continuation and an increment are added last and moved; the add of an epic, a sub-epic, a story or a scenario puts
+// it in place itself (card 5257b958bc64, B7).
 export class AddedButNotPlaced extends Error {
   constructor(
     reason: string,
     readonly placedAgain: () => Answer,
+    movedIntoPlace: boolean,
   ) {
-    super(`Added at the end; moving it into place failed: ${reason}`)
+    super(movedIntoPlace ? `Added at the end; moving it into place failed: ${reason}` : `Added, but giving it to the increment failed: ${reason}`)
   }
 }
 
@@ -45,8 +48,12 @@ type EditsOf<Edits> = new (file: string, readPath: string) => Edits
 type MovedBefore = { moveBefore(other: NodeReference): BatchEdit; moveAfter(other: NodeReference): BatchEdit }
 const MOVED_AS: Record<string, EditsOf<MovedBefore>> = { Epic: EpicEdits, SubEpic: EpicEdits, Story: StoryEdits, Scenario: ScenarioEdits, Step: StepEdits, Increment: IncrementEdits }
 
-// The edits a node added is placed with once its add answered, by its kind: moved before the node it was added ahead of.
-const PLACED_AS: Record<Adding['kind'], EditsOf<MovedBefore>> = { epic: EpicEdits, story: StoryEdits, scenario: ScenarioEdits, increment: IncrementEdits, step: StepEdits, and: StepEdits }
+// The kinds of node added last and then moved before the node they were added ahead of, by the edits they move with:
+// those whose add takes no place yet (story-map.new_increment, scenario.new_step, step.new_continuation). Every other
+// kind's add names the node it goes before, so it is one edit and one write.
+type MovedIntoPlace = 'increment' | 'step' | 'and'
+const PLACED_AS: Record<MovedIntoPlace, EditsOf<MovedBefore>> = { increment: IncrementEdits, step: StepEdits, and: StepEdits }
+const isMovedIntoPlace = (kind: Adding['kind']): kind is MovedIntoPlace => kind in PLACED_AS
 
 // A node of the map no edit moves, as an example is not: its kind has no move before another.
 export class NotMovable extends Error {}
@@ -312,17 +319,23 @@ export class StoryMapClient {
 
   // A node added through graph.batch with the edit its parent's own generated edits add it with, by its kind, shown
   // where it was added at once, as every edit is. Once the graph answers, the node is drawn at the path the answer's
-  // made names, last under its parent, where the file holds it, so the next edit names it there; until then it carries
-  // a path of the page's own. When it was added ahead of a node or in an increment's lane, its move there is an edit of
-  // its own, drawn at once with the add and sent once the add answered (placed), so a refused move leaves the node
-  // shown where the file holds it.
+  // made names, where the file holds it, so the next edit names it there; until then it carries a path of the page's
+  // own. An epic, a sub-epic, a story or a scenario added ahead of a node is put there by its add, one edit; a step, a
+  // continuation or an increment is added last and its move there is an edit of its own, as is a story's giving to the
+  // increment whose lane it was added in: drawn at once with the add and sent once the add answered (placed), so a
+  // refused move or giving leaves the node shown where the file holds it.
   async added(added: Omit<Adding, 'read_path'>): Answer {
     const shown: Adding = { ...added, read_path: `adding-${++this.addedSoFar}` }
     const file = this.file
-    const add = this.sentAfterTheOthers(shown.read_path, shownAdded(shown, file), () => this.addSent(shown), made => shownAdded({ ...shown, read_path: made.read_path, before: undefined, increment: undefined }, made.file))
-    if (shown.before === undefined && shown.increment === undefined) return add
-    const [answered] = await Promise.all([add, this.placed(shown)])
-    return answered
+    const placedByItsAdd = !isMovedIntoPlace(shown.kind)
+    const answered = (made: NodeReference): ShownEdit => {
+      const before = placedByItsAdd ? this.places.placedBy(shown.before) : null
+      return (map, saved) => shownAdded({ ...shown, read_path: made.read_path, before: before ? saved(before) : undefined, increment: undefined }, made.file)(map, saved)
+    }
+    const add = this.sentAfterTheOthers(shown.read_path, shownAdded(shown, file), () => this.addSent(shown), answered)
+    if ((placedByItsAdd || shown.before === undefined) && shown.increment === undefined) return add
+    const [answer] = await Promise.all([add, this.placed(shown)])
+    return answer
   }
 
   // The add of shown sent: the node the graph made, its path kept for the edits made on it meanwhile, or why it was not
@@ -354,12 +367,14 @@ export class StoryMapClient {
   }
 
   // The edit the parent at parent adds the node shown with, by its kind: an epic or an increment at the map's top
-  // through the map's own edits.
+  // through the map's own edits. An epic, a sub-epic, a story or a scenario goes before the node it was added ahead of,
+  // as the graph names it now, and last when that node's own add was refused.
   private addEdit(shown: Adding, parent: string): BatchEdit {
+    const before = this.places.placedBy(shown.before) ?? undefined
     if (shown.kind === 'increment') return this.#client.edits.newIncrement(shown.name)
-    if (shown.kind === 'epic') return shown.parent === null ? this.#client.edits.newEpic(shown.name) : new EpicEdits(this.file, parent).newEpic(shown.name)
-    if (shown.kind === 'story') return new EpicEdits(this.file, parent).newStory(shown.name)
-    if (shown.kind === 'scenario') return new StoryEdits(this.file, parent).newScenario(shown.name)
+    if (shown.kind === 'epic') return shown.parent === null ? this.#client.edits.newEpic(shown.name, before) : new EpicEdits(this.file, parent).newEpic(shown.name, before)
+    if (shown.kind === 'story') return new EpicEdits(this.file, parent).newStory(shown.name, undefined, undefined, before)
+    if (shown.kind === 'scenario') return new StoryEdits(this.file, parent).newScenario(shown.name, before)
     if (shown.kind === 'step') return new ScenarioEdits(this.file, parent).newStep(shown.keyword ?? 'given', shown.name)
     return new StepEdits(this.file, parent).newContinuation(shown.keyword ?? 'and', shown.name)
   }
@@ -370,7 +385,7 @@ export class StoryMapClient {
   // (made), since the page's own path it was shown at is let go once the page reads a map holding the node.
   private placed(shown: Adding, made?: NodeReference): Answer {
     const placing: ShownEdit = (map, saved) => {
-      const before = this.places.placedBy(shown.before)
+      const before = isMovedIntoPlace(shown.kind) ? this.places.placedBy(shown.before) : null
       const moved = before ? movedBefore(shown.read_path, saved(before))(map, saved) : map
       const increment = this.places.placedBy(shown.increment)
       return increment ? delivered({ file: this.file, read_path: saved(shown.read_path) }, saved(increment))(moved, saved) : moved
@@ -384,26 +399,26 @@ export class StoryMapClient {
     if (this.places.isRefused(shown.read_path)) return
     const made = this.places.named(madeAt ?? { file: this.file, read_path: shown.read_path })
     if (!madeAt && made.read_path === shown.read_path) return
-    const placing = this.placing(shown, made)
-    if (!placing.length) return
+    const { moved, given } = this.placing(shown, made)
+    if (!moved.length && !given.length) return
     try {
-      await this.batched(placing)
+      await this.batched([...moved, ...given])
     } catch (failure) {
       await this.show()
       if (!(failure instanceof NotSaved)) throw failure
-      throw new AddedButNotPlaced(failure.message, () => this.placed({ ...shown, read_path: made.read_path }, made))
+      throw new AddedButNotPlaced(failure.message, () => this.placed({ ...shown, read_path: made.read_path }, made), moved.length > 0)
     }
   }
 
-  // The edits that put a node the graph made where it was added: before the node it was added ahead of, and in the
-  // increment it was added in, unless that node's own add was refused.
-  private placing(shown: Adding, made: NodeReference): BatchEdit[] {
-    const before = this.places.placedBy(shown.before)
+  // The edits that put a node the graph made where it was added: before the node it was added ahead of, for a kind
+  // whose add takes no place, and in the increment it was added in, unless that node's own add was refused.
+  private placing(shown: Adding, made: NodeReference): { moved: BatchEdit[]; given: BatchEdit[] } {
+    const before = isMovedIntoPlace(shown.kind) ? this.places.placedBy(shown.before) : null
     const increment = this.places.placedBy(shown.increment)
-    return [
-      ...(before && before !== made.read_path ? [new PLACED_AS[shown.kind](made.file, made.read_path).moveBefore({ file: made.file, read_path: before })] : []),
-      ...(increment ? [new IncrementEdits(this.file, increment).addStory(made)] : []),
-    ]
+    return {
+      moved: before && before !== made.read_path && isMovedIntoPlace(shown.kind) ? [new PLACED_AS[shown.kind](made.file, made.read_path).moveBefore({ file: made.file, read_path: before })] : [],
+      given: increment ? [new IncrementEdits(this.file, increment).addStory(made)] : [],
+    }
   }
 
   // The story map of the session open in the project: the page with no file to open follows it, so a ticket activated
