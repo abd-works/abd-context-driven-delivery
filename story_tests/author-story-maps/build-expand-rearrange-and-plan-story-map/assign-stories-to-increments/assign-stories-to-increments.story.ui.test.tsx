@@ -67,6 +67,7 @@ function bookshop(increments: IncrementData[]): StoryMapData {
   const browse = { ...node(BROWSE_CATALOGUE, 'Browse Catalogue', 'Epic'), epics: [], stories: [story(SEARCH_BOOKS), story(VIEW_BOOK_DETAILS)] } as EpicData
   return {
     ...node('', 'StoryMap', 'StoryMap'),
+    pages_open_nodes: [],
     refusal: '', position: 0, text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
     scope: [],
     increments,

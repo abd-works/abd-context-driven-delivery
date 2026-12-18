@@ -20,6 +20,7 @@ import { AnsweringApi, batchAnswered, FILE, json, node, story } from './story-ma
 // The story card Add Book To Cart under the epic Sell Books, as the story map tools send it.
 const SELL_BOOKS: StoryMapData = {
   ...node('', 'StoryMap', 'StoryMap'),
+  pages_open_nodes: [],
   refusal: '',
   position: 0,
   text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',

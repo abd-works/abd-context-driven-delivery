@@ -62,6 +62,7 @@ export const TRACE_SCOPE = ['ep-epic01', SUB_EPIC, TRACE_STORY].map(path => ({ f
 // The checkout-flow story map as the story map tools send it.
 export const CHECKOUT_FLOW: StoryMapData = {
   ...node('', 'StoryMap', 'StoryMap'),
+  pages_open_nodes: [],
   refusal: '',
   // The change log's position the map was made at; the faked following tells edits past it.
   position: 100,
