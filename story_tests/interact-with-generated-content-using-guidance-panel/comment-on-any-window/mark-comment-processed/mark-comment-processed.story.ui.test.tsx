@@ -66,9 +66,11 @@ describe('Mark Comment Processed', () => {
     })
 
     it("Given the guidance panel waits on checkout-flow's comments with one ask held open while one is sent", async () => {
-      closed = drawnFor(server).unmount
+      server.holdNextWait()
+      const drawn = drawnFor(server)
+      closed = drawn.unmount
       await waited(0)
-      // One ask read them, and one waits on them.
+      // One ask read them, and one waits on them, held by the server.
       expect(server.shows).toBe(2)
     })
 
@@ -79,8 +81,13 @@ describe('Mark Comment Processed', () => {
     })
 
     it("Then the page asks the cdd server for checkout-flow's comments no more, even after that ask answers", async () => {
+      // The chat processes the comment, and the held ask answers with it.
+      server.process(EMPTY_CART_COMMENT.anchor)
+      server.letWaitGo()
       await waited(WAIT_ENDS_AFTER * 3)
       expect(server.shows).toBe(2)
+      // Nothing is drawn of the answer: the page is closed.
+      expect(screen.queryByLabelText('Comments')).toBeNull()
     })
   })
 

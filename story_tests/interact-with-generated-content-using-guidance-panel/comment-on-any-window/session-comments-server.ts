@@ -56,6 +56,8 @@ export class SessionCommentsServer implements CddApi {
   private refusesNextShow = false
   private heldShow: Promise<void> | null = null
   private letGo: () => void = () => undefined
+  private heldWait: Promise<void> | null = null
+  private letWaitEnd: () => void = () => undefined
 
   seed(...comments: Comment[]): void {
     this.comments = [...this.comments, ...comments]
@@ -73,6 +75,16 @@ export class SessionCommentsServer implements CddApi {
 
   letShowGo(): void {
     this.letGo()
+  }
+
+  // The next wait on the comments (file-comments.show_after) stays open until letWaitGo, as one still on its way does,
+  // whatever is written meanwhile and however long a wait is held.
+  holdNextWait(): void {
+    this.heldWait = new Promise(resolve => (this.letWaitEnd = resolve))
+  }
+
+  letWaitGo(): void {
+    this.letWaitEnd()
   }
 
   // How long a wait on the comments is held before it is answered with them unchanged (COMMENTS_WAIT_SECONDS).
@@ -100,6 +112,13 @@ export class SessionCommentsServer implements CddApi {
     })
   }
 
+  private async waitedOrHeld(version: number): Promise<void> {
+    const held = this.heldWait
+    this.heldWait = null
+    if (held) return held
+    await this.waited(version)
+  }
+
   get subjectComments(): SubjectCommentData[] {
     return this.comments.filter((comment): comment is HeldOnSubject => 'subject' in comment).map(comment => ({ ...comment, on: comment.subject.about || comment.anchor }))
   }
@@ -114,7 +133,7 @@ export class SessionCommentsServer implements CddApi {
     if (!path.startsWith(prefix)) return null
     const operation = path.slice(prefix.length)
     if (operation === 'show') await this.asked()
-    if (operation === 'show-after') await this.asked(() => this.waited(Number(body.version)))
+    if (operation === 'show-after') await this.asked(() => this.waitedOrHeld(Number(body.version)))
     if (operation === 'add') this.kept(this.onLines(String(body.path), Number(body.start_line), Number(body.end_line), String(body.text)))
     if (operation === 'add-on-node') this.kept(this.onNode(String(body.practice), String(body.path), String(body.text)))
     if (operation === 'send-open') this.sent(String(body.chat), this.comments.filter(comment => comment.state === 'not_sent'))
