@@ -76,22 +76,7 @@ space.session:
             session.close: {type: cddMcpTool, publishedBy: McpInstallation}
             /close-session: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/close-session.md}
 
-      testedBy:                               # required of every CDD tool: a domain story; and, when an app shows it,
-                                              # a shared story with its e2e story. Each is a sub-type of the story, in code only.
-        switch_session_story.test.py:
-          type: cddDomainStory                # Python, the tool's unit test: the operations called directly on the class
-          is: stories.story
-          states: -> stories story "Switch Session"
-          path: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/
-          exists: true                        # every step body is `pass` today; Sessions.current is named in a comment only
-          stubs: []                           # stubs nothing, so no heavy story is required
-          scenarios:
-            Work on the ticket from a chat in its worktree:
-              type: cddPythonScenario
-              is: stories.scenario
-              states: -> stories scenario "Work on the ticket from a chat in its worktree"
-              invokes: -> space.session.Sessions.current
-        # no cddHeavyStory: the domain story stubs nothing
+      testedBy: -> stories "Switch Session" / domainStory     # a link: the test is the story's, in the Stories practice
 
       generates:                              # every node below: isGenerated: true, generatedFrom: space.session.Session
         Session:                              # the TypeScript class of the same name
@@ -173,28 +158,11 @@ panel.apps.guidance_panel:
       serves: -> space.session.Session / sessionRoutes
       through: -> CddConnection
 
-  testedBy:                                   # the TypeScript tiers: one shared story, run by each tier story
-    switch-session.story.shared.ts:
-      type: cddSharedStory                    # TypeScript; states each scenario once; names no route, tool or selector
-      is: stories.story
-      states: -> stories story "Switch Session"
-      exists: false
-      scenarios:
-        Work on the ticket from a chat in its worktree:
-          type: cddSharedScenario
-          is: stories.scenario
-          states: -> stories scenario "Work on the ticket from a chat in its worktree"
-      executedBy:
-        switch-session.story.ui.spec.ts:
-          type: cddE2eStory                   # Playwright, real cdd server, nothing faked
-          exists: false
-          opens: -> panel.apps.guidance_panel
-        # no cddClientStory and no cddServerStory: Session's generated client, view, routes and adapter have
-        # no hand-written sub-type
+  testedBy: -> stories "Switch Session" / sharedStory       # a link: the shared story's e2e story opens this app
 
 # The two roots above are in the Clean Engineering practice. The story is in the Stories practice, where the story
-# map already holds it under its epic and sub-epic; the overlay adds one named place for each of its tests, so a
-# missing test shows as an empty place on the story.
+# map already holds it under its epic and sub-epic. The overlay adds one named place for each of its tests, and the
+# story owns them: each test is a sub-type of the story, in code only. A missing test shows as an empty place.
 stories:
   Interact With Generated Content Using Guidance Panel:        # epic
     Work In A Session:                                          # sub-epic
@@ -202,9 +170,34 @@ stories:
         type: cddToolStory
         is: stories.story
         path: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session
-        domainStory: -> switch_session_story.test.py          # [1]; exists
-        heavyStory: none                                      # [0..1]; the domain story stubs nothing
-        sharedStory: -> switch-session.story.shared.ts        # [0..1]; needed, an app shows Session; not written
-        e2eStory: -> switch-session.story.ui.spec.ts          # [0..1]; needed with the shared story; not written
-        clientStory: none                                     # [0..1]; no generated client or view of Session is extended by hand
-        serverStory: none                                     # [0..1]; no generated routes or adapter of Session is extended by hand
+        domainStory:                          # [1]
+          switch_session_story.test.py:
+            type: cddDomainStory              # Python, the tool's unit test: the operations called directly on the class
+            is: stories.story
+            exists: true                      # every step body is `pass` today; Sessions.current is named in a comment only
+            stubs: []                         # stubs nothing, so no heavy story is required
+            tests: -> space.session.Session
+            scenarios:
+              Work on the ticket from a chat in its worktree:
+                type: cddPythonScenario
+                is: stories.scenario
+                invokes: -> space.session.Sessions.current
+        heavyStory: none                      # [0..1]; the domain story stubs nothing
+        sharedStory:                          # [0..1]; needed, an app shows Session
+          switch-session.story.shared.ts:
+            type: cddSharedStory              # TypeScript; states each scenario once; names no route, tool or selector
+            is: stories.story
+            exists: false
+            scenarios:
+              Work on the ticket from a chat in its worktree:
+                type: cddSharedScenario
+                is: stories.scenario
+        e2eStory:                             # [0..1]; needed with the shared story
+          switch-session.story.ui.spec.ts:
+            type: cddE2eStory                 # Playwright, real cdd server, nothing faked
+            is: stories.story
+            exists: false
+            executes: -> sharedStory
+            opens: -> panel.apps.guidance_panel
+        clientStory: none                     # [0..1]; no generated client or view of Session is extended by hand
+        serverStory: none                     # [0..1]; no generated routes or adapter of Session is extended by hand

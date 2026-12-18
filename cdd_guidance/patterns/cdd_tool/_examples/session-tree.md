@@ -24,12 +24,7 @@ space.session  (cddDomainModule)  space/session/
    │     ├─ publishes  session.close  (cddMcpTool)
    │     └─ publishes  /close-session  (cddCommand)
    │
-   ├─ testedBy                                   a sub-type of the story, in code only
-   │  └─ switch_session_story.test.py  (cddDomainStory)  is a stories.story; Python, unit, stubs nothing    exists
-   │     ├─ states  → story "Switch Session"
-   │     ├─ scenario  Work on the ticket from a chat in its worktree  (cddPythonScenario, is a stories.scenario)
-   │     │  └─ invokes  → Sessions.current   (named in a comment; the step bodies are empty today)
-   │     └─ no cddHeavyStory: the domain story stubs nothing
+   ├─ testedBy  → story "Switch Session" / domainStory   (link into the Stories practice)
    │
    └─ generates
       └─ Session  (cddGeneratedModel)  mirrors → space.session.Session
@@ -60,28 +55,28 @@ panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area
 ├─ server  answer  (cddAppServer)
 │  ├─ serves  → sessionRoutes
 │  └─ through  → CddConnection
-└─ testedBy                                      the TypeScript tiers; each a sub-type of the story, in code only
-   └─ switch-session.story.shared.ts  (cddSharedStory)  TypeScript; states each scenario once        not written
-      ├─ states  → story "Switch Session"
-      ├─ scenario  Work on the ticket from a chat in its worktree  (cddSharedScenario, is a stories.scenario)
-      ├─ executedBy  switch-session.story.ui.spec.ts  (cddE2eStory)  Playwright, real                  not written
-      │  └─ opens  → panel.apps.guidance_panel
-      └─ no cddClientStory, no cddServerStory: nothing generated for Session is extended by hand
+└─ testedBy  → story "Switch Session" / sharedStory   (link into the Stories practice)
 ```
 
-The two roots above are in the Clean Engineering practice. The story is in the Stories practice, where the story map already holds it under its epic and sub-epic. The overlay adds one named place for each of its tests:
+The two roots above are in the Clean Engineering practice. The story is in the Stories practice, where the story map already holds it under its epic and sub-epic. The overlay adds one named place for each of its tests, and the story owns them: each test is a sub-type of the story, in code only.
 
 ```
 Stories practice
 └─ Interact With Generated Content Using Guidance Panel  (epic)
    └─ Work In A Session  (sub-epic)
       └─ Switch Session  (cddToolStory)  is a stories.story
-         ├─ domainStory  → switch_session_story.test.py     [1]      exists
-         ├─ heavyStory   none                               [0..1]   the domain story stubs nothing
-         ├─ sharedStory  → switch-session.story.shared.ts   [0..1]   needed, an app shows Session; not written
-         ├─ e2eStory     → switch-session.story.ui.spec.ts  [0..1]   needed with the shared story; not written
-         ├─ clientStory  none                               [0..1]   nothing generated is extended by hand
-         └─ serverStory  none                               [0..1]   nothing generated is extended by hand
+         ├─ domainStory [1]     switch_session_story.test.py  (cddDomainStory)  Python, unit, stubs nothing      exists
+         │  ├─ tests  → space.session.Session
+         │  └─ scenario  Work on the ticket from a chat in its worktree  (cddPythonScenario, is a stories.scenario)
+         │     └─ invokes  → Sessions.current   (named in a comment; the step bodies are empty today)
+         ├─ heavyStory [0..1]   none: the domain story stubs nothing
+         ├─ sharedStory [0..1]  switch-session.story.shared.ts  (cddSharedStory)  TypeScript; each scenario once  not written
+         │  └─ scenario  Work on the ticket from a chat in its worktree  (cddSharedScenario, is a stories.scenario)
+         ├─ e2eStory [0..1]     switch-session.story.ui.spec.ts  (cddE2eStory)  Playwright, real                  not written
+         │  ├─ executes  → sharedStory
+         │  └─ opens  → panel.apps.guidance_panel
+         ├─ clientStory [0..1]  none: nothing generated for Session is extended by hand
+         └─ serverStory [0..1]  none: nothing generated for Session is extended by hand
 ```
 
 ## What the hierarchy needs from the schema
