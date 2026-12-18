@@ -148,6 +148,15 @@ export function isBeingDragged(dragState: DragState | null, kind: DragKind, node
   return dragState?.kind === kind && dragState.id === nodeId;
 }
 
+/** The class a card or lane is drawn with for a drag: dashed where it would land while dragged; once dropped, drawn
+ *  there by the map and outlined until its save answers (isSaving, the map's). */
+export function draggedClass(dragState: DragState | null, isSaving: (id: string) => boolean) {
+  return (kind: DragKind, id: string) => {
+    if (isBeingDragged(dragState, kind, id)) return ' being-dragged';
+    return isSaving(id) ? ' saving-move' : '';
+  };
+}
+
 export function dragStartedOnInteractiveControl(target: EventTarget | null): boolean {
   const node = target as Node | null;
   if (!node) return false;

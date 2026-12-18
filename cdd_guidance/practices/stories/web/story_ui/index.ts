@@ -23,6 +23,7 @@ export {
   computeDisplayIds,
   dropIndicatorClass,
   EPIC_LIST_KEY,
+  draggedClass,
   isBeingDragged,
   isDropScopeActive,
   movedInList,

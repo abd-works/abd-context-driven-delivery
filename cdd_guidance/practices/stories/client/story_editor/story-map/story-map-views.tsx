@@ -19,6 +19,7 @@ import type { EpicData } from '@practices/stories/web/generated/model/epic';
 import type { IncrementData } from '@practices/stories/web/generated/model/increment';
 import type { StoryData } from '@practices/stories/web/generated/model/story';
 import { addedAfter, canMoveUnder, delivers, epicsShown, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, NEW_NAMES, storiesShown as storiesWithin, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map';
+import { useIncrementDrop } from '@practices/stories/web/increment-drop';
 import { NamingContext, OnMapContext, useNodeBeingNamed, useOnMap, type Change, type Edit } from '@practices/stories/web/story-map-shown';
 import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
@@ -39,7 +40,7 @@ import {
   computeDisplayIds,
   dropIndicatorClass,
   EPIC_LIST_KEY,
-  isBeingDragged,
+  draggedClass as draggedClassOf,
   isDropScopeActive,
   STORY_MAP_DRAG_PLACES,
   useDragVisuals,
@@ -331,21 +332,13 @@ export function StoryHierarchyView({
   // The node being dragged, shared by every lane and card so a drag of one kind is never taken for another's.
   const dragged: DraggedNode<DragKind> = { id: useRef<string | null>(null), kind: useRef<DragKind | null>(null), landsOnTarget: useRef(false) };
   const incDragRef = useRef<string | null>(null);
-  /** Tracks which story is being dragged for cross-row increment assignment. */
-  const storyDragRef = useRef<string | null>(null);
-  /** Which Increment (label + cards band together) is the current drop target —
-   *  shared so the two grid rows highlight as one zone instead of flickering independently. */
-  const [dragOverIncrementId, setDragOverIncrementId] = useState<string | null>(null);
+  // A story dropped on an increment, not among its siblings: the grid's drop surface lets that drag go.
+  const incrementDrop = useIncrementDrop(dragged, () => surface.letGo(), (path) => storiesById.get(path));
 
   const dragVisuals = useDragVisuals();
   const { dragState } = dragVisuals;
   const { dropEdge } = dragVisuals;
-  // The node dragged, dashed where it would land; once dropped, drawn there by the map and outlined until its save
-  // answers.
-  const draggedClass = (kind: DragKind, id: string) => {
-    if (isBeingDragged(dragState, kind, id)) return ' being-dragged';
-    return map.isSaving(id) ? ' saving-move' : '';
-  };
+  const draggedClass = draggedClassOf(dragState, (id) => map.isSaving(id));
   const layout = computeColumnLayout(epics, dragVisuals, folded);
   const { epicCols, subEpicCols, storyCol, totalCols } = layout;
   const gridCols = colTemplate(layout, widths);
@@ -395,21 +388,7 @@ export function StoryHierarchyView({
   const surface = dropCommitted(dragged, dragVisuals, savedMove);
 
   const renderStoryCard = (story: StoryData, row: EpicData, isFirst = false, increment?: IncrementData) => {
-    const baseDrag = siblingDragHandlers(dragged, { kind: 'story', id: story.read_path, listKey: row.read_path, ids: () => getSubEpicStoryIds(row.read_path) }, dragVisuals, STORY_MAP_DRAG_PLACES);
-
-    // Intercept onDragStart to also track the dragged story ID for cross-row increment drop,
-    // and onDragEnd to clear any lingering Increment drop-target highlight.
-    const dragHandlers = {
-      ...baseDrag,
-      onDragStart: (e: React.DragEvent<Element>) => {
-        storyDragRef.current = story.read_path;
-        baseDrag.onDragStart(e);
-      },
-      onDragEnd: () => {
-        setDragOverIncrementId(null);
-        baseDrag.onDragEnd();
-      },
-    };
+    const dragHandlers = incrementDrop.cardDragged(story.read_path, siblingDragHandlers(dragged, { kind: 'story', id: story.read_path, listKey: row.read_path, ids: () => getSubEpicStoryIds(row.read_path) }, dragVisuals, STORY_MAP_DRAG_PLACES));
 
     return (
       <StoryCard
@@ -429,30 +408,6 @@ export function StoryHierarchyView({
       />
     );
   };
-
-  // The story a drop onto an increment names: the story dragged, else the one the drop's data names.
-  const droppedStory = (drop: React.DragEvent<Element>): StoryData | undefined => {
-    const sid = storyDragRef.current ?? drop.dataTransfer?.getData('text/plain') ?? null;
-    storyDragRef.current = null;
-    // This is an increment (un)assignment, not a parent move — cancel the
-    // cross-parent drag so the container's dragend fallback doesn't also fire.
-    surface.letGo();
-    return sid ? storiesById.get(sid) : undefined;
-  };
-  // An increment's name bar and card band take a dropped story. An epic or sub-epic dragged over them, as when the epic
-  // row stays at the top of a scrolled canvas over the increments, lands where its lane showed: the grid commits it.
-  const isOtherDrag = () => dragged.kind.current !== null && dragged.kind.current !== 'story';
-  const incrementDrop = (incrementId: string, take: (story: StoryData) => void) => ({
-    onDragEnter: () => { if (!isOtherDrag()) setDragOverIncrementId(incrementId); },
-    onDragOver: (e: React.DragEvent) => e.preventDefault(),
-    onDrop: (e: React.DragEvent) => {
-      if (isOtherDrag()) return;
-      e.preventDefault();
-      setDragOverIncrementId(null);
-      const story = droppedStory(e);
-      if (story) take(story);
-    },
-  });
 
   return (
     /*
@@ -572,11 +527,11 @@ export function StoryHierarchyView({
       {/* ── Rows 3–4: the Unassigned increment (Increment View only), its drop band drawn before its cards so they stay on top */}
       {showIncrements && (() => {
         // A story dropped anywhere on Unassigned stops being delivered by its increment.
-        const unassignedDrop = incrementDrop(UNASSIGNED, (story) => {
+        const unassignedDrop = incrementDrop.takes(UNASSIGNED, (story) => {
           const increment = incrementOfStory(story);
           if (increment) edit(() => map.stopDelivering(increment, story));
         });
-        const isOver = dragOverIncrementId === UNASSIGNED;
+        const isOver = incrementDrop.over === UNASSIGNED;
         return (<>
           <IncrementBand isOver={isOver} lane={unassignedLane} gridRow={rows.unassignedLabel} columns={totalCols} drop={unassignedDrop}>
             <UnassignedLabel
@@ -639,14 +594,12 @@ export function StoryHierarchyView({
       {showIncrements && increments.map((inc, incIdx) => {
         const labelRow = rows.incrementLabel(incIdx);
         const cardsRow = rows.incrementCards(incIdx);
-        const storyDrop = incrementDrop(inc.read_path, (story) => edit(() => map.deliver(inc, story)));
+        const storyDrop = incrementDrop.takes(inc.read_path, (story) => edit(() => map.deliver(inc, story)));
         const delivered = (story: StoryData) => delivers(inc, story);
         return (
           <React.Fragment key={inc.read_path}>
-            {/* Increment label — full-width drop target for story assignment. Highlight is
-                driven by shared dragOverIncrementId (not local DOM classList) so it lights
-                up together with the cards band below as ONE zone, not two flickering ones. */}
-            <IncrementBand isOver={dragOverIncrementId === inc.read_path} gridRow={labelRow} columns={totalCols} drop={storyDrop}>
+            {/* Increment label: a full-width drop target for a story, lit with the cards band below as one place. */}
+            <IncrementBand isOver={incrementDrop.over === inc.read_path} gridRow={labelRow} columns={totalCols} drop={storyDrop}>
               <IncrementLabel
                 increment={inc}
                 dragHandlers={reorderHandlers(incDragRef, inc.read_path, () => increments.map((i) => i.read_path), (order) => edit(() => map.reorder(increments, order)))}
@@ -663,7 +616,7 @@ export function StoryHierarchyView({
                 alignSelf: 'stretch' overrides the grid's default 'start' so this
                 fills the row's full height (matching its tallest story card)
                 instead of collapsing to zero since the div itself has no content. */}
-            <IncrementCardsBand isOver={dragOverIncrementId === inc.read_path} gridRow={cardsRow} columns={totalCols} drop={storyDrop} />
+            <IncrementCardsBand isOver={incrementDrop.over === inc.read_path} gridRow={cardsRow} columns={totalCols} drop={storyDrop} />
             {/* Increment story cards — placed at their story column positions */}
             {epics.flatMap((epic) =>
               lanes(epic).flatMap((sub) => {
