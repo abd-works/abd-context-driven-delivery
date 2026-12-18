@@ -38,7 +38,7 @@ An app that shows several practices, as the Knowledge Graph, the File Explorer a
 
 | Folder | Holds |
 |---|---|
-| `cdd_guidance/practices/stories/web/` | The generated files for Stories nodes, in a sub-package of their own so they are easy to see. |
+| `cdd_guidance/practices/stories/web/generated/` | The generated files for Stories nodes, in a sub-package of their own so they are easy to see. Each install writes them and git ignores them. |
 | `web/story_ui/` | The Story UI's presentation of Stories nodes. |
 | `web/knowledge_graph/` | The Knowledge Graph's presentation of Stories nodes, possibly only the order of children or the icon. |
 | `web/story_explorer/` | The UX mockup story explorer's presentation. |
