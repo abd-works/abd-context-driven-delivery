@@ -410,16 +410,14 @@ export class NodeNotAdded extends Error {
 // here (named), so an edit made while another still saves, or before the page reads the node again, names the node
 // where it is, never a path that is gone (card f997629e01a8: the Story UI kept its own record of paths and the trees
 // theirs). A node added is known by a path of the page's own while its add saves, and by the path its answer made it at
-// once the add answers; an add refused leaves nothing to name, and says why.
+// once the add answers; an add refused leaves nothing to name, and says why. Each place is kept as one step from where
+// a node was to where an answer put it, in the order given, so a node is named by following the steps given after each
+// other from its path, asking only the paths above it at each, and the places let go are taken from the front: a page
+// that made a thousand edits never asks every place kept (second judge of card 5257b958bc64, fault 3).
 export class NodePlaces {
-  // The node each path the page shows a node at stands for now, null for an add refused.
-  #now = new Map<string, NamedNode | null>();
-  #notAddedBecause = new Map<string, string>();
-  // The page's own paths of the nodes it added, each named by the place its add made.
-  #madeAt = new Set<string>();
-  // How many places had been given when each path kept was given its place, in the order given, so the places let go
-  // are taken from the front and the rest are never asked (letGoThrough).
-  #givenAt = new Map<string, number>();
+  // Each path a node was named by when an edit gave it another place, with where the answer put it (null for an add
+  // refused, with why), and how many places had been given by then, in the order given.
+  #places = new Map<string, Place>();
   #given = 0;
 
   // How many places have been given so far: a read started now shows each of them where the graph names it.
@@ -434,53 +432,49 @@ export class NodePlaces {
 
   // node as its tools name it now; NodeNotAdded when its add was refused.
   named(node: NamedNode): NamedNode {
-    const now = this.#now.get(node.read_path);
-    if (now === null) throw new NodeNotAdded(this.#notAddedBecause.get(node.read_path) ?? '');
-    if (now) return now;
-    return { file: node.file, read_path: this.pathNow(node.read_path) };
+    const own = this.#places.get(node.read_path);
+    if (own && own.to === null) throw new NodeNotAdded(own.why);
+    return { file: own?.to?.file ?? node.file, read_path: this.pathNow(node.read_path) };
   }
 
-  // The path the node the page shows at path is named by now: the one an answer gave it or the nearest node above it,
-  // asked of each path above it in turn, nearest first, so a page that made many edits asks only as many places as the
-  // node is deep, never every place kept.
+  // The path the node the page shows at path is named by now: from the nearest path above it, itself first, an answer
+  // gave a place, to that place, then again from there with only the places given after it, until none is left.
   pathNow(path: string): string {
+    let now = path;
+    for (let place = this.#placeAbove(now, 0); place; place = this.#placeAbove(now, place.given)) now = `${place.to.read_path}${now.slice(place.from.length)}`;
+    return now;
+  }
+
+  // The nearest path above path, itself first, given a place after since, with the place.
+  #placeAbove(path: string, since: number): (Place & { from: string; to: NamedNode }) | null {
     for (let above = path; above; above = above.slice(0, Math.max(above.lastIndexOf('/'), 0))) {
-      const now = this.#now.get(above);
-      if (now) return `${now.read_path}${path.slice(above.length)}`;
+      const place = this.#places.get(above);
+      if (place?.to && place.given > since) return { ...place, from: above, to: place.to };
     }
-    return path;
+    return null;
   }
 
   // Every pane of the page read again after the given-th place was given: each shows every node placed by then where the
-  // graph names it, so no place a rename or a move gave by then is kept any more. A node added keeps the place its add made at the page's own path, and an add refused stays refused, since no
-  // node read has the page's own path it was shown at, and a Retry of the add's move still names it by that path. The
-  // page's sending calls it once every pane joined has shown a read holding every edit (PageSending.read), since an edit
-  // still drawn over a read, or a pane not read again, would name its node by a place the read does not hold.
+  // graph names it, a node added at the path its add made and no add refused, so every place given by then is let go,
+  // taken from the front, in the order given. The page's sending calls it once every pane joined has shown a read
+  // holding every edit (PageSending.read), since an edit still drawn over a read, or a pane not read again, would name
+  // its node by a place the read does not hold.
   letGoThrough(given: number): void {
-    for (const [path, at] of this.#givenAt) {
-      if (at > given) return;
-      this.#givenAt.delete(path);
-      const now = this.#now.get(path);
-      if (now && !this.#madeAt.has(path)) this.#now.delete(path);
+    for (const [path, place] of this.#places) {
+      if (place.given > given) return;
+      this.#places.delete(path);
     }
-  }
-
-  // path placed at now, kept last among the places given.
-  #place(path: string, now: NamedNode | null): void {
-    this.#now.set(path, now);
-    this.#givenAt.delete(path);
-    this.#givenAt.set(path, ++this.#given);
   }
 
   // The path a new node is placed by, such as the node it is added before: none when that node's add was refused.
   placedBy(path: string | undefined): string | null {
-    if (path === undefined || this.#now.get(path) === null) return null;
+    if (path === undefined || this.isRefused(path)) return null;
     return this.pathNow(path);
   }
 
   // Whether the add of the node shown at path was refused.
   isRefused(path: string): boolean {
-    return this.#now.get(path) === null;
+    return this.#places.get(path)?.to === null;
   }
 
   // The node shown at path as the graph answered an edit made on it, (EditAnsweredData.changed of the first edit): named
@@ -492,12 +486,13 @@ export class NodePlaces {
     return this.movedTo(path, { file: changed.file_named_by_tools, read_path: changed.path });
   }
 
-  // The node shown at path moved to to: named there from now on, with every node under it.
+  // The node shown at path moved to to: named there from now on, with every node under it, both from the path the page
+  // shows it at and from the one the graph named it by until now, which a node placed under it earlier is named by.
   movedTo(path: string, to: NamedNode): { from: string; to: string } | null {
     const from = this.pathNow(path);
     if (from === to.read_path) return null;
-    for (const [shown, now] of this.#now) if (now) this.#now.set(shown, now.read_path === from ? to : now.read_path.startsWith(`${from}/`) ? { file: now.file, read_path: `${to.read_path}${now.read_path.slice(from.length)}` } : now);
-    this.#place(path, to);
+    this.#place(from, to);
+    if (path !== from) this.#place(path, to);
     return { from, to: to.read_path };
   }
 
@@ -507,13 +502,21 @@ export class NodePlaces {
     if (!made) return null;
     const node = { file: made.file_named_by_tools, read_path: made.path };
     this.#place(path, node);
-    this.#madeAt.add(path);
     return node;
   }
 
   // The add shown at path refused, why saying why: nothing is named by that path from now on.
   notMade(path: string, why: string): void {
-    this.#place(path, null);
-    this.#notAddedBecause.set(path, why);
+    this.#place(path, null, why);
+  }
+
+  // path placed at to now, kept last among the places given.
+  #place(path: string, to: NamedNode | null, why = ''): void {
+    this.#places.delete(path);
+    this.#places.set(path, { to, why, given: ++this.#given });
   }
 }
+
+// Where an answer put the node a page named by a path: to, or null for an add refused, saying why; given says how many
+// places had been given by then.
+type Place = { to: NamedNode | null; why: string; given: number };

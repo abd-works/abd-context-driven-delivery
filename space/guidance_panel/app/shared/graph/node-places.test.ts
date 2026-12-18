@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { blankExplorerEntryData, type BatchAnsweredData } from '@cdd/harness/graph/graph';
 import { DrawnEdits, NodeNotAdded, NodePlaces, PageSending } from '@cdd/harness/graph/drawn-edits';
 
@@ -102,11 +102,19 @@ describe('the places kept once the page reads the tree again', () => {
     expect(places.pathNow(`${PICK_BOOKS}/add-book-to-cart`)).toBe(`${PICK_BOOKS}/add-book-to-cart`);
   });
 
-  it('should still refuse a node whose add was refused, since the read holds no node of the page\'s own path', () => {
+  // Fault 3 of the second judge of card 5257b958bc64: the places of nodes added, and of adds refused, were never let go.
+  it('should let go the place an add made, the read holding the node added', () => {
+    const places = new NodePlaces();
+    places.made('adding-1', answered('made', `${PICK_BOOKS}/gift-a-book`));
+    places.letGoThrough(places.given);
+    expect(places.pathNow('adding-1/a-scenario')).toBe('adding-1/a-scenario');
+  });
+
+  it('should let go an add refused, which nothing shows any more', () => {
     const places = new NodePlaces();
     places.notMade('adding-1', 'A story of that name is on the map already.');
     places.letGoThrough(places.given);
-    expect(() => places.named({ file: FILE, read_path: 'adding-1' })).toThrow(NodeNotAdded);
+    expect(places.isRefused('adding-1')).toBe(false);
   });
 });
 
@@ -134,13 +142,37 @@ describe('the places kept by the sending of a page', () => {
   });
 });
 
-describe('the places of a page that made a thousand edits since it read the tree', () => {
-  it('should name a node under the last of them at once, asking only the nodes above it', () => {
+// Fault 3 of the second judge of card 5257b958bc64: steps are counted, not time, since a slow machine is no fault. Each
+// place asked or kept is one step of the record's map.
+describe('the places of a page that made a thousand edits and read the tree after each hundred', () => {
+  const stepsOf = (work: () => void): number => {
+    const steps = [vi.spyOn(Map.prototype, 'get'), vi.spyOn(Map.prototype, 'set'), vi.spyOn(Map.prototype, 'delete')];
+    work();
+    const counted = steps.reduce((sum, step) => sum + step.mock.calls.length, 0);
+    for (const step of steps) step.mockRestore();
+    return counted;
+  };
+
+  it('should take a few steps for each edit and each node named, however many edits are kept', () => {
     const places = new NodePlaces();
-    for (let each = 0; each < 1000; each += 1) places.made(`adding-${each}`, answered('made', `sell-books/epic-${each}`));
-    const started = performance.now();
-    for (let each = 0; each < 1000; each += 1) places.pathNow(`adding-${each}/story-${each}`);
-    expect({ named: places.pathNow('adding-999/story-1'), fast: performance.now() - started < 20 }).toEqual({ named: 'sell-books/epic-999/story-1', fast: true });
+    const steps = stepsOf(() => {
+      for (let each = 0; each < 1000; each += 1) {
+        places.made(`adding-${each}`, answered('made', `sell-books/epic-${each}`));
+        places.movedTo(`sell-books/epic-${each}`, { file: FILE, read_path: `ship-books/epic-${each}` });
+        places.pathNow(`adding-${each}/story-${each}`);
+        if (each % 100 === 99) places.letGoThrough(places.given);
+      }
+    });
+    expect(steps).toBeLessThan(30 * 1000);
+  });
+
+  it('should name a node under the last edit where the edits put it', () => {
+    const places = new NodePlaces();
+    for (let each = 0; each < 1000; each += 1) {
+      places.made(`adding-${each}`, answered('made', `sell-books/epic-${each}`));
+      places.movedTo(`sell-books/epic-${each}`, { file: FILE, read_path: `ship-books/epic-${each}` });
+    }
+    expect(places.pathNow('adding-999/story-1')).toBe('ship-books/epic-999/story-1');
   });
 });
 

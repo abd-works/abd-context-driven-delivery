@@ -366,23 +366,24 @@ export class StoryMapClient {
 
   // The node added as shown moved where it was added, before the node it was added ahead of and into the increment it
   // was added in: drawn at once, sent once its add answered, and kept drawn once the move answers. A refused move reads
-  // the map again and fails with AddedButNotPlaced, whose placedAgain is this move alone.
-  private placed(shown: Adding): Answer {
+  // the map again and fails with AddedButNotPlaced, whose placedAgain is this move alone, made on the node the add made
+  // (made), since the page's own path it was shown at is let go once the page reads a map holding the node.
+  private placed(shown: Adding, made?: NodeReference): Answer {
     const placing: ShownEdit = (map, saved) => {
       const before = this.places.placedBy(shown.before)
       const moved = before ? movedBefore(shown.read_path, saved(before))(map, saved) : map
       const increment = this.places.placedBy(shown.increment)
       return increment ? delivered({ file: this.file, read_path: saved(shown.read_path) }, saved(increment))(moved, saved) : moved
     }
-    return this.sentAfterTheOthers(shown.read_path, placing, () => this.placingSent(shown), () => placing)
+    return this.sentAfterTheOthers(shown.read_path, placing, () => this.placingSent(shown, made), () => placing)
   }
 
   // The move of the node added as shown sent; nothing when its add was refused, as the add said so already. Whatever
   // stops the move, the file holds the node last under its parent, so the map is read again.
-  private async placingSent(shown: Adding): Promise<void> {
+  private async placingSent(shown: Adding, madeAt?: NodeReference): Promise<void> {
     if (this.places.isRefused(shown.read_path)) return
-    const made = this.places.named({ file: this.file, read_path: shown.read_path })
-    if (made.read_path === shown.read_path) return
+    const made = this.places.named(madeAt ?? { file: this.file, read_path: shown.read_path })
+    if (!madeAt && made.read_path === shown.read_path) return
     const placing = this.placing(shown, made)
     if (!placing.length) return
     try {
@@ -390,7 +391,7 @@ export class StoryMapClient {
     } catch (failure) {
       await this.show()
       if (!(failure instanceof NotSaved)) throw failure
-      throw new AddedButNotPlaced(failure.message, () => this.placed(shown))
+      throw new AddedButNotPlaced(failure.message, () => this.placed({ ...shown, read_path: made.read_path }, made))
     }
   }
 
