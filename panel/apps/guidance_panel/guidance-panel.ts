@@ -89,8 +89,8 @@ export class GuidancePanel {
     return this.missingRead;
   }
 
-  // Reads the page's own session again by its name when the person comes back to the page, so another page or chat
-  // opening a session on the same checkout leaves this one as it is; a graph filter whose read failed is read again, since
+  // Reads the page's own session again by its name when the page is opened again with its address already opened, so
+  // another page or chat opening a session on the same checkout leaves this one as it is; a graph filter whose read failed is read again, since
   // the panes that show the graph wait for it, once however often it is asked (readMissingChoice).
   async refresh(): Promise<void> {
     if (this.opening) return;

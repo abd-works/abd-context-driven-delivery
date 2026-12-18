@@ -47,7 +47,8 @@ const fileExplorerOn = (page: FilesPage): (() => void) => {
 // The File Explorer's page joined to the hub, its graph list drawn and read.
 async function graphListShown(hub: WindowsHub): Promise<FilesPage> {
   const page = new FilesPage(hub, linkTo('checkout-flow'), () => undefined, vi.fn())
-  // The bar lists the story map, the file that holds the story, as the Given says: no file listed reads no tree.
+  // The bar lists the story map, the file that holds the story, which the When presses a node of and the Then reads: no
+  // file listed reads no tree.
   page.store.change(() => ({ isListing: false, entries: [{ path: '.context/story-map.md', exists: true, is_changed: false, link: '', format: '', fidelities: [] } as never] }))
   await page.sync.followNow()
   // The graph list shown, as a started page shows it: it joins the tree it shows (FilesGraph.follow).

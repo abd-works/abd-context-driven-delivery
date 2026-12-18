@@ -66,7 +66,8 @@ class OneStoryServer implements CddApi {
 // The File Explorer's graph list on a page that catches what the person enters in every node view, read once.
 async function shown(server: OneStoryServer, caught: NodeEntered[] = []): Promise<FilesPage> {
   const page = new FilesPage(server, linkTo('checkout-flow'), () => undefined, vi.fn())
-  // The bar lists the story map, the file that holds the story, as the Given says: no file listed reads no tree.
+  // The bar lists the story map, the file that holds the story, which the When presses a node of and the Then reads: no
+  // file listed reads no tree.
   page.store.change(() => ({ isListing: false, entries: [{ path: '.context/story-map.md', exists: true, is_changed: false, link: '', format: '', fidelities: [] } as never] }))
   // The graph list shown, as a started page shows it: it joins the tree it shows (FilesGraph.follow).
   page.fileBar.show('graph')
