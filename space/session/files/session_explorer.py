@@ -111,7 +111,9 @@ class SessionExplorer:
             return ""
         self.session_graph.current(call, self.paths.listed(paths))
         chosen: FilterRequest = {**viewed, "rules": [rule]} if rule else viewed
-        return self.graph.fix_prompt(chosen, node_id)
+        # Read while the graph's reads are held, as graph_trees reads (card 5133940082ce).
+        with self.graph.reads.taken():
+            return self.graph.fix_prompt(chosen, node_id)
 
     @idempotent
     @mcp
@@ -123,7 +125,9 @@ class SessionExplorer:
         if viewed is None:
             return []
         self.session_graph.current(None, self.paths.listed(paths))
-        spans = NodeSpans(self.graph, viewed, self.work_root).collect(node_id).spans
+        # Read while the graph's reads are held, as graph_trees reads (card 5133940082ce).
+        with self.graph.reads.taken():
+            spans = NodeSpans(self.graph, viewed, self.work_root).collect(node_id).spans
         return [self.file(self.paths.from_project(path)).range(start, end) for path, (start, end) in spans.items()]
 
     @idempotent

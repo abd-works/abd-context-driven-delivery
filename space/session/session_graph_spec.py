@@ -38,6 +38,7 @@ from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import FILES_OPENED_AT_ONCE, GraphLetGo, GraphReads
 from harness.graph.location import Location
+from space.session.files.node_spans import NodeSpans
 from harness.graph.practice_rule import SCOPE_ALL
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.violation import FoundBy, FoundOn, Violation
@@ -267,6 +268,26 @@ with description("a session's graph"):
             self.held = _read_once(held_when_read)
 
         with it("should read each while the graph's reads are held, so a read under way on another thread never shows a node it has not placed yet"):
+            expect(self.held).to(equal([True, True]))
+
+    with context("asked for the lines of a node and the prompt of its Fix buttons"):
+        with before.all:
+            def held_when_read(session) -> list[bool]:
+                held: list[bool] = []
+                spans, prompt = NodeSpans.collect, Graph.fix_prompt
+
+                def noted(read, graph_of):
+                    return lambda reader, *arguments, **named: held.append(graph_of(reader).reads.changing.is_held_here) or read(reader, *arguments, **named)
+
+                entries = session.graph_trees([TICKET_FILE]).trees
+                with patch.object(NodeSpans, "collect", noted(spans, lambda nodes: session.graph)), patch.object(Graph, "fix_prompt", noted(prompt, lambda graph: graph)):
+                    session.graph_node_ranges(entries[0].node.node_id, [TICKET_FILE])
+                    session.graph_fix_prompt([TICKET_FILE])
+                return held
+
+            self.held = _read_once(held_when_read)
+
+        with it("should read each while the graph's reads are held, as the trees are read"):
             expect(self.held).to(equal([True, True]))
 
     # The person, 2026-12-16: "violations should show on graph nodes and aggregate up".
