@@ -425,6 +425,17 @@ class FileManager:
         text = data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
         return FileText(self._relative(target), text, version_of(data))
 
+    def modified(self, path: str) -> tuple[int, int] | None:
+        """The modification time of path, in nanoseconds, and its size in bytes, read without reading the file; none when
+        the file is not there. A reader that only wants to know whether a file it read has been written since compares
+        these first, and reads the file again only once one has moved."""
+        target = self._inside(path)
+        try:
+            stat = long_path(target).stat()
+        except FileNotFoundError:
+            return None
+        return (stat.st_mtime_ns, stat.st_size)
+
     @mcp
     @agent_tool
     @noSessionLog

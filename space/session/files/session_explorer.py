@@ -195,7 +195,7 @@ class SessionExplorer:
         changes = self.session_graph.changes
         if position < 0:
             return GraphChanges.of(changes, position)
-        shown = FilesShownWhole(shown_whole or {}, self.session_files.read)
+        shown = FilesShownWhole(shown_whole or {}, self.session_files.read, self.session_files.modified)
         deadline = time.monotonic() + GRAPH_CHANGES_WAIT_SECONDS
         while not (changed := shown.changed()) and changes.last_position <= position and (left := deadline - time.monotonic()) > 0:
             changes.wait_past(position, min(left, FILES_SHOWN_LOOKED_AT_SECONDS) if shown_whole else left)

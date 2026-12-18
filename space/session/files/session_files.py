@@ -360,6 +360,11 @@ class SessionFiles:
         gone. A path inside a .git folder is refused (*VersionControlPathRefused*)."""
         return self._from_project.read(path)
 
+    def modified(self, path: str) -> tuple[int, int] | None:
+        """The modification time and size of path, named from the project's top as ``read`` names it, without reading
+        it; none when the file is not there."""
+        return self._from_project.modified(path)
+
     def write(self, path: str, text: str, version: str = "") -> FileText:
         """Save text as path, a file in the session's repository or under a folder its practices write to, named from
         the project's top as ``read`` names it; version is the one ``read`` answered, none for a new file. A file changed

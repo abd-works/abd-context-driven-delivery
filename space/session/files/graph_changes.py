@@ -51,12 +51,27 @@ class FilesShownWhole:
     """The files a page shows whole, each named from the project with the version of its content the page read
     (``FileText.version``), looked at while the page waits for its graph's edits: a file written outside the node tools,
     by a chat's editor or the person's, never reaches the change log, so the page learns of it only here (card
-    b4ff53a63098). A look reads each file again, a few files a second while a page waits."""
+    b4ff53a63098). The first look reads each file whole, to compare its version with the page's; each look after compares
+    its modification time and size first, and reads again only a file whose time or size moved, so a page that waits on
+    a large file costs a look at the disk a second, not a read and a hash of the whole file."""
 
-    def __init__(self, versions: dict[str, str], read: Callable[[str], FileText]) -> None:
+    def __init__(self, versions: dict[str, str], read: Callable[[str], FileText], modified: Callable[[str], tuple[int, int] | None]) -> None:
         self._versions = dict(versions)
         self._read = read
+        self._modified = modified
+        # Each file's modification time and size when it was last read and found the version the page read.
+        self._unchanged_at: dict[str, tuple[int, int] | None] = {}
 
     def changed(self) -> list[str]:
         """Each file whose content is not the version the page read, a file gone since among them."""
-        return [file for file, version in self._versions.items() if self._read(file).version != version]
+        return [file for file, version in self._versions.items() if self._is_changed(file, version)]
+
+    def _is_changed(self, file: str, version: str) -> bool:
+        # Taken before the read, so a write between the two is read now or seen as a move at the next look.
+        modified = self._modified(file)
+        if file in self._unchanged_at and self._unchanged_at[file] == modified:
+            return False
+        if self._read(file).version != version:
+            return True
+        self._unchanged_at[file] = modified
+        return False
