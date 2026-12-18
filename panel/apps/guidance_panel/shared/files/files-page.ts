@@ -171,8 +171,9 @@ export class FilesPage {
     return this.store.state
   }
 
-  // Read the files the link names and open the one it names, else the first; reading the open file again whenever the
-  // person comes back to the page. Answers what stops it.
+  // Read the files the link names and open the one it names, else the first. A return to the page reads nothing, the same
+  // in every pane: the page's following of the change log reads again what an edit changed (ShownContentFollowed), and
+  // nothing else changes what it shows (card b4ff53a63098). Answers what stops it.
   start(): () => void {
     this.fileBar.restoreWidth()
     void this.list()
@@ -181,10 +182,7 @@ export class FilesPage {
     void this.readWorkpathFiles()
     const stopComments = this.sessionComments.follow()
     const stopFollowing = this.follow()
-    const reread = () => void this.refreshShown()
-    window.addEventListener('focus', reread)
     return () => {
-      window.removeEventListener('focus', reread)
       stopFollowing()
       stopComments()
     }

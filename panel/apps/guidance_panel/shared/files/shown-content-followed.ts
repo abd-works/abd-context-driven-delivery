@@ -24,7 +24,7 @@ export class ShownContentFollowed implements PaneReadAgain<ChangedNodeData> {
   }
 
   // Whether changed is a chosen node, or a node under one, or a node held in a file shown. A cdd server older than the
-  // files of each change names none, and a file shown whole is then read again only as the person comes back to the page.
+  // files of each change names none, and a file shown whole is then read again only when a chosen node changed.
   shows(changed: ChangedNodeData): boolean {
     if ((changed.files ?? []).some(file => isShown(file, this.page.shownFiles))) return true
     return this.page.nodes.chosen.all.some(node => !!node.nodePath && !!node.source && changesAtOrUnder(changed, node.source.node.practice, node.nodePath))

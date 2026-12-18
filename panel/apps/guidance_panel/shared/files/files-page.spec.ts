@@ -929,6 +929,21 @@ describe('Send Files App Failures To Chat', () => {
     }
 
     describe('that the person comes back to twice', () => {
+      // Card b4ff53a63098, step 5 (e): a return to the window reads nothing, the same in every pane.
+      it('should read nothing again', async () => {
+        const server = new UnreadableFileServer()
+        const page = pageOf(server, 'release-2', `${STAGE_LINK}&file=.context/stories-story-map.md`)
+        const stop = openedInPanel(page)
+        await settled()
+        const reads = () => server.posted('').filter(post => !post.path.includes('_after'))
+        const before = reads().length
+        window.dispatchEvent(new Event('focus'))
+        window.dispatchEvent(new Event('focus'))
+        await settled()
+        stop()
+        expect(reads().slice(before)).toEqual([])
+      })
+
       it('should send the failure to the chat once', async () => {
         const server = new UnreadableFileServer()
         const page = pageOf(server, 'release-2', `${STAGE_LINK}&file=.context/stories-story-map.md`)

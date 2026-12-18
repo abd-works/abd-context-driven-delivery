@@ -37,14 +37,10 @@ export function GuidancePage() {
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   useEffect(() => panel.onChanged(redraw), []);
   useEffect(() => {
+    // A return to the window reads nothing, the same in every pane: only an edit moving the change log or a choice moving
+    // the guidance version changes what the page shows, and the page already waits on both (card b4ff53a63098).
     void panel.open();
-    const comeBack = () => void panel.refresh();
-    window.addEventListener('focus', comeBack);
-    const stopWatching = panel.panelFixSending.watch();
-    return () => {
-      window.removeEventListener('focus', comeBack);
-      stopWatching();
-    };
+    return panel.panelFixSending.watch();
   }, []);
   useUncaughtFailures();
   // While another session opens no UI is drawn, so each leaves the session before on the checkout it worked in.

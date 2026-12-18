@@ -732,11 +732,15 @@ describe('the guidance page keeping its own session on a checkout another page w
     await waitFor(() => expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Session' }).value).toBe('loose'));
   }
 
-  it('should keep loose open when another page opens main there and the person comes back', async () => {
+  // Card b4ff53a63098, step 5 (e): a return to the window reads nothing, in every pane alike, since only an edit moving the
+  // change log or a choice moving the guidance version changes what the page shows, and the page already waits on both.
+  it('should read nothing and keep loose open when another page opens main there and the person comes back', async () => {
     await openLoose();
     server.openInCheckout[REPOSITORY] = 'main';
+    const before = server.calls.length;
     window.dispatchEvent(new Event('focus'));
-    await waitFor(() => expect(server.calls.filter(({ path }) => path === '/session/loose/show')).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(server.calls.slice(before).filter(({ path }) => !path.includes('_after') && !path.includes('/windows/'))).toEqual([]);
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Session' }).value).toBe('loose');
   });
 
