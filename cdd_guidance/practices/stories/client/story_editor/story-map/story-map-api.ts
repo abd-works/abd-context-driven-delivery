@@ -20,10 +20,14 @@ export const CALL_AGAIN_MS = 5_000
 // How long a restart for a repin or an install takes at most; an edit still refused after it shows its refusal.
 export const RESTART_MS = 120_000
 
-const READS = ['/story-map/open-in-session', '/story-map/show']
+// The read of the map of the session open in the project, the only call the cdd server can answer that the map is
+// catching up (StoryMap.open_in_session through ShownMaps), and the one read sent again while no server answers: a map
+// read by its file (/story-map/<file>/show) shows a server that is down at once, and the page's own reading reads it again
+// after growing waits, so calling it again here too would hold the failure back for as long as a restart takes.
+const SESSION_MAP_READ = '/story-map/open-in-session'
 // The page's own two reads of the story map, which its ReadInTurn read makes again by itself: the map of the session
 // open in the project, and a map read by its file.
-const isMapRead = (path: string): boolean => path === '/story-map/open-in-session' || /^\/story-map\/[^/]+\/show$/.test(path)
+const isMapRead = (path: string): boolean => path === SESSION_MAP_READ || /^\/story-map\/[^/]+\/show$/.test(path)
 // What the cdd server answers a read of the session's map with once its graph's nodes changed and other calls held the
 // graph for the whole of the longest wait (StoryMapCatchingUp in shown_maps.py): no map, since the one from before
 // those edits is wrong, and no failure either, since nothing failed. The board's server answers it 503 with this kind
@@ -64,10 +68,10 @@ const refusedAway = (whileUnreachable: (path: string) => boolean) => (path: stri
   return answer instanceof Refusal && (namesARestart(answer.message) || (whileUnreachable(path) && answer.message === SERVER_DOWN))
 }
 
-// Every Story UI call is sent again every CALL_AGAIN_MS for as long as a restart takes. A read of the story map changes
+// Every Story UI call is sent again every CALL_AGAIN_MS for as long as a restart takes. A read of the session's map changes
 // nothing, so one no server answered, as while app.open or cdd.restart starts the board's server again, is sent again too.
 // An edit is not: it may have reached the server before it stopped, and saving it twice could make it twice.
-export const CALLED_AGAIN_FOR_A_RESTART = new CallingAgain(refusedAway(path => READS.includes(path)), CallingAgain.every(CALL_AGAIN_MS, RESTART_MS))
+export const CALLED_AGAIN_FOR_A_RESTART = new CallingAgain(refusedAway(path => path === SESSION_MAP_READ), CallingAgain.every(CALL_AGAIN_MS, RESTART_MS))
 // The api that tells the chat of a failure also calls again a call no server answered, and goes on until the chat has
 // it, since a failure the chat never hears is never fixed.
 export const CALLED_AGAIN_UNTIL_DELIVERED = new CallingAgain(refusedAway(() => true), CallingAgain.every(CALL_AGAIN_MS, Number.POSITIVE_INFINITY))
@@ -113,11 +117,11 @@ export class StoryMapApi extends BrowserApi {
     if (readFailed) throw readFailed
     const answer = answerOf<Result>(path, met)
     if (!(answer instanceof Refusal)) {
-      if (READS.includes(path)) this.catchingUp = null
+      if (path === SESSION_MAP_READ) this.catchingUp = null
       return answer
     }
     const catchingUp = answer.kind === CATCHING_UP
-    if (READS.includes(path)) this.catchingUp = catchingUp ? wordsAfterKind(answer.message) : null
+    if (path === SESSION_MAP_READ) this.catchingUp = catchingUp ? wordsAfterKind(answer.message) : null
     return catchingUp ? null : this.refused(answer.message, path, body)
   }
 
