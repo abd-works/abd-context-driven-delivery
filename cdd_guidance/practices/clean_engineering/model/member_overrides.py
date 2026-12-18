@@ -224,7 +224,7 @@ class MemberOverrides:
                 self._keep_member(protocol)
             for satisfying in (edge.parent for edge in self._references.edges_to(declaring) if edge.kind == "realizes"):
                 self._keep_member(satisfying)
-        for member in self._index.members_named(self._member.name):
+        for member in list(self._index.members_named(self._member.name)):
             declaring = self._index.class_declaring(member) if member.type in _MEMBERS else None
             # A class of another language extends none of these.
             if declaring is None or declaring in self._classes or Path(declaring.source.file).suffix not in files_importing(Path(self._member.source.file).suffix):
@@ -233,7 +233,10 @@ class MemberOverrides:
                 self._keep_member(declaring)
                 continue
             causes = self._index.file(declaring.source.file).receiver_causes
-            if any(not causes.is_outside(base) and base not in self._interfaces for base in self._bases_not_held(declaring)):
+            not_held = self._bases_not_held(declaring)
+            if not_held and self._bases_read(declaring, not_held):
+                not_held = self._bases_not_held(declaring)
+            if any(not causes.is_outside(base) and base not in self._interfaces for base in not_held):
                 self._keep(member)
 
     def _bases_not_held(self, declaring: "Node") -> list[str]:
@@ -274,6 +277,19 @@ class MemberOverrides:
         files = {*self.files_extending, *(self._references.file_at(each.source.file) for each in walked if each.source is not None)}
         self.files_extending = sorted(files | self._passing_on(files))
         self._references.read(self.files_extending)
+
+    def _bases_read(self, declaring: "Node", bases: list[str]) -> bool:
+        """Have a graph opened by names read each file not read yet that declaring's file imports one of bases from, as
+        it writes them (`vj.Job` through `import v.job as vj`), so the class each is can be told; whether one was read.
+        The walk reads only the classes it reaches through imports, so a class extending another class of the member's
+        class's name, in another module, was named as one whose base the code does not tell (card e969c8dd9a52)."""
+        if not self._references.is_opened_by_names:
+            return False
+        words = {word for base in bases for word in base.split(".")}
+        is_read = self._references.read(self._references.files_followed(self._references.file_at(declaring.source.file), words))
+        if is_read:
+            self._index.forget()
+        return is_read
 
 
 class ClassHeading:

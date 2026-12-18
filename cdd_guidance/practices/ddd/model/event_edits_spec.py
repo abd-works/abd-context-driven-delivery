@@ -261,7 +261,8 @@ with description("the domain events of an aggregate"):
                 shop.removed()
 
         with it("should import its class's decorator from the module that gives the others"):
-            expect(self.shops[0].code).to(contain("import aggregate_root, entity, value_object\nfrom shared.blocks import domain_event\n"))
+            # Joined to the import of that module the code has, in its order (PythonImports._with_line, card 3558b4728417).
+            expect(self.shops[0].code).to(contain("\nfrom shared.blocks import aggregate_root, domain_event, entity, value_object\n"))
 
         with it("should be refused when that module has no such decorator, naming both"):
             expect(self.refused[1]).to(contain("marked @domain_event", f"{_BLOCKS}, which gives"))

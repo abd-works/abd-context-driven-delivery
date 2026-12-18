@@ -294,6 +294,7 @@ The members of one name that override one another, above and below the member re
 ------
 ----
 - _walked_read(): None
+- _bases_read(declaring: Node, bases: list[str]): bool
 
 ## PackageImports
 

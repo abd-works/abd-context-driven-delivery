@@ -4536,9 +4536,12 @@ class Epic(CodeHeld):
         name. An epic no story file is read for yet, such as a sub-epic just added, is recorded in its map's folder under
         the path of the epics above it (``_folder_on_map``): by its folder and name alone, an empty sub-epic added under
         one epic was the node of an empty one of its name under another, so the add was refused and the next one under
-        that epic was written under the other (card d14c73431a2e)."""
+        that epic was written under the other (card d14c73431a2e). An epic whose own heading is in a story test, one the
+        map does not write, is recorded in that test's folder, as a whole read records it: the epics above it differ
+        between a whole read and a read of the map alone (card e969c8dd9a52)."""
         story_file = self._first_story_file()
-        folder = self._folder_above(story_file) if story_file else self._folder_on_map()
+        own = file_of(self)
+        folder = self._folder_above(story_file or own) if story_file or (own and not is_story_map_file(own)) else self._folder_on_map()
         return f"stories:{self.recorded_type}:{folder}:{self.name}"
 
     def _folder_on_map(self) -> str:

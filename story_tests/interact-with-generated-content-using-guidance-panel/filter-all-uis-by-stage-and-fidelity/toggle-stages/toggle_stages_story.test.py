@@ -94,7 +94,8 @@ with story("Toggle Stages"):
         with and_("++scenarios++ and ++domain model++ are tinted, since checkout-flow stands in Discovery"):
             # The tint is the chat bar's own drawing, of a fidelity whose stage is not the one the ticket stands in; the chat bar
             # is deferred (the person, 2026-12-17), so only the stage the tint compares with is checked: Discovery, the ticket's.
-            expect(self.page.ask(self.page.repository, "ticket.show", {"ticket": "checkout-flow"})["stage"]).to(equal("Discovery"))
+            # A ticket answers the stage it stands in as its column (Ticket.column).
+            expect(self.page.ask(self.page.repository, "ticket.show", {"ticket": "checkout-flow"})["column"]["name"]).to(equal("Discovery"))
     with scenario("Turn a stage off"):
         with given("checkout-flow's [guidance selection](../../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stages Discovery and Specification chosen"):
             self.page = GuidancePageProject()
@@ -164,12 +165,13 @@ with story("Toggle Stages"):
             # PracticeViolationsView draws PracticeSelection.violation_count inside the Stories chip.
             expect(stories_count(self.page.guidance())).to(equal(3))
         with when("the **Person** turns the stage Specification off in the guidance panel"):
-            self.drawn = self.page.press("stage", "specification")
+            # Every When of a scenario runs before its first Then (story_test), so each keeps its own answer.
+            self.turned_off = self.page.press("stage", "specification")
         with then("the Stories chip counts 2 violations, those of the story map's rules alone"):
-            expect(stories_count(self.drawn)).to(equal(2))
+            expect(stories_count(self.turned_off)).to(equal(2))
         with and_("every pane leaves out the scenarios' rules, so none shows a callout of them"):
             # Every pane reads its callouts and counts from the rules the selection offers (GuidanceSelection.rules).
-            expect([STORY_MAP_RULES in rules_offered(self.drawn), SCENARIOS_RULES in rules_offered(self.drawn)]).to(equal([True, False]))
+            expect([STORY_MAP_RULES in rules_offered(self.turned_off), SCENARIOS_RULES in rules_offered(self.turned_off)]).to(equal([True, False]))
         with when("the **Person** chooses the stage Specification again"):
             self.drawn = self.page.press("stage", "specification")
         with then("the Stories chip counts 3 violations again, with no validate run"):
@@ -182,13 +184,14 @@ with story("Toggle Stages"):
             self.page.press("stage", "discovery")
         with when("the **Person** opens the guidance page on checkout-flow"):
             # GuidancePanel reads the open session's stages (session.guidance_selection) and draws each with StageSelectionView.
-            self.drawn = self.page.guidance()
+            # Every When of a scenario runs before its first Then (story_test), so each keeps its own answer.
+            self.opened = self.page.guidance()
         with then("the guidance panel draws the stages Discovery, Specification, Implementation and Hardening in that order, each with its mark"):
             # The marks are the page's to draw; the page tier of this story checks them.
-            expect([stage["title"] for stage in self.drawn["stages"]]).to(equal(["Discovery", "Specification", "Implementation", "Hardening"]))
+            expect([stage["title"] for stage in self.opened["stages"]]).to(equal(["Discovery", "Specification", "Implementation", "Hardening"]))
         with and_("only Specification is drawn pressed, filled orange"):
             # The look is the page's; what is pressed is the session's answer.
-            expect(chosen(self.drawn)).to(equal(["Specification"]))
+            expect(chosen(self.opened)).to(equal(["Specification"]))
         with when("the **Person** chooses the stage Implementation too in the guidance panel"):
             self.drawn = self.page.press("stage", "implementation")
         with then("Specification and Implementation are drawn pressed, as the session answers the press"):
