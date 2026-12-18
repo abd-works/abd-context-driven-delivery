@@ -4,7 +4,7 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
 
-import { insertedBefore } from '@practices/stories/web/stories-on-the-map';
+import { insertedBefore, type DragPlaces, type DropEdge, type DropEdgeShown } from '@cdd/harness/graph/sibling-drag';
 
 // ---------------------------------------------------------------------------
 // Cross-parent drag — Story cards and SubEpic lanes accept drops from a sibling
@@ -15,8 +15,6 @@ import { insertedBefore } from '@practices/stories/web/stories-on-the-map';
 // already happened (see computeDisplayIds/computeColumnLayout below). Nothing is
 // actually persisted until the drop completes.
 // ---------------------------------------------------------------------------
-
-export interface DropEdge { listKey: string; beforeId: string | null; }
 
 /** Epic/SubEpic/Story share one dragRef (for cross-parent drops) — this tags which
  *  level is actually being dragged so a zone for one level (e.g. a SubEpic lane)
@@ -38,21 +36,11 @@ export type DragPreview = { dragState: DragState | null; dropEdge: DropEdge | nu
  *  to move between), so every Epic-kind drag/drop always targets this same key. */
 export const EPIC_LIST_KEY = '__epics__';
 
-/** Imperative controls shared by every cross-parent-aware drag handler in one render pass. */
-export interface DragVisualControls {
-  start: (kind: DragKind, id: string, originListKey: string) => void;
-  end: () => void;
-  setEdge: (listKey: string, beforeId: string | null) => void;
-  /** Drop the landing preview without ending the drag — used when the cursor is over a
-   *  target that can't accept the current kind, so the container shows the not-allowed
-   *  cursor (dropEffect none) instead of a stale "move" from the last valid hover. */
-  clearEdge: () => void;
+/** What the Story UI shows of the drag under way, as the base's DropEdgeShown, with the node dragged and the edge it
+ *  would land on drawn this render. */
+export interface DragVisualControls extends DropEdgeShown<DragKind> {
   dragState: DragState | null;
   dropEdge: DropEdge | null;
-  /** Synchronously-updated mirror of `dropEdge` for reading inside native drag event
-   *  handlers, where the render-closure `dropEdge` can lag a frame behind the latest
-   *  setEdge/clearEdge call. The container `onDrop` commits from this. */
-  dropEdgeRef: { current: DropEdge | null };
 }
 
 /** Native HTML5 drag renders its own screenshot-style ghost of the dragged element;
@@ -183,3 +171,12 @@ export function dropIndicatorClass(dropEdge: DropEdge | null, listKey: string, n
   return dropEdge?.listKey === listKey && dropEdge.beforeId === nodeId ? ' drop-indicator' : '';
 }
 
+
+// How the Story UI's drawing answers a drag among siblings (the base's siblingDragHandlers): the side of a card or lane
+// the cursor is on, a control inside it, the browser's own picture hidden, and the place inside a lane.
+export const STORY_MAP_DRAG_PLACES: DragPlaces = {
+  beforeIdAt: computeBeforeId,
+  startedOnControl: dragStartedOnInteractiveControl,
+  hideNativeImage: suppressNativeDragImage,
+  overDropInside: overDropInsidePlace,
+};

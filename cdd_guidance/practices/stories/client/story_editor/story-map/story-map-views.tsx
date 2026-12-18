@@ -26,7 +26,8 @@ import { StoryEdits, type StoryData } from '@practices/stories/web/generated/mod
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map';
 import type { BatchEdit } from '@cdd/cdd-shared';
 import { canMoveUnder, delivers, epicsShown, incrementOf, newStep } from './story-map-node-reading';
-import { addedAfter, headedBy, holderOf, insertedBefore, shownAdded, type AddingWithout } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, headedBy, holderOf, shownAdded, type AddingWithout } from '@practices/stories/web/stories-on-the-map';
+import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { EditsMadeElsewhere, GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
 import { SessionClientGenerated, type ChangedNodeData } from '@cdd/space/session/session';
@@ -62,21 +63,16 @@ import {
   ScenarioPanelShown,
   type StepRowShown,
   colTemplate,
-  computeBeforeId,
   computeColumnLayout,
   computeDisplayIds,
-  dragStartedOnInteractiveControl,
   dropIndicatorClass,
   EPIC_LIST_KEY,
   isBeingDragged,
   isDropScopeActive,
-  overDropInsidePlace,
-  suppressNativeDragImage,
+  STORY_MAP_DRAG_PLACES,
   useDragVisuals,
   useStickySubEpicRow,
   type DragKind,
-  type DragVisualControls,
-  type DropEdge,
   EpicLaneControls,
   EpicLaneShown,
   LANE_KINDS,
@@ -415,199 +411,6 @@ export function useStoryMapViewState() {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Drag-to-reorder — shared, dependency-free HTML5 DnD wiring.
-// A single ref per rendering scope tracks the dragged node id; makeDragHandlers
-// is a plain function (not a hook) so it is safe to call from inside .map().
-// ---------------------------------------------------------------------------
-
-function makeDragHandlers(
-  dragRef: { current: string | null },
-  id: string,
-  getIds: () => string[],
-  onReorder: (ids: string[]) => void,
-) {
-  return {
-    draggable: true,
-    onDragStart: (e: React.DragEvent<Element>) => {
-      dragRef.current = id;
-      try {
-        e.dataTransfer?.setData('text/plain', id);
-      } catch {
-        /* jsdom in tests may not implement a full DataTransfer — ref fallback covers it */
-      }
-    },
-    onDragOver: (e: React.DragEvent<Element>) => {
-      e.preventDefault();
-    },
-    onDrop: (e: React.DragEvent<Element>) => {
-      e.preventDefault();
-      const draggedId = dragRef.current ?? e.dataTransfer?.getData('text/plain') ?? null;
-      dragRef.current = null;
-      if (!draggedId) return;
-      onReorder(insertedBefore(getIds(), draggedId, id));
-    },
-  };
-}
-
-/** Drag handlers for one Story card. `getTargetIds` returns the current Story ids of
- *  the SubEpic this card lives in — dropping here always calls onMove against that
- *  SubEpic, so the same handler covers same-parent reorder and moving in from a
- *  different SubEpic (even one under a different Epic). */
-function makeStoryDragHandlers(
-  dragRef: { current: string | null },
-  dragKindRef: { current: DragKind | null },
-  storyId: string,
-  subEpicId: string,
-  getTargetIds: () => string[],
-  onMove: (storyId: string, targetSubEpicId: string, storyOrders: string[]) => void,
-  visuals: DragVisualControls,
-) {
-  return {
-    draggable: true,
-    onDragStart: (e: React.DragEvent<Element>) => {
-      if (dragStartedOnInteractiveControl(e.target)) {
-        e.preventDefault();
-        return;
-      }
-      dragRef.current = storyId;
-      dragKindRef.current = 'story';
-      try { e.dataTransfer?.setData('text/plain', storyId); } catch { /* jsdom fallback */ }
-      suppressNativeDragImage(e);
-      visuals.start('story', storyId, subEpicId);
-    },
-    onDragOver: (e: React.DragEvent<Element>) => {
-      e.preventDefault(); // always suppress native drop behavior (e.g. text pasted into a nearby input)
-      if (dragKindRef.current !== 'story') { // Stories only ever accept other Stories
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; // honest not-allowed cursor for the mismatched kind
-        visuals.clearEdge(); // wrong row → drop the preview so the container also reads "not allowed"
-        return;
-      }
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-      // Hovering the dragged card's own (now-relocated) placeholder: its rect sits wherever
-      // the previous edge put it, so recomputing here would flip-flop before/after itself
-      // every frame (the ghost preview flickering as the edge value bounces) — keep the edge.
-      if (dragRef.current === storyId) return;
-      visuals.setEdge(subEpicId, computeBeforeId(e, getTargetIds(), storyId));
-    },
-    // Commit + cleanup handled once at the container level (see containerDragHandlers)
-    // via onDrop / onDragEnd. dragEnd bubbles to the container from the drag source, so
-    // the container sees it regardless of which reflowed fragment is under the cursor.
-    onDragEnd: () => {},
-  };
-}
-
-/** Drag handlers for one SubEpic lane — moves the SubEpic, and every Story nested
- *  inside it, to the target Epic (or reorders it within the same Epic). */
-function makeSubEpicDragHandlers(
-  dragRef: { current: string | null },
-  dragKindRef: { current: DragKind | null },
-  subEpicId: string,
-  epicId: string,
-  getTargetIds: () => string[],
-  onMove: (subEpicId: string, targetEpicId: string, subEpicOrders: string[]) => void,
-  visuals: DragVisualControls,
-) {
-  return {
-    draggable: true,
-    onDragStart: (e: React.DragEvent<Element>) => {
-      if (dragStartedOnInteractiveControl(e.target)) {
-        e.preventDefault();
-        return;
-      }
-      dragRef.current = subEpicId;
-      dragKindRef.current = 'sub-epic';
-      try { e.dataTransfer?.setData('text/plain', subEpicId); } catch { /* jsdom fallback */ }
-      suppressNativeDragImage(e);
-      visuals.start('sub-epic', subEpicId, epicId);
-    },
-    onDragOver: (e: React.DragEvent<Element>) => {
-      e.preventDefault(); // always suppress native drop behavior (e.g. text pasted into a nearby input)
-      if (overDropInsidePlace(e)) return;
-      if (dragKindRef.current !== 'sub-epic') { // a Story hovering a SubEpic's title bar is not a valid drop — Stories can't live at that level
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; // honest not-allowed cursor for the mismatched kind
-        visuals.clearEdge();
-        return;
-      }
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-      // Hovering the dragged lane's own (now-relocated) placeholder — see the matching
-      // guard in makeStoryDragHandlers for why recomputing here would flicker the ghost.
-      if (dragRef.current === subEpicId) return;
-      visuals.setEdge(epicId, computeBeforeId(e, getTargetIds(), subEpicId));
-    },
-    // Commit + cleanup handled at the container level; do not clear refs/edge here.
-    onDragEnd: () => {},
-  };
-}
-
-/** Drag handlers for one Epic lane — flat top-level reorder only (Epics have no parent
- *  to move between), but still shares dragRef/dragKindRef so an Epic drag never gets
- *  misread as a SubEpic/Story drop elsewhere, and gets the same in-place placeholder
- *  + sibling-reflow treatment via EPIC_LIST_KEY. */
-function makeEpicDragHandlers(
-  dragRef: { current: string | null },
-  dragKindRef: { current: DragKind | null },
-  epicId: string,
-  getIds: () => string[],
-  onReorder: (ids: string[]) => void,
-  visuals: DragVisualControls,
-) {
-  return {
-    draggable: true,
-    onDragStart: (e: React.DragEvent<Element>) => {
-      if (dragStartedOnInteractiveControl(e.target)) {
-        e.preventDefault();
-        return;
-      }
-      dragRef.current = epicId;
-      dragKindRef.current = 'epic';
-      try { e.dataTransfer?.setData('text/plain', epicId); } catch { /* jsdom fallback */ }
-      suppressNativeDragImage(e);
-      visuals.start('epic', epicId, EPIC_LIST_KEY);
-    },
-    onDragOver: (e: React.DragEvent<Element>) => {
-      e.preventDefault(); // always suppress native drop behavior (e.g. text pasted into a nearby input)
-      if (overDropInsidePlace(e)) return;
-      if (dragKindRef.current !== 'epic') {
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; // honest not-allowed cursor for the mismatched kind
-        visuals.clearEdge();
-        return;
-      }
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-      // Hovering the dragged lane's own (now-relocated) placeholder \u2014 see the matching
-      // guard in makeStoryDragHandlers for why recomputing here would flicker the ghost.
-      if (dragRef.current === epicId) return;
-      visuals.setEdge(EPIC_LIST_KEY, computeBeforeId(e, getIds(), epicId));
-    },
-    // Commit + cleanup handled at the container level; do not clear refs/edge here.
-    onDragEnd: () => {},
-  };
-}
-
-/** Drop-only zone that puts the node dropped last under one parent: the place an EMPTY SubEpic/Epic shows, where there
- *  is no sibling card to drop onto, and the place inside every epic and sub-epic lane that takes an epic or sub-epic
- *  dropped there as its last sub-epic. `accepts` says whether the drag under way may land there. */
-function makeDropLastZone(
-  accepts: () => boolean,
-  targetParentId: string,
-  visuals: DragVisualControls,
-) {
-  return {
-    onDragOver: (e: React.DragEvent<Element>) => {
-      e.preventDefault(); // always suppress native drop behavior (e.g. text pasted into a nearby input)
-      if (!accepts()) {
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; // honest not-allowed cursor for the mismatched kind
-        visuals.clearEdge();
-        return;
-      }
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-      visuals.setEdge(targetParentId, null);
-    },
-    // Commit handled once at the container level (see containerDragHandlers); the
-    // dragover above records this parent as the drop edge (beforeId: null → last under it).
-  };
-}
-
 // The browser keeps what was folded on each story map file, by each node's path, so a refresh shows the map
 // folded as the person left it and a node renamed since keeps its fold.
 const foldsStorageKey = (file: string) => `story-map-folds:${file}`;
@@ -770,11 +573,8 @@ export function StoryHierarchyView({
   // The stories a drop names by id, among those the view draws.
   const storiesShown = epics.flatMap(storiesWithin);
   const storiesById = new Map(storiesShown.map((story) => [story.read_path, story]));
-  const dragRef = useRef<string | null>(null);
-  const dragKindRef = useRef<DragKind | null>(null);
-  /** True while the cursor is currently over a VALID drop target for the active drag —
-   *  the signal the container onDragEnd uses to decide commit vs. cancel (see below). */
-  const dragLandedValidRef = useRef(false);
+  // The node being dragged, shared by every lane and card so a drag of one kind is never taken for another's.
+  const dragged: DraggedNode<DragKind> = { id: useRef<string | null>(null), kind: useRef<DragKind | null>(null), landsOnTarget: useRef(false) };
   const incDragRef = useRef<string | null>(null);
   /** Tracks which story is being dragged for cross-row increment assignment. */
   const storyDragRef = useRef<string | null>(null);
@@ -821,7 +621,7 @@ export function StoryHierarchyView({
   const onReorderEpics = (order: string[]) => edit(() => map.reorder(epics, order));
   // An epic or sub-epic dropped last under an epic or sub-epic, inside it or after its last sub-epic, becomes its last
   // sub-epic through one move naming it, whether it held sub-epics or none; never under itself or an epic under it.
-  const lanesDragged = () => (dragKindRef.current === 'epic' || dragKindRef.current === 'sub-epic' ? holdersById.get(dragRef.current ?? '') : undefined);
+  const lanesDragged = () => (dragged.kind.current === 'epic' || dragged.kind.current === 'sub-epic' ? holdersById.get(dragged.id.current ?? '') : undefined);
   const acceptsInside = (holder: EpicData) => { const dragged = lanesDragged(); return dragged ? canMoveUnder(dragged, holder) : false; };
   const isDroppedInside = (holderId: string) => dragState?.kind !== 'story' && isDropScopeActive(dropEdge, holderId) && dropEdge?.beforeId === null;
   const onMoveUnder = (draggedId: string, holderId: string) => {
@@ -830,73 +630,17 @@ export function StoryHierarchyView({
     return dragged && holder && canMoveUnder(dragged, holder) ? edit(() => map.moveUnder(dragged, holder)) : undefined;
   };
 
-  // ── Authoritative container-level drop commit ──────────────────────────────
-  // Native HTML5 drag only fires `drop` on an element whose `dragover` called
-  // preventDefault(). During a drag the grid constantly reflows, so the element
-  // under the cursor flickers between real drop targets and non-targets (card
-  // child buttons, the drag-handle, the bare grid container). Any dragover that
-  // lands on a non-target leaves the browser in "no drop allowed" state, so a
-  // mouse-up there fires NO drop and the operation silently reverts. Making the
-  // whole grid a drop surface guarantees preventDefault() runs wherever the
-  // cursor is, so `drop` always fires; the live `dropEdge` (set by the specific
-  // target's dragover) remains the authoritative landing position.
-  const commitDropFromEdge = () => {
-    const draggedId = dragRef.current;
-    const kind = dragKindRef.current;
-    const edge = dragVisuals.dropEdgeRef.current; // ref, not render-closure state — always current
-    dragRef.current = null;
-    dragKindRef.current = null;
-    dragVisuals.end();
-    if (draggedId && kind && edge) savedMove(kind, draggedId, edge);
-  };
+  // A drop is committed once, on the grid, from the edge shown last (the base's dropCommitted).
   const savedMove = (kind: DragKind, draggedId: string, edge: DropEdge) => {
     if (kind === 'story') return onMoveStory(draggedId, edge.listKey, insertedBefore(getSubEpicStoryIds(edge.listKey), draggedId, edge.beforeId));
     if (edge.listKey !== EPIC_LIST_KEY && edge.beforeId === null) return onMoveUnder(draggedId, edge.listKey);
     if (kind === 'sub-epic') return onMoveSubEpic(draggedId, edge.listKey, insertedBefore(getSubEpicIdsOf(edge.listKey), draggedId, edge.beforeId));
     return onReorderEpics(insertedBefore(getEpicIds(), draggedId, edge.beforeId));
   };
-  const containerDragHandlers = {
-    onDragOver: (e: React.DragEvent<Element>) => {
-      if (!dragKindRef.current) return; // not our drag
-      e.preventDefault(); // keep the drop alive across the whole grid, even over non-target fragments
-      // A valid target's own dragover sets a fresh edge (and, for the wrong kind, clears
-      // it). So a non-null edge here == the cursor is over a valid landing spot right now.
-      dragLandedValidRef.current = dragVisuals.dropEdgeRef.current !== null;
-      if (e.dataTransfer) e.dataTransfer.dropEffect = dragVisuals.dropEdgeRef.current ? 'move' : 'none';
-    },
-    onDragLeave: (e: React.DragEvent<Element>) => {
-      // Cursor left the whole grid — from here a release is a cancel, not a drop.
-      if (e.currentTarget === e.target) dragLandedValidRef.current = false;
-    },
-    onDrop: (e: React.DragEvent<Element>) => {
-      if (!dragKindRef.current) return;
-      e.preventDefault();
-      commitDropFromEdge();
-    },
-    // Fallback commit. onDragEnd ALWAYS fires (unlike `drop`, which the browser skips when
-    // the release lands on the reflowed placeholder or a card child control). Commit only
-    // when the last position was a VALID target (tracked in dragLandedValidRef via the
-    // per-target dragover / clearEdge / grid dragleave); a cancel (Escape, released outside
-    // the grid, or over a wrong-kind row) restores the original order. `drop` already
-    // committed nulls dragKindRef, so this becomes a no-op after a real drop.
-    onDragEnd: () => {
-      if (!dragKindRef.current) return;
-      if (dragLandedValidRef.current) commitDropFromEdge();
-      else { dragRef.current = null; dragKindRef.current = null; dragVisuals.end(); }
-      dragLandedValidRef.current = false;
-    },
-  };
+  const surface = dropCommitted(dragged, dragVisuals, savedMove);
 
   const renderStoryCard = (story: StoryData, row: EpicData, isFirst = false, increment?: IncrementData) => {
-    const baseDrag = makeStoryDragHandlers(
-      dragRef,
-      dragKindRef,
-      story.read_path,
-      row.read_path,
-      () => getSubEpicStoryIds(row.read_path),
-      onMoveStory,
-      dragVisuals,
-    );
+    const baseDrag = siblingDragHandlers(dragged, { kind: 'story', id: story.read_path, listKey: row.read_path, ids: () => getSubEpicStoryIds(row.read_path) }, dragVisuals, STORY_MAP_DRAG_PLACES);
 
     // Intercept onDragStart to also track the dragged story ID for cross-row increment drop,
     // and onDragEnd to clear any lingering Increment drop-target highlight.
@@ -938,12 +682,12 @@ export function StoryHierarchyView({
     storyDragRef.current = null;
     // This is an increment (un)assignment, not a parent move — cancel the
     // cross-parent drag so the container's dragend fallback doesn't also fire.
-    dragRef.current = null; dragKindRef.current = null; dragVisuals.end();
+    surface.letGo();
     return sid ? storiesById.get(sid) : undefined;
   };
   // An increment's name bar and card band take a dropped story. An epic or sub-epic dragged over them, as when the epic
   // row stays at the top of a scrolled canvas over the increments, lands where its lane showed: the grid commits it.
-  const isOtherDrag = () => dragKindRef.current !== null && dragKindRef.current !== 'story';
+  const isOtherDrag = () => dragged.kind.current !== null && dragged.kind.current !== 'story';
   const incrementDrop = (incrementId: string, take: (story: StoryData) => void) => ({
     onDragEnter: () => { if (!isOtherDrag()) setDragOverIncrementId(incrementId); },
     onDragOver: (e: React.DragEvent) => e.preventDefault(),
@@ -972,7 +716,7 @@ export function StoryHierarchyView({
      *   5 + 2*i   → Increment i label (spans all columns)
      *   5 + 2*i+1 → Increment i story cards
      */
-    <HierarchyGrid gridRef={gridRef} columns={gridCols} hugTitles={hugTitles} storyWidth={storyWidth} drop={containerDragHandlers}>
+    <HierarchyGrid gridRef={gridRef} columns={gridCols} hugTitles={hugTitles} storyWidth={storyWidth} drop={surface.handlers}>
       {/* ── Rows 1–2: the buttons at the left of the epic row and the sub-epic row, in the first column ── */}
       {epics.length > 0 && <RowButtons row={epicRow} gridRow={rows.epics} />}
       {epics.length > 0 && <RowButtons row={subEpicRow} gridRow={rows.subEpics} />}
@@ -1004,9 +748,9 @@ export function StoryHierarchyView({
                 isTop={true}
                 laneClass={draggedClass('epic', epic.read_path)}
                 style={{ gridRow: rows.epics, gridColumn: `${at.start} / span ${at.span}` }}
-                dragHandlers={makeEpicDragHandlers(dragRef, dragKindRef, epic.read_path, () => epics.map((e) => e.read_path), onReorderEpics, dragVisuals)}
+                dragHandlers={siblingDragHandlers(dragged, { kind: 'epic', id: epic.read_path, listKey: EPIC_LIST_KEY, ids: getEpicIds, holdsDropInside: true }, dragVisuals, STORY_MAP_DRAG_PLACES)}
                 onAddAfter={{ parent: null, kind: 'epic', before: epics[epicIdx + 1]?.read_path }}
-                dropInside={makeDropLastZone(() => acceptsInside(epic), epic.read_path, dragVisuals)}
+                dropInside={dropLastZone(() => acceptsInside(epic), epic.read_path, dragVisuals)}
                 dropInsideActive={isDroppedInside(epic.read_path)}
                 controls={laneControls}
               />
@@ -1030,7 +774,7 @@ export function StoryHierarchyView({
               parent={{ 'data-epic-id': epic.read_path }}
               isActive={isDropScopeActive(dropEdge, epic.read_path)}
               place={{ gridRow: rows.subEpics, gridColumn: `${epicAt.start} / span ${epicAt.span}` }}
-              drop={makeDropLastZone(() => acceptsInside(epic), epic.read_path, dragVisuals)}
+              drop={dropLastZone(() => acceptsInside(epic), epic.read_path, dragVisuals)}
             >
               <AddNodeButton
                 className="node-btn plus-btn row-lead-plus"
@@ -1050,8 +794,8 @@ export function StoryHierarchyView({
           const holder = holderOf(epic, sub);
           const isEpicsOwn = sub.read_path === epic.read_path;
           const dragHandlers = isEpicsOwn
-            ? makeEpicDragHandlers(dragRef, dragKindRef, epic.read_path, getEpicIds, onReorderEpics, dragVisuals)
-            : makeSubEpicDragHandlers(dragRef, dragKindRef, sub.read_path, holder.read_path, () => getSubEpicIdsOf(holder.read_path), onMoveSubEpic, dragVisuals);
+            ? siblingDragHandlers(dragged, { kind: 'epic', id: epic.read_path, listKey: EPIC_LIST_KEY, ids: getEpicIds, holdsDropInside: true }, dragVisuals, STORY_MAP_DRAG_PLACES)
+            : siblingDragHandlers(dragged, { kind: 'sub-epic', id: sub.read_path, listKey: holder.read_path, ids: () => getSubEpicIdsOf(holder.read_path), holdsDropInside: true }, dragVisuals, STORY_MAP_DRAG_PLACES);
           return (
             <EpicLane
               key={sub.read_path}
@@ -1063,7 +807,7 @@ export function StoryHierarchyView({
               dragHandlers={dragHandlers}
               onAddAfter={addedAfter(epic, sub)}
               onAddAtHead={head ? { parent: head.read_path, kind: 'epic', before: head.epics[0]?.read_path } : null}
-              dropInside={makeDropLastZone(() => acceptsInside(sub), sub.read_path, dragVisuals)}
+              dropInside={dropLastZone(() => acceptsInside(sub), sub.read_path, dragVisuals)}
               dropInsideActive={isDroppedInside(sub.read_path)}
               controls={laneControls}
             />
@@ -1112,7 +856,7 @@ export function StoryHierarchyView({
                 isActive={isDropScopeActive(dropEdge, sub.read_path)}
                 lane={unassignedLane}
                 place={{ gridRow: rows.spine, gridColumn: `${subAt.start} / span ${subAt.span}` }}
-                drop={makeDropLastZone(() => dragKindRef.current === 'story', sub.read_path, dragVisuals)}
+                drop={dropLastZone(() => dragged.kind.current === 'story', sub.read_path, dragVisuals)}
               >
                 <AddNodeButton
                   className="node-btn plus-btn row-lead-plus"
@@ -1151,7 +895,7 @@ export function StoryHierarchyView({
             <IncrementBand isOver={dragOverIncrementId === inc.read_path} gridRow={labelRow} columns={totalCols} drop={storyDrop}>
               <IncrementLabel
                 increment={inc}
-                dragHandlers={makeDragHandlers(incDragRef, inc.read_path, () => increments.map((i) => i.read_path), (order) => edit(() => map.reorder(increments, order)))}
+                dragHandlers={reorderHandlers(incDragRef, inc.read_path, () => increments.map((i) => i.read_path), (order) => edit(() => map.reorder(increments, order)))}
                 isFolded={folded.has(inc.read_path)}
                 onToggleFold={() => toggleIncrement(inc.read_path, delivered)}
                 onFocus={() => focusIncrement(inc.read_path, delivered)}
@@ -1205,12 +949,12 @@ type EpicLaneProps = {
   // The classes the drag under way and the row give the lane, and where on the grid it is drawn.
   laneClass: string;
   style: React.CSSProperties;
-  dragHandlers: ReturnType<typeof makeEpicDragHandlers>;
+  dragHandlers: ReturnType<typeof siblingDragHandlers>;
   // A new epic or sub-epic after this lane; and, when the lane heads a row of sub-epics, one at the head of that row.
   onAddAfter: NewNode;
   onAddAtHead?: NewNode | null;
   // The place inside the lane an epic or sub-epic is dropped on to become its last sub-epic.
-  dropInside: ReturnType<typeof makeDropLastZone>;
+  dropInside: ReturnType<typeof dropLastZone>;
   dropInsideActive: boolean;
   controls: LaneControls;
 };
@@ -1273,7 +1017,7 @@ function IncrementLabel({
   onFocus,
 }: {
   increment: IncrementData;
-  dragHandlers: ReturnType<typeof makeDragHandlers>;
+  dragHandlers: ReturnType<typeof reorderHandlers>;
   isFolded: boolean;
   onToggleFold: () => void;
   onFocus: () => void;
@@ -1312,7 +1056,7 @@ interface StoryCardProps {
   onNodeClick: (id: string) => void;
   onExpand: (id: string, descendantIds: string[]) => void;
   edit: Edit;
-  dragHandlers: ReturnType<typeof makeStoryDragHandlers>;
+  dragHandlers: ReturnType<typeof siblingDragHandlers>;
   /** Extra className applied to the outer card — shows the "insert before" drop-position indicator. */
   dropIndicatorClass?: string;
   onOpenFile: (path: string) => void;
@@ -1437,7 +1181,7 @@ function StoryExpansionPanel({ story, edit, onOpenFile }: StoryCardProps) {
       onAddScenario={() => edit(() => addedTo.map.added({ parent: addedTo.story.read_path, kind: 'scenario', name: NEW_NAMES.scenario }))}
       scenarios={holders.flatMap(({ map, story: holder }) => holder.scenarios.map((sc) => ({
         key: `${holder.file}:${sc.read_path}`,
-        drag: makeDragHandlers(scenarioDragRef, sc.read_path, () => holder.scenarios.map((s) => s.read_path), (ids) => edit(() => map.reorder(holder.scenarios, ids))),
+        drag: reorderHandlers(scenarioDragRef, sc.read_path, () => holder.scenarios.map((s) => s.read_path), (ids) => edit(() => map.reorder(holder.scenarios, ids))),
         panel: (
           <OnMapContext.Provider value={map}>
             <ScenarioPanel scenario={sc} edit={edit} />
@@ -1470,7 +1214,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit: Edit 
   const andDragRef = useRef<string | null>(null);
   const rowOf = (step: StepData, among: StepData[], dragRef: { current: string | null }, chained: boolean): StepRowShown => ({
     key: step.read_path,
-    drag: makeDragHandlers(dragRef, step.read_path, () => among.map((s) => s.read_path), (ids) => edit(() => map.reorder(among, ids))),
+    drag: reorderHandlers(dragRef, step.read_path, () => among.map((s) => s.read_path), (ids) => edit(() => map.reorder(among, ids))),
     line: <StepEditor step={step} chained={chained} />,
     chained: chained ? [] : step.ands.map((and) => rowOf(and, step.ands, andDragRef, true)),
   });

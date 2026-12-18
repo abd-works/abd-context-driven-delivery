@@ -23,23 +23,19 @@ export { NewStoryCard, StoryActorField, StoryCardControls, StoryCardHeader, Stor
 export { IncrementControls, IncrementLabelShown } from './increment-label'
 export { ScenarioNameField, ScenarioPanelShown, type StepRowShown } from './scenario-panel'
 export {
-  computeBeforeId,
   computeDisplayIds,
-  dragStartedOnInteractiveControl,
   dropIndicatorClass,
   EPIC_LIST_KEY,
   isBeingDragged,
   isDropScopeActive,
   movedInList,
-  overDropInsidePlace,
-  suppressNativeDragImage,
+  STORY_MAP_DRAG_PLACES,
   useDragVisuals,
   type DragKind,
   type DragList,
   type DragPreview,
   type DragState,
   type DragVisualControls,
-  type DropEdge,
 } from './drag-visuals'
 export { colTemplate, computeColumnLayout, hierarchyRows, useStickySubEpicRow, type ColumnLayout, type HierarchyRows } from './column-layout'
 export { EpicLaneControls, EpicLaneShown, LANE_KINDS, LaneNameField, type LaneKind } from './epic-lane'

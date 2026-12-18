@@ -980,6 +980,9 @@ with description("a language adapter"):
             with it("should be written with the nodes each pane shows open, beside the tree"):
                 expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("open-nodes.ts"))
 
+            with it("should be written with the reordering of a node among its siblings by dragging it, beside the tree"):
+                expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("sibling-drag.ts"))
+
             with it("should be what each practice's generated base view builds on"):
                 expect(self.stories_view).to(contain("export function StoriesNodeViewGenerated(props: PracticeNodeViewProps): ReactNode {\n  return <NodeView {...props} parts={{ ...storiesNodeViewParts, ...props.parts }} practice=\"stories\" />\n}"))
 

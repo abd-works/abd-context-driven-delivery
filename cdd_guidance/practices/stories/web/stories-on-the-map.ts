@@ -247,15 +247,3 @@ export function movedInOrder(before: string[], order: string[]): { moved: string
   if (moved === undefined) return undefined
   return { moved, before: order[order.indexOf(moved) + 1] }
 }
-
-// The order a drag gives siblings (ids, their paths): the node dropped put just before the node or edge it lands on
-// (beforeId), last on no edge; as it was for a node dropped on or before itself. A node dragged in from another list
-// joins this one there, which reorder then moves nowhere, since it is none of the siblings.
-export function insertedBefore(ids: string[], draggedId: string, beforeId: string | null): string[] {
-  if (beforeId === draggedId && ids.includes(draggedId)) return ids;
-  const next = ids.filter((i) => i !== draggedId);
-  if (beforeId === null) { next.push(draggedId); return next; }
-  const idx = next.indexOf(beforeId);
-  next.splice(idx === -1 ? next.length : idx, 0, draggedId);
-  return next;
-}

@@ -6,7 +6,7 @@ import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { addedAfter, epicsWithin, headedBy, holderOf, insertedBefore, movedBefore, movedInOrder, renamed } from './stories-on-the-map'
+import { addedAfter, epicsWithin, headedBy, holderOf, movedBefore, movedInOrder, renamed } from './stories-on-the-map'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, epics, stories: stories.map(story => ({ read_path: story }) as StoryData) }) as EpicData
@@ -63,13 +63,5 @@ describe('an order a drag gives siblings', () => {
 
   it('should name no node for an order that moves none', () => {
     expect(movedInOrder(['a', 'b'], ['a', 'b'])).toBeUndefined()
-  })
-
-  it('should put the node dropped before the edge it lands on, and last on no edge', () => {
-    expect([insertedBefore(['a', 'b', 'c'], 'c', 'a'), insertedBefore(['a', 'b', 'c'], 'a', null), insertedBefore(['a', 'b'], 'x', 'b')]).toEqual([['c', 'a', 'b'], ['b', 'c', 'a'], ['a', 'x', 'b']])
-  })
-
-  it('should leave the order as it was for a node dropped before itself', () => {
-    expect(insertedBefore(['a', 'b', 'c'], 'b', 'b')).toEqual(['a', 'b', 'c'])
   })
 })
