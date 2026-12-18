@@ -1463,6 +1463,10 @@ Requested (2026-12-14, the person: "we want a rule in place where bots suggest o
 
 ### (S) Lead --> List Next Strategies
 
+### (S) Lead --> Cut Cards With Strategy In Hand
+
+Requested (2026-12-18, card 3df325369ff6, the person: "isnt that part of the btreak -fix strategy did you lopad the srtategy whn using the queue ... proacrtive use of correct trategy before and during sessions"): the queue keeps the strategy a card names in front of the lead and its robots while cards are cut and worked. A card names its strategy on a line `Strategy: <name>`; the answer to queue.new_item and bot.new holds that strategy's Cards and Rules unless the chat read it with queue-planning.strategy since its last card was cut, and tells a card naming none to name one. A strategy whose file has a `**Before a second card:**` line, as bug-fix has, says it with the robot's open cards of that strategy when another is cut for it. The hand-out gives each robot its card's strategy and its other open cards, to read for a shared cause before the first.
+
 ## (E) Record Runs On Cards
 
 Every run on a card, a robot's or the lead's, is recorded when it ends, with why it stopped and a digest of its transcript, beside the card archives in `.sessions/<session>/queue-archive/runs.jsonl`, and each change the queue used to overwrite (done, reopened, interrupted, sent back) is kept as a dated event in `events.jsonl` there, so error analysis can read a card with all its runs. Requested 2026-12-16 (card 5ad6250e5a80, the person: "all runs need to be tracked starting now and even convert any missing"). Design: `.sessions/_backlog/corrections/evals-model.md` (Where the code goes) and `.context/grill-answers.md` (Run records live beside the card archives; A run ends at a stop, and the stop reason is recorded; The lead's own work on a card must be recorded as a run too). The record is built by `harness/evals/traces`, the prompt queue writes it.
