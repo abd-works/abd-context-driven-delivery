@@ -478,14 +478,14 @@ describe('an edit through the story map tools', () => {
   it("should send a new And step to its scenario's own tool, which chains it onto the last step itself", async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'scenario.new_step': madeInTree('st-and0002', 'the editor shows', 'Step') }) }, posted)), WITH_EXAMPLES)
-    await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'and', 'the editor shows')
+    await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'And', 'the editor shows')
     expect(editsSent(posted)).toEqual([['scenario.new_step', { file: FILE, read_path: SCENARIO, step_type: 'and', text: 'the editor shows' }]])
   })
 
   it('should write a new Given step through its scenario\'s own tool', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'scenario.new_step': madeInTree('st-new0002', 'the editor shows', 'Step') }) }, posted)), WITH_EXAMPLES)
-    await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'given', 'the editor shows')
+    await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'Given', 'the editor shows')
     expect(editsSent(posted)).toEqual([['scenario.new_step', { file: FILE, read_path: SCENARIO, step_type: 'given', text: 'the editor shows' }]])
   })
 
@@ -493,7 +493,7 @@ describe('an edit through the story map tools', () => {
     const made = `${STEP}/st-and0002`
     const read = `/step/${encodeURIComponent(FILE)}/${encodeURIComponent(made)}/show`
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'scenario.new_step': madeInTree(made, 'the editor shows', 'Given') }), [read]: step(made, 'And', 'the editor shows') })), WITH_EXAMPLES)
-    await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'and', 'the editor shows')
+    await newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'And', 'the editor shows')
     expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps.map(each => [each.keyword, each.ands.map(and => [and.keyword, and.text])])).toEqual([['Given', [['And', 'the editor is installed'], ['And', 'the editor shows']]]])
   })
 
@@ -2810,7 +2810,7 @@ describe('a node deleted on the page', () => {
   })
 
   it('should ask the plain question for a sub-epic whose add is still saving', () => {
-    expect(removalAsked({ removal_question: '', ...shownAdding({ parent: SUB_EPIC, kind: 'epic', name: 'New Sub-Epic', read_path: 'being-named' }, FILE) })).toBe('Delete the sub-epic "New Sub-Epic"? Are you sure?')
+    expect(removalAsked({ removal_question: '', ...shownAdding({ parent: SUB_EPIC, kind: 'epic', name: 'New Sub-Epic', read_path: 'being-named' }, FILE, 'SubEpic') })).toBe('Delete the sub-epic "New Sub-Epic"? Are you sure?')
   })
 
   it('should delete the node through its own tool once the person says yes', async () => {

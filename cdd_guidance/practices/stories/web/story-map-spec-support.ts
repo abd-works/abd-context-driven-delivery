@@ -13,7 +13,7 @@ import { ScenarioEdits, type ScenarioData } from '@practices/stories/web/generat
 import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
-import { incrementOf, newStep, type StepKeyword } from '@practices/stories/web/stories-on-the-map'
+import { incrementOf, newStep } from '@practices/stories/web/stories-on-the-map'
 import { StoryMapClient } from '@practices/stories/web/story-map-client'
 import { lanes } from '@practices/stories/web/story_ui'
 
@@ -141,7 +141,7 @@ export const enteredRemove = (client: StoryMapClient, node: NodeShown) => client
 export const newStory = (client: StoryMapClient, lane: EpicData, name: string, before?: NodeReference, increment?: IncrementData) => client.added({ parent: lane.read_path, kind: 'story', name, before: before?.read_path, increment: increment?.read_path })
 export const newSubEpic = (client: StoryMapClient, epic: EpicData, name: string, before?: NodeReference) => client.added({ parent: epic.read_path, kind: 'epic', name, before: before?.read_path })
 export const newScenario = (client: StoryMapClient, story: NodeReference, name: string) => client.added({ parent: story.read_path, kind: 'scenario', name })
-export const newStepOf = (client: StoryMapClient, scenario: ScenarioData, keyword: StepKeyword, text: string) => client.added({ ...newStep(scenario, keyword), name: text })
+export const newStepOf = (client: StoryMapClient, scenario: ScenarioData, keyword: string, text: string) => client.added({ ...newStep(scenario, keyword), name: text })
 
 // The board's server as the page reaches it: it answers each path from answers, an answer made by a function once it
 // settles, and refuses the rest as down.

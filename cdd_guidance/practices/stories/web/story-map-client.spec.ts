@@ -154,7 +154,7 @@ describe('the saying of an edit in the Story UI', () => {
   it('should say Saving while a new step saves, which draws nothing before its answer', () => {
     const server = savingUntilAnswered(WITH_EXAMPLES)
     const client = new StoryMapClient(new AnsweringApi(server.send), WITH_EXAMPLES)
-    void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'given', 'the editor shows')
+    void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'Given', 'the editor shows')
     expect(client.saving).toEqual({ state: 'saving' })
   })
 
@@ -275,7 +275,7 @@ describe('A node added in the Story UI editor shows once, where it was added', (
   it('should never show a step added twice, and show it once last under its scenario', async () => {
     const client = sentAnswering({ 'scenario.new_step': madeInTree('st-new0002', 'the board is open', 'Step') }, WITH_EXAMPLES)
     const steps = () => rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps.map(each => each.name)
-    const shown = await drawnWhileAdding(client, () => steps().filter(name => name === 'the board is open'), () => newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'given', 'the board is open'))
+    const shown = await drawnWhileAdding(client, () => steps().filter(name => name === 'the board is open'), () => newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'Given', 'the board is open'))
     expect([Math.max(...shown), steps()]).toEqual([1, ['the chat bar is open', 'the board is open']])
   })
 
@@ -310,7 +310,7 @@ describe('a new step, drawn where Python puts it with the keyword Python gives i
 
   it("should draw a new And added after a Then under the Then's ands, with the keyword And and And, But allowed, once its add answers", async () => {
     const client = adding(GIVEN_THEN, `${THEN}/st-and0002`, step(`${THEN}/st-and0002`, 'And', 'the editor shows'))
-    await newStepOf(client, scenarioOf(client), 'and', 'the editor shows')
+    await newStepOf(client, scenarioOf(client), 'And', 'the editor shows')
     expect(drawn(client)).toEqual([['Given', 'the chat bar is open', []], ['Then', 'the editor opens', [['And', 'the editor shows', ['And', 'But']]]]])
   })
 
@@ -318,32 +318,32 @@ describe('a new step, drawn where Python puts it with the keyword Python gives i
   it('should send a But through the add the scenario\'s kind declares for a But, new_step with step_type but', async () => {
     const posted: Posted[] = []
     const client = adding(GIVEN_THEN, `${THEN}/st-and0002`, null, posted)
-    await newStepOf(client, scenarioOf(client), 'but', 'the editor shows')
+    await newStepOf(client, scenarioOf(client), 'But', 'the editor shows')
     expect(editsSent(posted)).toEqual([['scenario.new_step', { file: FILE, read_path: scenarioOf(client).read_path, step_type: 'but', text: 'the editor shows' }]])
   })
 
   it('should draw a new Given added after a Given chained under it, as Python answers it', async () => {
     const client = adding(WITH_EXAMPLES, `${STEP}/st-and0002`, step(`${STEP}/st-and0002`, 'And', 'the board is open'))
-    await newStepOf(client, scenarioOf(client), 'given', 'the board is open')
+    await newStepOf(client, scenarioOf(client), 'Given', 'the board is open')
     expect(drawn(client)).toEqual([['Given', 'the chat bar is open', [['And', 'the editor is installed', ['And', 'But']], ['And', 'the board is open', ['And', 'But']]]]])
   })
 
   it('should read only the step its add made once the add answers, never the map or its file', async () => {
     const posted: Posted[] = []
     const client = adding(GIVEN_THEN, `${THEN}/st-and0002`, step(`${THEN}/st-and0002`, 'And', 'the editor shows'), posted)
-    await newStepOf(client, scenarioOf(client), 'and', 'the editor shows')
+    await newStepOf(client, scenarioOf(client), 'And', 'the editor shows')
     expect(posted.map(each => each.path)).toEqual(['/api/graph/batch', `/api${stepShow(`${THEN}/st-and0002`)}`])
   })
 
   it('should draw a new step being added last in its scenario, its keyword written as Python writes it, until its add answers', () => {
     const client = new StoryMapClient(new AnsweringApi(savingUntilAnswered(null).send), GIVEN_THEN)
-    void newStepOf(client, scenarioOf(client), 'and', 'the editor shows')
+    void newStepOf(client, scenarioOf(client), 'And', 'the editor shows')
     expect(drawn(client).at(-1)).toEqual(['And', 'the editor shows', []])
   })
 
   it("should draw a new step under the parent its add's answer names, with the keyword picked and no keywords Python has not said, when its own read is refused", async () => {
     const client = adding(GIVEN_THEN, `${THEN}/st-and0002`, null)
-    await newStepOf(client, scenarioOf(client), 'and', 'the editor shows')
+    await newStepOf(client, scenarioOf(client), 'And', 'the editor shows')
     expect(drawn(client)).toEqual([['Given', 'the chat bar is open', []], ['Then', 'the editor opens', [['And', 'the editor shows', undefined]]]])
   })
 })
@@ -489,7 +489,7 @@ describe('a node added on the page that is still saving', () => {
 
   it('should draw a step being added with no keywords Python has not said it may open with', () => {
     const client = new StoryMapClient(new AnsweringApi(savingUntilAnswered(WITH_EXAMPLES).send), WITH_EXAMPLES)
-    void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'when', 'the editor shows')
+    void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'When', 'the editor shows')
     const added = rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps.at(-1)! as Partial<StepData>
     expect([added.keyword, added.keywords_allowed]).toEqual(['When', undefined])
   })

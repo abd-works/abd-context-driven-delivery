@@ -8,7 +8,7 @@
 // being added. Every other edit is drawn by the base (RootNodes), from the lists the generated kinds say hold each node.
 import type { NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 import { RootNodes, type NodeAdded, type NodeBeingAdded } from '@cdd/harness/graph/root-nodes'
-import { childOfType, type MadeNode, type ShownOn } from '@cdd/harness/graph/root-shown-whole'
+import { childOfType, kindOfType, type MadeNode, type ShownOn } from '@cdd/harness/graph/root-shown-whole'
 import type { ChildKind } from '@cdd/cdd-node-kinds'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
@@ -72,9 +72,6 @@ export function foldedForFocus(epics: EpicData[], others: string[], delivered: (
   })]
 }
 
-// The keywords a step's line may open with.
-export type StepKeyword = 'given' | 'when' | 'then' | 'and' | 'but'
-
 export type ShownEdit = ShownOn<StoryMapData>
 
 // The story carrying story delivered by the increment carrying increment alone, or by none for null.
@@ -99,9 +96,10 @@ export function enteredOn(path: string, entry: NodeEntry): ShownEdit {
 // shows it, under the node carrying parent (the map's top for null) and ahead of the node carrying before, else last,
 // the increment carrying increment that delivers a story added in its lane, a step's keyword, whose words are its name,
 // and the path the page shows it with. A step is added last and carries no before: Python decides whether a step of any
-// keyword is chained onto the step before it, as an And or a But is (Scenario.new_step), so its add takes no place.
-type AddingOf<Kind, Before> = { parent: string | null; kind: Kind; name: string; before?: Before; increment?: string; keyword?: StepKeyword; read_path: string }
-export type Adding = AddingOf<'epic' | 'story' | 'scenario' | 'increment', string> | AddingOf<'step', never>
+// keyword is chained onto the step before it, as an And or a But is (Scenario.new_step), so its add takes no place. Its
+// keyword is one of the children its scenario's generated kind adds, as Python writes it (Given, And).
+type AddingOf<Kind, Before, Keyword> = { parent: string | null; kind: Kind; name: string; before?: Before; increment?: string; keyword?: Keyword; read_path: string }
+export type Adding = AddingOf<'epic' | 'story' | 'scenario' | 'increment', string, never> | (AddingOf<'step', never, string> & { keyword: string })
 
 // An add as asked for, kind by kind, without what Key names, such as the path the page shows it with, which the page
 // gives it once asked: a step still carries no before.
@@ -119,16 +117,32 @@ export function placedAhead(adding: Adding, before: string | undefined): Adding 
 // The node an add shows while its save runs, with only what its add says of it: its name, its type and the path the page
 // shows it with, empty lists of the nodes its kind holds under it (the base's RootNodes adding), and a step's keyword,
 // whose words are its name. Nothing Python has not said is drawn, such as a story's kind, the keywords a step may open
-// with or the question Delete asks, which Delete asks by its kind until Python's read of the node made says it.
-export function shownAdding(adding: Adding, file: string): NodeBeingAdded {
-  const type = adding.kind === 'step' ? 'Step' : adding.kind === 'epic' ? (adding.parent ? 'SubEpic' : 'Epic') : ADDED_AS[adding.kind]
-  const node = MAP_NODES.adding(type, { read_path: adding.read_path, name: adding.name, file, practice: 'stories' })
+// with or the question Delete asks, which Delete asks by what its parent's kind calls the child (a Sub-epic) until
+// Python's read of the node made says it. Its type is the child's, as its parent's generated kind declares it, or, for
+// a child no kind loads as a type, as an And step, the first type of the kind its add names, which the kinds hold where
+// the add puts it.
+export function shownAdding(adding: Adding, file: string, parentType: string): NodeBeingAdded {
+  const child = childKindOf(adding, parentType)
+  const type = kindOfType(STORIES_NODE_KINDS, child.type) ? child.type : kindOfType(STORIES_NODE_KINDS, adding.kind)!.nodeTypes[0]!
+  const node = { ...MAP_NODES.adding(type, { read_path: adding.read_path, name: adding.name, file, practice: 'stories' }), type_label: child.label }
   if (adding.kind === 'story') return { ...node, actor: '', acceptance_tests: [], scenarios_files: [] }
-  return adding.kind === 'step' ? { ...node, text: adding.name, keyword: writtenAsPython(adding.keyword ?? 'given') } : node
+  return adding.kind === 'step' ? { ...node, text: adding.name, keyword: child.type } : node
 }
 
-// A keyword picked, as Python writes a step's keyword (Given, And): the page sends it in lower case, as the tool takes it.
-const writtenAsPython = (keyword: StepKeyword): string => keyword.charAt(0).toUpperCase() + keyword.slice(1)
+// The type of the node at parent on map, the map's own for null, which a node added there is a child of; none when the
+// map holds no node there.
+export function typeUnder(map: StoryMapData, parent: string | null): string | undefined {
+  return parent === null ? map.type : MAP_NODES.found(map, parent)?.type
+}
+
+// The node adding shows while its save runs, the child its own parent adds, drawn on map under the node at parent,
+// ahead of the node at before, else last; nothing when the map holds the node it was added to no more.
+function addingDrawn(adding: Adding, file: string, parent: string | null, before: string | undefined): ShownEdit {
+  return (map, saved) => {
+    const parentType = typeUnder(map, adding.parent === null ? null : saved(adding.parent))
+    return parentType ? MAP_NODES.added(shownAdding(adding, file, parentType), parent, before)(map, saved) : map
+  }
+}
 
 // The node the add of adding made, drawn where the graph put it once its add answered (the base's addedAs), from what
 // Python read of it alone (made.data), else, when that read was refused, as it was added: ahead of the node at before;
@@ -136,21 +150,25 @@ const writtenAsPython = (keyword: StepKeyword): string => keyword.charAt(0).toUp
 // type, under the scenario's last step (Scenario.new_step), so the page guesses no place of its own.
 export function shownMade(adding: Adding, made: MadeNode, before: string | undefined): ShownEdit {
   const placed = placedAhead({ ...adding, read_path: made.read_path, increment: undefined }, before)
-  const node = (made.data as NodeAdded | null) ?? shownAdding(placed, made.file)
-  if (placed.kind !== 'step') return MAP_NODES.added(node, placed.parent, placed.before)
-  return stepMadeUnder(node, made.read_path.slice(0, Math.max(made.read_path.lastIndexOf('/'), 0)), placed.parent)
+  const read = made.data as NodeAdded | null
+  if (placed.kind !== 'step') return read ? MAP_NODES.added(read, placed.parent, placed.before) : addingDrawn(placed, made.file, placed.parent, placed.before)
+  return stepMadeUnder(placed, read, made, placed.parent)
 }
 
 // A step made drawn last under the node its path names, a step's ands or a scenario's steps, as the kinds hold a step under
 // each; under the scenario it was added to when the map holds no node at that path.
-function stepMadeUnder(step: NodeAdded, parent: string, scenario: string | null): ShownEdit {
-  return (map, saved) => MAP_NODES.added(step, MAP_NODES.found(map, saved(parent)) ? parent : scenario)(map, saved)
+function stepMadeUnder(adding: Adding, read: NodeAdded | null, made: MadeNode, scenario: string | null): ShownEdit {
+  const named = made.read_path.slice(0, Math.max(made.read_path.lastIndexOf('/'), 0))
+  return (map, saved) => {
+    const parent = MAP_NODES.found(map, saved(named)) ? named : scenario
+    return (read ? MAP_NODES.added(read, parent) : addingDrawn(adding, made.file, parent, undefined))(map, saved)
+  }
 }
 
 // A node added, as the page shows it while it is named and saved: under its parent, and in the increment it was added
 // in, when it was added in an increment's lane.
 export function shownAdded(adding: Adding, file: string): ShownEdit {
-  const placed = MAP_NODES.added(shownAdding(adding, file), adding.parent, adding.before)
+  const placed = addingDrawn(adding, file, adding.parent, adding.before)
   if (!adding.increment) return placed
   const inIncrement = delivered({ file, read_path: adding.read_path }, adding.increment)
   return (map, saved) => inIncrement(placed(map, saved), saved)
@@ -233,23 +251,20 @@ export function incrementOf(increments: IncrementData[], story: NodeReference): 
 // Which stories the Unassigned band shows: those no increment of increments delivers.
 export const unassignedIn = (increments: IncrementData[]) => (story: NodeReference): boolean => !incrementOf(increments, story)
 
-// A new step of scenario with keyword, any of the five: drawn last in the scenario at once, and put where Python puts
-// it, an And or But chained onto the scenario's last step and a Given while it has none (Scenario.new_step).
-export function newStep(scenario: ScenarioData, keyword: StepKeyword): NewNode {
+// A new step of scenario opening with keyword, one of the children its generated kind adds as Python writes them, the
+// first of them (Given) when none is named: drawn last in the scenario at once, and put where Python puts it, an And or
+// But chained onto the scenario's last step and a Given while it has none (Scenario.new_step).
+export function newStep(scenario: ScenarioData, keyword: string = scenarioKind.childKinds[0]!.type): NewNode {
   return { parent: scenario.read_path, kind: 'step', keyword }
 }
 
-// The type of node each kind of add adds, as its parent's class names its children (child_kinds), and the type of the
-// node it is added under, the map itself for one added at its top.
-const ADDED_AS = { epic: 'Epic', story: 'Story', scenario: 'Scenario', increment: 'Increment' } as const
-const ADDED_UNDER = { epic: 'Epic', story: 'Epic', scenario: 'Story', step: 'Scenario', increment: 'StoryMap' } as const
-
-// The kind of child adding is, as its parent's generated kind declares it (the base's childOfType): a step by the
-// keyword it is added with, a node at the map's top as the map's own child.
-export function childKindOf(adding: NewNode): ChildKind {
-  const parent = adding.parent === null ? 'StoryMap' : ADDED_UNDER[adding.kind]
-  const type = adding.kind === 'step' ? writtenAsPython(adding.keyword ?? 'given') : ADDED_AS[adding.kind]
-  const child = childOfType(STORIES_NODE_KINDS, parent, type)
-  if (!child) throw new Error(`A ${parent} adds no ${type}.`)
+// The kind of child adding is of a node of parentType, as that type's generated kind declares its children: a step by
+// the keyword it is added with, as Python writes it (childOfType), any other by the kind its add names, whose tools
+// add it (an epic's Epic is the sub-epic it adds, the map's Increment its increment).
+export function childKindOf(adding: NewNode, parentType: string): ChildKind {
+  const child = adding.kind === 'step'
+    ? childOfType(STORIES_NODE_KINDS, parentType, adding.keyword)
+    : kindOfType(STORIES_NODE_KINDS, parentType)?.childKinds.find(each => kindOfType(STORIES_NODE_KINDS, each.type)?.tools === adding.kind)
+  if (!child) throw new Error(`A ${parentType} adds no ${adding.kind === 'step' ? adding.keyword : adding.kind}.`)
   return child
 }

@@ -34,7 +34,7 @@ export function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit
   return (
     <ScenarioPanelShown
       header={<ScenarioHeaderControls scenario={scenario} />}
-      onAddStep={() => edit(() => map.namedAdded(newStep(scenario, 'given'), ''))}
+      onAddStep={() => edit(() => map.namedAdded(newStep(scenario), ''))}
       steps={stepsInOrder(scenario).map(rowOf)}
       examples={<ExampleTableView scenario={scenario} />}
     />

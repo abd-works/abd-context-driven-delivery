@@ -1,11 +1,11 @@
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
-import type { NodeKind } from '@cdd/cdd-node-kinds'
+import type { ChildKind, NodeKind } from '@cdd/cdd-node-kinds'
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic'
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
-import { MAP_NODES, childKindOf, delivered, enteredOn, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
+import { MAP_NODES, childKindOf, delivered, typeUnder, enteredOn, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
 
 import { BEING_NAMED, type NodeEntry, type NodeReference } from '@cdd/harness/graph/node-view'
 import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type NodeHeldNow, type Side } from '@cdd/harness/graph/root-shown-whole'
@@ -108,8 +108,9 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
   // once the add answered (placed), so a refused giving leaves the story shown where the file holds it.
   async added(added: AddingWithout<'read_path'>): Answer {
     const shown: Adding = { ...added, read_path: this.addingPath() }
+    const child = this.childAdded(shown)
     const made = (node: MadeNode, before: string | undefined) => shownMade(shown, node, before)
-    const add = this.addedAs(shown, shownAdded(shown, this.file), made, (parent, before) => this.addEdit(shown, parent, before))
+    const add = this.addedAs(shown, shownAdded(shown, this.file), made, (parent, before) => child.edit({ file: this.file, read_path: parent }, shown.name, before))
     if (shown.increment === undefined) return add
     const [answer] = await Promise.all([add, this.placed(shown)])
     return answer
@@ -122,15 +123,17 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
 
   // The new node named added, with the name typed, or the name its parent's kind gives a new one of its kind (Python's).
   namedAdded(node: NewNode, name: string): Answer {
-    return this.added({ ...node, name: name || childKindOf(node).newName })
+    return this.added({ ...node, name: name || this.childAdded(node).newName })
   }
 
-  // The edit the parent at parent adds the node shown with: the add of the child kind its parent's generated kind declares
-  // for it (childKindOf), an epic or an increment at the map's top through the map's own. Each but a step goes before
-  // the node at before, the one it was added ahead of as the graph names it now, and last when that node's own add was
-  // refused; a step's add takes no place.
-  private addEdit(shown: Adding, parent: string, before: string | undefined): BatchEdit {
-    return childKindOf(shown).edit({ file: this.file, read_path: parent }, shown.name, before)
+  // The child kind the parent node adds node as, as the parent's generated kind declares it (childKindOf), the map's own
+  // for one added at its top: its edit adds it under the parent as the graph names it now, each but a step before the
+  // node at before, the one it was added ahead of, and last when that node's own add was refused; a step's add takes no
+  // place.
+  private childAdded(node: NewNode): ChildKind {
+    const parentType = typeUnder(this.shown, node.parent)
+    if (!parentType) throw new Error(`The map holds no node at ${node.parent} to add a ${node.kind} under.`)
+    return childKindOf(node, parentType)
   }
 
   // The story added as shown given to the increment it was added in: drawn at once, sent once its add answered, and
