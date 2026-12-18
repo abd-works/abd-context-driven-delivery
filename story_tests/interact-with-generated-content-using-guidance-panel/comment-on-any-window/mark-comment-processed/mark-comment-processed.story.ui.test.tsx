@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
-import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, SessionCommentsServer } from '../session-comments-server'
+import { CHECKOUT_FLOW, EMPTY_CART_COMMENT, NOT_ANSWERING, ORDER_FILE, SessionCommentsServer } from '../session-comments-server'
 
 // How long one wait on the comments is held, and the first wait after an ask that failed (READ_AGAIN_AFTER_FAILURES_MS).
 const WAIT_ENDS_AFTER = SessionCommentsServer.WAIT_ENDS_AFTER
@@ -57,7 +57,10 @@ describe('Mark Comment Processed', () => {
 
   describe('Stop asking for the sent comments once the guidance page closes', () => {
     const server = new SessionCommentsServer()
+    let page: FilesPage
     let closed: () => void = () => undefined
+    // How many calls the page had made when it closed.
+    let callsWhenClosed = 0
     afterAll(cleanup)
 
     it("Given checkout-flow's comment *order.py:L12-L14* is sent, as a message to *checkout-chat*", () => {
@@ -68,7 +71,10 @@ describe('Mark Comment Processed', () => {
     it("Given the guidance panel waits on checkout-flow's comments with one ask held open while one is sent", async () => {
       server.holdNextWait()
       const drawn = drawnFor(server)
+      page = drawn.page
       closed = drawn.unmount
+      // order.py, which the comment is on, is shown, so a read of it that the held ask's answer started would be seen.
+      await page.open(ORDER_FILE)
       await waited(0)
       // One ask read them, and one waits on them, held by the server.
       expect(server.shows).toBe(2)
@@ -76,6 +82,7 @@ describe('Mark Comment Processed', () => {
 
     it('When the Person closes the guidance page while an ask is still on its way', async () => {
       closed()
+      callsWhenClosed = server.calls.length
       await waited(WAIT_ENDS_AFTER)
       expect(server.shows).toBe(2)
     })
@@ -85,7 +92,10 @@ describe('Mark Comment Processed', () => {
       server.process(EMPTY_CART_COMMENT.anchor)
       server.letWaitGo()
       await waited(WAIT_ENDS_AFTER * 3)
-      expect(server.shows).toBe(2)
+      // No call at all follows the close: no ask for the comments, no wait on them, no read of order.py.
+      expect(server.calls.slice(callsWhenClosed)).toEqual([])
+      // The answer of the ask let go is dropped: the comments are kept as they were read before the close.
+      expect(page.sessionComments.every.map((comment) => comment.state)).toEqual(['sent'])
       // Nothing is drawn of the answer: the page is closed.
       expect(screen.queryByLabelText('Comments')).toBeNull()
     })

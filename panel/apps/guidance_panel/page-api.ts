@@ -112,8 +112,8 @@ export class PageApi extends BrowserApi {
 
   // A read the cdd server's restart failed, once it is sent no more, fails as such (ReadFailed), so what made it makes it
   // again after its waits and never says an edit was not saved.
-  async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    const met = await this.reached(path, body, READ_SENT_THROUGH_RESTART);
+  async post<Result>(path: string, body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Result | null> {
+    const met = await this.reached(path, body, READ_SENT_THROUGH_RESTART, signal);
     const readFailed = this.readFailedOf(path, met);
     if (readFailed) throw readFailed.kind === READ_NOT_ANSWERED && isUnanswered(met) ? new ReadFailed(READ_NOT_ANSWERED, serverNotRunning(this.app, path, met.unanswered)) : readFailed;
     const { response, text: raw } = this.answered(path, met);

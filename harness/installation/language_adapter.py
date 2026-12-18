@@ -143,6 +143,8 @@ _BLANK_SCALARS = {str: "''", int: "0", float: "0", bool: "false", type(None): "n
 _RESERVED_WORDS = frozenset({"default", "function", "class", "delete", "new", "in", "void", "with", "implements", "interface", "let", "package", "private", "protected", "public", "static", "yield"})
 # The state a browser call answers, before the object takes it on.
 _ANSWERED_STATE = "answeredState"
+# What a held call's client operation takes to let go of the call (an AbortSignal), named apart from every argument.
+_SIGNAL = "signal"
 _SCHEMA_INPUTS = {"string": "text", "integer": "number", "number": "number", "boolean": "check"}
 _HINT_INPUTS = {str: "text", int: "number", float: "number", bool: "check"}
 # Carried on a reference field's type, which TypeScript writes as the referenced object's identity fields alone.
@@ -463,6 +465,10 @@ class AdapterMethod:
         repeatable = annotation_kinds.repeatable_calls
         # Whether its call can be made again with the same outcome, such as a read, as its Python operation is marked.
         self.is_repeatable = repeatable is not None and repeatable.annotates(tool.callable)
+        held = annotation_kinds.held_calls
+        # Whether its call is held open until there is news, as its Python operation is marked: a page's client then
+        # takes a signal that lets go of the call, sends it with the call, and keeps nothing answered after it.
+        self.is_held = held is not None and held.annotates(tool.callable)
         # The argument its tool takes the place of the node it adds by, as the base marks it (*Placed*); none for a tool
         # that adds no node at a place.
         self.placing = Placed.by(tool.callable)
@@ -518,7 +524,10 @@ class AdapterMethod:
             return self._posted(f"static {self.name}({parameters})", self._checked(f"api.post<{self.result}>('{self._route_path(None)}', {body})", f"'{self._route_path(None)}'"))
         address = "/".join(f"${{encodeURIComponent(this.#{Name(name).camel})}}" for name in self.identity) or None
         route = f"`{self._route_path(address)}`"
-        return self._posted(f"{self.name}({self._parameters})", self._checked(f"this.api.post<{self.result}>({route}, {body})", route))
+        if not self.is_held:
+            return self._posted(f"{self.name}({self._parameters})", self._checked(f"this.api.post<{self.result}>({route}, {body})", route))
+        parameters = ", ".join(filter(None, [self._parameters, f"{_SIGNAL}?: AbortSignal"]))
+        return self._posted(f"{self.name}({parameters})", self._checked(f"this.api.post<{self.result}>({route}, {body}, {_SIGNAL})", route))
 
     def _checked(self, call: str, route: str) -> str:
         """call, its answer checked to be the object's data where its tool answers an object's data, or a list where it
@@ -538,7 +547,8 @@ class AdapterMethod:
         """A browser call answers null once the page has shown its failure, and the object then keeps its state."""
         if self.returns_itself:
             # Named apart from every argument, as a UX control's new_interaction takes one called state.
-            return ["", f"  async {signature}: Promise<this | null> {{", f"    const {_ANSWERED_STATE} = await {call}", f"    return {_ANSWERED_STATE} ? this.changed({_ANSWERED_STATE}) : null", "  }"]
+            kept = f"{_ANSWERED_STATE} && !{_SIGNAL}?.aborted" if self.is_held else _ANSWERED_STATE
+            return ["", f"  async {signature}: Promise<this | null> {{", f"    const {_ANSWERED_STATE} = await {call}", f"    return {kept} ? this.changed({_ANSWERED_STATE}) : null", "  }"]
         return ["", f"  {signature}: Promise<{self.result} | null> {{", f"    return {call}", "  }"]
 
     def route_lines(self) -> list[str]:

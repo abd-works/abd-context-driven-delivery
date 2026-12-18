@@ -551,4 +551,71 @@ describe('A call a page holds open on what it waits on', () => {
       expect(calls.started).toBe(0);
     });
   });
+
+  // Card b4ff53a63098, second judge, finding 1: a page closed while it held a call still took on what the call answered.
+  describe('stopped while a call is held', () => {
+    it('should let go of the call through the signal it was given', async () => {
+      const signals: AbortSignal[] = [];
+      const held = new HeldCall((signal) => { signals.push(signal); return new Promise(() => undefined); }, () => true, told());
+      held.hold();
+      held.stop();
+      expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+    });
+
+    it('should tell nothing of the failure the call let go of ends with, and hold no next', async () => {
+      const said = told();
+      let started = 0;
+      const held = new HeldCall((signal) => { started += 1; return new Promise((_, fail) => signal.addEventListener('abort', () => fail(signal.reason))); }, () => true, said);
+      held.hold();
+      held.stop();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect({ started, said: said.said }).toEqual({ started: 1, said: [] });
+    });
+
+    it('should tell nothing of what the call answers after, even as nothing', async () => {
+      const said = told();
+      const calls = heldCalls([null]);
+      const held = new HeldCall(calls.call, () => true, said);
+      held.hold();
+      held.stop();
+      calls.let_go[0]!();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect({ started: calls.started, said: said.said }).toEqual({ started: 1, said: [] });
+    });
+  });
+});
+
+describe('A call a page lets go of', () => {
+  // A page's api that sends a call with the signal that lets go of it.
+  class LetGoApi extends BrowserApi {
+    constructor(send: Send) {
+      super('C:/dev/sandbox', send, async () => undefined);
+    }
+
+    async post<Result>(path: string, body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Result | null> {
+      const met = await this.reached(path, body, EVERY_SECOND_FOR_THREE, signal);
+      return (isUnanswered(met) ? 'unanswered' : met.text) as Result;
+    }
+  }
+
+  it('should send the signal with the call, so the browser closes it', async () => {
+    const sent: RequestInit[] = [];
+    const letGo = new AbortController();
+    await new LetGoApi(async (_path, init) => { sent.push(init); return new Response('answered'); }).post('/file-comments/s/show-after', {}, letGo.signal);
+    expect(sent.map((init) => init.signal)).toEqual([letGo.signal]);
+  });
+
+  it('should fail with the signal\'s reason when it is let go of as its answer comes, keeping nothing it answered', async () => {
+    const letGo = new AbortController();
+    const answered = new LetGoApi(async () => { letGo.abort(); return new Response('answered'); }).post('/file-comments/s/show-after', {}, letGo.signal);
+    await expect(answered).rejects.toBe(letGo.signal.reason);
+  });
+
+  it('should send it no more once it is let go of, though no server answered it', async () => {
+    const sent: RequestInit[] = [];
+    const letGo = new AbortController();
+    const answered = new LetGoApi(async (_path, init) => { sent.push(init); letGo.abort(); throw new TypeError('Failed to fetch'); }).post('/file-comments/s/show-after', {}, letGo.signal);
+    await expect(answered).rejects.toBe(letGo.signal.reason);
+    expect(sent.length).toBe(1);
+  });
 });

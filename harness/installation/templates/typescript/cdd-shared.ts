@@ -5,7 +5,8 @@ export type CddRequest = { params?: unknown; query?: unknown; body?: unknown }
 
 // How a browser object reaches the server: the page hands its own, so the install needs no HTTP package.
 // It answers null once it has shown the person a failure, so the object keeps its state and the page stops there.
-export type CddApi = { post<Result>(path: string, body: Record<string, unknown>): Promise<Result | null> }
+// signal, given for a call held open until there is news, lets go of the call: the api closes it and fails it with the signal's reason, so nothing it answered is kept.
+export type CddApi = { post<Result>(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Result | null> }
 
 // One tool's route, as plain data any server framework can mount.
 export type CddRoute = { path: string; run: (cdd: CddConnection, request: CddRequest) => Promise<unknown> }

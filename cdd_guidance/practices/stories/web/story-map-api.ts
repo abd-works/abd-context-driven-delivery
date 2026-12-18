@@ -113,8 +113,8 @@ export class StoryMapApi extends BrowserApi {
   // refusal is shown. A read the restart failed, once sent no more, is thrown as the base's ReadFailed, which says no
   // edit was lost, except the page's own reads of the map, which read again by themselves. A read answered that the map
   // is catching up answers no map, and says so in catchingUp.
-  async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    const met = await this.reached(path, body, this.callingAgain)
+  async post<Result>(path: string, body: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Result | null> {
+    const met = await this.reached(path, body, this.callingAgain, signal)
     const readFailed = isMapRead(path) ? null : this.readFailedOf(path, met)
     if (readFailed) throw readFailed
     const answer = answerOf<Result>(path, met)

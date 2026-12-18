@@ -221,14 +221,18 @@ export interface HeldCallTold {
 // answers it as soon as what it waits on changes, and the next is held at once while the page still wants it, never on a
 // timer. A call that failed is said and held again after waits that grow (ReadInTurn), and none is held on a hidden page
 // until it is shown again. A call answered with nothing is said once and held no more, so the page neither asks again
-// at once over and over nor stops waiting without saying so. call resolves to what it read, null when it read nothing,
-// and throws when it failed.
+// at once over and over nor stops waiting without saying so. call is given the signal that lets go of it, which its
+// api closes the call by and its generated client keeps nothing answered after; it resolves to what it read, null when
+// it read nothing, and throws when it failed. Once stopped, the call held is let go of: whatever it answers, or however
+// it fails, is told nothing and starts nothing, as on a page that was closed.
 export class HeldCall {
   readonly #calls: ReadInTurn
   #isMissing = false
+  // What lets go of the call held now; none while none is held.
+  #letGo: AbortController | null = null
 
   constructor(
-    private readonly call: () => Promise<unknown>,
+    private readonly call: (signal: AbortSignal) => Promise<unknown>,
     private readonly isWanted: () => boolean,
     private readonly told: HeldCallTold,
     failedWaits?: (failedBefore: number) => number | null,
@@ -242,28 +246,43 @@ export class HeldCall {
     if (this.#isHeld && !this.#calls.isOut) void this.#calls.asked()
   }
 
-  // Holds no more, as when nothing on the page waits any longer.
+  // Holds no more, as when nothing on the page waits any longer, and lets go of the call held now.
   stop(): void {
     this.#calls.stop()
+    this.#letGo?.abort()
   }
 
   get #isHeld(): boolean {
     return !this.#isMissing && this.isWanted()
   }
 
+  // The call held, ended as soon as it is let go of, whether or not its api closes it then.
   async #held(): Promise<boolean> {
+    const letGo = (this.#letGo = new AbortController())
+    const { signal } = letGo
+    const lettingGo = new Promise<typeof LET_GO>(resolve => signal.addEventListener('abort', () => resolve(LET_GO), { once: true }))
+    const answer = this.call(signal)
+    answer.catch(() => undefined)
     try {
-      if ((await this.call()) === null) {
+      const read = await Promise.race([answer, lettingGo])
+      if (signal.aborted) return true
+      if (read === null) {
         this.#isMissing = true
         this.told.missing()
       }
       return true
     } catch (cause) {
+      if (signal.aborted) return true
       this.told.failed(cause)
       return false
+    } finally {
+      if (this.#letGo === letGo) this.#letGo = null
     }
   }
 }
+
+// What a held call that was let go of ends with.
+const LET_GO = Symbol('let go')
 
 // How long reads of the cdd server's progress must keep failing before a page reports it: one read the server did not
 // answer in time says nothing, and the next read works.
@@ -442,7 +461,8 @@ export abstract class BrowserApi implements CddApi {
     return this.openProject
   }
 
-  abstract post<Result>(path: string, body?: Record<string, unknown>): Promise<Result | null>
+  // signal lets go of a call held open: it is closed, and fails with the signal's reason, whatever it answered.
+  abstract post<Result>(path: string, body?: Record<string, unknown>, signal?: AbortSignal): Promise<Result | null>
 
   // The headers a page adds to every call, such as the one its server asks before it takes a change.
   protected headers(): Record<string, string> {
@@ -468,24 +488,30 @@ export abstract class BrowserApi implements CddApi {
     return CUT_OFF_KINDS.includes(kind) ? new ReadFailed(kind, said.error ?? `${path} was answered ${SERVER_AWAY}: the cdd server is restarting`) : null
   }
 
-  // What the last send of the call met, once callingAgain sends it no more.
-  protected async reached(path: string, body: Record<string, unknown>, callingAgain: CallingAgain): Promise<Reached> {
-    let met = await this.reachedOnce(path, body)
+  // What the last send of the call met, once callingAgain sends it no more. Once signal lets go of the call it is
+  // closed and sent no more, and fails with the signal's reason, even when its answer came as it was let go of.
+  protected async reached(path: string, body: Record<string, unknown>, callingAgain: CallingAgain, signal?: AbortSignal): Promise<Reached> {
+    let met = await this.reachedOnce(path, body, signal)
     for (let sentAgain = 0; ; sentAgain += 1) {
       const wait = callingAgain.waitAfter(path, met, sentAgain)
       if (wait === null) return met
       if (wait) await this.pause(wait)
-      met = await this.reachedOnce(path, body)
+      if (signal?.aborted) throw signal.reason
+      met = await this.reachedOnce(path, body, signal)
     }
   }
 
-  // fetch rejects with a TypeError only when no server answered at all; any other failure is the page's own and is thrown.
-  private async reachedOnce(path: string, body: Record<string, unknown>): Promise<Reached> {
+  // fetch rejects with a TypeError only when no server answered at all; any other failure is the page's own and is thrown,
+  // as is a call let go of.
+  private async reachedOnce(path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Reached> {
     const headers = { 'Content-Type': 'application/json', ...this.headers(), ...(this.project ? { [PROJECT_HEADER]: this.project } : {}) }
     try {
-      const response = await this.send(`${API_ROOT}${path}`, { method: 'POST', headers, body: JSON.stringify(body) })
-      return { response, text: await response.text() }
+      const response = await this.send(`${API_ROOT}${path}`, { method: 'POST', headers, body: JSON.stringify(body), signal })
+      const text = await response.text()
+      if (signal?.aborted) throw signal.reason
+      return { response, text }
     } catch (unanswered) {
+      if (signal?.aborted) throw signal.reason
       if (!(unanswered instanceof TypeError)) throw unanswered
       return { unanswered }
     }

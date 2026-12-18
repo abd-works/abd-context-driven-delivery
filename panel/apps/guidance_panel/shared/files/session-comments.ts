@@ -43,7 +43,7 @@ export class SessionComments implements CommentHandling {
   follow(): () => void {
     this.followers += 1
     this.reads ??= new ReadInTurn(() => this.readOnce(), null)
-    this.waits ??= new HeldCall(() => this.waitedOn(), () => this.followers > 0 && this.isWithAChat, {
+    this.waits ??= new HeldCall(signal => this.waitedOn(signal), () => this.followers > 0 && this.isWithAChat, {
       failed: failure => this.failedToRead(failure),
       missing: () => this.page.notices.fail(WAIT_MISSING, WAITING_ON_COMMENTS),
     })
@@ -82,9 +82,10 @@ export class SessionComments implements CommentHandling {
     }
   }
 
-  // One wait on the comments, held open until they change: what it read, null when the server answered nothing.
-  private async waitedOn(): Promise<unknown> {
-    const answer = await this.client.showAfter(this.client.version)
+  // One wait on the comments, held open until they change: what it read, null when the server answered nothing. Once
+  // signal lets go of it, as when the page closes, the client keeps nothing it answers, and nothing is drawn or read.
+  private async waitedOn(signal: AbortSignal): Promise<unknown> {
+    const answer = await this.client.showAfter(this.client.version, undefined, signal)
     if (answer) this.answered()
     return answer
   }

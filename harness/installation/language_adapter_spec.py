@@ -1,6 +1,7 @@
 """A language adapter: typed code for a CDD domain object, deployed by the installer like its other channels."""
 
 import json
+from typing import Self
 from enum import Enum
 from pathlib import Path
 
@@ -682,6 +683,36 @@ with description("a language adapter"):
 
             with it("should take on the state its show operation answers, typed as the object's own data"):
                 expect(self.note).to(contain("  async show(): Promise<this | null> {\n    const answeredState = await dataAnswered(this.api.post<NoteData>("))
+
+        # Card b4ff53a63098: a page closed while it held a call open on the session's comments still took on what that
+        # call answered, and read the file shown again, on a page nobody had open any more.
+        with context("for an operation that holds its call open until there is news, annotated @waits_for_news"):
+            with before.all:
+                from harness.installation._examples.note import Note
+                from harness.mcp.mcp_annotations import waits_for_news
+
+                @agent_toolset
+                class WaitedNote(Note):
+                    @waits_for_news
+                    @mcp
+                    @agent_tool
+                    def show_after(self, version: int) -> Self:
+                        """Show the note once it changes past version."""
+                        return self
+
+                self.waited = next(path for path in _install_made_up(WaitedNote) if path.name == "waited-note.ts").read_text(encoding="utf-8")
+
+            with it("should take the signal that lets go of the call"):
+                expect(self.waited).to(contain("  async showAfter(version: number, signal?: AbortSignal): Promise<this | null> {\n"))
+
+            with it("should send the signal with the call, so the page's api closes the call once it is let go of"):
+                expect(self.waited).to(contain("/show-after`, { version }, signal)"))
+
+            with it("should keep the state it had when the answer comes after the call was let go of"):
+                expect(self.waited).to(contain("    return answeredState && !signal?.aborted ? this.changed(answeredState) : null\n"))
+
+            with it("should take no signal for an operation that answers at once"):
+                expect(self.waited).to(contain("  async show(): Promise<this | null> {\n"))
 
         with context("for an operation that edits a field"):
             with it("should not draw it again as a form"):

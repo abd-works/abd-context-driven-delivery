@@ -50,6 +50,8 @@ export class SessionCommentsServer implements CddApi {
   // How many times the page asked for every comment, read at once (file-comments.show) or waited on
   // (file-comments.show_after).
   shows = 0
+  // Every call the page made, by its path, in the order made: an ask for the comments, a wait on them, a file read.
+  readonly calls: string[] = []
   // What the comments read as, as FileComments.version answers it, and the waits held until they change.
   private version = 1
   private waits: (() => void)[] = []
@@ -128,6 +130,7 @@ export class SessionCommentsServer implements CddApi {
   }
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+    this.calls.push(path)
     if (path.startsWith('/session/') && path.endsWith('/file')) return this.file(String(body.path)) as Result
     const prefix = `/file-comments/${encodeURIComponent(CHECKOUT_FLOW_SESSION)}/`
     if (!path.startsWith(prefix)) return null

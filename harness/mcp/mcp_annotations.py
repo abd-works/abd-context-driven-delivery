@@ -35,6 +35,8 @@ class WaitsForNews(Annotation):
     all the time, so waiting would hold up every restart for the whole wait."""
 
     flag = "_waits_for_news"
+    # A page's client takes a signal for a call of it, which lets go of the call, and keeps nothing it answers after.
+    marks_held_calls = True
 
 
 waits_for_news = WaitsForNews
