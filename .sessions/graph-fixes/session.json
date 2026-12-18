@@ -15,8 +15,7 @@
         },
         "scenarios": {
           "formats": [
-            "markdown",
-            "python"
+            "markdown"
           ]
         },
         "acceptance_tests": {
@@ -48,7 +47,7 @@
       }
     },
     "clean_engineering": {
-      "enabled": false,
+      "enabled": true,
       "fidelities": {
         "modules": {
           "formats": [
@@ -71,16 +70,14 @@
     }
   },
   "guidance": {
-    "version": 124,
+    "version": 161,
     "stages": [
-      "discovery",
-      "specification",
       "implementation"
     ],
     "chips": {
       "diagram": false,
       "markdown": true,
-      "code": true
+      "code": false
     },
     "files_shown": "all",
     "rules_on": [
@@ -89,10 +86,9 @@
       "stories"
     ],
     "master_format": "",
-    "cross_file": true
+    "cross_file": false,
+    "rules_counted": false
   },
   "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
-  "overlays": [
-    "cdd_architecture"
-  ]
+  "overlays": []
 }
