@@ -96,8 +96,6 @@ export class StoryMapClient {
   // edit, so an edit shows the moment it is made and stays shown whatever the page reads meanwhile.
   private drawn: DrawnEdits<StoryMapData> | null = null
   private drawnMap: StoryMapData | null = null
-  // The number of the read the map held came from: a read started before it is dropped, as the shared sending drops it.
-  private readShown = 0
   private addedSoFar = 0
 
   // Whether an edit's save on the node at path is still running, wherever the graph names the node now; the page's
@@ -306,13 +304,10 @@ export class StoryMapClient {
     return this.drawnEdits.reading()
   }
 
+  // A read taken on: the map's client holds it unless the shared sending drops it as older than the read shown, by the
+  // sending's own numbering of the reads, which then lets it go (DrawnEdits.read).
   private readAt(state: StoryMapData, started: ReadStarted): this {
-    if (started.number < this.readShown) {
-      this.drawnEdits.abandoned(started)
-      return this
-    }
-    this.readShown = started.number
-    this.holding(state)
+    if (!this.drawnEdits.isOlderThanShown(started)) this.holding(state)
     this.drawnEdits.read(state, started)
     return this
   }

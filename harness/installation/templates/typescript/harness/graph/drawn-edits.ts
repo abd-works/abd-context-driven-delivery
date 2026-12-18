@@ -336,10 +336,17 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
     return this.#drawn.length;
   }
 
+  // Whether the read started is older than the read shown now, so its answer is dropped when it lands (read,
+  // readInto): a view that keeps what a read answered beside the drawing, as the Story UI keeps the map's client, asks
+  // here before keeping it, so one numbering of the reads decides for both.
+  isOlderThanShown(started: ReadStarted): boolean {
+    return started.number < this.#readShown;
+  }
+
   // The trees the read started answered: the edits answered since it started are drawn on it, and those still
   // unanswered over it. A read that started before the one shown now is dropped.
   read(read: Shown, started: ReadStarted): void {
-    if (started.number < this.#readShown) return this.abandoned(started);
+    if (this.isOlderThanShown(started)) return this.abandoned(started);
     this.#readsOut.delete(started.number);
     this.#readShown = started.number;
     // A read holding every edit names every node where the graph does, so the page lets go the places given before it
@@ -361,7 +368,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   // File Explorer's graph list read again after an edit only by branch, and no place was let go through a whole sitting
   // (third judge of card 5257b958bc64, fault 1); a view that missed a place counts only a whole read.
   readInto(change: Drawing<Shown>, started: ReadStarted): void {
-    if (started.number < this.#readShown) return this.abandoned(started);
+    if (this.isOlderThanShown(started)) return this.abandoned(started);
     this.#readsOut.delete(started.number);
     const holdsEveryEdit = this.#holdsEveryEdit(started);
     this.#read = this.#answeredSince(change(this.#read), started);
