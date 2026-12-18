@@ -1202,6 +1202,12 @@ describe("a story map's format badges", () => {
     expect(screen.getByText('Saved')).toBeTruthy()
   })
 
+  it('should take whether a press turns a format off from the standing Python gives it, not from its fields', async () => {
+    const posted: Posted[] = []
+    fireEvent.click((await badgesOf(standing({}, { standing: 'behind', said: 'drawio is behind. Click to write it.' }), posted)).getByRole('button', { name: /^drawio/ }))
+    await waitFor(() => expect(posted.some(each => each.path.endsWith('/activate-format'))).toBe(true))
+  })
+
   it('should turn off a format caught up when clicked', async () => {
     const posted: Posted[] = []
     fireEvent.click((await badgesOf(standing({}, {}), posted)).getByRole('button', { name: 'drawio' }))

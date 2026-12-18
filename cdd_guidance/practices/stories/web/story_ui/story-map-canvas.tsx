@@ -44,6 +44,9 @@ export function useStoryMapViewState() {
   };
 }
 
+// The standing Python gives a format active and holding every change (FormatState.standing).
+const CAUGHT_UP = 'caught-up';
+
 // One badge for each format the fidelity of the open file offers, coloured by where it stands against the session
 // graph's change log: green when it is active and has written every change, yellow when it is active and some wait,
 // red when its last write failed, grey when it is off, with the changes it has not written. Clicking a format that is
@@ -54,7 +57,8 @@ export function useStoryMapViewState() {
 function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: PageEdit<StoryMapClient> }) {
   return (
     <FormatBadges badges={map.client.formatStates.map((state) => {
-      const caughtUp = state.active && !state.behind && !state.failure;
+      // Python's standing says whether the format holds every change, and so whether a press turns it off.
+      const caughtUp = state.standing === CAUGHT_UP;
       return {
         format: state.format,
         standing: state.standing,
