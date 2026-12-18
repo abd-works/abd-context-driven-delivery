@@ -94,12 +94,18 @@ class SessionExplorer:
     @agent_tool
     @noSessionLog
     def graph_nodes_shown(self, page: str, opened: list[str], closed: list[str]) -> OpenNodesHeld:
-        """Keep the nodes the person opened and closed on page, such as knowledge-graph, by their ids, since the page last told it: a node opened whose branch was read already, so no graph_branch named it, and each node closed. A page sends them together once the person pauses, never one call for each, and an id the graph no longer holds is left out. Answers the page's open nodes, each by its practice and path, with the id of each node the graph holds at those places now, by which a page drawn on another page's trees finds them, an area of a practice's root among them."""
+        """Keep the nodes the person opened and closed on page, such as knowledge-graph, by their ids, since the page last told it: a node opened whose branch was read already, so no graph_branch named it, and each node closed. A page sends them together once the person pauses, never one call for each, and an id the graph no longer holds is left out. A node closed is kept closed, so a page whose nodes show open until closed, as the Story UI's lanes do, shows it folded again. Answers the page's open nodes and its closed nodes, each by its practice and path, with the id of each node the graph holds at those places now, by which a page drawn on another page's trees finds them, an area of a practice's root among them."""
         with self.graph.reads.taken():
             opened_nodes, closed_nodes = self._open_nodes_named(opened), self._open_nodes_named(closed)
-        kept = self.open_nodes_of(page).opened(opened_nodes).closed(closed_nodes)
+        self.open_nodes_of(page).opened(opened_nodes).closed(closed_nodes)
         with self.graph.reads.taken():
-            return OpenNodesHeld(kept.open_nodes, self._open_node_ids(page))
+            return self.open_nodes_held(page)
+
+    def open_nodes_held(self, page: str) -> OpenNodesHeld:
+        """The open and closed nodes page keeps, each with the id of the node the graph holds at its place now; read
+        while the graph's reads are held."""
+        kept = self.open_nodes_of(page)
+        return OpenNodesHeld(kept.open_nodes, self._node_ids_held(kept.open_nodes), kept.closed_nodes, self._node_ids_held(kept.closed_nodes))
 
     def open_nodes_of(self, page: str) -> OpenNodes:
         """The nodes page shows open, kept in the session's work folder and followed through the session's change log."""
@@ -124,7 +130,11 @@ class SessionExplorer:
 
     def _open_node_ids(self, page: str) -> list[str]:
         """The id of each node page shows open that the graph holds now, found by its practice and path."""
-        found = (self._node_held_at(node) for node in self.open_nodes_of(page).open_nodes)
+        return self._node_ids_held(self.open_nodes_of(page).open_nodes)
+
+    def _node_ids_held(self, nodes: list[OpenNode]) -> list[str]:
+        """The id of each of nodes the graph holds now, found by its practice and path."""
+        found = (self._node_held_at(node) for node in nodes)
         return [node.node_id for node in found if node is not None]
 
     def _node_held_at(self, open_node: OpenNode) -> Node | None:

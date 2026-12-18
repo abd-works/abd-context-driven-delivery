@@ -29,13 +29,16 @@ GROUP_IN_PATH = "/@"
 @dataclass(frozen=True)
 class OpenNodesHeld:
     """A page's open nodes as the session keeps them, each by its practice and path (open_nodes), with the id of each
-    node the graph holds at those places now (open_node_ids). A page drawn on another page's trees, as the File
-    Explorer is on the Knowledge Graph's, finds its own open nodes among them by these ids: a group the explorer tree
-    makes, such as the Story Map area, is kept at a place no entry's path names, so a page looking by place never finds
-    it (card 17d7688e8ff0)."""
+    node the graph holds at those places now (open_node_ids), and the same for the nodes it keeps closed (closed_nodes,
+    closed_node_ids), which a page whose nodes show open until closed, as the Story UI's lanes do, draws folded. A page
+    drawn on another page's trees, as the File Explorer is on the Knowledge Graph's, finds its own open nodes among them
+    by these ids: a group the explorer tree makes, such as the Story Map area, is kept at a place no entry's path names,
+    so a page looking by place never finds it (card 17d7688e8ff0)."""
 
     open_nodes: list[OpenNode]
     open_node_ids: list[str]
+    closed_nodes: list[OpenNode]
+    closed_node_ids: list[str]
 
 
 class PageNameRefused(ValueError):
@@ -93,18 +96,21 @@ class OpenNodesUnreadable(ValueError):
 
 
 class OpenNodes:
-    """*OpenNodes* is the view state of one page of a session: the nodes it shows open, by each node's practice and
+    """*OpenNodes* is the view state of one page of a session: the nodes it shows open and those it shows closed, by
+    each node's practice and path; a node it keeps neither shows as its page draws it at first, so a page whose nodes
+    show open until closed, as the Story UI's lanes do, keeps the ones folded. Each node is kept by its practice and
     path, the identity every format joins by, so a node opened in the Knowledge Graph is the same node opened in the
     File Explorer. A rename or move made since the page last asked is followed through the change log
     (``NodeChange.path_after``), never by matching names, so a node renamed stays open under its new path and one
     removed is let go with every node under it. Every app's tree reads and keeps its open nodes here, so two apps never
     disagree after an edit or a restart (refactor-sorting B3, card 17d7688e8ff0)."""
 
-    def __init__(self, page: str, open_nodes: list[OpenNode] | None = None, position: int = 0, kept_in: Path | None = None) -> None:
+    def __init__(self, page: str, open_nodes: list[OpenNode] | None = None, position: int = 0, kept_in: Path | None = None, closed_nodes: list[OpenNode] | None = None) -> None:
         if not PAGE_NAME.match(page):
             raise PageNameRefused(page)
         self._page = page
         self._open = list(dict.fromkeys(open_nodes or []))
+        self._closed = [node for node in dict.fromkeys(closed_nodes or []) if node not in self._open]
         self._position = position
         self._kept_in = kept_in
 
@@ -122,25 +128,35 @@ class OpenNodes:
 
     @property
     @data_field
+    def closed_nodes(self) -> list[OpenNode]:
+        """Each node the page shows closed, in the order it was closed."""
+        return list(self._closed)
+
+    @property
+    @data_field
     def position(self) -> int:
         """The change log's position the paths were last followed to."""
         return self._position
 
     def opened(self, nodes: list[OpenNode]) -> OpenNodes:
-        """These open nodes with each of nodes open too, kept."""
-        added = [node for node in dict.fromkeys(nodes) if node not in self._open]
-        if added:
-            self._open.extend(added)
-            self._kept()
-        return self
+        """These open nodes with each of nodes open too, and closed no longer, kept."""
+        return self._shown(self._closed, self._open, nodes)
 
     def closed(self, nodes: list[OpenNode]) -> OpenNodes:
-        """These open nodes with each of nodes closed, kept. A node under one closed stays open, as each app's tree keeps
-        it, so it shows open again when its parent opens."""
-        left = [node for node in self._open if node not in set(nodes)]
-        if len(left) != len(self._open):
-            self._open = left
-            self._kept()
+        """These open nodes with each of nodes closed, and open no longer, kept. A node under one closed stays open, as
+        each app's tree keeps it, so it shows open again when its parent opens."""
+        return self._shown(self._open, self._closed, nodes)
+
+    def _shown(self, left: list[OpenNode], joined: list[OpenNode], nodes: list[OpenNode]) -> OpenNodes:
+        """Each of nodes taken out of left and added to joined, kept when that changed either."""
+        named = list(dict.fromkeys(nodes))
+        taken = [node for node in left if node in set(named)]
+        added = [node for node in named if node not in joined]
+        if not taken and not added:
+            return self
+        left[:] = [node for node in left if node not in set(taken)]
+        joined.extend(added)
+        self._kept()
         return self
 
     def followed(self, changes: ChangeLog) -> OpenNodes:
@@ -151,13 +167,15 @@ class OpenNodes:
         last = changes.last_position
         if last == self._position:
             return self
-        nodes: list[OpenNode] = list(self._open)
+        open_nodes: list[OpenNode] = list(self._open)
+        closed_nodes: list[OpenNode] = list(self._closed)
         for change in changes.after(self._position):
-            nodes = [after for after in (node.after(change) for node in nodes) if after is not None]
-        followed = list(dict.fromkeys(nodes))
+            open_nodes = _after(change, open_nodes)
+            closed_nodes = _after(change, closed_nodes)
+        followed_open, followed_closed = list(dict.fromkeys(open_nodes)), list(dict.fromkeys(closed_nodes))
         self._position = last
-        if followed != self._open:
-            self._open = followed
+        if followed_open != self._open or followed_closed != self._closed:
+            self._open, self._closed = followed_open, followed_closed
             self._kept()
         return self
 
@@ -165,12 +183,13 @@ class OpenNodes:
         if self._kept_in is None:
             return
         self._kept_in.parent.mkdir(parents=True, exist_ok=True)
-        self._kept_in.write_text(json.dumps({"open_nodes": [{"practice": node.practice, "path": node.path} for node in self._open], "position": self._position}, indent=2), encoding="utf-8")
+        self._kept_in.write_text(json.dumps({"open_nodes": _written(self._open), "closed_nodes": _written(self._closed), "position": self._position}, indent=2), encoding="utf-8")
 
     @classmethod
     def kept(cls, page: str, folder: Path, position: int) -> OpenNodes:
         """The open nodes of page as folder keeps them, ``{page}.json``; none open, followed from position, when folder
-        keeps none. A file that no longer reads as written is refused, naming it (OpenNodesUnreadable)."""
+        keeps none. A file kept before pages kept closed nodes reads with none closed; one that no longer reads as written
+        is refused, naming it (OpenNodesUnreadable)."""
         if not PAGE_NAME.match(page):
             raise PageNameRefused(page)
         file = folder / f"{page}.json"
@@ -178,9 +197,22 @@ class OpenNodes:
             return cls(page, [], position, file)
         try:
             held = json.loads(file.read_text(encoding="utf-8"))
-            return cls(page, [OpenNode(str(node["practice"]), str(node["path"])) for node in held["open_nodes"]], int(held["position"]), file)
+            return cls(page, _read(held["open_nodes"]), int(held["position"]), file, _read(held.get("closed_nodes", [])))
         except (ValueError, KeyError, TypeError) as unread:
             raise OpenNodesUnreadable(file, str(unread)) from unread
+
+
+def _after(change, nodes: list[OpenNode]) -> list[OpenNode]:
+    """nodes as change leaves them, each one it removed let go."""
+    return [after for after in (node.after(change) for node in nodes) if after is not None]
+
+
+def _written(nodes: list[OpenNode]) -> list[dict[str, str]]:
+    return [{"practice": node.practice, "path": node.path} for node in nodes]
+
+
+def _read(held: list[dict]) -> list[OpenNode]:
+    return [OpenNode(str(node["practice"]), str(node["path"])) for node in held]
 
 
 class PagesOpenNodes:

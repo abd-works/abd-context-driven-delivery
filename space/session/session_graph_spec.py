@@ -314,16 +314,19 @@ with description("a session's graph"):
                 node_id = _entry_named(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE], "Ticket").node.node_id
                 session.graph_nodes_shown("file-explorer", [node_id], [])
                 opened = session.graph_trees([TICKET_FILE], page="file-explorer").open_node_ids
-                session.graph_nodes_shown("file-explorer", [], [node_id])
-                return node_id, opened, session.graph_trees([TICKET_FILE], page="file-explorer").open_node_ids
+                closed = session.graph_nodes_shown("file-explorer", [], [node_id])
+                return node_id, opened, session.graph_trees([TICKET_FILE], page="file-explorer").open_node_ids, closed.closed_node_ids
 
-            self.node_id, self.open_while_opened, self.open_after = _read_once(opened_then_closed)
+            self.node_id, self.open_while_opened, self.open_after, self.closed_after = _read_once(opened_then_closed)
 
         with it("should answer the node open among the trees read for that page once it was opened"):
             expect(self.open_while_opened).to(equal([self.node_id]))
 
         with it("should answer no node open among the trees read for that page once it was closed"):
             expect(self.open_after).to(equal([]))
+
+        with it("should answer the node closed on that page, by the id the graph holds it at, once it was closed"):
+            expect(self.closed_after).to(equal([self.node_id]))
 
     # The person found it live (card 17d7688e8ff0): the Story Map area, at its root's path, was kept open as the stories
     # root, so a reload showed it closed with every epic under it hidden, and closing it closed the root.

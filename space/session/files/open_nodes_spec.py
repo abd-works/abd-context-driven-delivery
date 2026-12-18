@@ -120,6 +120,45 @@ with description("the nodes one page of a session shows open"):
             with it("should leave the open node of its own practice where it is"):
                 expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("orders", "orders/pay", "returns")))
 
+    with context("with nodes closed on a page that shows its nodes open until closed, as the Story UI shows its lanes"):
+        with before.each:
+            self.pages.of("story-ui-lanes").closed(_open("orders", "returns"))
+
+        with it("should hold each closed, in the order closed"):
+            expect(self.pages.of("story-ui-lanes").closed_nodes).to(equal(_open("orders", "returns")))
+
+        with it("should hold none of them open"):
+            expect(self.pages.of("story-ui-lanes").open_nodes).to(equal([]))
+
+        with it("should hold a node opened again open and no longer closed"):
+            lanes = self.pages.of("story-ui-lanes").opened(_open("orders"))
+            expect([lanes.open_nodes, lanes.closed_nodes]).to(equal([_open("orders"), _open("returns")]))
+
+        with it("should keep them for the page opened again after a restart"):
+            expect(PagesOpenNodes(self.folder, self.log).of("story-ui-lanes").closed_nodes).to(equal(_open("orders", "returns")))
+
+        with context("that a node is renamed"):
+            with before.each:
+                _edit(self.log, "orders", "rename", {"name": "Purchases"})
+
+            with it("should hold it closed under the new path"):
+                expect(self.pages.of("story-ui-lanes").closed_nodes).to(equal(_open("purchases", "returns")))
+
+        with context("that a node is removed"):
+            with before.each:
+                _edit(self.log, "orders", "remove")
+
+            with it("should let it go"):
+                expect(self.pages.of("story-ui-lanes").closed_nodes).to(equal(_open("returns")))
+
+    with context("with a page kept before it kept closed nodes"):
+        with before.each:
+            (self.folder / "knowledge-graph.json").write_text(json.dumps({"open_nodes": [{"practice": "stories", "path": "orders"}], "position": 0}), encoding="utf-8")
+
+        with it("should read it with its open nodes and none closed"):
+            kept = PagesOpenNodes(self.folder, self.log).of("knowledge-graph")
+            expect([kept.open_nodes, kept.closed_nodes]).to(equal([_open("orders"), []]))
+
     with context("with a page whose kept file no longer reads as written"):
         with before.each:
             (self.folder / "story-ui.json").write_text("not json", encoding="utf-8")
