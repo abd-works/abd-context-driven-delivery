@@ -3,8 +3,7 @@
  * (card d43554867841, from the review of card 60dfd59f4774): the page reads the map every two seconds, and a read that
  * fails, or answers after a newer one and is dropped, never lands. The Knowledge Graph kept each edit answered after such a
  * read started for good; the Story UI holds it no longer, since a read that ends without landing, failed or the same as
- * the map held, lets go of every edit answered since it started. A plain spec beside the client, since the Story UI's
- * vitest does not read story_tests yet.
+ * the map held, lets go of every edit answered since it started. A plain spec beside the client (story-map-client.ts).
  *
  * Story: Edit Story Map In Practice Explorer (.context/story-map.md, Edit Nodes In Practice Windows).
  */
@@ -14,13 +13,9 @@ import type { BatchEdit } from '@cdd/cdd-shared'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { StoryMapApi } from './story-map-api'
 import { StoryMapClient } from '@practices/stories/web/story-map-client'
 import { lanes } from '@practices/stories/web/story_ui'
-
-const FILE = '.context/story-map.md'
-const node = (path: string, name: string, type: string) => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, removal_question: '', path, read_path: path, source: null, practice: 'stories', file: FILE, file_named_by_tools: FILE, description_text: '' })
-const story = (path: string, name: string) => ({ ...node(path, name, 'Story'), story_type: 'user', actor: '', scenarios: [], acceptance_tests: [], scenarios_files: [] })
+import { AnsweringApi, batchAnswered, FILE, json, node, story } from './story-map-spec-support'
 
 // The story card Add Book To Cart under the epic Sell Books, as the story map tools send it.
 const SELL_BOOKS: StoryMapData = {
@@ -36,17 +31,13 @@ const SELL_BOOKS: StoryMapData = {
 }
 const RENAMED = 'Add A Book To The Cart'
 const renamedIn = (map: StoryMapData): StoryMapData => JSON.parse(JSON.stringify(map).replace('"Add Book To Cart"', `"${RENAMED}"`))
-const json = (answer: unknown) => new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
-
-// graph.batch's answer to edits: each made, as the graph answers an edit it made.
-const batchAnswered = (edits: BatchEdit[]) => ({ edits: edits.map((edit, at) => ({ tool: edit.tool, position: at + 1, failure: '', refusal: '', told: {}, made: [], changed: [] })), answer: null, failed: false, files_written: [FILE], files_waiting: [], formats_written: ['markdown'], first_position: 1, last_position: edits.length })
 
 // The page's map, whose server answers each read with SELL_BOOKS, or fails it when readsFail, and graph.batch's rename
 // once the spec lets it.
 function mapSavingUntilAnswered(readsFail = false) {
   let answerRename: () => void = () => {}
   const renameAnswered = new Promise<void>(resolve => { answerRename = resolve })
-  const api = new StoryMapApi(() => {}, async (path: string, init: RequestInit) => {
+  const api = new AnsweringApi(async (path: string, init: RequestInit) => {
     if (path.endsWith('/show')) {
       if (readsFail) throw new TypeError('fetch failed')
       return json(SELL_BOOKS)
