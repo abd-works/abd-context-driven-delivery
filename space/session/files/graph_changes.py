@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Callable
 
 from harness.graph.change_log import ChangeLog
 from harness.installation.data_class import data_fields
+from space.session.files.file_manager import FileText
 
 
 @data_fields
@@ -27,16 +29,34 @@ class ChangedNode:
 class GraphChanges:
     """The change log's last position, which the page waits past next, and each node changed after the position the page
     asked about, in the order the edits were made. A position past the one asked about with no node changed means the
-    log no longer holds those edits, so the page reads its trees whole again."""
+    log no longer holds those edits, so the page reads its trees whole again. files_changed names each file the page
+    shows whole whose content is no longer the version it read, such as one a chat's editor or the person's wrote
+    outside the node tools, which the change log never names."""
 
     position: int
     changed: list[ChangedNode]
+    files_changed: list[str] = field(default_factory=list)
 
     @classmethod
-    def of(cls, changes: ChangeLog, position: int) -> GraphChanges:
-        """The changes changes keeps after position; with a position below 0, as a page asks before it waits, the last
-        position alone."""
+    def of(cls, changes: ChangeLog, position: int, files_changed: list[str] | None = None) -> GraphChanges:
+        """The changes changes keeps after position, with the files shown whole found changed; with a position below 0,
+        as a page asks before it waits, the last position alone."""
         last = changes.last_position
         if position < 0:
             return cls(last, [])
-        return cls(last, [ChangedNode(change.practice, change.node_path, change.path_after(change.node_path), list(dict.fromkeys([change.file, *change.held_in.values()]))) for change in changes.after(position)])
+        return cls(last, [ChangedNode(change.practice, change.node_path, change.path_after(change.node_path), list(dict.fromkeys([change.file, *change.held_in.values()]))) for change in changes.after(position)], list(files_changed or []))
+
+
+class FilesShownWhole:
+    """The files a page shows whole, each named from the project with the version of its content the page read
+    (``FileText.version``), looked at while the page waits for its graph's edits: a file written outside the node tools,
+    by a chat's editor or the person's, never reaches the change log, so the page learns of it only here (card
+    b4ff53a63098). A look reads each file again, a few files a second while a page waits."""
+
+    def __init__(self, versions: dict[str, str], read: Callable[[str], FileText]) -> None:
+        self._versions = dict(versions)
+        self._read = read
+
+    def changed(self) -> list[str]:
+        """Each file whose content is not the version the page read, a file gone since among them."""
+        return [file for file, version in self._versions.items() if self._read(file).version != version]

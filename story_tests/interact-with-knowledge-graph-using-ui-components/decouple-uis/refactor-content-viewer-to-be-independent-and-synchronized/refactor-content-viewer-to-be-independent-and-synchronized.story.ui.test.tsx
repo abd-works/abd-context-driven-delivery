@@ -173,4 +173,57 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
       expect([reads(hub), page.nodes.chosen.ids]).toEqual([readBefore, [ADD_ONE_BOOK_ID]])
     })
   })
+
+  // Card b4ff53a63098, the judge's first fault: a file shown whole that a chat's editor wrote, outside the node tools,
+  // was never read again, since the change log names no such write.
+  describe('A file shown whole is read again once written outside the node tools', () => {
+    // notes.md as the session reads it now, at the version its text gives it.
+    let notes = '# Notes as the session read them\n'
+    const versionOf = (text: string) => `v:${text.length}:${text}`
+    // The page's held call on the session's graph, and what answers it once the chat's editor writes the file.
+    const held: { answer: (answer: unknown) => void; shownWhole: Record<string, string> }[] = []
+    const answered = (path: string, body: Record<string, unknown>): unknown => {
+      if (path.endsWith('/file')) return { path: 'notes.md', text: notes, version: versionOf(notes), language: 'markdown', rendered_form: 'markdown', comments: [], folds: [], violations: [], changes: [], callouts: [], steps: [], reaches: [], outline_fold_lines: [] }
+      if (!path.endsWith('/graph-changes-after')) return graphAnswered(path)
+      if (Number(body.position) < 0) return { position: 0, changed: [], files_changed: [] }
+      const shownWhole = (body.shown_whole ?? {}) as Record<string, string>
+      if (shownWhole['notes.md'] !== undefined && shownWhole['notes.md'] !== versionOf(notes)) return { position: 0, changed: [], files_changed: ['notes.md'] }
+      return new Promise(answer => void held.push({ answer, shownWhole }))
+    }
+    const hub = new WindowsHub({ 'file-explorer': 'off', 'content-viewer': 'off' }, answered)
+    let page: FilesPage
+    let stop = (): void => undefined
+    let readsBefore = 0
+    const fileReads = () => hub.asked.filter(path => path.endsWith('/file')).length
+
+    afterAll(() => stop())
+
+    it('Given the Content Viewer shows the file notes.md whole, as the session read it', async () => {
+      page = newPage(hub)
+      stop = fileExplorerOn(page)
+      await page.open('notes.md')
+      await waitFor(() => expect(held.some(call => call.shownWhole['notes.md'] === versionOf(notes))).toBe(true))
+      readsBefore = fileReads()
+      expect(page.state.file?.text).toBe('# Notes as the session read them\n')
+    })
+
+    it("When a chat's editor writes notes.md, which no node tool wrote, so the change log names nothing", () => {
+      notes = '# Notes as the chat wrote them\n'
+      for (const call of held.splice(0)) call.answer({ position: 0, changed: [], files_changed: call.shownWhole['notes.md'] ? ['notes.md'] : [] })
+    })
+
+    it("Then the page's one call held open on the session's graph names notes.md changed, and the Content Viewer reads it again and shows what the chat wrote", async () => {
+      await waitFor(() => expect(page.state.file?.text).toBe('# Notes as the chat wrote them\n'))
+      expect(fileReads()).toBe(readsBefore + 1)
+    })
+
+    it('And nothing is read on a timer or on a return to the window', async () => {
+      // The call held while the file was read again is let go of, and the next carries the version read now.
+      await waitFor(() => expect(held.at(-1)?.shownWhole).toEqual({ 'notes.md': versionOf(notes) }))
+      const asked = hub.asked.length
+      act(() => void window.dispatchEvent(new Event('focus')))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect([hub.asked.length, held.length]).toEqual([asked, 2])
+    })
+  })
 })

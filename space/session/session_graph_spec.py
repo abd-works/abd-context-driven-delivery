@@ -601,6 +601,36 @@ with description("a session's graph"):
                 with patch("space.session.files.session_explorer.GRAPH_CHANGES_WAIT_SECONDS", 0.01):
                     expect(self.session.graph_changes_after(2)).to(equal(GraphChanges(2, [])))
 
+        # Card b4ff53a63098, the judge's first fault: a file the Content Viewer shows whole that a chat's editor or the
+        # person's wrote, outside the node tools, never reaches the change log, so the page waited past it for ever.
+        with context("showing a file whole that was written outside the node tools"):
+            with before.all:
+                self.shown = Path(self.session.work_root) / "notes-shown-whole.md"
+                self.shown.write_text("as the page read it\n", encoding="utf-8")
+                self.read = self.session.read_file("work/notes-shown-whole.md")
+
+            with it("should answer the file at once, when it holds another version than the page read"):
+                self.shown.write_text("as a chat's editor wrote it\n", encoding="utf-8")
+                with patch("space.session.files.session_explorer.GRAPH_CHANGES_WAIT_SECONDS", 5):
+                    expect(self.session.graph_changes_after(2, {self.read.path: self.read.version})).to(equal(GraphChanges(2, [], [self.read.path])))
+
+            with it("should answer the file as soon as it is written while the page waits"):
+                now = self.session.read_file("work/notes-shown-whole.md")
+                writing = threading.Timer(0.02, lambda: self.shown.write_text("written while the page waits\n", encoding="utf-8"))
+                with patch("space.session.files.session_explorer.GRAPH_CHANGES_WAIT_SECONDS", 5), patch("space.session.files.session_explorer.FILES_SHOWN_LOOKED_AT_SECONDS", 0.01):
+                    writing.start()
+                    expect(self.session.graph_changes_after(2, {now.path: now.version})).to(equal(GraphChanges(2, [], [now.path])))
+
+            with it("should name no file while each holds the version the page read"):
+                now = self.session.read_file("work/notes-shown-whole.md")
+                with patch("space.session.files.session_explorer.GRAPH_CHANGES_WAIT_SECONDS", 0.01):
+                    expect(self.session.graph_changes_after(2, {now.path: now.version})).to(equal(GraphChanges(2, [])))
+
+            with it("should name a file shown that is gone since the page read it"):
+                self.shown.unlink()
+                with patch("space.session.files.session_explorer.GRAPH_CHANGES_WAIT_SECONDS", 5):
+                    expect(self.session.graph_changes_after(2, {self.read.path: self.read.version})).to(equal(GraphChanges(2, [], [self.read.path])))
+
     with context("made for a checkout whose session kept a change log in its own folder"):
         with before.all:
             self.home = ExampleHome()

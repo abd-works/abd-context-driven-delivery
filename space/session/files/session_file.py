@@ -249,6 +249,13 @@ class SessionFile:
 
     @property
     @data_field
+    def version(self) -> str:
+        """The version of the file's content as read, a hash of its bytes, as read_file answers it: what a page that shows
+        the file whole hands session.graph_changes_after, which answers once the file holds another."""
+        return self._text.version
+
+    @property
+    @data_field
     def rendered_form(self) -> str:
         """The form a viewer opens the file rendered in, beside its source, such as markdown; none for a file it shows
         only as source."""

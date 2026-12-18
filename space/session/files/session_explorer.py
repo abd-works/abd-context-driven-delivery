@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
@@ -12,7 +13,7 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource, ViolationTotals
 from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
-from space.session.files.graph_changes import GraphChanges
+from space.session.files.graph_changes import FilesShownWhole, GraphChanges
 from harness.graph.open_nodes import OpenNode, OpenNodes, OpenNodesHeld, PagesOpenNodes
 from space.session.files.file_range import Range
 from space.session.files.node_spans import NodeSpans
@@ -20,12 +21,16 @@ from space.session.files.node_spans import NodeSpans
 # How long a page's call waiting for an edit of the session's graph waits with none before it answers, as a page's wait
 # for its guidance selection does (GUIDANCE_WAIT_SECONDS).
 GRAPH_CHANGES_WAIT_SECONDS = 25
+# How often a call waiting for an edit looks at the files its page shows whole, which a write outside the node tools
+# changes without a word in the change log.
+FILES_SHOWN_LOOKED_AT_SECONDS = 1.0
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from space.session.practices.guidance_selection import GuidanceSelection
     from space.session.session_graph import SessionGraph
     from space.session.files.session_file import SessionFile
+    from space.session.files.session_files import SessionFiles
     from space.session.session_paths import SessionPaths
 
 
@@ -44,6 +49,7 @@ class SessionExplorer:
     session_graph: SessionGraph
     guidance: GuidanceSelection
     file: Callable[[str], SessionFile]
+    session_files: SessionFiles
     # The open nodes of each page of this session, read once a page first asks (open_nodes_of).
     _pages_open_nodes: PagesOpenNodes | None = None
 
@@ -184,12 +190,16 @@ class SessionExplorer:
     @mcp
     @agent_tool
     @noSessionLog
-    def graph_changes_after(self, position: int) -> GraphChanges:
-        """Return the nodes edited in this session's graph since the change log stood at position, with its last position, once an edit is past position: at once when one already is, else as soon as an edit lands, else after GRAPH_CHANGES_WAIT_SECONDS with none. A position below 0 answers the last position at once, with no node. A page showing the graph holds one such call open, so a node a chat edits shows there in a fraction of a second; it reads again only the entries of its tree the changed paths sit in."""
+    def graph_changes_after(self, position: int, shown_whole: dict[str, str] | None = None) -> GraphChanges:
+        """Return the nodes edited in this session's graph since the change log stood at position, with its last position, once an edit is past position: at once when one already is, else as soon as an edit lands, else after GRAPH_CHANGES_WAIT_SECONDS with none. shown_whole names each file the page shows whole, from the project, by the version read_file or file answered for it: the call answers too once one of them holds another version or is gone, naming it under files_changed, since a file written outside the node tools, by a chat's editor or the person's, never reaches the change log. A position below 0 answers the last position at once, with no node. A page showing the graph holds one such call open, so a node a chat edits shows there in a fraction of a second; it reads again only the entries of its tree the changed paths sit in, and each file shown whole that changed."""
         changes = self.session_graph.changes
-        if position >= 0:
-            changes.wait_past(position, GRAPH_CHANGES_WAIT_SECONDS)
-        return GraphChanges.of(changes, position)
+        if position < 0:
+            return GraphChanges.of(changes, position)
+        shown = FilesShownWhole(shown_whole or {}, self.session_files.read)
+        deadline = time.monotonic() + GRAPH_CHANGES_WAIT_SECONDS
+        while not (changed := shown.changed()) and changes.last_position <= position and (left := deadline - time.monotonic()) > 0:
+            changes.wait_past(position, min(left, FILES_SHOWN_LOOKED_AT_SECONDS) if shown_whole else left)
+        return GraphChanges.of(changes, position, changed)
 
     @idempotent
     @mcp

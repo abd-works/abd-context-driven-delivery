@@ -34,3 +34,10 @@ section: body
 *Given* the Content Viewer is a child, showing the story Add one book  
 *When* a window of another page selects Add one book again  
 *Then* the Content Viewer reads nothing again and still shows Add one book
+
+#### Scenario: A file shown whole is read again once written outside the node tools
+
+*Given* the Content Viewer shows the file notes.md whole, as the session read it  
+*When* a chat's editor writes notes.md, which no node tool wrote, so the change log names nothing  
+*Then* the page's one call held open on the session's graph names notes.md changed, and the Content Viewer reads it again and shows what the chat wrote  
+  *And* nothing is read on a timer or on a return to the window

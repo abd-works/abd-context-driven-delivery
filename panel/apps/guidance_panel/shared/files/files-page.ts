@@ -238,7 +238,10 @@ export class FilesPage {
     const stopCallouts = this.followFilters()
     const elsewhere = new EditsMadeElsewhere(this.shownContent)
     const { leave } = this.changes.join(elsewhere)
+    // A file shown whole opened or read again: the page's one call on the session's graph is asked with it.
+    const stopShownWhole = this.store.subscribe(() => this.changes.shownWholeChanged())
     return () => {
+      stopShownWhole()
       stopGraph()
       stopTree()
       stopCallouts()

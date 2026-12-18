@@ -101,7 +101,7 @@ function shownRecorded(told: string[]): ChangesShown<ChangedNodeData> {
 }
 
 async function settled(): Promise<void> {
-  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+  for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
 }
 
 describe("a page following the edits of its session's graph", () => {
@@ -117,7 +117,7 @@ describe("a page following the edits of its session's graph", () => {
     await settled();
     treeJoined.leave();
     listJoined.leave();
-    expect({ tree, list, asked }).toEqual({ tree: ['sell-books/fill-cart'], list: ['sell-books/fill-cart'], asked: [-1, 7] });
+    expect({ tree, list, asked }).toEqual({ tree: ['sell-books/fill-cart'], list: ['sell-books/fill-cart'], asked: [-1, 7, 8] });
   });
 
   it('should ask where the change log stands, then wait past it', async () => {
@@ -265,6 +265,94 @@ describe('a following whose read the cdd server failed as it restarted', () => {
     await turnsPassed();
     joined.leave();
     expect({ failed, asked }).toEqual({ failed: [], asked: [-1, -1, 7] });
+  });
+});
+
+// Card b4ff53a63098, the judge's first fault: a file the Content Viewer shows whole that a chat's editor or the person's
+// wrote, outside the node tools, never reaches the change log, so the page waited past it for ever.
+describe('a page showing a file whole that is written outside the node tools', () => {
+  // A session answering each answer in turn, recording each call's position and the files it was sent, then holding the
+  // call open until it is answered by hand (held).
+  function sessionSent(answers: GraphChangesData[], sent: { position: number; shownWhole: Record<string, unknown> | null | undefined }[], held: { answer: (answer: GraphChangesData) => void }[]): () => SessionClientGenerated {
+    const session = {
+      graphChangesAfter: async (position: number, shownWhole?: Record<string, unknown> | null) => {
+        sent.push({ position, shownWhole });
+        return answers.shift() ?? new Promise<GraphChangesData>((resolve) => void held.push({ answer: resolve }));
+      },
+    } as unknown as SessionClientGenerated;
+    return () => session;
+  }
+
+  // A pane showing files whole by the version it read, recording the files it was told changed.
+  function paneShowing(versions: Record<string, string>, told: string[][]): ChangesShown<ChangedNodeData> {
+    return { ...shownRecorded([]), shownWhole: () => versions, filesChanged: async (files) => void told.push(files) };
+  }
+
+  it('should send each file a pane shows whole with the version it read, and tell the pane each file the answer names', async () => {
+    const sent: { position: number; shownWhole: Record<string, unknown> | null | undefined }[] = [];
+    const told: string[][] = [];
+    const followed = new GraphChangesFollowed(sessionSent([{ position: 7, changed: [], files_changed: [] }, { position: 7, changed: [], files_changed: ['notes.md'] }], sent, []), () => undefined, 'the Graph app');
+    const joined = followed.join(paneShowing({ 'notes.md': 'v1' }, told));
+    await settled();
+    joined.leave();
+    expect({ told, sent: sent.slice(1, 2) }).toEqual({ told: [['notes.md']], sent: [{ position: 7, shownWhole: { 'notes.md': 'v1' } }] });
+  });
+
+  it('should send a file told changed no more until the pane holds another version of it', async () => {
+    const sent: { position: number; shownWhole: Record<string, unknown> | null | undefined }[] = [];
+    const versions: Record<string, string> = { 'notes.md': 'v1' };
+    const followed = new GraphChangesFollowed(sessionSent([{ position: 7, changed: [], files_changed: [] }, { position: 7, changed: [], files_changed: ['notes.md'] }], sent, []), () => undefined, 'the Graph app');
+    const joined = followed.join(paneShowing(versions, []));
+    await settled();
+    const whileStale = sent[2]?.shownWhole;
+    versions['notes.md'] = 'v2';
+    followed.shownWholeChanged();
+    await settled();
+    joined.leave();
+    expect({ whileStale, readAgain: sent[3]?.shownWhole }).toEqual({ whileStale: {}, readAgain: { 'notes.md': 'v2' } });
+  });
+
+  it('should ask again at once with a file the pane opened while a call was held, from the same position', async () => {
+    const sent: { position: number; shownWhole: Record<string, unknown> | null | undefined }[] = [];
+    const versions: Record<string, string> = {};
+    const followed = new GraphChangesFollowed(sessionSent([{ position: 7, changed: [], files_changed: [] }], sent, []), () => undefined, 'the Graph app');
+    const joined = followed.join(paneShowing(versions, []));
+    await settled();
+    versions['notes.md'] = 'v1';
+    followed.shownWholeChanged();
+    await settled();
+    joined.leave();
+    expect(sent.slice(1)).toEqual([{ position: 7, shownWhole: {} }, { position: 7, shownWhole: { 'notes.md': 'v1' } }]);
+  });
+
+  it('should ask nothing again while the files shown are those the held call carries', async () => {
+    const sent: { position: number; shownWhole: Record<string, unknown> | null | undefined }[] = [];
+    const followed = new GraphChangesFollowed(sessionSent([{ position: 7, changed: [], files_changed: [] }], sent, []), () => undefined, 'the Graph app');
+    const joined = followed.join(paneShowing({ 'notes.md': 'v1' }, []));
+    await settled();
+    followed.shownWholeChanged();
+    await settled();
+    joined.leave();
+    expect(sent.length).toBe(2);
+  });
+
+  it('should tell the edits a held call answered after it was asked again, when the next call names them', async () => {
+    const sent: { position: number; shownWhole: Record<string, unknown> | null | undefined }[] = [];
+    const held: { answer: (answer: GraphChangesData) => void }[] = [];
+    const told: string[] = [];
+    const versions: Record<string, string> = {};
+    const followed = new GraphChangesFollowed(sessionSent([{ position: 7, changed: [], files_changed: [] }], sent, held), () => undefined, 'the Graph app');
+    const joined = followed.join({ ...paneShowing(versions, []), changedAt: async (nodes) => void told.push(nodes.map((node) => node.path).join(',')) });
+    await settled();
+    versions['notes.md'] = 'v1';
+    followed.shownWholeChanged();
+    await settled();
+    held[0]!.answer({ position: 8, changed: [changed('sell-books', 'sell-books')], files_changed: [] });
+    await settled();
+    held[1]!.answer({ position: 8, changed: [changed('sell-books', 'sell-books')], files_changed: [] });
+    await settled();
+    joined.leave();
+    expect(told).toEqual(['sell-books']);
   });
 });
 

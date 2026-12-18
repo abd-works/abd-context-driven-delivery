@@ -16,12 +16,16 @@ const OWN_EDITS_LOOKED_AT_MILLISECONDS = 250;
 
 // Where the change log stands, with the nodes changed past the position asked, as session.graph_changes_after answers
 // them. Changed is the node an edit changed as the app's session answers it (the session's ChangedNodeData), given by
-// the app that makes the following, so the base names nothing of the session.
-export type GraphChangesAnswered<Changed> = { position: number; changed: Changed[] };
+// the app that makes the following, so the base names nothing of the session. files_changed names each file sent as
+// shown whole that no longer holds the version sent, such as one a chat's editor wrote outside the node tools.
+export type GraphChangesAnswered<Changed> = { position: number; changed: Changed[]; files_changed?: string[] };
 
-// The session's call that waits past a position of its change log.
+// The files the panes show whole, each named from the project by the version of its content they read.
+export type ShownWhole = Record<string, string>;
+
+// The session's call that waits past a position of its change log, or until a file shown whole holds another version.
 export interface GraphChangesAsked<Changed> {
-  graphChangesAfter(position: number): Promise<GraphChangesAnswered<Changed> | null>;
+  graphChangesAfter(position: number, shownWhole?: ShownWhole): Promise<GraphChangesAnswered<Changed> | null>;
 }
 
 // The positions of the change log a pane is told of at once: past after, up to and with upTo.
@@ -29,10 +33,14 @@ export type ChangesSpan = { after: number; upTo: number };
 
 // What a pane does with the nodes an edit changed: reads again what shows them, those the edits of span changed, which
 // a pane that drew its own edits at once reads nothing for (ChangesMadeHere); and, when the change log cannot say which
-// nodes changed, as after the cdd server started again, the root of each practice it shows.
+// nodes changed, as after the cdd server started again, the root of each practice it shows. A pane that shows files
+// whole names them by the version it read (shownWhole), and is told each the call found holding another (filesChanged),
+// since a file written outside the node tools never reaches the change log.
 export interface ChangesShown<Changed> {
   changedAt(changed: Changed[], span: ChangesSpan): Promise<void>;
   rootsChanged(): Promise<void>;
+  shownWhole?(): ShownWhole;
+  filesChanged?(files: string[]): Promise<void>;
 }
 
 // What a pane joins to be told the graph's changes: the page's one following (GraphChangesFollowed), or what hands it
@@ -151,12 +159,15 @@ export class ShownNodesFollowed {
 // again, given the last position told, -1 when the log could not say, with every node the edits made elsewhere changed,
 // in the order they were made, so a node it shows is read where they put it (pathAfter), none when the log could not
 // say; and what it lets go of when the log went back.
+// A pane showing files whole also names them by the version it read, and reads again those told changed.
 export interface PaneReadAgain<Changed> {
   shows(changed: Changed): boolean;
   readonly madeHere: ChangesMadeHere | null;
   readonly isSaving: boolean;
   readAgain(upTo: number, changed: Changed[] | null): void;
   wentBack?(): void;
+  shownWhole?(): ShownWhole;
+  filesChanged?(files: string[]): void;
 }
 
 // The edits a pane is told of, weighed once its own edits have answered, so an edit of its own is known by its answer's
@@ -168,6 +179,14 @@ export class EditsMadeElsewhere<Changed> implements ChangesShown<Changed> {
   #stopped = false;
 
   constructor(private readonly pane: PaneReadAgain<Changed>) {}
+
+  shownWhole(): ShownWhole {
+    return this.pane.shownWhole?.() ?? {};
+  }
+
+  async filesChanged(files: string[]): Promise<void> {
+    if (!this.#stopped) this.pane.filesChanged?.(files);
+  }
 
   async changedAt(changed: Changed[], span: ChangesSpan): Promise<void> {
     this.#told.push({ changed, span });
@@ -219,7 +238,11 @@ export class EditsMadeElsewhere<Changed> implements ChangesShown<Changed> {
 // turn, then after the last of them for as long as it fails, so a server that is down is not asked in a loop. The first
 // failure of a run of them is told, and it goes on asking; but a read the cdd server's restart failed (ReadFailed) is
 // told only once the waits are used up, since it comes back by itself with the server, and an answer of null, which the
-// page's api gives for a call it refused and told itself, is told nothing more.
+// page's api gives for a call it refused and told itself, is told nothing more. Each call carries the files the panes
+// show whole by the version they read, and a pane is told each the answer names changed; a file told is sent no more
+// until the pane holds another version of it, so the call does not answer it again before the pane has read it. When
+// the files shown change (shownWholeChanged), the call held is let go of and asked again with them from the same
+// position, so an edit it would have named is named by the next.
 export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed> {
   readonly #panes = new Set<{ readonly shown: ChangesShown<Changed>; readonly after: number }>();
   // The following under way, with the change log's last position it knows; -1 before its first answer.
@@ -227,6 +250,10 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
   #hasFailed = false;
   // The calls failed in a row, the waits after them counted by it.
   #failedInARow = 0;
+  // The call held open: the files shown whole it carries, and what lets it go to ask again.
+  #asking: { sent: string; askAgain: () => void } | null = null;
+  // Each file told changed, by the version it was sent with, sent no more while a pane shows it at that version.
+  readonly #toldChanged = new Map<string, string>();
 
   // app names the app the page is in, as its failures say it, such as "the Graph app".
   constructor(
@@ -235,6 +262,11 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
     private readonly app: string,
     private readonly failedWaitsMs: readonly number[] = READ_AGAIN_AFTER_FAILURES_MS,
   ) {}
+
+  // The files the panes show whole, or their versions, changed: the call held is asked again when it carries others.
+  shownWholeChanged(): void {
+    if (this.#asking && JSON.stringify(this.#shownWhole()) !== this.#asking.sent) this.#asking.askAgain();
+  }
 
   // Tells shown each change from now on, until leave is called.
   join(shown: ChangesShown<Changed>, after = -1): { leave: () => void } {
@@ -254,20 +286,23 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
 
   async #follow(running: { isStopped: boolean; position: number }): Promise<void> {
     while (!running.isStopped) {
-      const answer = await this.#answered(running.position, running);
+      const shownWhole = this.#shownWhole();
+      const answer = await this.#answered(running.position, running, shownWhole);
       if (running.isStopped) return;
+      if (answer === ASKED_AGAIN) continue;
       if (!answer) {
         await waited(this.failedWaitsMs[Math.min(this.#failedInARow, this.failedWaitsMs.length) - 1] ?? 0);
         continue;
       }
+      if (answer.files_changed?.length) await this.#filesTold(answer.files_changed, shownWhole);
       const was = running.position;
       running.position = answer.position;
       if (was < 0) {
         await this.#toldPast(answer.position);
         continue;
       }
-      if (answer.position === was) await waited(QUIET_MILLISECONDS);
-      else await this.#told(answer.position < was || answer.changed.length === 0 ? null : answer.changed, { after: was, upTo: answer.position });
+      if (answer.position !== was) await this.#told(answer.position < was || answer.changed.length === 0 ? null : answer.changed, { after: was, upTo: answer.position });
+      else if (!answer.files_changed?.length) await waited(QUIET_MILLISECONDS);
     }
   }
 
@@ -277,14 +312,35 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
     await Promise.all([...this.#panes].filter(({ after }) => after >= 0 && after < position).map(({ shown }) => shown.rootsChanged()));
   }
 
+  // The files every pane shows whole, by the version each read, those told changed at that version left out.
+  #shownWhole(): ShownWhole {
+    const shown: ShownWhole = {};
+    for (const { shown: pane } of this.#panes) Object.assign(shown, pane.shownWhole?.() ?? {});
+    for (const [file, version] of [...this.#toldChanged]) {
+      if (shown[file] === version) delete shown[file];
+      else this.#toldChanged.delete(file);
+    }
+    return shown;
+  }
+
+  // Tells each pane showing them whole the files found changed since the version sent.
+  async #filesTold(files: string[], sent: ShownWhole): Promise<void> {
+    for (const file of files) if (sent[file] !== undefined) this.#toldChanged.set(file, sent[file]!);
+    await Promise.all([...this.#panes].map(({ shown }) => {
+      const showing = files.filter((file) => shown.shownWhole?.()[file] !== undefined);
+      return showing.length ? shown.filesChanged?.(showing) : undefined;
+    }));
+  }
+
   // Tells every pane joined the nodes changed, or, with null, that the log cannot say which.
   async #told(changed: Changed[] | null, span: ChangesSpan): Promise<void> {
     await Promise.all([...this.#panes].map(({ shown }) => (changed ? shown.changedAt(changed, span) : shown.rootsChanged())));
   }
 
-  async #answered(position: number, running: { isStopped: boolean }): Promise<GraphChangesAnswered<Changed> | null> {
+  async #answered(position: number, running: { isStopped: boolean }, shownWhole: ShownWhole): Promise<GraphChangesAnswered<Changed> | null | typeof ASKED_AGAIN> {
     try {
-      const answer = await this.asked().graphChangesAfter(position);
+      const answer = await this.#heldUnlessAskedAgain(this.asked().graphChangesAfter(position, shownWhole), shownWhole);
+      if (answer === ASKED_AGAIN) return answer;
       if (answer === null) return this.#failed(null, running);
       if (typeof answer?.position !== 'number' || !Array.isArray(answer.changed)) throw new Error(`The session's graph answered no position and no nodes changed: ${JSON.stringify(answer)}`);
       this.#hasFailed = false;
@@ -292,6 +348,19 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
       return answer;
     } catch (cause) {
       return this.#failed(cause, running);
+    }
+  }
+
+  // The answer of call, unless the files shown change while it is held: it is then let go of, its failure with it.
+  async #heldUnlessAskedAgain(call: Promise<GraphChangesAnswered<Changed> | null>, shownWhole: ShownWhole): Promise<GraphChangesAnswered<Changed> | null | typeof ASKED_AGAIN> {
+    let askAgain = (): void => undefined;
+    const askedAgain = new Promise<typeof ASKED_AGAIN>((resolve) => (askAgain = () => resolve(ASKED_AGAIN)));
+    this.#asking = { sent: JSON.stringify(shownWhole), askAgain };
+    call.catch(() => undefined);
+    try {
+      return await Promise.race([call, askedAgain]);
+    } finally {
+      this.#asking = null;
     }
   }
 
@@ -305,6 +374,9 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
     return null;
   }
 }
+
+// What a call held answers once the files shown changed and it was asked again.
+const ASKED_AGAIN = Symbol('asked again');
 
 function waited(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
