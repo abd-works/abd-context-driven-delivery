@@ -60,9 +60,9 @@
         "[Add Comment To Node Or Edge In Any Window](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window)",
         "[Edit And Delete Comment On Node Or Edge](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge)",
         "[Send Comments To Chat As Draft](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft)",
-        "[Edit Descriptions And Increments On Story Map](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map)",
-        "[Link Story To Its Acceptance Tests](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests)",
-        "[Edit Scenario Files Through Story Model](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model)",
+        "[Edit Descriptions And Increments On Story Map](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map)",
+        "[Link Story To Its Acceptance Tests](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests)",
+        "[Edit Scenario Files Through Story Model](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model)",
         "[Put Guidance Panel On Chat Bar](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/put-guidance-panel-on-chat-bar)",
         "[Show Board As Pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-board-as-pane)",
         "[Show Story UI As Pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane)",
@@ -88,8 +88,8 @@
         "[Define Common Healing Instructions](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/define-common-healing-instructions)",
         "[Define Error Specific Healing Instructions](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/define-error-specific-healing-instructions)",
         "[Heal Errors With Healing Instructions](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/heal-errors-with-healing-instructions)",
-        "[Show Failure Icon In Status Row](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row)",
-        "[Open Failure From Its Icon](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon)",
+        "[Show Failure Icon In Status Row](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row)",
+        "[Open Failure From Its Icon](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon)",
         "[Select Session Branch And Worktree](#interact-with-generated-content-using-guidance-panel/work-in-a-session/select-session-branch-and-worktree)",
         "[Switch Session](#interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session)",
         "[Create Session](#interact-with-generated-content-using-guidance-panel/work-in-a-session/create-session)",
@@ -190,15 +190,15 @@
         "[Send Comments To Chat As Draft \u203a Send every open comment at once](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once)",
         "[Send Comments To Chat As Draft \u203a Send a comment straight to the chat while fixes send directly](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-a-comment-straight-to-the-chat-while-fixes-send-directly)",
         "[Send Comments To Chat As Draft \u203a Keep the comment unsent when the chat is not connected](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/keep-the-comment-unsent-when-the-chat-is-not-connected)",
-        "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice)",
-        "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model)",
-        "[Edit Scenario Files Through Story Model \u203a An example named by its example column is renamed in that cell](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-named-by-its-example-column-is-renamed-in-that-cell)",
-        "[Edit Scenario Files Through Story Model \u203a An example keeps the place its table gives it](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-keeps-the-place-its-table-gives-it)",
-        "[Edit Descriptions And Increments On Story Map \u203a A story's description is the paragraph under its heading and is edited there](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/a-story-s-description-is-the-paragraph-under-its-heading-and-is-edited-there)",
-        "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen)",
-        "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited)",
-        "[Link Story To Its Acceptance Tests \u203a A Story UI editor no chat opened says where to read a story's acceptance tests](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-ui-editor-no-chat-opened-says-where-to-read-a-story-s-acceptance-tests)",
-        "[Edit Scenario Files Through Story Model \u203a An example's cell is edited in the Story UI editor and written back in its row](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-s-cell-is-edited-in-the-story-ui-editor-and-written-back-in-its-row)",
+        "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice)",
+        "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model)",
+        "[Edit Scenario Files Through Story Model \u203a An example named by its example column is renamed in that cell](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-named-by-its-example-column-is-renamed-in-that-cell)",
+        "[Edit Scenario Files Through Story Model \u203a An example keeps the place its table gives it](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-keeps-the-place-its-table-gives-it)",
+        "[Edit Descriptions And Increments On Story Map \u203a A story's description is the paragraph under its heading and is edited there](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/a-story-s-description-is-the-paragraph-under-its-heading-and-is-edited-there)",
+        "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen)",
+        "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited)",
+        "[Link Story To Its Acceptance Tests \u203a A Story UI editor no chat opened says where to read a story's acceptance tests](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-ui-editor-no-chat-opened-says-where-to-read-a-story-s-acceptance-tests)",
+        "[Edit Scenario Files Through Story Model \u203a An example's cell is edited in the Story UI editor and written back in its row](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-s-cell-is-edited-in-the-story-ui-editor-and-written-back-in-its-row)",
         "[Open Any Edge In Place \u203a Every edge of the node on a line opens in place](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/every-edge-of-the-node-on-a-line-opens-in-place)",
         "[Follow A Callout Across Practices \u203a Following a callout selects its node for every pane](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/follow-a-callout-across-practices/following-a-callout-selects-its-node-for-every-pane)",
         "[Keep A Node Comment When Its Lines Move \u203a A comment on a story is kept on the story in every pane](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-story-is-kept-on-the-story-in-every-pane)",
@@ -238,8 +238,8 @@
         "[Send Error To Chat To Fix \u203a Dismiss a failure](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/dismiss-a-failure)",
         "[Send Error To Chat To Fix \u203a Refuse a kind no failure has](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/refuse-a-kind-no-failure-has)",
         "[Display Error In Every UI \u203a A failed load shows the server's reason, ready to copy for the chat](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/display-error-in-every-ui/a-failed-load-shows-the-server-s-reason-ready-to-copy-for-the-chat)",
-        "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon)",
-        "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon)",
+        "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon)",
+        "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon)",
         "[Switch Session \u203a Work on the ticket from a chat in its worktree](#interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/work-on-the-ticket-from-a-chat-in-its-worktree)",
         "[Switch Session \u203a Start the ticket's new chat on the ticket's session](#interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/start-the-ticket-s-new-chat-on-the-ticket-s-session)",
         "[Switch Session \u203a Switching a chat in a ticket's worktree always opens that ticket's session](#interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/switching-a-chat-in-a-ticket-s-worktree-always-opens-that-ticket-s-session)",
@@ -447,6 +447,20 @@
             },
             {
               "type": "Control",
+              "name": "Node violation count",
+              "control_type": "button",
+              "label": "Node violation count",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [
+                "[Open Violations Window \u203a A count in the Knowledge Graph opens its practice's violations in the right panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/open-violations-window/a-count-in-the-knowledge-graph-opens-its-practice-s-violations-in-the-right-panel)"
+              ],
+              "interactions": []
+            },
+            {
+              "type": "Control",
               "name": "Node name",
               "control_type": "text input",
               "label": "Node name",
@@ -467,14 +481,16 @@
           "controls": [
             {
               "type": "Control",
-              "name": "Practice violation count",
+              "name": "Fidelity violation count",
               "control_type": "button",
               "label": "the practice's count of violations, on its chip",
               "bound_field": "",
               "bound_property": "",
               "states": [],
               "shows": [],
-              "shows_scenarios": [],
+              "shows_scenarios": [
+                "[Open Violations Window \u203a The practice chip shows one count of the violations of every fidelity the Person chose](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/open-violations-window/the-practice-chip-shows-one-count-of-the-violations-of-every-fidelity-the-person-chose)"
+              ],
               "interactions": []
             }
           ]
@@ -630,6 +646,18 @@
               "shows": [],
               "shows_scenarios": [],
               "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Node name",
+              "control_type": "text input",
+              "label": "Node name",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
             }
           ]
         },
@@ -644,18 +672,6 @@
               "name": "Canvas screen",
               "control_type": "frame",
               "label": "Screen",
-              "bound_field": "",
-              "bound_property": "",
-              "states": [],
-              "shows": [],
-              "shows_scenarios": [],
-              "interactions": []
-            },
-            {
-              "type": "Control",
-              "name": "Node name",
-              "control_type": "text input",
-              "label": "Node name",
               "bound_field": "",
               "bound_property": "",
               "states": [],
@@ -700,6 +716,32 @@
               "states": [],
               "shows": [],
               "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Fix all violations",
+              "control_type": "button",
+              "label": "Fix all violations",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Fix violation",
+              "control_type": "button",
+              "label": "Fix violation",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [
+                "[Open Violations Window \u203a Fix on a violation in the right panel sends it to the chat as a comment](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/open-violations-window/fix-on-a-violation-in-the-right-panel-sends-it-to-the-chat-as-a-comment)"
+              ],
               "interactions": []
             },
             {
@@ -838,7 +880,7 @@
           "pair": {
             "when": "[Show Panes Left To Right \u203a Share the row among the panes still on \u203a the Person opens the guidance page](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/share-the-row-among-the-panes-still-on/step-2)",
             "thens": [
-              "[Show Panes Left To Right \u203a Share the row among the panes still on \u203a the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/share-the-row-among-the-panes-still-on/step-3)"
+              "[Show Panes Left To Right \u203a Share the row among the panes still on \u203a the Story UI takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/share-the-row-among-the-panes-still-on/step-3)"
             ]
           },
           "state": {
@@ -908,8 +950,8 @@
               "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane \u203a the guidance panel spans the full width of the page, above every pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-3)",
               "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane \u203a the panel shows the selected repo abd-cdd, its open session graph-fixes and its stage Specification](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-3/step-1)",
               "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane \u203a it shows Stories and Clean Engineering enabled and on, and UX, DDD and BDD disabled and dimmed, as the session saved them](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-3/step-2)",
-              "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane \u203a it shows the switches of the board, the Story UI and the Knowledge Graph app on, and of the File Explorer, the Content Viewer and the Story Explorer off](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-3/step-3)",
-              "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane \u203a the board, the Story UI and the Knowledge Graph app show below the panel](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-3/step-4)",
+              "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane \u203a it shows the switches of the Story UI, the Knowledge Graph app and the File Explorer on, and of the Content Viewer, the Node Editor and the Story Explorer off](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-3/step-3)",
+              "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane \u203a the Story UI, the Knowledge Graph app and the File Explorer show below the panel](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-3/step-4)",
               "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane \u203a none of them draws its own top bar, with the session picker and filters each app shows when it is opened on its own](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane/step-3/step-5)"
             ]
           },
@@ -926,8 +968,8 @@
           "pair": {
             "when": "[Show Panes Left To Right \u203a Lay out the panes that are on in their order \u203a the Person opens the guidance page](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order/step-2)",
             "thens": [
-              "[Show Panes Left To Right \u203a Lay out the panes that are on in their order \u203a the board, the Story UI and the Knowledge Graph app show below the guidance panel from left to right](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order/step-3)",
-              "[Show Panes Left To Right \u203a Lay out the panes that are on in their order \u203a the board takes 0.4 of the row, the Story UI 0.3 and the Knowledge Graph app 0.3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order/step-3/step-1)"
+              "[Show Panes Left To Right \u203a Lay out the panes that are on in their order \u203a the Story UI, the Knowledge Graph app and the File Explorer show below the guidance panel from left to right](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order/step-3)",
+              "[Show Panes Left To Right \u203a Lay out the panes that are on in their order \u203a the Story UI takes 0.4 of the row, the Knowledge Graph app 0.3 and the File Explorer 0.3](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order/step-3/step-1)"
             ]
           },
           "state": {
@@ -1026,7 +1068,7 @@
             "when": "[Toggle Pane On Or Off \u203a Turn a pane off from its title \u203a the Person turns the Story UI pane off from its own title](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-2)",
             "thens": [
               "[Toggle Pane On Or Off \u203a Turn a pane off from its title \u203a the Story UI leaves the row, and its switch in the guidance panel shows it off](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-3)",
-              "[Toggle Pane On Or Off \u203a Turn a pane off from its title \u203a the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-3/step-1)"
+              "[Toggle Pane On Or Off \u203a Turn a pane off from its title \u203a the Knowledge Graph app and the File Explorer share the row, keeping the proportion they had to each other](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-3/step-1)"
             ]
           },
           "state": {
@@ -1042,9 +1084,9 @@
           "pair": {
             "when": "[Notify Panes Of Change \u203a Tell every pane when a filter changes \u203a the Person turns the Specification stage on in the guidance panel, changing the session's filter](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-2)",
             "thens": [
-              "[Notify Panes Of Change \u203a Tell every pane when a filter changes \u203a the session tells the board and the Knowledge Graph app once each that its filter changed](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-3)",
-              "[Notify Panes Of Change \u203a Tell every pane when a filter changes \u203a the board and the Knowledge Graph app each show Discovery and Specification work, the two stages now on](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-3/step-1)",
-              "[Notify Panes Of Change \u203a Tell every pane when a filter changes \u203a the board and the Knowledge Graph app send each other nothing](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-3/step-2)"
+              "[Notify Panes Of Change \u203a Tell every pane when a filter changes \u203a the session tells the Story UI and the Knowledge Graph app once each that its filter changed](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-3)",
+              "[Notify Panes Of Change \u203a Tell every pane when a filter changes \u203a the Story UI and the Knowledge Graph app each show Discovery and Specification work, the two stages now on](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-3/step-1)",
+              "[Notify Panes Of Change \u203a Tell every pane when a filter changes \u203a the Story UI and the Knowledge Graph app send each other nothing](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-3/step-2)"
             ]
           },
           "state": {
@@ -1060,8 +1102,8 @@
           "pair": {
             "when": "[Notify Panes Of Change \u203a Tell the following panes when the parent selects \u203a the Person selects the story Toggle Formats in the Knowledge Graph app, the parent pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects/step-2)",
             "thens": [
-              "[Notify Panes Of Change \u203a Tell the following panes when the parent selects \u203a the session's selection holds Toggle Formats, and the session tells the board once that its selection changed](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects/step-3)",
-              "[Notify Panes Of Change \u203a Tell the following panes when the parent selects \u203a the board marks the ticket graph-fixes, whose scope holds Toggle Formats](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects/step-3/step-1)"
+              "[Notify Panes Of Change \u203a Tell the following panes when the parent selects \u203a the session's selection holds Toggle Formats, and the session tells the File Explorer once that its selection changed](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects/step-3)",
+              "[Notify Panes Of Change \u203a Tell the following panes when the parent selects \u203a the File Explorer marks `.context/story-map.md`, the file that holds Toggle Formats](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects/step-3/step-1)"
             ]
           },
           "state": {
@@ -1094,7 +1136,7 @@
           "pair": {
             "when": "[Notify Panes Of Change \u203a Tell every pane when the graph is edited \u203a the Person renames the story Toggle Formats to Choose Formats To Show in the story map](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-the-graph-is-edited/step-2)",
             "thens": [
-              "[Notify Panes Of Change \u203a Tell every pane when the graph is edited \u203a the session tells the board, the Story UI and the Knowledge Graph app once each that the graph changed](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-the-graph-is-edited/step-3)",
+              "[Notify Panes Of Change \u203a Tell every pane when the graph is edited \u203a the session tells the File Explorer, the Story UI and the Knowledge Graph app once each that the graph changed](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-the-graph-is-edited/step-3)",
               "[Notify Panes Of Change \u203a Tell every pane when the graph is edited \u203a the Story UI and the Knowledge Graph app show the story as Choose Formats To Show](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-the-graph-is-edited/step-3/step-1)"
             ]
           },
@@ -1128,7 +1170,7 @@
           "pair": {
             "when": "[Toggle Pane On Or Off \u203a Turn a pane on from the panel \u203a the Person turns the File Explorer pane on in the guidance panel](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel/step-2)",
             "thens": [
-              "[Toggle Pane On Or Off \u203a Turn a pane on from the panel \u203a the File Explorer shows at the end of the row, after the Knowledge Graph app, the four panes each taking an equal share of the row](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel/step-3)",
+              "[Toggle Pane On Or Off \u203a Turn a pane on from the panel \u203a the File Explorer shows at the end of the row, after the Knowledge Graph app, the three panes each taking an equal share of the row](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel/step-3)",
               "[Toggle Pane On Or Off \u203a Turn a pane on from the panel \u203a the pane layout keeps the File Explorer on, so it is on when the guidance page opens next time](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel/step-3/step-1)"
             ]
           },
@@ -1377,10 +1419,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Add Comment To Node Or Edge In Any Window \u203a Comment on text selected in the rendered view \u203a the Person adds the file comment name these as person goals to the selection](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view/step-2)",
+            "when": "[Add Comment To Node Or Edge In Any Window \u203a Comment on text selected in the rendered view \u203a the Person adds the file comment *name these as person goals* to the selection](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view/step-2)",
             "thens": [
-              "[Add Comment To Node Or Edge In Any Window \u203a Comment on text selected in the rendered view \u203a story-review's file comments hold review/.context/story-map.md:L6-L7 with that comment, the same comment the source view keeps for those lines](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view/step-3)",
-              "[Add Comment To Node Or Edge In Any Window \u203a Comment on text selected in the rendered view \u203a a comment marker shows beside Handle Ticket Deletion on the rendered page, not sent](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view/step-3/step-1)",
+              "[Add Comment To Node Or Edge In Any Window \u203a Comment on text selected in the rendered view \u203a story-review's file comments hold *review/.context/story-map.md:L6-L7* with that comment, the same comment the source view keeps for those lines](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view/step-3)",
+              "[Add Comment To Node Or Edge In Any Window \u203a Comment on text selected in the rendered view \u203a a comment marker shows beside *Handle Ticket Deletion* on the rendered page, not sent](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view/step-3/step-1)",
               "[Add Comment To Node Or Edge In Any Window \u203a Comment on text selected in the rendered view \u203a the Person can open, edit, delete and send it from that marker as from the source view's](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view/step-3/step-2)",
               "[Add Comment To Node Or Edge In Any Window \u203a Comment on text selected in the rendered view \u203a text selected inside a callout opened in place offers no comment, since it shows another file's lines](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view/step-3/step-3)"
             ]
@@ -1398,9 +1440,9 @@
           "pair": {
             "when": "[Send Comments To Chat As Draft \u203a Send a comment straight to the chat while fixes send directly \u203a the Person sends that comment to the chat](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-a-comment-straight-to-the-chat-while-fixes-send-directly/step-2)",
             "thens": [
-              "[Send Comments To Chat As Draft \u203a Send a comment straight to the chat while fixes send directly \u203a the checkout-chat queue holds a command reading the comment's lines and words, sent to run without editing, not a fill](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-a-comment-straight-to-the-chat-while-fixes-send-directly/step-3)",
+              "[Send Comments To Chat As Draft \u203a Send a comment straight to the chat while fixes send directly \u203a the *checkout-chat* queue holds a command reading the comment's lines and words, sent to run without editing, not a fill](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-a-comment-straight-to-the-chat-while-fixes-send-directly/step-3)",
               "[Send Comments To Chat As Draft \u203a Send a comment straight to the chat while fixes send directly \u203a the comment marker beside line 12 shows the comment as sent](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-a-comment-straight-to-the-chat-while-fixes-send-directly/step-3/step-1)",
-              "[Send Comments To Chat As Draft \u203a Send a comment straight to the chat while fixes send directly \u203a once the Person turns Send fixes directly off again, the next comment sent waits in checkout-chat's prompt as a fill](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-a-comment-straight-to-the-chat-while-fixes-send-directly/step-3/step-2)"
+              "[Send Comments To Chat As Draft \u203a Send a comment straight to the chat while fixes send directly \u203a once the Person turns Send fixes directly off again, the next comment sent waits in *checkout-chat*'s prompt as a fill](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-a-comment-straight-to-the-chat-while-fixes-send-directly/step-3/step-2)"
             ]
           },
           "state": {
@@ -1432,10 +1474,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Add Comment To Node Or Edge In Any Window \u203a Mark a comment beside the selection's first line \u203a the Person adds the file comment an empty cart should say which cart and why to the selection](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/mark-a-comment-beside-the-selection-s-first-line/step-2)",
+            "when": "[Add Comment To Node Or Edge In Any Window \u203a Mark a comment beside the selection's first line \u203a the Person adds the file comment *an empty cart should say which cart and why* to the selection](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/mark-a-comment-beside-the-selection-s-first-line/step-2)",
             "thens": [
               "[Add Comment To Node Or Edge In Any Window \u203a Mark a comment beside the selection's first line \u203a a comment marker shows beside line 12, not sent](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/mark-a-comment-beside-the-selection-s-first-line/step-3)",
-              "[Add Comment To Node Or Edge In Any Window \u203a Mark a comment beside the selection's first line \u203a checkout-flow's file comments hold order.py:L12-L14 with that comment](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/mark-a-comment-beside-the-selection-s-first-line/step-3/step-1)",
+              "[Add Comment To Node Or Edge In Any Window \u203a Mark a comment beside the selection's first line \u203a checkout-flow's file comments hold *order.py:L12-L14* with that comment](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/mark-a-comment-beside-the-selection-s-first-line/step-3/step-1)",
               "[Add Comment To Node Or Edge In Any Window \u203a Mark a comment beside the selection's first line \u203a the Person can Send File Comments To Chat with it](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/mark-a-comment-beside-the-selection-s-first-line/step-3/step-2)"
             ]
           },
@@ -1450,7 +1492,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Add Comment To Node Or Edge In Any Window \u203a Keep file comments when the page reloads \u203a the Person views order.py again after the Files app reloads](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/keep-file-comments-when-the-page-reloads/step-2)",
+            "when": "[Add Comment To Node Or Edge In Any Window \u203a Keep file comments when the page reloads \u203a the Person views *order.py* again after the Files app reloads](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/keep-file-comments-when-the-page-reloads/step-2)",
             "thens": [
               "[Add Comment To Node Or Edge In Any Window \u203a Keep file comments when the page reloads \u203a the comment marker still shows beside line 12](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/keep-file-comments-when-the-page-reloads/step-3)"
             ]
@@ -1468,7 +1510,7 @@
           "pair": {
             "when": "[Edit And Delete Comment On Node Or Edge \u203a Open a file comment from its marker \u203a the Person opens the comment at the marker beside line 12](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge/open-a-file-comment-from-its-marker/step-2)",
             "thens": [
-              "[Edit And Delete Comment On Node Or Edge \u203a Open a file comment from its marker \u203a the Files app shows an empty cart should say which cart and why under lines 12 to 14, with its state](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge/open-a-file-comment-from-its-marker/step-3)"
+              "[Edit And Delete Comment On Node Or Edge \u203a Open a file comment from its marker \u203a the Files app shows *an empty cart should say which cart and why* under lines 12 to 14, with its state](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge/open-a-file-comment-from-its-marker/step-3)"
             ]
           },
           "state": {
@@ -1515,11 +1557,11 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Send Comments To Chat As Draft \u203a Send every open comment at once \u203a the Person sends checkout-flow's open file comments to the chat](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once/step-2)",
+            "when": "[Send Comments To Chat As Draft \u203a Send every open comment at once \u203a the Person sends checkout-flow's open comments from the guidance panel](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once/step-2)",
             "thens": [
-              "[Send Comments To Chat As Draft \u203a Send every open comment at once \u203a the checkout-chat queue holds one fill naming order.py:12-14 and order.py:30-31, each with its lines and comment](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once/step-3)",
+              "[Send Comments To Chat As Draft \u203a Send every open comment at once \u203a the *checkout-chat* queue holds one fill naming *order.py:12-14* and *order.py:30-31*, each with its lines and comment](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once/step-3)",
               "[Send Comments To Chat As Draft \u203a Send every open comment at once \u203a the markers beside lines 12 and 30 show their comments as sent](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once/step-3/step-1)",
-              "[Send Comments To Chat As Draft \u203a Send every open comment at once \u203a order.py:L40-L41 is not sent again](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once/step-3/step-2)"
+              "[Send Comments To Chat As Draft \u203a Send every open comment at once \u203a *order.py:L40-L41* is not sent again](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once/step-3/step-2)"
             ]
           },
           "state": {
@@ -1533,9 +1575,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Send Comments To Chat As Draft \u203a Keep the comment unsent when the chat is not connected \u203a the Person sends the comment order.py:L12-L14 to the chat](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/keep-the-comment-unsent-when-the-chat-is-not-connected/step-2)",
+            "when": "[Send Comments To Chat As Draft \u203a Keep the comment unsent when the chat is not connected \u203a the Person sends the comment *order.py:L12-L14* to the chat](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/keep-the-comment-unsent-when-the-chat-is-not-connected/step-2)",
             "thens": [
-              "[Send Comments To Chat As Draft \u203a Keep the comment unsent when the chat is not connected \u203a a toast says chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/keep-the-comment-unsent-when-the-chat-is-not-connected/step-3)",
+              "[Send Comments To Chat As Draft \u203a Keep the comment unsent when the chat is not connected \u203a a toast says *chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it*](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/keep-the-comment-unsent-when-the-chat-is-not-connected/step-3)",
               "[Send Comments To Chat As Draft \u203a Keep the comment unsent when the chat is not connected \u203a the comment marker beside line 12 shows the comment as not sent](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/keep-the-comment-unsent-when-the-chat-is-not-connected/step-3/step-1)"
             ]
           },
@@ -1552,7 +1594,7 @@
           "pair": {
             "when": "[Send Comments To Chat As Draft \u203a Add a comment to the chat's queue \u203a the Person sends that comment to the chat](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/add-a-comment-to-the-chat-s-queue/step-2)",
             "thens": [
-              "[Send Comments To Chat As Draft \u203a Add a comment to the chat's queue \u203a the checkout-chat queue holds a fill that reads the comment's lines and comment](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/add-a-comment-to-the-chat-s-queue/step-3)",
+              "[Send Comments To Chat As Draft \u203a Add a comment to the chat's queue \u203a the *checkout-chat* queue holds a fill that reads:](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/add-a-comment-to-the-chat-s-queue/step-3)",
               "[Send Comments To Chat As Draft \u203a Add a comment to the chat's queue \u203a the comment marker beside line 12 shows the comment as sent](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/add-a-comment-to-the-chat-s-queue/step-3/step-1)",
               "[Send Comments To Chat As Draft \u203a Add a comment to the chat's queue \u203a the chat can Mark File Comment Processed once it has worked on it](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/add-a-comment-to-the-chat-s-queue/step-3/step-2)"
             ]
@@ -1568,10 +1610,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Descriptions And Increments On Story Map \u203a A story's description is the paragraph under its heading and is edited there \u203a the Person changes the description of Open Story UI Side Panel From Chat Bar](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/a-story-s-description-is-the-paragraph-under-its-heading-and-is-edited-there/step-2)",
+            "when": "[Edit Descriptions And Increments On Story Map \u203a A story's description is the paragraph under its heading and is edited there \u203a the Person changes the description of Open Story UI Side Panel From Chat Bar](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/a-story-s-description-is-the-paragraph-under-its-heading-and-is-edited-there/step-2)",
             "thens": [
-              "[Edit Descriptions And Increments On Story Map \u203a A story's description is the paragraph under its heading and is edited there \u203a the Story UI editor shows the new description on the story](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/a-story-s-description-is-the-paragraph-under-its-heading-and-is-edited-there/step-3)",
-              "[Edit Descriptions And Increments On Story Map \u203a A story's description is the paragraph under its heading and is edited there \u203a ++this repository's story map++ changes only the paragraph under that story's heading](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/a-story-s-description-is-the-paragraph-under-its-heading-and-is-edited-there/step-3/step-1)"
+              "[Edit Descriptions And Increments On Story Map \u203a A story's description is the paragraph under its heading and is edited there \u203a the Story UI editor shows the new description on the story](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/a-story-s-description-is-the-paragraph-under-its-heading-and-is-edited-there/step-3)",
+              "[Edit Descriptions And Increments On Story Map \u203a A story's description is the paragraph under its heading and is edited there \u203a ++this repository's story map++ changes only the paragraph under that story's heading](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/a-story-s-description-is-the-paragraph-under-its-heading-and-is-edited-there/step-3/step-1)"
             ]
           },
           "state": {
@@ -1585,9 +1627,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen \u203a the Person opens the epic Move Work Forward From Chat Bar and changes its description](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen/step-2)",
+            "when": "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen \u203a the Person opens the epic Move Work Forward From Chat Bar and changes its description](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen/step-2)",
             "thens": [
-              "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen \u203a ++this repository's story map++ changes only the paragraph under that epic's heading](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen/step-3)"
+              "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen \u203a ++this repository's story map++ changes only the paragraph under that epic's heading](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen/step-3)"
             ]
           },
           "state": {
@@ -1601,9 +1643,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen \u203a the Person opens the sub-epic Integrate Practice Content Editor Apps In Chat Bar and gives it a description](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen/step-4)",
+            "when": "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen \u203a the Person opens the sub-epic Integrate Practice Content Editor Apps In Chat Bar and gives it a description](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen/step-4)",
             "thens": [
-              "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen \u203a ++this repository's story map++ adds only that paragraph under that sub-epic's heading](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen/step-5)"
+              "[Edit Descriptions And Increments On Story Map \u203a An epic's and a sub-epic's description are edited on screen \u203a ++this repository's story map++ adds only that paragraph under that sub-epic's heading](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/an-epic-s-and-a-sub-epic-s-description-are-edited-on-screen/step-5)"
             ]
           },
           "state": {
@@ -1617,11 +1659,11 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice \u203a the Person adds the increment Edit Story Maps In Story UI and gives it Open Story UI Side Panel From Chat Bar](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice/step-2)",
+            "when": "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice \u203a the Person adds the increment Edit Story Maps In Story UI and gives it Open Story UI Side Panel From Chat Bar](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice/step-2)",
             "thens": [
-              "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice \u203a ++this repository's thin slice++ lists Edit Story Maps In Story UI after its last increment, with that story](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice/step-3)",
-              "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice \u203a the increment that delivered the story no longer lists it](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice/step-3/step-1)",
-              "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice \u203a every other line of ++this repository's thin slice++ stays as written](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice/step-3/step-2)"
+              "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice \u203a ++this repository's thin slice++ lists Edit Story Maps In Story UI after its last increment, with that story](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice/step-3)",
+              "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice \u203a the increment that delivered the story no longer lists it](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice/step-3/step-1)",
+              "[Edit Descriptions And Increments On Story Map \u203a Increments are edited through the story map and kept in its thin slice \u203a every other line of ++this repository's thin slice++ stays as written](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-descriptions-and-increments-on-story-map/increments-are-edited-through-the-story-map-and-kept-in-its-thin-slice/step-3/step-2)"
             ]
           },
           "state": {
@@ -1635,11 +1677,11 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model \u203a the Person adds the step \"the story map file keeps its other lines\" to a scenario](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model/step-2)",
+            "when": "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model \u203a the Person adds the step \"the story map file keeps its other lines\" to a scenario](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model/step-2)",
             "thens": [
-              "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model \u203a ++chat bar scenarios++ holds the step under that scenario](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model/step-3)",
-              "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model \u203a every other line of ++chat bar scenarios++ stays as written](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model/step-3/step-1)",
-              "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model \u203a the Story UI editor shows each scenario's examples as the story model's one table, a row per example](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model/step-3/step-2)"
+              "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model \u203a ++chat bar scenarios++ holds the step under that scenario](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model/step-3)",
+              "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model \u203a every other line of ++chat bar scenarios++ stays as written](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model/step-3/step-1)",
+              "[Edit Scenario Files Through Story Model \u203a A scenario file is edited in the Story UI editor through the story model \u203a the Story UI editor shows each scenario's examples as the story model's one table, a row per example](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/a-scenario-file-is-edited-in-the-story-ui-editor-through-the-story-model/step-3/step-2)"
             ]
           },
           "state": {
@@ -1653,10 +1695,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Scenario Files Through Story Model \u203a An example's cell is edited in the Story UI editor and written back in its row \u203a the Person changes the lines of the Ticket Archive name example of Trace Story Through Artifacts from 86 to 88 to 86 to 90](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-s-cell-is-edited-in-the-story-ui-editor-and-written-back-in-its-row/step-2)",
+            "when": "[Edit Scenario Files Through Story Model \u203a An example's cell is edited in the Story UI editor and written back in its row \u203a the Person changes the lines of the Ticket Archive name example of Trace Story Through Artifacts from 86 to 88 to 86 to 90](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-s-cell-is-edited-in-the-story-ui-editor-and-written-back-in-its-row/step-2)",
             "thens": [
-              "[Edit Scenario Files Through Story Model \u203a An example's cell is edited in the Story UI editor and written back in its row \u203a ++chat bar scenarios++ changes only that example's row](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-s-cell-is-edited-in-the-story-ui-editor-and-written-back-in-its-row/step-3)",
-              "[Edit Scenario Files Through Story Model \u203a An example's cell is edited in the Story UI editor and written back in its row \u203a the Story UI editor shows 86 to 90 in that row](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-s-cell-is-edited-in-the-story-ui-editor-and-written-back-in-its-row/step-3/step-1)"
+              "[Edit Scenario Files Through Story Model \u203a An example's cell is edited in the Story UI editor and written back in its row \u203a ++chat bar scenarios++ changes only that example's row](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-s-cell-is-edited-in-the-story-ui-editor-and-written-back-in-its-row/step-3)",
+              "[Edit Scenario Files Through Story Model \u203a An example's cell is edited in the Story UI editor and written back in its row \u203a the Story UI editor shows 86 to 90 in that row](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-s-cell-is-edited-in-the-story-ui-editor-and-written-back-in-its-row/step-3/step-1)"
             ]
           },
           "state": {
@@ -1670,10 +1712,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Scenario Files Through Story Model \u203a An example named by its example column is renamed in that cell \u203a the Person changes the example not running to stopped](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-named-by-its-example-column-is-renamed-in-that-cell/step-2)",
+            "when": "[Edit Scenario Files Through Story Model \u203a An example named by its example column is renamed in that cell \u203a the Person changes the example not running to stopped](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-named-by-its-example-column-is-renamed-in-that-cell/step-2)",
             "thens": [
-              "[Edit Scenario Files Through Story Model \u203a An example named by its example column is renamed in that cell \u203a the scenario file changes only that cell of its row](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-named-by-its-example-column-is-renamed-in-that-cell/step-3)",
-              "[Edit Scenario Files Through Story Model \u203a An example named by its example column is renamed in that cell \u203a the Story UI editor names the example stopped](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-named-by-its-example-column-is-renamed-in-that-cell/step-3/step-1)"
+              "[Edit Scenario Files Through Story Model \u203a An example named by its example column is renamed in that cell \u203a the scenario file changes only that cell of its row](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-named-by-its-example-column-is-renamed-in-that-cell/step-3)",
+              "[Edit Scenario Files Through Story Model \u203a An example named by its example column is renamed in that cell \u203a the Story UI editor names the example stopped](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-named-by-its-example-column-is-renamed-in-that-cell/step-3/step-1)"
             ]
           },
           "state": {
@@ -1687,10 +1729,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Scenario Files Through Story Model \u203a An example keeps the place its table gives it \u203a the Agent moves the second example of Trace Story Through Artifacts before the first](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-keeps-the-place-its-table-gives-it/step-2)",
+            "when": "[Edit Scenario Files Through Story Model \u203a An example keeps the place its table gives it \u203a the Agent moves the second example of Trace Story Through Artifacts before the first](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-keeps-the-place-its-table-gives-it/step-2)",
             "thens": [
-              "[Edit Scenario Files Through Story Model \u203a An example keeps the place its table gives it \u203a the story map refuses the move, saying an example keeps the place its table gives it](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-keeps-the-place-its-table-gives-it/step-3)",
-              "[Edit Scenario Files Through Story Model \u203a An example keeps the place its table gives it \u203a ++chat bar scenarios++ stays as written](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-keeps-the-place-its-table-gives-it/step-3/step-1)"
+              "[Edit Scenario Files Through Story Model \u203a An example keeps the place its table gives it \u203a the story map refuses the move, saying an example keeps the place its table gives it](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-keeps-the-place-its-table-gives-it/step-3)",
+              "[Edit Scenario Files Through Story Model \u203a An example keeps the place its table gives it \u203a ++chat bar scenarios++ stays as written](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit-scenario-files-through-story-model/an-example-keeps-the-place-its-table-gives-it/step-3/step-1)"
             ]
           },
           "state": {
@@ -1704,12 +1746,12 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a the Person opens the story Open Story UI Side Panel From Chat Bar](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-2)",
+            "when": "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a the Person opens the story Open Story UI Side Panel From Chat Bar](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-2)",
             "thens": [
-              "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a the Story UI editor links the story to its acceptance-test file](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-3)",
-              "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a a press on the link shows the file in the chat bar's file viewer of ++checkout-flow++'s chat](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-3/step-1)",
-              "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a the Story UI editor opens no file of its own](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-3/step-2)",
-              "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a no other story links to it](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-3/step-3)"
+              "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a the Story UI editor links the story to its acceptance-test file](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-3)",
+              "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a a press on the link shows the file in the chat bar's file viewer of ++checkout-flow++'s chat](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-3/step-1)",
+              "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a the Story UI editor opens no file of its own](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-3/step-2)",
+              "[Link Story To Its Acceptance Tests \u203a A story's acceptance tests are links, not edited \u203a no other story links to it](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-s-acceptance-tests-are-links-not-edited/step-3/step-3)"
             ]
           },
           "state": {
@@ -1723,10 +1765,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Link Story To Its Acceptance Tests \u203a A Story UI editor no chat opened says where to read a story's acceptance tests \u203a the Person opens the story Open Story UI Side Panel From Chat Bar](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-ui-editor-no-chat-opened-says-where-to-read-a-story-s-acceptance-tests/step-2)",
+            "when": "[Link Story To Its Acceptance Tests \u203a A Story UI editor no chat opened says where to read a story's acceptance tests \u203a the Person opens the story Open Story UI Side Panel From Chat Bar](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-ui-editor-no-chat-opened-says-where-to-read-a-story-s-acceptance-tests/step-2)",
             "thens": [
-              "[Link Story To Its Acceptance Tests \u203a A Story UI editor no chat opened says where to read a story's acceptance tests \u203a the Story UI editor names the acceptance-test file without a link](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-ui-editor-no-chat-opened-says-where-to-read-a-story-s-acceptance-tests/step-3)",
-              "[Link Story To Its Acceptance Tests \u203a A Story UI editor no chat opened says where to read a story's acceptance tests \u203a it says to open the Story UI from the chat bar, or from a ticket with a chat, to read it in the chat's file viewer](#move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-ui-editor-no-chat-opened-says-where-to-read-a-story-s-acceptance-tests/step-3/step-1)"
+              "[Link Story To Its Acceptance Tests \u203a A Story UI editor no chat opened says where to read a story's acceptance tests \u203a the Story UI editor names the acceptance-test file without a link](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-ui-editor-no-chat-opened-says-where-to-read-a-story-s-acceptance-tests/step-3)",
+              "[Link Story To Its Acceptance Tests \u203a A Story UI editor no chat opened says where to read a story's acceptance tests \u203a it says to open the Story UI from the chat bar, or from a ticket with a chat, to read it in the chat's file viewer](#move-work-forward/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/link-story-to-its-acceptance-tests/a-story-ui-editor-no-chat-opened-says-where-to-read-a-story-s-acceptance-tests/step-3/step-1)"
             ]
           },
           "state": {
@@ -1933,8 +1975,7 @@
             "when": "[Show KG App As Pane \u203a Show the Knowledge Graph app under the panel with the panel's practices \u203a the Person opens the guidance page](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane/show-the-knowledge-graph-app-under-the-panel-with-the-panel-s-practices/step-2)",
             "thens": [
               "[Show KG App As Pane \u203a Show the Knowledge Graph app under the panel with the panel's practices \u203a the Knowledge Graph app shows below the guidance panel the practice trees of Stories and Clean Engineering only, the practices the panel has on](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane/show-the-knowledge-graph-app-under-the-panel-with-the-panel-s-practices/step-3)",
-              "[Show KG App As Pane \u203a Show the Knowledge Graph app under the panel with the panel's practices \u203a it keeps its site navigation, its overlay catalog, its node type and relationship lists and its Fix button](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane/show-the-knowledge-graph-app-under-the-panel-with-the-panel-s-practices/step-3/step-1)",
-              "[Show KG App As Pane \u203a Show the Knowledge Graph app under the panel with the panel's practices \u203a it draws no practice filter, no rules list, no session choice, no failure toasts and no sync bar of its own](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane/show-the-knowledge-graph-app-under-the-panel-with-the-panel-s-practices/step-3/step-2)"
+              "[Show KG App As Pane \u203a Show the Knowledge Graph app under the panel with the panel's practices \u203a it draws no Filters button, no site navigation and no list of connectors, no source of a node, which the Content Viewer shows, no practice, pattern, node type or rules list, no Violations switch, no session choice, no failure toasts and no sync bar of its own](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane/show-the-knowledge-graph-app-under-the-panel-with-the-panel-s-practices/step-3/step-1)"
             ]
           },
           "state": {
@@ -3012,7 +3053,7 @@
           "pair": {
             "when": "[Reconnect And Restart CDD \u203a Reload every part with one press \u203a the Person reloads everything](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd/reload-every-part-with-one-press/step-2)",
             "thens": [
-              "[Reconnect And Restart CDD \u203a Reload every part with one press \u203a the ++cdd server++ and the board server restart on the new code](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd/reload-every-part-with-one-press/step-3)",
+              "[Reconnect And Restart CDD \u203a Reload every part with one press \u203a the ++cdd server++ and the Graph app's server restart on the new code](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd/reload-every-part-with-one-press/step-3)",
               "[Reconnect And Restart CDD \u203a Reload every part with one press \u203a lens-chat and atlas-chat each reload their plugins](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd/reload-every-part-with-one-press/step-3/step-1)",
               "[Reconnect And Restart CDD \u203a Reload every part with one press \u203a the skills, rules and commands are installed again from the checkout](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd/reload-every-part-with-one-press/step-3/step-2)"
             ]
@@ -3081,8 +3122,8 @@
           "pair": {
             "when": "[Display Error In Every UI \u203a A failed load shows the server's reason, ready to copy for the chat \u203a the Person opens the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/display-error-in-every-ui/a-failed-load-shows-the-server-s-reason-ready-to-copy-for-the-chat/step-2)",
             "thens": [
-              "[Display Error In Every UI \u203a A failed load shows the server's reason, ready to copy for the chat \u203a the Knowledge Graph app shows the server's reason and its traceback instead of loading forever](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/display-error-in-every-ui/a-failed-load-shows-the-server-s-reason-ready-to-copy-for-the-chat/step-3)",
-              "[Display Error In Every UI \u203a A failed load shows the server's reason, ready to copy for the chat \u203a offers a copy of them for the chat](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/display-error-in-every-ui/a-failed-load-shows-the-server-s-reason-ready-to-copy-for-the-chat/step-3/step-1)"
+              "[Display Error In Every UI \u203a A failed load shows the server's reason, ready to copy for the chat \u203a the Knowledge Graph app stops loading and draws no error, and the guidance panel's error icon turns red](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/display-error-in-every-ui/a-failed-load-shows-the-server-s-reason-ready-to-copy-for-the-chat/step-3)",
+              "[Display Error In Every UI \u203a A failed load shows the server's reason, ready to copy for the chat \u203a the error list the icon opens shows the server's reason and offers a copy of it for the chat](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/display-error-in-every-ui/a-failed-load-shows-the-server-s-reason-ready-to-copy-for-the-chat/step-3/step-1)"
             ]
           },
           "state": {
@@ -3098,7 +3139,7 @@
           "pair": {
             "when": "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed \u203a the Person opens `.context/thin-slice.md`](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed/step-2)",
             "thens": [
-              "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed \u203a the failure band shows the failure with the context it failed in, opening `.context/thin-slice.md`, and a Fix button](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed/step-3)"
+              "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed \u203a the guidance panel's error icon turns red, and the error list it opens shows the failure with the context it failed in, opening `.context/thin-slice.md`, and a Fix button, while the Content Viewer draws no failure](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed/step-3)"
             ]
           },
           "state": {
@@ -3114,7 +3155,7 @@
           "pair": {
             "when": "[Send Error To Chat To Fix \u203a Send links that lead nowhere to be fixed \u203a the Person opens `.context/story-map.md`](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-links-that-lead-nowhere-to-be-fixed/step-2)",
             "thens": [
-              "[Send Error To Chat To Fix \u203a Send links that lead nowhere to be fixed \u203a the failure band shows that `.context/story-map.md` has a link that leads nowhere, `.context/returns-policy.md` is not there, with a Fix button](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-links-that-lead-nowhere-to-be-fixed/step-3)"
+              "[Send Error To Chat To Fix \u203a Send links that lead nowhere to be fixed \u203a the error list the guidance panel's error icon opens shows that `.context/story-map.md` has a link that leads nowhere, `.context/returns-policy.md` is not there, with a Fix button](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-links-that-lead-nowhere-to-be-fixed/step-3)"
             ]
           },
           "state": {
@@ -3130,7 +3171,7 @@
           "pair": {
             "when": "[Send Error To Chat To Fix \u203a Say why a fix did not reach the chat \u203a the Person asks for a failure to be fixed](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/say-why-a-fix-did-not-reach-the-chat/step-2)",
             "thens": [
-              "[Send Error To Chat To Fix \u203a Say why a fix did not reach the chat \u203a the failure band lists the causes and says the fix did not reach the chat, with the reason the chat gave](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/say-why-a-fix-did-not-reach-the-chat/step-3)",
+              "[Send Error To Chat To Fix \u203a Say why a fix did not reach the chat \u203a the error list the guidance panel's error icon opens lists the causes and says the fix did not reach the chat, with the reason the chat gave](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/say-why-a-fix-did-not-reach-the-chat/step-3)",
               "[Send Error To Chat To Fix \u203a Say why a fix did not reach the chat \u203a the Person can ask for the fix again](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/say-why-a-fix-did-not-reach-the-chat/step-3/step-1)"
             ]
           },
@@ -3147,7 +3188,7 @@
           "pair": {
             "when": "[Send Error To Chat To Fix \u203a Dismiss a failure \u203a the Person dismisses it](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/dismiss-a-failure/step-2)",
             "thens": [
-              "[Send Error To Chat To Fix \u203a Dismiss a failure \u203a the failure band no longer shows it](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/dismiss-a-failure/step-3)",
+              "[Send Error To Chat To Fix \u203a Dismiss a failure \u203a the error list no longer shows it](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/dismiss-a-failure/step-3)",
               "[Send Error To Chat To Fix \u203a Dismiss a failure \u203a reading the same file again does not bring it back](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/dismiss-a-failure/step-3/step-1)"
             ]
           },
@@ -3179,10 +3220,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the chat bar shows its status row](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-2)",
+            "when": "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the chat bar shows its status row](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-2)",
             "thens": [
-              "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the failure icon shows in yellow in the top right corner of the screen, with no words beside it](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-3)",
-              "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the dot before the Story UI in the pane bar shows yellow too](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-3/step-1)"
+              "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the failure icon shows in yellow in the top right corner of the screen, with no words beside it](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-3)",
+              "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the dot before the Story UI in the pane bar shows yellow too](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-3/step-1)"
             ]
           },
           "state": {
@@ -3196,11 +3237,11 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the chat bar shows its status row](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-2)",
+            "when": "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the chat bar shows its status row](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-2)",
             "thens": [
-              "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the failure icon shows in red in the top right corner of the screen, with no words beside it](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-3)",
-              "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the dot before the Story UI in the pane bar shows red too](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-3/step-1)",
-              "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a no ++failure dashboard++ shows until the Person opens it](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-3/step-2)"
+              "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the failure icon shows in red in the top right corner of the screen, with no words beside it](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-3)",
+              "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the dot before the Story UI in the pane bar shows red too](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-3/step-1)",
+              "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a no ++failure dashboard++ shows until the Person opens it](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-3/step-2)"
             ]
           },
           "state": {
@@ -3214,9 +3255,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the Person points at the ++failure icon++](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-4)",
+            "when": "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the Person points at the ++failure icon++](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-4)",
             "thens": [
-              "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the failure icon's tooltip says \"The Story UI did not open\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-5)"
+              "[Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a the failure icon's tooltip says \"The Story UI did not open\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-5)"
             ]
           },
           "state": {
@@ -3230,9 +3271,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the Person points at the ++failure icon++](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-4)",
+            "when": "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the Person points at the ++failure icon++](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-4)",
             "thens": [
-              "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the failure icon's tooltip says \"The Story UI did not open\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-5)"
+              "[Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a the failure icon's tooltip says \"The Story UI did not open\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-the-chat-is-fixing-as-a-yellow-icon/step-5)"
             ]
           },
           "state": {
@@ -3246,11 +3287,11 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the Person reads the board and it fails with the failure \"The board did not load\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-2)",
+            "when": "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the Person opens the File Explorer and it fails with the failure \"The File Explorer did not load\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-2)",
             "thens": [
-              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the failure icon pulses](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-3)",
-              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a it changes from yellow to red, still with no words beside it](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-3/step-1)",
-              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the dot before the Board in the pane bar shows red](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-3/step-2)"
+              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the failure icon pulses](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-3)",
+              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a it changes from yellow to red, still with no words beside it](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-3/step-1)",
+              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the dot before the File Explorer in the pane bar shows red](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-3/step-2)"
             ]
           },
           "state": {
@@ -3264,10 +3305,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the Person opens the ++failure dashboard++ from the ++failure icon++](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-4)",
+            "when": "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the Person opens the ++failure dashboard++ from the ++failure icon++](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-4)",
             "thens": [
-              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the failure icon stops pulsing](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-5)",
-              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the ++failure dashboard++ lists \"The board did not load\" on top with the red \u25b2 raised icon, above \"The Story UI did not open\" with the yellow \u22ef fixing icon](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-5/step-1)"
+              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the failure icon stops pulsing](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-5)",
+              "[Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens \u203a the ++failure dashboard++ lists \"The File Explorer did not load\" on top with the red \u25b2 raised icon, above \"The Story UI did not open\" with the yellow \u22ef fixing icon](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/pulse-the-failure-icon-and-change-its-colour-when-a-new-failure-happens/step-5/step-1)"
             ]
           },
           "state": {
@@ -3281,12 +3322,12 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-2)",
+            "when": "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-2)",
             "thens": [
-              "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the ++failure dashboard++ opens on the right, listing every failure the chat bar holds, one row each, the most recent on top](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-3)",
-              "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the failure's row shows the red \u25b2 raised icon and the failure's full text \"The Story UI did not open\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-3/step-1)",
-              "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the row shows the context \"Pressing the Story UI on the health panel\" beneath it](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-3/step-2)",
-              "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the row's status says not sent, and the row offers Send](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-3/step-3)"
+              "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the ++failure dashboard++ opens on the right, listing every failure the chat bar holds, one row each, the most recent on top](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-3)",
+              "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the failure's row shows the red \u25b2 raised icon and the failure's full text \"The Story UI did not open\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-3/step-1)",
+              "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the row shows the context \"Pressing the Story UI on the health panel\" beneath it](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-3/step-2)",
+              "[Open Failure From Its Icon \u203a Open the failure dashboard from the failure icon \u203a the row's status says not sent, and the row offers Send](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-from-the-failure-icon/step-3/step-3)"
             ]
           },
           "state": {
@@ -3300,12 +3341,12 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-2)",
+            "when": "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-2)",
             "thens": [
-              "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the failure's row in the ++failure dashboard++ shows the yellow \u22ef fixing icon and the failure's full text \"The Story UI did not open\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-3)",
-              "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the row's status says The chat is fixing this.](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-3/step-1)",
-              "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the row shows Root cause: the Story UI's start script names a port another app holds, and the context \"Pressing the Story UI on the health panel\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-3/step-2)",
-              "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the row does not offer Send, since the failure was sent to the chat](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-3/step-3)"
+              "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the failure's row in the ++failure dashboard++ shows the yellow \u22ef fixing icon and the failure's full text \"The Story UI did not open\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-3)",
+              "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the row's status says The chat is fixing this.](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-3/step-1)",
+              "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the row shows Root cause: the Story UI's start script names a port another app holds, and the context \"Pressing the Story UI on the health panel\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-3/step-2)",
+              "[Open Failure From Its Icon \u203a A failure the chat is fixing shows its root cause in its row \u203a the row does not offer Send, since the failure was sent to the chat](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-failure-the-chat-is-fixing-shows-its-root-cause-in-its-row/step-3/step-3)"
             ]
           },
           "state": {
@@ -3319,10 +3360,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Failure From Its Icon \u203a Close the failure dashboard from its icon \u203a the Person closes the ++failure dashboard++ from the ++failure icon++](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/close-the-failure-dashboard-from-its-icon/step-2)",
+            "when": "[Open Failure From Its Icon \u203a Close the failure dashboard from its icon \u203a the Person closes the ++failure dashboard++ from the ++failure icon++](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/close-the-failure-dashboard-from-its-icon/step-2)",
             "thens": [
-              "[Open Failure From Its Icon \u203a Close the failure dashboard from its icon \u203a the failure dashboard no longer shows](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/close-the-failure-dashboard-from-its-icon/step-3)",
-              "[Open Failure From Its Icon \u203a Close the failure dashboard from its icon \u203a the failure icon still shows in red, with no words beside it](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/close-the-failure-dashboard-from-its-icon/step-3/step-1)"
+              "[Open Failure From Its Icon \u203a Close the failure dashboard from its icon \u203a the failure dashboard no longer shows](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/close-the-failure-dashboard-from-its-icon/step-3)",
+              "[Open Failure From Its Icon \u203a Close the failure dashboard from its icon \u203a the failure icon still shows in red, with no words beside it](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/close-the-failure-dashboard-from-its-icon/step-3/step-1)"
             ]
           },
           "state": {
@@ -3336,10 +3377,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the Person reads the board and it fails with the failure \"The board did not load\", with the context \"Reading the board\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-2)",
+            "when": "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the Person opens the File Explorer and it fails with the failure \"The File Explorer did not load\", with the context \"Reading the File Explorer\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-2)",
             "thens": [
-              "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the ++failure icon++ shows red, with no words beside it](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-3)",
-              "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a no ++failure dashboard++ opens until the Person opens it](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-3/step-1)"
+              "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the ++failure icon++ shows red, with no words beside it](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-3)",
+              "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a no ++failure dashboard++ opens until the Person opens it](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-3/step-1)"
             ]
           },
           "state": {
@@ -3353,10 +3394,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-4)",
+            "when": "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-4)",
             "thens": [
-              "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the top row of the ++failure dashboard++ shows the red \u25b2 raised icon and the full text \"The board did not load\", with the context \"Reading the board\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-5)",
-              "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the row below it shows the red \u25b2 raised icon and \"The Story UI did not open\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-5/step-1)"
+              "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the top row of the ++failure dashboard++ shows the red \u25b2 raised icon and the full text \"The File Explorer did not load\", with the context \"Reading the File Explorer\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-5)",
+              "[Open Failure From Its Icon \u203a A newer failure goes on top of the failure dashboard \u203a the row below it shows the red \u25b2 raised icon and \"The Story UI did not open\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-newer-failure-goes-on-top-of-the-failure-dashboard/step-5/step-1)"
             ]
           },
           "state": {
@@ -3370,11 +3411,11 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Failure From Its Icon \u203a A new failure goes on top of the open failure dashboard \u203a the Person reads the board and it fails with the failure \"The board did not load\", with the context \"Reading the board\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-new-failure-goes-on-top-of-the-open-failure-dashboard/step-2)",
+            "when": "[Open Failure From Its Icon \u203a A new failure goes on top of the open failure dashboard \u203a the Person opens the File Explorer and it fails with the failure \"The File Explorer did not load\", with the context \"Reading the File Explorer\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-new-failure-goes-on-top-of-the-open-failure-dashboard/step-2)",
             "thens": [
-              "[Open Failure From Its Icon \u203a A new failure goes on top of the open failure dashboard \u203a the ++failure dashboard++ stays open, its top row showing the red \u25b2 raised icon and the full text \"The board did not load\", with the context \"Reading the board\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-new-failure-goes-on-top-of-the-open-failure-dashboard/step-3)",
-              "[Open Failure From Its Icon \u203a A new failure goes on top of the open failure dashboard \u203a the row below it shows \"The Story UI did not open\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-new-failure-goes-on-top-of-the-open-failure-dashboard/step-3/step-1)",
-              "[Open Failure From Its Icon \u203a A new failure goes on top of the open failure dashboard \u203a the ++failure icon++ pulses in red](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-new-failure-goes-on-top-of-the-open-failure-dashboard/step-3/step-2)"
+              "[Open Failure From Its Icon \u203a A new failure goes on top of the open failure dashboard \u203a the ++failure dashboard++ stays open, its top row showing the red \u25b2 raised icon and the full text \"The File Explorer did not load\", with the context \"Reading the File Explorer\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-new-failure-goes-on-top-of-the-open-failure-dashboard/step-3)",
+              "[Open Failure From Its Icon \u203a A new failure goes on top of the open failure dashboard \u203a the row below it shows \"The Story UI did not open\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-new-failure-goes-on-top-of-the-open-failure-dashboard/step-3/step-1)",
+              "[Open Failure From Its Icon \u203a A new failure goes on top of the open failure dashboard \u203a the ++failure icon++ pulses in red](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/a-new-failure-goes-on-top-of-the-open-failure-dashboard/step-3/step-2)"
             ]
           },
           "state": {
@@ -3388,10 +3429,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Failure From Its Icon \u203a Open the failure dashboard while its icon pulses \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-while-its-icon-pulses/step-2)",
+            "when": "[Open Failure From Its Icon \u203a Open the failure dashboard while its icon pulses \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-while-its-icon-pulses/step-2)",
             "thens": [
-              "[Open Failure From Its Icon \u203a Open the failure dashboard while its icon pulses \u203a the top row of the ++failure dashboard++ shows the red \u25b2 raised icon and the full text \"The fix did not reach the chat\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-while-its-icon-pulses/step-3)",
-              "[Open Failure From Its Icon \u203a Open the failure dashboard while its icon pulses \u203a the row below it shows \"The Story UI did not open\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-while-its-icon-pulses/step-3/step-1)"
+              "[Open Failure From Its Icon \u203a Open the failure dashboard while its icon pulses \u203a the top row of the ++failure dashboard++ shows the red \u25b2 raised icon and the full text \"The fix did not reach the chat\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-while-its-icon-pulses/step-3)",
+              "[Open Failure From Its Icon \u203a Open the failure dashboard while its icon pulses \u203a the row below it shows \"The Story UI did not open\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-dashboard-while-its-icon-pulses/step-3/step-1)"
             ]
           },
           "state": {
@@ -3405,11 +3446,11 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Failure From Its Icon \u203a Send a failure to the chat from its row \u203a the Person sends the ++failure++ to the chat from its row](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/send-a-failure-to-the-chat-from-its-row/step-2)",
+            "when": "[Open Failure From Its Icon \u203a Send a failure to the chat from its row \u203a the Person sends the ++failure++ to the chat from its row](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/send-a-failure-to-the-chat-from-its-row/step-2)",
             "thens": [
-              "[Open Failure From Its Icon \u203a Send a failure to the chat from its row \u203a the chat is sent \"The Story UI did not open\" with its context, to be fixed](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/send-a-failure-to-the-chat-from-its-row/step-3)",
-              "[Open Failure From Its Icon \u203a Send a failure to the chat from its row \u203a the row's status says sent to the chat, and its icon turns to the yellow \u22ef fixing icon](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/send-a-failure-to-the-chat-from-its-row/step-3/step-1)",
-              "[Open Failure From Its Icon \u203a Send a failure to the chat from its row \u203a the row no longer offers Send](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/send-a-failure-to-the-chat-from-its-row/step-3/step-2)"
+              "[Open Failure From Its Icon \u203a Send a failure to the chat from its row \u203a the chat is sent \"The Story UI did not open\" with its context, to be fixed](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/send-a-failure-to-the-chat-from-its-row/step-3)",
+              "[Open Failure From Its Icon \u203a Send a failure to the chat from its row \u203a the row's status says sent to the chat, and its icon turns to the yellow \u22ef fixing icon](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/send-a-failure-to-the-chat-from-its-row/step-3/step-1)",
+              "[Open Failure From Its Icon \u203a Send a failure to the chat from its row \u203a the row no longer offers Send](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/send-a-failure-to-the-chat-from-its-row/step-3/step-2)"
             ]
           },
           "state": {
@@ -3423,9 +3464,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Failure From Its Icon \u203a Each failure's row shows the icon of how far its fix has come \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/each-failure-s-row-shows-the-icon-of-how-far-its-fix-has-come/step-2)",
+            "when": "[Open Failure From Its Icon \u203a Each failure's row shows the icon of how far its fix has come \u203a the Person opens the ++failure dashboard++ from its ++failure icon++](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/each-failure-s-row-shows-the-icon-of-how-far-its-fix-has-come/step-2)",
             "thens": [
-              "[Open Failure From Its Icon \u203a Each failure's row shows the icon of how far its fix has come \u203a the failure's row shows the {colour} {icon} icon and the failure's full text \"{failure}\"](#move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/each-failure-s-row-shows-the-icon-of-how-far-its-fix-has-come/step-3)"
+              "[Open Failure From Its Icon \u203a Each failure's row shows the icon of how far its fix has come \u203a the failure's row shows the {colour} {icon} icon and the failure's full text \"{failure}\"](#move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/each-failure-s-row-shows-the-icon-of-how-far-its-fix-has-come/step-3)"
             ]
           },
           "state": {
@@ -3599,9 +3640,9 @@
           "pair": {
             "when": "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed \u203a the Person asks for the failure to be fixed](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed/step-4)",
             "thens": [
-              "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed \u203a the failure band lists the most common causes of a file that cannot be shown, the first that the file was moved, renamed or deleted after the page listed it](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed/step-5)",
+              "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed \u203a the error list lists the most common causes of a file that cannot be shown, the first that the file was moved, renamed or deleted after the page listed it](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed/step-5)",
               "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed \u203a the fix command, whose details hold the failure, its context and each of those causes, is put in the prompt of the chat lens-chat, since the repository does not send fixes directly](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed/step-5/step-1)",
-              "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed \u203a the failure band says the fix waits in the chat's prompt to edit and send](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed/step-5/step-2)"
+              "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed \u203a the error list says the fix waits in the chat's prompt to edit and send](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed/step-5/step-2)"
             ]
           },
           "state": {
@@ -3617,7 +3658,7 @@
           "pair": {
             "when": "[Send Error To Chat To Fix \u203a Send links that lead nowhere to be fixed \u203a the Person asks for the failure to be fixed](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-links-that-lead-nowhere-to-be-fixed/step-4)",
             "thens": [
-              "[Send Error To Chat To Fix \u203a Send links that lead nowhere to be fixed \u203a the failure band lists the most common causes of a link to a file or heading that is not there](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-links-that-lead-nowhere-to-be-fixed/step-5)",
+              "[Send Error To Chat To Fix \u203a Send links that lead nowhere to be fixed \u203a the error list lists the most common causes of a link to a file or heading that is not there](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-links-that-lead-nowhere-to-be-fixed/step-5)",
               "[Send Error To Chat To Fix \u203a Send links that lead nowhere to be fixed \u203a the fix command with those causes is put in the prompt of the chat lens-chat](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-links-that-lead-nowhere-to-be-fixed/step-5/step-1)"
             ]
           },
@@ -3635,7 +3676,7 @@
             "when": "[Send Error To Chat To Fix \u203a Send the fix straight to the chat while fixes send directly \u203a the Person asks for the failure to be fixed](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-the-fix-straight-to-the-chat-while-fixes-send-directly/step-2)",
             "thens": [
               "[Send Error To Chat To Fix \u203a Send the fix straight to the chat while fixes send directly \u203a the chat lens-chat is sent the fix command with those causes, to run without editing](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-the-fix-straight-to-the-chat-while-fixes-send-directly/step-3)",
-              "[Send Error To Chat To Fix \u203a Send the fix straight to the chat while fixes send directly \u203a the failure band says the fix was sent to the chat](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-the-fix-straight-to-the-chat-while-fixes-send-directly/step-3/step-1)"
+              "[Send Error To Chat To Fix \u203a Send the fix straight to the chat while fixes send directly \u203a the error list says the fix was sent to the chat](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-the-fix-straight-to-the-chat-while-fixes-send-directly/step-3/step-1)"
             ]
           },
           "state": {
@@ -3651,7 +3692,7 @@
           "pair": {
             "when": "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a the Person asks for the failure to be fixed](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-2)",
             "thens": [
-              "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a the failure band lists the most common causes of a session's workpath that is wrong or missing](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-3)",
+              "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a the error list the guidance panel's error icon opens lists the most common causes of a session's workpath that is wrong or missing](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-3)",
               "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a it shows the fix command and says to copy it into a chat, since no chat opened the page](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-3/step-1)",
               "[Send Error To Chat To Fix \u203a Show the causes on a page no chat opened \u203a nothing is sent](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/show-the-causes-on-a-page-no-chat-opened/step-3/step-2)"
             ]
@@ -3842,7 +3883,7 @@
             "when": "[Switch Session \u203a Make a session asked for by a name nobody has \u203a a chat switches to pet-visits, asking for a new session (sessions.switch name=pet-visits create=true)](#interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/make-a-session-asked-for-by-a-name-nobody-has/step-2)",
             "thens": [
               "[Switch Session \u203a Make a session asked for by a name nobody has \u203a .sessions/pet-visits holds pet-visits' session.json](#interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/make-a-session-asked-for-by-a-name-nobody-has/step-3)",
-              "[Switch Session \u203a Make a session asked for by a name nobody has \u203a the board shows pet-visits as a ticket](#interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/make-a-session-asked-for-by-a-name-nobody-has/step-3/step-1)",
+              "[Switch Session \u203a Make a session asked for by a name nobody has \u203a the guidance panel's session picker lists pet-visits](#interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/make-a-session-asked-for-by-a-name-nobody-has/step-3/step-1)",
               "[Switch Session \u203a Make a session asked for by a name nobody has \u203a pet-visits is the chat's open session](#interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/make-a-session-asked-for-by-a-name-nobody-has/step-3/step-2)"
             ]
           },
@@ -4204,8 +4245,7 @@
           "pair": {
             "when": "[Restrict Actions To Active Session \u203a Every pane shows the main checkout while Active session only is off \u203a the Person turns Active session only off in the guidance panel](#interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/every-pane-shows-the-main-checkout-while-active-session-only-is-off/step-2)",
             "thens": [
-              "[Restrict Actions To Active Session \u203a Every pane shows the main checkout while Active session only is off \u203a the File Explorer, the Content Viewer, the Knowledge Graph app, the Story UI and the Story Explorer show the main checkout C:\\dev\\shop](#interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/every-pane-shows-the-main-checkout-while-active-session-only-is-off/step-3)",
-              "[Restrict Actions To Active Session \u203a Every pane shows the main checkout while Active session only is off \u203a the CDD Kanban's actions are on for every ticket](#interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/every-pane-shows-the-main-checkout-while-active-session-only-is-off/step-3/step-1)"
+              "[Restrict Actions To Active Session \u203a Every pane shows the main checkout while Active session only is off \u203a the File Explorer, the Content Viewer, the Knowledge Graph app, the Story UI and the Node Editor show the main checkout *C:\\dev\\shop*](#interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/every-pane-shows-the-main-checkout-while-active-session-only-is-off/step-3)"
             ]
           },
           "state": {
@@ -4760,8 +4800,8 @@
             "when": "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a the Person chooses Parent on the Parent, Child and Off toggle in the Knowledge Graph app pane's header](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-2)",
             "thens": [
               "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a the Knowledge Graph app pane's toggle shows Parent, and every other pane's toggle shows Child](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3)",
-              "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a it marks the board and the Story UI as following the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3/step-1)",
-              "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a it no longer marks the board as the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3/step-2)"
+              "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a the File Explorer and the Content Viewer follow the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3/step-1)",
+              "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a the File Explorer's pane is no longer marked the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3/step-2)"
             ]
           },
           "state": {
@@ -4777,7 +4817,7 @@
           "pair": {
             "when": "[Sync All Panes With Parent \u203a Make every pane follow the parent at once \u203a the Person makes every pane follow the parent with Sync all in the guidance panel](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-2)",
             "thens": [
-              "[Sync All Panes With Parent \u203a Make every pane follow the parent at once \u203a the sync row of the guidance panel marks the board and the Story UI as following the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-3)",
+              "[Sync All Panes With Parent \u203a Make every pane follow the parent at once \u203a the sync row of the guidance panel marks the Story UI and the File Explorer as following the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-3)",
               "[Sync All Panes With Parent \u203a Make every pane follow the parent at once \u203a the Story UI shows Toggle Formats, the story the parent has selected](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-3/step-1)",
               "[Sync All Panes With Parent \u203a Make every pane follow the parent at once \u203a the sync row still marks the Knowledge Graph app as the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-3/step-2)"
             ]
@@ -4795,7 +4835,7 @@
           "pair": {
             "when": "[Sync All Panes With Parent \u203a Offer no Sync all while no pane is the parent \u203a the Person opens the guidance page](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent/step-2)",
             "thens": [
-              "[Sync All Panes With Parent \u203a Offer no Sync all while no pane is the parent \u203a the sync row of the guidance panel offers to make the board, the Story UI or the Knowledge Graph app the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent/step-3)",
+              "[Sync All Panes With Parent \u203a Offer no Sync all while no pane is the parent \u203a the sync row of the guidance panel offers to make the Story UI, the Knowledge Graph app or the File Explorer the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent/step-3)",
               "[Sync All Panes With Parent \u203a Offer no Sync all while no pane is the parent \u203a the sync row holds no Sync all](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent/step-3/step-1)"
             ]
           },
@@ -4878,9 +4918,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a the Person stops syncing the Story Explorer pane with the parent, with the Story Explorer's sync button in the sync row of the guidance panel](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-2)",
+            "when": "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a the Person turns the Story Explorer pane's sync toggle to Off](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-2)",
             "thens": [
-              "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a the sync row of the guidance panel marks the Story Explorer as keeping what it shows, no longer following the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-3)"
+              "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a the Story Explorer's toggle shows Off, keeping what it shows, no longer following the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-3)"
             ]
           },
           "state": {
@@ -5100,7 +5140,7 @@
           "pair": {
             "when": "[Toggle Fidelities \u203a A stage turned off leaves every open pane \u203a the **Person** turns Specification off in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/a-stage-turned-off-leaves-every-open-pane/step-2)",
             "thens": [
-              "[Toggle Fidelities \u203a A stage turned off leaves every open pane \u203a within a second none of the three panes shows a file, node or tile of a Specification fidelity](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/a-stage-turned-off-leaves-every-open-pane/step-3)"
+              "[Toggle Fidelities \u203a A stage turned off leaves every open pane \u203a within a second none of the three panes shows a file, node or scenario of a Specification fidelity](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/a-stage-turned-off-leaves-every-open-pane/step-3)"
             ]
           },
           "state": {
@@ -5165,9 +5205,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Enable Or Disable Synchronization Across UIs \u203a Start a pane following the parent \u203a the Person syncs the Story Explorer pane with the parent, with the Story Explorer's sync button in the sync row of the guidance panel](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-2)",
+            "when": "[Enable Or Disable Synchronization Across UIs \u203a Start a pane following the parent \u203a the Person turns the Story Explorer pane's sync toggle to Child](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-2)",
             "thens": [
-              "[Enable Or Disable Synchronization Across UIs \u203a Start a pane following the parent \u203a the sync row of the guidance panel marks the Story Explorer as following the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-3)",
+              "[Enable Or Disable Synchronization Across UIs \u203a Start a pane following the parent \u203a the Story Explorer's toggle shows Child, following the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-3)",
               "[Enable Or Disable Synchronization Across UIs \u203a Start a pane following the parent \u203a the Story Explorer shows Toggle Formats, the story the parent has selected](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-3/step-1)"
             ]
           },
@@ -5806,9 +5846,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Choose Chat For Messages \u203a Hold the chat chosen in every open window \u203a the **Person** chooses *billing-chat* for messages in the guidance panel](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/choose-chat-for-messages/hold-the-chat-chosen-in-every-open-window/step-2)",
+            "when": "[Choose Chat For Messages \u203a Hold the chat chosen in every open window \u203a the **Person** chooses *billing-chat* for messages in the first page's guidance panel](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/choose-chat-for-messages/hold-the-chat-chosen-in-every-open-window/step-2)",
             "thens": [
-              "[Choose Chat For Messages \u203a Hold the chat chosen in every open window \u203a within a second, with no press on the CDD Kanban, its chat picker shows *billing-chat*](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/choose-chat-for-messages/hold-the-chat-chosen-in-every-open-window/step-3)"
+              "[Choose Chat For Messages \u203a Hold the chat chosen in every open window \u203a within a second, with no press on the second page, its guidance panel's chat picker shows *billing-chat*](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/choose-chat-for-messages/hold-the-chat-chosen-in-every-open-window/step-3)"
             ]
           },
           "state": {
@@ -5890,7 +5930,7 @@
           "pair": {
             "when": "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a the **Person** turns Send directly on in the guidance panel](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-2)",
             "thens": [
-              "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a the CDD Kanban's *Send fixes directly* switch shows on](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-3)",
+              "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a the second guidance page's Send directly switch shows on](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-3)",
               "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a a comment sent from the Content Viewer goes straight to the chat chosen](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-3/step-1)"
             ]
           },
@@ -6762,8 +6802,10 @@
             "when": "[Edit Node In Practice Explorer \u203a A node renamed in the Node Editor is renamed in every pane and format \u203a the Person opens *Sell Books* in the Node Editor with the \u270e on its entry in the Knowledge Graph Explorer, and renames it to *Sell Books Online* there](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-2)",
             "thens": [
               "[Edit Node In Practice Explorer \u203a A node renamed in the Node Editor is renamed in every pane and format \u203a the Knowledge Graph Explorer shows the epic *Sell Books Online* within one second of the rename](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-3)",
-              "[Edit Node In Practice Explorer \u203a A node renamed in place is renamed in every pane and format \u203a the Story Editor shows *Sell Books Online*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-3/step-1)",
-              "[Edit Node In Practice Explorer \u203a A node renamed in place is renamed in every pane and format \u203a the story map and its drawing hold *Sell Books Online* in place of *Sell Books* once they are written after the answer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-3/step-2)"
+              "[Edit Node In Practice Explorer \u203a A node renamed in the Node Editor is renamed in every pane and format \u203a the Story Editor shows *Sell Books Online*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-3/step-1)",
+              "[Edit Node In Practice Explorer \u203a A node renamed in the Node Editor is renamed in every pane and format \u203a the story map and its drawing hold *Sell Books Online* in place of *Sell Books* once they are written after the answer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-3/step-2)",
+              "[Edit Node In Practice Explorer \u203a A node renamed in the Node Editor is renamed in every pane and format \u203a no read of every tree comes after the rename: only the entries it changed are read again, and *Sell Books Online* stays shown over a read of them begun before the rename answered](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-4)",
+              "[Edit Node In Practice Explorer \u203a A node renamed in the Node Editor is renamed in every pane and format \u203a a read of the trees that fails, or is dropped because the filter or the files changed while it was out, keeps *Sell Books Online* shown and holds the rename no longer once it is over, so the trees do not keep drawing it again on every later read](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-5)"
             ]
           },
           "state": {
@@ -6983,7 +7025,8 @@
             "when": "[Edit Story Map In Practice Explorer \u203a A story card's actor changed is changed on the map \u203a the Person changes the card's actor to *Customer*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-story-map-in-practice-explorer/a-story-card-s-actor-changed-is-changed-on-the-map/step-2)",
             "thens": [
               "[Edit Story Map In Practice Explorer \u203a A story card's actor changed is changed on the map \u203a the card shows the actor *Customer*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-story-map-in-practice-explorer/a-story-card-s-actor-changed-is-changed-on-the-map/step-3)",
-              "[Edit Story Map In Practice Explorer \u203a A story card's actor changed is changed on the map \u203a the story map writes *Add Book To Cart* with the actor *Customer*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-story-map-in-practice-explorer/a-story-card-s-actor-changed-is-changed-on-the-map/step-3/step-1)"
+              "[Edit Story Map In Practice Explorer \u203a A story card's actor changed is changed on the map \u203a the story map writes *Add Book To Cart* with the actor *Customer*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-story-map-in-practice-explorer/a-story-card-s-actor-changed-is-changed-on-the-map/step-3/step-1)",
+              "[Edit Story Map In Practice Explorer \u203a A story card's actor changed is changed on the map \u203a the card shows the actor *Customer* the moment it is entered, before the change answers](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-story-map-in-practice-explorer/a-story-card-s-actor-changed-is-changed-on-the-map/step-4)"
             ]
           },
           "state": {

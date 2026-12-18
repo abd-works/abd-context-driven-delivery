@@ -71,6 +71,15 @@ section: body
 
 *Given* lens-chat and atlas-chat are open on the repository, each with the cdd plugin loaded from the commit before the latest pull  
 *When* the Person reloads everything  
-*Then* the ++cdd server++ and the board server restart on the new code  
+*Then* the ++cdd server++ and the Graph app's server restart on the new code  
   *And* lens-chat and atlas-chat each reload their plugins  
   *And* the skills, rules and commands are installed again from the checkout
+
+#### Scenario: Start the Graph app's server again after an install stops it
+
+> `python scripts/install.py --restart-everything` stops every app's server so the install can replace the code it serves. A board a person started by hand had nobody to start it again, so its page stayed with no columns until someone did. The install now starts again each server it stopped, once it has installed (`Apps.stop_servers`, `StoppedAppServers.start_again` in `harness/apps/app.py`), from the code its lane's cdd server serves.
+
+*Given* the Graph app is open on its server
+*When* an install with --restart-everything stops the Graph app's server
+*Then* the install starts the Graph app's server again once it has installed
+*And* the Graph app shows the session's panes again
