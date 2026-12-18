@@ -1193,7 +1193,7 @@ class OpenedStoryMap(OpenedSections):
         for path in paths:
             for file, lines in names.lines_on_screen(path).items():
                 held.setdefault(file, set()).update(lines)
-        for file, lines in held.items():
+        for file, lines in (held or self._described_in_folder(folder, paths[0], format)).items():
             shared = root / file
             if shared.resolve().parent != folder:
                 continue
@@ -1218,6 +1218,22 @@ class OpenedStoryMap(OpenedSections):
             texts.write_held()
             self._session.session_graph.read_again(written)
         return written
+
+    def _described_in_folder(self, folder: Path, old_path: str, format: str) -> dict[str, set[int]]:
+        """Each browser story test of format in folder, the story's old sub-epic's, named from the source root, with the
+        lines of the scenarios of the describe whose path is old_path: the folder's path and the describe's name, as the
+        file's reader gives it. Once the file is read again after the story moved, its describe joins no story on the map,
+        so the graph holds none of its scenarios to find it by (``lines_on_screen``)."""
+        texts, root, adapter = self._session.graph.file_texts, self._root_of_files.resolve(), self._practice.formats.adapter_class(format)()
+        held: dict[str, set[int]] = {}
+        for found in sorted(long_path(folder).iterdir()) if long_path(folder).is_dir() else []:
+            file = (folder / found.name).resolve().relative_to(root).as_posix()
+            if not is_screen_spec_file(file):
+                continue
+            for story in adapter.story_file(file, "".join(texts.of(root / file))).stories:
+                if Name(story.name).kebab == old_path.rpartition("/")[2]:
+                    held.setdefault(file, set()).update(scenario.source.start_line for scenario in story.scenarios if scenario.source)
+        return held
 
     def scenario_moved_in_code(self, scenario: str, paths: tuple[str, str], before: str, format: str) -> None:
         """Move the block of the scenario called scenario, held at the first of paths before a move and at the second now, and the block of
