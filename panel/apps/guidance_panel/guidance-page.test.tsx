@@ -737,10 +737,19 @@ describe('the guidance page keeping its own session on a checkout another page w
   it('should read nothing and keep loose open when another page opens main there and the person comes back', async () => {
     await openLoose();
     server.openInCheckout[REPOSITORY] = 'main';
-    const before = server.calls.length;
-    window.dispatchEvent(new Event('focus'));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(server.calls.slice(before).filter(({ path }) => !path.includes('_after') && !path.includes('/windows/'))).toEqual([]);
+    const sinceEach = () => server.calls.filter(({ path }) => path === '/windows/since-each').length;
+    // The hub's read of the windows is made once the page is open and, answered, waits on a held call, so no timer of it
+    // is left running for the window below.
+    await vi.waitFor(() => expect(sinceEach()).toBeGreaterThanOrEqual(1));
+    vi.useFakeTimers();
+    try {
+      const before = server.calls.length;
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(100);
+      expect(server.calls.slice(before)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Session' }).value).toBe('loose');
   });
 
