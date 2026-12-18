@@ -3,7 +3,7 @@
 // through the plain functions of the Stories sub-type (web/stories-on-the-map.ts) and web/story_ui/lanes.ts, and each card sends its edits through graph.batch with its
 // kind's generated edits (StoryMapClient.saved); nothing here holds a story map of its own.
 
-import React, { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
+import React, { Component, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-views';
 import { NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeViewParts } from '@cdd/harness/graph/node-view';
@@ -18,7 +18,8 @@ import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import type { EpicData } from '@practices/stories/web/generated/model/epic';
 import type { IncrementData } from '@practices/stories/web/generated/model/increment';
 import type { StoryData } from '@practices/stories/web/generated/model/story';
-import { addedAfter, delivers, epicsShown, everyEpicByPath, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, NEW_NAMES, storiesShown, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, delivers, epicsShown, headedBy, holderOf, incrementOf, NEW_NAMES, storiesShown } from '@practices/stories/web/stories-on-the-map';
+import { UNASSIGNED, useMapOpened, type Delivered, type MapOpened, type MapOpenedChange } from '@practices/stories/web/map-opened';
 import { useIncrementDrop } from '@practices/stories/web/increment-drop';
 import { EPIC_LIST_KEY, MapDrops, type DragKind } from '@practices/stories/web/map-drops';
 import { OnMapContext, useOnMap } from '@practices/stories/web/story-map-shown';
@@ -138,22 +139,8 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures,
   return { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries: calls.refusedEntries, followed };
 }
 
-// Which nodes the person has opened, by id.
-function useExpandedNodes() {
-  const [expandedNodeIds, setExpandedNodeIds] = useState<ReadonlySet<string>>(new Set());
-  const expandNode = useCallback((nodeId: string) => setExpandedNodeIds((shown) => new Set([...shown, nodeId])), []);
-  const collapseNode = useCallback((nodeId: string) => {
-    setExpandedNodeIds((shown) => new Set([...shown].filter((each) => each !== nodeId)));
-  }, []);
-  const expandDescendants = useCallback((nodeId: string, descendantIds: string[]) => {
-    setExpandedNodeIds((shown) => new Set([...shown, nodeId, ...descendantIds]));
-  }, []);
-  const collapseAll = useCallback(() => setExpandedNodeIds(new Set()), []);
-  return { expandedNodeIds, expandNode, collapseNode, expandDescendants, collapseAll };
-}
-
 // How the person is looking at the map: the map or its increments, with or without scenarios, scoped to the ticket or
-// whole, and which nodes are open.
+// whole. Which cards are open and which lanes folded are the Stories sub-type's (web/map-opened.ts).
 export function useStoryMapViewState() {
   const [viewMode, setViewMode] = useState<'map' | 'increment'>('map');
   const [showScenarios, setShowScenarios] = useState(false);
@@ -168,83 +155,15 @@ export function useStoryMapViewState() {
     toggleViewMode,
     toggleShowScenarios: () => setShowScenarios((shown) => !shown),
     toggleScoped: () => setScoped((isScoped) => !isScoped),
-    ...useExpandedNodes(),
   };
 }
-
-// The browser keeps what was folded on each story map file, by each node's path, so a refresh shows the map
-// folded as the person left it and a node renamed since keeps its fold.
-const foldsStorageKey = (file: string) => `story-map-folds:${file}`;
-
-function foldsKeptFor(file: string): ReadonlySet<string> {
-  const kept = window.localStorage.getItem(foldsStorageKey(file));
-  if (kept === null) return new Set();
-  const paths: unknown = JSON.parse(kept);
-  if (!Array.isArray(paths) || !paths.every((path) => typeof path === 'string')) {
-    throw new Error(`The folds kept in the browser as ${foldsStorageKey(file)} are not a list of node paths: ${kept}`);
-  }
-  return new Set(paths);
-}
-
-// What is folded on the map in file, read from the browser when the page opens or turns to another file, and kept
-// there after each change.
-function useFoldsKept(file: string) {
-  const [held, setHeld] = useState(() => ({ file, folded: foldsKeptFor(file) }));
-  if (held.file !== file) setHeld({ file, folded: foldsKeptFor(file) });
-  useEffect(() => {
-    window.localStorage.setItem(foldsStorageKey(held.file), JSON.stringify([...held.folded]));
-  }, [held]);
-  const setFolded = useCallback((change: (was: ReadonlySet<string>) => ReadonlySet<string>) => (
-    setHeld((was) => ({ file: was.file, folded: change(was.folded) }))
-  ), []);
-  return [held.folded, setFolded] as const;
-}
-
-// The epics, sub-epics and increments the person folded, and the widths they dragged nodes to (useColumnWidths): how
-// the page is looked at, never part of the map.
-function useFoldsAndWidths(file: string) {
-  const [folded, setFolded] = useFoldsKept(file);
-  const toggleFold = useCallback((id: string) => setFolded((was) => {
-    const next = new Set(was);
-    if (!next.delete(id)) next.add(id);
-    return next;
-  }), []);
-  // Fold exactly these, unfolding everything else: how an increment is focused.
-  const foldOnly = useCallback((ids: Iterable<string>) => setFolded(() => new Set(ids)), [setFolded]);
-  // Fold these too, leaving folded whatever already was: how a whole row of epics or sub-epics folds.
-  const fold = useCallback((ids: Iterable<string>) => setFolded((was) => new Set([...was, ...ids])), []);
-  const unfold = useCallback((ids: Iterable<string>) => setFolded((was) => {
-    const next = new Set(was);
-    for (const id of ids) next.delete(id);
-    return next;
-  }), []);
-  return { folded, toggleFold, foldOnly, fold, unfold, ...useColumnWidths(folded) };
-}
-type FoldsAndWidths = ReturnType<typeof useFoldsAndWidths>;
-
-// A folded epic or sub-epic that gains a sub-epic or story on the map's answer, moved or added there by a tool, another
-// page or this one, unfolds with every lane above it, so the node never vanishes from view as if it were deleted. Only
-// a lane the map held before is compared: a map read for another file gains nothing.
-function useUnfoldWhereNodesLand(epics: EpicData[], folds: FoldsAndWidths) {
-  const heldBefore = useRef<ReadonlyMap<string, ReadonlySet<string>> | null>(null);
-  const { folded, unfold } = folds;
-  useEffect(() => {
-    const held = new Map([...everyEpicByPath(epics).values()].map((each) => [each.read_path, idsWithin(each)] as const));
-    const before = heldBefore.current;
-    heldBefore.current = held;
-    if (!before) return;
-    const gained = [...held].filter(([id, within]) => folded.has(id) && before.has(id) && [...within].some((node) => !before.get(id)!.has(node)));
-    if (!gained.length) return;
-    unfold([...held].filter(([id, within]) => gained.some(([lane]) => lane === id || within.has(lane))).map(([id]) => id));
-  }, [epics, folded, unfold]);
-}
-
-// The fold key of the band of stories no increment delivers, which folds up like an increment in the Increments view.
-const UNASSIGNED = 'unassigned';
 
 // ---------------------------------------------------------------------------
 // StoryHierarchyView — Epic → SubEpic row → Spine + Increment rows
 // ---------------------------------------------------------------------------
+
+// The widths nodes were dragged to, folded and open (web/story_ui/widths.ts).
+type ColumnWidths = ReturnType<typeof useColumnWidths>;
 
 interface StoryHierarchyViewProps {
   // The map, which adds and reorders epics and increments.
@@ -252,7 +171,9 @@ interface StoryHierarchyViewProps {
   // The epics the view draws: every epic, or the part a ticket's scope covers; and the increments of the map drawn.
   epics: EpicData[];
   increments: IncrementData[];
-  expandedNodeIds: ReadonlySet<string>;
+  // The cards open and the lanes and increments folded (the Stories sub-type), and how the person changes them.
+  opened: MapOpened;
+  change: MapOpenedChange;
   showScenarios: boolean;
   /** false = Map View (no increment rows, no assign combobox); true = Increment View */
   showIncrements?: boolean;
@@ -260,14 +181,12 @@ interface StoryHierarchyViewProps {
   hugTitles?: boolean;
   // The width of every story card, in pixels.
   storyWidth?: number;
-  onNodeClick: (id: string) => void;
-  onExpand: (id: string, descendantIds: string[]) => void;
   // Every edit goes here, each a call on the node a card shows.
   edit: PageEdit<StoryMapClient>;
   // Opens an acceptance-test file in the chat bar's file viewer of the chat chosen for messages.
   onOpenFile: (path: string) => void;
-  // The epics, sub-epics and increments folded and the widths nodes were dragged to, shared with the toolbar.
-  folds: FoldsAndWidths;
+  // The widths nodes were dragged to: how the page is looked at, never part of the map.
+  columnWidths: ColumnWidths;
 }
 
 
@@ -275,33 +194,33 @@ export function StoryHierarchyView({
   map,
   epics,
   increments,
-  expandedNodeIds,
+  opened,
+  change,
   showScenarios,
   showIncrements = true,
   hugTitles = false,
   storyWidth = DEFAULT_STORY_WIDTH,
-  onNodeClick,
-  onExpand,
   edit,
   onOpenFile,
-  folds,
+  columnWidths,
 }: StoryHierarchyViewProps) {
-  const { folded, toggleFold, foldOnly, fold, unfold, widths, setWidth } = folds;
-  const laneControls: LaneControls = { folds, expandedNodeIds, onNodeClick, onExpand, edit };
+  const { folded } = opened;
+  const { widths, setWidth } = columnWidths;
+  const expandedNodeIds = opened.opened;
+  const onNodeClick = (path: string) => change((was) => was.opening([path]));
+  const onExpand = (path: string, openedWith: string[]) => change((was) => was.toggled(path, openedWith));
+  const laneControls: LaneControls = { folds: { folded, toggleFold: (path) => change((was) => was.foldToggled(path)), ...columnWidths }, expandedNodeIds, onNodeClick, onExpand, edit };
   // A row's buttons act on each card in it as that card's own buttons do: its fold button folds it and shows what it
-  // holds again, and opening the card shows its description. The expand callback opens a closed node and closes an open
-  // one, so it is called only on the nodes a button changes. An open story shows its scenarios.
-  const openAll = (nodes: { read_path: string }[]) => nodes.filter((node) => !expandedNodeIds.has(node.read_path)).forEach((node) => onExpand(node.read_path, []));
-  const closeAll = (nodes: { read_path: string }[]) => nodes.filter((node) => expandedNodeIds.has(node.read_path)).forEach((node) => onExpand(node.read_path, []));
+  // holds again, and opening the card shows its description. An open story shows its scenarios.
+  const pathsOf = (nodes: { read_path: string }[]) => nodes.map((node) => node.read_path);
+  const openAll = (nodes: { read_path: string }[]) => change((was) => was.opening(pathsOf(nodes)));
+  const closeAll = (nodes: { read_path: string }[]) => change((was) => was.closing(pathsOf(nodes)));
   const rowOf = (kind: string, cards: EpicData[], storiesUnder: (card: EpicData) => StoryData[]): RowOfCards => {
-    const shown = cards.length > 0 && cards.every((card) => expandedNodeIds.has(card.read_path));
+    const shown = opened.allOpen(pathsOf(cards));
     return {
       kind,
-      collapse: () => fold(cards.map((card) => card.read_path)),
-      expand: () => {
-        unfold(cards.map((card) => card.read_path));
-        if (showScenarios) openAll(cards.flatMap(storiesUnder));
-      },
+      collapse: () => change((was) => was.folding(pathsOf(cards))),
+      expand: () => change((was) => was.unfolding(pathsOf(cards)).opening(showScenarios ? pathsOf(cards.flatMap(storiesUnder)) : [])),
       descriptions: { shown, toggle: () => (shown ? closeAll(cards) : openAll(cards)) },
     };
   };
@@ -314,15 +233,8 @@ export function StoryHierarchyView({
   const subEpicRow = rowOf('sub-epic', subEpicLanes, (sub) => sub.stories);
   const gridRef = useStickySubEpicRow();
   const incrementOfStory = (story: StoryData) => incrementOf(increments, story);
-  // Focusing an increment unfolds it, folds every other increment, Unassigned among them, and folds each epic and
-  // sub-epic that holds none of the stories it delivers, so only its own stories are left to read.
-  // Unfolding an increment unfolds the epics and sub-epics holding its stories too, since a folded epic hides them.
-  const toggleIncrement = (id: string, delivered: (story: StoryData) => boolean) => {
-    if (!folded.has(id)) { toggleFold(id); return; }
-    unfold([id, ...unfoldedWithIncrement(epics, delivered)]);
-  };
-  const focusIncrement = (focused: string, delivered: (story: StoryData) => boolean) =>
-    foldOnly(foldedForFocus(epics, [UNASSIGNED, ...increments.map((inc) => inc.read_path)].filter((id) => id !== focused), delivered));
+  const toggleIncrement = (id: string, delivered: Delivered) => change((was) => was.incrementToggled(epics, id, delivered));
+  const focusIncrement = (focused: string, delivered: Delivered) => change((was) => was.incrementFocused(epics, increments, focused, delivered));
   // Every story the view draws, at any depth.
   const storiesOnMap = epics.flatMap(storiesShown);
   // Which drop moves which node where, and the lists each kind is dragged among (the Stories sub-type).
@@ -737,7 +649,7 @@ function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: PageEdit<S
 
 export function StoryMapWorkspaceView({ file, failures, following = null }: StoryMapWorkspaceViewProps) {
   const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries, followed } = useStoryMapPage(file, failures, following);
-  const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
+  const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, toggleShowScenarios } = useStoryMapViewState();
   const { theme, setTheme } = useColorMode();
   const panning = useCanvasPanning();
 
@@ -751,38 +663,36 @@ export function StoryMapWorkspaceView({ file, failures, following = null }: Stor
           <div className="loading"><span className="status-dot pending" />Loading story map…</div>
         </>;
   }
-  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} refusedEntries={refusedEntries} followed={followed} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
+  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} refusedEntries={refusedEntries} followed={followed} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} theme={theme} setTheme={setTheme} panning={panning} />;
 }
 
-type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandNode' | 'collapseNode' | 'expandDescendants' | 'collapseAll'> & {
+type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth'> & {
   client: StoryMapClient;
   theme: ColorMode;
   setTheme: (theme: ColorMode) => void;
   panning: CanvasPanning;
 };
 
-type StoryMapToolbarProps = Pick<StoryMapCanvasProps, 'edit' | 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandDescendants' | 'collapseNode' | 'collapseAll' | 'theme' | 'setTheme'> & {
-  folds: FoldsAndWidths;
+type StoryMapToolbarProps = Pick<StoryMapCanvasProps, 'edit' | 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'theme' | 'setTheme'> & {
+  opened: MapOpened;
+  change: MapOpenedChange;
   map: StoryMapClient;
   epics: EpicData[];
   increments: IncrementData[];
 };
 
-function StoryMapToolbar({ map, epics, increments, edit, viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, toggleShowScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, expandDescendants, collapseNode, collapseAll, folds, theme, setTheme }: StoryMapToolbarProps) {
+function StoryMapToolbar({ map, epics, increments, edit, viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, toggleShowScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, opened, change, theme, setTheme }: StoryMapToolbarProps) {
   // Every epic and sub-epic card, and every story under them.
   const cards = epics.flatMap((epic) => [epic.read_path, ...lanes(epic).map((sub) => sub.read_path)]);
   const stories = epics.flatMap((epic) => storiesShown(epic).map((story) => story.read_path));
   const scenariosShown = useScenariosShown();
   // Expand All unfolds every epic, sub-epic and increment, and opens every story's scenarios, whether or not Show
   // Scenarios is on (the person, 2026-12-17); Collapse All folds every epic and closes every open card.
-  const expandAll = () => {
-    folds.unfold([...cards, UNASSIGNED, ...increments.map((increment) => increment.read_path)]);
-    expandDescendants(stories[0] ?? '', stories);
-  };
-  const collapseEverything = () => { folds.fold(epics.map((epic) => epic.read_path)); collapseAll(); };
+  const expandAll = () => change((was) => was.unfolding([...cards, UNASSIGNED, ...increments.map((increment) => increment.read_path)]).opening(stories));
+  const collapseEverything = () => change((was) => was.folding(epics.map((epic) => epic.read_path)).closedAll());
   // Edit Descriptions shows every epic's and sub-epic's description, or hides them all once every one shows.
-  const descriptionsShown = cards.length > 0 && cards.every((id) => expandedNodeIds.has(id));
-  const toggleDescriptions = () => (descriptionsShown ? cards.forEach(collapseNode) : expandDescendants(cards[0] ?? '', cards));
+  const descriptionsShown = opened.allOpen(cards);
+  const toggleDescriptions = () => change((was) => (descriptionsShown ? was.closing(cards) : was.opening(cards)));
   return (
     <StoryMapToolbarShown
       file={map.file}
@@ -838,14 +748,13 @@ function useStoryMapShown(client: StoryMapClient): StoryMapClient {
 }
 
 function StoryMapCanvasView(props: StoryMapCanvasProps) {
-  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
+  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries, viewMode, showScenarios, hugTitles, storyWidth, panning } = props;
   const map = useStoryMapShown(client);
   const { shown, naming } = useNodeBeingNamed(map, edit);
   const epics = epicsShown(shown, props.scoped);
-  const handleExpand = (id: string, descendants: string[]) => (expandedNodeIds.has(id) ? collapseNode(id) : expandDescendants(id, descendants));
-  const folds = useFoldsAndWidths(map.file);
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
-  useUnfoldWhereNodesLand(shown.epics, folds);
+  const { opened, change } = useMapOpened(map.file, shown.epics);
+  const columnWidths = useColumnWidths(opened.folded);
   const scenariosFiles = useMemo(() => scenariosFilesOpened(map.api, props.followed), [map.api, props.followed]);
   // The map's sending, lent to every node view on the canvas, and the entry hook it draws each of their edits from.
   const sending = useMemo(() => new EnteredEdits(client, edit), [client, edit]);
@@ -853,7 +762,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
 
   return (
     <main className="story-map-workspace">
-      <StoryMapToolbar {...props} map={map} epics={epics} increments={shown.increments} folds={folds} />
+      <StoryMapToolbar {...props} map={map} epics={epics} increments={shown.increments} opened={opened} change={change} />
       {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />}
       {map.client.refusal && <div className="edit-refusal" role="note">Read only: {map.client.refusal}</div>}
       {catchingUp && <CatchingUpView said={catchingUp} />}
@@ -866,7 +775,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
             <EditsSentThrough sending={sending}>
               <OnMapContext.Provider value={map}>
               <NamingContext.Provider value={naming}>
-              <StoryHierarchyView map={map} epics={epics} increments={shown.increments} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={showInChat} folds={folds} />
+              <StoryHierarchyView map={map} epics={epics} increments={shown.increments} opened={opened} change={change} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} edit={edit} onOpenFile={showInChat} columnWidths={columnWidths} />
               </NamingContext.Provider>
               </OnMapContext.Provider>
             </EditsSentThrough>
