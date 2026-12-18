@@ -763,3 +763,31 @@ def _(s):
     @s.and_("it still says the session's graph holds no node of the chosen stages, practices and formats")
     def _(world):
         raise NotImplementedError
+
+
+# Card 14a76208644d (the person's page, 2026-12-17: "1976 files are not read yet" for good): a read of the trees took the
+# first ten files listed not read yet, whether a practice reads them or not, so ten notes listed first were taken on
+# every call, none of them read, and the code behind them never was.
+NOTES = [f"notes/a_note_{number:02}.txt" for number in range(12)]
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "Files no practice reads never hold back a class's file")
+def _(s):
+    @s.given("the page lists twelve notes in text files, which no practice reads, before checkout-flow's ticket.py, which holds Ticket, and the session's graph has read none of them")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world)
+        for note in NOTES:
+            world.project.seed_file(note, "A note no practice reads.\n")
+        world.listed = [*NOTES, TICKET_CODE]
+
+    @s.when("the Knowledge Graph pane reads its trees")
+    def _(world):
+        world.answered = world.data_of(session_of(world).graph_trees(paths=world.listed))
+
+    @s.then("the read reads ticket.py, and the Clean Engineering tree shows Ticket")
+    def _(world):
+        expect((unread_of(world, [TICKET_CODE]), node_sent(opened_entry_named(world, "Ticket", world.listed)[0])["name"])).to(equal(([], "Ticket")))
+
+    @s.and_("the pane says no file is left not read yet, since the notes are files no practice reads")
+    def _(world):
+        expect(world.answered["files_waiting"]).to(equal([]))

@@ -1447,3 +1447,29 @@ with description("the files a page lists, read for the trees and read for themse
     with it("should read a story's scenarios that the Files app opens for themselves"):
         self.graph.reads.open_files([self.folder / SCENARIOS])
         expect(self.graph.reads.has_read(self.folder / SCENARIOS)).to(be(True))
+
+
+# Card 14a76208644d (the person's page, 2026-12-17: "1976 files are not read yet" for good): a read for the trees took
+# the first ten files listed that the graph had not read, whether a practice reads them or not, so ten notes listed
+# first were taken on every call, none of them read, and the code behind them never was (GraphReads._opened_at_once).
+with description("the files a page lists for the trees, more files no practice reads than a call reads listed first") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="notes-first-"))
+        (self.folder / ".git").mkdir()
+        self.notes = [self.folder / f"a_note_{number:02}.txt" for number in range(12)]
+        for note in self.notes:
+            note.write_text("A note no practice reads.\n", encoding="utf-8")
+        self.code = self.folder / "z_shop.py"
+        self.code.write_text("class Cart:\n    def add(self) -> None:\n        return None\n", encoding="utf-8")
+        self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+        self.graph.load_json(self.folder)
+        self.graph.load_json(self.folder, None, None, self.graph.reads.read_for_trees([*self.notes, self.code]))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should read the code listed after them"):
+        expect(self.graph.reads.has_read(self.code)).to(be(True))
+
+    with it("should leave no file waiting among those listed"):
+        expect([file.name for file in self.graph.reads.waiting_among([*self.notes, self.code])]).to(equal([]))

@@ -382,3 +382,10 @@ From the review of card c5129c25659d (card 789435d8660d, 2026-12-17): the trees 
 *When* the Person opens the Knowledge Graph app  
 *Then* the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket, read from the folders and names of its story files  
   *And* Delete Ticket holds its scenario a ticket is deleted
+
+#### Scenario: Files no practice reads never hold back a class's file
+
+*Given* the page lists twelve notes in text files, which no practice reads, before checkout-flow's ticket.py, which holds Ticket, and the session's graph has read none of them  
+*When* the Knowledge Graph pane reads its trees  
+*Then* the read reads ticket.py, and the Clean Engineering tree shows Ticket  
+  *And* the pane says no file is left not read yet, since the notes are files no practice reads

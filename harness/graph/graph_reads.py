@@ -682,10 +682,12 @@ class GraphReads:
         return rebuilt
 
     def _opened_at_once(self, files: list[Path]) -> list[Path]:
-        """The first ``FILES_OPENED_AT_ONCE`` of files, those a view lists, that the graph has not read: the rest stay not
-        read yet until a view opens them. Asked once the graph is current, since one just given other overlays holds no
-        manifest to tell what it read."""
-        return [path for path in files if path.is_file() and not self.has_read(path)][:FILES_OPENED_AT_ONCE]
+        """The first ``FILES_OPENED_AT_ONCE`` of files, those a view lists, that a practice reads and the graph has not
+        read (``waiting_among``): the rest stay not read yet until a view opens them. A file no practice reads is never
+        among them, since ``open_files`` reads nothing of it: ten notes listed first were taken on every call, and the
+        code listed after them was never read (card 14a76208644d). Asked once the graph is current, since one just given
+        other overlays holds no manifest to tell what it read."""
+        return self.waiting_among(files)[:FILES_OPENED_AT_ONCE]
 
     def waiting_among(self, files: list[Path]) -> list[Path]:
         """Those of files, which a view lists, that a practice reads and the graph has not read yet."""
