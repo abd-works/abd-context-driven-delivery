@@ -15,7 +15,7 @@ import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
 import { StoryMapApi } from './story-map-api'
-import { StoryMapClient } from './story-map-client'
+import { StoryMapClient } from '@practices/stories/web/story-map-client'
 import { lanes } from '@practices/stories/web/story_ui'
 
 const FILE = '.context/story-map.md'

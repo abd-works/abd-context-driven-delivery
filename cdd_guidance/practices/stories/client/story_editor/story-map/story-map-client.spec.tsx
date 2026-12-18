@@ -26,9 +26,9 @@ import { shownAdding, type StepKeyword } from '@practices/stories/web/stories-on
 import { insertedBefore } from '@cdd/harness/graph/sibling-drag'
 
 import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
-import { StoryMapClient } from './story-map-client'
-import { EnteredEdits, onMap } from './story-map-entered-edits'
-import { delivers, epicsShown, incrementOf, newStep } from './story-map-node-reading'
+import { StoryMapClient } from '@practices/stories/web/story-map-client'
+import { EnteredEdits, onRoot } from '@cdd/harness/graph/root-shown-whole'
+import { delivers, epicsShown, incrementOf, newStep } from '@practices/stories/web/stories-on-the-map'
 import { exampleColumns, lanes } from '@practices/stories/web/story_ui'
 import { StoryMapFailures } from './story-map-failures'
 import { ScenariosFilesOpened } from './story-map-scenarios-files'
@@ -300,7 +300,7 @@ describe('an edit through the story map tools', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, () => new Promise(() => {})), CHECKOUT_FLOW)
     const story = storyNamed(client, 'Trace Story Through Artifacts')
     const sending = new EnteredEdits(client, change => void change())
-    sending.entered({ node: onMap(client, story), kind: 'story', practice: 'stories', entry: { field: 'actor', value: 'Product Owner' } })
+    sending.entered({ node: onRoot(client, story), kind: 'story', practice: 'stories', entry: { field: 'actor', value: 'Product Owner' } })
     void sending.sent(DRAWS_NOTHING, () => client.saved(StoryEdits, story, edits => edits.changeActor('Product Owner')))
     expect(storyNamed(client, 'Trace Story Through Artifacts').actor).toBe('Product Owner')
   })

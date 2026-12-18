@@ -1,6 +1,6 @@
 // The Story UI editor's views: the story map as epics, sub-epics, stories and scenarios, edited in place. The views
 // draw the map as the Python story model sends it, with each edit still saving drawn on it (StoryMapClient.shown), read
-// through the plain functions of story-map-node-reading.ts and web/story_ui/lanes.ts, and each card sends its edits through graph.batch with its
+// through the plain functions of the Stories sub-type (web/stories-on-the-map.ts) and web/story_ui/lanes.ts, and each card sends its edits through graph.batch with its
 // kind's generated edits (StoryMapClient.saved); nothing here holds a story map of its own.
 
 import React, { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
@@ -10,8 +10,8 @@ import { BEING_NAMED, isBeingNamed, NodeViewPartsFor, RefusedEntries, RefusedEnt
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
-import { AddedButNotPlaced, StoryMapClient, type Answer } from './story-map-client';
-import { EnteredEdits, isNewEntry, onMap } from './story-map-entered-edits';
+import { AddedButNotPlaced, StoryMapClient, type Answer } from '@practices/stories/web/story-map-client';
+import { EnteredEdits, isNewEntry, onRoot } from '@cdd/harness/graph/root-shown-whole';
 import { WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
@@ -24,8 +24,7 @@ import { StepEdits, type StepData } from '@practices/stories/web/generated/model
 import { StoryEdits, type StoryData } from '@practices/stories/web/generated/model/story';
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map';
 import type { BatchEdit } from '@cdd/cdd-shared';
-import { canMoveUnder, delivers, epicsShown, incrementOf, newStep } from './story-map-node-reading';
-import { addedAfter, foldedForFocus, headedBy, holderOf, shownAdded, unfoldedWithIncrement, type AddingWithout } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, canMoveUnder, delivers, epicsShown, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, newStep, shownAdded, storiesShown as storiesWithin, unfoldedWithIncrement, type AddingWithout, type NewNode } from '@practices/stories/web/stories-on-the-map';
 import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
@@ -43,12 +42,9 @@ import {
   everyEpicByPath,
   exampleColumns,
   holds,
-  idsWithin,
   lanes,
   StepLine,
-  storiesShown as storiesWithin,
   storyAt,
-  type NewNode,
   AddButton,
   NewNameField,
   RemoveButton,
@@ -790,7 +786,7 @@ function EpicLane({ lane, kind, isTop, laneClass, style, dragHandlers, onAddAfte
   const isFolded = folded.has(lane.read_path);
   return (
     <EpicLaneShown kind={kind} extraClass={laneClass} isFolded={isFolded} isSized={widths.has(lane.read_path)} style={style} onClick={() => onNodeClick(lane.read_path)} drag={dragHandlers}>
-      <StoriesNodeViewGenerated node={onMap(map, lane)} kind="epic">{(edited) => (
+      <StoriesNodeViewGenerated node={onRoot(map, lane)} kind="epic">{(edited) => (
         <EpicLaneControls
           kind={kind}
           name={lane.name}
@@ -843,7 +839,7 @@ function IncrementLabel({
   const map = useOnMap();
   return (
     <IncrementLabelShown drag={dragHandlers}>
-      <StoriesNodeViewGenerated node={onMap(map, increment)} kind="increment">{(edited) => (
+      <StoriesNodeViewGenerated node={onRoot(map, increment)} kind="increment">{(edited) => (
         <IncrementControls
           name={increment.name}
           shown={edited.refused('name') ?? increment.name}
@@ -902,7 +898,7 @@ function StoryCardHeaderView({ story, row, increment, isFirst, isExpanded, onNod
   const storyAdded = (before?: StoryData): NewNode => ({ parent: row.read_path, kind: 'story', before: before?.read_path, increment: increment?.read_path });
   return (
     <StoryCardHeader onClick={() => onNodeClick(story.read_path)}>
-      <StoriesNodeViewGenerated node={onMap(map, story)} kind="story">{(edited) => (
+      <StoriesNodeViewGenerated node={onRoot(map, story)} kind="story">{(edited) => (
         <StoryCardControls
           leadAdd={isFirst && <AddNodeButton className="node-btn plus-btn row-lead-plus" title="Add Story at beginning" adds={storyAdded(row.stories[0])} />}
           handle={dragHandlers}
@@ -1051,7 +1047,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit: Edit 
 function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
   const map = useOnMap();
   return (
-    <StoriesNodeViewGenerated node={onMap(map, scenario)} kind="scenario">{(edited) => {
+    <StoriesNodeViewGenerated node={onRoot(map, scenario)} kind="scenario">{(edited) => {
       const typed = edited.refused('name');
       const named = (name: string) => {
         if (isNewEntry(name, scenario.name, typed)) void edited.sent({ operation: 'rename', values: { name } }, savedOn(map, ScenarioEdits, scenario, (edits) => edits.rename(name)), false);
@@ -1073,7 +1069,7 @@ function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
 function StepEditor({ step, chained }: { step: StepData; chained: boolean }) {
   const map = useOnMap();
   return (
-    <StoriesNodeViewGenerated node={onMap(map, step)} kind="step">{(edited) => {
+    <StoriesNodeViewGenerated node={onRoot(map, step)} kind="step">{(edited) => {
       const typed = edited.refused('text');
       const left = (text: string) => {
         if (isNewEntry(text, step.text, typed)) void edited.sent({ field: 'text', value: text }, savedOn(map, StepEdits, step, (edits) => edits.rename(text)), false);
@@ -1106,7 +1102,7 @@ function ExampleTableView({ scenario }: { scenario: ScenarioData }) {
     const value = example.row[column]!;
     if (example.read_only_cells.includes(column)) return <ExampleCellShown label={label} value={value} />;
     return (
-      <StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => {
+      <StoriesNodeViewGenerated node={onRoot(map, example)} kind="example">{(edited) => {
         const shown = edited.refused(column) ?? value;
         const left = (text: string) => { if (isNewEntry(text, value, shown)) void edited.sent({ operation: 'editField', values: { field: column, text } }, savedOn(map, ExampleEdits, example, (edits) => edits.editField(column, text)), false); };
         return <ExampleCellField label={label} shown={shown} onLeft={left} />;
@@ -1114,7 +1110,7 @@ function ExampleTableView({ scenario }: { scenario: ScenarioData }) {
     );
   };
   const removal = (example: ExampleData) => (
-    <StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <RemoveButton title="Delete Example" node={example} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ExampleEdits, example, (edits) => edits.remove()), false)} />}</StoriesNodeViewGenerated>
+    <StoriesNodeViewGenerated node={onRoot(map, example)} kind="example">{(edited) => <RemoveButton title="Delete Example" node={example} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ExampleEdits, example, (edits) => edits.remove()), false)} />}</StoriesNodeViewGenerated>
   );
   return <ExampleTable columns={exampleColumns(scenario)} examples={scenario.examples} cell={cell} removal={removal} />;
 }
@@ -1125,7 +1121,7 @@ function DescriptionEditor({ node, kind }: { node: EpicData | StoryData; kind: '
   const map = useOnMap();
   const described = (text: string) => (kind === 'epic' ? savedOn(map, EpicEdits, node, (edits) => edits.editDescription(text)) : savedOn(map, StoryEdits, node, (edits) => edits.editDescription(text)));
   return (
-    <StoriesNodeViewGenerated node={onMap(map, node)} kind={kind}>{(edited) => {
+    <StoriesNodeViewGenerated node={onRoot(map, node)} kind={kind}>{(edited) => {
       const typed = edited.refused('descriptionText');
       const left = (text: string) => {
         if (isNewEntry(text.trim(), node.description_text, typed?.trim())) void edited.sent({ field: 'descriptionText', value: text }, described(text), false);

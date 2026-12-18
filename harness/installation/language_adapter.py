@@ -71,6 +71,9 @@ _SIBLING_DRAG_FILE = f"{_NODE_EDITS_FOLDER}/sibling-drag.ts"
 _ROOT_READING_FILE = f"{_NODE_EDITS_FOLDER}/root-reading.ts"
 # The edits a page makes on that root, each refused one kept with its failure for its Retry (useRootEdits).
 _ROOT_EDITS_FILE = f"{_NODE_EDITS_FOLDER}/root-edits.ts"
+# That root as its views hold it, every edit made on it drawn at once and sent through graph.batch, which a practice
+# sub-types once with its own kinds (RootShownWhole), and the sending it lends the node views drawn on it (EnteredEdits).
+_ROOT_SHOWN_WHOLE_FILE = f"{_NODE_EDITS_FOLDER}/root-shown-whole.ts"
 _GRAPH_CHANGES_FOLLOWED_FILE = f"{_NODE_EDITS_FOLDER}/graph-changes-followed.ts"
 _NODE_VIEW = "NodeView"
 # What a page's + calls the sibling a child goes before, as ChildKind.edit takes it, sent as the argument its tool's
@@ -1547,7 +1550,7 @@ class LanguageAdapters(InstallPlace):
                 named[_FILES_FILE] = self._file_views(peer)
         if any(peer.node_kind for peer in peers.values()):
             named[_NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
-            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _SIBLING_DRAG_FILE, _ROOT_READING_FILE, _ROOT_EDITS_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
+            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _SIBLING_DRAG_FILE, _ROOT_READING_FILE, _ROOT_EDITS_FILE, _ROOT_SHOWN_WHOLE_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
         named.update(self._practice_kinds(peers))
         for practice, folder in self._practice_folders(peers).items():
             kept = self._kept_view_parts(practice, folder)

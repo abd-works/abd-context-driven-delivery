@@ -6,24 +6,10 @@
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
-import { epicsWithin, type AddingWithout } from '@practices/stories/web/stories-on-the-map'
-
-// A node about to be added, as an add button describes it before its name is typed: where it goes and what kind it is,
-// taken kind by kind, so a step or an And still carries no before.
-export type NewNode = AddingWithout<'read_path' | 'name'>
+import { epicsWithin, storiesShown } from '@practices/stories/web/stories-on-the-map'
 
 // "1 story", "2 stories": a count and what it counts, as a question about a deletion names them.
 export const counted = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
-
-// Every story epic holds, its own and those of every epic nested under it, which opening the epic opens.
-export function storiesShown(epic: EpicData): StoryData[] {
-  return [...epic.stories, ...epic.epics.flatMap(storiesShown)]
-}
-
-// The paths of every sub-epic and story epic holds, at any depth.
-export function idsWithin(epic: EpicData): ReadonlySet<string> {
-  return new Set([...epicsWithin(epic), ...storiesShown(epic)].map(node => node.read_path))
-}
 
 // What epic holds, as its folded lane and its Delete say it: how many sub-epics and stories, at any depth.
 export function holds(epic: EpicData): string {

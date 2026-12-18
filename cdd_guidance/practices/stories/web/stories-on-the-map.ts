@@ -8,7 +8,7 @@
 // made on it, kept while the map is read again and taken back only when the save is refused. Each edit names nodes by
 // path; saved names the path the graph gives a node now (NodePlaces.pathNow), once an add or a move answered.
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
-import type { NodeEntry } from '@cdd/harness/graph/node-view'
+import type { NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
@@ -229,6 +229,10 @@ export type Adding = AddingOf<'epic' | 'story' | 'scenario' | 'increment', strin
 // gives it once asked: a step or an And still carries no before.
 export type AddingWithout<Key extends keyof Adding> = Adding extends infer Each ? (Each extends Adding ? Omit<Each, Key> : never) : never
 
+// A node about to be added, as an add button describes it before its name is typed: where it goes and what kind it is,
+// taken kind by kind, so a step or an And still carries no before.
+export type NewNode = AddingWithout<'read_path' | 'name'>
+
 // adding drawn ahead of the node at before, else last; a step or an And, whose add takes no place, stays last.
 export function placedAhead(adding: Adding, before: string | undefined): Adding {
   switch (adding.kind) {
@@ -267,4 +271,55 @@ export function movedInOrder(before: string[], order: string[]): { moved: string
   const moved = order.find((node, index) => node !== before[index] && without(before, node) === without(order, node))
   if (moved === undefined) return undefined
   return { moved, before: order[order.indexOf(moved) + 1] }
+}
+
+// What the Story Map's answer says read across its nodes that is not yet the generator's or the base's: the stories and
+// paths an epic holds, the epics a session's scope shows, the increment delivering a story, where an epic may move, and
+// where a new step goes. Each only arranges what a page shows: whether an action is allowed is Python's to decide
+// (epic.move_under, step.edit_keyword refuse what a page's copy only hides).
+
+// Every story epic holds, its own and those of every epic nested under it, which opening the epic opens.
+export function storiesShown(epic: EpicData): StoryData[] {
+  return [...epic.stories, ...epic.epics.flatMap(storiesShown)]
+}
+
+// The paths of every sub-epic and story epic holds, at any depth.
+export function idsWithin(epic: EpicData): ReadonlySet<string> {
+  return new Set([...epicsWithin(epic), ...storiesShown(epic)].map(node => node.read_path))
+}
+
+// epic with only the epics and stories scope names, as the graph's filter kept them: none when scope does not name it.
+export function within(epic: EpicData, scope: ReadonlySet<string>): EpicData | null {
+  if (!scope.has(epic.read_path)) return null
+  const epics = epic.epics.map(nested => within(nested, scope)).filter((nested): nested is EpicData => nested !== null)
+  return { ...epic, epics, stories: epic.stories.filter(story => scope.has(story.read_path)) }
+}
+
+// The epics a page shows of map: scoped, only the part the session's ticket covers (its scope, each story it links and
+// each epic above one, as the graph's filter keeps them) when the session names any of its stories; else every epic.
+export function epicsShown(map: StoryMapData, scoped: boolean): EpicData[] {
+  const scope = new Set(map.scope.map(story => story.read_path))
+  return scoped && scope.size ? map.epics.flatMap(epic => within(epic, scope) ?? []) : map.epics
+}
+
+// Whether epic can be moved under parent: parent is neither epic nor any epic under it.
+export function canMoveUnder(epic: EpicData, parent: EpicData): boolean {
+  return parent.read_path !== epic.read_path && !idsWithin(epic).has(parent.read_path)
+}
+
+// Whether increment delivers story.
+export function delivers(increment: IncrementData, story: NodeReference): boolean {
+  return increment.stories.some(each => each.read_path === story.read_path)
+}
+
+// The increment of increments delivering story, if one does: a story is delivered by one increment at most.
+export function incrementOf(increments: IncrementData[], story: NodeReference): IncrementData | undefined {
+  return increments.find(increment => delivers(increment, story))
+}
+
+// A new step of scenario: an And or But step is chained onto the scenario's last step, and is a Given while it has none.
+export function newStep(scenario: ScenarioData, keyword: StepKeyword): NewNode {
+  const last = scenario.steps.at(-1)
+  if ((keyword === 'and' || keyword === 'but') && last) return { parent: last.read_path, kind: 'and', keyword }
+  return { parent: scenario.read_path, kind: 'step', keyword: keyword === 'and' || keyword === 'but' ? 'given' : keyword }
 }

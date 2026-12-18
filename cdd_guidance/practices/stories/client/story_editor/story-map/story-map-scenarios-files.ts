@@ -3,7 +3,7 @@ import type { CddApi } from '@cdd/cdd-shared'
 import { changesAtOrUnder, EditsMadeElsewhere, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
 import type { ChangedNodeData } from '@cdd/space/session/session'
 
-import { StoryMapClient } from './story-map-client'
+import { StoryMapClient } from '@practices/stories/web/story-map-client'
 
 // The scenarios files the Story UI has opened. The story map shows only the scenarios its own file writes, so an opened
 // story reads each file its scenarios_files names with story-map show, into a map of that file's own, and edits its
