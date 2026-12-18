@@ -309,6 +309,72 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
       expect(reads.asked).toEqual([]);
     });
 
+    // Sixth judge of card 17d7688e8ff0, fault 2: a read that asked the session before an edit the pane missed holds
+    // none of it, so its landing must not drop the edit.
+    it('should read again the entry an edit missed while a read was out changed, since that read asked before the edit', async () => {
+      const reads = new HeldReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
+      const shownPane = { current: true };
+      const { tree } = treeWanting(reads, { current: STORIES });
+      tree.shownBy(() => shownPane.current);
+      tree.wantChecked();
+      await settled();
+      shownPane.current = false;
+      tree.wantChecked();
+      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
+      reads.out.shift()?.();
+      await settled();
+      reads.asked.length = 0;
+      shownPane.current = true;
+      tree.wantChecked();
+      await settled();
+      expect([reads.asked, tree.trees.nodeOf('id:sell-books/fill-cart/add-books')?.name]).toEqual([['graph_branch id:sell-books/fill-cart'], 'add-books']);
+    });
+
+    it('should read again the entries the edits it missed changed once the read out when it was shown again lands', async () => {
+      const reads = new HeldReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
+      const shownPane = { current: true };
+      const { tree } = treeWanting(reads, { current: STORIES });
+      tree.shownBy(() => shownPane.current);
+      tree.wantChecked();
+      await settled();
+      reads.out.shift()?.();
+      await settled();
+      const readOut = tree.readWanted();
+      shownPane.current = false;
+      tree.wantChecked();
+      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
+      shownPane.current = true;
+      tree.wantChecked();
+      reads.asked.length = 0;
+      reads.out.shift()?.();
+      await readOut;
+      await settled();
+      // The read's own reads of the branches held, then the entry the missed edit changed, read again once it lands.
+      expect(reads.asked).toEqual(['graph_branch id:sell-books', 'graph_branch id:sell-books/fill-cart', 'graph_branch id:sell-books/fill-cart']);
+    });
+
+    it('should drop on a read the edits it missed before that read asked, since the read holds them', async () => {
+      const reads = new HeldReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
+      const shownPane = { current: true };
+      const { tree } = treeWanting(reads, { current: STORIES });
+      tree.shownBy(() => shownPane.current);
+      tree.wantChecked();
+      await settled();
+      reads.out.shift()?.();
+      await settled();
+      shownPane.current = false;
+      tree.wantChecked();
+      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
+      const readOut = tree.readWanted();
+      reads.out.shift()?.();
+      await readOut;
+      reads.asked.length = 0;
+      shownPane.current = true;
+      tree.wantChecked();
+      await settled();
+      expect(reads.asked).toEqual([]);
+    });
+
     it('should read nothing for a want changed while hidden, and the trees whole once shown again', async () => {
       const reads = new FakeReads();
       const want = { current: STORIES as TreeReadWith | null };

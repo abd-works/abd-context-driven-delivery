@@ -60,9 +60,10 @@ export function treesAnswered(answer: unknown): TreeReadSaid {
 // only once no entry above it is held either.
 export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Changed> {
   #shown: TreeReadWith | null = null;
-  // The entries whose read again after an edit failed: each is read again at the next edit, until a read of it answers
-  // or the trees are read whole, and each entry's run of failures is told once.
-  readonly #stale = new Set<string>();
+  // The entries whose read again after an edit failed, each with the number of the edit it failed on: each is read again
+  // at the next edit, until a read of it answers or a whole read asked after that edit lands, and each entry's run of
+  // failures is told once.
+  readonly #stale = new Map<string, number>();
   // The read again of each entry under way, so two entries that walk up to the same entry above them read it once.
   readonly #underWay = new Map<string, Promise<boolean>>();
   // What the pane wants the trees read with now; null while it wants none.
@@ -79,8 +80,14 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // nothing, and keeps each edit of the graph it missed to read the entries it changed once it shows again.
   #isShown: () => boolean = () => true;
   #wasShown = true;
-  readonly #missed: Changed[] = [];
-  #missedRoots = false;
+  // The edits of the graph the pane missed while hidden, each numbered as it came (#editsSeen), and the number of the last
+  // that could not say which nodes changed (0: none): a whole read lets go only those that came before it asked the
+  // session, since it holds none of those after (sixth judge of card 17d7688e8ff0, fault 2).
+  readonly #missed: { changed: Changed; seen: number }[] = [];
+  #missedRootsAt = 0;
+  #editsSeen = 0;
+  // Whether the pane was shown again while a read was out: the edits it missed are read once the last read lands.
+  #shownAgainOwed = false;
   // The want the last whole read was asked for; null before any, or once a read whole is owed while the pane is hidden.
   #readKey: string | null = null;
   // Where a whole read's progress is asked for and shown; none until the pane follows it (progressFrom).
@@ -140,6 +147,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     const isShown = this.#isShown();
     const isShownAgain = isShown && !this.#wasShown;
     this.#wasShown = isShown;
+    if (isShownAgain && this.#out > 0) this.#shownAgainOwed = true;
     if (!isShown || this.#out > 0) return;
     const key = keyOf(this.#wanted());
     if (key !== this.#readKey && !(this.#readKey !== null && this.holdsWanted)) return void this.readWhole();
@@ -149,11 +157,19 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
 
   // The entries the edits missed while hidden changed, read again, each once.
   async #readMissed(): Promise<void> {
-    const missed = this.#missed.splice(0);
-    const isRootsMissed = this.#missedRoots;
-    this.#missedRoots = false;
+    const missed = this.#missed.splice(0).map(({ changed }) => changed);
+    const isRootsMissed = this.#missedRootsAt > 0;
+    this.#missedRootsAt = 0;
     if (isRootsMissed) await this.rootsChanged();
     if (missed.length) await this.changedAt(missed);
+  }
+
+  // A whole read asked once the edits seen through asked had come lets go of them, and of the entries stale since.
+  #heldThrough(asked: number): void {
+    const after = this.#missed.filter(({ seen }) => seen > asked);
+    this.#missed.splice(0, this.#missed.length, ...after);
+    if (this.#missedRootsAt <= asked) this.#missedRootsAt = 0;
+    for (const [nodeId, seen] of this.#stale) if (seen <= asked) this.#stale.delete(nodeId);
   }
 
   // The trees read whole now while the pane shows, else once it shows again.
@@ -277,6 +293,9 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     if (isTreesOwed && this.#wanted() === null) this.readNothing();
     else if (isTreesOwed && !this.holdsWanted) void this.#readWholeWhenShown();
     else if (this.#countsOwed) void this.countAgain();
+    if (!this.#shownAgainOwed || !this.#isShown()) return;
+    this.#shownAgainOwed = false;
+    void this.#readMissed();
   }
 
   // The filter the trees are read with for wanted: wanted's own, but for its node types while the trees held were read
@@ -300,6 +319,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // pane then makes. readWith null reads nothing and shows no trees.
   async read(readWith: TreeReadWith | null, isStill: () => boolean): Promise<TreeReadSaid | null> {
     const started = this.drawn.reading();
+    const asked = this.#editsSeen;
     try {
       const reads = this.reads();
       const said = treesAnswered(readWith ? await reads.graphTrees(readWith.paths, readWith.filter) : null);
@@ -307,9 +327,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
       if (!isStill()) return null;
       this.#shown = readWith;
       this.drawn.read(branches.reduce((read, branch) => (branch ? read.withBranch(branch) : read), new ExplorerTrees(said.trees)), started);
-      this.#stale.clear();
-      this.#missed.length = 0;
-      this.#missedRoots = false;
+      this.#heldThrough(asked);
       return said;
     } finally {
       this.drawn.abandoned(started);
@@ -342,14 +360,14 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // Reads again the entries that show the nodes an edit changed, with every entry whose read again failed before: an
   // entry open stays open, so the tree keeps its open entries and where it is scrolled to.
   async changedAt(changed: Changed[]): Promise<void> {
-    if (!this.#isShown()) return void this.#missed.push(...changed);
-    const stale = [...this.#stale].filter((nodeId) => this.trees.nodeOf(nodeId));
+    if (!this.#isShown()) return void this.#missed.push(...changed.map((each) => ({ changed: each, seen: ++this.#editsSeen })));
+    const stale = [...this.#stale.keys()].filter((nodeId) => this.trees.nodeOf(nodeId));
     await this.#readEachAgain([...entriesToReadAgain(this.trees, changed, this.drawn.places), ...stale]);
   }
 
   // Reads again the root of each practice the trees show, for a change log that cannot say which nodes changed.
   async rootsChanged(): Promise<void> {
-    if (!this.#isShown()) return void (this.#missedRoots = true);
+    if (!this.#isShown()) return void (this.#missedRootsAt = ++this.#editsSeen);
     await this.#readEachAgain(practiceRoots(this.trees));
   }
 
@@ -390,7 +408,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
       return true;
     } catch (cause) {
       if (!this.#stale.has(nodeId)) this.fail(reasonOf(cause), `Reading ${nodeId} again in ${this.pane} after an edit of the graph`);
-      this.#stale.add(nodeId);
+      this.#stale.set(nodeId, ++this.#editsSeen);
       return true;
     } finally {
       this.drawn.abandoned(started);
