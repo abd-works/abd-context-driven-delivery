@@ -43,7 +43,16 @@ _SCENARIOS = (
     "*When* the Customer marks the order as a gift\n"
     "*Then* the order is wrapped\n"
 )
-_UNMAPPED_FILE = "story_tests/sell-books/ship-orders/ship_orders_story.test.md"
+# Gift Order's scenarios file with a second scenario, before which a scenario is added at a place.
+_TWO_SCENARIOS = _SCENARIOS + (
+    "\n"
+    "#### Scenario: Pay an order\n"
+    "\n"
+    "*Given* a Customer with an open order\n"
+    "*When* the Customer pays\n"
+    "*Then* the order is paid\n"
+)
+_UNMAPPED_FILE ="story_tests/sell-books/ship-orders/ship_orders_story.test.md"
 _UNMAPPED = (
     "# Sub-epic: Ship Orders\n"
     "\n"
@@ -145,6 +154,22 @@ def _refusal(edit) -> OwnLinesNotWritten | None:
     except OwnLinesNotWritten as refused:
         return refused
     return None
+
+
+def _scenarios_of(project: _Project) -> list[tuple]:
+    """The name and path of each scenario of Gift Order, in the order the session's graph holds them."""
+    return [(scenario.name, scenario.read_path) for scenario in project.story(_SCENARIOS_FILE, "Gift Order").scenarios]
+
+
+def _scenarios_read_again(project: _Project) -> list[tuple]:
+    """The scenarios of Gift Order a fresh read of the project's scenarios file gives, in a session that has read
+    nothing yet."""
+    other = _Project()
+    try:
+        other.write(_SCENARIOS_FILE, project.text(_SCENARIOS_FILE))
+        return _scenarios_of(other)
+    finally:
+        other.removed()
 
 
 def _map_read_again(project: _Project) -> StoryMap:
@@ -311,6 +336,68 @@ with description("a story map opened in a session, an edit of one of its nodes s
 
         with it("should add the story last, as it was added when the change was made"):
             expect([name for name, *_ in self.headed]).to(equal(["Sell Books", "Take Orders", "Gift Order", "Pay Order", "Ship Order"]))
+
+    # B7 of card 5257b958bc64, for scenarios: a page added a scenario last and then moved it to its place.
+    with context("of a scenario added before the scenario beside it (before, one edit where a page sent two)"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_SCENARIOS_FILE, _TWO_SCENARIOS)
+            story = self.project.story(_SCENARIOS_FILE, "Gift Order")
+            changes = story.persisted_on.changes
+            logged = changes.last_position
+            story.new_scenario("Wrap an order", before=story.scenarios[1].read_path)
+            self.logged = changes.last_position - logged
+            self.held = _scenarios_of(self.project)
+            self.read_again = _scenarios_read_again(self.project)
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write the scenario's heading just before the one named"):
+            expect(self.project.text(_SCENARIOS_FILE)).to(equal(_TWO_SCENARIOS.replace("#### Scenario: Pay an order", "#### Scenario: Wrap an order\n\n#### Scenario: Pay an order")))
+
+        with it("should hold the scenario in the graph between the two it was added between"):
+            expect([name for name, _ in self.held]).to(equal(["Gift an order", "Wrap an order", "Pay an order"]))
+
+        with it("should keep the add as one edit in the change log"):
+            expect(self.logged).to(equal(1))
+
+        with it("should hold the scenarios a read of the file gives"):
+            expect(self.held).to(equal(self.read_again))
+
+    with context("of a scenario added before a scenario its story does not hold"):
+        with before.all:
+            self.project = _Project()
+            story = self.project.story(_SCENARIOS_FILE, "Gift Order")
+            self.refused = None
+            try:
+                story.new_scenario("Wrap an order", before=f"{story.read_path}/pay-an-order")
+            except ValueError as refused:
+                self.refused = refused
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be refused, naming the scenario it does not hold"):
+            expect(str(self.refused)).to(contain("pay-an-order"))
+
+        with it("should leave the scenarios file as it was"):
+            expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS))
+
+    with context("of a scenario added by a change log written before an add took a place, its change naming no before"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_SCENARIOS_FILE, _TWO_SCENARIOS)
+            story = self.project.story(_SCENARIOS_FILE, "Gift Order")
+            change = NodeChange(f"{Story.__module__}.{Story.__qualname__}", story.read_path, _SCENARIOS_FILE, "new_scenario", {"name": "Wrap an order"}, node_name=story.name, practice="stories")
+            Story.replayed_at(change, self.project.call).replay(change)
+            self.held = _scenarios_of(self.project)
+
+        with after.all:
+            self.project.removed()
+
+        with it("should add the scenario last, as it was added when the change was made"):
+            expect([name for name, _ in self.held]).to(equal(["Gift an order", "Pay an order", "Wrap an order"]))
 
     # Fault 8 of the second judge of card 5257b958bc64: the refused move_after was proven only on a made-up class.
     with context("of a story moved after a sub-epic, a node of another kind, which the story's move before refuses (move_after)"):

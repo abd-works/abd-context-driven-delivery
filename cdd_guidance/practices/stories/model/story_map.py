@@ -3948,8 +3948,10 @@ class Story(Grounded):
     @mcp
     @agent_tool
     @persisted
-    def new_scenario(self, name: str) -> "StoryMap":
-        """Add a scenario called name after this story's scenarios; save its story map and return it. A scenario of that
+    def new_scenario(self, name: str, before: str = "") -> "StoryMap":
+        """Add a scenario called name just before this story's scenario at the path before, or after its scenarios when
+        before is empty, in one edit; save its story map and return it. A before this story holds no scenario at is
+        refused with NodeAddRefused (``ModelChildren.put``). A scenario of that
         name only a story test of the story writes is taken in with its steps and examples, the story test left as it is.
         A browser story test of the story is not written, since only the person knows how a page shows the scenario:
         ``code_left`` names it. A name a scenario of this story has already is refused in plain words
@@ -3959,7 +3961,7 @@ class Story(Grounded):
         if held is not None:
             raise NodeNameRefused(self, "new_scenario", f"{self.said_name} already holds a scenario called {held.name}")
         added = type(self).scenario_class(name, len(self.scenarios) + 1)
-        self.scenarios.append(added)
+        self.scenarios.put(added, before)
         left = self.browser_tests_lacking([added])
         return _told_left_alone(self.story_map.opened.save_added(added, self), left)
 

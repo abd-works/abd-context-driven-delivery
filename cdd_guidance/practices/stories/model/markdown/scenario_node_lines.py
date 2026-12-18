@@ -123,18 +123,29 @@ class ScenarioNodeLines(NodeLines):
         """Put in scenario, its heading at the level of its own heading and the steps and examples it has under it as
         the scenarios template writes them, just after its lines and the blank line that parts it from the next; every
         line below moves down."""
-        start, end = self._span
+        _, end = self._span
         lines = self._stripped
-        marks = _HEADING_MARKS.match(lines[start - 1])
-        # The markdown story map's module imports this one.
-        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
-
-        written = MarkdownScenario.copy_of(scenario)
-        put = [written.heading(marks.group(0) if marks else "###"), *(written.template_lines()[1:-1] if scenario.steps else [])]
+        put = self._written_at_own_level(scenario)
         if end < len(lines) and not lines[end].strip():
             self._replace(end + 2, end + 1, [*put, ""])
             return
         self._replace(end + 1, end, ["", *put])
+
+    def scenario_put_before(self, scenario: Scenario) -> None:
+        """Put in scenario, a scenario added before this one in one edit, as ``scenario_put_after`` writes it, just
+        before this one's heading, parted from it by a blank line; this scenario and every line below move down."""
+        start, _ = self._span
+        self._replace(start, start - 1, [*self._written_at_own_level(scenario), ""])
+
+    def _written_at_own_level(self, scenario: Scenario) -> list[str]:
+        """The lines scenario is written on, its heading at the level of this scenario's own heading and the steps and
+        examples it has under it, as the scenarios template writes them."""
+        marks = _HEADING_MARKS.match(self._stripped[self._span[0] - 1])
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
+
+        written = MarkdownScenario.copy_of(scenario)
+        return [written.heading(marks.group(0) if marks else "###"), *(written.template_lines()[1:-1] if scenario.steps else [])]
 
 
 

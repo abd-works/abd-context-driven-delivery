@@ -2042,8 +2042,9 @@ class OpenedStoryMap(OpenedSections):
         return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, node, scenario, at), lambda in_graph: (in_graph.step_read_again if whole and step is top else in_graph.continuations_read_again)(scenario.read_path, place, self._practice)))
 
     def _save_added_to_scenarios(self, added: StoryNode, parent: StoryNode) -> StoryMap:
-        """Save a scenario added to a story by putting in its heading after the story's scenario
-        before it (*ScenarioNodeLines* ``scenario_put_after``), or a step added to a scenario by putting in its line after
+        """Save a scenario added to a story by putting in its heading just before the story's scenario it was added
+        before (*ScenarioNodeLines* ``scenario_put_before``), else after the story's scenario
+        before it (``scenario_put_after``), or a step added to a scenario by putting in its line after
         the scenario's last step (``step_put_after_its_steps``), and having the knowledge graph take it on its nodes
         (*MovedInGraph* ``scenario_added``, ``step_added``). A scenario a story test already writes is put in with the
         steps it has there (``_save_taken_from_code``). Refused (``_refused_off_own_lines``) when the graph holds no
@@ -2053,6 +2054,10 @@ class OpenedStoryMap(OpenedSections):
         if self._is_scenario_here(parent):
             nodes = self._nodes_read_here(parent)
             put, change = (lambda lines, node: lines.step_put_after_its_steps(added) is None), (lambda in_graph: in_graph.step_added(parent.read_path, place, self._practice))
+        elif place + 1 < len(siblings):
+            added.read_path = self._path_under(parent.read_path, added)
+            nodes = self._nodes_read_here(siblings[place + 1]) if parent.read_path else []
+            put, change = (lambda lines, node: lines.scenario_put_before(added) is None), (lambda in_graph: in_graph.scenario_added(added.read_path, parent.read_path, self._practice))
         else:
             added.read_path = self._path_under(parent.read_path, added)
             nodes = self._nodes_read_here(siblings[place - 1]) if place and parent.read_path else []

@@ -364,7 +364,8 @@ class StoryMovedInGraph(MovedInGraph):
 
     def scenario_added(self, path: str, story: str, practice: PracticeGuidance) -> bool:
         """Make the addition of the scenario at path to the story at path story, as its heading was put in: the scenario
-        read from the file as it is now and recorded under the story's node, as a read records it, and the file's heading
+        read from the file as it is now and recorded under the story's node, as a read records it, placed among the
+        story's scenarios this file writes as its lines stand (``_place_among_siblings``), and the file's heading
         sections read again. Whether the graph held the story, held no node at path, and the file writes the scenario,
         and so took the addition."""
         # A story is one node of the map and its scenarios file both, read from the map.
@@ -377,7 +378,10 @@ class StoryMovedInGraph(MovedInGraph):
         recording = StoryRecording(read, practice, None)
         with read.batch_schema_sync():
             scenario.record(recording, scenario.parent, story_node)
-        return self._took_recorded([recording.node_of(scenario)], story_node, practice)
+        added = recording.node_of(scenario)
+        if added is not None:
+            self._place_among_siblings(added, story_node)
+        return self._took_recorded([added], story_node, practice)
 
     def step_added(self, scenario: str, place: int, practice: PracticeGuidance) -> bool:
         """Make the addition of the step at place among the steps of the scenario carrying scenario, as its line was put
