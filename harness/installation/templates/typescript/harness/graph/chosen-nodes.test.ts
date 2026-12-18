@@ -102,6 +102,19 @@ describe('A node chosen on a page whose session works in a folder of the project
     expect(reads.asked).toEqual(['add-one-book']);
   });
 
+  // The Node Editor's node is named by its tools from the session's own checkout, which in a ticket's worktree is not how
+  // the page names a file (session.graph_source names it from the project): it is followed by its id and path alone.
+  it('should not be read again for an edit that wrote only the file the edited node\'s tools name it by', async () => {
+    const reads = new SessionReads();
+    const page = pageOf([]);
+    const nodes = new ChosenNodes(page, NO_API, reads);
+    await nodes.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] });
+    nodes.chooseToEdit({ nodeId: 'pay', name: 'Pay', rules: [], node: { ...sourceOf('pay').node, path: 'pay', file_named_by_tools: 'pay.md' } });
+    await page.edits.saidBy(() => undefined).sent((trees) => trees, async () => answerWriting('pay.md'));
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(reads.asked).toEqual(['add-one-book']);
+  });
+
   it('should be let go once an edit removed the node above it', async () => {
     const nodes = new ChosenNodes(pageOf([]), NO_API, new SessionReads());
     await nodes.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] });

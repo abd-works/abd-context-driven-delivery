@@ -316,9 +316,10 @@ export class ChosenNodes<File> {
   }
 
   // Whether answer, an edit's answer through graph.batch, changed a chosen node or the node the Node Editor edits: it
-  // changed or made a node one of them is, or is under, or wrote a file one of them is written in, whose lines it may
-  // have moved. The batch names the files it wrote from the project, as the session names a chosen node's files and the
-  // graph the file the edited node's tools name it by.
+  // changed or made a node one of them is, or is under, or wrote a file a chosen node is written in, whose lines it may
+  // have moved. The batch names the files it wrote from the project, as the session names a chosen node's files
+  // (graph_files_named_alike_spec.py). The edited node is followed by its id and path alone: its fields, not its lines,
+  // show, and its tools name its file from the session's own checkout, which in a ticket's worktree is not the project.
   #changedBy(answer: unknown): boolean {
     const batch = answer as Partial<BatchAnsweredData> | null;
     if (!batch?.edits) return false;
@@ -326,7 +327,7 @@ export class ChosenNodes<File> {
     const touched = batch.edits.flatMap((edit) => [...edit.made, ...edit.changed]).map(({ entry }) => entry.node);
     const written = new Set(batch.files_written ?? []);
     const edited = this.edited?.node;
-    const shown = [...this.all.map((node) => ({ nodeId: node.nodeId, path: node.nodePath, files: node.source?.files ?? [node.path] })), ...(edited ? [{ nodeId: edited.node_id, path: edited.path, files: [edited.file_named_by_tools].filter(Boolean) }] : [])];
+    const shown = [...this.all.map((node) => ({ nodeId: node.nodeId, path: node.nodePath, files: node.source?.files ?? [node.path] })), ...(edited ? [{ nodeId: edited.node_id, path: edited.path, files: [] }] : [])];
     return shown.some(({ nodeId, path, files }) => {
       const now = path && places.pathNow(path);
       return touched.some((each) => each.node_id === nodeId || (!!now && !!each.path && (now === each.path || now.startsWith(`${each.path}/`)))) || files.some((file) => written.has(file));
