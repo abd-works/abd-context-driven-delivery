@@ -15,7 +15,7 @@ from space.kanban.graph_view_examples import (
     session_of,
 )
 
-from space.kanban.practice_explorer_examples import open_board_project
+from space.kanban.board_project_examples import open_board_project
 from story_test import and_, background, but_, given, pending, scenario, story, then, when
 
 NOT_RUN_IN_PYTHON = "no Python step code yet: no Python story test ran this scenario before card 6166bf84557f"
