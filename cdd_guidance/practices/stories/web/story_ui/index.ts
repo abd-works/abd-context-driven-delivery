@@ -48,3 +48,5 @@ export {
 export { colTemplate, computeColumnLayout, useStickySubEpicRow, type ColumnLayout } from './column-layout'
 export { EpicLaneControls, EpicLaneShown, LANE_KINDS, LaneNameField, type LaneKind } from './epic-lane'
 export { FormatBadges, type FormatBadge } from './format-badges'
+export { useCanvasPanning, type CanvasPanning } from './canvas-panning'
+export { StoryMapToolbarShown, useColorMode, type ColorMode, type Toggle } from './toolbar'

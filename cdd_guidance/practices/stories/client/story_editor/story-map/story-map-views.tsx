@@ -87,6 +87,11 @@ import {
   LaneNameField,
   type LaneKind,
   FormatBadges,
+  StoryMapToolbarShown,
+  useCanvasPanning,
+  useColorMode,
+  type CanvasPanning,
+  type ColorMode,
 } from '@practices/stories/web/story_ui';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
@@ -1625,8 +1630,6 @@ export class StoryMapFailureView extends Component<{ failures: StoryMapFailures;
   }
 }
 
-type ColorMode = 'executive' | 'engineering';
-const THEME_STORAGE_KEY = 'story-map-theme';
 const NEW_NAMES = { epic: 'New Epic', subEpic: 'New SubEpic', story: 'New Story', scenario: 'New Scenario', step: 'New step', increment: 'New Increment' } as const;
 
 // One badge for each format the fidelity of the open file offers, coloured by where it stands against the session
@@ -1665,57 +1668,11 @@ function formatSaid(state: FormatStateData): string {
   return `${state.format} holds every change. Click to turn it off.`;
 }
 
-function themeOnOpen(): ColorMode {
-  if (typeof window === 'undefined') return 'executive';
-  return window.localStorage.getItem(THEME_STORAGE_KEY) === 'engineering' ? 'engineering' : 'executive';
-}
-
-const RIGHT_MOUSE_BUTTON = 2;
-type PanStart = { x: number; y: number; left: number; top: number };
-
-// While a pan is under way the canvas follows the pointer, even when the pointer leaves it, until the button is let go.
-function usePanFollowingPointer(canvasRef: React.RefObject<HTMLDivElement>, panStart: PanStart | null, stopPanning: () => void) {
-  useEffect(() => {
-    if (!panStart) return undefined;
-    const move = (pointer: MouseEvent) => {
-      if (!canvasRef.current) return;
-      canvasRef.current.scrollLeft = panStart.left - (pointer.clientX - panStart.x);
-      canvasRef.current.scrollTop = panStart.top - (pointer.clientY - panStart.y);
-    };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', stopPanning);
-    return () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', stopPanning);
-    };
-  }, [canvasRef, panStart, stopPanning]);
-}
-
-// Right-drag pans the canvas, even when the pointer leaves it.
-function useCanvasPanning() {
-  const canvasRef = useRef<HTMLDivElement>(null);
-  const [panStart, setPanStart] = useState<PanStart | null>(null);
-  const stopPanning = useCallback(() => setPanStart(null), []);
-  usePanFollowingPointer(canvasRef, panStart, stopPanning);
-
-  const onMouseDown = (press: React.MouseEvent<HTMLDivElement>) => {
-    if (press.button !== RIGHT_MOUSE_BUTTON) return;
-    press.preventDefault();
-    setPanStart({ x: press.clientX, y: press.clientY, left: canvasRef.current?.scrollLeft ?? 0, top: canvasRef.current?.scrollTop ?? 0 });
-  };
-  return { canvasRef, isPanning: panStart !== null, onMouseDown, onContextMenu: (press: React.MouseEvent) => press.preventDefault() };
-}
-
 export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewProps) {
   const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries } = useStoryMapPage(file, failures);
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
-  const [theme, setTheme] = useState<ColorMode>(themeOnOpen);
+  const { theme, setTheme } = useColorMode();
   const panning = useCanvasPanning();
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-  }, [theme]);
 
   if (!client) {
     return failure
@@ -1734,7 +1691,7 @@ type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & 
   client: StoryMapClient;
   theme: ColorMode;
   setTheme: (theme: ColorMode) => void;
-  panning: ReturnType<typeof useCanvasPanning>;
+  panning: CanvasPanning;
 };
 
 type StoryMapToolbarProps = Pick<StoryMapCanvasProps, 'edit' | 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandDescendants' | 'collapseNode' | 'collapseAll' | 'theme' | 'setTheme'> & {
@@ -1760,33 +1717,23 @@ function StoryMapToolbar({ map, epics, increments, edit, viewMode, toggleViewMod
   const descriptionsShown = cards.length > 0 && cards.every((id) => expandedNodeIds.has(id));
   const toggleDescriptions = () => (descriptionsShown ? cards.forEach(collapseNode) : expandDescendants(cards[0] ?? '', cards));
   return (
-    <div className="workspace-toolbar">
-      <img className="brand-logo" src={`${import.meta.env.BASE_URL}${theme === 'engineering' ? 'logo-wordmark-white.svg' : 'logo-wordmark-black.svg'}`} alt="abd.works" />
-      <span className="toolbar-file" title={map.file}>{map.file}</span>
-      <span className="toolbar-sep" />
-      <button className={`toolbar-btn${showScenarios ? ' active' : ''}`} disabled={!scenariosShown} title={scenariosShown ? undefined : 'The stages chosen in the guidance panel show no scenarios'} onClick={toggleShowScenarios}>Show Scenarios</button>
-      <button className={`toolbar-btn${viewMode === 'increment' ? ' active' : ''}`} aria-pressed={viewMode === 'increment'} onClick={toggleViewMode}>Increments</button>
-      {map.client.scope.length > 0 && (
-        <button className={`toolbar-btn${scoped ? ' active' : ''}`} aria-pressed={scoped} onClick={toggleScoped} title="The stories the ticket's session names">Ticket scope</button>
-      )}
-      <span className="toolbar-sep" />
-      <button className="toolbar-btn" onClick={expandAll}>Expand All</button>
-      <button className="toolbar-btn" onClick={collapseEverything}>Collapse All</button>
-      <button className={`toolbar-btn${descriptionsShown ? ' active' : ''}`} aria-pressed={descriptionsShown} onClick={toggleDescriptions} title="Show the description of every epic and sub-epic, to edit it">✎ Descriptions</button>
-      <button className={`toolbar-btn${hugTitles ? ' active' : ''}`} aria-pressed={hugTitles} onClick={toggleHugTitles} title="Size each column to the epic and sub-epic names; story cards are cut off">Hug Titles</button>
-      <label className="toolbar-number" title="The width of every story card, in pixels">
-        Story width
-        {/* The box keeps what is typed, so a width can be typed digit by digit; the cards take each width wide enough. */}
-        <input type="number" min={NARROWEST_STORY_WIDTH} step={10} defaultValue={storyWidth}
-          onChange={(typed) => { const width = Number(typed.target.value); if (width >= NARROWEST_STORY_WIDTH) setStoryWidth(width); }} />
-      </label>
-      <span className="toolbar-sep" />
-      <FormatBadgesView map={map} edit={edit} />
-      <div className="mode-switch" role="group" aria-label="Color mode">
-        <button type="button" className={theme === 'executive' ? 'active' : ''} aria-pressed={theme === 'executive'} onClick={() => setTheme('executive')}>Executive</button>
-        <button type="button" className={theme === 'engineering' ? 'active' : ''} aria-pressed={theme === 'engineering'} onClick={() => setTheme('engineering')}>Engineering</button>
-      </div>
-    </div>
+    <StoryMapToolbarShown
+      file={map.file}
+      theme={theme}
+      onTheme={setTheme}
+      scenarios={{ isOn: showScenarios, onToggle: toggleShowScenarios }}
+      scenariosShown={scenariosShown}
+      increments={{ isOn: viewMode === 'increment', onToggle: toggleViewMode }}
+      ticketScope={map.client.scope.length > 0 ? { isOn: scoped, onToggle: toggleScoped } : null}
+      onExpandAll={expandAll}
+      onCollapseAll={collapseEverything}
+      descriptions={{ isOn: descriptionsShown, onToggle: toggleDescriptions }}
+      hugTitles={{ isOn: hugTitles, onToggle: toggleHugTitles }}
+      storyWidth={storyWidth}
+      narrowest={NARROWEST_STORY_WIDTH}
+      onStoryWidth={setStoryWidth}
+      formats={<FormatBadgesView map={map} edit={edit} />}
+    />
   );
 }
 
