@@ -242,6 +242,29 @@ with description("a story map opened in a session, an edit of one of its nodes s
         with it("should hold the parts a read of the story map gives"):
             expect(self.headed).to(equal(self.read_again))
 
+    # Fault 8 of the second judge of card 5257b958bc64: the refused move_after was proven only on a made-up class.
+    with context("of a story moved after a sub-epic, a node of another kind, which the story's move before refuses (move_after)"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_MAP_FILE, _STORY_MAP)
+            story_map = StoryMap.load(_MAP_FILE, call=self.project.call)
+            sub_epic = story_map.epics[0].epics[0]
+            story = sub_epic.stories[0]
+            self.refused = None
+            try:
+                story.move_after(sub_epic)
+            except StoryMapEditRefused as refused:
+                self.refused = refused
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be refused as its move before is"):
+            expect(str(self.refused)).to(contain("move_before"))
+
+        with it("should leave the story map as it was"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP))
+
     with context("of a story renamed to the name of a sub-epic on its map"):
         with before.all:
             self.project = _Project()
