@@ -690,11 +690,14 @@ class GraphReads:
         return self.waiting_among(files)[:FILES_OPENED_AT_ONCE]
 
     def waiting_among(self, files: list[Path]) -> list[Path]:
-        """Those of files, which a view lists, that a practice reads and the graph has not read yet."""
+        """Those of files, which a view lists, that a practice switched on reads and the graph has not read yet. A
+        practice switched off is held and read all the same, but no view shows it, so it reads nothing for a view: with
+        Stories alone on, BDD, which names no file of its own, had every code file listed read ten a call and named the
+        rest waiting, and the count never went down (card e7d15976627e)."""
         if not self.opened_by_names:
             return []
-        chosen, is_read_by = self._graph.practices.chosen, self.files_not_read.is_read_by
-        return [file for file in files if file.is_file() and not self.has_read(file) and any(is_read_by(practice, file) for practice in chosen)]
+        shown, is_read_by = self._graph.practices.shown.values(), self.files_not_read.is_read_by
+        return [file for file in files if file.is_file() and not self.has_read(file) and any(is_read_by(practice, file) for practice in shown)]
 
     def read_for_trees(self, files: list[Path]) -> list[Path]:
         """Those of files, which a view lists, that drawing the practices' trees reads: each but those every practice
@@ -705,11 +708,12 @@ class GraphReads:
         return [file for file in files if not self._read_when_opened(file)]
 
     def _read_when_opened(self, file: Path) -> bool:
-        """Whether every chosen practice that reads file reads it once the node it holds is opened, never to draw a tree:
-        each names files its tree shows from (``files_of_names``), which file is not. A practice that names none, such
-        as BDD, draws its tree from the files listed, so reads them."""
-        readers = [practice for practice in self._graph.practices.chosen if self.files_not_read.is_read_by(practice, file)]
-        return bool(readers) and all(practice.key in self._practices_naming and practice.reading.read_when_opened(file) for practice in readers)
+        """Whether every practice switched on that reads file reads it once the node it holds is opened, never to draw a
+        tree: each names files its tree shows from (``files_of_names``), which file is not; so too a file no practice
+        switched on reads, which no tree shows. A practice that names none, such as BDD, draws its tree from the files
+        listed, so reads them."""
+        readers = [practice for practice in self._graph.practices.shown.values() if self.files_not_read.is_read_by(practice, file)]
+        return all(practice.key in self._practices_naming and practice.reading.read_when_opened(file) for practice in readers)
 
     def _owes_links_to(self, practices: list[str]) -> bool:
         """Whether a practice keyed in practices owes its links (*LinksOwed*): a call naming it right after an edit's

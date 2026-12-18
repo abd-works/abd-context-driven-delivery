@@ -20,6 +20,7 @@ LEFT_OUT = {
     "render-practice-graph-in-practice-explorer/a-failure-the-guidance-panel-has-read-past-is-not-said": DRAWN_BY_THE_PAGE,
     "render-practice-graph-in-practice-explorer/retry-while-the-guidance-panel-reads-the-sessions-asks-for-them-once": DRAWN_BY_THE_PAGE,
     "render-practice-graph-in-practice-explorer/retry-reads-the-chosen-stages-and-practices-again-when-the-guidance-panel-has-none": DRAWN_BY_THE_PAGE,
+    "render-practice-graph-in-practice-explorer/coming-back-to-the-window-reads-no-tree-again": "what the pane reads when the window is focused is the page's; knowledge-graph-pane.test.tsx runs it",
 }
 
 globals().update(replay(load_shared(__file__, "render-practice-graph-in-practice-explorer"), DomainTier(), left_out=LEFT_OUT))

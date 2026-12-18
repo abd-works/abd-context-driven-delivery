@@ -131,11 +131,17 @@ class SessionExplorer:
     @agent_tool
     @noSessionLog
     def graph_node_ranges(self, node_id: str, paths: list[str]) -> list[Range]:
-        """Return the lines the node node_id covers, one range for each file, each named from the project, so a viewer opens every file there. A node read from lines of a file answers that one range; a node read from no file's lines, such as a module that is a folder, answers each file the nodes below it come from, among paths, spanning the lines they cover; none for an id the graph no longer holds, or a view that keeps no node. A node the graph read from the lines of a file that is no longer there, such as one moved since, is refused, naming that file. The graph is made current first, so the lines of a file changed since graph_trees read it are the file's as it is now."""
+        """Return the lines the node node_id covers, one range for each file, each named from the project, so a viewer opens every file there. A node read from lines of a file answers that one range; a node read from no file's lines, such as a module that is a folder, answers each file the nodes below it come from, among paths, spanning the lines they cover; none for an id the graph no longer holds, or a view that keeps no node. A node the graph read from the lines of a file that is no longer there, such as one moved since, is refused, naming that file. The graph is made current first, so the lines of a file changed since graph_trees read it are the file's as it is now, and the files the node shows, such as a story's scenarios, are read then if the graph has not read them; no other file listed is read."""
         viewed = self.session_graph.viewed(self.paths.in_project(paths), every_type=True)
         if viewed is None:
             return []
-        self.session_graph.current(None, self.paths.listed(paths))
+        self.session_graph.current(None, [])
+        # The node's own files, such as a story's scenarios, read on the press, and none of the other files listed: a
+        # restart left the first ten listed read instead, so a story pressed showed nothing until its files were read by
+        # some other call (card e7d15976627e).
+        node = self.graph.node(node_id)
+        if node is not None:
+            self.graph.reads.open_viewed(node)
         # Read while the graph's reads are held, as graph_trees reads (card 5133940082ce).
         with self.graph.reads.taken():
             spans = NodeSpans(self.graph, viewed, self.work_root).collect(node_id).spans

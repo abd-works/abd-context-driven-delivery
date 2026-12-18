@@ -793,6 +793,93 @@ with description("a session's graph"):
         with it("should name each file still waiting by its own path"):
             expect((len(self.unread) > 0, self.waiting)).to(equal((True, self.unread)))
 
+    # The person, 2026-12-18, of the Knowledge Graph saying "1971 files are not read yet" with only Stories switched on
+    # (card e7d15976627e): a practice switched off, held by the session's graph all the same, read the code listed for
+    # its tree, ten files a call, and named the rest waiting, though no tree of it shows.
+    with context("asked for the trees of code files while only Stories is switched on"):
+        with before.all:
+            from space.kanban.graph_view_examples import STORY_MAP, STORY_MAP_TEXT
+
+            _session_of_its_own(self)
+            root = Path(self.session.checkout.root)
+            (root / f"work/{STORY_MAP}").parent.mkdir(parents=True, exist_ok=True)
+            (root / f"work/{STORY_MAP}").write_text(STORY_MAP_TEXT, encoding="utf-8")
+            self.session.own_practices["stories"].enable(True)
+            self.session.own_practices["clean_engineering"].enable(False)
+            self.answer = self.session.graph_trees([f"work/{STORY_MAP}", TICKET_FILE, BOARD_FILE])
+            self.read = [path for path in (TICKET_FILE, BOARD_FILE) if self.session.graph.reads.has_read(root / path)]
+
+        with after.all:
+            self.home.close()
+
+        with it("should read none of the code, which only practices switched off read"):
+            expect(self.read).to(equal([]))
+
+        with it("should name no file waiting"):
+            expect(self.answer.files_waiting).to(equal([]))
+
+    # The person, 2026-12-18 (card e7d15976627e): after a restart the trees come from the saved graph, the files that
+    # give each practice its names read again only when they changed, and no file listed read ahead of the node it holds.
+    with context("asked for the trees again once its graph was saved and let go of, as a restart does, while only Stories is switched on"):
+        with before.all:
+            from space.kanban.graph_view_examples import STORY_MAP, STORY_MAP_TEXT
+
+            _session_of_its_own(self)
+            root = Path(self.session.checkout.root)
+            (root / f"work/{STORY_MAP}").parent.mkdir(parents=True, exist_ok=True)
+            (root / f"work/{STORY_MAP}").write_text(STORY_MAP_TEXT, encoding="utf-8")
+            self.session.own_practices["stories"].enable(True)
+            self.session.own_practices["clean_engineering"].enable(False)
+            paths = [f"work/{STORY_MAP}", TICKET_FILE, BOARD_FILE]
+            self.session.graph_trees(paths)
+            self.session.graph.save_json()
+            self.session.session_graph.forget()
+            self.answer = self.session.graph_trees(paths)
+            self.read = [path for path in (TICKET_FILE, BOARD_FILE) if self.session.graph.reads.has_read(root / path)]
+            self.names = [entry.node.name for entry in self.answer.trees]
+
+        with after.all:
+            self.home.close()
+
+        with it("should answer the Stories tree from the saved graph, not read whole again"):
+            expect((self.names, self.answer.rebuilt_because)).to(equal((["stories"], "")))
+
+        with it("should read none of the code listed"):
+            expect(self.read).to(equal([]))
+
+    # The person, 2026-12-18, after a restart (card e7d15976627e): pressing a story in the Knowledge Graph showed nothing
+    # in the Content Viewer until the story's files were read. The lines of a node read the first ten files the page
+    # lists that the graph had not read, whichever they were, and not the node's own, so a project listing more than ten
+    # unread files left the story's scenarios unread.
+    with context("asked for the lines of a story whose scenarios are listed after more unread story files than a call reads at once"):
+        with before.all:
+            from space.kanban.graph_view_examples import SCENARIOS, SCENARIOS_TEXT, STORY_MAP, STORY_MAP_TEXT
+
+            _session_of_its_own(self)
+            root = Path(self.session.checkout.root)
+            self.scenarios = f"work/{SCENARIOS}"
+            self.others = [f"work/story_tests/other/other_{number}_story.test.md" for number in range(FILES_OPENED_AT_ONCE + 1)]
+            texts = [(f"work/{STORY_MAP}", STORY_MAP_TEXT), *((other, f"## Story: Other {number}\n\n#### Scenario: other {number}\n\n*Given* a cart\n") for number, other in enumerate(self.others)), (self.scenarios, SCENARIOS_TEXT)]
+            for path, text in texts:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.session.own_practices["stories"].enable(True)
+            self.session.own_practices["clean_engineering"].enable(False)
+            self.session.guidance.select(["discovery", "specification"], None, None)
+            paths = [path for path, _ in texts]
+            story = _entry_named(self.session, self.session.graph_trees(paths).trees, [f"work/{STORY_MAP}"], "Delete Ticket")
+            self.ranges = [each.path for each in self.session.graph_node_ranges(story.node.node_id, paths)]
+            self.others_read = [other for other in self.others if self.session.graph.reads.has_read(root / other)]
+
+        with after.all:
+            self.home.close()
+
+        with it("should answer the story's lines in its scenarios file, read on the press"):
+            expect(self.ranges).to(contain(self.scenarios))
+
+        with it("should read none of the other story files listed"):
+            expect(self.others_read).to(equal([]))
+
     with context("asked for the trees of a story's scenarios alone"):
         with before.all:
             from space.kanban.graph_view_examples import SCENARIOS, SCENARIOS_TEXT, STORY_MAP, STORY_MAP_TEXT

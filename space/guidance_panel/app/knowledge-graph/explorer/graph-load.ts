@@ -45,6 +45,9 @@ export class GraphLoad {
 // loadedFor names the practices and the patterns the guidance panel has on, null until it has read them: the graph holds
 // those only, so it loads once they are read and again when they change, but for practices turned off, or turned on
 // again while the trees still hold them, which the tree hides and shows in the page with no read (card 23e0d20ab2a5).
+// Nothing else loads it again: an edit moves the change log, which the tree follows entry by entry (graph-changes.ts),
+// and a choice in the guidance panel moves its version, which changes what the pane is given; a return to the window
+// reads nothing (card e7d15976627e).
 export function useGraphLoad(filter: ExplorerFilter, status: LoadStatus, loadedFor: { practices: string[]; patterns: string } | null): GraphLoad {
   const loader = new GraphLoad(useRef(0), status, filter);
   const last = useRef<string | null>(null);
@@ -58,14 +61,5 @@ export function useGraphLoad(filter: ExplorerFilter, status: LoadStatus, loadedF
     lastPatterns.current = loadedFor.patterns;
     if (!isShownInPage) void loader.load();
   }, [key]);
-  // The session's files can change while the page is open, so the pane reads its graph again whenever the person comes
-  // back to it; nothing is pushed to it.
-  useEffect(() => {
-    const reread = () => {
-      if (last.current !== null && !status.loadingNow) void loader.load();
-    };
-    window.addEventListener('focus', reread);
-    return () => window.removeEventListener('focus', reread);
-  }, []);
   return loader;
 }

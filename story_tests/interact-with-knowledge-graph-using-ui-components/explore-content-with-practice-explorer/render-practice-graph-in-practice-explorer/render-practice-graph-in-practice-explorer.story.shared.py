@@ -790,3 +790,76 @@ def _(s):
     @s.and_("the pane says no file is left not read yet, since the notes are files no practice reads")
     def _(world):
         expect(world.answered["files_waiting"]).to(equal([]))
+
+
+# The person, 2026-12-18 (card e7d15976627e): with Stories alone switched on, the Knowledge Graph said "1971 files are
+# not read yet" and the count never went down: a practice switched off, which the session's graph holds all the same,
+# read the code listed for its tree, ten files a call.
+CODE_LISTED = [TICKET_CODE, BOARD_CODE]
+
+
+def practices_of(answered: dict) -> list[str]:
+    """The practice of each tree a read of the trees answered."""
+    return [tree["node"]["practice"] for tree in answered["trees"]]
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "A practice switched off reads no file for the trees")
+def _(s):
+    @s.given("only Stories is switched on for checkout-flow, and the session lists its story map, its ticket code and its board code, which the graph has not read")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world, CHECKOUT_FLOW_READING_NO_CODE)
+        world.listed = [STORY_MAP, *CODE_LISTED]
+
+    @s.when("the Person opens the Knowledge Graph app")
+    def _(world):
+        world.answered = world.data_of(session_of(world).graph_trees(paths=world.listed))
+
+    @s.then("the Stories tree shows, and neither the ticket code nor the board code is read, since only practices switched off read them")
+    def _(world):
+        expect((practices_of(world.answered), unread_of(world, CODE_LISTED))).to(equal((["stories"], CODE_LISTED)))
+
+    @s.and_("the pane says no file is left not read yet")
+    def _(world):
+        expect(world.answered["files_waiting"]).to(equal([]))
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "Coming back to the window reads no tree again")
+def _(s):
+    @s.given("the Knowledge Graph app shows the Clean Engineering tree")
+    def _(world):
+        raise NotImplementedError("the page's; knowledge-graph-pane.test.tsx runs it")
+
+    @s.when("the Person leaves the window and comes back to it")
+    def _(world):
+        raise NotImplementedError("the page's; knowledge-graph-pane.test.tsx runs it")
+
+    @s.then("the Knowledge Graph app reads none of its trees again, since only an edit moving the change log or a choice moving the guidance version changes what it shows")
+    def _(world):
+        raise NotImplementedError("the page's; knowledge-graph-pane.test.tsx runs it")
+
+
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "After a restart the trees come from the saved graph")
+def _(s):
+    @s.given("only Stories is switched on for checkout-flow, its graph was saved with its story map, and the cdd server started again since")
+    def _(world):
+        seed_checkout_flow_with_graph_files(world, CHECKOUT_FLOW_READING_NO_CODE)
+        world.listed = [STORY_MAP, *CODE_LISTED]
+        session = session_of(world)
+        session.graph_trees(paths=world.listed)
+        session.graph.save_json()
+        # What a restart leaves: the saved graph, and no graph in memory.
+        session.session_graph.forget()
+
+    @s.when("the Person opens the Knowledge Graph app with the story map, the ticket code and the board code listed")
+    def _(world):
+        world.answered = world.data_of(session_of(world).graph_trees(paths=world.listed))
+
+    @s.then("the Stories tree shows from the saved graph, without the graph being read whole again")
+    def _(world):
+        expect((practices_of(world.answered), world.answered["rebuilt_because"])).to(equal((["stories"], "")))
+
+    @s.and_("neither the ticket code nor the board code is read")
+    def _(world):
+        expect(unread_of(world, CODE_LISTED)).to(equal(CODE_LISTED))
+
+

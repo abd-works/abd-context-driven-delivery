@@ -184,6 +184,13 @@ Round 3 of exploratory testing (r3-lens-01): a package, a module or an aggregate
 *When* the Person selects Ticket.delete
 *Then* the Content Viewer shows Ticket.delete's lines in that project's ticket.py, not the CDD checkout's
 
+#### Scenario: Selecting a story whose scenarios are not read yet reads them on the press
+
+*Given* the session lists checkout-flow's story map, eleven other story files and Delete Ticket's scenarios after them, none of the story files read yet  
+*When* the Person selects Delete Ticket in the Knowledge Graph app  
+*Then* the Content Viewer shows Delete Ticket's lines in its scenarios file, read on the press  
+  *And* none of the other story files listed is read
+
 ## Story: Keep Open Nodes On The Pane
 
 Increment 3 sketch, 2026-12-09: what a person opens or folds in a pane is kept on the pane, not in the page.

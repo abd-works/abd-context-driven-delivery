@@ -390,3 +390,23 @@ From the review of card c5129c25659d (card 789435d8660d, 2026-12-17): the trees 
 *Then* the read reads ticket.py, and the Clean Engineering tree shows Ticket  
   *And* the pane says no file is left not read yet, since the notes are files no practice reads
 
+#### Scenario: A practice switched off reads no file for the trees
+
+*Given* only Stories is switched on for checkout-flow, and the session lists its story map, its ticket code and its board code, which the graph has not read  
+*When* the Person opens the Knowledge Graph app  
+*Then* the Stories tree shows, and neither the ticket code nor the board code is read, since only practices switched off read them  
+  *And* the pane says no file is left not read yet
+
+#### Scenario: Coming back to the window reads no tree again
+
+*Given* the Knowledge Graph app shows the Clean Engineering tree  
+*When* the Person leaves the window and comes back to it  
+*Then* the Knowledge Graph app reads none of its trees again, since only an edit moving the change log or a choice moving the guidance version changes what it shows
+
+#### Scenario: After a restart the trees come from the saved graph
+
+*Given* only Stories is switched on for checkout-flow, its graph was saved with its story map, and the cdd server started again since  
+*When* the Person opens the Knowledge Graph app with the story map, the ticket code and the board code listed  
+*Then* the Stories tree shows from the saved graph, without the graph being read whole again  
+  *And* neither the ticket code nor the board code is read
+

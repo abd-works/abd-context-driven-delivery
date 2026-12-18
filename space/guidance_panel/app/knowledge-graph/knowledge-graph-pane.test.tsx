@@ -1832,13 +1832,21 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     expect(await screen.findByRole('button', { name: 'Expand clean_engineering' })).toBeTruthy();
   });
 
-  it("should read the trees with the panel's filter alone, and again with it when the person comes back to the window", async () => {
+  it("should read the trees with the panel's filter alone", async () => {
     render(<PanesOfPage nodeFilter={JSON.stringify(MODULES)} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    const before = filters().length;
-    act(() => void window.dispatchEvent(new Event('focus')));
-    await waitFor(() => expect(filters().length).toBeGreaterThan(before));
     expect(filters().at(-1)).toEqual(MODULES);
+  });
+
+  // The person, 2026-12-17, of the tree read again on every return to the window (card e7d15976627e): it is read again
+  // only when the change log's position or the guidance version moves, each of which the page follows on its own.
+  it('should read no tree again when the person comes back to the window', async () => {
+    render(<PanesOfPage nodeFilter={JSON.stringify(MODULES)} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    const before = calls.filter((call) => call.operation === 'graph_trees' || call.operation === 'graph_branch').length;
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await act(async () => new Promise((settled) => setTimeout(settled, 50)));
+    expect(calls.filter((call) => call.operation === 'graph_trees' || call.operation === 'graph_branch').length).toBe(before);
   });
 
   // The person, 2026-12-15: "you can kill this we dont need connectors any more".

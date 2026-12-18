@@ -503,21 +503,22 @@ describe('Render Practice Graph In Practice Explorer', () => {
       expect(server.readsWaiting).toBe(2)
     })
 
+    // Each read answers a practice the page has switched on, since the pane shows no other (card 23e0d20ab2a5).
     it('When the read after the edit answers, then the read the pane opened with', async () => {
-      server.answerRead(1, [tree('stories'), tree('ux')])
+      server.answerRead(1, [tree('clean_engineering')])
       await settled()
-      expect(treeNamed('ux')).toBeTruthy()
-      server.answerRead(0, [tree('stories'), tree('clean_engineering')])
+      expect(treeNamed('clean_engineering')).toBeTruthy()
+      server.answerRead(0, [tree('stories')])
       await settled()
       expect(loadView()).toBeNull()
     })
 
     it('Then the pane shows the trees the read after the edit answered', () => {
-      expect(treeNamed('ux')).toBeTruthy()
+      expect(treeNamed('clean_engineering')).toBeTruthy()
     })
 
     it('But never the older trees the first read answered', () => {
-      expect(treeNamed('clean_engineering')).toBeNull()
+      expect(treeNamed('stories')).toBeNull()
     })
   })
 
@@ -580,6 +581,27 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
     it("And it still says the session's graph holds no node of the chosen stages, practices and formats", () => {
       expect(screen.getByRole('status').textContent).toContain(NO_NODE_SAID)
+    })
+  })
+
+  // Card e7d15976627e: every return to the window read the trees again, seconds each on this repository's graph, though
+  // nothing had changed; an edit moves the change log and a choice moves the guidance version, and only those read.
+  describe('Coming back to the window reads no tree again', () => {
+    const server = new SlowTreesServer()
+    treesServedBy(server)
+
+    it("Given the Knowledge Graph app shows the Clean Engineering tree", async () => {
+      await shownWithTrees(server)
+      expect(treeNamed('clean_engineering')).toBeTruthy()
+    })
+
+    it('When the Person leaves the window and comes back to it', async () => {
+      act(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')) })
+      await settled()
+    })
+
+    it('Then the Knowledge Graph app reads none of its trees again, since only an edit moving the change log or a choice moving the guidance version changes what it shows', () => {
+      expect(server.readsWaiting).toBe(0)
     })
   })
 
