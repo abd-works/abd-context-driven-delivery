@@ -6,10 +6,10 @@ import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './graph-view-fixtures';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
-import type { NodeEditing } from '../../shared/graph/node-graph-view';
+import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 
 const FILE = '.context/story-map.md';
-const EDITING: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
+const EDITING: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() }, failed: () => undefined };
 
 function epic(name: string): ExplorerEntryData {
   const node = { node_id: `epic-${name}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: FILE, start_line: 1, end_line: 1 }, path: name.toLowerCase(), file_named_by_tools: FILE } as NodeData;

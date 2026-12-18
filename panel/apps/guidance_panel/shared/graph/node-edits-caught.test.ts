@@ -4,8 +4,7 @@ import type { NodeData } from '@cdd/harness/graph/graph';
 import type { NodeEntered } from '@cdd/harness/graph/node-view';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
-import type { NodeEditing } from './node-graph-view';
-import { added, childAddings, moved, removed, renamed } from './node-edits';
+import { added, childAddings, editFailed, moved, NodeEditRefused, removed, renamed, type NodeEditing } from '@cdd/harness/graph/node-edits';
 
 // Card a61f0a433ad0: what the person enters in the Knowledge Graph's tree, a node added, renamed, removed or moved, goes
 // to the one place a page catches what is entered, as what they enter in a node's view does (EntriesCaughtBy).
@@ -18,6 +17,7 @@ function editingCaughtBy(caught: NodeEntered[]): NodeEditing {
     api: { post: async <Result,>() => ({ failed: false, edits: [] }) as Result },
     sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() },
     caught: (entered) => caught.push(entered),
+    failed: () => undefined,
   };
 }
 
@@ -46,5 +46,23 @@ describe("The Knowledge Graph tree's edits", () => {
     const caught: NodeEntered[] = [];
     await moved(editingCaughtBy(caught), { ...EPIC, read_path: EPIC.path }, { tool: 'epic.move_under', arguments: {} }, { under: 'stories:Area:Story Map' });
     expect(caught.map(({ entry }) => entry)).toEqual([{ operation: 'move', values: { under: 'stories:Area:Story Map' } }]);
+  });
+});
+
+// A failure of an edit goes where the page sends failures, which the page gives the base (NodeEditing.failed), since the
+// base knows no page; a refusal written for the person is said beside the edit, so it goes nowhere else.
+describe("A tree edit's failure", () => {
+  const failedInto = (told: string[]): NodeEditing => ({ ...editingCaughtBy([]), failed: (failure, context) => told.push(`${context}: ${(failure as Error).message}`) });
+
+  it("should go to the page's failure sink when it is no refusal", () => {
+    const told: string[] = [];
+    editFailed(failedInto(told), new Error('the server stopped'), 'rename Sell');
+    expect(told).toEqual(['rename Sell: the server stopped']);
+  });
+
+  it('should go nowhere when the graph refused it for the person', () => {
+    const told: string[] = [];
+    editFailed(failedInto(told), new NodeEditRefused('Sell is already on the map'), 'rename Sell');
+    expect(told).toEqual([]);
   });
 });

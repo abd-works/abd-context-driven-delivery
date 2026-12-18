@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { failures } from '../page-failures';
-import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
+import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop } from './node-graph-view';
+import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
@@ -22,7 +23,7 @@ const SLICE = '.context/thin-slice.md';
 
 // The Stories practice's own node views, as the Knowledge Graph app registers them, over an API that keeps each call.
 function editingThatKeeps(posted: { path: string; body: Record<string, unknown> }[]): NodeEditing {
-  return { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
+  return { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() }, failed: (failure, context) => failures.failWith(failure, context) };
 }
 
 const EDITING = editingThatKeeps([]);

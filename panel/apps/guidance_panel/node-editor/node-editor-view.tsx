@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
 import { NodeAddView } from '@cdd/harness/graph/node-add-view';
-import { NameInput, type NodeEditing } from '../shared/graph/node-graph-view';
-import { added, childAddings, editFailed, renamed } from '../shared/graph/node-edits';
+import { NameInput } from '../shared/graph/node-graph-view';
+import { added, childAddings, editFailed, renamed, type NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NodeCommentView } from '../shared/files/node-comment-view';
 
 // The node's own values, drawn by its practice's generated whole view over its generated client, holding what the graph
@@ -46,7 +46,7 @@ function Renaming({ node, editing }: { node: NodeData; editing: NodeEditing }) {
     try {
       await renamed(editing, node, typed);
     } catch (error) {
-      editFailed(error, `rename ${node.name}`);
+      editFailed(editing, error, `rename ${node.name}`);
     }
   };
   return (
@@ -71,7 +71,7 @@ function ChildAdding({ node, editing }: { node: NodeData; editing: NodeEditing }
     try {
       await added(editing, node, creation, name);
     } catch (error) {
-      editFailed(error, `add ${label} to ${node.name}`);
+      editFailed(editing, error, `add ${label} to ${node.name}`);
     }
   };
   return (

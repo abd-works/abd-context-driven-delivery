@@ -7,12 +7,13 @@ import { useGraphLoad } from './explorer/graph-load';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
 import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
 import { GraphView } from './graph/GraphView';
-import type { NodeEditing } from '../shared/graph/node-graph-view';
+import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
 import { PanelSavingView } from '../shared/panel-saving-view';
+import { failures } from '../shared/page-failures';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { PaneActions, PaneSync } from '@panes-app/pane-actions';
@@ -66,7 +67,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
         <p className="load-said" role="status">{status.said}</p>
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <PanelSavingView saving={filter.saving} pane="Knowledge Graph" />
-        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending: filter.sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
+        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending: filter.sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught, failed: (failure, context) => failures.failWith(failure, context) }} />
       </div>
     </div>
   );

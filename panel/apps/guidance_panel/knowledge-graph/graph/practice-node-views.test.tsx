@@ -3,7 +3,7 @@ import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
-import type { NodeEditing } from '../../shared/graph/node-graph-view';
+import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { NODE_VIEWS } from './practice-node-views';
@@ -27,7 +27,7 @@ function nodeOf(node: (typeof PRACTICE_NODES)[number]): NodeData {
 
 // The node views the Knowledge Graph app registers for every practice, over an API that keeps each call.
 function editingThatKeeps(posted: { path: string; body: Record<string, unknown> }[]): NodeEditing {
-  return { views: NODE_VIEWS, api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
+  return { views: NODE_VIEWS, api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() }, failed: () => undefined };
 }
 
 afterEach(cleanup);

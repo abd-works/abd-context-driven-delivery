@@ -1,10 +1,20 @@
-import type { BatchEdit } from '@cdd/cdd-shared';
-import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
-import type { NodeEntry } from '@cdd/harness/graph/node-view';
-import { GraphClientGenerated, blankExplorerEntryData } from '@cdd/harness/graph/graph';
-import { failures } from '../page-failures';
-import type { TreeDrawing, TreePlace } from '@cdd/harness/graph/explorer-trees';
-import type { NodeEditing } from './node-graph-view';
+import type { BatchEdit, CddApi } from '../../cdd-shared';
+import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from './graph';
+import type { NodeEntered, NodeEntry } from './node-view';
+import { GraphClientGenerated, blankExplorerEntryData } from './graph';
+import type { TreeDrawing, TreePlace, TreeSending } from './explorer-trees';
+import type { NodeGraphViews } from './node-graph-views';
+
+// What a tree entry, a node's name or the Node Editor edits its node with: the views each practice registered, the
+// page's API, how an edit is sent, which draws it on the trees at once and reads them again once it answers; where the
+// tree offers the ✎ on an entry, what it does: choose the node and turn the Node Editor on; and what is told of a node an
+// edit gave another id, such as a rename, so what holds it takes the node as it is now (ChosenNodes.nodeChanged); and
+// what is told of a node removed, so what holds it lets it go (ChosenNodes.nodeRemoved).
+// caught is the one place the page catches what the person entered (EntriesCaughtBy), given each add, rename, remove and
+// move before it is sent.
+// failed is where the page sends a failure that is no refusal, such as the Knowledge Graph's failure pane or the Files
+// app's notices: the page gives it, since the base knows no page.
+export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: TreeSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void; removed?: (node: NodeData) => void; caught?: (entered: NodeEntered) => void; failed: (failure: unknown, context: string) => void };
 
 // One child the + of an entry or of the Node Editor offers to add: what a person calls it, and the edit graph.batch is
 // sent to add one called name.
@@ -15,12 +25,13 @@ export type ChildAdding = { label: string; edit: (name: string) => BatchEdit };
 export class NodeEditRefused extends Error {}
 
 // What an edit that threw tells, once: a refusal written for the person is said by Not saved beside the edits
-// (DrawnEdits, the base node's sending), so it goes nowhere else; any other failure goes to the failure pane, which sends it to the chat to fix.
+// (DrawnEdits, the base node's sending), so it goes nowhere else; any other failure goes where the page sends failures
+// (NodeEditing.failed), such as the failure pane, which sends it to the chat to fix.
 // Handed to the failure pane as well, a refusal was said twice and sent the chat a failure to fix that was the person's
 // to read (card c2edf049b896, from the review of 087f5bcfa356).
-export function editFailed(failure: unknown, context: string): void {
+export function editFailed(editing: NodeEditing, failure: unknown, context: string): void {
   if (failure instanceof NodeEditRefused) return;
-  failures.failWith(failure, context);
+  editing.failed(failure, context);
 }
 
 // What the person entered on node in the tree, given to the one place the page catches what is entered (NodeEditing.caught,

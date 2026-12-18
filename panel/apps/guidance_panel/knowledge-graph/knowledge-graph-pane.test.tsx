@@ -22,7 +22,7 @@ import type { Monaco } from '@monaco-editor/react';
 import type { SourceCallout } from '../shared/source/source-callouts';
 import { FoldKeys, VS_CODE_FOLD_KEYS } from '../shared/source/source-folding';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
-import type { NodeEditing } from '../shared/graph/node-graph-view';
+import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 
 // The files the page lists, which the Knowledge Graph reads the session's graph for.
 const PAGE_FILES = ['src'];
@@ -60,7 +60,7 @@ function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{
 const listed = (path: string): FileEntryData => ({ path, exists: true, is_changed: false, link: '', published_kind: '', published_name: '', format: '', fidelities: [], is_listed: true, is_in_changes: false, hidden_by_formats: [] });
 
 // A tree whose nodes no practice registered views for, so no entry offers edits.
-const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
+const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() }, failed: () => undefined };
 
 // A node's source as graph.source answers it, from a fixture that names the node's place beside what the answer adds.
 type SourceFixture = { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number; owner: string; text: string; files: string[]; heading_folds: HeadingFoldData[]; members: NodeSourceData[]; reaches: ReachedOnData[] };

@@ -7,19 +7,8 @@ import type { TreePlace } from '@cdd/harness/graph/explorer-trees';
 import { NodeAddView } from '@cdd/harness/graph/node-add-view';
 import { NodeRemoveView } from '../node-remove-view';
 import type { NodePlace } from '@cdd/cdd-node-kinds';
-import { added, childAddings, creationAddings, editFailed, moved, NodeEditRefused, removed, type ChildAdding } from './node-edits';
+import { added, childAddings, creationAddings, editFailed, moved, NodeEditRefused, removed, type ChildAdding, type NodeEditing } from '@cdd/harness/graph/node-edits';
 import type { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
-
-// What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
-// draws it on the trees at once and reads them again once it answers; where the tree offers the ✎ on an entry, what it
-// does: choose the node and turn the Node Editor on; and what is told of a node an edit gave another id, such as a
-// rename, so what holds it takes the node as it is now (ChosenNodes.nodeChanged); and what is told of a node removed, so
-// what holds it lets it go (ChosenNodes.nodeRemoved).
-// How the tree edits a node: caught is the one place the page catches what the person entered (EntriesCaughtBy), given
-// each add, rename, remove and move before it is sent.
-// failed is where a failure that is no refusal goes, such as the Files app's notices; the Knowledge Graph's failures when
-// none is given (editFailed).
-export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: TreeSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void; removed?: (node: NodeData) => void; caught?: (entered: NodeEntered) => void; failed?: (failure: unknown, context: string) => void };
 
 const DRAGGED = 'application/x-cdd-node-place';
 
@@ -38,10 +27,10 @@ export function NodeGraphView({ node, editing, creations = [], shownUnder }: { n
       {editing.edit ? (
         <button type="button" className="node-edit" title={`Edit ${node.name} in the Node Editor`} aria-label={`Edit ${node.name}`} data-testid="node-edit" onClick={() => editing.edit?.(node)}>✎</button>
       ) : null}
-      {removes ? <NodeRemoveView node={node} onRemove={() => void removed(editing, node).catch((error) => editFailed(error, `remove ${node.name}`))} /> : null}
+      {removes ? <NodeRemoveView node={node} onRemove={() => void removed(editing, node).catch((error) => editFailed(editing, error, `remove ${node.name}`))} /> : null}
       {childAdds.length > 0 ? (
         adding ? (
-          <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node, creation, name, shownUnder).catch((error) => editFailed(error, `add ${creation.label} to ${node.name}`)); }} />
+          <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node, creation, name, shownUnder).catch((error) => editFailed(editing, error, `add ${creation.label} to ${node.name}`)); }} />
         ) : (
           <NodeAddView name={node.name} labels={childAdds.map((child) => child.label)} onChoose={setAdding} />
         )
@@ -66,7 +55,7 @@ function NodeCreationsView({ node, editing, creations, shownUnder }: { node: Nod
       await added(editing, node, creation, name, shownUnder);
     } catch (error) {
       if (error instanceof NodeEditRefused) return setRefusal(error.message);
-      editFailed(error, `add ${creation.label} ${name} to ${node.name}`);
+      editFailed(editing, error, `add ${creation.label} ${name} to ${node.name}`);
     }
   };
   const choose = (label: string) => { setRefusal(''); setAdding(label); };
@@ -236,7 +225,7 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
 // The move sent, the node drawn at its new place at once and as the graph answered it (moved); a failure goes to the
 // failure pane, and the node back.
 function moveSent(editing: NodeEditing, dragged: Dragged, move: DropMove): void {
-  void moved(editing, dragged, move.edit, move.to).catch((error) => editFailed(error, `move ${dragged.read_path}`));
+  void moved(editing, dragged, move.edit, move.to).catch((error) => editFailed(editing, error, `move ${dragged.read_path}`));
 }
 
 // An entry with no path, an area such as the Story Map, takes a node of a kind it holds dropped anywhere on it, and

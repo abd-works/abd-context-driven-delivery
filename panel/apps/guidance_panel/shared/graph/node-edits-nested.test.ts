@@ -4,8 +4,8 @@ import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
-import { moved, removed, renamed } from './node-edits';
-import type { NodeEditing } from './node-graph-view';
+import { moved, removed, renamed } from '@cdd/harness/graph/node-edits';
+import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 
 // Card f997629e01a8: the Knowledge Graph names each edit by the path the graph gave the node, as the Story UI does
@@ -40,7 +40,7 @@ function editingOnTrees() {
     posted.push(...edits);
     return { edits: edits.map(answerOf), failed: false, files_written: [], files_waiting: [], formats_written: [], first_position: 1, last_position: 1 } as Result;
   } };
-  const editing: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api, sending: drawn };
+  const editing: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api, sending: drawn, failed: () => undefined };
   const story = (name: string) => found(trees.entries, name);
   return { editing, posted, story };
 }

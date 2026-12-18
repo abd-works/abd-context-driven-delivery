@@ -6,6 +6,7 @@ import { PaneSync } from '@panes-app/pane-actions';
 import { NODE_EDITOR_NODE_VIEWS } from './practice-node-views';
 import { NodeEditorView } from './node-editor-view';
 import { PanelSavingView } from '../shared/panel-saving-view';
+import { failures } from '../shared/page-failures';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import './node-editor.css';
 
@@ -28,7 +29,7 @@ export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: Wind
       </PaneSync>
       {edited?.node ? (
         <>
-          <NodeEditorView node={edited.node} editing={{ views: NODE_EDITOR_NODE_VIEWS, api: nodes.api, sending: nodes.editorSending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), caught }} />
+          <NodeEditorView node={edited.node} editing={{ views: NODE_EDITOR_NODE_VIEWS, api: nodes.api, sending: nodes.editorSending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), caught, failed: (failure, context) => failures.failWith(failure, context) }} />
           <PanelSavingView saving={nodes.editorSending.saving} pane="Node Editor" />
         </>
       ) : (

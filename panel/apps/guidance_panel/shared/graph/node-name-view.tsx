@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
-import { editFailed, NodeEditRefused, renamed, renames } from './node-edits';
-import { NameInput, RefusalView, type NodeEditing } from './node-graph-view';
+import { editFailed, NodeEditRefused, renamed, renames, type NodeEditing } from '@cdd/harness/graph/node-edits';
+import { NameInput, RefusalView } from './node-graph-view';
 import type { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import type { FilesPage } from '../files/files-page';
 import { reasonOf } from '../files/reason';
@@ -24,7 +24,7 @@ export function NodeNameView({ node, editing, children }: { node: NodeData; edit
       await renamed(editing, node, name);
     } catch (error) {
       if (error instanceof NodeEditRefused) return setRefusal(error.message);
-      (editing.failed ?? editFailed)(error, `rename ${node.name} to ${name}`);
+      editFailed(editing, error, `rename ${node.name} to ${name}`);
     }
   };
   if (isRenaming) {

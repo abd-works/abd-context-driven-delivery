@@ -5,10 +5,10 @@ import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './graph-view-fixtures';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
-import type { NodeEditing } from '../../shared/graph/node-graph-view';
+import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 
 const MAP = '.context/story-map.md';
-const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
+const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() }, failed: () => undefined };
 
 // An entry as the graph answers it: violation_total the violations of the node and of every node under it, added up
 // (ExplorerEntry.violation_total).

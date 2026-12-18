@@ -7,7 +7,7 @@ import { DrawnEdits, type Saving, NodePlaces } from '@cdd/harness/graph/drawn-ed
 import { PagelessGraphView } from './graph-view-fixtures';
 import { failures } from '../../shared/page-failures';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
-import type { NodeEditing } from '../../shared/graph/node-graph-view';
+import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 
 const MAP = '.context/story-map.md';
 
@@ -39,6 +39,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH),
       api: { post: async <Result,>(path: string, body: Record<string, unknown>) => { posted.push({ path, body }); return (await answered(path)) as Result; } },
       sending: drawn,
+      failed: (failure, context) => failures.failWith(failure, context),
     };
     const shown = () => <PagelessGraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={editing} />;
     const view = render(shown());
@@ -149,7 +150,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       const practice = entry({ node_id: 'stories:Practice:stories', name: 'stories', type: 'Practice', type_label: 'Practice', practice: 'stories', source: null, path: '' } as unknown as NodeData, [storyMap('Sell Books')], [{ label: 'Epic', tool: 'story-map.new_epic', arguments: { file: MAP } }]);
       let trees = new ExplorerTrees([practice]);
       const drawn = new DrawnEdits(trees, (shown) => { trees = shown; });
-      const editing: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api: { post: async <Result,>() => MADE as Result }, sending: drawn };
+      const editing: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api: { post: async <Result,>() => MADE as Result }, sending: drawn, failed: (failure, context) => failures.failWith(failure, context) };
       const shown = () => <PagelessGraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={editing} />;
       const view = render(shown());
       fireEvent.click(screen.getByRole('button', { name: 'Add to stories' }));
@@ -293,7 +294,7 @@ describe('The Knowledge Graph tree, a renamed node the person had open', () => {
   const storyNamed = (name: string) => ({ node_id: `story-${name}`, name, type: 'Story', type_label: 'Story', practice: 'stories', source: { file: MAP, start_line: 2, end_line: 2 }, path: `sell/${name.toLowerCase()}`, file_named_by_tools: MAP }) as NodeData;
   const scenario = entry({ node_id: 'scenario-pay', name: 'Pay', type: 'Scenario', type_label: 'Scenario', practice: 'stories', source: { file: MAP, start_line: 3, end_line: 3 }, path: 'sell/checkout/pay', file_named_by_tools: MAP } as NodeData);
   const epic = (story: ExplorerEntryData) => entry({ node_id: 'epic-sell', name: 'Sell', type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: MAP, start_line: 1, end_line: 1 }, path: 'sell', file_named_by_tools: MAP } as NodeData, [story]);
-  const editing: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
+  const editing: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() }, failed: (failure, context) => failures.failWith(failure, context) };
   const shown = (trees: ExplorerTrees) => <PagelessGraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={editing} />;
   const toggle = (label: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(Expand|Collapse) ${label}$`) }));
 
