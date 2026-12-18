@@ -85,10 +85,11 @@ export class PageSending<Shown> {
   // order says when each edit is sent.
   constructor(private readonly order: EditOrder = 'at once') {}
 
-  // pane draws every edit the page sends from now on, until the call answered is made, as a pane taken off the page does.
-  join(pane: EditDrawer<Shown>): () => void {
+  // pane draws every edit the page sends from now on, until the call answered is made, as a pane taken off the page does;
+  // it shows every place given up to readThrough where the graph names it, none when it has shown no read yet.
+  join(pane: EditDrawer<Shown>, readThrough = 0): () => void {
     this.#panes.add(pane);
-    this.#readThrough.set(pane, 0);
+    this.#readThrough.set(pane, readThrough);
     return () => {
       this.#panes.delete(pane);
       this.#readThrough.delete(pane);
@@ -257,6 +258,13 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   // edit stays drawn while one of them started before its answer, since that read lands without it.
   #readsOut = new Map<number, number>();
   readonly #said: SaidSending<Shown>;
+  // How many places had been given when the last read the view counted started: it shows each of them where the graph
+  // names it (PageSending.read).
+  #readThrough = 0;
+  // Whether a place was given that the view has not drawn, since it was off the page or had not read it when put on the
+  // page: what it shows may name a node at a path the graph gave up, so only a whole read counts until one lands (third
+  // judge of card 5257b958bc64, fault 1).
+  #missedPlaces = false;
 
   // shown is told what to show and what the pane says of the edits it sent, each time either changes; carried says what a
   // read keeps of the drawings on it; page is the sending of the page the view is on, which the view joins once it is put
@@ -282,9 +290,12 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   private readonly page: PageSending<Shown>;
 
   // The view joins its page's sending, as a pane put on the page does; the call answered takes it off, as a pane taken
-  // off the page is.
+  // off the page is. It joins where its own reads stood, where it joined at no read and held every place another pane
+  // had let go with it (third judge of card 5257b958bc64, fault 1); when a place was given that it has not read, it
+  // missed that edit, and only a whole read counts for it until one lands.
   joined(): () => void {
-    return this.page.join(this);
+    this.#missedPlaces = this.#readThrough < this.places.given;
+    return this.page.join(this, this.#readThrough);
   }
 
   // What the pane says of the edits it sent.
@@ -334,10 +345,11 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
     // A read holding every edit names every node where the graph does, so the page lets go the places given before it
     // started once every other pane has read them too; while an edit is drawn on it, one unanswered or answered after the
     // read started, they stay.
-    const holdsEveryEdit = this.#drawn.every((each) => each.answeredAt !== null && each.answeredAt <= started.answersBefore);
+    const holdsEveryEdit = this.#holdsEveryEdit(started);
     this.#read = this.carried(this.#answeredSince(read, started), this.#drawnOnRead());
+    this.#missedPlaces = false;
     this.#letGo();
-    if (holdsEveryEdit) this.page.read(this, started.placesGiven);
+    if (holdsEveryEdit) this.#readThroughPlaces(started);
     this.#show();
   }
 
@@ -345,12 +357,28 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   // again, since its entries are older than their answers (card 38c7226e5cc5), and the drawings still unanswered stay
   // drawn over it. A branch read is numbered as a whole read is: one that started before the read shown now is dropped,
   // since its children are older than those trees and would take away a node an answered edit added (card bb0bf9742c04).
+  // It counts as a whole read does once the view has drawn every answered edit, as the Knowledge Graph's trees and the
+  // File Explorer's graph list read again after an edit only by branch, and no place was let go through a whole sitting
+  // (third judge of card 5257b958bc64, fault 1); a view that missed a place counts only a whole read.
   readInto(change: Drawing<Shown>, started: ReadStarted): void {
     if (started.number < this.#readShown) return this.abandoned(started);
     this.#readsOut.delete(started.number);
+    const holdsEveryEdit = this.#holdsEveryEdit(started);
     this.#read = this.#answeredSince(change(this.#read), started);
     this.#letGo();
+    if (holdsEveryEdit && !this.#missedPlaces) this.#readThroughPlaces(started);
     this.#show();
+  }
+
+  // Whether the read started holds every edit drawn on the view: each answered before it started.
+  #holdsEveryEdit(started: ReadStarted): boolean {
+    return this.#drawn.every((each) => each.answeredAt !== null && each.answeredAt <= started.answersBefore);
+  }
+
+  // The view names every node placed before the read started where the graph does (PageSending.read).
+  #readThroughPlaces(started: ReadStarted): void {
+    this.#readThrough = Math.max(this.#readThrough, started.placesGiven);
+    this.page.read(this, started.placesGiven);
   }
 
   // A read started that is over without landing: it failed, answered nothing to draw, or its view dropped it, such as a

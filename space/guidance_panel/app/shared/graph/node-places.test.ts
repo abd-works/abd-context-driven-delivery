@@ -206,3 +206,89 @@ describe('the places of a page with two panes joined to its sending, an epic ren
     expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
   });
 });
+
+// Fault 1 of the third judge of card 5257b958bc64: the Knowledge Graph's trees and the File Explorer's graph list read
+// again after an edit only by branch (NodeTree.changedAt), and a branch read never counted, so no place was ever let go
+// and the record grew through a whole sitting; a held place could then send a path to the wrong node once a new node
+// took a renamed node's old path. A pane's read counts once it has drawn every answered edit, whole or by branch.
+describe('the places of a page whose panes read again only by branch, an epic renamed', () => {
+  const renamedAndReadByBranch = async (panesRead: 'both' | 'one') => {
+    const page = new PageSending<string>();
+    const tree = new DrawnEdits<string>('read', () => undefined, undefined, page);
+    const list = new DrawnEdits<string>('read', () => undefined, undefined, page);
+    tree.joined();
+    list.joined();
+    await tree.sent((shown) => shown, async () => {
+      const answer = answered('changed', 'sell-books/fill-cart/choose-books');
+      page.places.answered(PICK_BOOKS, answer);
+      return answer;
+    });
+    tree.readInto((shown) => shown, tree.reading());
+    if (panesRead === 'both') list.readInto((shown) => shown, list.reading());
+    return page.places.pathNow(ADD_BOOK);
+  };
+
+  it('should let the place go once every pane has read a branch after the answer', async () => {
+    expect(await renamedAndReadByBranch('both')).toBe(ADD_BOOK);
+  });
+
+  it('should keep it while one pane has not read again', async () => {
+    expect(await renamedAndReadByBranch('one')).toBe('sell-books/fill-cart/choose-books/add-book-to-cart');
+  });
+});
+
+// The same fault: a pane taken off the page and put on it again, as the File Explorer's graph list is when hidden and
+// shown, started again at no place read, holding every place another pane had read and it had too. It starts where its
+// own reads stood; when a place was given while it was off the page, its trees do not show that edit, so only a whole
+// read counts for it until one lands.
+describe('the places of a page with a pane put on it again', () => {
+  const rename = async (page: PageSending<string>, by: DrawnEdits<string>, to: string) => {
+    await by.sent((shown) => shown, async () => {
+      const answer = answered('changed', to);
+      page.places.answered(PICK_BOOKS, answer);
+      return answer;
+    });
+  };
+  const twoPanes = () => {
+    const page = new PageSending<string>();
+    const tree = new DrawnEdits<string>('read', () => undefined, undefined, page);
+    const list = new DrawnEdits<string>('read', () => undefined, undefined, page);
+    tree.joined();
+    return { page, tree, list, leaveList: list.joined() };
+  };
+
+  describe('with nothing given while it was off', () => {
+    it('should let a place it had read go once the other pane reads', async () => {
+      const { page, tree, list, leaveList } = twoPanes();
+      await rename(page, tree, 'sell-books/fill-cart/choose-books');
+      list.readInto((shown) => shown, list.reading());
+      leaveList();
+      list.joined();
+      tree.readInto((shown) => shown, tree.reading());
+      expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
+    });
+  });
+
+  describe('with an epic renamed while it was off', () => {
+    const renamedWhileOff = async () => {
+      const { page, tree, list, leaveList } = twoPanes();
+      leaveList();
+      await rename(page, tree, 'sell-books/fill-cart/choose-books');
+      list.joined();
+      tree.readInto((shown) => shown, tree.reading());
+      return { page, list };
+    };
+
+    it('should keep the place while it reads only by branch', async () => {
+      const { page, list } = await renamedWhileOff();
+      list.readInto((shown) => shown, list.reading());
+      expect(page.places.pathNow(ADD_BOOK)).toBe('sell-books/fill-cart/choose-books/add-book-to-cart');
+    });
+
+    it('should let the place go once it reads whole', async () => {
+      const { page, list } = await renamedWhileOff();
+      list.read('read again', list.reading());
+      expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
+    });
+  });
+});
