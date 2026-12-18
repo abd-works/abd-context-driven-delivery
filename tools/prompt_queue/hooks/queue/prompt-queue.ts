@@ -1629,7 +1629,7 @@ export async function queueContext($: EngineInterface, sentId: string = ''): Pro
 function standingWords(words: QueueInstructions): Record<string, string | number> {
   const restart = words.of('Restart once per robot')
   return {
-    'plan on the queue': words.of('Plan on the queue'),
+    'plan on the queue': words.of('Plan on the queue', { 'keep the strategy in hand': words.of('Keep the strategy in hand') }),
     'give each task its direction': words.of('Give each task its direction'),
     'test only what changed': words.of('Test only what changed'),
     'check robot alive': words.of('Check robot alive'),
@@ -2257,9 +2257,18 @@ function handOutOf(words: QueueInstructions, handed: HandedCard[], agents: Recor
       ? words.of('Hand a running robot its card', { agent: agents[card.bot]!, 'robot brief': brief })
       : words.of('Start a robot on its card', { robot: card.bot, card: card.id })
     const session = card.worktree ? `; ${words.of("Robot's session", { session: card.session ?? '', 'session file': card.session_file ?? '', branch: card.branch ?? '', worktree: card.worktree })}` : ''
-    return `- ${card.bot} (${how}${session}), card [${card.id}]: ${card.text}`
+    return `- ${card.bot} (${how}${session}${strategyHandedOf(words, card)}), card [${card.id}]: ${card.text}`
   })
   return words.of('Hand out', { ...standingWords(words), chat, 'robot brief': brief, cards: cards.join('\n') })
+}
+
+/** What a robot is told of its card's strategy and of its other open cards, as queue.hand_out names them: the
+ * strategy's file to read before its first step, and the other cards to read for a cause they share; nothing for a
+ * card naming no strategy CDD keeps, or a robot with no other card. */
+function strategyHandedOf(words: QueueInstructions, card: HandedCard): string {
+  const strategy = card.strategy && card.strategy_file ? `; ${words.of("Card's strategy", { strategy: card.strategy, 'strategy file': card.strategy_file })}` : ''
+  const others = card.other_cards?.length ? `; ${words.of("Robot's other cards", { cards: card.other_cards.map(other => `[${other.id}] ${other.title}`).join(', ') })}` : ''
+  return `${strategy}${others}`
 }
 
 // How a sub-agent's prompt names the card it was started for, as the hand-out asks: Card [id].

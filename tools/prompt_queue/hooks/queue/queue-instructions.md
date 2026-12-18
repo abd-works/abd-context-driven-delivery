@@ -72,9 +72,19 @@ When this chat has the queue-planning tools, loaded or still to be loaded with T
 4. On their yes, call queue-planning.apply_strategy with the strategy, the goal and the increment, and follow it to set up the cards and the robots.
 5. Later, when a card meets one of the strategy's "Change strategy when" lines, say so and suggest the next one from queue-planning.next_strategies. Never change it quietly, since the person agreed to the first one.
 
+{keep the strategy in hand}
+
 Suggest nothing for talk, or for a message that belongs to a goal already on the queue. When this chat has no queue-planning tools at all, plan as below without them, and never stop for want of them.
 
 A plan with parts, such as phases, is one card for each part, in order, never one card listing every part: a part's own items are that card's steps, five at most, and a part with more goes on as a card of its own. The chat's task list mirrors only the card being worked: new work that comes up mid-card, such as a debug fix, is a card of its own or an [interruption] step, never a new task list over that card's steps.
+
+## Keep the strategy in hand
+
+Keep the strategy in front of you while you cut and hand out cards, not only when you choose it:
+- Name every card's strategy on a line of its text, Strategy: <name>, such as Strategy: bug-fix, so the queue and the robot that works the card know which rules it follows.
+- Read the strategy again with queue-planning.strategy(name, chat) before you cut its cards, each time you come back to cutting after other work: queue.new_item and bot.new answer its Cards and Rules whenever this chat has not read it since its last card was cut, and tell a card naming none to name one. Read what they answer before the next call.
+- A second bug-fix card for a robot or area that already holds one open is a sign of a shared cause: the answer lists those cards. Stop cutting, gather the area's defects, group them into themes and find the root cause of each, then cut one card for each cause and fold the symptom cards into it. A card cut for each symptom fixes the same cause again and again.
+- Each robot is handed its card's strategy and its other open cards: tell it to read the strategy before its first step and its other cards for a cause they share before it starts the first.
 
 ## Test only what changed
 
@@ -119,14 +129,14 @@ The person sent this message in this chat, chat "{chat}"; it is on no card of th
 
 {plan on the queue}
 
-Pass chat "{chat}" to every prompt-queue call. A block the Claude app puts before the message, such as <artifact-view-context>, is a viewer's state, not the person's words: never put any of it in a title or a step.
+Pass chat "{chat}" to every prompt-queue call, and to queue-planning.strategy. A block the Claude app puts before the message, such as <artifact-view-context>, is a viewer's state, not the person's words: never put any of it in a title or a step.
 
 Then call queue.show and check that what you placed stands once, where you meant it. The goals on the queue:
 {goals}
 
 ## Message sent in the chat, rules given
 
-The person sent this message in chat "{chat}"; it is on no card of the queue. Place it by the message rules given at this chat's start: talk is only answered; work for a goal{goal being worked} is filed on it with item.add_interruption; new work, however small, has its strategy told to the person before any file changes, then is a card of its own with queue.new_item; then check with queue.show. The goals on the queue:
+The person sent this message in chat "{chat}"; it is on no card of the queue. Place it by the message rules given at this chat's start: talk is only answered; work for a goal{goal being worked} is filed on it with item.add_interruption; new work, however small, has its strategy told to the person before any file changes, then is a card of its own with queue.new_item, its strategy named on it and read again with queue-planning.strategy before you cut it; a second bug-fix card in one area waits until its defects are grouped and their causes found; then check with queue.show. The goals on the queue:
 {goals}
 
 ## Goal being worked
@@ -185,6 +195,7 @@ Hand out the robots' next cards. Send each robot its card's words exactly as wri
 - At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
 - An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
 - Before you hand a card out, check its size, and split or join cards that are not: {size each card}
+- Tell each robot the strategy its card names and its other open cards, as each card below lists them: it reads the strategy before its first step, and its other cards for a cause they share before the first, so it fixes that cause once instead of one symptom on each card.
 - When a robot reports a card finished, mark it done with item.done; its next card follows.
 - When a robot passes on a question or a decision for the person, put it to them in this form, whatever form the robot wrote it in. {write for the person}
 - When a robot reports a failing test in another robot's code area, send the test's name and output to the robot that owns that area with SendMessage, or keep it until that robot is done; never tell the reporting robot to fix it, since the owner may be editing that test and a fix from outside overwrites its uncommitted work.
@@ -200,6 +211,14 @@ SendMessage to {agent}, telling it to read the robot brief at {robot brief} agai
 ## Start a robot on its card
 
 start it with the Agent tool in the background, subagent_type "strategic-robot", or subagent_type "tactical-robot" when the card is tactical (research, review, a mechanical change, or a small fix in one file or one practice's own code with its failing case named), its description starting "{robot}: " and its prompt starting "Card [{card}]: "
+
+## Card's strategy
+
+its card follows the strategy {strategy}: tell it to read {strategy file} before its first step, its Cards and Rules above all
+
+## Robot's other cards
+
+tell it to read its other open cards, {cards}, before it starts this one, and to fix a cause they share once, on the card where it starts
 
 ## Robot's session
 

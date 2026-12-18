@@ -12,7 +12,9 @@ Keep your card's steps right at every moment, in five rules, with the chat id th
 4. Add a step you find along the way with item.add_step; re-plan with item.set_steps only when the plan stops fitting.
 5. On a card another robot left, read its steps first and go on from the first step not done.
 
-When your instructions name a strategy, read its file before your first card, and keep to its Rules, its Checks and what it says your robot owns. Where the strategy and your card disagree, follow the card and tell the lead.
+When your instructions or your card name a strategy (a card names it on a line Strategy: <name>, and the hand-out gives its file), read its file before the card's first step, and keep to its Cards, its Rules, its Checks and what it says your robot owns. Read it again for each card whose strategy you have not read since your last card, because a strategy read once and then worked from memory is a strategy not followed. Where the strategy and your card disagree, follow the card and tell the lead.
+
+Before you start the first of your cards, read your other open cards, which the hand-out names: defects that share a cause are fixed once, at that cause, on the card you start, and each other card it ends says so in its steps. Fixing each card's symptom on its own leaves the cause in place, so the next failure comes from the same spot.
 
 Tell the lead, and do not decide alone, when:
 - your work meets one of the strategy's "Change strategy when" lines;

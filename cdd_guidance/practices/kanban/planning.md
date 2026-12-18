@@ -147,6 +147,10 @@ Follow the strategy's Cards part. These rules hold for every strategy:
 - **Queue only what is close.** Put the cards up to the strategy's first proof on the queue. Leave each later part as one card until its turn, because what the first cards teach changes how the later ones should be cut.
 - **One card, one piece of feedback.** A card is about an hour of work that ends in one thing the person looks at.
 - **Say what is true when the card is done**, such as "one invoice paid end to end". "Reduce the risk" tells nobody when to stop.
+- **Name the strategy on every card**, on a line of its text, `Strategy: <name>`, such as `Strategy: bug-fix`. The queue reads that line: `queue.new_item` and `bot.new` answer the strategy's Cards and Rules whenever this chat has not read it with `queue-planning.strategy(name, chat)` since its last card was cut, and tell a card naming none to name one; the hand-out gives the robot the strategy's file. A strategy named once at the start and then worked from memory is not followed: on 2026-12-17 a lead wrote `Strategy: bug-fix` on ten cards it cut one for each symptom, which that strategy's Cards forbid.
+- **Read it again before you cut**, each time you come back to cutting cards after other work, so the strategy's Cards decide how they are cut, not habit.
+- **Stop at a second card a strategy warns about.** A strategy can ask what to do before a second card of it in one area, as bug-fix asks you to group the defects into themes and find each cause first. When you give a robot, or yourself, a second open card of it, the queue's answer lists the open ones: do what the strategy asks before cutting another, and fold the symptom cards into the card for their cause.
+- **Hand each robot its other cards.** The hand-out names a robot's other open cards with the one it starts, and the robot reads them for a cause they share before the first, so a cause behind several cards is fixed once.
 
 ## 7. Give each step its practices
 

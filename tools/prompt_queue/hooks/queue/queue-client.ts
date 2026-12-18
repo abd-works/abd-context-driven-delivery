@@ -171,8 +171,10 @@ export async function queueSendToChat($: EngineInterface, items: string[], toCha
 /** A card as queue.hand_out names it: its id and text, and, for a card to hand out, the bot it goes to. */
 export type HandOutCard = { id: string; text: string; bot?: string }
 
-/** A card to hand out: its bot, and, with session per robot on, its bot's session, branch and worktree. */
-export type HandedCard = Required<HandOutCard> & Partial<RobotSessionJson>
+/** A card to hand out: its bot; the strategy its text names with the whole path of its file, and its bot's other open
+ * cards, each id and title, which the robot reads for a cause they share; and, with session per robot on, its bot's
+ * session, branch and worktree. */
+export type HandedCard = Required<HandOutCard> & Partial<RobotSessionJson> & { strategy?: string; strategy_file?: string; other_cards?: { id: string; title: string }[] }
 
 /** What queue.hand_out answers: the open cards on no bot, which stop every hand-out until each is given a bot; the bots
  * still working the card they were handed, the lead among them while it holds its own card; the cards to hand out, at

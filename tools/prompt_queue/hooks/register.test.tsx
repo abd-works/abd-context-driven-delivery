@@ -200,7 +200,7 @@ function promptQueueTools(prompts: Prompt[]) {
       const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
       const room = unassigned.length ? 0 : Math.max(0, 6 - working.length)
       const isLeadWorking = lead !== undefined && lead.id === handed.lead
-      const cards = free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text, ...(sessionPerRobot.isOn ? sessionPerRobot.sessions[bot] ?? {} : {}) }))
+      const cards = free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text, ...strategyHanded(next(bot)!, prompts), ...(sessionPerRobot.isOn ? sessionPerRobot.sessions[bot] ?? {} : {}) }))
       return { unassigned, working: isLeadWorking ? [...working, 'lead'] : working, cards, lead: lead && !isLeadWorking ? { id: lead.id, text: lead.text } : null }
     },
     'queue.switch_on': () => {
@@ -3938,11 +3938,33 @@ async function handOut($: TestEngine, on: TestOn, prompts: Prompt[], sent: Recor
   return { seeded, asked }
 }
 
+/** What a card handed out carries of its strategy, as Queue._strategy_handed sends it: the strategy its text names on a
+ * line Strategy: <name>, with the whole path of the file CDD keeps it in, and its robot's other open cards. */
+function strategyHanded(card: Prompt, prompts: Prompt[]) {
+  const named = /\bStrategy:\s*([a-z0-9-]+)/i.exec(card.text)?.[1]?.toLowerCase() ?? ''
+  const others = prompts.filter(other => other.robot === card.robot && other.id !== card.id && !other.is_done).map(other => ({ id: other.id, title: other.text.split('\n')[0]! }))
+  return { strategy: named, strategy_file: named ? `C:/cdd/strategies/${named}.md` : '', other_cards: others }
+}
+
 const ROBOT_CARDS = [
   { id: 'a', text: 'Write the scenarios', robot: 'Sparky' },
   { id: 'c', text: 'Validate them', robot: 'Sparky' },
   { id: 'b', text: 'Run the unit tier', robot: 'Bolt' },
 ] as Prompt[]
+
+test("the hand-out tells each robot the strategy its card names and its other open cards", async ($, on) => {
+  const cards = [{ id: 'a', text: 'Strategy: bug-fix. The board drops a card', robot: 'Sparky' }, { id: 'c', text: 'The board loses its scroll', robot: 'Sparky' }, ...ROBOT_CARDS.slice(2)] as Prompt[]
+  const { asked } = await handOut($, on, cards)
+  const sent = asked.join('\n')
+
+  expect([sent.includes('its card follows the strategy bug-fix: tell it to read C:/cdd/strategies/bug-fix.md before its first step'), sent.includes('tell it to read its other open cards, [c] The board loses its scroll, before it starts this one')]).toEqual([true, true])
+})
+
+test("the hand-out names no strategy for a card that names none", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS.slice(2))
+
+  expect(asked.join('\n').includes('its card follows the strategy')).toBe(false)
+})
 
 test("playing in sub-agent mode asks the lead to take its own small card beside the robots' cards", async ($, on) => {
   const { asked } = await handOut($, on, [...ROBOT_CARDS, { id: 'l', text: 'Fix a typo in the brief', robot: 'lead' }] as Prompt[])
@@ -3956,10 +3978,10 @@ test("with only the lead's own card to do, the lead is asked to take it and no r
   expect([asked.length, asked[0]?.startsWith('Take prompt [l] on the queue now')]).toEqual([1, true])
 })
 
-test("playing in sub-agent mode asks this chat to hand each robot its first card's words", async ($, on) => {
+test("playing in sub-agent mode asks this chat to hand each robot its first card's words, its later cards only named among its other cards", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
-  expect([asked.length, asked[0]?.includes('Sparky'), asked[0]?.includes('Write the scenarios'), asked[0]?.includes('Bolt'), asked[0]?.includes('Run the unit tier'), asked[0]?.includes('Validate them')]).toEqual([1, true, true, true, true, false])
+  expect([asked.length, asked[0]?.includes('Sparky'), asked[0]?.includes('card [a]: Write the scenarios'), asked[0]?.includes('Bolt'), asked[0]?.includes('card [b]: Run the unit tier'), asked[0]?.includes('card [c]'), asked[0]?.includes('other open cards, [c] Validate them')]).toEqual([1, true, true, true, true, false, true])
 })
 
 test("the hand-out says to send each robot the card's words exactly, and to mark the card done when the robot reports it finished", async ($, on) => {

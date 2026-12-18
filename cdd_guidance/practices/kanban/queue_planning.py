@@ -88,7 +88,9 @@ class QueuePlanning:
         """Put the increment {{increment}} on the story map before any card builds one of its stories, unless it is none:
         create it with story-map.new_increment when the map does not have it, and add each of its stories with
         increment.add_story, in the order they are built. Name it in every card that delivers its stories."""
-        """Put on the queue only the cards up to the strategy's first proof, each with its steps, the direction of each
+        """Put on the queue only the cards up to the strategy's first proof, each naming the strategy on a line of its
+        text, Strategy: {{name}}, so the queue keeps its Cards and Rules in front of you as you cut and gives its file to
+        the robot that works the card, and each with its steps, the direction of each
         step of practice work, named as the planning guide names it, such as stories-scenarios, and its [human review]
         step. Keep each later part as one card until its turn."""
         """Say in the steps when tests run, as its Tests part says: each card runs only the tests of what it changed. Once
