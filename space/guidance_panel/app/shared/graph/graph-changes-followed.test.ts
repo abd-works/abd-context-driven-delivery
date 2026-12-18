@@ -156,6 +156,53 @@ describe("a page following the edits of its session's graph", () => {
     expect(told).toEqual(['roots']);
   });
 
+  // F1 of the seventh judge of card 17d7688e8ff0: the Story UI joins after its map's read answered, and the following
+  // took the position it first learned as where to start, so a chat's edit between the read and that answer was never
+  // told, and showed only at the minute's read.
+  it('should start from the position a pane joining says its content was read at, telling each edit past it', async () => {
+    const asked: number[] = [];
+    const told: string[] = [];
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 8, changed: [changed('sell-books', 'sell-books')] }], asked), () => undefined, 'the Story UI');
+    const joined = followed.join(shownRecorded(told), 7);
+    await settled();
+    joined.leave();
+    expect({ told, asked }).toEqual({ told: ['sell-books'], asked: [7, 8] });
+  });
+
+  it('should have a pane joining a following that stands past the position its content was read at read its roots again', async () => {
+    const told: string[] = [];
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 9, changed: [] }], []), () => undefined, 'the Graph app');
+    const first = followed.join(shownRecorded([]));
+    await settled();
+    const joined = followed.join(shownRecorded(told), 7);
+    await settled();
+    first.leave();
+    joined.leave();
+    expect(told).toEqual(['roots']);
+  });
+
+  it('should have a pane that joined before the following knew where the log stands read its roots again once the log stands past its position', async () => {
+    const told: string[] = [];
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 9, changed: [] }], []), () => undefined, 'the Graph app');
+    const first = followed.join(shownRecorded([]));
+    const joined = followed.join(shownRecorded(told), 7);
+    await settled();
+    first.leave();
+    joined.leave();
+    expect(told).toEqual(['roots']);
+  });
+
+  it('should tell a pane joining at the position the log stands at nothing', async () => {
+    const told: string[] = [];
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 9, changed: [] }], []), () => undefined, 'the Graph app');
+    const first = followed.join(shownRecorded([]));
+    const joined = followed.join(shownRecorded(told), 9);
+    await settled();
+    first.leave();
+    joined.leave();
+    expect(told).toEqual([]);
+  });
+
   // Fault 9 of the fourth judge of card 5257b958bc64: cee31ab4b changed the failure's words from naming the Graph app to
   // "the session's graph" alone, so the chat that is told could not tell which page failed.
   it('should tell the first failure of the call, naming the app the page is in', async () => {
@@ -199,6 +246,15 @@ describe('a pane told the positions of the change log its edits were made at', (
     const made = new ChangesMadeHere();
     made.made({ first_position: 0, last_position: 0 });
     expect(made.holdsAll({ after: 7, upTo: 8 })).toBe(false);
+  });
+
+  // F3 of the seventh judge of card 17d7688e8ff0: after the cdd server started again the log's positions began low, and a
+  // span the page wrote before it counted another chat's edit at the same positions as the page's own, so no read was made.
+  it('should hold none of its batches once told the log went back', () => {
+    const made = new ChangesMadeHere();
+    made.made({ first_position: 500, last_position: 501 });
+    made.forget();
+    expect(made.holdsAll({ after: 499, upTo: 500 })).toBe(false);
   });
 
   it('should let go of its batches once a span past them is told', () => {

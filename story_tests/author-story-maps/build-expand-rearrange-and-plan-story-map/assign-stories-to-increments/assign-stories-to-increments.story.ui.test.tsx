@@ -67,7 +67,7 @@ function bookshop(increments: IncrementData[]): StoryMapData {
   const browse = { ...node(BROWSE_CATALOGUE, 'Browse Catalogue', 'Epic'), epics: [], stories: [story(SEARCH_BOOKS), story(VIEW_BOOK_DETAILS)] } as EpicData
   return {
     ...node('', 'StoryMap', 'StoryMap'),
-    refusal: '', text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
+    refusal: '', position: 0, text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
     scope: [],
     increments,
     formats: { session_file: '.sessions/bookshop/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown'], chosen_formats: ['markdown'] },

@@ -92,5 +92,26 @@ describe('a Story UI framed in the Graph app, told the edits of its graph', () =
   it('should take no edits from a window of another origin', () => {
     expect(told({ cdd: FRAMED_GRAPH_CHANGES, changed: null, span: null }, 'http://elsewhere.test')).toEqual([])
   })
+
+  // F1 of the seventh judge of card 17d7688e8ff0: the Story UI joins once its map's read answered, so an edit the framing
+  // page told of while the read was out was told to nothing on the page and showed only at the minute's read.
+  const joinedAfter = (data: unknown, after: number) => {
+    const page = new FramingPage(framingWindow().window, ORIGIN)
+    const heard: string[] = []
+    const stop = page.listenOn(window)
+    window.dispatchEvent(new MessageEvent('message', { data, origin: ORIGIN }))
+    const joined = page.join({ changedAt: async () => void heard.push('changed'), rootsChanged: async () => void heard.push('roots') }, after)
+    joined.leave()
+    stop()
+    return heard
+  }
+
+  it('should have what joins read its roots again for an edit told before it joined, past the position its map was read at', () => {
+    expect(joinedAfter({ cdd: FRAMED_GRAPH_CHANGES, changed: [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books' }], span: { after: 7, upTo: 8 } }, 7)).toEqual(['roots'])
+  })
+
+  it('should tell what joins nothing for an edit its map was read past', () => {
+    expect(joinedAfter({ cdd: FRAMED_GRAPH_CHANGES, changed: [{ practice: 'stories', path: 'sell-books', path_after: 'sell-books' }], span: { after: 7, upTo: 8 } }, 8)).toEqual([])
+  })
 })
 

@@ -32,6 +32,9 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
   private readonly listeners = new Set<() => void>()
   // What on this page is told the graph's edits the framing page hands on.
   private readonly changesShown = new Set<{ readonly shown: ChangesShown<ChangedNodeData> }>()
+  // The last position of the change log the framing page told this page of; -1 before it told one, and once it told
+  // that the log cannot say which nodes changed, as after the cdd server started again.
+  private toldUpTo = -1
 
   // framing is the window that frames this one, null for a page opened on its own.
   constructor(private readonly framing: Window | null, private readonly origin: string) {}
@@ -57,10 +60,12 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
     this.send({ cdd: FRAMED_SAID, said })
   }
 
-  // Tells shown each edit of the graph the framing page hands on from now on, until leave is called.
-  join(shown: ChangesShown<ChangedNodeData>): { leave: () => void } {
+  // Tells shown each edit of the graph the framing page hands on from now on, until leave is called; after, the position
+  // shown's content was read at, has it read its roots again when the framing page already told of an edit past it.
+  join(shown: ChangesShown<ChangedNodeData>, after = -1): { leave: () => void } {
     const joined = { shown }
     this.changesShown.add(joined)
+    if (after >= 0 && this.toldUpTo > after) void shown.rootsChanged()
     return { leave: () => void this.changesShown.delete(joined) }
   }
 
@@ -85,6 +90,7 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
   }
 
   private changesTold(changed: ChangedNodeData[] | null, span: ChangesSpan | null): void {
+    this.toldUpTo = changed && span ? span.upTo : -1
     for (const { shown } of this.changesShown) void (changed && span ? shown.changedAt(changed, span) : shown.rootsChanged())
   }
 

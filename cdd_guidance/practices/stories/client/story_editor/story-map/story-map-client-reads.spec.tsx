@@ -26,6 +26,7 @@ const story = (path: string, name: string) => ({ ...node(path, name, 'Story'), s
 const SELL_BOOKS: StoryMapData = {
   ...node('', 'StoryMap', 'StoryMap'),
   refusal: '',
+  position: 0,
   text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
   scope: [],
   increments: [],

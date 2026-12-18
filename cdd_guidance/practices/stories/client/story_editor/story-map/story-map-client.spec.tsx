@@ -51,6 +51,8 @@ const TRACE_SCOPE = ['ep-epic01', SUB_EPIC, TRACE_STORY].map(path => ({ file: FI
 const CHECKOUT_FLOW: StoryMapData = {
   ...node('', 'StoryMap', 'StoryMap'),
   refusal: '',
+  // The change log's position the map was made at; the faked following tells edits past it.
+  position: 100,
   // What an edit left behind or took out, as an edit's answer says it: nothing for a map only read.
   text_left: '', scenarios_left: '', code_taken: '', code_left: '', givens_not_run: '', text_taken: '',
   scope: [],
@@ -166,12 +168,15 @@ function followingFaked() {
   const panes = new Set<ChangesShown<ChangedNodeData>>()
   let failed: (reason: string, doing: string) => void = () => {}
   let position = 100
+  // The position of the change log each pane joined saying its map was read at.
+  const joinedAfter: (number | undefined)[] = []
   const following: ChangesFollowing = (_api, _session, fail) => {
     failed = fail
-    return { join: shown => { panes.add(shown); return { leave: () => void panes.delete(shown) } } }
+    return { join: (shown, after) => { panes.add(shown); joinedAfter.push(after); return { leave: () => void panes.delete(shown) } } }
   }
   return {
     following,
+    joinedAfter,
     edited: (span = { after: position, upTo: ++position }, practice = 'stories') => {
       for (const pane of panes) void pane.changedAt([{ practice, path: 'ep-epic01', path_after: 'ep-epic01' }], span)
     },
@@ -1446,6 +1451,38 @@ describe('a Story UI page asked for its map three times while a read is out', ()
     followed.edited()
     await later(100)
     expect(reads).toBe(2)
+  })
+
+  // 2026-12-18, live on card 17d7688e8ff0: the page read at once for a chat's rename, but the server answered the map from
+  // before it, while the rename still held the graph, and the rename showed only at the minute's read, 83 s later.
+  it('should read again after short waits while the map answered is older than the edit made elsewhere it was told of', async () => {
+    const positions = [100, 100, 100, 101]
+    let reads = 0
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path.endsWith('/cdd/progress')) return json([])
+      if (path.endsWith('/show')) return json({ ...CHECKOUT_FLOW, position: positions[Math.min(reads++, positions.length - 1)] })
+      return json(CHECKOUT_FLOW)
+    })
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
+    followed.edited()
+    await later(100)
+    await later(2_100)
+    await later(4_100)
+    const readPast = reads
+    await later(20_000)
+    expect([readPast, reads]).toEqual([4, 4])
+  })
+
+  // F1 of the seventh judge of card 17d7688e8ff0: an edit between the map's read and the following's first answer was
+  // never told, since the following started from where the log stood at that answer.
+  it('should join the following saying the position its map was read at', async () => {
+    vi.stubGlobal('fetch', async (path: string) => json(path.endsWith('/cdd/progress') ? [] : CHECKOUT_FLOW))
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
+    expect(followed.joinedAfter).toEqual([100])
   })
 })
 

@@ -192,6 +192,10 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
     let hasAnswered = false;
     // What the next read is for, as its failure says: what asked for it last, or the page's own wait when nothing did.
     let doing: string | null = null;
+    // The last position of the change log the following told of an edit made elsewhere: a map answered from before it,
+    // as the server answers while that edit still holds the graph, is read again after a short wait (ReadInTurn) until
+    // a map holds it (StoryMap.position); -1 while none is told, and once the log went back.
+    let wanted = -1;
     const failedWith = (failure: string | null) => { failed = failure; setFailedRead(failure); };
     const answered = () => {
       hasAnswered = true;
@@ -219,7 +223,9 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
         held = next;
         setClient(next);
       }
-      return true;
+      if (next.client.position >= wanted) return true;
+      doing = 'Reading the story map again until it holds an edit made elsewhere';
+      return false;
     };
     const readReporting = async (): Promise<boolean> => {
       while (editing.current && !stopped) await new Promise((resume) => setTimeout(resume, READ_OWED_LOOKS_MILLISECONDS));
@@ -250,11 +256,19 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
       const map = held;
       const elsewhere = told.filter(({ changed, span }) => !changed || !span || (map !== null && !map.madeHere.holdsAll(span) && changed.some(node => node.practice === STORIES)));
       told = [];
+      for (const { span } of elsewhere) if (span) wanted = Math.max(wanted, span.upTo);
       if (elsewhere.length) void readFor('Reading the story map again after an edit made elsewhere');
     };
     const shown: ChangesShown<ChangedNodeData> = {
       changedAt: async (changed, span) => { told.push({ changed, span }); looking ??= setTimeout(lookedAtTold, 0); },
-      rootsChanged: async () => { told.push({ changed: null, span: null }); looking ??= setTimeout(lookedAtTold, 0); },
+      // The log cannot say which nodes changed, as after the cdd server started again, when its positions begin low and
+      // name other edits than those the page wrote or waited for (seventh judge, F3).
+      rootsChanged: async () => {
+        wanted = -1;
+        held?.madeHere.forget();
+        told.push({ changed: null, span: null });
+        looking ??= setTimeout(lookedAtTold, 0);
+      },
     };
     // The following's call held open failed, as when the cdd server went down: the map is read at once, so the page
     // shows the failure a read meets, with Retry, and reads again until it answers; a read that answers leaves the
@@ -270,7 +284,8 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
       const session = map.client.formats.session_file;
       if (!following || joined?.session === session) return;
       joined?.leave();
-      joined = { session, ...following(api, session, followingFailed).join(shown) };
+      // Joined at the position the map was read at, so an edit made between the read and the join is told (F1).
+      joined = { session, ...following(api, session, followingFailed).join(shown, map.client.position) };
     };
     void readFor('Opening the story map in the Story UI');
     readAgain.current = () => void readFor('Reading the story map again from Retry');

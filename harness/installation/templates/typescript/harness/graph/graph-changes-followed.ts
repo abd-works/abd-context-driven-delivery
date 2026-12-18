@@ -31,9 +31,11 @@ export interface ChangesShown<Changed> {
 }
 
 // What a pane joins to be told the graph's changes: the page's one following (GraphChangesFollowed), or what hands it
-// on, such as a framing page's messages to the page it frames.
+// on, such as a framing page's messages to the page it frames. after, when given, is the position of the change log the
+// pane's content was read at: an edit past it the pane was not told of before it joined has it read its roots again, so
+// an edit made between its read and its join is never lost (seventh judge of card 17d7688e8ff0, F1).
 export interface GraphChangesJoined<Changed> {
-  join(shown: ChangesShown<Changed>): { leave: () => void };
+  join(shown: ChangesShown<Changed>, after?: number): { leave: () => void };
 }
 
 // The positions of the change log a pane's own edits wrote, each graph.batch answer's first to last position, so a
@@ -45,6 +47,12 @@ export class ChangesMadeHere {
   // A graph.batch answer of the pane's: the changes it kept, none when it kept none (positions 0).
   made(answer: { first_position: number; last_position: number }): void {
     if (answer.first_position > 0 && answer.last_position >= answer.first_position) this.#made.push({ after: answer.first_position - 1, upTo: answer.last_position });
+  }
+
+  // The change log went back, as after the cdd server started again: its positions name other edits now, so the pane's
+  // own spans are let go of, and an edit another chat makes at a position the pane once wrote is read for.
+  forget(): void {
+    this.#made = [];
   }
 
   // Whether every change of span is one of the pane's own; the record lets go of every position up to span's last.
@@ -61,11 +69,13 @@ export class ChangesMadeHere {
 
 // The page's one call held open on the session's graph. It first asks where the change log stands, then waits past that
 // position, and tells every pane joined each node changed after it; a log that went back, or that names no node past it,
-// has each pane read again the root of each practice it shows. It follows while a pane is joined, and stops when the
-// last one leaves. The first failure of a run of them is told, and it goes on asking.
+// has each pane read again the root of each practice it shows. A pane that joins saying the position its content was
+// read at starts a following from there, or, joining one that stands past it, reads its roots again. It follows while a
+// pane is joined, and stops when the last one leaves. The first failure of a run of them is told, and it goes on asking.
 export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed> {
-  readonly #panes = new Set<{ readonly shown: ChangesShown<Changed> }>();
-  #running: { isStopped: boolean } | null = null;
+  readonly #panes = new Set<{ readonly shown: ChangesShown<Changed>; readonly after: number }>();
+  // The following under way, with the change log's last position it knows; -1 before its first answer.
+  #running: { isStopped: boolean; position: number } | null = null;
   #hasFailed = false;
 
   // app names the app the page is in, as its failures say it, such as "the Graph app".
@@ -76,10 +86,11 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
   ) {}
 
   // Tells shown each change from now on, until leave is called.
-  join(shown: ChangesShown<Changed>): { leave: () => void } {
-    const pane = { shown };
+  join(shown: ChangesShown<Changed>, after = -1): { leave: () => void } {
+    const pane = { shown, after };
     this.#panes.add(pane);
-    if (!this.#running) void this.#follow((this.#running = { isStopped: false }));
+    if (!this.#running) void this.#follow((this.#running = { isStopped: false, position: after }));
+    else if (after >= 0 && this.#running.position > after) void shown.rootsChanged();
     return {
       leave: () => {
         this.#panes.delete(pane);
@@ -90,21 +101,29 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
     };
   }
 
-  async #follow(running: { isStopped: boolean }): Promise<void> {
-    let position = -1;
+  async #follow(running: { isStopped: boolean; position: number }): Promise<void> {
     while (!running.isStopped) {
-      const answer = await this.#answered(position, running);
+      const answer = await this.#answered(running.position, running);
       if (running.isStopped) return;
       if (!answer) {
         await waited(RETRY_MILLISECONDS);
         continue;
       }
-      const was = position;
-      position = answer.position;
-      if (was < 0) continue;
+      const was = running.position;
+      running.position = answer.position;
+      if (was < 0) {
+        await this.#toldPast(answer.position);
+        continue;
+      }
       if (answer.position === was) await waited(QUIET_MILLISECONDS);
       else await this.#told(answer.position < was || answer.changed.length === 0 ? null : answer.changed, { after: was, upTo: answer.position });
     }
+  }
+
+  // Tells each pane that joined saying a position before position, while the following did not know where the log
+  // stood, that its roots changed: the edits between are not named.
+  async #toldPast(position: number): Promise<void> {
+    await Promise.all([...this.#panes].filter(({ after }) => after >= 0 && after < position).map(({ shown }) => shown.rootsChanged()));
   }
 
   // Tells every pane joined the nodes changed, or, with null, that the log cannot say which.
