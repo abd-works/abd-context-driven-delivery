@@ -196,7 +196,7 @@ A story as the story map diagram draws it.
 
 ## Stories Client (Increment 3)
 
-The Stories practice's `client/`, a peer of `model/` (`.context/main-sketch.md`, stories/client). The installer writes each Stories node's generated client and base UI parts there on every install, and nobody edits them. Each app is a folder of `client/`, written by hand and kept, drawing those generated parts; no app keeps a model or state of the map of its own. Rules: `cdd_guidance/patterns/cdd_architecture` (`client-beside-the-model`, `view-state-lives-in-the-domain`).
+The Stories practice's web package, `web/`, a peer of `model/`. The installer writes each Stories node's generated client and views into `web/generated/` on every install, and nobody edits them. Beside them, written by hand and kept, are the one sub-type of the base every Stories node is managed with (`web/*.ts`) and each app's presentation of Stories nodes (`web/<app>/`). The apps are folders of `panel/apps/`, each holding only its page and where its panes sit; no app keeps a model or state of the map of its own. Rules: `cdd_guidance/patterns/cdd_architecture` (`logic-is-sub-typed-once`, `app-holds-page-and-layout-only`, `app-imports-the-presentation`).
 
 ### **StoryEditorApp** <<application>>
 

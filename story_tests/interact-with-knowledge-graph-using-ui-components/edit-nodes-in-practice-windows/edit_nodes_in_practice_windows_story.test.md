@@ -378,7 +378,7 @@ The Story Editor's edits of the story map's epics and stories, each through the 
 
 ### Domain terms
 
-- Story Editor: the Story UI, which shows the story map down the epic tree as lanes and cards (`stories/client/story_editor/`).
+- Story Editor: the Story UI, which shows the story map down the epic tree as lanes and cards (`panel/apps/story_ui/`).
 - story card: a story drawn on the Story Editor, its controls built from the story's generated field and control parts.
 - Stories node tools: `story.rename`, `story.change_actor`, `story.move_before`, `epic.new_story`, `epic.move_under`, `epic.rename` (`cdd_guidance/practices/stories/model/story_map.py`).
 

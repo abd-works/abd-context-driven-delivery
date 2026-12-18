@@ -47,7 +47,7 @@ node.persist(change)
 |----------|------|------|
 | Stories | story *Add Book* | `story_tests/sell-books/fill-cart/add-book/add_book_story.test.py` |
 | Clean Engineering | class *ChangeLog* | `harness/graph/change_log.py` |
-| UX | screen *Story Map* | `cdd_guidance/practices/stories/client/story_editor/story-map/story-map-views.tsx` |
+| UX | screen *Story Map* | `panel/apps/story_ui/story-map/story-map-views.tsx` |
 | BDD | spec *change log* | `harness/graph/change_log_spec.py` |
 
 #### Scenario Outline: A story test in TypeScript writes its node's edit by rendering the block that holds it through the TypeScript adapter

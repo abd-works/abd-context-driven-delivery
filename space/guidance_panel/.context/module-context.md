@@ -30,7 +30,7 @@ The master app of the CDD UIs (`space/guidance_panel/app`): one page, one build 
 
 **Seam (terms):** the page's link (`?project=`, `?chat=`, `?session=`, `?panes=`, `?file=`, `?line=`, `?anchor=`), *PageApi*, *GuidancePanel*, *GuidancePage*, *KnowledgeGraphPane*, *NodeEditorPane*.
 
-**Depends on:** the generated TypeScript adapters (`.claude/language-adapters/typescript`, as `@cdd/...`) and each practice's generated files in its web package (`cdd_guidance/practices/<practice>/web/generated`, as `@practices/...`), space/session, harness/panes, harness/graph, harness/windows, harness/chat, and the Stories node views (`cdd_guidance/practices/stories/client`).
+**Depends on:** the generated TypeScript adapters (`.claude/language-adapters/typescript`, as `@cdd/...`) and each practice's generated files in its web package (`cdd_guidance/practices/<practice>/web/generated`, as `@practices/...`), space/session, harness/panes, harness/graph, harness/windows, harness/chat, the Stories presentations in its web package (`cdd_guidance/practices/stories/web/knowledge_graph`, `web/content_viewer`), and the Story UI's page (`panel/apps/story_ui`), which its Story UI pane shows.
 
 ## Constraint
 

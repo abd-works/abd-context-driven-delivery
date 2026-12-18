@@ -735,20 +735,20 @@ with story("Write Node Edit To Code"):
         with and_("the realization's title and its first top describe's heading name the new name"):
             expect(self.project.lines_changed(BDD_REALIZATION)).to(equal([("# BDD Realization — change log", "# BDD Realization — Change Journal"), ("### the change log a graph keeps its edits in", "### Change Journal")]))
 
-    with scenario("Each practice writes its node's edit on the node's own lines in its code file | UX | screen Story Map | cdd_guidance/practices/stories/client/story_editor/story-map/story-map-views.tsx"):
+    with scenario("Each practice writes its node's edit on the node's own lines in its code file | UX | screen Story Map | panel/apps/story_ui/story-map/story-map-views.tsx"):
         with given("the code format is active for the UX practice"):
             self.project = CodeProject({UX_MAP: UX_MAP_TEXT, BOUNDED_CONTEXT: "# Ordering\n", SCREEN_AGGREGATE: SCREEN_AGGREGATE_TEXT, SCREEN_VIEW: SCREEN_VIEW_TEXT}, "ux", {"front_end_code": "typescript"})
             # The pattern overlay in play names the code files a screen is made of; LERN makes it of its view.
             self.project.call_from_chat("graph.set_overlays", overlays=["lern_domain_driven"])
-        with and_("`cdd_guidance/practices/stories/client/story_editor/story-map/story-map-views.tsx` holds the screen Story Map on its own lines"):
+        with and_("`panel/apps/story_ui/story-map/story-map-views.tsx` holds the screen Story Map on its own lines"):
             pass
         with when("the Agent renames the screen Catalog through its node tool"):
             # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("typescript", change)
             #   -> Screen.code_files_in -> LernOverlay.code_files_of -> NamedLines.renamed(Screen.code_shapes) -> ChangeLog.passed
             self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
-        with then("`cdd_guidance/practices/stories/client/story_editor/story-map/story-map-views.tsx` holds the new name on the screen Story Map's own lines"):
+        with then("`panel/apps/story_ui/story-map/story-map-views.tsx` holds the new name on the screen Story Map's own lines"):
             expect(self.project.lines_changed(SCREEN_VIEW)).to(equal([("export function CatalogView({ client }: { client: CatalogClient }) {", "export function StoryMapView({ client }: { client: CatalogClient }) {")]))
-        with and_("every other line of `cdd_guidance/practices/stories/client/story_editor/story-map/story-map-views.tsx` is as it was"):
+        with and_("every other line of `panel/apps/story_ui/story-map/story-map-views.tsx` is as it was"):
             expect(len((self.project.root / SCREEN_VIEW).read_text(encoding="utf-8").splitlines())).to(equal(len(SCREEN_VIEW_TEXT.splitlines())))
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("typescript")).to(equal(self.project.last_change))
