@@ -495,6 +495,26 @@ One step of an item on a chat's queue, named by its number counted from 1, or, w
 ---<<annotated with>>--> Mcp
 ---<<annotated with>>--> NoCatalog
 
+## CardStrategy
+
+The strategy one card's text names on a line Strategy: <name>: the name as written, and the strategy CDD keeps by that name, none when the card names none or one CDD does not keep.
+
++ CardStrategy(text: str, strategies: Strategies)
+------
++ named: str
++ strategy: Strategy | None
++ name: str
++ file: str
+
+## StrategyInHand
+
+What the queue answers of the strategies of the cards a call just cut: each strategy's Cards and Rules unless the chat read it since its last card was cut; for a strategy that asks what to do before a second card, the open cards of it the same robot already holds; and, for a card naming no strategy CDD keeps, to name one.
+
++ StrategyInHand(readings: StrategyReadings, last_cut: datetime | None, strategies: Strategies | None = None)
+------
+----
++ said_of(made: list[Item], held: list[Item]): str
+
 ## PastedFile
 
 An image or document pasted in a queued draft: its file name, its media type, and its bytes in base64. An item's attach hands it to the queue, which saves it named for the item and its place among the item's attachments.

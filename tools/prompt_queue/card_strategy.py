@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.kanban.strategy import Strategies, Strategy, StrategyReadings
@@ -25,26 +26,27 @@ class CardStrategy:
     def __init__(self, text: str, strategies: Strategies) -> None:
         found = _STRATEGY_NAMED.search(text)
         self._named = found.group(1).casefold() if found else ""
-        self._strategy = strategies.load(self._named) if self._named in strategies.names else None
+        self._strategies = strategies
 
     @property
     def named(self) -> str:
         """The name the card gives, in lower case; empty when it gives none."""
         return self._named
 
-    @property
+    @cached_property
     def strategy(self) -> Strategy | None:
-        return self._strategy
+        """The strategy CDD keeps by the name the card gives, read once; none when it keeps none of that name."""
+        return self._strategies.load(self._named) if self._named in self._strategies.names else None
 
     @property
     def name(self) -> str:
         """The name of the strategy CDD keeps for the card; empty when it keeps none of the name the card gives."""
-        return self._strategy.name if self._strategy else ""
+        return self.strategy.name if self.strategy else ""
 
     @property
     def file(self) -> str:
         """The whole path of the strategy's file; empty when CDD keeps no strategy of the card's."""
-        return str(self._strategy.file) if self._strategy else ""
+        return str(self.strategy.file) if self.strategy else ""
 
 
 class StrategyInHand:

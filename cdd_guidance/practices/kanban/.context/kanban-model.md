@@ -14,7 +14,7 @@ What the prompt queue's lead calls to plan a goal: suggest the strategy that fit
 	// each strategy's name, when it fits, its increment and who does the work
 	-> Strategies.every
 	-> Strategy.brief
-+ strategy(name: str): str
++ strategy(name: str, chat: str = ""): str
 	// the whole strategy, after the whole path of its file, which the bots' instructions link
 	-> Strategies.load
 + next_strategies(name: str): str
@@ -61,6 +61,8 @@ A way of working that fits one kind of goal.
 	// the strategies its Change strategy when part links, in order, each once
 + brief: str
 	// its name, when it fits, its increment, and who does each part of the work
++ before_second_card: str
++ cards_and_rules: str
 ----
 + part(heading: str): str
 	// what it says under one of its headings
@@ -91,3 +93,18 @@ A strategy file that leaves out a part the lead needs.
 ------
 + file: Path
 + parts: list[str]
+
+## StrategyReadings
+
+When one chat last read each strategy, kept in the chat's folder, so the prompt queue can tell whether the lead has the strategy of a card in front of it as it cuts the card.
+
++ StrategyReadings(folder: Path)
+------
+----
++ {static} of_chat(chat: str): StrategyReadings
++ read(name: str): None
++ is_read_since(name: str, moment: datetime | None): bool
+
+## ChatIdNotAnId
+
+A chat id that is a path, or empty, which would read or write outside the chats folder.
