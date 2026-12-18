@@ -12,6 +12,7 @@ from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource, Vio
 from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
 from space.session.files.graph_changes import GraphChanges
+from space.session.files.open_nodes import OpenNode, OpenNodes, PagesOpenNodes
 from space.session.files.file_range import Range
 from space.session.files.node_spans import NodeSpans
 
@@ -38,6 +39,7 @@ class SessionExplorer:
     paths: SessionPaths
     graph: Graph
     work_root: Path
+    work_folder: Path | None
     session_graph: SessionGraph
     guidance: GuidanceSelection
     file: Callable[[str], SessionFile]
@@ -47,8 +49,8 @@ class SessionExplorer:
     @mcp
     @agent_tool
     @noSessionLog
-    def graph_trees(self, paths: list[str], node_filter: FilterRequest | None = None, call: ToolCall | None = None) -> ExplorerTrees:
-        """Return the practice trees of this session's graph kept to the files at paths, each named from the project as the Files app lists them, and holding only the nodes read from them: each practice's root with the entries below it, closed, as graph.explorer_trees answers them, and, when the graph had to be read whole again first, why (rebuilt_because). A call reads the first ten of the files listed that the graph has not read yet, and names the rest (files_waiting), leaving out a file of a practice whose tree shows from the names it holds, such as a story's scenarios, which is read when its story opens (graph_branch; the person, 2026-12-17: "open the file when you get to the lowest node eg story"). The session's graph holds the whole working copy of every practice, made current first, so only the files changed since it was read are read again; the files listed, the practices switched on, and node_filter only narrow it, so a story read from a map the page does not list keeps its links and findings. node_filter is a node filter as graph.explorer_trees takes it (types, relationships, violations, rules, practices): it applies with the file list and the practices switched on, narrowing the nodes of the files listed, and never widens either, so any paths it names are the list's. No paths, or none in the project, answer no tree, and so does a session with every practice turned off."""
+    def graph_trees(self, paths: list[str], node_filter: FilterRequest | None = None, page: str = "", call: ToolCall | None = None) -> ExplorerTrees:
+        """Return the practice trees of this session's graph kept to the files at paths, each named from the project as the Files app lists them, and holding only the nodes read from them: each practice's root with the entries below it, closed, as graph.explorer_trees answers them, and, when the graph had to be read whole again first, why (rebuilt_because). A call reads the first ten of the files listed that the graph has not read yet, and names the rest (files_waiting), leaving out a file of a practice whose tree shows from the names it holds, such as a story's scenarios, which is read when its story opens (graph_branch; the person, 2026-12-17: "open the file when you get to the lowest node eg story"). The session's graph holds the whole working copy of every practice, made current first, so only the files changed since it was read are read again; the files listed, the practices switched on, and node_filter only narrow it, so a story read from a map the page does not list keeps its links and findings. node_filter is a node filter as graph.explorer_trees takes it (types, relationships, violations, rules, practices): it applies with the file list and the practices switched on, narrowing the nodes of the files listed, and never widens either, so any paths it names are the list's. page, the page reading them, such as knowledge-graph, answers with them the id of each node that page shows open (open_node_ids), followed through every rename and move since (OpenNodes), so the page draws them open with no call of its own. No paths, or none in the project, answer no tree, and so does a session with every practice turned off."""
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ExplorerTrees([])
@@ -61,14 +63,15 @@ class SessionExplorer:
         # needs the reads.
         with self.graph.reads.taken():
             waiting = set(self.graph.reads.waiting_among(named))
-            return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, listed) if file in waiting]).totalled(self._violation_totals())
+            trees = ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, listed) if file in waiting]).totalled(self._violation_totals())
+            return trees.opened(self._open_node_ids(page)) if page else trees
 
     @idempotent
     @mcp
     @agent_tool
     @noSessionLog
-    def graph_branch(self, node_id: str, paths: list[str], node_filter: FilterRequest | None = None) -> ExplorerEntry | None:
-        """Return the node node_id's entry in this session's graph, kept to the nodes read from the files at paths and matched by node_filter as graph_trees keeps them, with the entries below it, closed; None for an id the graph no longer holds, or a view that keeps no node. The graph is made current, and reads only the files the node itself needs (graph.explorer_branch), such as a story's scenarios: an epic or sub-epic reads none, its children held from the story map. None of the other files listed is read, so a branch opens at once (the person, 2026-12-17: "open the file when you get to the lowest node")."""
+    def graph_branch(self, node_id: str, paths: list[str], node_filter: FilterRequest | None = None, opened_on: str = "") -> ExplorerEntry | None:
+        """Return the node node_id's entry in this session's graph, kept to the nodes read from the files at paths and matched by node_filter as graph_trees keeps them, with the entries below it, closed; None for an id the graph no longer holds, or a view that keeps no node. The graph is made current, and reads only the files the node itself needs (graph.explorer_branch), such as a story's scenarios: an epic or sub-epic reads none, its children held from the story map. None of the other files listed is read, so a branch opens at once (the person, 2026-12-17: "open the file when you get to the lowest node"). opened_on names the page the person opened the node on, such as knowledge-graph, which then shows it open from now on (OpenNodes), so opening a node costs no call beyond this read; a read again after an edit names none."""
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return None
@@ -76,7 +79,41 @@ class SessionExplorer:
         # Read while the graph's reads are held, as graph_trees reads (card 5133940082ce).
         with self.graph.reads.taken():
             branch = self.graph.explorer_branch(node_id, viewed)
-            return None if branch is None else branch.totalled(self._violation_totals())
+            if branch is None:
+                return None
+            if opened_on:
+                self.open_nodes_of(opened_on).opened([OpenNode(branch.node.practice.key, branch.node.path)])
+            return branch.totalled(self._violation_totals())
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def graph_nodes_shown(self, page: str, opened: list[str], closed: list[str]) -> OpenNodes:
+        """Keep the nodes the person opened and closed on page, such as knowledge-graph, by their ids, since the page last told it: a node opened whose branch was read already, so no graph_branch named it, and each node closed. A page sends them together once the person pauses, never one call for each, and an id the graph no longer holds is left out. Answers the page's open nodes, each by its practice and path."""
+        with self.graph.reads.taken():
+            opened_nodes, closed_nodes = self._open_nodes_named(opened), self._open_nodes_named(closed)
+        return self.open_nodes_of(page).opened(opened_nodes).closed(closed_nodes)
+
+    def open_nodes_of(self, page: str) -> OpenNodes:
+        """The nodes page shows open, kept in the session's work folder and followed through the session's change log."""
+        pages = getattr(self, "_pages_open_nodes", None)
+        if pages is None:
+            folder = self.work_folder / "open-nodes" if self.work_folder is not None else None
+            pages = self._pages_open_nodes = PagesOpenNodes(folder, self.session_graph.changes)
+        return pages.of(page)
+
+    def _open_nodes_named(self, node_ids: list[str]) -> list[OpenNode]:
+        return [OpenNode(node.practice.key, node.path) for node in (self.graph.node(node_id) for node_id in node_ids) if node is not None]
+
+    def _open_node_ids(self, page: str) -> list[str]:
+        """The id of each node page shows open that the graph holds now, found by its practice and path."""
+        found = (self._node_held_at(node) for node in self.open_nodes_of(page).open_nodes)
+        return [node.node_id for node in found if node is not None]
+
+    def _node_held_at(self, open_node: OpenNode) -> Node | None:
+        practice = self.graph.practices.held.get(open_node.practice)
+        in_graph = practice.reading.in_graph if practice is not None else None
+        return in_graph.node_at_path(open_node.path) if in_graph is not None else None
 
     @idempotent
     @mcp

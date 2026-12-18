@@ -249,6 +249,43 @@ with description("a session's graph"):
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
 
+    # Card 17d7688e8ff0, B3: which nodes a page shows open is kept by the session for that page, sent with the branch
+    # read that opens a node and answered with the trees, so opening a node and opening the page make no call of their own.
+    with context("asked for a branch opened on the Knowledge Graph, then for the trees again"):
+        with before.all:
+            def opened_then_read(session) -> tuple:
+                ticket = _entry_named(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE], "Ticket")
+                session.graph_branch(ticket.node.node_id, [TICKET_FILE], opened_on="knowledge-graph")
+                return (ticket.node.node_id, session.graph_trees([TICKET_FILE], page="knowledge-graph").open_node_ids, session.graph_trees([TICKET_FILE], page="file-explorer").open_node_ids, session.graph_trees([TICKET_FILE]).open_node_ids)
+
+            self.opened, self.on_its_page, self.on_another_page, self.on_no_page = _read_once(opened_then_read)
+
+        with it("should answer the node opened among the trees read for that page"):
+            expect(self.on_its_page).to(equal([self.opened]))
+
+        with it("should answer no node open among the trees read for another page"):
+            expect(self.on_another_page).to(equal([]))
+
+        with it("should answer no node open among trees read for no page"):
+            expect(self.on_no_page).to(equal([]))
+
+    with context("told that a node whose branch was held was opened on the File Explorer, then closed"):
+        with before.all:
+            def opened_then_closed(session) -> tuple:
+                node_id = _entry_named(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE], "Ticket").node.node_id
+                session.graph_nodes_shown("file-explorer", [node_id], [])
+                opened = session.graph_trees([TICKET_FILE], page="file-explorer").open_node_ids
+                session.graph_nodes_shown("file-explorer", [], [node_id])
+                return node_id, opened, session.graph_trees([TICKET_FILE], page="file-explorer").open_node_ids
+
+            self.node_id, self.open_while_opened, self.open_after = _read_once(opened_then_closed)
+
+        with it("should answer the node open among the trees read for that page once it was opened"):
+            expect(self.open_while_opened).to(equal([self.node_id]))
+
+        with it("should answer no node open among the trees read for that page once it was closed"):
+            expect(self.open_after).to(equal([]))
+
     # Card 5133940082ce: the Files app's graph view read the trees after the call let the graph's reads go, while a read
     # of other files on another thread, such as the read of every file, could hold a node read and not yet placed.
     with context("asked for the trees of a code file and a branch of them"):

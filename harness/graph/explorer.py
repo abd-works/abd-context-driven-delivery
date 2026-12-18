@@ -61,6 +61,7 @@ class ExplorerTrees:
         self._trees = trees
         self._rebuilt = rebuilt
         self._files_waiting = list(files_waiting or [])
+        self._open_node_ids: list[str] = []
 
     @property
     @data_field
@@ -79,6 +80,18 @@ class ExplorerTrees:
     def rebuilt_because(self) -> str:
         """Why the graph was opened again before the trees were kept; empty when it was not."""
         return "" if self._rebuilt is None else self._rebuilt.reason
+
+    @property
+    @data_field
+    def open_node_ids(self) -> list[str]:
+        """The id of each node the page that read the trees shows open, as the session keeps its open nodes
+        (*OpenNodes*), in the order opened; none for a read that names no page."""
+        return list(self._open_node_ids)
+
+    def opened(self, node_ids: list[str]) -> ExplorerTrees:
+        """These trees with node_ids the nodes the page shows open."""
+        self._open_node_ids = list(node_ids)
+        return self
 
     def totalled(self, totals: ViolationTotals) -> ExplorerTrees:
         """These trees with each entry's violation_total read from totals."""

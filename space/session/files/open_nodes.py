@@ -1,0 +1,160 @@
+"""OpenNodes - which nodes one page of a session shows open, kept beside the session's graph, never in its nodes or its
+change log."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from harness.installation.data_class import data_field, data_fields
+
+if TYPE_CHECKING:
+    from harness.graph.change_log import ChangeLog
+
+# A page's name, as the page sends it: the Knowledge Graph, the File Explorer, the Story UI. Kept to letters, digits and
+# dashes, since it names the file the page's open nodes are kept in.
+PAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+
+class PageNameRefused(ValueError):
+    """A page named with anything but lower-case letters, digits and dashes."""
+
+    def __init__(self, page: str) -> None:
+        super().__init__(f"a page is named with lower-case letters, digits and dashes, such as knowledge-graph, not {page!r}")
+        self.page = page
+
+
+@data_fields
+@dataclass(frozen=True)
+class OpenNode:
+    """A node a page shows open, by its identity: its practice and its path in that practice, as the change log names
+    the node an edit changed (*ChangedNode*)."""
+
+    practice: str
+    path: str
+
+    def after(self, change) -> OpenNode | None:
+        """This node as change leaves it: under the path a rename or a move of it, or of a node above it, gives it; none
+        once the change removed it or a node above it; as it was for a change of another practice's node."""
+        if change.practice and change.practice != self.practice:
+            return self
+        path = change.path_after(self.path)
+        return None if path is None else OpenNode(self.practice, path)
+
+
+class OpenNodesUnreadable(ValueError):
+    """A page's kept open nodes that no longer read as written: refused, naming the file, rather than read as none open
+    and written over."""
+
+    def __init__(self, file: Path, reason: str) -> None:
+        super().__init__(f"the open nodes kept in {file} do not read: {reason}")
+        self.file = file
+
+
+class OpenNodes:
+    """*OpenNodes* is the view state of one page of a session: the nodes it shows open, by each node's practice and
+    path, the identity every format joins by, so a node opened in the Knowledge Graph is the same node opened in the
+    File Explorer. A rename or move made since the page last asked is followed through the change log
+    (``NodeChange.path_after``), never by matching names, so a node renamed stays open under its new path and one
+    removed is let go with every node under it. Every app's tree reads and keeps its open nodes here, so two apps never
+    disagree after an edit or a restart (refactor-sorting B3, card 17d7688e8ff0)."""
+
+    def __init__(self, page: str, open_nodes: list[OpenNode] | None = None, position: int = 0, kept_in: Path | None = None) -> None:
+        if not PAGE_NAME.match(page):
+            raise PageNameRefused(page)
+        self._page = page
+        self._open = list(dict.fromkeys(open_nodes or []))
+        self._position = position
+        self._kept_in = kept_in
+
+    @property
+    @data_field
+    def page(self) -> str:
+        """The page these are the open nodes of, such as knowledge-graph."""
+        return self._page
+
+    @property
+    @data_field
+    def open_nodes(self) -> list[OpenNode]:
+        """Each node the page shows open, in the order it was opened."""
+        return list(self._open)
+
+    @property
+    @data_field
+    def position(self) -> int:
+        """The change log's position the paths were last followed to."""
+        return self._position
+
+    def opened(self, nodes: list[OpenNode]) -> OpenNodes:
+        """These open nodes with each of nodes open too, kept."""
+        added = [node for node in dict.fromkeys(nodes) if node not in self._open]
+        if added:
+            self._open.extend(added)
+            self._kept()
+        return self
+
+    def closed(self, nodes: list[OpenNode]) -> OpenNodes:
+        """These open nodes with each of nodes closed, kept. A node under one closed stays open, as each app's tree keeps
+        it, so it shows open again when its parent opens."""
+        left = [node for node in self._open if node not in set(nodes)]
+        if len(left) != len(self._open):
+            self._open = left
+            self._kept()
+        return self
+
+    def followed(self, changes: ChangeLog) -> OpenNodes:
+        """These open nodes after every change the log holds past the position they were followed to: each path where
+        the change left its node, a node removed, or under one removed, let go; kept when any path changed."""
+        last = changes.last_position
+        if last == self._position:
+            return self
+        nodes: list[OpenNode] = list(self._open)
+        for change in changes.after(self._position):
+            nodes = [after for after in (node.after(change) for node in nodes) if after is not None]
+        self._open = list(dict.fromkeys(nodes))
+        self._position = last
+        self._kept()
+        return self
+
+    def _kept(self) -> None:
+        if self._kept_in is None:
+            return
+        self._kept_in.parent.mkdir(parents=True, exist_ok=True)
+        self._kept_in.write_text(json.dumps({"open_nodes": [{"practice": node.practice, "path": node.path} for node in self._open], "position": self._position}, indent=2), encoding="utf-8")
+
+    @classmethod
+    def kept(cls, page: str, folder: Path, position: int) -> OpenNodes:
+        """The open nodes of page as folder keeps them, ``{page}.json``; none open, followed from position, when folder
+        keeps none. A file that no longer reads as written is refused, naming it (OpenNodesUnreadable)."""
+        if not PAGE_NAME.match(page):
+            raise PageNameRefused(page)
+        file = folder / f"{page}.json"
+        if not file.is_file():
+            return cls(page, [], position, file)
+        try:
+            held = json.loads(file.read_text(encoding="utf-8"))
+            return cls(page, [OpenNode(str(node["practice"]), str(node["path"])) for node in held["open_nodes"]], int(held["position"]), file)
+        except (ValueError, KeyError, TypeError) as unread:
+            raise OpenNodesUnreadable(file, str(unread)) from unread
+
+
+class PagesOpenNodes:
+    """The open nodes of every page of one session, each kept in its own file in the session's work folder
+    (``open-nodes/{page}.json``), so they outlast a restart of the cdd server and a page opened again shows its nodes
+    as it left them; read once a page first asks, then held."""
+
+    def __init__(self, folder: Path | None, changes: ChangeLog) -> None:
+        self._folder = folder
+        self._changes = changes
+        self._pages: dict[str, OpenNodes] = {}
+
+    def of(self, page: str) -> OpenNodes:
+        """The open nodes of page, followed through every change logged since it last asked."""
+        held = self._pages.get(page)
+        if held is None:
+            held = OpenNodes.kept(page, self._folder, self._changes.last_position) if self._folder is not None else OpenNodes(page, [], self._changes.last_position)
+            self._pages[page] = held
+        return held.followed(self._changes)

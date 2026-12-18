@@ -1,0 +1,116 @@
+import json
+import shutil
+from pathlib import Path
+
+from expects import equal, expect, raise_error
+from mamba import after, before, context, description, it
+
+from harness.graph.change_log import ChangeLog, NodeChange
+from space.session.files.open_nodes import OpenNode, OpenNodesUnreadable, PageNameRefused, PagesOpenNodes
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+MAP = ".context/story-map.md"
+
+
+def _open(*paths: str) -> list[OpenNode]:
+    return [OpenNode("stories", path) for path in paths]
+
+
+def _edit(log: ChangeLog, path: str, operation: str, arguments: dict[str, str] | None = None) -> None:
+    log.append(NodeChange("stories.Epic", path, MAP, operation, arguments or {}, practice="stories"))
+
+
+with description("the nodes one page of a session shows open"):
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made())
+        self.log = ChangeLog(None)
+        self.pages = PagesOpenNodes(self.folder, self.log)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should show no node open on a page that never opened one"):
+        expect(self.pages.of("knowledge-graph").open_nodes).to(equal([]))
+
+    with it("should refuse a page named with anything but lower-case letters, digits and dashes"):
+        expect(lambda: self.pages.of("../graph")).to(raise_error(PageNameRefused))
+
+    with context("with nodes opened on the Knowledge Graph"):
+        with before.each:
+            self.pages.of("knowledge-graph").opened(_open("orders", "orders/pay", "returns"))
+
+        with it("should hold each open, in the order opened"):
+            expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("orders", "orders/pay", "returns")))
+
+        with it("should keep another page's open nodes apart"):
+            expect(self.pages.of("file-explorer").open_nodes).to(equal([]))
+
+        with it("should hold a node opened again once"):
+            expect(self.pages.of("knowledge-graph").opened(_open("orders")).open_nodes).to(equal(_open("orders", "orders/pay", "returns")))
+
+        with it("should let go a node closed, keeping the node under it open"):
+            expect(self.pages.of("knowledge-graph").closed(_open("orders")).open_nodes).to(equal(_open("orders/pay", "returns")))
+
+        with it("should keep them for the page opened again after a restart"):
+            expect(PagesOpenNodes(self.folder, self.log).of("knowledge-graph").open_nodes).to(equal(_open("orders", "orders/pay", "returns")))
+
+        with it("should keep them in a file of the page's own, beside the change log, never in it"):
+            expect([node["path"] for node in json.loads((self.folder / "knowledge-graph.json").read_text(encoding="utf-8"))["open_nodes"]]).to(equal(["orders", "orders/pay", "returns"]))
+
+        with context("that a node is renamed"):
+            with before.each:
+                _edit(self.log, "orders", "rename", {"name": "Purchases"})
+
+            with it("should hold it and every open node under it open under the new path"):
+                expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("purchases", "purchases/pay", "returns")))
+
+            with it("should keep it open under the new path for the page opened again after a restart"):
+                self.pages.of("knowledge-graph")
+                expect(PagesOpenNodes(self.folder, self.log).of("knowledge-graph").open_nodes).to(equal(_open("purchases", "purchases/pay", "returns")))
+
+        with context("that a node is moved under another"):
+            with before.each:
+                _edit(self.log, "orders", "move_under", {"parent": "sales"})
+
+            with it("should hold it and every open node under it open where it moved"):
+                expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("sales/orders", "sales/orders/pay", "returns")))
+
+        with context("that a node is removed"):
+            with before.each:
+                _edit(self.log, "orders", "remove")
+
+            with it("should let it go with every node under it"):
+                expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("returns")))
+
+        with context("that a node beside it is renamed"):
+            with before.each:
+                _edit(self.log, "order", "rename", {"name": "Orders Old"})
+
+            with it("should leave a node whose path only starts with the same letters where it is"):
+                expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("orders", "orders/pay", "returns")))
+
+        with context("that a node of another practice at the same path is renamed"):
+            with before.each:
+                self.log.append(NodeChange("ddd.Aggregate", "orders", ".context/domain-model.md", "rename", {"name": "Purchases"}, practice="ddd"))
+
+            with it("should leave the open node of its own practice where it is"):
+                expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("orders", "orders/pay", "returns")))
+
+    with context("with a page whose kept file no longer reads as written"):
+        with before.each:
+            (self.folder / "story-ui.json").write_text("not json", encoding="utf-8")
+
+        with it("should refuse, naming the file, rather than write over it"):
+            expect(lambda: PagesOpenNodes(self.folder, self.log).of("story-ui")).to(raise_error(OpenNodesUnreadable))
+
+    with context("with no folder to keep them in"):
+        with it("should still hold them while the server runs"):
+            pages = PagesOpenNodes(None, self.log)
+            pages.of("knowledge-graph").opened(_open("orders"))
+            expect(pages.of("knowledge-graph").open_nodes).to(equal(_open("orders")))
+
+    with context("with a rename logged before the page first asked"):
+        with it("should follow only the changes logged after the page first asked"):
+            _edit(self.log, "returns", "rename", {"name": "Refunds"})
+            self.pages.of("knowledge-graph").opened(_open("returns"))
+            expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("returns")))
