@@ -9,7 +9,7 @@ const untilFailed = (failed: number): number => Array.from({ length: Math.max(0,
 const NO_WINDOWS = { version: 0, windows: [] };
 
 // The cdd server's windows hub as the page's server answers it: each call is recorded, every call fails while the
-// server restarts, join answers the windows at version, and since answers what the test puts there.
+// server restarts, join answers the windows at version, and since-each answers each window asked what the test puts there.
 class FakeHub implements CddApi {
   calls: { path: string; body: Record<string, unknown> }[] = [];
   isRestarting = false;
@@ -19,7 +19,10 @@ class FakeHub implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.calls.push({ path, body });
     if (this.isRestarting) throw new Error('The cdd server is not connected');
-    if (path === '/windows/since') return this.waiting.splice(0) as Result;
+    if (path === '/windows/since-each') {
+      const waiting = this.waiting.splice(0);
+      return Object.fromEntries(Object.keys(body.versions as Record<string, number>).map((window) => [window, waiting])) as Result;
+    }
     if (path === '/windows/new-window-id') return `${String(body.kind)}-a1b2c3` as Result;
     return { ...NO_WINDOWS, version: this.version } as Result;
   }
@@ -31,11 +34,16 @@ class FakeHub implements CddApi {
   }
 
   asks(): number {
-    return this.calls.filter((call) => call.path === '/windows/since').length;
+    return this.calls.filter((call) => call.path === '/windows/since-each').length;
   }
 
-  lastAskedFrom(): unknown {
-    return this.calls.filter((call) => call.path === '/windows/since').at(-1)?.body.version;
+  // The windows each ask named, in the order asked.
+  asked(): string[][] {
+    return this.calls.filter((call) => call.path === '/windows/since-each').map((call) => Object.keys(call.body.versions as Record<string, number>));
+  }
+
+  lastAskedFrom(window = 'content-viewer-1'): unknown {
+    return (this.calls.filter((call) => call.path === '/windows/since-each').at(-1)?.body.versions as Record<string, number> | undefined)?.[window];
   }
 
   said(topic: string): number {
@@ -255,12 +263,60 @@ describe('a window joining its project', () => {
     });
   });
 
+  // Card 17d7688e8ff0: each pane of a page asked the hub once a second for itself, 176 asks a still minute with four
+  // panes shown; the page asks once for them all.
+  describe('beside the other windows of its page', () => {
+    let graph: WindowSync;
+    let leaveGraph: () => void;
+
+    beforeEach(async () => {
+      graph = new WindowSync(hub, 'knowledge-graph', 'Knowledge Graph', (reason) => failures.push(`graph: ${reason}`), 'graph-1');
+      leave = sync.start();
+      leaveGraph = graph.start();
+      await vi.advanceTimersByTimeAsync(0);
+      hub.calls.length = 0;
+    });
+
+    afterEach(() => leaveGraph());
+
+    it('should ask the hub once a second for all of them together', async () => {
+      await vi.advanceTimersByTimeAsync(3 * FOLLOW_EVERY_MILLISECONDS);
+      expect(hub.asked()).toEqual([['content-viewer-1', 'graph-1'], ['content-viewer-1', 'graph-1'], ['content-viewer-1', 'graph-1']]);
+    });
+
+    it('should hand each window what the hub answered it', async () => {
+      const followed: string[] = [];
+      sync.onSelection((selection) => void followed.push(`viewer ${selection.files[0].path}`));
+      graph.onSelection((selection) => void followed.push(`graph ${selection.files[0].path}`));
+      hub.waiting.push({ version: 5, window: 'file-explorer-1', kind: 'file-explorer', topic: 'selection', payload: JSON.stringify({ nodeIds: [], files: [{ path: 'src/order.py' }] }) });
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+      expect(followed).toEqual(['viewer src/order.py', 'graph src/order.py']);
+    });
+
+    it('should ask for the others alone once one of them is stopped', async () => {
+      leaveGraph();
+      leaveGraph = () => {};
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+      expect(hub.asked()).toEqual([['content-viewer-1']]);
+    });
+
+    it("should count a failed ask against each window, so each says it once its asks failed four times in a row", async () => {
+      hub.isRestarting = true;
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS + untilFailed(FAILED_FOLLOWS_SHOWN));
+      expect(failures).toEqual([
+        'Following the other windows failed 4 times in a row: The cdd server is not connected',
+        'graph: Following the other windows failed 4 times in a row: The cdd server is not connected',
+      ]);
+    });
+  });
+
   // Card 17d7688e8ff0: every window of a hidden page asked the hub each second.
   describe('on a page that is hidden', () => {
     it('should ask nothing on its timer until the page is shown again, then ask at once', async () => {
       let isHidden = false;
       const told = new Set<() => void>();
       const page = { get isHidden() { return isHidden; }, onShown: (shown: () => void) => { told.add(shown); return () => void told.delete(shown); } };
+      hub = new FakeHub();
       const hidden = new WindowSync(hub, 'content-viewer', 'Content Viewer', (reason) => failures.push(reason), 'content-viewer-2', page);
       leave = hidden.start();
       await vi.advanceTimersByTimeAsync(0);

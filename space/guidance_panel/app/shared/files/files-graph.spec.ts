@@ -186,7 +186,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/graph-trees') && this.treesAnswer !== undefined) return this.treesAnswer as Result
     if (path.endsWith('/graph-fix-prompt')) return this.fixPrompt as Result
     if (path === '/fix-sending/send') return { message: 'm-1', kind: 'fill', text: body.text, sent_at: 0, state: 'waiting', reason: '' } as Result
-    if (path.endsWith('/windows/since')) return [] as Result
+    if (path.endsWith('/windows/since-each')) return Object.fromEntries(Object.keys(body.versions as Record<string, number>).map(window => [window, []])) as Result
     if (path.endsWith('/windows/new-window-id')) return `${String(body.kind)}-000001` as Result
     if (path.startsWith('/windows/')) return this.hub as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result

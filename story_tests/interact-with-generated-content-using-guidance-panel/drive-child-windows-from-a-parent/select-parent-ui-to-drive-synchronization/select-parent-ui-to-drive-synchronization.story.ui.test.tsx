@@ -61,7 +61,10 @@ class WindowsHub {
     if (operation === 'new_window_id') return `${String(body.kind)}-1`
     if (operation === 'join') this.kinds[window] = String(body.kind)
     if (operation === 'publish') this.said.push({ version: ++this.version, window, kind: this.kinds[window] ?? '', topic: String(body.topic), payload: String(body.payload) })
-    if (operation === 'since') return this.since(window, Number(body.version))
+    if (operation === 'since_each') {
+      const versions = body.versions as Record<string, number>
+      return Object.fromEntries(Object.keys(versions).map((each) => [each, this.since(each, Number(versions[each]))]))
+    }
     return { version: this.version, kinds: [], windows: Object.keys(this.kinds).map((each) => ({ window: each, kind: this.kinds[each], title: this.kinds[each], sync: this.syncOf(each), next_sync: 'off' })) }
   }
 
@@ -76,7 +79,7 @@ class WindowsHub {
   }
 }
 
-const WINDOW_OPERATIONS = ['new_window_id', 'join', 'leave', 'choose_sync', 'publish', 'since']
+const WINDOW_OPERATIONS = ['new_window_id', 'join', 'leave', 'choose_sync', 'publish', 'since_each']
 
 // The cdd server as the page reaches it, for the session graph-fixes with Stories on.
 function serverAnswer(hub: WindowsHub, operation: string, body: Record<string, unknown>, url: string): unknown {

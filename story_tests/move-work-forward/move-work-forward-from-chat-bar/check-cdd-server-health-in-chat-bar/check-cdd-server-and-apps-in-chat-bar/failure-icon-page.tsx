@@ -68,7 +68,8 @@ export class ChatFixing {
       return { failure: body.failure, state: stage?.state ?? '', root_cause: stage?.rootCause ?? '', note: '' }
     }
     if (['join', 'leave', 'choose_sync', 'publish'].includes(operation)) return { version: 0, windows: [] }
-    if (operation === 'progress' || operation === 'since') return []
+    if (operation === 'progress') return []
+    if (operation === 'since_each') return {}
     return null
   }
 }

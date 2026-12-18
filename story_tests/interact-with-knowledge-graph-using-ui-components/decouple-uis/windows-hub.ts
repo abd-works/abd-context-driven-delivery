@@ -43,12 +43,15 @@ export class WindowsHub implements CddApi {
       this.said.push({ window, selection: JSON.parse(String(body.payload)) as SyncedSelection })
       return this.windows() as Result
     }
-    if (path === '/windows/since') {
-      const messages = this.waiting.get(window) ?? []
-      this.waiting.set(window, [])
-      return messages as Result
-    }
+    if (path === '/windows/since-each') return Object.fromEntries(Object.keys(body.versions as Record<string, number>).map(asking => [asking, this.messagesFor(asking)])) as Result
     return (await this.answered(path, body)) as Result | null
+  }
+
+  // What a window asking now follows: what was said since it asked last.
+  private messagesFor(window: string): WindowMessageData[] {
+    const messages = this.waiting.get(window) ?? []
+    this.waiting.set(window, [])
+    return messages
   }
 
   // A window of kind open in another page selected selection: every window open here hears of it at its next ask.

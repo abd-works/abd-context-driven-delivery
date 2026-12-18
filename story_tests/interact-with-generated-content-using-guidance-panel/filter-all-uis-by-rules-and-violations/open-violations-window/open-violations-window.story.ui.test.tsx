@@ -94,7 +94,7 @@ async function answered(url: string): Promise<Response> {
   const payload: unknown = operation === 'graph_trees' ? { trees: [tree('stories', 3)], files_waiting: [], rebuilt_because: '' }
     : operation === 'graph_changes_after' ? await new Promise(() => undefined)
     : ['join', 'leave', 'choose_sync', 'publish'].includes(operation) ? { version: 0, windows: [] }
-    : operation === 'progress' || operation === 'since' ? [] : null
+    : operation === 'progress' ? [] : operation === 'since_each' ? {} : null
   const text = JSON.stringify(payload)
   return { ok: true, status: 200, text: async () => text, json: async () => payload } as Response
 }

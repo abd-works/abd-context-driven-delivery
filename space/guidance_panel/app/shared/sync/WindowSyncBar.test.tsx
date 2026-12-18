@@ -22,10 +22,10 @@ class FakeHub implements CddApi {
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     if (this.isDown) throw new Error('The cdd server is not connected');
-    if (path === '/windows/since') {
+    if (path === '/windows/since-each') {
       const told = this.isListChanged ? [{ version: 0, window: '', kind: '', topic: 'windows', payload: '', tells_windows_changed: true }] : [];
       this.isListChanged = false;
-      return told as Result;
+      return Object.fromEntries(Object.keys(body.versions as Record<string, number>).map((window) => [window, told])) as Result;
     }
     if (path === '/windows/choose-sync') {
       this.chosen.push(body);

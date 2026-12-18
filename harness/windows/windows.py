@@ -3,7 +3,7 @@
 Each UI, the File Explorer, the Content Viewer, the Knowledge Graph app and a practice explorer, runs on its own page,
 often on its own server and port, so the browser gives them no channel of their own. Each joins its project's *Windows*
 on the cdd server, says what a person selected or filtered in it (``publish``), and asks what it should follow since it
-last asked (``since``). Which window follows which is decided here, never by a page: each window is synchronized as
+last asked (``since_each``, one ask for every window of a page). Which window follows which is decided here, never by a page: each window is synchronized as
 the parent, which drives the others, as a child, which follows the parent's selections, or is off, neither driving nor
 following (the person, 2026-12-16: "synch is parent, child or off thats it"). Every window that is not off follows
 every filter of another that is not off, since a filter is global across the windows.
@@ -232,7 +232,7 @@ class Windows:
     @property
     @data_field
     def version(self) -> int:
-        """The number of the latest message or change of the windows: a window passes it to since to read only what
+        """The number of the latest message or change of the windows: a window passes it to since_each to read only what
         came after it, and a page draws no answer older than the one it drew last."""
         return self._version
 
@@ -316,28 +316,23 @@ class Windows:
     @mcp
     @agent_tool
     @noSessionLog
-    def since(self, window: str, version: int) -> list[WindowMessage]:
-        """What window follows of what the other windows said after version: nothing while it is off; a child, each
-        selection of the parent; and a window that is not off, every filter of another that is not off. Last, once the
-        windows changed since window last joined, or when no such window is open, as after the cdd server started again,
-        a WINDOWS_CHANGED message, so it joins again to read them, and only then. Asking keeps window open."""
-        with self._lock:
-            asking = self._windows.get(window)
-            if asking is not None:
-                asking.seen = self._clock()
-            if asking is None or window not in self._open():
-                return [self._windows_changed()]
-            followed = [] if asking.sync == OFF else [message for message in self._messages if message.version > version and self._follows(asking, message)]
-            return followed + [self._windows_changed()] if asking.read_at < self._windows_changed_at else followed
-
-    @idempotent
-    @mcp
-    @agent_tool
-    @noSessionLog
     def since_each(self, versions: dict[str, int]) -> dict[str, list[WindowMessage]]:
-        """What each window of versions follows after the version it gives, as since answers each alone: one ask for
+        """What each window of versions follows of what the other windows said after the version it gives: nothing while
+        it is off; a child, each selection of the parent; and a window that is not off, every filter of another that is
+        not off. Last, once the windows changed since a window last joined, or when no such window is open, as after the
+        cdd server started again, a WINDOWS_CHANGED message, so it joins again to read them, and only then. One ask for
         every window of a page, whose panes asked once a second each. Asking keeps each window open."""
-        return {window: self.since(window, version) for window, version in versions.items()}
+        with self._lock:
+            return {window: self._followed_by(window, version) for window, version in versions.items()}
+
+    def _followed_by(self, window: str, version: int) -> list[WindowMessage]:
+        asking = self._windows.get(window)
+        if asking is not None:
+            asking.seen = self._clock()
+        if asking is None or window not in self._open():
+            return [self._windows_changed()]
+        followed = [] if asking.sync == OFF else [message for message in self._messages if message.version > version and self._follows(asking, message)]
+        return followed + [self._windows_changed()] if asking.read_at < self._windows_changed_at else followed
 
     @mcp
     @agent_tool

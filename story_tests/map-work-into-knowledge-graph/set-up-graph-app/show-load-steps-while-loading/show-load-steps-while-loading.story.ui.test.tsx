@@ -95,7 +95,7 @@ class LoadingServer {
     if (operation === 'show' && url.includes('/file-comments/')) return { session_file: '', comments: [], subject_comments: [], not_sent_count: 0, processed_count: 0 }
     if (operation === 'new_window_id') return `${String(body.kind)}-000001`
     if (['join', 'leave', 'choose_sync', 'publish'].includes(operation)) return { version: 0, windows: [] }
-    if (operation === 'since') return []
+    if (operation === 'since_each') return {}
     return 'ok'
   }
 }

@@ -8,7 +8,7 @@ from harness.windows.windows import CHILD, PARENT, SELECTION, Windows
 from story_test import and_, but_, given, pending, scenario, story, then, when
 
 # The windows hub of the repo abd-cdd, harness/windows Windows, as the cdd server keeps it: each step makes the call a
-# pane's page makes (join, choose_sync for a press on its Parent, Child and Off toggle, publish for a selection, since
+# pane's page makes (join, choose_sync for a press on its Parent, Child and Off toggle, publish for a selection, since_each
 # for what it follows) and reads what the hub answers. What a pane draws is the page's.
 GRAPH = "knowledge-graph-1"
 FILE_EXPLORER = "file-explorer-1"
@@ -24,7 +24,7 @@ PAGE_SHOWS = (
     "synchronized with its one toggle ('the file explorer follows') in Enable Or Disable Synchronization Across UIs."
 )
 INTENDED_CHILD_MOVES = (
-    "Intended: the hub follows the parent's selections alone (Windows.since), so a selection made in a child moves no "
+    "Intended: the hub follows the parent's selections alone (Windows.since_each), so a selection made in a child moves no "
     "other window today."
 )
 
@@ -38,7 +38,7 @@ class Clock:
 
 def selections(windows: Windows, window: str) -> list[str]:
     """The selections of other windows window follows, as it asks the hub from the start."""
-    return [message.payload for message in windows.since(window, 0) if message.topic == SELECTION]
+    return [message.payload for message in windows.since_each({window: 0})[window] if message.topic == SELECTION]
 
 # Epic: Drive Child Windows From A Parent
 # Orders: 0.9.8.2

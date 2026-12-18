@@ -49,7 +49,8 @@ class FailingServer {
     if (operation === 'graph_trees') return { trees: [], files_waiting: [], rebuilt_because: '' }
     if (operation === 'graph_changes_after') return new Promise(() => undefined)
     if (['join', 'leave', 'choose_sync', 'publish'].includes(operation)) return { version: 0, windows: [] }
-    if (operation === 'progress' || operation === 'since') return []
+    if (operation === 'progress') return []
+    if (operation === 'since_each') return {}
     return body && null
   }
 }
@@ -86,7 +87,8 @@ class TellingServer {
     if (operation === 'tell_failure') return this.stage === null ? null : { kind: 'message', text: '' }
     if (operation === 'of') return { failure: this.failure, state: this.stage ?? '', root_cause: '', note: '' }
     if (['join', 'leave', 'choose_sync', 'publish'].includes(operation)) return { version: 0, windows: [] }
-    if (operation === 'progress' || operation === 'since') return []
+    if (operation === 'progress') return []
+    if (operation === 'since_each') return {}
     return null
   }
 

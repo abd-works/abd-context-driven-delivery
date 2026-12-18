@@ -44,9 +44,10 @@ class WindowsHub implements CddApi {
       this.toldChanged.delete(window)
       return { version: this.version, kinds: [], windows: [] } as Result
     }
-    if (path === '/windows/since') {
-      this.asked.push({ window, version: Number(body.version) })
-      return (this.held.has(window) && !this.toldChanged.has(window) ? [] : [this.notice()]) as Result
+    if (path === '/windows/since-each') {
+      const versions = body.versions as Record<string, number>
+      for (const asking of Object.keys(versions)) this.asked.push({ window: asking, version: Number(versions[asking]) })
+      return Object.fromEntries(Object.keys(versions).map(asking => [asking, this.held.has(asking) && !this.toldChanged.has(asking) ? [] : [this.notice()]])) as Result
     }
     return null
   }
@@ -121,9 +122,9 @@ describe('Enable Or Disable Synchronization Across UIs', () => {
     // answer at all while it is down.
     const hub: CddApi & { isDown: boolean } = {
       isDown: false,
-      async post<Result>(path: string): Promise<Result | null> {
+      async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
         if (hub.isDown) throw new Error('The cdd server is not connected')
-        if (path === '/windows/since') return [] as Result
+        if (path === '/windows/since-each') return Object.fromEntries(Object.keys(body.versions as Record<string, number>).map(window => [window, []])) as Result
         return { version: 9, kinds: [], windows: [{ window: 'knowledge-graph-1', kind: 'knowledge-graph', title: 'Knowledge Graph', sync: 'parent', next_sync: 'child' }] } as Result
       },
     }

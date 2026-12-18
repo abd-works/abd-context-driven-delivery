@@ -859,7 +859,7 @@ it("should load the open session's graph as it opens and show its classes", asyn
   expect(screen.getByText('AccountCredentials')).toBeTruthy();
   // The graph's reads alone: each pane's window asks its id (new_window_id) whenever it starts, and the nodes opened are
   // kept for the page once the person pauses (graph_nodes_shown), neither a read of the graph.
-  const notReads = ['progress', 'since', 'graph_changes_after', 'new_window_id', 'graph_nodes_shown', ...WINDOW_OPERATIONS];
+  const notReads = ['progress', 'since_each', 'graph_changes_after', 'new_window_id', 'graph_nodes_shown', ...WINDOW_OPERATIONS];
   expect(calls.map((call) => call.operation).filter((operation) => !notReads.includes(operation))).toEqual([
     'graph_trees',
     'graph_branch',
@@ -1221,8 +1221,8 @@ function answer(operation: string, body: Record<string, unknown>, url = ''): unk
     if (operation === 'join') hub.joined.add(body.window as string);
     return { version: 0, windows: [...hub.joined].map((window) => ({ window, kind: 'knowledge-graph', title: 'Knowledge Graph', sync: hub.sync, next_sync: ({ parent: 'child', child: 'off', off: 'parent' } as Record<string, string>)[hub.sync] })) };
   }
-  if (operation === 'since') {
-    return [];
+  if (operation === 'since_each') {
+    return Object.fromEntries(Object.keys(body.versions as Record<string, number>).map((window) => [window, []]));
   }
   // Where the change log stands, then no edit: the call past it is held open, as the server holds it until an edit.
   if (operation === 'graph_changes_after') {
@@ -2085,7 +2085,7 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
   it('should load nothing until the panel has read what is on', async () => {
     render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
     await act(async () => undefined);
-    expect(calls.filter((call) => call.operation !== 'progress' && call.operation !== 'graph_changes_after' && !WINDOW_OPERATIONS.includes(call.operation))).toEqual([]);
+    expect(calls.filter((call) => call.operation !== 'progress' && call.operation !== 'graph_changes_after' && call.operation !== 'since_each' && !WINDOW_OPERATIONS.includes(call.operation))).toEqual([]);
   });
 });
 

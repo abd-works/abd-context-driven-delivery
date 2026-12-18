@@ -10,7 +10,7 @@ from story_test import and_, but_, given, pending, scenario, story, then, when
 
 # The windows hub of the repo abd-cdd, harness/windows Windows, as the cdd server keeps it: each step makes the call a
 # window's page makes (join, choose_sync for a press on its Parent, Child and Off toggle, publish for a selection,
-# since for what it follows) and reads what the hub answers. How a page draws the toggle and what it shows of a
+# since_each for what it follows) and reads what the hub answers. How a page draws the toggle and what it shows of a
 # selection are the page's, proven by the page-tier story test beside this file and by WindowSyncBar.test.tsx.
 GRAPH = "knowledge-graph-1"
 STORY_EXPLORER = "practice-explorer-1"
@@ -54,7 +54,7 @@ def sync_of(windows: Windows, window: str) -> str:
 
 def selections(windows: Windows, window: str) -> list[str]:
     """The selections of other windows window follows, as it asks the hub from the start."""
-    return [message.payload for message in windows.since(window, 0) if message.topic == SELECTION]
+    return [message.payload for message in windows.since_each({window: 0})[window] if message.topic == SELECTION]
 
 # Epic: Drive Child Windows From A Parent
 # Orders: 0.9.8.1
@@ -137,8 +137,8 @@ with story("Enable Or Disable Synchronization Across UIs"):
             quiet, clock = self.hubs["goes quiet"], self.clocks["goes quiet"]
             for _ in range(2):
                 clock.now += 61
-                quiet.since(CONTENT_VIEWER, 0)
-                quiet.since(GRAPH, 0)
+                quiet.since_each({CONTENT_VIEWER: 0})[CONTENT_VIEWER]
+                quiet.since_each({GRAPH: 0})[GRAPH]
             self.hubs["set to Child"].choose_sync(FILE_EXPLORER, CHILD)
             self.hubs["set to Off"].choose_sync(FILE_EXPLORER, OFF)
         with then("the Content Viewer, the child open longest, is the parent, and the Knowledge Graph app follows it"):
@@ -200,14 +200,14 @@ with story("Enable Or Disable Synchronization Across UIs"):
                 self.windows.join(window, *KINDS[window])
             self.answered_at = self.windows.version
         with when("each window asks every second what to follow, while no window joins, leaves or changes its sync"):
-            self.asked = [self.windows.since(window, self.answered_at) for window in (FILE_EXPLORER, CONTENT_VIEWER, GRAPH) for _ in range(3)]
+            self.asked = [self.windows.since_each({window: self.answered_at})[window] for window in (FILE_EXPLORER, CONTENT_VIEWER, GRAPH) for _ in range(3)]
         with then("each asks from version 9, or the version of what it followed last, and joins no more, so no pane is drawn again"):
             expect([told for each in self.asked for told in each]).to(equal([]))
         with but_("once a window joins, leaves or is synchronized anew, or the cdd server started again and holds none of them, the hub tells each window that asks, and it joins again once to read the windows"):
             self.windows.join(NODE_EDITOR, "node-editor", "Node Editor")
-            told = [[message.tells_windows_changed for message in self.windows.since(window, self.answered_at)] for window in (FILE_EXPLORER, CONTENT_VIEWER, GRAPH)]
+            told = [[message.tells_windows_changed for message in self.windows.since_each({window: self.answered_at})[window]] for window in (FILE_EXPLORER, CONTENT_VIEWER, GRAPH)]
             started_again = Windows(clock=Clock())
-            expect((told, [message.tells_windows_changed for message in started_again.since(GRAPH, self.answered_at)])).to(equal(([[True], [True], [True]], [True])))
+            expect((told, [message.tells_windows_changed for message in started_again.since_each({GRAPH: self.answered_at})[GRAPH]])).to(equal(([[True], [True], [True]], [True])))
         with and_("a window that joined again asks on from the version that join answered, so it follows nothing said before it joined again, though a cdd server started again numbered past the version it followed"):
             pending(PAGE_REJOIN)
     with scenario("Show the sync toggle disabled while the other windows cannot be reached"):

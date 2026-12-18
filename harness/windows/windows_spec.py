@@ -70,19 +70,19 @@ with describe(Windows):
             self.windows.publish("explorer-1", "selection", '{"files": [{"path": "src/order.py"}]}')
 
         with it("should be followed by every child"):
-            expect(topics(self.windows.since("viewer-1", 0))).to(equal([("explorer-1", "selection")]))
+            expect(topics(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(equal([("explorer-1", "selection")]))
 
         with it("should not be followed by the parent that made it"):
-            expect(said(self.windows.since("explorer-1", 0))).to(be_empty)
+            expect(said(self.windows.since_each({"explorer-1": 0})["explorer-1"])).to(be_empty)
 
         with it("should carry the payload the window wrote"):
-            expect(self.windows.since("graph-1", 0)[0].payload).to(equal('{"files": [{"path": "src/order.py"}]}'))
+            expect(self.windows.since_each({"graph-1": 0})["graph-1"][0].payload).to(equal('{"files": [{"path": "src/order.py"}]}'))
 
         with it("should carry the kind of the window that made it"):
-            expect(self.windows.since("graph-1", 0)[0].kind).to(equal("file-explorer"))
+            expect(self.windows.since_each({"graph-1": 0})["graph-1"][0].kind).to(equal("file-explorer"))
 
         with it("should not be read again once a window asked past its version"):
-            expect(said(self.windows.since("viewer-1", self.windows.version))).to(be_empty)
+            expect(said(self.windows.since_each({"viewer-1": self.windows.version})["viewer-1"])).to(be_empty)
 
     # Card 17d7688e8ff0: a page asked once a second for each of its windows; it now asks once for all of them.
     with describe("the windows of one page asking together"):
@@ -90,7 +90,7 @@ with describe(Windows):
             self.windows.publish("explorer-1", "selection", '{"files": [{"path": "src/order.py"}]}')
             self.answered = self.windows.since_each({"viewer-1": 0, "graph-1": self.windows.version, "explorer-1": 0})
 
-        with it("should answer each window what it follows after the version it gives, as one ask of its own would"):
+        with it("should answer each window what it follows after the version it gives"):
             expect({window: topics(messages) for window, messages in self.answered.items()}).to(equal({"viewer-1": [("explorer-1", "selection")], "graph-1": [], "explorer-1": []}))
 
         with it("should keep each window that asked open"):
@@ -112,14 +112,14 @@ with describe(Windows):
             expect(syncs(self.windows)).to(equal([("explorer-1", CHILD), ("viewer-1", CHILD), ("graph-1", PARENT)]))
 
         with it("should have the children follow only its selection"):
-            expect(topics(self.windows.since("viewer-1", 0))).to(equal([("graph-1", "selection")]))
+            expect(topics(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(equal([("graph-1", "selection")]))
 
         with it("should follow no child's selection"):
-            expect(said(self.windows.since("graph-1", 0))).to(be_empty)
+            expect(said(self.windows.since_each({"graph-1": 0})["graph-1"])).to(be_empty)
 
         with it("should still have every window follow another's filter"):
             self.windows.publish("explorer-1", "filter", "{}")
-            expect(topics(self.windows.since("graph-1", 0))).to(equal([("explorer-1", "filter")]))
+            expect(topics(self.windows.since_each({"graph-1": 0})["graph-1"])).to(equal([("explorer-1", "filter")]))
 
     with describe("a window turned off"):
         with before.each:
@@ -127,20 +127,20 @@ with describe(Windows):
 
         with it("should follow no selection of the parent"):
             self.windows.publish("explorer-1", "selection", "{}")
-            expect(said(self.windows.since("viewer-1", 0))).to(be_empty)
+            expect(said(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(be_empty)
 
         with it("should follow no filter"):
             self.windows.publish("graph-1", "filter", "{}")
-            expect(said(self.windows.since("viewer-1", 0))).to(be_empty)
+            expect(said(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(be_empty)
 
         with it("should have no window follow its filter"):
             self.windows.publish("viewer-1", "filter", "{}")
-            expect(said(self.windows.since("graph-1", 0))).to(be_empty)
+            expect(said(self.windows.since_each({"graph-1": 0})["graph-1"])).to(be_empty)
 
         with it("should follow the parent again once it is a child"):
             self.windows.publish("explorer-1", "selection", "{}")
             self.windows.choose_sync("viewer-1", CHILD)
-            expect(topics(self.windows.since("viewer-1", 0))).to(equal([("explorer-1", "selection")]))
+            expect(topics(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(equal([("explorer-1", "selection")]))
 
     with describe("the parent turned off"):
         with before.each:
@@ -148,7 +148,7 @@ with describe(Windows):
             self.windows.publish("explorer-1", "selection", "{}")
 
         with it("should drive no child"):
-            expect(said(self.windows.since("viewer-1", 0))).to(be_empty)
+            expect(said(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(be_empty)
 
         with it("should make the child open longest the parent, so no window follows nobody"):
             expect([sync for _, sync in syncs(self.windows)]).to(equal([OFF, PARENT, CHILD]))
@@ -250,47 +250,47 @@ with describe(Windows):
     # window asks only what to follow, and is told when the windows it read changed, so it joins again only then.
     with describe("a window that read the windows when it last joined"):
         with it("should be told nothing more while no window joins, leaves or changes its sync"):
-            expect(self.windows.since("viewer-1", self.windows.version)).to(be_empty)
+            expect(self.windows.since_each({"viewer-1": self.windows.version})["viewer-1"]).to(be_empty)
 
         with it("should be told the windows changed once another window joins"):
             self.windows.join("story-1", "practice-explorer", "Story Explorer")
-            expect(told(self.windows.since("viewer-1", self.windows.version))).to(equal([("", WINDOWS_CHANGED)]))
+            expect(told(self.windows.since_each({"viewer-1": self.windows.version})["viewer-1"])).to(equal([("", WINDOWS_CHANGED)]))
 
         with it("should be told the windows changed once another window is made the parent"):
             self.windows.choose_sync("graph-1", PARENT)
-            expect(told(self.windows.since("viewer-1", self.windows.version))).to(equal([("", WINDOWS_CHANGED)]))
+            expect(told(self.windows.since_each({"viewer-1": self.windows.version})["viewer-1"])).to(equal([("", WINDOWS_CHANGED)]))
 
         with it("should be told nothing more once it joined again to read them"):
             self.windows.join("story-1", "practice-explorer", "Story Explorer")
             self.windows.join("viewer-1", "content-viewer", "Content Viewer")
-            expect(self.windows.since("viewer-1", self.windows.version)).to(be_empty)
+            expect(self.windows.since_each({"viewer-1": self.windows.version})["viewer-1"]).to(be_empty)
 
         with it("should be told the windows changed while it is off"):
             self.windows.choose_sync("viewer-1", OFF)
             self.windows.join("viewer-1", "content-viewer", "Content Viewer")
             self.windows.join("story-1", "practice-explorer", "Story Explorer")
-            expect(told(self.windows.since("viewer-1", self.windows.version))).to(equal([("", WINDOWS_CHANGED)]))
+            expect(told(self.windows.since_each({"viewer-1": self.windows.version})["viewer-1"])).to(equal([("", WINDOWS_CHANGED)]))
 
         with it("should be told it after what the parent selected"):
             self.windows.join("story-1", "practice-explorer", "Story Explorer")
             self.windows.publish("explorer-1", "selection", "{}")
-            expect(told(self.windows.since("viewer-1", 0))).to(equal([("explorer-1", "selection"), ("", WINDOWS_CHANGED)]))
+            expect(told(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(equal([("explorer-1", "selection"), ("", WINDOWS_CHANGED)]))
 
         # From the review of card ad6c6621f2ec: the page knew the notice by its topic's word, written again in TypeScript.
         with it("should be told it in the one message marked as telling the windows changed"):
             self.windows.join("story-1", "practice-explorer", "Story Explorer")
             self.windows.publish("explorer-1", "selection", "{}")
-            expect([message.tells_windows_changed for message in self.windows.since("viewer-1", 0)]).to(equal([False, True]))
+            expect([message.tells_windows_changed for message in self.windows.since_each({"viewer-1": 0})["viewer-1"]]).to(equal([False, True]))
 
     with describe("a window that stopped asking while another asks"):
         with it("should drop from the windows open, telling the one that asks"):
             self.clock.now = WINDOW_CLOSED_AFTER_SECONDS + 1
-            told_viewer = told(self.windows.since("viewer-1", self.windows.version))
+            told_viewer = told(self.windows.since_each({"viewer-1": self.windows.version})["viewer-1"])
             expect((told_viewer, [window.window for window in self.windows.windows])).to(equal(([("", WINDOWS_CHANGED)], ["viewer-1"])))
 
     with describe("a window the hub does not hold, as after the cdd server started again"):
         with it("should be told the windows changed, so it joins again"):
-            expect(told(self.windows.since("story-9", 40))).to(equal([("", WINDOWS_CHANGED)]))
+            expect(told(self.windows.since_each({"story-9": 40})["story-9"])).to(equal([("", WINDOWS_CHANGED)]))
 
     with describe("the windows as answered"):
         with it("should be copies a caller cannot change the hub through"):
@@ -306,14 +306,14 @@ with describe(Windows):
         with it("should not be followed once it is the parent"):
             self.windows.publish("graph-1", "selection", "{}")
             self.windows.choose_sync("graph-1", PARENT)
-            expect(said(self.windows.since("viewer-1", 0))).to(be_empty)
+            expect(said(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(be_empty)
 
     with describe("a filter a window made while it was off"):
         with it("should not be followed once it is on again"):
             self.windows.choose_sync("graph-1", OFF)
             self.windows.publish("graph-1", "filter", "{}")
             self.windows.choose_sync("graph-1", CHILD)
-            expect(said(self.windows.since("viewer-1", 0))).to(be_empty)
+            expect(said(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(be_empty)
 
     with describe("a sync chosen for a window"):
         with it("should refuse a window that is not open"):
@@ -326,11 +326,11 @@ with describe(Windows):
         with before.each:
             # The two children keep asking; the parent asks no more.
             self.clock.now = WINDOW_CLOSED_AFTER_SECONDS / 2
-            self.windows.since("viewer-1", 0)
-            self.windows.since("graph-1", 0)
+            self.windows.since_each({"viewer-1": 0})["viewer-1"]
+            self.windows.since_each({"graph-1": 0})["graph-1"]
             self.clock.now = WINDOW_CLOSED_AFTER_SECONDS + 1
-            self.windows.since("viewer-1", 0)
-            self.windows.since("graph-1", 0)
+            self.windows.since_each({"viewer-1": 0})["viewer-1"]
+            self.windows.since_each({"graph-1": 0})["graph-1"]
 
         with it("should drop from the windows open"):
             expect([window.window for window in self.windows.windows]).to(equal(["viewer-1", "graph-1"]))

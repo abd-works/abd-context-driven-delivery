@@ -14,7 +14,7 @@ export type SyncedFile = { path: string; start?: number; end?: number; nodeId?: 
 // the files and lines they sit in, so a window that shows files and not nodes can follow it too.
 export type SyncedSelection = { nodeIds: string[]; files: SyncedFile[] };
 
-// How often a window asks the hub what it should follow. A second keeps the windows in step as a person works.
+// How often a page asks the hub what its windows should follow. A second keeps the windows in step as a person works.
 export const FOLLOW_EVERY_MILLISECONDS = 1_000;
 // How long a window waits to ask again after failedBefore asks before it failed in a row: longer each time, up to the
 // last of READ_AGAIN_AFTER_FAILURES_MS, so a cdd server that is down is not asked every second by every window.
@@ -28,6 +28,56 @@ export const FAILED_FOLLOWS_SHOWN = 4;
 // What a window does with what another said, and the id of the window that said it.
 type Follower<Payload> = (payload: Payload, window: string) => Promise<void> | void;
 
+// The asks of one page's windows: one ask a second for every window the page has started, through the hub's since_each,
+// in place of one ask a second for each pane (card 17d7688e8ff0: 176 asks a still minute with four panes shown). A
+// window not joined yet joins first, on the page's next ask; a failed ask is counted against each window it asked for,
+// so each window says its failure as it did alone. The page asks nothing while it holds no started window.
+class PageWindows {
+  readonly client: WindowsClientGenerated;
+  private readonly started = new Set<WindowSync>();
+  private asks: ReadInTurn | null = null;
+
+  constructor(api: CddApi, private readonly page: PageShown) {
+    this.client = new WindowsClientGenerated(api);
+  }
+
+  // A window started: the page asks for it from now on, at once for its join; the answer stops asking for it.
+  joined(window: WindowSync): () => void {
+    this.started.add(window);
+    this.asks ??= new ReadInTurn(() => this.ask(), FOLLOW_EVERY_MILLISECONDS, followedAgainAfter, this.page);
+    void this.asks.asked();
+    return () => this.left(window);
+  }
+
+  // What the hub answers each of windows to follow, by window id.
+  async since(windows: WindowSync[]): Promise<Record<string, WindowMessageData[]>> {
+    return (await this.client.sinceEach(Object.fromEntries(windows.map((window) => [window.id, window.followedTo])))) ?? {};
+  }
+
+  private left(window: WindowSync): void {
+    this.started.delete(window);
+    if (this.started.size > 0) return;
+    this.asks?.stop();
+    this.asks = null;
+  }
+
+  // One ask of the page: each window that joins first joins, and the rest are asked together. Answers whether every
+  // window was answered, so a server that is down is asked after longer waits.
+  private async ask(): Promise<boolean> {
+    const windows = [...this.started];
+    const following = windows.filter((window) => !window.joinsFirst);
+    const asked = following.length > 0 ? this.since(following) : null;
+    const answered = await Promise.all(
+      windows.map((window) => (asked && following.includes(window) ? window.keptFollowing(asked.then((answer) => answer[window.id] ?? [])) : window.joinedFirst())),
+    );
+    return answered.every(Boolean);
+  }
+}
+
+// The windows of one page, by the page's way to its server: every pane of a page calls through the same api, so the
+// windows made with one api are one page's, asked for together.
+const PAGES = new WeakMap<CddApi, PageWindows>();
+
 // One window's way to the others: it joins its project's windows on the cdd server (harness/windows *Windows*), says
 // what a person selected in it, and follows what the hub answers it should, which the hub decides from how each window
 // is synchronized: as the parent, a child or off. What a window does while it follows another is never
@@ -40,9 +90,10 @@ export class WindowSync {
   private version = 0;
   private following = 0;
   private failedFollows = 0;
-  // The asks of the window's start: one out at a time, the next a second after it answers, none on a timer while the
-  // page is hidden.
-  private asks: ReadInTurn | null = null;
+  // The page's one ask for all its windows, which this window joins as it starts.
+  private readonly pageWindows: PageWindows;
+  // Whether this window's start owes a join before it follows.
+  private joinOwed = false;
   private last: WindowsData | null = null;
   // How many of the hub's answers this window has drawn, so an answer can tell whether another arrived while it was asked.
   private answersDrawn = 0;
@@ -57,9 +108,12 @@ export class WindowSync {
     readonly title: string,
     private readonly failed: (reason: string) => void,
     id: string = sessionStorage.getItem(idKeyOf(kind)) ?? '',
-    private readonly page: PageShown = DOCUMENT_SHOWN,
+    page: PageShown = DOCUMENT_SHOWN,
   ) {
-    this.windows = new WindowsClientGenerated(api);
+    let pageWindows = PAGES.get(api);
+    if (!pageWindows) PAGES.set(api, (pageWindows = new PageWindows(api, page)));
+    this.pageWindows = pageWindows;
+    this.windows = pageWindows.client;
     this.given = id;
     if (id) PAGE_WINDOWS.add(id);
   }
@@ -112,30 +166,43 @@ export class WindowSync {
     };
   }
 
-  // Joins the project's windows and follows them until the answer is called, which leaves them. A join that fails, as
-  // while the cdd server restarts, is made again at the next ask, so the window still joins once the server answers.
-  // Each start has asks of its own, stopped with it, so a stop and a start again before the first join answered leave
-  // one round of asks, never two for one window. A hidden page asks nothing on its timer; shown again, it asks at once (ReadInTurn).
+  // Joins the project's windows and follows them, through the page's one ask, until the answer is called, which leaves
+  // them. Each start joins first, to read which windows are open and how each is synchronized now. A join that fails,
+  // as while the cdd server restarts, is made again at the next ask, so the window still joins once the server answers.
+  // A stop and a start again before the first join answered leave the window asked for once. A hidden page asks nothing
+  // on its timer; shown again, it asks at once (ReadInTurn).
   start(): () => void {
-    this.asks?.stop();
-    // Each start joins first, to read which windows are open and how each is synchronized now; then it follows.
-    let isJoining = true;
-    const ask = (): Promise<boolean> => {
-      if (!isJoining) return this.keepFollowing('Following the other windows', () => this.followNow());
-      isJoining = false;
-      return this.keepFollowing('Joining the other windows', () => this.rejoin());
-    };
-    const asks = new ReadInTurn(ask, FOLLOW_EVERY_MILLISECONDS, followedAgainAfter, this.page);
-    this.asks = asks;
-    void asks.asked();
+    this.joinOwed = true;
+    const stopAsking = this.pageWindows.joined(this);
     const leave = () => void this.left();
     window.addEventListener('pagehide', leave);
     return () => {
       window.removeEventListener('pagehide', leave);
-      asks.stop();
-      if (this.asks === asks) this.asks = null;
+      stopAsking();
       leave();
     };
+  }
+
+  // Whether the page's next ask joins this window, rather than asking what it follows: once a start, and until a join answered.
+  get joinsFirst(): boolean {
+    return this.joinOwed || !this.hasJoined;
+  }
+
+  // The version this window followed to, which the page's ask asks on from.
+  get followedTo(): number {
+    return this.version;
+  }
+
+  // The join the page's ask makes for this window, counted as keepFollowing counts. Answers whether it was answered.
+  joinedFirst(): Promise<boolean> {
+    const what = this.joinOwed ? 'Joining the other windows' : 'Following the other windows';
+    this.joinOwed = false;
+    return this.keepFollowing(what, () => this.rejoin());
+  }
+
+  // Follows what the page's ask was answered for this window, counted as keepFollowing counts. Answers whether it was answered.
+  keptFollowing(asked: Promise<WindowMessageData[]>): Promise<boolean> {
+    return this.keepFollowing('Following the other windows', () => this.followed(asked));
   }
 
   // Leaves the other windows, as a pane turned off or a page closed does. A leave the hub does not answer, as while the
@@ -172,26 +239,26 @@ export class WindowSync {
   // KG keep refreshing"; card ad6c6621f2ec).
   async followNow(): Promise<void> {
     if (!this.hasJoined) return this.rejoin();
-    const messages = await this.asked();
+    await this.followed(this.pageWindows.since([this]).then((answer) => answer[this.id] ?? []));
+  }
+
+  // Follows what the hub answered this window, and joins again when it says the windows changed. A failed ask, as
+  // while the cdd server restarts, shows the window cannot reach the others; an answer shows it can again.
+  private async followed(asked: Promise<WindowMessageData[]>): Promise<void> {
+    let messages: WindowMessageData[];
+    try {
+      messages = await asked;
+      this.answering(true);
+    } catch (cause) {
+      this.answering(false);
+      throw cause;
+    }
     let isListChanged = false;
     for (const message of messages) {
       if (message.tells_windows_changed) isListChanged = true;
       else await this.follow(message);
     }
     if (isListChanged) await this.rejoin();
-  }
-
-  // What to follow since the version this window followed last. A failed ask, as while the cdd server restarts, shows
-  // the window cannot reach the others; an answer shows it can again.
-  private async asked(): Promise<WindowMessageData[]> {
-    try {
-      const messages = (await this.windows.since(this.id, this.version)) ?? [];
-      this.answering(true);
-      return messages;
-    } catch (cause) {
-      this.answering(false);
-      throw cause;
-    }
   }
 
   // Each join answers the version the window follows from, so it follows only what is said after it joined. A join
@@ -294,7 +361,7 @@ export class WindowSync {
     };
   }
 
-  // An ask the window makes by itself, a second after the last answered: one that fails is made again after a longer
+  // An ask the page makes for the window, a second after the last answered: one that fails is made again after a longer
   // wait each time, and shows only once asks have failed FAILED_FOLLOWS_SHOWN times in a row, with the last one's reason,
   // so a restart passes unseen. Answers whether it was answered.
   private async keepFollowing(what: string, work: () => Promise<unknown>): Promise<boolean> {

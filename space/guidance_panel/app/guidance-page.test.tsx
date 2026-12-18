@@ -152,9 +152,12 @@ class GuidancePageServer {
     if (path === '/windows/new-window-id') return `${String(body.kind)}-${String(this.windows.length + 1).padStart(6, '0')}`;
     const window = String(body.window ?? '');
     const kept = this.windows.find((each) => each.window === window);
-    if (path === '/windows/since') {
-      const readAt = this.windowsReadAt.get(window);
-      return readAt === undefined || readAt < this.windowsVersion ? [{ version: 0, window: '', kind: '', topic: 'windows', payload: '', tells_windows_changed: true }] : [];
+    if (path === '/windows/since-each') {
+      const told = (asking: string) => {
+        const readAt = this.windowsReadAt.get(asking);
+        return readAt === undefined || readAt < this.windowsVersion ? [{ version: 0, window: '', kind: '', topic: 'windows', payload: '', tells_windows_changed: true }] : [];
+      };
+      return Object.fromEntries(Object.keys(body.versions as Record<string, number>).map((asking) => [asking, told(asking)]));
     }
     if (path === '/windows/join' && !kept) {
       this.windows.push({ window, kind: String(body.kind), title: String(body.title), sync: this.syncOnJoining(String(body.kind)) });

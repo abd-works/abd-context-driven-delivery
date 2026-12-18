@@ -79,7 +79,8 @@ class CountingServer {
     }
     if (operation === 'graph_changes_after') return new Promise(() => undefined)
     if (['join', 'leave', 'choose_sync', 'publish'].includes(operation)) return { version: 0, windows: [] }
-    if (operation === 'progress' || operation === 'since') return []
+    if (operation === 'progress') return []
+    if (operation === 'since_each') return {}
     return body && null
   }
 }

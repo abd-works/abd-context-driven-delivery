@@ -80,7 +80,8 @@ class SlowTreesServer {
     }
     if (operation === 'graph_changes_after') return this.changesAfter(body.position as number)
     if (['join', 'leave', 'choose_sync', 'publish'].includes(operation)) return { version: 0, windows: [] }
-    if (operation === 'progress' || operation === 'since') return []
+    if (operation === 'progress') return []
+    if (operation === 'since_each') return {}
     return null
   }
 
