@@ -11,11 +11,14 @@ export interface FormatBadge {
   onPress: () => void;
 }
 
+// A badge whose standing the map does not say, as a cdd server started before it said one sends, is drawn as not known.
+const NOT_KNOWN = 'unknown';
+
 export function FormatBadges({ badges }: { badges: readonly FormatBadge[] }) {
   return (
     <div className="mode-switch format-badges" role="group" aria-label="Formats saved">
       {badges.map((badge) => (
-        <button key={badge.format} type="button" className={`format-badge ${badge.standing}`} aria-pressed={badge.isOn} title={badge.said} onClick={badge.onPress}>
+        <button key={badge.format} type="button" className={`format-badge ${badge.standing || NOT_KNOWN}`} aria-pressed={badge.isOn} title={badge.said || `How ${badge.format} stands is not known yet.`} onClick={badge.onPress}>
           {badge.format}{badge.behind > 0 && <span className="format-behind">{badge.behind}</span>}
         </button>
       ))}

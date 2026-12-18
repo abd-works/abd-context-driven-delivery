@@ -196,6 +196,7 @@ body {
 .mode-switch button.format-badge.behind    { background: var(--warning); }
 .mode-switch button.format-badge.failed    { background: var(--error); color: #FFFFFF; }
 .mode-switch button.format-badge.off       { background: none; color: var(--muted); border: 1px dashed var(--border); }
+.mode-switch button.format-badge.unknown   { background: none; color: var(--muted); border: 1px dotted var(--border); }
 .format-behind { font-weight: 700; }
 
 /* Drag handles — shared affordance for every reorderable row (Epic/SubEpic/Story/

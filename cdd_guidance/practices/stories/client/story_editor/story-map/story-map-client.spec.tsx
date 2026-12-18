@@ -1576,6 +1576,14 @@ describe("a story map's format badges", () => {
     expect((await badgesOf(standing({}, { active: false, behind: 3, standing: 'off', said: 'drawio is off and 3 changes behind. Click to turn it on and write every change.' }))).getByRole('button', { name: /^drawio/ }).classList.contains('off')).toBe(true)
   })
 
+  // Card 1fdf43015170, the seventh judge's F9: a cdd server started before the map said how each format stands sends no
+  // standing and no said, and each badge was drawn with neither colour nor tooltip.
+  it('should show a format whose standing the map does not say as not known yet', async () => {
+    const { standing: _standing, said: _said, ...unsaid } = standing({}, {}).format_states[0]!
+    const badge = (await badgesOf({ ...CHECKOUT_FLOW, format_states: [unsaid as FormatStateData] })).getByRole('button', { name: 'markdown' })
+    expect([badge.className, badge.title]).toEqual(['format-badge unknown', 'How markdown stands is not known yet.'])
+  })
+
   it('should activate a format that is off when clicked', async () => {
     const posted: Posted[] = []
     fireEvent.click((await badgesOf(standing({}, { active: false, behind: 3, standing: 'off', said: 'drawio is off and 3 changes behind. Click to turn it on and write every change.' }), posted)).getByRole('button', { name: /^drawio/ }))
