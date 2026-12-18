@@ -1,12 +1,12 @@
 import { CddCallRefused, type BatchEdit, type CddApi, type CddProgress } from '@cdd/cdd-shared'
 import { DrawnEdits, type PageSending } from '@cdd/harness/graph/drawn-edits'
 import { NodeTree } from '@cdd/harness/graph/node-tree'
-import type { ChangedNode, ChangesShown, GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
+import type { ChangesShown, GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { GraphClientGenerated, type BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '../source/violation-prompt'
 import type { RuleOnNodeData, NodeSourceData } from '@cdd/harness/graph/graph'
-import type { ExplorerEntryData, RangeData, SessionClientGenerated } from '@cdd/space/session/session'
+import type { ChangedNodeData, ExplorerEntryData, RangeData, SessionClientGenerated } from '@cdd/space/session/session'
 import { ChosenRules } from './chosen-rules'
 
 import type { FileBar } from './file-bar'
@@ -127,7 +127,7 @@ export class FilesGraph implements ChangesShown {
   }
 
   // The entries showing the nodes an edit of the graph changed are read again, never the trees whole.
-  async changedAt(changed: ChangedNode[]): Promise<void> {
+  async changedAt(changed: ChangedNodeData[]): Promise<void> {
     await this.tree.changedAt(changed)
   }
 

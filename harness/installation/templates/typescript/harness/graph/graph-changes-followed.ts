@@ -2,6 +2,10 @@
 // session.graph_changes_after, whatever number of panes follow it, telling each pane joined the nodes an edit changed,
 // such as a node a chat edits, so each reads again only those and a node shown in two panes changes in both.
 import { useEffect, useRef } from 'react';
+// The answers of session.graph_changes_after, as the installer writes them from the Python (GraphChanges, ChangedNode):
+// a node an edit changed, with its practice, the path it stood at and the path it stands at now, null once removed; and
+// where the change log stands, with the nodes changed past the position asked.
+import type { ChangedNodeData, GraphChangesData } from '../../space/session/session';
 
 // How long the page waits before asking again after a call that failed, so a server that is down is not asked in a loop.
 const RETRY_MILLISECONDS = 5000;
@@ -9,28 +13,15 @@ const RETRY_MILLISECONDS = 5000;
 // seconds before it answers none, so this only keeps a server that answers at once from being asked in a loop.
 const QUIET_MILLISECONDS = 1000;
 
-// A node an edit changed: its practice, the path it stood at, and the path it stands at now, null once removed.
-export interface ChangedNode {
-  practice: string;
-  path: string;
-  path_after: string | null;
-}
-
-// Where the change log stands, and the nodes changed past the position asked.
-export interface GraphChangesAnswer {
-  position: number;
-  changed: ChangedNode[];
-}
-
 // The session's call that waits past a position of its change log.
 export interface GraphChangesAsked {
-  graphChangesAfter(position: number): Promise<GraphChangesAnswer | null>;
+  graphChangesAfter(position: number): Promise<GraphChangesData | null>;
 }
 
 // What a pane does with the nodes an edit changed: reads again what shows them; and, when the change log cannot say
 // which nodes changed, as after the cdd server started again, the root of each practice it shows.
 export interface ChangesShown {
-  changedAt(changed: ChangedNode[]): Promise<void>;
+  changedAt(changed: ChangedNodeData[]): Promise<void>;
   rootsChanged(): Promise<void>;
 }
 
@@ -43,9 +34,11 @@ export class GraphChangesFollowed {
   #running: { isStopped: boolean } | null = null;
   #hasFailed = false;
 
+  // app names the app the page is in, as its failures say it, such as "the Graph app".
   constructor(
     private readonly asked: () => GraphChangesAsked,
     private readonly fail: (reason: string, doing: string) => void,
+    private readonly app: string,
   ) {}
 
   // Tells shown each change from now on, until the function answered is called; the newest shown it is handed.
@@ -82,18 +75,18 @@ export class GraphChangesFollowed {
   }
 
   // Tells every pane joined the nodes changed, or, with null, that the log cannot say which.
-  async #told(changed: ChangedNode[] | null): Promise<void> {
+  async #told(changed: ChangedNodeData[] | null): Promise<void> {
     await Promise.all([...this.#panes].map(({ shown }) => (changed ? shown.changedAt(changed) : shown.rootsChanged())));
   }
 
-  async #answered(position: number, running: { isStopped: boolean }): Promise<GraphChangesAnswer | null> {
+  async #answered(position: number, running: { isStopped: boolean }): Promise<GraphChangesData | null> {
     try {
       const answer = await this.asked().graphChangesAfter(position);
       if (typeof answer?.position !== 'number' || !Array.isArray(answer.changed)) throw new Error(`session.graph_changes_after answered no position and no nodes changed: ${JSON.stringify(answer)}`);
       this.#hasFailed = false;
       return answer;
     } catch (cause) {
-      if (!running.isStopped && !this.#hasFailed) this.fail(cause instanceof Error ? cause.message : String(cause), "Following the edits of the session's graph, calling session.graph_changes_after");
+      if (!running.isStopped && !this.#hasFailed) this.fail(cause instanceof Error ? cause.message : String(cause), `Following the edits of the session's graph in ${this.app}, calling session.graph_changes_after`);
       this.#hasFailed = true;
       return null;
     }

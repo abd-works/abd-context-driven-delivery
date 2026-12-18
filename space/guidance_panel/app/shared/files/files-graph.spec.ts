@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import type { RuleOnNodeData, NodeMetricData, ViolationData } from '@cdd/harness/graph/graph'
-import type { ExplorerEntryData, GuidanceSelectionData } from '@cdd/space/session/session'
+import type { ChangedNodeData, ExplorerEntryData, GuidanceSelectionData } from '@cdd/space/session/session'
 import type { WindowsData } from '@cdd/harness/windows/windows'
 
 import { isFailing, ruleTitleOf } from './files-graph'
@@ -143,10 +143,27 @@ class FakeFilesServer implements CddApi {
     }
   }
 
+  // The nodes each edit a chat made changed, in the order made: the change log's position is how many there are.
+  private readonly changeLog: ChangedNodeData[][] = []
+  private readonly changesWaiting: (() => void)[] = []
+
+  // A chat edits the session's graph: the call held open answers the nodes it changed.
+  chatEdited(changed: ChangedNodeData[]): void {
+    this.changeLog.push(changed)
+    this.changesWaiting.splice(0).forEach(answer => answer())
+  }
+
+  private async changesAfter(position: number): Promise<{ position: number; changed: ChangedNodeData[] }> {
+    if (position < 0) return { position: this.changeLog.length, changed: [] }
+    while (this.changeLog.length <= position) await new Promise<void>(resolve => this.changesWaiting.push(resolve))
+    return { position: this.changeLog.length, changed: this.changeLog.slice(position).flat() }
+  }
+
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.posts.push({ path, body })
-    // The session's change log, which no edit moves here: where it stands, then a call held open, as the server holds it.
-    if (path.endsWith('/graph-changes-after')) return (Number(body.position) < 0 ? { position: 0, changed: [] } : new Promise<never>(() => undefined)) as Result
+    // The session's change log, which only a chat's edit moves here (chatEdited): where it stands, then a call held open
+    // until an edit is past the position asked, as the server holds it.
+    if (path.endsWith('/graph-changes-after')) return (await this.changesAfter(Number(body.position))) as Result
     if (path.endsWith('/graph-trees') && this.treesAnswer !== undefined) return this.treesAnswer as Result
     if (path.endsWith('/graph-fix-prompt')) return this.fixPrompt as Result
     if (path === '/fix-sending/send') return { message: 'm-1', kind: 'fill', text: body.text, sent_at: 0, state: 'waiting', reason: '' } as Result
@@ -358,6 +375,23 @@ describe('Switch Files App To Graph View', () => {
       page.fileBar.show('folders')
       stop()
       expect([page.state.fileBar.view, page.fileBar.entries.map(entry => entry.path)]).toEqual(['folders', [STORY_MAP, TICKET_CODE, BOARD_CODE]])
+    })
+  })
+})
+
+describe('Follow An Edit Made In A Chat', () => {
+  // Fault 8 of the fourth judge of card 5257b958bc64, and card 17d7688e8ff0 B2: the graph list followed no edit of the
+  // graph, so a node a chat renamed stayed as it was in the list.
+  describe("with checkout-flow's graph shown", () => {
+    it('should read again only the practice root above a top node a chat renamed, never the trees whole', async () => {
+      const { page, server, stop } = await showingGraph()
+      const root = (page.state.graph.trees ?? [])[0].node
+      const before = server.posts.length
+      server.chatEdited([{ practice: root.practice, path: 'checkout', path_after: 'check-out' }])
+      await settled()
+      stop()
+      const read = server.posts.slice(before).map(post => post.path.split('/').pop())
+      expect([read.filter(call => call === 'graph-trees'), server.posts.slice(before).filter(post => post.path.endsWith('/graph-branch')).map(post => post.body.node_id)]).toEqual([[], [root.node_id]])
     })
   })
 })

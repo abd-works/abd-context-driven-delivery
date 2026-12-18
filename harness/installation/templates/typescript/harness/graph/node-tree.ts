@@ -5,7 +5,8 @@
 import type { ExplorerEntryData } from './graph';
 import type { DrawnEdits, NodePlaces } from './drawn-edits';
 import { ExplorerTrees } from './explorer-trees';
-import type { ChangedNode, ChangesShown } from './graph-changes-followed';
+import type { ChangesShown } from './graph-changes-followed';
+import type { ChangedNodeData } from '../../space/session/session';
 
 // The two reads of the session's graph a tree makes: its roots for the files listed, kept to a filter, and one node's
 // branch for the same files and filter, null when the graph no longer holds that node.
@@ -120,7 +121,7 @@ export class NodeTree implements ChangesShown {
 
   // Reads again the entries that show the nodes an edit changed, with every entry whose read again failed before: an
   // entry open stays open, so the tree keeps its open entries and where it is scrolled to.
-  async changedAt(changed: ChangedNode[]): Promise<void> {
+  async changedAt(changed: ChangedNodeData[]): Promise<void> {
     const stale = [...this.#stale].filter((nodeId) => this.trees.nodeOf(nodeId));
     await this.#readEachAgain([...entriesToReadAgain(this.trees, changed, this.drawn.places), ...stale]);
   }
@@ -180,7 +181,7 @@ export class NodeTree implements ChangesShown {
 // practice, the practice's root. An entry the trees do not show needs no read, since the tree reads it when it is
 // opened. Each entry is found by its practice and its path as the page's record of places names it now, only where it is
 // placed under its parent, never where a relationship shows it.
-export function entriesToReadAgain(trees: ExplorerTrees, changed: ChangedNode[], places: NodePlaces): string[] {
+export function entriesToReadAgain(trees: ExplorerTrees, changed: ChangedNodeData[], places: NodePlaces): string[] {
   const found = new Set<string>();
   for (const node of changed) {
     for (const path of pathsToReadAgain(node)) {
@@ -214,7 +215,7 @@ function rootOf(entries: ExplorerEntryData[], practice: string): ExplorerEntryDa
   return entries.find((entry) => !entry.edge && entry.node.practice === practice) ?? null;
 }
 
-function pathsToReadAgain({ path, path_after }: ChangedNode): string[] {
+function pathsToReadAgain({ path, path_after }: ChangedNodeData): string[] {
   if (path_after === path) return [path];
   const above = [parentOf(path)];
   return path_after === null ? above : [...above, parentOf(path_after)];

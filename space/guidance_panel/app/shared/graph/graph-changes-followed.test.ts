@@ -110,7 +110,7 @@ describe("a page following the edits of its session's graph", () => {
     const asked: number[] = [];
     const tree: string[] = [];
     const list: string[] = [];
-    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 8, changed: [changed('sell-books/fill-cart', 'sell-books/fill-basket')] }], asked), () => undefined);
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 8, changed: [changed('sell-books/fill-cart', 'sell-books/fill-basket')] }], asked), () => undefined, 'the Graph app');
     const treeJoined = followed.join(shownRecorded(tree));
     const listJoined = followed.join(shownRecorded(list));
     await settled();
@@ -121,7 +121,7 @@ describe("a page following the edits of its session's graph", () => {
 
   it('should ask where the change log stands, then wait past it', async () => {
     const asked: number[] = [];
-    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }], asked), () => undefined);
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }], asked), () => undefined, 'the Graph app');
     const joined = followed.join(shownRecorded([]));
     await settled();
     joined.leave();
@@ -130,7 +130,7 @@ describe("a page following the edits of its session's graph", () => {
 
   it('should tell the pane each node an edit past that position changed', async () => {
     const told: string[] = [];
-    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 8, changed: [changed('sell-books/fill-cart/add-book/add-one', null)] }], []), () => undefined);
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 8, changed: [changed('sell-books/fill-cart/add-book/add-one', null)] }], []), () => undefined, 'the Graph app');
     const joined = followed.join(shownRecorded(told));
     await settled();
     joined.leave();
@@ -140,7 +140,7 @@ describe("a page following the edits of its session's graph", () => {
   // From the review of card ad6c6621f2ec: the whole trees read again closed every open entry.
   it("should read each practice's root again once the log names no node past that position", async () => {
     const told: string[] = [];
-    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 9, changed: [] }], []), () => undefined);
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 9, changed: [] }], []), () => undefined, 'the Graph app');
     const joined = followed.join(shownRecorded(told));
     await settled();
     joined.leave();
@@ -149,10 +149,22 @@ describe("a page following the edits of its session's graph", () => {
 
   it("should read each practice's root again once the log went back before that position, as after the cdd server started again", async () => {
     const told: string[] = [];
-    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 3, changed: [changed('sell-books', 'sell-books')] }], []), () => undefined);
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 3, changed: [changed('sell-books', 'sell-books')] }], []), () => undefined, 'the Graph app');
     const joined = followed.join(shownRecorded(told));
     await settled();
     joined.leave();
     expect(told).toEqual(['roots']);
+  });
+
+  // Fault 9 of the fourth judge of card 5257b958bc64: cee31ab4b changed the failure's words from naming the Graph app to
+  // "the session's graph" alone, so the chat that is told could not tell which page failed.
+  it('should tell the first failure of the call, naming the app the page is in', async () => {
+    const failed: string[] = [];
+    const session = { graphChangesAfter: async () => { throw new Error('the cdd server is not running'); } } as unknown as SessionClientGenerated;
+    const followed = new GraphChangesFollowed(() => session, (reason, doing) => void failed.push(`${doing}: ${reason}`), 'the Graph app');
+    const joined = followed.join(shownRecorded([]));
+    await settled();
+    joined.leave();
+    expect(failed).toEqual(["Following the edits of the session's graph in the Graph app, calling session.graph_changes_after: the cdd server is not running"]);
   });
 });

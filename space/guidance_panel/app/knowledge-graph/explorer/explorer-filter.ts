@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
 import { reasonOf } from '@cdd/cdd-page-failures';
-import type { SessionClientGenerated } from '@cdd/space/session/session';
+import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
 import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, type PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { NodeTree, type TreeReadWith } from '@cdd/harness/graph/node-tree';
-import type { ChangedNode, ChangesShown } from '@cdd/harness/graph/graph-changes-followed';
+import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed';
 import type { LoadStatus } from './load-status';
 
 // What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
@@ -246,7 +246,7 @@ export class ExplorerFilter implements ChangesShown {
   }
 
   // The entries showing the nodes an edit changed are read again by the base tree, never the trees whole.
-  async changedAt(changed: ChangedNode[]): Promise<void> {
+  async changedAt(changed: ChangedNodeData[]): Promise<void> {
     await this.state.tree.changedAt(changed);
   }
 
