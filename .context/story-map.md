@@ -3091,7 +3091,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Observed: dragging a card within its lane or parent saves the new sibling order (`makeEpicDragHandlers`; stories.ts `reorderEpics`, `reorderSubEpics`, `reorderStories`).
 - Observed: dropping a Story on another SubEpic, or a SubEpic on another Epic, moves it there with everything under it (`StoryMapModel.moveStory`, `moveSubEpic`).
 - Observed: an empty Epic or SubEpic accepts a dropped node (`makeEmptyParentDropZone`).
-- Observed: the dragged card shows full-size at the spot it would land, with no browser drag image (`useDragVisuals`, `computeDisplayIds`, `suppressNativeDragImage`).
+- Observed: the dragged card shows full-size at the spot it would land, with no browser drag image (`useDragVisuals`, the base's `movedInList`, `suppressNativeDragImage`).
 - Built (graph-fixes, 2026-12-06): an epic, sub-epic or story dropped in the Story UI is saved to the session's story map file through the cdd server, which writes only the moved node's lines: its heading and everything under it are cut and put back before the node it now goes before, every other line staying as written (commit 630b403c7, `moved_lines.py`, `opened_story_map.py`).
 - Built (graph-fixes, 2026-12-06): each dropped node stays where it landed, outlined thinly, until its own save answers, so a second drag made before the first save answers does not put the first node back; a failed save draws the node where it was (commits 02fc65441 and 630b403c7, `story-map-views.tsx`; `build-expand-rearrange-and-plan-story-map.story.ui.spec.ts`).
 

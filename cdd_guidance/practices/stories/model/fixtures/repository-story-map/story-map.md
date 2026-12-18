@@ -985,7 +985,7 @@ Observed: An Epic with no SubEpics or a SubEpic with no Stories accepts a dragge
 
 ### (S) Story Designer --> See Full-Size Drop Preview While Dragging
 
-Observed: While dragging, the card itself shows full-size, greyed and dashed, at the spot it would land and its siblings shift around it, with no floating browser drag image (stories-client.tsx `useDragVisuals`, `computeDisplayIds`, `suppressNativeDragImage`).
+Observed: While dragging, the card itself shows full-size, greyed and dashed, at the spot it would land and its siblings shift around it, with no floating browser drag image (stories-client.tsx `useDragVisuals`, the base's `movedInList`, `suppressNativeDragImage`).
 
 ## (E) Plan Increments
 ### (S) Story Designer --> Add Increment
