@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { failures } from '../knowledge-graph/graph/graph-page';
+import { failures } from './page-failures';
 import { PanelSavingView } from './panel-saving-view';
 
 describe('What a pane of the guidance page says of its edits', () => {

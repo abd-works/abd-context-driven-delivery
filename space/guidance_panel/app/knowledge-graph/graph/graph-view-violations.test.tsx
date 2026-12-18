@@ -5,7 +5,7 @@ import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './graph-view-fixtures';
 import { NodeGraphViews } from '../../shared/graph/node-graph-views';
-import type { NodeEditing } from './node-graph-view';
+import type { NodeEditing } from '../../shared/graph/node-graph-view';
 
 const MAP = '.context/story-map.md';
 const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };

@@ -33,7 +33,7 @@ import { useExplorerFilter } from '../../../../space/guidance_panel/app/knowledg
 import { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { NodeTree } from '@cdd/harness/graph/node-tree'
 import { useLoadStatus } from '../../../../space/guidance_panel/app/knowledge-graph/explorer/load-status'
-import { failures } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
+import { failures } from '../../../../space/guidance_panel/app/shared/page-failures'
 
 const STORY_MAP = '.context/story-map.md'
 

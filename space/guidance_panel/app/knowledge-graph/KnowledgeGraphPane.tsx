@@ -7,7 +7,7 @@ import { useGraphLoad } from './explorer/graph-load';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
 import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
 import { GraphView } from './graph/GraphView';
-import type { NodeEditing } from './graph/node-graph-view';
+import type { NodeEditing } from '../shared/graph/node-graph-view';
 import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';

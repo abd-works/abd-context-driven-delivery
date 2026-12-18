@@ -6,7 +6,7 @@ import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './graph-view-fixtures';
 import { NodeGraphViews } from '../../shared/graph/node-graph-views';
-import type { NodeEditing } from './node-graph-view';
+import type { NodeEditing } from '../../shared/graph/node-graph-view';
 
 const FILE = '.context/story-map.md';
 const EDITING: NodeEditing = { views: new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };

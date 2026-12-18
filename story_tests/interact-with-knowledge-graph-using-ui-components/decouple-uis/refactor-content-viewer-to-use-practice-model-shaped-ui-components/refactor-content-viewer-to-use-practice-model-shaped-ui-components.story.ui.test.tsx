@@ -22,13 +22,6 @@ import { NodeEditorPane } from '../../../../space/guidance_panel/app/node-editor
 
 vi.mock('@monaco-editor/react', () => ({ default: ({ value }: { value: string }) => <pre data-testid="source-text">{value}</pre> }))
 
-// The Node Editor sends its edits through the page's one way to its server (graph-page's api): here the same fake server
-// the Content Viewer reads from, so a rename entered in the Node Editor reaches the server the test answers it from.
-const served = vi.hoisted(() => ({ api: null as CddApi | null }))
-vi.mock('../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page', async (original) => ({
-  ...(await original<Record<string, unknown>>()),
-  api: { post: (path: string, body?: Record<string, unknown>) => served.api!.post(path, body) },
-}))
 
 const STORY_MAP = '.context/story-map.md'
 const MAP_LINES = ['# (E) Sell Books', '', '## (E) Fill Cart', '', '### (S) Customer --> Add one book', '', 'The Customer puts a Book in the Cart.']
@@ -99,7 +92,6 @@ const answered = (edit: Partial<BatchAnsweredData['edits'][number]>, failed = fa
 // The Content Viewer beside the Node Editor on one page, the story Add one book chosen in the Content Viewer and Edit
 // pressed on it, so the Node Editor edits it.
 async function editedBeside(server: StoryMapServer): Promise<FilesPage> {
-  served.api = server
   const page = new FilesPage(server, linkTo('checkout-flow'), () => undefined, vi.fn())
   page.store.change(() => ({ isListing: false, entries: [{ path: STORY_MAP, exists: true }] as never }))
   render(

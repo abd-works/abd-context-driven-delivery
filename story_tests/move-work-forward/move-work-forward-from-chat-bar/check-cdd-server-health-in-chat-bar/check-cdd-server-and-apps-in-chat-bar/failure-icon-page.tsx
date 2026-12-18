@@ -15,7 +15,7 @@ import { afterAll, beforeAll, expect, vi } from 'vitest'
 
 import { FailureIconView } from '../../../../../space/guidance_panel/app/failure-icon-view'
 import { FailuresPaneView } from '../../../../../space/guidance_panel/app/failures-pane-view'
-import { failures } from '../../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
+import { failures } from '../../../../../space/guidance_panel/app/shared/page-failures'
 
 export { failures }
 

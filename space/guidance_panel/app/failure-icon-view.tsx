@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useShownFailures } from './failures-pane-view';
-import type { GraphFailures } from './knowledge-graph/graph/graph-failures';
+import type { GraphFailures } from './shared/graph-failures';
 import type { FilesPage } from './shared/files/files-page';
 
 // The guidance panel's error icon, the one place a window's failure shows until the person asks for more (the person,

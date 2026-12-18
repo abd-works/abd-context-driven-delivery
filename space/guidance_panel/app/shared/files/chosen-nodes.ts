@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { GraphClientGenerated, blankExplorerEntryData, type BatchAnsweredData, type ExplorerEntryData, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
+import type { CddApi } from '@cdd/cdd-shared'
 import type { RangeData } from '@cdd/space/session/session'
 
 import { ReadAgainOnAnswer, type SaidSending } from '@cdd/harness/graph/drawn-edits'
@@ -67,6 +68,11 @@ export class ChosenNodes {
   private readonly edits: ReadAgainOnAnswer<ExplorerTrees>
   // The chosen nodes and the node the Node Editor edits, followed by their places through edits made elsewhere.
   private readonly following: ShownNodesFollowed
+
+  // The page's way to its server, which the Node Editor sends the edits of the node it edits through.
+  get api(): CddApi {
+    return this.page.api
+  }
 
   // showViewer turns the Content Viewer on when it is off, so a node pressed always shows; showEditor turns the Node
   // Editor on, as Edit on a node does.

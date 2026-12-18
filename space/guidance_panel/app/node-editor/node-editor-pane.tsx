@@ -3,8 +3,7 @@ import type { ChosenNodes } from '../shared/files/chosen-nodes';
 import type { WindowSync } from '../shared/sync/window-sync';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { PaneSync } from '@panes-app/pane-actions';
-import { api } from '../knowledge-graph/graph/graph-page';
-import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views';
+import { NODE_EDITOR_NODE_VIEWS } from './practice-node-views';
 import { NodeEditorView } from './node-editor-view';
 import { PanelSavingView } from '../shared/panel-saving-view';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
@@ -29,7 +28,7 @@ export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: Wind
       </PaneSync>
       {edited?.node ? (
         <>
-          <NodeEditorView node={edited.node} editing={{ views: NODE_VIEWS, api, sending: nodes.editorSending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), caught }} />
+          <NodeEditorView node={edited.node} editing={{ views: NODE_EDITOR_NODE_VIEWS, api: nodes.api, sending: nodes.editorSending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), caught }} />
           <PanelSavingView saving={nodes.editorSending.saving} pane="Node Editor" />
         </>
       ) : (

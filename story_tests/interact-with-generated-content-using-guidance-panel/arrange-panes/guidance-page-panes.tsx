@@ -16,7 +16,7 @@ import { PaneTogglesView } from '@panes-app/pane-toggles-view'
 
 import { FailureIconView } from '../../../space/guidance_panel/app/failure-icon-view'
 import { GuidancePanel } from '../../../space/guidance_panel/app/guidance-panel'
-import { GraphFailures } from '../../../space/guidance_panel/app/knowledge-graph/graph/graph-failures'
+import { GraphFailures } from '../../../space/guidance_panel/app/shared/graph-failures'
 import type { PageApi } from '../../../space/guidance_panel/app/page-api'
 import { PageLink } from '../../../space/guidance_panel/app/page-link'
 

@@ -3,7 +3,7 @@ import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
-import type { NodeEditing } from './node-graph-view';
+import type { NodeEditing } from '../../shared/graph/node-graph-view';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { NodeGraphViews } from '../../shared/graph/node-graph-views';
 import { NODE_VIEWS } from './practice-node-views';

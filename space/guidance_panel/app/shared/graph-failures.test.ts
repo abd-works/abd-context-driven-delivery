@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { chatOfPage, type CddApi } from '@cdd/cdd-shared';
 
-import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED } from '../../shared/files/failure-fixes';
+import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED } from './files/failure-fixes';
 
 import { GraphFailures } from './graph-failures';
 

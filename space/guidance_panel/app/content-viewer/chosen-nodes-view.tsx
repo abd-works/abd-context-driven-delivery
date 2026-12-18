@@ -7,7 +7,7 @@ import { PanelSavingView } from '../shared/panel-saving-view'
 import type { SessionFileData } from '@cdd/space/session/session'
 
 import { CONTENT_VIEWER_NODE_VIEWS } from './practice-node-views'
-import { filesPageEditing, NodeNameView } from '../knowledge-graph/graph/node-name-view'
+import { filesPageEditing, NodeNameView } from '../shared/graph/node-name-view'
 
 import { FileCommentsActions, type CommentLines } from '../shared/files/file-comments-actions'
 import type { PressedNode } from '../shared/files/chosen-nodes'

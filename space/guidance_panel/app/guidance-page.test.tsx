@@ -831,7 +831,7 @@ describe('the guidance page that meets a failure', () => {
   // Card c6003285135f: repeats of one failure are one line with how often it was met, not a line for each time.
   it('should show a failure met twice once, with how many times it was met', async () => {
     const { FailuresPaneView } = await import('./failures-pane-view');
-    const { GraphFailures } = await import('./knowledge-graph/graph/graph-failures');
+    const { GraphFailures } = await import('./shared/graph-failures');
     const failures = new GraphFailures({ post: async () => null }, '');
     failures.fail('Reading the progress failed: the server stopped', 'Reading the progress');
     failures.fail('Reading the progress failed: the server stopped', 'Reading the progress');

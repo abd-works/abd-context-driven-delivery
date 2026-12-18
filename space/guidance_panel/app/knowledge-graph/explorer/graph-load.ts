@@ -1,7 +1,8 @@
 import { useRef, type MutableRefObject } from 'react';
 import type { ExplorerFilter } from './explorer-filter';
 import { reasonOf } from '@cdd/cdd-page-failures';
-import { api, failures } from '../graph/graph-page';
+import { api } from '../graph/graph-page';
+import { failures } from '../../shared/page-failures';
 import type { LoadStatus } from './load-status';
 
 // Each load of the pane's graph: the trees of the session open in the page, for the files the page lists, holding only

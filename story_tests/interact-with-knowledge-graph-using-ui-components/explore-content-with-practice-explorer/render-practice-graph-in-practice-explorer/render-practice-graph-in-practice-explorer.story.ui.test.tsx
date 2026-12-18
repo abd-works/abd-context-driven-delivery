@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { FailureIconView } from '../../../../space/guidance_panel/app/failure-icon-view'
 import { GuidancePanel } from '../../../../space/guidance_panel/app/guidance-panel'
-import { failures } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
+import { failures } from '../../../../space/guidance_panel/app/shared/page-failures'
 import { KnowledgeGraphPane, PANEL_WAIT_LIMIT_MS } from '../../../../space/guidance_panel/app/knowledge-graph/KnowledgeGraphPane'
 import { pageApi } from '../../../../space/guidance_panel/app/page-api'
 import { PageLink } from '../../../../space/guidance_panel/app/page-link'

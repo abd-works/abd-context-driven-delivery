@@ -1,7 +1,7 @@
 import { ChatToldFailures, type FailureFixData } from '@cdd/cdd-page-failures';
 import type { CddApi } from '@cdd/cdd-shared';
 
-import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED, metNext } from '../../shared/files/failure-fixes';
+import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED, metNext } from './files/failure-fixes';
 
 // One failure the failure pane shows, how many times the page met it while it showed, when the page first met it among
 // every failure of the page (metNext), and the stage the chat reports of its fix: '' until the chat reports one, then

@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useSyncExternalStore } from 'react';
 
-import type { GraphFailures, ShownPageFailure } from './knowledge-graph/graph/graph-failures';
+import type { GraphFailures, ShownPageFailure } from './shared/graph-failures';
 import { CopyForAiButton, FailureBandView, FixStageGlyph, RepeatCount, stageLookOf, type FailureTone } from './shared/files/failure-band-view';
 import type { ShownFailure } from './shared/files/failure-fixes';
 import type { FilesPage } from './shared/files/files-page';

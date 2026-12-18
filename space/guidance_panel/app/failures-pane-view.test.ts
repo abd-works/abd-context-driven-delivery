@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { newestTone } from './failures-pane-view'
-import type { ShownPageFailure } from './knowledge-graph/graph/graph-failures'
+import type { ShownPageFailure } from './shared/graph-failures'
 import type { ShownFailure } from './shared/files/failure-fixes'
 
 const pageFailure = (met: number, fixStage: string): ShownPageFailure => ({ failure: `page ${met}`, count: 1, met, fixStage })

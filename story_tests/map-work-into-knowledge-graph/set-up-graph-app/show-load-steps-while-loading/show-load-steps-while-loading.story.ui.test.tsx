@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { KnowledgeGraphPane } from '../../../../space/guidance_panel/app/knowledge-graph/KnowledgeGraphPane'
-import { failures } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
+import { failures } from '../../../../space/guidance_panel/app/shared/page-failures'
 import { pageApi } from '../../../../space/guidance_panel/app/page-api'
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'

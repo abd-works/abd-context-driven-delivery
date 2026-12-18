@@ -13,7 +13,7 @@ import { FilesPage } from '../shared/files/files-page';
 import { linkTo } from '../shared/files/panel-of-files';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './graph/graph-view-fixtures';
-import { failures } from './graph/graph-page';
+import { failures } from '../shared/page-failures';
 import type { BatchAnsweredData, ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
 import type { FileEntryData, GuidanceSelectionData } from '@cdd/space/session/session';
 import { useFilesState } from '../shared/files/use-files-state';
@@ -22,7 +22,7 @@ import type { Monaco } from '@monaco-editor/react';
 import type { SourceCallout } from '../shared/source/source-callouts';
 import { FoldKeys, VS_CODE_FOLD_KEYS } from '../shared/source/source-folding';
 import { NodeGraphViews } from '../shared/graph/node-graph-views';
-import type { NodeEditing } from './graph/node-graph-view';
+import type { NodeEditing } from '../shared/graph/node-graph-view';
 
 // The files the page lists, which the Knowledge Graph reads the session's graph for.
 const PAGE_FILES = ['src'];

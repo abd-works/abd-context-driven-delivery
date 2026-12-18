@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
-import { NodeAddView } from '../knowledge-graph/graph/node-add-view';
-import { NameInput, type NodeEditing } from '../knowledge-graph/graph/node-graph-view';
-import { added, childAddings, editFailed, renamed } from '../knowledge-graph/graph/node-edits';
+import { NodeAddView } from '../shared/graph/node-add-view';
+import { NameInput, type NodeEditing } from '../shared/graph/node-graph-view';
+import { added, childAddings, editFailed, renamed } from '../shared/graph/node-edits';
 import { NodeCommentView } from '../shared/files/node-comment-view';
 
 // The node's own values, drawn by its practice's generated whole view over its generated client, holding what the graph

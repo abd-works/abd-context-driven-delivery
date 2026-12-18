@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { SavingView } from '@cdd/harness/graph/node-edits-views';
 import type { Saving } from '@cdd/harness/graph/drawn-edits';
 
-import { failures } from '../knowledge-graph/graph/graph-page';
+import { failures } from './page-failures';
 
 // What a pane of the guidance page says of the edits it sent: Saving and Saved in the pane, as every node view says
 // them (SavingView), and nothing else there. An edit not saved, and what a save left for the person to look at, such as

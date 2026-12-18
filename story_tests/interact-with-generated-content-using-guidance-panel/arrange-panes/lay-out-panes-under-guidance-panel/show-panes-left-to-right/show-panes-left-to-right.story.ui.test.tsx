@@ -9,7 +9,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import type { GuidancePanel } from '../../../../../space/guidance_panel/app/guidance-panel'
-import type { GraphFailures } from '../../../../../space/guidance_panel/app/knowledge-graph/graph/graph-failures'
+import type { GraphFailures } from '../../../../../space/guidance_panel/app/shared/graph-failures'
 import { CONTENT_VIEWER, FILE_EXPLORER, GRAPH_FIXES, KNOWLEDGE_GRAPH, NODE_EDITOR, PanesServer, REPO, STORY_UI, openPage, pane, sharesShown, titlesShown } from '../../guidance-page-panes'
 
 // One scenario's steps share the page they draw, each step an it, so the Knowledge Graph reads the story and scenario

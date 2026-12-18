@@ -1,5 +1,5 @@
 import { GuidancePanel } from './guidance-panel';
-import { failures } from './knowledge-graph/graph/graph-page';
+import { failures } from './shared/page-failures';
 import { pageApi } from './page-api';
 import { PageLink } from './page-link';
 

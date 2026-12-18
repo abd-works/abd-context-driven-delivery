@@ -5,10 +5,10 @@ import type { NodeEntered } from '@cdd/harness/graph/node-view';
 import type { TreeSending } from '@cdd/harness/graph/explorer-trees';
 import type { TreePlace } from '@cdd/harness/graph/explorer-trees';
 import { NodeAddView } from './node-add-view';
-import { NodeRemoveView } from '../../shared/node-remove-view';
+import { NodeRemoveView } from '../node-remove-view';
 import type { NodePlace } from '@cdd/cdd-node-kinds';
 import { added, childAddings, creationAddings, editFailed, moved, NodeEditRefused, removed, type ChildAdding } from './node-edits';
-import type { NodeGraphViews } from '../../shared/graph/node-graph-views';
+import type { NodeGraphViews } from './node-graph-views';
 
 // What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
 // draws it on the trees at once and reads them again once it answers; where the tree offers the ✎ on an entry, what it

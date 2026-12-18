@@ -18,7 +18,7 @@ import type { SessionData } from '@cdd/space/session/session'
 
 import { GuidancePanel } from '../../../space/guidance_panel/app/guidance-panel'
 import { GuidancePanelView } from '../../../space/guidance_panel/app/guidance-panel-view'
-import { GraphFailures } from '../../../space/guidance_panel/app/knowledge-graph/graph/graph-failures'
+import { GraphFailures } from '../../../space/guidance_panel/app/shared/graph-failures'
 import type { PageApi } from '../../../space/guidance_panel/app/page-api'
 import { PageLink } from '../../../space/guidance_panel/app/page-link'
 import { PageLook } from '../../../space/guidance_panel/app/shared/page-look'

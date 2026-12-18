@@ -2,7 +2,7 @@ import type { BatchEdit } from '@cdd/cdd-shared';
 import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
 import type { NodeEntry } from '@cdd/harness/graph/node-view';
 import { GraphClientGenerated, blankExplorerEntryData } from '@cdd/harness/graph/graph';
-import { failures } from './graph-page';
+import { failures } from '../page-failures';
 import type { TreeDrawing, TreePlace } from '@cdd/harness/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
 

@@ -5,7 +5,7 @@ import { SessionsView } from '@session-app/sessions-view';
 
 import { FailureIconView } from './failure-icon-view';
 import type { GuidancePanel } from './guidance-panel';
-import type { GraphFailures } from './knowledge-graph/graph/graph-failures';
+import type { GraphFailures } from './shared/graph-failures';
 import type { RightPanel } from './right-panel';
 import { LookToggleView } from './look-toggle-view';
 import type { PageLook } from './shared/page-look';

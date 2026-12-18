@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { FailureIconView } from '../../../../space/guidance_panel/app/failure-icon-view'
 import { FailuresPaneView } from '../../../../space/guidance_panel/app/failures-pane-view'
-import { failures } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
+import { failures } from '../../../../space/guidance_panel/app/shared/page-failures'
 import { KnowledgeGraphPane } from '../../../../space/guidance_panel/app/knowledge-graph/KnowledgeGraphPane'
 import { pageApi } from '../../../../space/guidance_panel/app/page-api'
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'

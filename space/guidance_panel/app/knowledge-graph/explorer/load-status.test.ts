@@ -5,7 +5,8 @@ import type { PageShown } from '@cdd/cdd-browser-api';
 import { PROGRESS_FAILING_REPORT_MS, PROGRESS_READ_MS, ProgressFollowed, ProgressReads, type LoadStatus } from './load-status';
 
 const mocks = vi.hoisted(() => ({ post: vi.fn(), fail: vi.fn() }));
-vi.mock('../graph/graph-page', () => ({ api: { post: mocks.post }, failures: { fail: mocks.fail } }));
+vi.mock('../graph/graph-page', () => ({ api: { post: mocks.post } }));
+vi.mock('../../shared/page-failures', () => ({ failures: { fail: mocks.fail } }));
 
 // The status the reads log into: only the lines it was given are kept.
 class LoggedLines {
