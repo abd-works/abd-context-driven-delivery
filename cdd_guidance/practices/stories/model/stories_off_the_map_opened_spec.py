@@ -64,6 +64,18 @@ ASTRAY = {
 }
 
 
+# A sub-epic's browser story test that writes each story of Fill Cart in a test.describe of its own, one of them Pay By
+# Card, which the map holds under Pay For Books since it was moved there, as Maintain Tickets' browser test kept Nest
+# Backlog Items once the map put that story under Manage Backlog (2026-12-18).
+SUB_EPIC_TEST = "story_tests/sell-books/fill-cart/fill-cart.story.ui.spec.ts"
+MOVED_ON_THE_MAP = {
+    ".context/story-map.md": "# Story Map - Bookshop\n\n# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book\n\n## (E) Pay For Books\n\n### (S) Shopper --> Pay By Card\n",
+    ADD_BOOK: FILES[ADD_BOOK],
+    SUB_EPIC_TEST: "import { test } from '@playwright/test'\n\ntest.describe('Add Book', () => {\n  test('Add one book', async () => {})\n})\n\n"
+    "test.describe('Pay By Card', () => {\n  test('Pay for one book by card', async () => {})\n})\n",
+}
+
+
 class _Page:
     """The Graph app's page opened on the bookshop, by its names alone."""
 
@@ -141,3 +153,40 @@ with description("story tests a story's own folder does not hold, on the Graph a
 
     with it("should draw no second story for the story on the map a scenario left in that folder names"):
         expect([node.path for node in self.reading.in_graph.nodes("Story") if node.name == "Add Book"]).to(equal(["sell-books/fill-cart/add-book"]))
+
+
+with description("a sub-epic's browser story test writing a story the map holds under another sub-epic, on the Graph app's page opened by names") as self:
+    with before.all:
+        self.page = _Page(MOVED_ON_THE_MAP)
+        self.page.opened("Epic", "sell-books")
+        self.fill_cart = _names(self.page.opened("SubEpic", "sell-books/fill-cart"))
+        self.page.opened("SubEpic", "sell-books/pay-for-books")
+        self.reading = self.page.project.graph.practices.named("stories").reading
+
+    with after.all:
+        projects_closed()
+
+    with it("should show under the sub-epic only the stories the story map holds there"):
+        expect(self.fill_cart).to(equal(["Add Book"]))
+
+    with it("should draw the moved story only where the story map holds it"):
+        expect([node.path for node in self.reading.in_graph.nodes("Story") if node.name == "Pay By Card"]).to(equal(["sell-books/pay-for-books/pay-by-card"]))
+
+
+with description("that browser story test read again after it changed, on the Graph app's page opened by names") as self:
+    with before.all:
+        self.page = _Page(MOVED_ON_THE_MAP)
+        self.page.opened("Epic", "sell-books")
+        self.page.opened("SubEpic", "sell-books/fill-cart")
+        self.page.project.call("graph.refresh", paths=[SUB_EPIC_TEST])
+        self.fill_cart = _names(self.page.opened("SubEpic", "sell-books/fill-cart"))
+        self.reading = self.page.project.graph.practices.named("stories").reading
+
+    with after.all:
+        projects_closed()
+
+    with it("should show under the sub-epic only the stories the story map holds there"):
+        expect(self.fill_cart).to(equal(["Add Book"]))
+
+    with it("should draw the moved story only where the story map holds it"):
+        expect([node.path for node in self.reading.in_graph.nodes("Story") if node.name == "Pay By Card"]).to(equal(["sell-books/pay-for-books/pay-by-card"]))

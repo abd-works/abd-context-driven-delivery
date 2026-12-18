@@ -604,6 +604,24 @@ with description("a saved graph"):
             saved.write_text(json.dumps(self.old), encoding="utf-8")
             expect(SavedGraphFile(self.root / "old-ux-names", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 14, not {SAVED_SHAPE_VERSION}")))
 
+    # Card 100e3cb8b7f8: shape 15 kept each story only a story test held, which f31996b19 stopped drawing, as a story
+    # off the map under the epic its test's folders named, so a server started on a graph saved before it went on
+    # drawing Nest Backlog Items under Maintain Tickets from that sub-epic's browser test (the person, 2026-12-18).
+    with context("in the shape saved before a story only a story test holds was drawn nowhere"):
+        with before.all:
+            story = {"node_id": "stories:Story:story_tests/shop/fill-cart/fill-cart.story.ui.spec.ts:Pay By Card", "name": "Pay By Card", "type": "Story",
+                     "practice": "stories", "file": "story_tests/shop/fill-cart/fill-cart.story.ui.spec.ts", "line": 5, "facts": {"not_on_story_map": True}}
+            self.off_the_map = {"version": 15, "overlays": [], "practices": {"stories": {"source_root": ".", "nodes": [story], "edges": []}}}
+
+        with it("should be refused by name"):
+            expect(lambda: SavedGraph.from_document(self.off_the_map, "graph.json")).to(raise_error(SavedGraphOutdated))
+
+        with it("should refuse its file with the shape it is in, so the next load reads the story map and its story files again"):
+            saved = self.root / "stories-off-the-map" / ".context" / "graph.json"
+            saved.parent.mkdir(parents=True)
+            saved.write_text(json.dumps(self.off_the_map), encoding="utf-8")
+            expect(SavedGraphFile(self.root / "stories-off-the-map", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 15, not {SAVED_SHAPE_VERSION}")))
+
     with context("in a folder where no graph is saved"):
         with it("should refuse to be read, saying no graph is saved there"):
             expect(SavedGraphFile(self.root / "nothing-saved", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("no graph is saved")))
