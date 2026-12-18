@@ -901,8 +901,11 @@ class TypeScriptToolset:
         ]
 
     def _routes(self, operations: list[AdapterMethod]) -> list[str]:
-        """One route for each tool, so the browser adapter and the server adapter meet at a path neither side writes."""
-        return [f"export const {self._routes_name}: CddRoute[] = [", *[line for operation in operations for line in operation.route_lines()], "]"]
+        """One route for each tool, so the browser adapter and the server adapter meet at a path neither side writes; and
+        each path by its operation's name, so a page that tells one call from another, such as its own reads, names the
+        operation and never writes a path by hand."""
+        paths = [f"export const {Name(self.slug).camel}Paths = {{", *[f"  {operation.name}: '{operation.route}'," for operation in operations], "} as const", ""]
+        return [*paths, f"export const {self._routes_name}: CddRoute[] = [", *[line for operation in operations for line in operation.route_lines()], "]"]
 
     def _identity_name(self) -> tuple[str, ...]:
         return next(filter(None, map(self.identity_of, self._tools)), ())

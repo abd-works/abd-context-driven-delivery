@@ -589,6 +589,10 @@ with description("a language adapter"):
             with it("should give each tool one path under its object and identity"):
                 expect(self.ticket).to(contain("path: '/ticket/:ticket/move-next'"))
 
+            with it("should name each tool's path by its operation, so a page tells its calls apart by the operation, never by a path written by hand"):
+                expect(self.ticket).to(contain("export const ticketPaths = {"))
+                expect(self.ticket).to(contain("  moveNext: '/ticket/:ticket/move-next',"))
+
             with it("should run the tool through the server adapter for the object the path names"):
                 expect(self.ticket).to(contain("TicketAdapter.fromRequest(cdd, request).moveNext()"))
 
