@@ -6,7 +6,7 @@ on the cdd server, says what a person selected or filtered in it (``publish``), 
 last asked (``since_each``, one ask for every window of a page). Which window follows which is decided here, never by a page: each window is synchronized as
 the parent, which drives the others, as a child, which follows the parent's selections, or is off, neither driving nor
 following (the person, 2026-12-16: "synch is parent, child or off thats it"). Every window that is not off follows
-every filter of another that is not off, since a filter is global across the windows.
+every filter and every node opened or closed of another that is not off, since both are global across the windows.
 """
 from __future__ import annotations
 
@@ -28,11 +28,14 @@ from harness.mcp.mcp_annotations import idempotent, mcp
 WINDOW_CLOSED_AFTER_SECONDS = 120.0
 # How many messages a project keeps for windows that ask late; a window further behind starts from the newest.
 KEPT_MESSAGES = 500
-# The topics a window publishes. A selection is followed from the parent alone; a filter from any window. The stages,
-# practices and formats selected need none: they are the session's guidance selection, which every window follows.
+# The topics a window publishes. A selection is followed from the parent alone; a filter, and the nodes a person opened
+# and closed in a window (opened), from any window, so a node opened or folded in one pane is opened or folded in every
+# pane synced with it, both ways (card 1a0d457442ba). The stages, practices and formats selected need none: they are the
+# session's guidance selection, which every window follows.
 SELECTION = "selection"
 FILTER = "filter"
-TOPICS = (SELECTION, FILTER)
+OPENED = "opened"
+TOPICS = (SELECTION, FILTER, OPENED)
 # What the hub tells a window when the windows changed since it last read them, or when it holds no such window, as
 # after the cdd server started again: the window joins again to read them. No window publishes it.
 WINDOWS_CHANGED = "windows"
@@ -43,7 +46,7 @@ CHILD = "child"
 OFF = "off"
 SYNCS = (PARENT, CHILD, OFF)
 # The kinds of UI that open as windows of their own and follow each other.
-WINDOW_KINDS = ("file-explorer", "content-viewer", "knowledge-graph", "node-editor", "practice-explorer")
+WINDOW_KINDS = ("file-explorer", "content-viewer", "knowledge-graph", "node-editor", "practice-explorer", "story-ui")
 # How many hex digits follow the kind in an id the hub gives a window, as knowledge-graph-3f9a1c.
 _ID_DIGITS = 6
 
@@ -105,7 +108,7 @@ class OpenWindow:
     @property
     @data_field
     def kind(self) -> str:
-        """One of WINDOW_KINDS: file-explorer, content-viewer, knowledge-graph, node-editor or practice-explorer."""
+        """One of WINDOW_KINDS: file-explorer, content-viewer, knowledge-graph, node-editor, practice-explorer or story-ui."""
         return self._kind
 
     @property
@@ -268,7 +271,7 @@ class Windows:
     @agent_tool
     @noSessionLog
     def join(self, window: str, kind: str, title: str) -> Windows:
-        """Open window, a UI of kind (file-explorer, content-viewer, knowledge-graph, node-editor or practice-explorer),
+        """Open window, a UI of kind (file-explorer, content-viewer, knowledge-graph, node-editor, practice-explorer or story-ui),
         titled title,
         among the project's windows, or say it is still open, keeping its sync. A window that opens while no window is
         the parent opens as the parent, so one window drives the others from the start; the parent that left joins as
@@ -300,7 +303,7 @@ class Windows:
     @agent_tool
     @noSessionLog
     def publish(self, window: str, topic: str, payload: str) -> Windows:
-        """Say what a person did in window: a selection or a filter (topic), with its payload as JSON. Answers the windows with the message's number as their version."""
+        """Say what a person did in window: a selection, a filter or the nodes opened and closed (topic), with its payload as JSON. Answers the windows with the message's number as their version."""
         if topic not in TOPICS:
             raise UnknownTopicError(topic)
         with self._lock:
@@ -318,8 +321,8 @@ class Windows:
     @noSessionLog
     def since_each(self, versions: dict[str, int]) -> dict[str, list[WindowMessage]]:
         """What each window of versions follows of what the other windows said after the version it gives: nothing while
-        it is off; a child, each selection of the parent; and a window that is not off, every filter of another that is
-        not off. Last, once the windows changed since a window last joined, or when no such window is open, as after the
+        it is off; a child, each selection of the parent; and a window that is not off, every filter and every change of
+        the nodes opened of another that is not off. Last, once the windows changed since a window last joined, or when no such window is open, as after the
         cdd server started again, a WINDOWS_CHANGED message, so it joins again to read them, and only then. One ask for
         every window of a page, whose panes asked once a second each. Asking keeps each window open."""
         with self._lock:

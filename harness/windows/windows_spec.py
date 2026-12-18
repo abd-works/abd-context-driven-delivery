@@ -121,6 +121,15 @@ with describe(Windows):
             self.windows.publish("explorer-1", "filter", "{}")
             expect(topics(self.windows.since_each({"graph-1": 0})["graph-1"])).to(equal([("explorer-1", "filter")]))
 
+        # Card 1a0d457442ba: a node opened or closed in one pane is opened or closed in every synced pane, both ways.
+        with it("should have the parent follow a child's nodes opened and closed"):
+            self.windows.publish("explorer-1", "opened", "{}")
+            expect(topics(self.windows.since_each({"graph-1": 0})["graph-1"])).to(equal([("explorer-1", "opened")]))
+
+        with it("should have a child follow the parent's nodes opened and closed"):
+            self.windows.publish("graph-1", "opened", "{}")
+            expect(topics(self.windows.since_each({"viewer-1": 0})["viewer-1"])[-1:]).to(equal([("graph-1", "opened")]))
+
     with describe("a window turned off"):
         with before.each:
             self.windows.choose_sync("viewer-1", OFF)
@@ -135,6 +144,14 @@ with describe(Windows):
 
         with it("should have no window follow its filter"):
             self.windows.publish("viewer-1", "filter", "{}")
+            expect(said(self.windows.since_each({"graph-1": 0})["graph-1"])).to(be_empty)
+
+        with it("should follow no node opened or closed in another window"):
+            self.windows.publish("graph-1", "opened", "{}")
+            expect(said(self.windows.since_each({"viewer-1": 0})["viewer-1"])).to(be_empty)
+
+        with it("should have no window follow the nodes opened and closed in it"):
+            self.windows.publish("viewer-1", "opened", "{}")
             expect(said(self.windows.since_each({"graph-1": 0})["graph-1"])).to(be_empty)
 
         with it("should follow the parent again once it is a child"):
@@ -387,6 +404,10 @@ with describe(Windows):
 
         with it("should hold the node editor"):
             expect("node-editor" in self.windows.kinds).to(equal(True))
+
+        # Card 1a0d457442ba: the Story UI pane has the same Parent, Child and Off toggle as every other pane.
+        with it("should hold the Story UI"):
+            expect("story-ui" in self.windows.kinds).to(equal(True))
 
     with describe("a window of a kind no UI is"):
         with it("should be refused an id"):
