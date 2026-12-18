@@ -200,7 +200,7 @@ The Stories practice's `client/`, a peer of `model/` (`.context/main-sketch.md`,
 
 ### **StoryEditorApp** <<application>>
 
-The *StoryEditorApp* is the Story Editor's composition root, moved from `stories/app` to `client/story_editor/`. The StoryEditorApp makes the *CddConnection*, builds the generated clients of the StoryMap, its Pane, the Session and the Graph, and mounts the *StoryEditorView* in its pane. *StoryMapApi* goes: calls, retries and a server that is down are the CddConnection's and the failure band's, as in every pane.
+The *StoryEditorApp* is the Story Editor's composition root, moved from `stories/app` to `client/story_editor/`, and from there to the panel's apps, `panel/apps/story_ui/` (2026-12-18). The StoryEditorApp makes the *CddConnection*, builds the generated clients of the StoryMap, its Pane, the Session and the Graph, and mounts the *StoryEditorView* in its pane. *StoryMapApi* goes: calls, retries and a server that is down are the CddConnection's and the failure band's, as in every pane.
 
 + StoryEditorApp(connection: CddConnection)
 ------

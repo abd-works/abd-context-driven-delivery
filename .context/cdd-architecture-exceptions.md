@@ -12,7 +12,7 @@ The seven checks:
 - **(f)** failures told on the panel's error icon only
 - **(g)** story tests in the CDD layout (`AGENTS.md`: one `{story}_story.test.py` per story, page tests `*.story.ui.test.tsx`, all in `story_tests/<epic>/<sub-epic>/`)
 
-Paths below are from the repository root. `app/` means `space/guidance_panel/app/`; `story-map/` means `cdd_guidance/practices/stories/client/story_editor/story-map/`.
+Paths below are from the repository root. `app/` means `space/guidance_panel/app/`; `story-map/` means `panel/apps/story_ui/story-map/`.
 
 ## Counts
 
@@ -89,7 +89,7 @@ Also: the story *Refactor KG App To Use Practice Model Shaped UI Components* (`.
 | (f2) | A rendering problem, such as JSON that is not valid, is drawn in the pane; this is likely the file's content, not a failure, so it is not counted | `app/content-viewer/file-view.tsx` 196 | | | guess |
 | g1-g4 | Four stories still have the three-file layout: Fold And Mark Code In Source View, Open Links In Place In Content Viewer, Read Files In Source View, Show Callouts Beside Content | `story_tests/read-files-in-content-viewer/...` (12 files) | `AGENTS.md` story test layout | small each (StoryTests card 3cdd95e037ef) | certain |
 
-## Story UI (`cdd_guidance/practices/stories/client/story_editor/story-map`)
+## Story UI (`panel/apps/story_ui/story-map`)
 
 (a) holds: every card is drawn on `StoriesNodeViewGenerated` (`story-map-views.tsx` 1637, 1680, 1742, 1829, 2135), and `StoryMapClient` composes the generated client (`story-map-client.ts` 102-113).
 

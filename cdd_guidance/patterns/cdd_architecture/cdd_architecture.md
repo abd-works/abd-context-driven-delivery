@@ -63,7 +63,7 @@ Every presentation is built from the start, even when empty, so adding bespoke r
 ### Where today's code differs
 
 - A practice's layer 4 files and its generated base view are in its web package's `generated/` folder, `cdd_guidance/practices/stories/web/generated/`, which git ignores; apps import them as `@practices/stories/web/generated/...`, and they reach what every practice shares (the base node view, the connection, the shared views) in `.claude/language-adapters/typescript/` as `@cdd/...`. The presentation folders of every app are there, each holding an empty `index.ts`, but no app imports them yet.
-- Layer 6 does not exist as folders; the Story UI's is inside `cdd_guidance/practices/stories/client/story_editor/`, with the whole app.
+- The Story UI is the one app in `panel/apps/` so far (`panel/apps/story_ui/`); its presentation of Stories nodes is in `cdd_guidance/practices/stories/web/story_ui/`. The Knowledge Graph, the File Explorer and the Content Viewer are still in `space/guidance_panel/app/`.
 - Loading, expanding and collapsing are written in each app (`graph-load.ts` and the explorer classes in the Knowledge Graph; `story-map-client.ts` and `story-map-node-reading.ts` in the Story UI), not in the base.
 - The base's override points (`NodeViewParts`) cover only the saving view, the read view and what the person entered.
 - Each node's own generated view (`StoryViewGenerated`) is used by no app.
