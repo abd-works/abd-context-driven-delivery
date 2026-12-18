@@ -881,7 +881,8 @@ with description("a language adapter"):
             # From the fourth judge of card 5257b958bc64: the adapter knew an add's place by the argument's name, "before",
             # so a tool's own argument of that name was left out of its form, and a place the base names otherwise asked for.
             with context("with a tool of its own that takes an argument called before, which the base does not mark as a place"):
-                with it("should ask for it in the tool's form, since only the base's mark says an argument is a place"):
+                # The made-up install writes every file of the install to disk, so it is made once for the examples here.
+                with before.all:
                     from cdd_guidance.practices.stories.model.story_map import Epic
 
                     @agent_toolset
@@ -892,8 +893,10 @@ with description("a language adapter"):
                             """Note text before the line at before."""
                             return self
 
-                    views = next(path for path in _install_made_up(NotedEpic) if path.name == "noted-epic-views.tsx").read_text(encoding="utf-8")
-                    expect(views).to(contain("{ name: 'before', label: 'Before', kind: 'text', isRequired: false }"))
+                    self.noted_views = next(path for path in _install_made_up(NotedEpic) if path.name == "noted-epic-views.tsx").read_text(encoding="utf-8")
+
+                with it("should ask for it in the tool's form, since only the base's mark says an argument is a place"):
+                    expect(self.noted_views).to(contain("{ name: 'before', label: 'Before', kind: 'text', isRequired: false }"))
 
             # From the review of card 4b1c03dc98d6: a child whose tool needed an argument nothing gave was left out of the
             # + without a word, so the person never saw the child and nobody knew why.
