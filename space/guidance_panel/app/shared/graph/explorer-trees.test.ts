@@ -125,3 +125,32 @@ describe('the explorer trees kept to what the guidance panel shows', () => {
     });
   });
 });
+
+// The judge of card 17d7688e8ff0, F3: finding an entry by its place or by its id where it is placed, written in the
+// Knowledge Graph app (places-followed.ts) and in the base's open nodes, is written once in the trees.
+describe('the explorer trees found by place', () => {
+  const at = (nodeId: string, practice: string, path: string, children: ExplorerEntryData[] = [], type = 'Story', edge: string | null = null): ExplorerEntryData =>
+    ({ node: { node_id: nodeId, name: nodeId, type, practice, path, source: null }, label: nodeId, children, rules: [], rule_texts: {}, metrics: [], warnings: [], edge, children_left_out: 0 }) as unknown as ExplorerEntryData;
+  const linked = at('id:fill-cart', 'stories', 'sell-books/fill-cart', [], 'Story', 'demonstrates');
+  const trees = new ExplorerTrees([
+    at('stories', 'stories', '', [at('area:story-map', 'stories', '', [at('id:sell-books', 'stories', 'sell-books', [at('id:fill-cart', 'stories', 'sell-books/fill-cart')])], 'Area')], 'Practice'),
+    at('ux', 'ux', '', [at('id:cart', 'ux', 'cart', [linked], 'Screen')], 'Practice'),
+  ]);
+
+  it('should answer the ids of the entries at the places named, of their practice only', () => {
+    expect(trees.idsAt([{ practice: 'stories', path: 'sell-books/fill-cart' }, { practice: 'ux', path: 'sell-books' }])).toEqual(['id:fill-cart', 'id:fill-cart']);
+  });
+
+  it('should answer the keys of the entries above each place, the practice root and an area holding it included', () => {
+    expect(trees.keysAbove([{ practice: 'stories', path: 'sell-books/fill-cart' }])).toEqual(['stories', 'area:story-map', 'id:sell-books']);
+  });
+
+  it('should answer no ids and no keys for no places', () => {
+    expect([trees.idsAt([]), trees.keysAbove([])]).toEqual([[], []]);
+  });
+
+  it('should find the entry of a node where it is placed under its parent, never where a relationship shows it', () => {
+    const relinked = new ExplorerTrees([at('ux', 'ux', '', [at('id:cart', 'ux', 'cart', [linked], 'Screen')], 'Practice'), ...trees.entries.slice(0, 1)]);
+    expect([relinked.placedEntryOf('id:fill-cart')?.edge, relinked.placedEntryOf('id:nothing')]).toEqual([null, null]);
+  });
+});

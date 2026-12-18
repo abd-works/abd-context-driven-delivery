@@ -6,7 +6,6 @@ import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filt
 import { useGraphLoad } from './explorer/graph-load';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
 import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
-import { idsAt, keysAbove } from './explorer/places-followed';
 import { GraphView } from './graph/GraphView';
 import type { NodeEditing } from './graph/node-graph-view';
 import { NODE_VIEWS } from './graph/practice-node-views';
@@ -118,8 +117,8 @@ function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShow
   useEffect(() => nodes.acceptRules((nodeId) => held.rulesHeldBy(nodeId)), [nodes, held, ids.join('\n')]);
   // The nodes a file holds that a pane of this page this one follows selected: marked, and the entries above them opened.
   const { placesFollowed } = following;
-  const marked = [...ids, ...idsAt(trees.entries, placesFollowed)];
-  const opening = keysAbove(trees.entries, placesFollowed);
+  const marked = [...ids, ...trees.idsAt(placesFollowed)];
+  const opening = trees.keysAbove(placesFollowed);
   return (
     <div className="split">
       <GraphView

@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { ReadFailedView } from '../../cdd-views'
-import type { NodePlaces, Saving } from './drawn-edits'
+import { pathMoved, type NodePlaces, type Saving } from './drawn-edits'
 import { useEditSending, type EditOptions } from './node-edits-views'
 
 // What the person entered in a node's view: a value typed into one of its fields, or the values of an operation run.
@@ -114,7 +114,7 @@ export class RefusedEntries {
   // The node at from, with every node under it, is at to now: its entries are kept there.
   #moved(from: string, to: string): void {
     for (const [place, fields] of [...this.#kept]) {
-      const now = place === from ? to : place.startsWith(`${from}/`) ? `${to}${place.slice(from.length)}` : place
+      const now = pathMoved(place, from, to)
       if (now === place) continue
       this.#kept.delete(place)
       this.#kept.set(now, fields)

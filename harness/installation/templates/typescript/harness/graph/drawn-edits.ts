@@ -8,6 +8,21 @@
 
 import type { BatchAnsweredData } from './graph';
 
+// Where the node at path stands once the node at from, with every node under it, moved to to: path itself when it is
+// neither from nor under it, and nowhere (null) when to is null, the node at from removed. Every pane and tree names a
+// node by its path, so this is the one place a path follows a rename, a move or a removal.
+export function pathMoved(path: string, from: string, to: string): string;
+export function pathMoved(path: string, from: string, to: string | null): string | null;
+export function pathMoved(path: string, from: string, to: string | null): string | null {
+  if (!isAtOrUnder(path, from)) return path;
+  return to === null ? null : `${to}${path.slice(from.length)}`;
+}
+
+// Whether path is the path above, or a path under it.
+export function isAtOrUnder(path: string, above: string): boolean {
+  return path === above || path.startsWith(`${above}/`);
+}
+
 // What an edit draws on what a view shows the moment it is sent, such as a node added, moved or removed, before the
 // graph answers it; once it answers, what its answer draws is drawn on the read it is shown over, and again on each read
 // that started before the answer. The Knowledge Graph draws on its trees, the Story UI on its story map.
@@ -666,7 +681,7 @@ export class NodePlaces {
   // gave a place, to that place, then again from there with only the places given after it, until none is left.
   pathNow(path: string): string {
     let now = path;
-    for (let place = this.#placeAbove(now, 0); place; place = this.#placeAbove(now, place.given)) now = `${place.to.read_path}${now.slice(place.from.length)}`;
+    for (let place = this.#placeAbove(now, 0); place; place = this.#placeAbove(now, place.given)) now = pathMoved(now, place.from, place.to.read_path);
     return now;
   }
 

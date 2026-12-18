@@ -2,7 +2,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { blankExplorerEntryData, type BatchAnsweredData } from '@cdd/harness/graph/graph';
-import { DrawnEdits, NodeNotAdded, NodePlaces, PLACES_KEPT, PageSending, ReadAgainOnAnswer } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, NodeNotAdded, NodePlaces, PLACES_KEPT, PageSending, ReadAgainOnAnswer, pathMoved } from '@cdd/harness/graph/drawn-edits';
 import { RefusedEntries } from '@cdd/harness/graph/node-view';
 
 // Card f997629e01a8: every page names a node's next edit by the path graph.batch's answer gave it, kept once in the base
@@ -468,5 +468,25 @@ describe('the words typed on a node whose add is still saving, its add answered 
     entries.keep('adding-1', 'name', 'Choose Books', {});
     places.made('adding-1', answered('made', `${PICK_BOOKS}/choose-books`));
     expect(entries.kept(`${PICK_BOOKS}/choose-books`, 'name')).toBe('Choose Books');
+  });
+});
+
+// The judge of card 17d7688e8ff0, F3: where a path stands once a node moved was written four times in the base
+// (pathAfter, NodePlaces.pathNow, ExplorerTrees.withPlaceGiven, the node view's kept words); one function now.
+describe('where a path stands once the node at another path moved (pathMoved)', () => {
+  it('should be the path itself when it is neither the node moved nor under it', () => {
+    expect(pathMoved('sell-books/fill-cart', 'sell-books/fill', 'sell-books/empty')).toBe('sell-books/fill-cart');
+  });
+
+  it('should be where the node went when it is the node moved', () => {
+    expect(pathMoved('sell-books', 'sell-books', 'sell-online')).toBe('sell-online');
+  });
+
+  it('should follow the node above it when it is under the node moved', () => {
+    expect(pathMoved(ADD_BOOK, 'sell-books/fill-cart', 'sell-books/fill-basket')).toBe('sell-books/fill-basket/pick-books/add-book-to-cart');
+  });
+
+  it('should be nowhere once the node it is at or under was removed', () => {
+    expect([pathMoved(ADD_BOOK, 'sell-books', null), pathMoved('sell-books', 'sell-books', null)]).toEqual([null, null]);
   });
 });

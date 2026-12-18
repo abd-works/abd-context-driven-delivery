@@ -1,5 +1,5 @@
 import type { ExplorerEntryData, NodeData, RuleOnNodeData } from './graph';
-import type { CarriedOnRead, Drawing, EditSending, MovedDrawing } from './drawn-edits';
+import { pathMoved, type CarriedOnRead, type Drawing, type EditSending, type MovedDrawing } from './drawn-edits';
 
 // What an edit draws on the Knowledge Graph's trees (Drawing, of the base node's sending).
 export type TreeDrawing = Drawing<ExplorerTrees>;
@@ -118,9 +118,8 @@ export class ExplorerTrees {
   // while the pane drawing them was off the page (DrawnEdits' moved), so the pane names it where the graph does.
   withPlaceGiven(from: string, to: string): ExplorerTrees {
     const placed = (entries: ExplorerEntryData[]): ExplorerEntryData[] => entries.map((entry) => {
-      const { path } = entry.node;
-      const isMoved = path === from || path.startsWith(`${from}/`);
-      return { ...entry, node: isMoved ? { ...entry.node, path: `${to}${path.slice(from.length)}` } : entry.node, children: placed(entry.children) };
+      const path = pathMoved(entry.node.path, from, to);
+      return { ...entry, node: path === entry.node.path ? entry.node : { ...entry.node, path }, children: placed(entry.children) };
     });
     return new ExplorerTrees(placed(this.entries), this.firstRead, this.firstIds);
   }
@@ -210,6 +209,53 @@ export class ExplorerTrees {
   entryOf(nodeId: string): ExplorerEntryData | null {
     return found(this.entries, nodeId);
   }
+
+  // The entry of nodeId where it is placed under its parent, never where a relationship shows it; none for a node the
+  // trees do not place.
+  placedEntryOf(nodeId: string): ExplorerEntryData | null {
+    return entryPlaced(this.entries, (entry) => entry.node.node_id === nodeId);
+  }
+
+  // The ids of the entries the trees hold at places, wherever they show.
+  idsAt(places: NodePlace[]): string[] {
+    if (!places.length) return [];
+    return [...walkedEntries(this.entries)].filter((entry) => places.some((place) => isAt(entry, place))).map((entry) => entry.node.node_id);
+  }
+
+  // The keys of the entries to open so the nodes at places show: each entry above one of them that the trees hold now. An
+  // entry opened reads the entries below it, and those above a place are opened in turn once they arrive.
+  keysAbove(places: NodePlace[]): string[] {
+    if (!places.length) return [];
+    return [...walkedEntries(this.entries)].filter((entry) => places.some((place) => isAbove(entry, place))).map((entry) => entry.node.node_id || entry.node.name);
+  }
+}
+
+// A node of the graph by its place: the practice it is of and its path, as session.file_nodes names the nodes a file
+// holds. A tree is joined to it by that path identity alone, never by a node's name (graph-identity).
+export type NodePlace = { practice: string; path: string };
+
+// The first entry isIt answers, where it is placed under its parent, never where a relationship shows it.
+export function entryPlaced(entries: ExplorerEntryData[], isIt: (entry: ExplorerEntryData) => boolean): ExplorerEntryData | null {
+  for (const entry of entries) {
+    if (entry.edge) continue;
+    if (isIt(entry)) return entry;
+    const below = entryPlaced(entry.children, isIt);
+    if (below) return below;
+  }
+  return null;
+}
+
+const isAt = ({ node }: ExplorerEntryData, place: NodePlace): boolean => node.practice === place.practice && node.path === place.path;
+
+// Whether entry stands above the node at place in its practice's tree: the practice's root, whose entries are read when
+// it opens; an entry whose path the place's path goes on from; or an entry of no path of its own, such as the Story Map,
+// while an entry read below it is the node or stands above it.
+function isAbove(entry: ExplorerEntryData, place: NodePlace): boolean {
+  const { node } = entry;
+  if (node.practice !== place.practice || isAt(entry, place)) return false;
+  if (node.path) return place.path.startsWith(`${node.path}/`);
+  if (node.type === 'Practice') return true;
+  return entry.children.some((child) => isAt(child, place) || isAbove(child, place));
 }
 
 // The node types the server keeps only as the way to the nodes below them, never by a filter's types: a practice's root

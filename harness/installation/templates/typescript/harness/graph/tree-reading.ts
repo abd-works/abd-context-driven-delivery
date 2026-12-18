@@ -7,7 +7,7 @@
 import type { CddApi, CddProgress } from '../../cdd-shared';
 import type { ExplorerEntryData } from './graph';
 import type { DrawnEdits, NodePlaces } from './drawn-edits';
-import { ExplorerTrees } from './explorer-trees';
+import { ExplorerTrees, entryPlaced } from './explorer-trees';
 import type { MissedEdits } from './missed-edits';
 
 // A node an edit changed, as the tree needs it: its practice, the path it stood at and the path it stands at now, null
@@ -531,7 +531,7 @@ export function entriesToReadAgain(trees: ExplorerTrees, changed: NodeChanged[],
   const found = new Set<string>();
   for (const node of changed) {
     for (const path of pathsToReadAgain(node)) {
-      const entry = path ? placedAt(trees.entries, node.practice, path, places) : rootOf(trees.entries, node.practice);
+      const entry = path ? entryPlaced(trees.entries, (each) => each.node.practice === node.practice && places.pathNow(each.node.path) === path) : rootOf(trees.entries, node.practice);
       if (entry) found.add(entry.node.node_id);
     }
   }
@@ -575,16 +575,6 @@ function pathsToReadAgain({ path, path_after }: NodeChanged): string[] {
 
 function parentOf(path: string): string {
   return path.slice(0, Math.max(path.lastIndexOf('/'), 0));
-}
-
-function placedAt(entries: ExplorerEntryData[], practice: string, path: string, places: NodePlaces): ExplorerEntryData | null {
-  for (const entry of entries) {
-    if (entry.edge) continue;
-    if (entry.node.practice === practice && places.pathNow(entry.node.path) === path) return entry;
-    const below = placedAt(entry.children, practice, path, places);
-    if (below) return below;
-  }
-  return null;
 }
 
 // Whether one read serves two wants: the same files, the same answer and the same filter but for node types.

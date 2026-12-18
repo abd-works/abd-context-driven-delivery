@@ -8,7 +8,7 @@ import { reasonOf } from '../../shared/files/reason';
 import { failures, sync } from '../graph/graph-page';
 import { isPaneOfThisPage, type SyncedSelection } from '../../shared/sync/window-sync';
 import type { ExplorerFilter } from './explorer-filter';
-import type { NodePlace } from './places-followed';
+import type { NodePlace } from '@cdd/harness/graph/explorer-trees';
 
 // What a person does in the Knowledge Graph app, said to the other windows: the nodes chosen, with the lines of the
 // files they sit in; and the places of the nodes a file holds that a pane of this page it follows selected, which the

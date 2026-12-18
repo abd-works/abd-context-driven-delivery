@@ -1,5 +1,6 @@
 // The edits of the graph a tree missed while no pane showed it (MissedEdits), kept to read again only the entries they
 // changed once a pane shows it again, and bounded, so a tree hidden for a long run of edits holds no more than a few.
+import { pathMoved } from './drawn-edits';
 import type { NodeChanged } from './tree-reading';
 
 // How many nodes of one practice a hidden tree keeps the edits it missed of: past it, the tree keeps one mark to read
@@ -116,11 +117,7 @@ export class MissedEdit implements NodeChanged {
     if (later.practice !== this.practice || later.path_after === later.path) return;
     const from = later.path;
     const to = later.path_after;
-    if (this.path_after !== null && isAtOrUnder(this.path_after, from)) this.path_after = to === null ? null : `${to}${this.path_after.slice(from.length)}`;
-    if (isAtOrUnder(this.path, from)) this.path = to === null ? from : `${to}${this.path.slice(from.length)}`;
+    if (this.path_after !== null) this.path_after = pathMoved(this.path_after, from, to);
+    this.path = pathMoved(this.path, from, to) ?? from;
   }
-}
-
-function isAtOrUnder(path: string, above: string): boolean {
-  return path === above || path.startsWith(`${above}/`);
 }

@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react';
 
 import { READ_AGAIN_AFTER_FAILURES_MS, ReadFailed } from '../../cdd-browser-api';
+import { isAtOrUnder, pathMoved } from './drawn-edits';
 import type { NodeChanged } from './tree-reading';
 
 // How long the page waits before asking again after a call that answered no edit: the server holds a call open for 25
@@ -73,7 +74,7 @@ export class ChangesMadeHere {
 // Whether changed is an edit of the node at path of practice, or of a node under it, before the edit or after it, as a
 // pane showing that node with what is under it reads it again for.
 export function changesAtOrUnder(changed: NodeChanged, practice: string, path: string): boolean {
-  const atOrUnder = (each: string | null) => each !== null && (each === path || each.startsWith(`${path}/`));
+  const atOrUnder = (each: string | null) => each !== null && isAtOrUnder(each, path);
   return changed.practice === practice && (atOrUnder(changed.path) || atOrUnder(changed.path_after));
 }
 
@@ -87,8 +88,7 @@ export function pathAfter(changed: readonly NodeChanged[], practice: string, pat
   for (const each of changed) {
     if (now === null) return null;
     if (each.practice !== practice || each.path === each.path_after) continue;
-    if (now !== each.path && !now.startsWith(`${each.path}/`)) continue;
-    now = each.path_after === null ? null : `${each.path_after}${now.slice(each.path.length)}`;
+    now = pathMoved(now, each.path, each.path_after);
   }
   return now;
 }

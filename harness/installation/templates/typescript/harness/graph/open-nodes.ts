@@ -196,7 +196,7 @@ export class OpenNodesShown {
     let left = [...new Set(kept)];
     while (left.length) {
       const trees = this.tree().trees;
-      const found = left.map((nodeId) => [nodeId, placedAt(trees.entries, nodeId)] as const);
+      const found = left.map((nodeId) => [nodeId, trees.placedEntryOf(nodeId)] as const);
       const held = found.flatMap(([, entry]) => (entry ? [entry] : []));
       if (!held.length) return;
       for (const entry of held) this.#nodes.add(entry.node.node_id);
@@ -220,17 +220,6 @@ function openLeftOut(entries: ExplorerEntryData[], isOpen: (key: string) => bool
     if (entry.edge || !nodeId || !isOpen(nodeId)) return [];
     return entry.children_left_out > 0 ? [entry] : openLeftOut(entry.children, isOpen);
   });
-}
-
-// The entry of the node kept open, by its id, where it is placed under its parent, never where a relationship shows it.
-function placedAt(entries: ExplorerEntryData[], nodeId: string): ExplorerEntryData | null {
-  for (const entry of entries) {
-    if (entry.edge) continue;
-    if (entry.node.node_id === nodeId) return entry;
-    const below = placedAt(entry.children, nodeId);
-    if (below) return below;
-  }
-  return null;
 }
 
 function reasonOf(cause: unknown): string {
