@@ -6,7 +6,8 @@ import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { NodeTree } from '@cdd/harness/graph/node-tree';
 import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
 import { failures } from '@guidance-panel/shared/page-failures';
-import { ExplorerFilter } from './explorer-filter';
+import { sync } from '../graph/graph-page';
+import { ExplorerFilter, knowledgeGraphOpenNodes } from './explorer-filter';
 import type { LoadStatus } from './load-status';
 
 // An entry of the stories practice at path, as the explorer sends it, with the entries below it.
@@ -387,5 +388,22 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     reads[1].fail(new Error('The server answered 500 to /session/graph_trees.'));
     await expect(shown).rejects.toThrow('500');
     expect(drawn.editsDrawn).toBe(0);
+  });
+});
+
+// The judge's fault 5 on card 1fdf43015170: the Knowledge Graph's pane hands the nodes a person opens and closes to its
+// window, so wiring that shares nothing fails here.
+describe("the entries a person opens in the Knowledge Graph's pane", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('should be handed to its window after the short pause of the sharing', async () => {
+    vi.useFakeTimers();
+    const handed: [string[], string[]][] = [];
+    vi.spyOn(sync, 'opened').mockImplementation((opened, closed) => void handed.push([opened, closed]));
+    const openNodes = knowledgeGraphOpenNodes(() => ({ trees: TREES, openBranch: async () => undefined }), () => ({ graphNodesShown: async () => null }));
+    openNodes.answered({ trees: [], rebuiltBecause: '', filesWaiting: 0, page: 'knowledge-graph', openNodeIds: [] });
+    await openNodes.open(['id:sell-books']);
+    vi.advanceTimersByTime(300);
+    expect(handed).toEqual([[['id:sell-books'], []]]);
   });
 });

@@ -6,7 +6,7 @@ import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import type { DrawnEdits, Saving } from '@cdd/harness/graph/drawn-edits';
 import type { NodeTree } from '@cdd/harness/graph/node-tree';
 import type { TreePane } from '@cdd/harness/graph/tree-panes';
-import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
+import { OpenNodesShown, type OpenNodesSent, type OpenNodesTree } from '@cdd/harness/graph/open-nodes';
 import type { TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/tree-reading';
 import type { LoadStatus } from './load-status';
 import { sync } from '../graph/graph-page';
@@ -161,6 +161,12 @@ function filesNamed(count: number): string {
   return `${count} ${count === 1 ? 'file' : 'files'}`;
 }
 
+// The entries the Knowledge Graph's pane shows open, kept by the session for its page; those a person opens and closes
+// are handed to the Knowledge Graph's window, which hands them to the windows synced with it (card 1a0d457442ba).
+export function knowledgeGraphOpenNodes(tree: () => OpenNodesTree, session: () => OpenNodesSent): OpenNodesShown {
+  return new OpenNodesShown(KNOWLEDGE_GRAPH_PAGE, tree, session, (reason, doing) => failures.fail(reason, doing), undefined, () => sync);
+}
+
 // panelFilter is the panel's filter as one text, null until the panel has read it, rulesCounted what the panel counts
 // with it (GuidancePanel.graphCounted), source the page's session and the files it lists, tree the page's tree
 // (FilesPage.tree), practicesOn the practices the panel has on, by key, and patternsOn the patterns it lays over the
@@ -200,8 +206,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
       showSaving(said);
     },
     failed: (reason, doing) => failures.fail(reason, doing),
-    // The nodes a person opens and closes are handed to the windows synced with this one (card 1a0d457442ba).
-    openNodes: new OpenNodesShown(KNOWLEDGE_GRAPH_PAGE, () => treeNow.current, () => sourceNow.current.session, (reason, doing) => failures.fail(reason, doing), undefined, () => sync),
+    openNodes: knowledgeGraphOpenNodes(() => treeNow.current, () => sourceNow.current.session),
   };
   const filter: ExplorerFilter = new ExplorerFilter({
     saving,
