@@ -1,6 +1,6 @@
 # Session example as one hierarchy
 
-`session.yaml` drawn as a single tree. The root is the domain module; it holds the domain class, the Python class every other node comes from. Under the class sit what it has and what is generated from it, and under each generated node what extends, runs, shows or draws it, down to the app. A node appears once, where it is owned; `→ Name` is a reference to a node drawn elsewhere in the tree.
+`session.yaml` drawn as a single tree. The root is the domain module; it holds the domain class, the Python class every other node comes from. Under the class sit what it has and what is generated from it, and under each generated node what extends, runs or shows it. The app is a second root in its own area, joined to the tool only by links, each written at both ends. A node appears once, where it is owned; `→ Name` is a reference to a node drawn elsewhere in the tree.
 
 ```
 space.session  (cddDomainModule)  space/session/
@@ -31,7 +31,7 @@ space.session  (cddDomainModule)  space/session/
          │  ├─ calls  → session.show, → session.choose_workpath, → session.mark_loop, → session.close
          │  ├─ through  CddConnection  (cddBaseComponent)
          │  └─ runBy  sessionRoutes  (cddGeneratedRoutes)
-         │     └─ servedBy  → answer
+         │     └─ servedBy  → answer   (link into the app's hierarchy)
          │
          └─ extendedBy  SessionClientGenerated  (cddGeneratedClient)
             ├─ postsTo  → sessionRoutes
@@ -43,14 +43,16 @@ space.session  (cddDomainModule)  space/session/
                ├─ uses  → useSession
                ├─ composes  ReadOnlyField, OperationForm  (cddBaseComponent)
                ├─ wrappedBy  (cddHandWrittenView)  none for a session
-               └─ drawnBy  guidance_panel  (cddApp)  panel/apps/guidance_panel/
-                  ├─ panes  knowledge_graph, file_explorer, content_viewer, story_ui
-                  ├─ page  GuidancePage  (cddAppPage)
-                  │  ├─ creates  → SessionClientGenerated
-                  │  └─ draws  → SessionViewGenerated
-                  └─ server  answer  (cddAppServer)
-                     ├─ serves  → sessionRoutes
-                     └─ through  → CddConnection
+               └─ drawnBy  → GuidancePage   (link into the app's hierarchy)
+
+panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area
+├─ panes  knowledge_graph, file_explorer, content_viewer, story_ui
+├─ page  GuidancePage  (cddAppPage)
+│  ├─ creates  → SessionClientGenerated   (link into the tool's hierarchy)
+│  └─ draws  → SessionViewGenerated
+└─ server  answer  (cddAppServer)
+   ├─ serves  → sessionRoutes
+   └─ through  → CddConnection
 ```
 
 ## The hand-written types, from `story-card.yaml`

@@ -2,7 +2,7 @@
 #
 # The root is the domain module. It holds the domain class, the Python class every other node comes from. Under the
 # class sit what it has (shared bases, data fields, agentic operations) and what is generated from it; under each
-# generated node sits what extends, wraps, runs or draws it, down to the app. A node is written once, where it is
+# generated node sits what extends, wraps, runs or shows it. The app is a second root, joined by links. A node is written once, where it is
 # owned; anywhere else it is named by a reference (-> Name).
 #
 # Every node says its overlay type (type:) and, where it sub-types one, the Clean Engineering node it refines (is:).
@@ -98,7 +98,7 @@ space.session:
                 sessionRoutes:
                   type: cddGeneratedRoutes    # a constant, CddRoute[]
                   generatedBy: TypeScriptToolset
-                  servedBy: -> guidance_panel.answer
+                  servedBy: -> panel.apps.guidance_panel.answer
 
             SessionClientGenerated:
               type: cddGeneratedClient
@@ -131,23 +131,27 @@ space.session:
                     OperationForm: {type: cddBaseComponent, is: operation, installedAs: "@cdd/cdd-views"}    # one for each operation
                   wrappedBy: {}               # cddHandWrittenView: none for a session; see story-card.yaml
 
-                  drawnBy:
-                    guidance_panel:
-                      type: cddApp
-                      is: module
-                      path: panel/apps/guidance_panel/
-                      panes: [knowledge_graph, file_explorer, content_viewer, story_ui]    # apps with no server of their own
-                      page:
-                        GuidancePage:
-                          type: cddAppPage
-                          is: operation
-                          path: panel/apps/guidance_panel/guidance-page.tsx
-                          creates: -> SessionClientGenerated
-                          draws: -> SessionViewGenerated
-                      server:
-                        answer:
-                          type: cddAppServer
-                          is: operation
-                          path: panel/apps/guidance_panel/server.ts
-                          serves: -> sessionRoutes
-                          through: -> CddConnection
+                  drawnBy: -> panel.apps.guidance_panel.GuidancePage    # a link to the app's own hierarchy, below
+
+# The app is a root of its own, in the app's area of the graph. It is joined to the tool's hierarchy by links only:
+# its page creates the generated client and draws the generated view; its server serves the generated routes.
+
+panel.apps.guidance_panel:
+  type: cddApp
+  is: module
+  path: panel/apps/guidance_panel/
+  panes: [knowledge_graph, file_explorer, content_viewer, story_ui]    # apps with no server of their own
+  page:
+    GuidancePage:
+      type: cddAppPage
+      is: operation
+      path: panel/apps/guidance_panel/guidance-page.tsx
+      creates: -> space.session.Session / SessionClientGenerated
+      draws: -> space.session.Session / SessionViewGenerated
+  server:
+    answer:
+      type: cddAppServer
+      is: operation
+      path: panel/apps/guidance_panel/server.ts
+      serves: -> space.session.Session / sessionRoutes
+      through: -> CddConnection
