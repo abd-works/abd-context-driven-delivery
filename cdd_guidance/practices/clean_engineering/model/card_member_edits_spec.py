@@ -7,6 +7,7 @@ from expects import equal, expect
 from mamba import before, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel, MarkdownOoadClass
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from harness.graph.location import Location
 from harness.graph.moved_in_graph import MovedInGraph
@@ -112,3 +113,56 @@ with description("a constructor its card names, once the code that declares the 
 
     with it("should place the code's constructor on the card's line for it too"):
         expect(sorted(place.file for place in _member(self.node, "__init__").places.values())).to(equal([_MODEL, _CODE]))
+
+
+# Card 31664f1306fc: ooad-class.new_member put dropped_once() at the top of CheckoutGraph's card, above its concepts,
+# while its code put it last among the class's public operations.
+_GROUPED_CARD = ["## Order", "", "What a buyer asks for.", "", "------", "// Lines", "+ lines: list[Line]", "+ add(line: Line): None",
+                 "// Paying", "+ pay(amount: int): None", "- _charged(amount: int): None"]
+
+
+def _card_added(declaration: str) -> list[str]:
+    """The card of a class whose members serve concepts, rendered again once a member declaration writes is added on it."""
+    card = MarkdownOoadClass("Order", 1)
+    read = card.span_read(_GROUPED_CARD, MarkdownCleanEngineeringModel)
+    card.span_edited(read, "new_member", {"declaration": declaration})
+    return card.span_render(read)
+
+
+with description("a member added on the card of a class whose members serve concepts, naming no concept"):
+    with it("should write the operation's line last among the operations, outside every group"):
+        after = _card_added("refund(): None")
+        expect(after[after.index("// Paying"):]).to(equal(["// Paying", "+ pay(amount: int): None", "- _charged(amount: int): None", "", "//", "+ refund(): None"]))
+
+    with it("should write the property's line last among the properties, outside every group"):
+        after = _card_added("paid: bool")
+        expect(after[after.index("// Lines"):after.index("// Paying")]).to(equal(["// Lines", "+ lines: list[Line]", "+ add(line: Line): None", "", "//", "+ paid: bool", ""]))
+
+
+_ORDER_CODE = "shop/order.py"
+_ORDER = {
+    "shop/.context/module-context.md": "# shop\n",
+    _MODEL: "# shop\n\n## Order\n\n------\n// Lines\n+ add(line: str): None\n// Paying\n+ pay(amount: int): None\n// Sending\n+ send(): None\n+ refund(): None\n",
+    _ORDER_CODE: "class Order:\n    def add(self, line: str) -> None:\n        pass\n\n    def pay(self, amount: int) -> None:\n        pass\n\n"
+                 "    def send(self) -> None:\n        pass\n\n    def refund(self) -> None:\n        pass\n",
+}
+
+
+with description("a member grouped under a concept on the card of a class code declares, then written in its code"):
+    with before.all:
+        # Kept, since its folder goes when it does.
+        self.fixture = practice_from_files(_ORDER)
+        node = next(node for node in self.fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Order")
+        card = OoadClass.from_graph_node(node, self.fixture.practice, _MODEL)
+        card.group_member("shop/order/paying", "shop/order/refund")
+        # The code as the change log writes the edit there once the card took it.
+        arguments = {"concept": "shop/order/paying", "member": "shop/order/refund", "named_before": {"member": "refund"}}
+        self.written = card._span_rendered("python", node.places["python"], "group_member", arguments, logged=True)
+        self.code = (card._source_root / _ORDER_CODE).read_text(encoding="utf-8").splitlines()
+
+    with it("should write the edit in the code"):
+        expect(self.written).to(equal(True))
+
+    with it("should declare the member after the last operation of its group"):
+        expect([line.strip() for line in self.code if line.strip().startswith("def ")]).to(
+            equal(["def add(self, line: str) -> None:", "def pay(self, amount: int) -> None:", "def refund(self) -> None:", "def send(self) -> None:"]))

@@ -27,7 +27,7 @@ _TILL, _DRAWER = "till/till", "till/drawer"
 # Each member declared again, moved, handed over, added, renamed and removed, in the order they are made.
 MEMBERS = (
     Fact("an operation declared again", _LEDGER, "edit_member", {"member": f"{_LEDGER}/record", "declaration": "record(entry: str, loud: bool, at: int = 0): int", "description": "Keep entry at at."},
-         {SHOP_CARD: "+ record(entry: str, loud: bool, at: int = 0): int\n\tappend(entry)\n\t// an entry is kept once\n",
+         {SHOP_CARD: "+ record(entry: str, loud: bool, at: int = 0): int\n\t// Keep entry at at.\n\tappend(entry)\n\t// an entry is kept once\n",
           LEDGER: '    # Kept once.\n    @logged\n    async def record(self, entry: str, *, loud: bool = False, at: int = 0, **rest: int) -> int:\n        """Keep entry at at."""\n        # an entry is kept once\n        self.entries.append(entry)\n\n        return entry\n'}),
     Fact("a property declared again under another name", _LEDGER, "edit_member", {"member": f"{_LEDGER}/total", "declaration": "sum: float"},
          {SHOP_CARD: "+ sum: float\n", LEDGER: "    # << composition >>\n    # 1\n    sum: float = 0\n"}),
@@ -42,7 +42,7 @@ MEMBERS = (
     Fact("an operation moved before another", _LEDGER, "move_member_before", {"member": f"{_LEDGER}/empty", "other": f"{_LEDGER}/reopen"},
          {SHOP_CARD: "+ {static} empty(at: int): Ledger\n+ reopen(): None\n", LEDGER: "        return Ledger([])\n\n    def reopen(self) -> None: ...\n\n\nclass Journal"}),
     Fact("a property moved before another", _LEDGER, "move_member_before", {"member": f"{_LEDGER}/sum", "other": f"{_LEDGER}/lines"},
-         {SHOP_CARD: "------\n+ sum: float\n+ lines: list[Line]\n+ is_open: bool\n----\n", LEDGER: "    sum: float\n    lines: list[Line]\n\n    def __init__"}),
+         {SHOP_CARD: "------\n+ sum: float\n\t// What was taken.\n+ lines: list[Line]\n+ is_open: bool\n----\n", LEDGER: "    sum: float\n    lines: list[Line]\n\n    def __init__"}),
     Fact("an operation renamed", _LEDGER, "rename_member", {"member": f"{_LEDGER}/reopen", "name": "open_again"},
          {SHOP_CARD: "+ open_again(): None\n", LEDGER: "    def open_again(self) -> None: ...\n"}),
     Fact("an operation handed to a class with none", _LEDGER, "move_member_to", {"member": f"{_LEDGER}/open-again", "to": _SHELF},

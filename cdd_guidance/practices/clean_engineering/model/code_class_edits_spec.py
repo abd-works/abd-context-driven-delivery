@@ -15,6 +15,8 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import Fiel
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines
+from cdd_guidance.practices.clean_engineering.model.member_place import MemberPlace
+from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel, MarkdownOoadClass
 from harness.graph.file_texts import FileTexts
 from harness.markdown.format import Format
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -408,6 +410,76 @@ with description("a class's declaration rendered again for one edit of its class
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
+
+# Card 31664f1306fc: ooad-class.group_member moved a member's line on CheckoutGraph's card under its concept, and left the
+# member where its code declared it, at the end of the class. The card of the class once refund() is grouped under Paying.
+GROUPED_CARD = ["## Order", "", "What a buyer asks for.", "", "------", "// Lines", "+ add(line: Line): None", "// Paying", "+ pay(amount: int): None", "+ refund(): None", "// Sending", "+ send(): None"]
+PYTHON_ORDER = [
+    "class Order:",
+    "    def add(self, line: Line) -> None:",
+    "        pass",
+    "",
+    "    def pay(self, amount: int) -> None:",
+    "        pass",
+    "",
+    "    def send(self) -> None:",
+    "        pass",
+]
+TYPESCRIPT_ORDER = [
+    "export class Order {",
+    "  add(line: Line): void {",
+    "  }",
+    "",
+    "  pay(amount: number): void {",
+    "  }",
+    "",
+    "  send(): void {",
+    "  }",
+    "}",
+]
+PYTHON_REFUND_LAST = [*PYTHON_ORDER, "", "    def refund(self) -> None:", "        pass"]
+TYPESCRIPT_REFUND_LAST = [*TYPESCRIPT_ORDER[:-1], "", "  refund(): void {", "  }", "}"]
+
+
+def _grouped(lines: list[str], name: str, language: str = "python", card: list[str] = GROUPED_CARD) -> list[str]:
+    """The declaration's own lines with the member called name after the last member of its kind its card groups it with,
+    as a node edit writes a member grouped on the class's card (*MemberPlace*, *MemberLines* ``moved_after``); as they
+    are when the code declares no other member of the group of its kind."""
+    adapter = CleanEngineering().formats.adapter_class(language)
+    members = MemberLines(adapter().class_type("Order", 1).span_read(lines, adapter), lines)
+    on_card = MarkdownOoadClass("Order", 1).span_read(card, MarkdownCleanEngineeringModel)
+    after = MemberPlace(on_card, members).after(name)
+    return members.moved_after(name, after.name) if after is not None else lines
+
+
+with description("a member grouped under a concept on its class's card, written in the code that declares the class"):
+    with description("in Python"):
+        with it("should declare the member after the last member of its group of its kind"):
+            expect(_grouped(PYTHON_REFUND_LAST, "refund")).to(equal([*PYTHON_ORDER[:6], "", "    def refund(self) -> None:", "        pass", *PYTHON_ORDER[6:]]))
+
+        with context("that was just added through the code"):
+            with it("should declare the member added after the last member of its group of its kind"):
+                added = _member_added([line.replace("Order", "ChangeLog") for line in PYTHON_ORDER], "refund(): None")
+                expect(_grouped([line.replace("ChangeLog", "Order") for line in added], "refund")).to(equal([*PYTHON_ORDER[:6], "", "    def refund(self) -> None:", "        raise NotImplementedError", *PYTHON_ORDER[6:]]))
+
+        with context("whose group the code declares no other member of"):
+            with it("should leave the code as it is"):
+                card = [line for line in GROUPED_CARD if line != "+ pay(amount: int): None"]
+                lines = [line for line in PYTHON_REFUND_LAST if "pay" not in line]
+                expect(_grouped(lines, "refund", card=card)).to(equal(lines))
+
+    with description("in TypeScript"):
+        with it("should declare the member after the last member of its group of its kind"):
+            expect(_grouped(TYPESCRIPT_REFUND_LAST, "refund", "typescript")).to(equal([*TYPESCRIPT_ORDER[:6], "", "  refund(): void {", "  }", *TYPESCRIPT_ORDER[6:]]))
+
+    with description("that already stands after the last member of its group of its kind"):
+        with it("should name that member as the one it goes after"):
+            adapter = CleanEngineering().formats.adapter_class("python")
+            grouped = [*PYTHON_ORDER[:6], "", "    def refund(self) -> None:", "        pass", *PYTHON_ORDER[6:]]
+            members = MemberLines(adapter().class_type("Order", 1).span_read(grouped, adapter), grouped)
+            on_card = MarkdownOoadClass("Order", 1).span_read(GROUPED_CARD, MarkdownCleanEngineeringModel)
+            expect(members.stands_before(MemberPlace(on_card, members).after("refund").name, "refund")).to(equal(True))
+
 
 with description("the lines a class's declaration spans in its file"):
     with before.all:

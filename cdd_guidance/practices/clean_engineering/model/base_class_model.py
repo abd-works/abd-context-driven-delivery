@@ -977,6 +977,9 @@ class OoadClass(OoadNode):
             return self.member_edits.handed_over(format, place, arguments, logged)
         if operation in _MEMBER_EDITS and Format(format).is_code:
             return self.member_edits.written_in_code(format, place, operation, arguments, logged)
+        grouped = self.member_edits.grouped_in_code(format, place, arguments) if operation == "group_member" and Format(format).is_code else None
+        if grouped is not None:
+            return grouped
         return super()._span_rendered(format, place, operation, arguments, logged)
 
     def _bases_written_in_code(self, format: str, place: Location | None, arguments: dict[str, Any], logged: bool) -> bool:
@@ -1161,10 +1164,14 @@ class OoadClass(OoadNode):
         under the class, as the code of a class declares an operation its card is only now given: then read is left as
         it was, so its format writes no line of it a second time. The member goes after the last member of its own kind,
         public before private (``_after_its_kind``), so a public operation is never written among the private ones, nor
-        under a private operation's interaction lines (card 38c6fe1265d7)."""
+        under a private operation's interaction lines (card 38c6fe1265d7). In a class whose members serve concepts, a
+        member that serves none stands outside every group, last among its kind, where its code puts it too, never above
+        the concepts with the class's identity (card 31664f1306fc)."""
         holds_constructor = self.is_constructor(member) and any(self.is_constructor(each) for each in self.operations)
         if holds_constructor or any(each.local_name == member.local_name for each in [*self.properties, *self.operations]):
             return
+        if self.concepts and member.concept is None and not self.is_constructor(member):
+            member.outside_groups = True
         if isinstance(member, Property):
             self.properties = _after_its_kind(self.properties, member)
         else:

@@ -6,10 +6,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, List, Optional
 
-from cdd_guidance.practices.clean_engineering.model.class_parts import members_called
+from cdd_guidance.practices.clean_engineering.model.class_parts import ClassParts, members_called
 from cdd_guidance.practices.clean_engineering.model.member_declaration import DeclaredParameter, MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.member_head import MemberNotRedeclarable
 from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines, MemberNotMovable
+from cdd_guidance.practices.clean_engineering.model.member_place import MemberPlace
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import ReadImports
@@ -349,6 +350,36 @@ class MemberEdits:
         if found is None:
             raise MemberNotOnClass(self._class, arguments[argument])
         return found
+
+    ## grouped on its card
+
+    def grouped_in_code(self, format: str, place: Optional["Location"], arguments: dict[str, Any]) -> Optional[bool]:
+        """Write the member the class's card groups under a concept just after the last member of its kind its group
+        holds in format's code (*MemberPlace*), taken out and put in as one write, as a move before another is; whether
+        the declaration is there. Code that declares no other member of the group of its kind is left as it is (card
+        31664f1306fc). None for code that writes concepts of its own, which the class's own render writes."""
+        held = self._lines_in(format, place, "group_member")
+        if held is None:
+            return False
+        lines, members = held
+        if members.read.concepts:
+            return None
+        name, card = arguments["named_before"]["member"], self._card_grouping(arguments)
+        after = MemberPlace(card, members).after(name) if card is not None else None
+        if after is None or members.stands_before(after.name, name):
+            return True
+        lines.written_in_turn(members.taken_out(name), members.moved_after(name, after.name))
+        return True
+
+    def _card_grouping(self, arguments: dict[str, Any]) -> Optional["OoadClass"]:
+        """The class as its card writes it, with the member grouped under the concept the edit names, whether the card
+        took the edit before its code or takes it after; none for a class no card writes."""
+        card = self._class if self._class.span_is_card else self._class.on_its_card()
+        if card is None:
+            return None
+        written = card.as_written()
+        ClassParts(written).made("group_member", arguments)
+        return written
 
     ## handed to another class
 

@@ -221,6 +221,15 @@ A class moved to another code file (`ooad-class.move_to`): its declaration with 
 + {static} goes_to(file: str, to: str, name: str): bool
 - _folder_path(folder: str): str
 
+## MemberPlace
+
+Where a member of a class goes in its code once the class's card groups it under a concept (`ooad-class.group_member`): after the last member of the same kind in its concept group that the code already declares, so each language keeps its order, fields together, the constructor first, public operations before private ones. None when the code declares no other member of the group of its kind, and the code is then left as it is (member_place.py).
+
++ MemberPlace(card: OoadClass, code: MemberLines)
+------
+----
++ after(name: str): Operation | Property | None
+
 ## MemberAlreadyHeld
 
 A member was added to a class that holds one of its name already; nothing is written. It names the line that declares the member, so the caller can read it and declare it again (base_class_model.py).

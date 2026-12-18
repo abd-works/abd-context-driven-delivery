@@ -336,6 +336,18 @@ class MemberLines:
                 return at + 1
         return member.line
 
+    def moved_after(self, name: str, other: str) -> List[str]:
+        """The class's lines with the member called name just after the one called other, as ``moved_before`` puts it
+        just before."""
+        return self._again(self.taken_out(name)).put_after(self.block(name), other)
+
+    def put_after(self, block: List[str], other: str) -> List[str]:
+        """The class's lines with block, the lines of a member taken out of them, just after the member called other, a
+        blank line between the two unless both are fields."""
+        written = members_called(self.read, other)
+        end = max(self._end(each) for each in written)
+        return [*self.lines[:end], *([""] if isinstance(written[0], Operation) else []), *block, *self.lines[end:]]
+
 
 def _runs_alone(line: str, above: List[str], below: List[str]) -> bool:
     """Whether line, a Python statement between above and below, is all the block it is in runs."""
