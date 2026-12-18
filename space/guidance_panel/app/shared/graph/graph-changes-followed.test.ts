@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, NodeData, NodeSourceData } from '@cdd/harness/graph/graph';
 import { ReadFailed } from '@cdd/cdd-browser-api';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
-import { ChangesMadeHere, EditsMadeElsewhere, GraphChangesFollowed, pathAfter, type ChangesShown, type ChangesSpan, type PaneReadAgain } from '@cdd/harness/graph/graph-changes-followed';
+import { ChangesMadeHere, EditsMadeElsewhere, GraphChangesFollowed, ShownNodesFollowed, pathAfter, type ChangesShown, type ChangesSpan, type PaneReadAgain, type ShownNode } from '@cdd/harness/graph/graph-changes-followed';
 import { entriesToReadAgain, practiceRoots } from '@cdd/harness/graph/tree-reading';
 
 // An entry of the stories practice at path, as the explorer sends it, with the entries below it.
@@ -363,5 +363,73 @@ describe('a node a pane shows, followed through the edits the change log tells',
     await new EditsMadeElsewhere(pane).rootsChanged();
     await new Promise((weighed) => setTimeout(weighed, 0));
     expect(asked).toEqual([null]);
+  });
+});
+
+// The judge of card 17d7688e8ff0, F2: the Content Viewer followed a chosen node renamed, moved or removed elsewhere in the
+// app (ChosenNodes.followed, readMoved), though every pane that shows a node by its path needs it; the base does it once
+// (ShownNodesFollowed), and the pane is only told the node moved, with the node the graph holds there, or removed.
+describe('the nodes a pane shows, followed through edits made elsewhere (ShownNodesFollowed)', () => {
+  const sourceOf = (practice: string, path: string): NodeSourceData => ({ node: { ...entry(path).node, practice, node_id: `id:${path}` } }) as unknown as NodeSourceData;
+  function following(held: Record<string, NodeSourceData | null | Error> = {}) {
+    const asked: string[] = [];
+    const told: string[] = [];
+    const sources = {
+      async sourceAt(practice: string, path: string): Promise<NodeSourceData | null> {
+        asked.push(`${practice}:${path}`);
+        const answer = held[path];
+        if (answer instanceof Error) throw answer;
+        return answer === undefined ? sourceOf(practice, path) : answer;
+      },
+    };
+    const pane = {
+      moved: (nodeId: string, node: NodeData) => void told.push(`moved ${nodeId} to ${node.node_id}`),
+      removed: (nodeId: string, path: string) => void told.push(`removed ${nodeId} at ${path}`),
+      failed: (nodeId: string, failure: unknown) => void told.push(`failed ${nodeId}: ${(failure as Error).message}`),
+    };
+    return { followed: new ShownNodesFollowed(sources, pane), asked, told };
+  }
+  const shown = (path: string, practice = 'stories'): ShownNode => ({ nodeId: `id:${path}`, practice, path });
+
+  it('should read a node renamed where it stands now and tell the pane the node the graph holds there', async () => {
+    const { followed, asked, told } = following();
+    await followed.followed([shown('customize-board')], [changed('customize-board', 'customise-board')]);
+    expect([asked, told]).toEqual([['stories:customise-board'], ['moved id:customize-board to id:customise-board']]);
+  });
+
+  it('should tell the pane a node under one removed is removed, reading nothing', async () => {
+    const { followed, asked, told } = following();
+    await followed.followed([shown('sell-books/fill-cart')], [changed('sell-books', null)]);
+    expect([asked, told]).toEqual([[], ['removed id:sell-books/fill-cart at sell-books/fill-cart']]);
+  });
+
+  it('should tell the pane a node removed once the graph holds none where the edits put it', async () => {
+    const { followed, told } = following({ 'sell-online': null });
+    await followed.followed([shown('sell-books')], [changed('sell-books', 'sell-online')]);
+    expect(told).toEqual(['removed id:sell-books at sell-books']);
+  });
+
+  it('should read nothing and tell nothing for a node the edits left where it was', async () => {
+    const { followed, asked, told } = following();
+    await followed.followed([shown('sell-books'), { nodeId: 'ux:sell-books', practice: 'ux', path: 'sell-books' }], [changed('sell-books/fill', 'sell-books/empty'), changed('sell-books', 'sell-online', 'ux')]);
+    expect([asked, told]).toEqual([['ux:sell-online'], ['moved ux:sell-books to id:sell-online']]);
+  });
+
+  it('should read a node shown twice once', async () => {
+    const { followed, asked } = following();
+    await followed.followed([shown('sell-books'), shown('sell-books')], [changed('sell-books', 'sell-online')]);
+    expect(asked).toEqual(['stories:sell-online']);
+  });
+
+  it('should tell the pane a read that failed, letting nothing go', async () => {
+    const { followed, told } = following({ 'sell-online': new Error('the cdd server is restarting') });
+    await followed.followed([shown('sell-books')], [changed('sell-books', 'sell-online')]);
+    expect(told).toEqual(['failed id:sell-books: the cdd server is restarting']);
+  });
+
+  it('should leave out a node shown with no practice or no path', async () => {
+    const { followed, asked, told } = following();
+    await followed.followed([{ nodeId: 'id:a', practice: '', path: 'sell-books' }, { nodeId: 'id:b', practice: 'stories', path: '' }], [changed('sell-books', null), changed('', null)]);
+    expect([asked, told]).toEqual([[], []]);
   });
 });

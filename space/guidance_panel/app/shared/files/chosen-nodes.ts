@@ -5,7 +5,7 @@ import type { RangeData } from '@cdd/space/session/session'
 
 import { ReadAgainOnAnswer, type SaidSending } from '@cdd/harness/graph/drawn-edits'
 import { ExplorerTrees, type TreeDrawing } from '@cdd/harness/graph/explorer-trees'
-import { pathAfter } from '@cdd/harness/graph/graph-changes-followed'
+import { ShownNodesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import type { NodeChanged } from '@cdd/harness/graph/tree-reading'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
@@ -65,6 +65,8 @@ export class ChosenNodes {
   // base says how far the chosen nodes show the page's places, after an answer or a failure alike. The chosen nodes are
   // the page's own, so they stay joined to its sending as long as the page.
   private readonly edits: ReadAgainOnAnswer<ExplorerTrees>
+  // The chosen nodes and the node the Node Editor edits, followed by their places through edits made elsewhere.
+  private readonly following: ShownNodesFollowed
 
   // showViewer turns the Content Viewer on when it is off, so a node pressed always shows; showEditor turns the Node
   // Editor on, as Edit on a node does.
@@ -77,6 +79,11 @@ export class ChosenNodes {
     this.editorSending = page.edits.saidBy(() => this.store.change(() => ({})))
     this.viewerSending = page.edits.saidBy(() => this.store.change(() => ({})))
     this.edits = new ReadAgainOnAnswer(page.edits, () => this.store.change(() => ({})), answer => this.readAfter(answer))
+    this.following = new ShownNodesFollowed(this.graph, {
+      moved: (nodeId, node) => this.nodeChanged(nodeId, node),
+      removed: (nodeId, path) => this.nodeRemoved({ node_id: nodeId, path }),
+      failed: (nodeId, failure) => this.tell(nodeId, failure),
+    })
   }
 
   // What the chosen nodes do once an edit from any pane answers: read again when the answer changed one of them
@@ -188,31 +195,13 @@ export class ChosenNodes {
     }))
   }
 
-  // The chosen nodes and the node the Node Editor edits as edits made elsewhere, such as a chat's, left them, the change
-  // log naming each node an edit changed by its practice and path (graph-identity): a node renamed or moved, or under
-  // one that was, is read where it stands now and takes the id and name the graph gives it there (nodeChanged), since its
-  // old id names it as it was; a node removed, or under one that was, is let go, as an edit of the page's own that
-  // removed it is (nodeRemoved). A node the graph no longer holds where the edits put it is let go too.
+  // The chosen nodes and the node the Node Editor edits as edits made elsewhere, such as a chat's, left them, followed by
+  // their places in the base (ShownNodesFollowed): a node moved takes the id and name the graph gives it where it stands
+  // now (nodeChanged); a node removed is let go, as an edit of the page's own that removed it is (nodeRemoved).
   async followed(changed: readonly NodeChanged[]): Promise<void> {
-    const held = [...this.all.map(node => ({ nodeId: node.nodeId, practice: node.source?.node.practice ?? '', path: node.nodePath })), ...(this.edited?.node ? [{ nodeId: this.edited.nodeId, practice: this.edited.node.practice, path: this.edited.node.path }] : [])]
-    const moved = new Map<string, { practice: string; path: string; was: string }>()
-    for (const { nodeId, practice, path } of held) {
-      if (!practice || !path || moved.has(nodeId)) continue
-      const now = pathAfter(changed, practice, path)
-      if (now === null) this.nodeRemoved({ node_id: nodeId, path })
-      else if (now !== path) moved.set(nodeId, { practice, path: now, was: path })
-    }
-    await Promise.all([...moved].map(([nodeId, place]) => this.readMoved(nodeId, place)))
-  }
-
-  private async readMoved(nodeId: string, { practice, path, was }: { practice: string; path: string; was: string }): Promise<void> {
-    try {
-      const source = await this.graph.sourceAt(practice, path)
-      if (source) return this.nodeChanged(nodeId, source.node)
-      this.nodeRemoved({ node_id: nodeId, path: was })
-    } catch (failure) {
-      this.tell(nodeId, failure)
-    }
+    const edited = this.edited?.node
+    const shown = [...this.all.map(node => ({ nodeId: node.nodeId, practice: node.source?.node.practice ?? '', path: node.nodePath })), ...(edited ? [{ nodeId: this.edited!.nodeId, practice: edited.practice, path: edited.path }] : [])]
+    await this.following.followed(shown, changed)
   }
 
   // Chooses the node pressed, alone or, with also, after those already chosen, and shows it.

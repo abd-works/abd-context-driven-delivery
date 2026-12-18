@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 
 import { READ_AGAIN_AFTER_FAILURES_MS, ReadFailed } from '../../cdd-browser-api';
 import { isAtOrUnder, pathMoved } from './drawn-edits';
+import type { NodeData, NodeSourceData } from './graph';
 import type { NodeChanged } from './tree-reading';
 
 // How long the page waits before asking again after a call that answered no edit: the server holds a call open for 25
@@ -91,6 +92,58 @@ export function pathAfter(changed: readonly NodeChanged[], practice: string, pat
     now = pathMoved(now, each.path, each.path_after);
   }
   return now;
+}
+
+// A node a pane shows: the id it was read with, and its place, the practice it is of and its path.
+export type ShownNode = { nodeId: string; practice: string; path: string };
+
+// Where the node at a place is read: the graph's source of the node it holds there, none when it holds none
+// (graph.source_at).
+export interface NodeSourcesAt {
+  sourceAt(practice: string, path: string): Promise<NodeSourceData | null>;
+}
+
+// What a pane is told of a node it shows that edits made elsewhere moved or removed: the node the graph holds where it
+// stands now, which gives it another id; that it is gone, with the path it was shown at; or why it could not be read.
+export interface ShownNodeFollowing {
+  moved(nodeId: string, node: NodeData): void;
+  removed(nodeId: string, path: string): void;
+  failed(nodeId: string, failure: unknown): void;
+}
+
+// The nodes a pane shows, followed through the edits made elsewhere, such as a chat's, that the change log tells: each
+// is held by its place, never by an id that names it as it was, so a node renamed or moved, or under one that was, is
+// read where it stands now (pathAfter) and the pane told the node the graph holds there; a node removed, or under one
+// that was, or one the graph no longer holds where the edits put it, is told removed. A node shown with no practice or
+// no path, as a folder's, is not followed.
+export class ShownNodesFollowed {
+  constructor(
+    private readonly sources: NodeSourcesAt,
+    private readonly pane: ShownNodeFollowing,
+  ) {}
+
+  async followed(shown: readonly ShownNode[], changed: readonly NodeChanged[]): Promise<void> {
+    const moved = new Map<string, { practice: string; path: string; was: string }>();
+    const seen = new Set<string>();
+    for (const { nodeId, practice, path } of shown) {
+      if (!practice || !path || seen.has(nodeId)) continue;
+      seen.add(nodeId);
+      const now = pathAfter(changed, practice, path);
+      if (now === null) this.pane.removed(nodeId, path);
+      else if (now !== path) moved.set(nodeId, { practice, path: now, was: path });
+    }
+    await Promise.all([...moved].map(([nodeId, place]) => this.#read(nodeId, place)));
+  }
+
+  async #read(nodeId: string, { practice, path, was }: { practice: string; path: string; was: string }): Promise<void> {
+    try {
+      const source = await this.sources.sourceAt(practice, path);
+      if (source) this.pane.moved(nodeId, source.node);
+      else this.pane.removed(nodeId, was);
+    } catch (failure) {
+      this.pane.failed(nodeId, failure);
+    }
+  }
 }
 
 // A pane that reads its content again for the edits the graph's following tells it of: which changed nodes it shows,
