@@ -1430,6 +1430,23 @@ describe('a Story UI page asked for its map three times while a read is out', ()
     await later(100)
     expect(reads).toBe(3)
   })
+
+  // Found live on card 17d7688e8ff0: the cdd server sends the story map with no practice (practice ''), so the page
+  // took no edit a chat made for one of its own nodes and showed it only at the minute's read, 52 s after the rename.
+  it('should read again for an edit made elsewhere of a map the server sends with no practice', async () => {
+    let reads = 0
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path.endsWith('/cdd/progress')) return json([])
+      if (path.endsWith('/show')) { reads += 1; return json({ ...CHECKOUT_FLOW, practice: '' }) }
+      return json(CHECKOUT_FLOW)
+    })
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
+    followed.edited()
+    await later(100)
+    expect(reads).toBe(2)
+  })
 })
 
 // From the card c64cc3923513 interruption: a field the person is in keeps what it shows while the map changes under it,

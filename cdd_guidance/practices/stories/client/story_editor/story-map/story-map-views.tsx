@@ -111,6 +111,9 @@ import {
 // that failed, as when the cdd server was down or the map was catching up with edits, is read again after 2 s, then
 // after longer waits (ReadInTurn), so the map shows by itself once the server can answer.
 const READ_FOR_HAND_EDITS_MILLISECONDS = 60_000;
+// The practice whose nodes the Story UI shows, as the graph's change log names it. The map's own practice is not asked:
+// the cdd server sends the story map with none (practice ''), so no edit made elsewhere was ever read for.
+const STORIES = 'stories';
 // How often a read owed for an edit made elsewhere looks again whether the page's own edits have answered.
 const READ_OWED_LOOKS_MILLISECONDS = 250;
 
@@ -245,7 +248,7 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
       if (stopped) return;
       if (editing.current || held?.isSavingAny) return void (looking = setTimeout(lookedAtTold, READ_OWED_LOOKS_MILLISECONDS));
       const map = held;
-      const elsewhere = told.filter(({ changed, span }) => !changed || !span || (map !== null && !map.madeHere.holdsAll(span) && changed.some(node => node.practice === map.shown.practice)));
+      const elsewhere = told.filter(({ changed, span }) => !changed || !span || (map !== null && !map.madeHere.holdsAll(span) && changed.some(node => node.practice === STORIES)));
       told = [];
       if (elsewhere.length) void readFor('Reading the story map again after an edit made elsewhere');
     };
