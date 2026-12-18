@@ -48,6 +48,30 @@ describe('a node added on a root', () => {
   })
 })
 
+// Card cb64efdd777e item 2: a node being added is drawn with only what its add says, never data Python has not said.
+describe('a node being added, before Python has read it (adding)', () => {
+  const adding = NODES.adding('Book', { read_path: 'adding-1', name: 'Persuasion', file: 'library.md', practice: 'library' })
+
+  it('should hold an empty list for each its kind holds nodes under it in', () => {
+    expect(adding.chapters).toEqual([])
+  })
+
+  it('should carry its name, its type and the path the page shows it at', () => {
+    expect([adding.name, adding.type, adding.read_path]).toEqual(['Persuasion', 'Book', 'adding-1'])
+  })
+
+  it('should carry no question for its Delete, which Python says once it has read the node', () => {
+    expect(adding.removal_question).toBeUndefined()
+  })
+})
+
+describe('a node the graph\'s answer says of (heldNow)', () => {
+  it('should be drawn with the question Delete asks of it now', () => {
+    const held = NODES.heldNow({ path: 'novels/emma', removal_question: 'Delete the book "Emma"?' })(LIBRARY, AS_SAVED)
+    expect(NODES.found(held, 'novels/emma')!.removal_question).toBe('Delete the book "Emma"?')
+  })
+})
+
 describe('a node moved under another parent', () => {
   it('should leave its list and go last in the list its new parent holds its type in', () => {
     const moved = NODES.movedUnder('novels/emma', 'manuals')(LIBRARY, AS_SAVED)

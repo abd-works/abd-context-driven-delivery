@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest'
 
 import { referenceOf } from '@cdd/harness/graph/node-view'
 import type { MadeInTreeData } from '@cdd/harness/graph/graph'
-import type { StepData } from '@practices/stories/web/generated/model/step'
+import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step'
+import type { StoryData } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { delivers, epicsShown } from '@practices/stories/web/stories-on-the-map'
 import { StoryMapClient } from '@practices/stories/web/story-map-client'
@@ -331,10 +332,10 @@ describe('a new step, drawn where Python puts it with the keyword Python gives i
     expect(drawn(client).at(-1)).toEqual(['And', 'the editor shows', []])
   })
 
-  it("should draw a new step under the parent its add's answer names, with the keyword picked, when its own read is refused", async () => {
+  it("should draw a new step under the parent its add's answer names, with the keyword picked and no keywords Python has not said, when its own read is refused", async () => {
     const client = adding(GIVEN_THEN, `${THEN}/st-and0002`, null)
     await newStepOf(client, scenarioOf(client), 'and', 'the editor shows')
-    expect(drawn(client)).toEqual([['Given', 'the chat bar is open', []], ['Then', 'the editor opens', [['And', 'the editor shows', ['And']]]]])
+    expect(drawn(client)).toEqual([['Given', 'the chat bar is open', []], ['Then', 'the editor opens', [['And', 'the editor shows', undefined]]]])
   })
 })
 
@@ -467,6 +468,22 @@ describe('a node added on the page that is still saving', () => {
     const server = savingUntilAnswered(answer)
     return { server, client: new StoryMapClient(new AnsweringApi(server.send), CHECKOUT_FLOW) }
   }
+
+  // Card cb64efdd777e item 2: a node being added was drawn with data Python had not said, a story's kind 'user', a
+  // step's keywords and an empty Delete question; it is drawn with only what its add says until Python's read of it.
+  it('should draw a story being added with no kind Python has not said of it', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void newStory(client, rowsOf(client)[0]!, 'New Story')
+    const added = rowsOf(client)[0]!.stories.at(-1)! as Partial<StoryData>
+    expect([added.story_type, added.removal_question]).toEqual([undefined, undefined])
+  })
+
+  it('should draw a step being added with no keywords Python has not said it may open with', () => {
+    const client = new StoryMapClient(new AnsweringApi(savingUntilAnswered(WITH_EXAMPLES).send), WITH_EXAMPLES)
+    void newStepOf(client, rowsOf(client)[0]!.stories[0]!.scenarios[0]!, 'when', 'the editor shows')
+    const added = rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps.at(-1)! as Partial<StepData>
+    expect([added.keyword, added.keywords_allowed]).toEqual(['When', undefined])
+  })
 
   it('should show a new story before its save answers, ahead of the story it was added ahead of', () => {
     const { client } = savingClient(CHECKOUT_FLOW)
@@ -643,6 +660,17 @@ describe('a node renamed or described on the page that is still saving', () => {
     const server = savingUntilAnswered(answer)
     return { server, client: new StoryMapClient(new AnsweringApi(server.send), CHECKOUT_FLOW) }
   }
+
+  // Card cb64efdd777e item 2: a step renamed kept asking to delete it by its old name until the map was read again.
+  it('should ask Delete\'s question of a renamed step by the name the graph\'s answer gives it', async () => {
+    const question = 'Delete the step "the board is open"? Are you sure?'
+    const renamed = madeInTree(STEP, 'the board is open', 'Given')
+    const changed = { ...renamed, entry: { ...renamed.entry, node: { ...renamed.entry.node, removal_question: question } } }
+    const client = new StoryMapClient(new AnsweringApi(serverAnswering({ '/graph/batch': graphAnswering({}, { 'step.rename': changed }) })), WITH_EXAMPLES)
+    const step = rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!
+    await client.entered(step.read_path, { field: 'text', value: 'the board is open' }, () => client.saved(StepEdits, step, edits => edits.rename('the board is open')))
+    expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.removal_question).toBe(question)
+  })
 
   it('should show the story under its new name before its save answers', () => {
     const { client } = savingClient(CHECKOUT_FLOW)

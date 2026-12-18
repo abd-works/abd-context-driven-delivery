@@ -68,6 +68,14 @@ export type NodeAdding = { parent: string | null; before?: string; read_path: st
 // the read was refused, so the page draws it as it was added, where the answer names it.
 export type MadeNode = NodeReference & { data: unknown | null };
 
+// What the graph holds of a node an edit changed, as its answer gives it once the edit is made: the path its tools name
+// it by now and the question Delete asks of it, which names it as it is now, as a rename changes it.
+export type NodeHeldNow = { path: string; removal_question: string };
+
+// What an edit of a node saved answers: the node it changed as the graph holds it now, none when the graph holds it no
+// more, as after a removal.
+export type NodeSaved = { changed: NodeHeldNow | null };
+
 // The kind of kinds a node of type is: the kind whose tools name the graph's nodes of that type, else, for a type the
 // graph holds under others, as a step is held as the Given, When or Then it is, the kind whose tools are published under
 // that type's name (story-map for StoryMap).
@@ -140,6 +148,10 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // The node at path drawn moved just before, or just after, the node at other, in other's list.
   protected abstract movedBeside(path: string, other: string, side: Side): ShownOn<Data>;
 
+  // The node the graph holds as node says, at its path now, drawn with what the graph's answer says of it (the base's
+  // RootNodes heldNow), such as the question Delete asks of it once it is renamed.
+  protected abstract heldNow(node: NodeHeldNow): ShownOn<Data>;
+
   // The session and the practice the root was read at, as the base's reading of a page's root joins the graph's
   // following by them (RootShown).
   abstract get session(): string;
@@ -169,20 +181,28 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   }
 
   // What the person entered on the node at path, drawn at once while send saves it, and kept drawn once it saved, since
-  // graph.batch answers no root: at the path the graph names the node by now, when the edit, a rename, gave it another.
+  // graph.batch answers no root: at the path the graph names the node by now, when the edit, a rename, gave it another,
+  // with what the graph's answer says of the node it changed (NodeSaved), such as the question its Delete asks now.
   async entered(path: string, entry: NodeEntry, send: RootSave): Promise<this | null> {
     const drawn = this.entryShown(path, entry);
-    return this.sentAfterTheOthers(path, drawn, () => this.refusedUnless(send), () => (root, saved) => drawn(this.namedNow(root, saved), saved));
+    const answered = (answer: object): ShownOn<Data> => (root, saved) => {
+      const changed = (answer as Partial<NodeSaved>).changed;
+      const shown = drawn(this.namedNow(root, saved), saved);
+      return changed ? this.heldNow(changed)(shown, saved) : shown;
+    };
+    return this.sentAfterTheOthers(path, drawn, () => this.refusedUnless(send), answered);
   }
 
   // An edit of node made with its kind's generated edits, naming the node where the graph names it now, sent through
-  // graph.batch: the root once the graph made it, or NotSaved naming why it did not. An edit that gave the node another
-  // path, as a rename does, names it there from then on (placedAfter), so the next edit follows it.
-  async saved<Edits>(edits: EditsOf<Edits>, node: NodeReference, edit: (edits: Edits) => BatchEdit): Promise<this> {
+  // graph.batch: the node it changed as the graph holds it now (NodeSaved), or NotSaved naming why it was not made. An
+  // edit that gave the node another path, as a rename does, names it there from then on (placedAfter), so the next edit
+  // follows it.
+  async saved<Edits>(edits: EditsOf<Edits>, node: NodeReference, edit: (edits: Edits) => BatchEdit): Promise<NodeSaved> {
     const named = this.places.named(node);
     const sent = edit(new edits(named.file, named.read_path));
-    this.placedAfter(node.read_path, sent, named.read_path, await this.batched([sent]));
-    return this;
+    const answer = await this.batched([sent]);
+    this.placedAfter(node.read_path, sent, named.read_path, answer);
+    return { changed: answer.edits[0]?.changed?.[0]?.entry.node ?? null };
   }
 
   // node moved before other, in other's list, which may be under another parent: sent through graph.batch as the node's

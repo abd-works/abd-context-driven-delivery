@@ -53,7 +53,8 @@ function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
 }
 
 // A step, drawn by StepLine: a keyword is saved through the step's edit_keyword as soon as it is picked, the text
-// through its rename when the field is left or Enter pressed.
+// through its rename when the field is left or Enter pressed. A step still being added offers only its own keyword
+// until Python's read of it says which it may open with.
 function StepEditor({ step }: { step: StepData }) {
   const map = useOnMap();
   return (
@@ -68,7 +69,7 @@ function StepEditor({ step }: { step: StepData }) {
       return (
         <StepLine
           keyword={step.keyword}
-          keywords={step.keywords_allowed}
+          keywords={step.keywords_allowed ?? [step.keyword]}
           shown={typed ?? step.text}
           onPicked={picked}
           onLeft={left}

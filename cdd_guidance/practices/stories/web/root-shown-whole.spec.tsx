@@ -16,7 +16,7 @@ import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } 
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
 const FILE = 'shelf.md'
-type Book = NodeReference & { name: string; type: string }
+type Book = NodeReference & { name: string; type: string; removal_question?: string }
 type ShelfData = { file: string; books: Book[]; formats: FidelitySessionOutputData }
 const FORMATS: FidelitySessionOutputData = { session_file: 's', practice_name: 'shelves', name: 'catalogue', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown'] }
 const book = (read_path: string, name = read_path): Book => ({ file: FILE, read_path, name, type: 'Book' })
@@ -71,6 +71,9 @@ class Shelf extends RootShownWhole<ShelfData, ShelfClient> implements NamesNewNo
     if ('field' in entry) return DRAWS_NOTHING
     if (entry.operation === 'remove') return changedBook(path, () => null)
     return changedBook(path, each => ({ ...each, name: String(entry.values.name) }))
+  }
+  protected heldNow(node: { path: string; removal_question: string }): ShownOn<ShelfData> {
+    return changedBook(node.path, each => ({ ...each, removal_question: node.removal_question }))
   }
   protected namedNow(root: ShelfData, saved: (path: string) => string): ShelfData {
     return { ...root, books: root.books.map(each => ({ ...each, read_path: saved(each.read_path) })) }
@@ -154,6 +157,16 @@ describe('a root a page shows whole', () => {
       const drawnAtOnce = names(shelf)
       await sent
       expect({ drawnAtOnce, kept: names(shelf), saving: shelf.saving.state }).toEqual({ drawnAtOnce: ['Ay', 'b', 'c'], kept: ['Ay', 'b', 'c'], saving: 'saved' })
+    })
+
+    // Card cb64efdd777e item 2: a node renamed kept the question its Delete asked under its old name, as a new step
+    // renamed still asked to delete "New step".
+    it('should ask Delete\'s question of the renamed node as the graph\'s answer says it now', async () => {
+      const question = 'Delete the book "Ay"? Are you sure?'
+      const renamed = madeInTree('a', 'Ay', 'Book', FILE)
+      const shelf = shelfOf({ '/graph/batch': (sent: { edits: BatchEdit[] }) => batchAnswered(sent.edits, {}, { 'book.rename': { ...renamed, entry: { ...renamed.entry, node: { ...renamed.entry.node, removal_question: question } } } }) })
+      await shelf.entered('a', { operation: 'rename', values: { name: 'Ay' } }, () => shelf.saved(BookEdits, book('a'), each => each.rename('Ay')))
+      expect(shelf.shown.books[0]!.removal_question).toBe(question)
     })
 
     it('should take a refused edit back and say why', async () => {

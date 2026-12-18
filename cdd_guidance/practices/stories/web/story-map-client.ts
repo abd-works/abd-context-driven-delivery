@@ -10,7 +10,7 @@ import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-nod
 import { MAP_NODES, childKindOf, delivered, enteredOn, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
 
 import { BEING_NAMED, type NodeEntry, type NodeReference } from '@cdd/harness/graph/node-view'
-import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type Side } from '@cdd/harness/graph/root-shown-whole'
+import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type NodeHeldNow, type Side } from '@cdd/harness/graph/root-shown-whole'
 import type { EditsMadeOnPage } from '@cdd/harness/graph/root-reading'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.
@@ -52,6 +52,10 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
 
   protected movedBeside(path: string, other: string, side: Side): ShownEdit {
     return MAP_NODES.movedBeside(path, other, side)
+  }
+
+  protected heldNow(node: NodeHeldNow): ShownEdit {
+    return MAP_NODES.heldNow(node)
   }
 
   protected entryShown(path: string, entry: NodeEntry): ShownEdit {

@@ -7,7 +7,7 @@
 // (ShownEdit, given to the base's DrawnEdits as its drawing): an increment's giving of a story, a step's text, a node
 // being added. Every other edit is drawn by the base (RootNodes), from the lists the generated kinds say hold each node.
 import type { NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
-import { RootNodes, type NodeAdded } from '@cdd/harness/graph/root-nodes'
+import { RootNodes, type NodeAdded, type NodeBeingAdded } from '@cdd/harness/graph/root-nodes'
 import { childOfType, type MadeNode, type ShownOn } from '@cdd/harness/graph/root-shown-whole'
 import type { ChildKind } from '@cdd/cdd-node-kinds'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
@@ -112,15 +112,15 @@ export function placedAhead(adding: Adding, before: string | undefined): Adding 
   return adding.kind === 'step' ? adding : { ...adding, before }
 }
 
-// The node an add shows while its save runs, as the data a saved node of its kind is sent with, carrying the path the
-// page shows it with and its kind as its label, which Delete asks by until the graph says its question.
-export function shownAdding(adding: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData | StepData {
-  const node = (type: string) => ({ node_id: adding.read_path, name: adding.name, type, path: adding.read_path, read_path: adding.read_path, source: null, type_label: type, removal_question: '', practice: 'stories', file, file_named_by_tools: file, description_text: '' })
-  if (adding.kind === 'step') return { ...node('Step'), text: adding.name, keyword: writtenAsPython(adding.keyword ?? 'given'), keywords_allowed: [writtenAsPython(adding.keyword ?? 'given')], ands: [] }
-  if (adding.kind === 'story') return { ...node('Story'), scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
-  if (adding.kind === 'scenario') return { ...node('Scenario'), steps: [], examples: [] }
-  if (adding.kind === 'increment') return { ...node('Increment'), stories: [] }
-  return { ...node(adding.parent ? 'SubEpic' : 'Epic'), epics: [], stories: [] }
+// The node an add shows while its save runs, with only what its add says of it: its name, its type and the path the page
+// shows it with, empty lists of the nodes its kind holds under it (the base's RootNodes adding), and a step's keyword,
+// whose words are its name. Nothing Python has not said is drawn, such as a story's kind, the keywords a step may open
+// with or the question Delete asks, which Delete asks by its kind until Python's read of the node made says it.
+export function shownAdding(adding: Adding, file: string): NodeBeingAdded {
+  const type = adding.kind === 'step' ? 'Step' : adding.kind === 'epic' ? (adding.parent ? 'SubEpic' : 'Epic') : ADDED_AS[adding.kind]
+  const node = MAP_NODES.adding(type, { read_path: adding.read_path, name: adding.name, file, practice: 'stories' })
+  if (adding.kind === 'story') return { ...node, actor: '', acceptance_tests: [], scenarios_files: [] }
+  return adding.kind === 'step' ? { ...node, text: adding.name, keyword: writtenAsPython(adding.keyword ?? 'given') } : node
 }
 
 // A keyword picked, as Python writes a step's keyword (Given, And): the page sends it in lower case, as the tool takes it.
@@ -132,7 +132,7 @@ const writtenAsPython = (keyword: StepKeyword): string => keyword.charAt(0).toUp
 // type, under the scenario's last step (Scenario.new_step), so the page guesses no place of its own.
 export function shownMade(adding: Adding, made: MadeNode, before: string | undefined): ShownEdit {
   const placed = placedAhead({ ...adding, read_path: made.read_path, increment: undefined }, before)
-  const node = (made.data ?? shownAdding(placed, made.file)) as NodeAdded
+  const node = (made.data as NodeAdded | null) ?? shownAdding(placed, made.file)
   if (placed.kind !== 'step') return MAP_NODES.added(node, placed.parent, placed.before)
   return stepMadeUnder(node, made.read_path.slice(0, Math.max(made.read_path.lastIndexOf('/'), 0)), placed.parent)
 }
@@ -146,7 +146,7 @@ function stepMadeUnder(step: NodeAdded, parent: string, scenario: string | null)
 // A node added, as the page shows it while it is named and saved: under its parent, and in the increment it was added
 // in, when it was added in an increment's lane.
 export function shownAdded(adding: Adding, file: string): ShownEdit {
-  const placed = MAP_NODES.added(shownAdding(adding, file) as NodeAdded, adding.parent, adding.before)
+  const placed = MAP_NODES.added(shownAdding(adding, file), adding.parent, adding.before)
   if (!adding.increment) return placed
   const inIncrement = delivered({ file, read_path: adding.read_path }, adding.increment)
   return (map, saved) => inIncrement(placed(map, saved), saved)

@@ -2778,7 +2778,7 @@ describe('a node deleted on the page', () => {
   })
 
   it('should ask the plain question for a sub-epic whose add is still saving', () => {
-    expect(removalAsked(shownAdding({ parent: SUB_EPIC, kind: 'epic', name: 'New Sub-Epic', read_path: 'being-named' }, FILE))).toBe('Delete the sub-epic "New Sub-Epic"? Are you sure?')
+    expect(removalAsked({ removal_question: '', ...shownAdding({ parent: SUB_EPIC, kind: 'epic', name: 'New Sub-Epic', read_path: 'being-named' }, FILE) })).toBe('Delete the sub-epic "New Sub-Epic"? Are you sure?')
   })
 
   it('should delete the node through its own tool once the person says yes', async () => {

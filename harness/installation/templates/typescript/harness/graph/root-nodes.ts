@@ -9,13 +9,17 @@
 import type { NodeKind } from '../../cdd-node-kinds';
 import { DRAWS_NOTHING } from './drawn-edits';
 import type { NodeEntry } from './node-view';
-import { kindOfType, type ShownOn } from './root-shown-whole';
+import { kindOfType, type NodeHeldNow, type ShownOn } from './root-shown-whole';
 
 // A node of a root as the page holds it: its path, its type as Python sends it, and the lists of the nodes under it.
 export type HeldNode = { read_path: string; type?: string; [list: string]: unknown };
 
 // A node an add puts on the root: its type says which list of its parent holds it.
 export type NodeAdded = HeldNode & { type: string };
+
+// A node being added, before Python has read it: what its add says of it alone, its name and what a person reads its type
+// as, beside its type and path.
+export type NodeBeingAdded = NodeAdded & { name: string; type_label: string };
 
 // A field of a node as a page names it, such as descriptionText, as the node's data holds it, description_text.
 const heldAs = (field: string): string => field.replace(/[A-Z]/g, capital => `_${capital.toLowerCase()}`);
@@ -55,6 +59,22 @@ export class RootNodes<Data extends object> {
   // The node at path changed by change, wherever it is.
   changed(path: string, change: (node: HeldNode) => HeldNode): ShownOn<Data> {
     return (root, saved) => this.eachList(root, list => list.map(each => (each.read_path === saved(path) ? change(each) : each)));
+  }
+
+  // A node of type being added, before Python has read it: its name, its type and the path the page shows it at, the
+  // file and practice its tools name it by, no description, as a node is added by its name alone, and an empty list for
+  // each list its kind holds nodes under it in or names them in; nothing Python has not said, such as the question its
+  // Delete asks, which Delete asks by its kind until Python's read of the node made says it (removalAsked).
+  adding(type: string, node: { read_path: string; name: string; file: string; practice: string }): NodeBeingAdded {
+    const kind = this.kindOf(type);
+    const lists = Object.fromEntries([...Object.keys(kind?.childLists ?? {}), ...(kind?.referenceLists ?? [])].map(list => [list, []]));
+    const { read_path, name, file, practice } = node;
+    return { ...lists, node_id: read_path, name, type, type_label: type, path: read_path, read_path, file, file_named_by_tools: file, practice, source: null, description_text: '' };
+  }
+
+  // The node the graph holds as node says drawn with the question Delete asks of it now, at its path now.
+  heldNow(node: NodeHeldNow): ShownOn<Data> {
+    return this.changed(node.path, held => ({ ...held, removal_question: node.removal_question }));
   }
 
   renamed(path: string, name: string): ShownOn<Data> {
