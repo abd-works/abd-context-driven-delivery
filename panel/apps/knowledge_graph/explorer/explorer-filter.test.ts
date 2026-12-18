@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
-import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
+import { ExplorerTrees, TreesKept, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { NodeTree } from '@cdd/harness/graph/node-tree';
 import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
@@ -39,7 +39,7 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     practicesOn: { current: [] },
     patternsOn: { current: '' },
     rulesCounted: { current: '' },
-    view: { current: null },
+    kept: new TreesKept(),
     openNodes: new OpenNodesShown('knowledge-graph', () => tree, () => session, (reason, doing) => failures.fail(reason, doing)),
     reads: new TreeReadsShown({ begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined }, () => ({ paths: SHOWN.paths, isChosen: chosen !== null })),
   });

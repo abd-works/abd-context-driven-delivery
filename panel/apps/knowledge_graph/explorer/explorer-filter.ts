@@ -2,20 +2,16 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '@guidance-panel/shared/page-failures';
-import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
+import { TreesKept, type ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import type { DrawnEdits, Saving } from '@cdd/harness/graph/drawn-edits';
 import type { NodeTree } from '@cdd/harness/graph/node-tree';
 import type { TreePane } from '@cdd/harness/graph/tree-panes';
 import { OpenNodesShown, type OpenNodesSent, type OpenNodesTree } from '@cdd/harness/graph/open-nodes';
 import type { TreeReadWith } from '@cdd/harness/graph/tree-reading';
-import { TreeReadsShown, treesWantedWith } from '@cdd/harness/graph/tree-read-shown';
+import { PanelFilter, TreeReadsShown, treesWantedWith } from '@cdd/harness/graph/tree-read-shown';
 import { readStatusOf, type LoadStatus } from './load-status';
 import { sync } from '../graph/graph-page';
 
-
-// What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
-// node is in it.
-type PanelFilter = Record<string, string[]> | null;
 
 // Where the trees are read from: the session open in the page, named in every call, so a call never reads the session
 // another page or chat opened on the same checkout, and the files the page lists, the only ones whose nodes it shows.
@@ -41,9 +37,8 @@ interface ExplorerFilterState {
   patternsOn: MutableRefObject<string | null>;
   // What the guidance panel counts on the trees (GuidancePanel.graphCounted).
   rulesCounted: MutableRefObject<string>;
-  // The trees as the panel shows them, kept for the trees held, the node types and the practices they were kept to, so
-  // the tree is handed the same trees until one of them changes.
-  view: MutableRefObject<{ held: ExplorerTrees; key: string; shown: ExplorerTrees } | null>;
+  // The trees as the panel shows them, kept to its node types and practices (TreesKept).
+  kept: TreesKept;
   // The entries the pane shows open, kept by the session for the Knowledge Graph's page (OpenNodesShown).
   openNodes: OpenNodesShown;
   // The whole reads of the trees as the pane shows them: reading, then what each said or its failure (TreeReadsShown).
@@ -69,7 +64,7 @@ export class ExplorerFilter {
   // patterns, so nothing is read before it answers, and none while no file is listed.
   get wanted(): TreeReadWith | null {
     const { paths } = this.state.source.current;
-    return treesWantedWith({ filter: this.#wanted, paths, patterns: this.state.patternsOn.current, practices: this.state.practicesOn.current }, this.state.tree.shown);
+    return treesWantedWith({ filter: this.#panelFilter.chosen, paths, patterns: this.state.patternsOn.current, practices: this.state.practicesOn.current }, this.state.tree.shown);
   }
 
   // The trees held: those last read, with the widest node types read since, and every edit sent since drawn on them.
@@ -80,18 +75,11 @@ export class ExplorerFilter {
   // The trees as the tree draws them: those held, kept to the node types the guidance panel shows and the practices it
   // has on, in the page, with no read (ExplorerTrees.keptTo).
   get shownTrees(): ExplorerTrees {
-    const held = this.trees;
-    const types = this.#wanted?.types ?? [];
-    const practices = this.state.practicesOn.current;
-    const key = `${types.join(',')};${practices?.join(',') ?? ''}`;
-    const { view } = this.state;
-    if (view.current?.held !== held || view.current.key !== key) view.current = { held, key, shown: held.keptTo(types, practices) };
-    return view.current.shown;
+    return this.state.kept.of(this.trees, this.#panelFilter.types, this.state.practicesOn.current);
   }
 
-  // What the guidance panel has chosen; null when no node is in it.
-  get #wanted(): PanelFilter {
-    return JSON.parse(this.state.panelFilter.current) as PanelFilter;
+  get #panelFilter(): PanelFilter {
+    return new PanelFilter(this.state.panelFilter.current);
   }
 
   get saving(): Saving {
@@ -109,7 +97,7 @@ export class ExplorerFilter {
 
   // Whether no node is in what the guidance panel has chosen.
   get isNothingChosen(): boolean {
-    return this.state.panelFilter.current === 'null';
+    return this.#panelFilter.isNothingChosen;
   }
 
   // The whole reads of the trees as the pane shows them (TreeReadsShown): the base's, for a change of the filter or of the
@@ -170,6 +158,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   const statusNow = useRef(status);
   statusNow.current = status;
   const reads = useRef<TreeReadsShown | null>(null);
+  const kept = useRef<TreesKept | null>(null);
   reads.current ??= new TreeReadsShown(readStatusOf(() => statusNow.current), () => ({ paths: sourceNow.current.paths, isChosen: latest.current !== 'null' }));
   pane.current ??= {
     wanted: () => filterNow.current.wanted,
@@ -190,7 +179,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     practicesOn: practices,
     patternsOn: patterns,
     rulesCounted: counted,
-    view: useRef(null),
+    kept: (kept.current ??= new TreesKept()),
     openNodes: pane.current.openNodes!,
     reads: reads.current,
   });

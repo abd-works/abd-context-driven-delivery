@@ -67,6 +67,29 @@ export class TreeReadsShown {
 // them, the practices left out by a pane that holds every practice.
 export type TreesChosen = { filter: Record<string, unknown> | null; paths: string[]; patterns: string | null; practices?: string[] | null };
 
+// What the guidance panel has chosen, from the one text it keeps it as (SelectionFollowed.graphFilter), so a pane
+// compares the text to tell a change and never reads the filter out of it itself: the filter, null when no node is in
+// it, and the node types it shows, none when it names none.
+export class PanelFilter {
+  constructor(readonly text: string) {}
+
+  get chosen(): Record<string, string[]> | null {
+    try {
+      return JSON.parse(this.text) as Record<string, string[]> | null;
+    } catch (cause) {
+      throw new Error(`The guidance panel's filter is no filter: ${this.text} (${cause instanceof Error ? cause.message : String(cause)})`);
+    }
+  }
+
+  get types(): string[] {
+    return this.chosen?.types ?? [];
+  }
+
+  get isNothingChosen(): boolean {
+    return this.chosen === null;
+  }
+}
+
 // What the trees are wanted read with: the filter chosen, for the files listed, with the patterns the session's answer
 // depends on and the practices on, so a change of any reads them again; none before the panel has answered its practices
 // and patterns, so nothing is read before it does, and none while no file is listed. Nothing chosen keeps the trees as

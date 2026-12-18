@@ -306,3 +306,16 @@ function found(entries: ExplorerEntryData[], nodeId: string): ExplorerEntryData 
   return null;
 }
 
+
+// The trees a pane draws: those held, kept to the node types the guidance panel shows and the practices it has on, in
+// the page, with no read (ExplorerTrees.keptTo); the same trees handed back until the trees held, the types or the
+// practices change, so the tree is handed the same trees and draws nothing again for nothing.
+export class TreesKept {
+  #view: { held: ExplorerTrees; key: string; shown: ExplorerTrees } | null = null;
+
+  of(held: ExplorerTrees, types: string[], practices: string[] | null): ExplorerTrees {
+    const key = `${types.join(',')};${practices?.join(',') ?? ''}`;
+    if (this.#view?.held !== held || this.#view.key !== key) this.#view = { held, key, shown: held.keptTo(types, practices) };
+    return this.#view.shown;
+  }
+}

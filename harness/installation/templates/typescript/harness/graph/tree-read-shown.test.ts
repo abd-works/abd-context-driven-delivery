@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { TreeReadsShown, treesWantedWith, type TreeReadStatus } from '@cdd/harness/graph/tree-read-shown';
+import { PanelFilter, TreeReadsShown, treesWantedWith, type TreeReadStatus } from '@cdd/harness/graph/tree-read-shown';
 import type { TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/tree-reading';
 
 // Card b4ff53a63098, step 5 (a): what a whole read of the trees says, the pane's reading status while it is out, the
@@ -85,5 +85,22 @@ describe('What the trees are wanted read with', () => {
 
   it('should keep the trees as they were read while nothing is chosen', () => {
     expect(treesWantedWith({ filter: null, paths: ['a.md'], patterns: '' }, held)).toBe(held);
+  });
+});
+
+// Card b4ff53a63098, step 7 (b): the Knowledge Graph's pane read the guidance panel's filter from its text itself.
+describe("the guidance panel's filter, as its one text", () => {
+  it('should answer what it chose, with the node types it shows', () => {
+    const filter = new PanelFilter(JSON.stringify({ types: ['Epic', 'Story'], practices: ['stories'] }));
+    expect({ chosen: filter.chosen, types: filter.types, isNothingChosen: filter.isNothingChosen }).toEqual({ chosen: { types: ['Epic', 'Story'], practices: ['stories'] }, types: ['Epic', 'Story'], isNothingChosen: false });
+  });
+
+  it('should answer nothing chosen for the text null', () => {
+    const filter = new PanelFilter('null');
+    expect({ chosen: filter.chosen, types: filter.types, isNothingChosen: filter.isNothingChosen }).toEqual({ chosen: null, types: [], isNothingChosen: true });
+  });
+
+  it('should refuse a text that is no filter, naming it', () => {
+    expect(() => new PanelFilter('{types').chosen).toThrow(/\{types/);
   });
 });

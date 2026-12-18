@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 
-import { ExplorerTrees, labelOf, rowsBelow } from '@cdd/harness/graph/explorer-trees';
+import { ExplorerTrees, labelOf, rowsBelow, TreesKept } from '@cdd/harness/graph/explorer-trees';
 
 const rule = (slug: string, status: string): RuleOnNodeData => ({ slug, status, violations: [] });
 const entry = (nodeId: string, children: ExplorerEntryData[] = [], leftOut = 0, rules: RuleOnNodeData[] = []): ExplorerEntryData =>
@@ -152,5 +152,36 @@ describe('the explorer trees found by place', () => {
   it('should find the entry of a node where it is placed under its parent, never where a relationship shows it', () => {
     const relinked = new ExplorerTrees([at('ux', 'ux', '', [at('id:cart', 'ux', 'cart', [linked], 'Screen')], 'Practice'), ...trees.entries.slice(0, 1)]);
     expect([relinked.placedEntryOf('id:fill-cart')?.edge, relinked.placedEntryOf('id:nothing')]).toEqual([null, null]);
+  });
+});
+
+// Card b4ff53a63098, step 7 (b): the trees a pane draws, kept to the node types and practices the guidance panel shows,
+// were kept in the Knowledge Graph's pane (explorer-filter.ts); the base keeps them, the same trees handed back until
+// the trees held, the types or the practices change, so the tree is not drawn again for nothing.
+describe('the trees kept to what the guidance panel shows', () => {
+  const held = new ExplorerTrees([entry('Cart', [entry('Cart.total')])]);
+
+  it('should hand back the same trees while nothing changed', () => {
+    const kept = new TreesKept();
+    expect(kept.of(held, ['OoadClass'], null)).toBe(kept.of(held, ['OoadClass'], null));
+  });
+
+  it('should keep them again once the node types change', () => {
+    const kept = new TreesKept();
+    const before = kept.of(held, ['OoadClass'], null);
+    expect(kept.of(held, ['Epic'], null)).not.toBe(before);
+  });
+
+  it('should keep them again once the practices change', () => {
+    const kept = new TreesKept();
+    const before = kept.of(held, [], null);
+    expect(kept.of(held, [], ['stories']).entries).toEqual([]);
+    expect(kept.of(held, [], null)).not.toBe(before);
+  });
+
+  it('should keep them again once other trees are held', () => {
+    const kept = new TreesKept();
+    const before = kept.of(held, [], null);
+    expect(kept.of(new ExplorerTrees([entry('Order')]), [], null)).not.toBe(before);
   });
 });
