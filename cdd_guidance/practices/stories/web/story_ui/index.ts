@@ -26,3 +26,24 @@ export { focusNameFieldOnDoubleClick, nameLeftIn } from './name-fields'
 export { NewStoryCard, StoryActorField, StoryCardControls, StoryCardHeader, StoryCardShown, StoryNameField, type DragHandle } from './story-card'
 export { IncrementControls, IncrementLabelShown } from './increment-label'
 export { ScenarioNameField, ScenarioPanelShown, type StepRowShown } from './scenario-panel'
+export {
+  computeBeforeId,
+  computeDisplayIds,
+  dragStartedOnInteractiveControl,
+  dropIndicatorClass,
+  EPIC_LIST_KEY,
+  isBeingDragged,
+  isDropScopeActive,
+  movedInList,
+  overDropInsidePlace,
+  suppressNativeDragImage,
+  useDragVisuals,
+  type DragKind,
+  type DragList,
+  type DragPreview,
+  type DragState,
+  type DragVisualControls,
+  type DropEdge,
+} from './drag-visuals'
+export { colTemplate, computeColumnLayout, useStickySubEpicRow, type ColumnLayout } from './column-layout'
+export { EpicLaneControls, EpicLaneShown, LANE_KINDS, LaneNameField, type LaneKind } from './epic-lane'
