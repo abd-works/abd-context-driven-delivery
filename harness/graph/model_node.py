@@ -123,11 +123,31 @@ class _RecordedList(list):
         index.drop_edges([edge for edge in index.from_parent(self.kind, owner) if edge.child is held] + [edge for edge in index.from_parent("belongsTo", held) if edge.child is owner])
 
 
+class ChildMade:
+    """A child a kind's own add made, not yet held, handed to the base with the list of its owner that holds its kind
+    (``ModelChildren.made``): the base puts it at the place the add was given and has the owner save it once
+    (``DeclaredTools.placed_add``), so no kind's add takes a place of its own."""
+
+    def __init__(self, children: "ModelChildren", child: "ModelNode") -> None:
+        self.children = children
+        self.child = child
+
+    def put(self, before: str) -> "ModelNode":
+        """Hold the child just before the part of its list at the path before, or last when before is empty
+        (``ModelChildren.put``); answer the child."""
+        self.children.put(self.child, before)
+        return self.child
+
+
 class ModelChildren(_RecordedList):
     """The list of the parts an owner is made of. Appending a part makes the owner its parent and records the edge."""
 
     def _record(self, child: ModelNode) -> None:
         self.owner.attach(child, self.kind)
+
+    def made(self, child: ModelNode) -> ChildMade:
+        """child, a part a kind's add just made for this list, handed to the base to put in place and save (*ChildMade*)."""
+        return ChildMade(self, child)
 
     def put(self, child: ModelNode, before: str = "") -> None:
         """Hold child, a part just added, just before the part of this list at the path before, or last when before is

@@ -30,7 +30,7 @@ from harness.graph.file_lines import SearchedTexts, long_path
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.files_of_change import held_back
 from harness.graph.graph_reads import GraphLetGo
-from harness.graph.model_node import ModelNode
+from harness.graph.model_node import ChildMade, ModelNode
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.practice_drawings import PracticeDrawings
 from harness.graph.removal_places import RemovalPlaces
@@ -462,6 +462,13 @@ class PersistentNode(ModelNode):
         if "move_before" in vars(cls) and "move_after" not in vars(cls):
             answers = inspect.signature(cls.move_before).return_annotation
             cls.move_after = mcp(agent_tool(DeclaredTools(cls, answers).move_after()))
+        # Each add of its child_kinds its class writes by hand, as a body that hands its child back (*ChildMade*), is
+        # published by the base with the place it goes (``DeclaredTools.placed_add``), as every declared one is.
+        answers = inspect.signature(cls.child_saved).return_annotation
+        for child in vars(cls).get("child_kinds", {}):
+            body = vars(cls).get(f"new_{Name(child).snake}")
+            if inspect.isfunction(body) and inspect.signature(body).return_annotation in (ChildMade, ChildMade.__name__):
+                setattr(cls, body.__name__, mcp(agent_tool(persisted(DeclaredTools(cls, answers).placed_add(child, body)))))
 
     @property
     @data_field(key="practice")
@@ -1340,6 +1347,12 @@ class PersistentNode(ModelNode):
         gets the tool, ``new_<type>`` (*DeclaredTools*)."""
         self._added = self.child_written(NodeAdd(self, kind, name, before, fields).checked())
         return self
+
+    def child_saved(self, child: ModelNode) -> Any:
+        """Save child, a node this node's own add made and the base put in place (``DeclaredTools.placed_add``), in one
+        write, and answer what the add answers. A kind whose add hands its child back (*ChildMade*) says how; any other
+        writes no such child (*OwnLinesNotWritten*)."""
+        raise OwnLinesNotWritten(self, "add")
 
     def child_written(self, add: NodeAdd) -> Node:
         """Write the new node add puts under this one in this node's file and have the knowledge graph take it; answer

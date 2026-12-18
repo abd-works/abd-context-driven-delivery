@@ -21,7 +21,7 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
-from harness.graph.model_node import ModelChildren, ModelReferences
+from harness.graph.model_node import ChildMade, ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
 from harness.graph.declared_tools import AddedBy, Needed
 from harness.graph.edit_write import EditWrite
@@ -452,6 +452,12 @@ class StoryNode(PersistentNode, ABC):
         edited = super().for_chat(call)
         left = {name: text for name, (text,) in self.told_with_answer.items()}
         return {**data_of(edited), **left} if left and not isinstance(edited, StoryMap) else edited
+
+    def child_saved(self, child: "StoryNode") -> "StoryMap":
+        """Save child, the node this node's own add made and the base put in place (*ChildMade*), in one write of its
+        story map, its heading put just before the next sibling's or after the one before it
+        (``OpenedStoryMap.save_added``); answer the map."""
+        return self.story_map.opened.save_added(child, self)
 
     @property
     def story_map(self) -> "StoryMap":
@@ -3945,13 +3951,8 @@ class Story(Grounded):
         led to the new path by its holder's own relink (*LinksToMoved*)."""
         return self.moved_to_end_of(parent)
 
-    @mcp
-    @agent_tool
-    @persisted
-    def new_scenario(self, name: str, before: str = "") -> "StoryMap":
-        """Add a scenario called name just before this story's scenario at the path before, or after its scenarios when
-        before is empty, in one edit; save its story map and return it. A before this story holds no scenario at is
-        refused with NodeAddRefused (``ModelChildren.put``). A scenario of that
+    def new_scenario(self, name: str) -> ChildMade:
+        """Add a scenario called name to this story; save its story map and return it. A scenario of that
         name only a story test of the story writes is taken in with its steps and examples, the story test left as it is.
         A browser story test of the story is not written, since only the person knows how a page shows the scenario:
         ``code_left`` names it. A name a scenario of this story has already is refused in plain words
@@ -3960,10 +3961,13 @@ class Story(Grounded):
         held = next((scenario for scenario in self.scenarios if Name(scenario.name).kebab == Name(name).kebab), None)
         if held is not None:
             raise NodeNameRefused(self, "new_scenario", f"{self.said_name} already holds a scenario called {held.name}")
-        added = type(self).scenario_class(name, len(self.scenarios) + 1)
-        self.scenarios.put(added, before)
-        left = self.browser_tests_lacking([added])
-        return _told_left_alone(self.story_map.opened.save_added(added, self), left)
+        return self.scenarios.made(type(self).scenario_class(name, len(self.scenarios) + 1))
+
+    def child_saved(self, child: "Scenario") -> "StoryMap":
+        """Save child, the scenario its add made and the base put in place, in one write of the scenarios file, telling
+        each browser story test of the story that holds no test of it (``browser_tests_lacking``)."""
+        left = self.browser_tests_lacking([child])
+        return _told_left_alone(self.story_map.opened.save_added(child, self), left)
 
     def browser_tests_lacking(self, scenarios: List["Scenario"]) -> List[str]:
         """Each browser story test of the story that holds no test of some of scenarios, nor one for each of their rows,
@@ -4471,35 +4475,23 @@ class Epic(CodeHeld):
         (``OpenedStoryMap.folder_made_ready_to_move``)."""
         return super().rename(name)
 
-    @mcp
-    @agent_tool
-    @persisted
-    def new_epic(self, name: str, before: str = "") -> "StoryMap":
-        """Add a sub-epic called name just before this epic's sub-epic at the path before, or after its sub-epics when
-        before is empty, in one edit; save its story map and return it. A name that gives the path of a sub-epic this
-        epic holds already is refused with StoryMapEditRefused (``StoryMap.refuse_epic_named``), as is no name, and a
-        before this epic holds no sub-epic at with NodeAddRefused (``ModelChildren.put``)."""
+    def new_epic(self, name: str) -> ChildMade:
+        """Add a sub-epic called name to this epic; save its story map and return it. A name that gives the path of a
+        sub-epic this epic holds already is refused with StoryMapEditRefused (``StoryMap.refuse_epic_named``), as is no
+        name."""
         self.story_map.refuse_epic_named(name, self, "new_epic")
-        added = type(self)(name, len(self.epics) + 1)
-        self.epics.put(added, before)
-        return self.story_map.opened.save_added(added, self)
+        return self.epics.made(type(self)(name, len(self.epics) + 1))
 
-    @mcp
-    @agent_tool
-    @persisted
-    def new_story(self, name: str, actor: str = "", kind: str = "", before: str = "") -> "StoryMap":
-        """Add a story called name just before this epic's story at the path before, or after its stories when before
-        is empty, in one edit, for actor, the one its heading points from, when one is given, of the kind named: user
-        (the default), system or technical; save its story map and return it. A name another story on the map has is
-        refused with StoryMapEditRefused (``StoryMap.refuse_story_named``), as is any other kind, and a before this epic
-        holds no story at with NodeAddRefused (``ModelChildren.put``)."""
+    def new_story(self, name: str, actor: str = "", kind: str = "") -> ChildMade:
+        """Add a story called name to this epic, for actor, the one its heading points from, when one is given, of the
+        kind named: user (the default), system or technical; save its story map and return it. A name another story on
+        the map has is refused with StoryMapEditRefused (``StoryMap.refuse_story_named``), as is any other kind."""
         self.story_map.refuse_story_named(name, self, "new_story")
         story_type = _story_kind(kind, self, "new_story")
         added = self.story_map.story_class(name, len(self.stories) + 1)
         added.story_type = story_type
         added.actors = actors_in(actor)
-        self.stories.put(added, before)
-        return self.story_map.opened.save_added(added, self)
+        return self.stories.made(added)
 
     @mcp
     @agent_tool
@@ -4939,18 +4931,11 @@ class StoryMap(StoryNode, FormatAdapter):
         self.opened.graph.synch(call)
         return self.opened.shown()
 
-    @mcp
-    @agent_tool
-    @persisted
-    def new_epic(self, name: str, before: str = "") -> "StoryMap":
-        """Add an epic called name just before the map's epic at the path before, or after the map's epics when before
-        is empty, in one edit; save the map and return it. A name that gives the path of an epic the map holds already,
-        or no name, is refused with StoryMapEditRefused (``refuse_epic_named``), and a before the map holds no epic at
-        with NodeAddRefused (``ModelChildren.put``)."""
+    def new_epic(self, name: str) -> ChildMade:
+        """Add an epic called name to the map; save the map and return it. A name that gives the path of an epic the
+        map holds already, or no name, is refused with StoryMapEditRefused (``refuse_epic_named``)."""
         self.refuse_epic_named(name, self, "new_epic")
-        added = self.epic_class(name, len(self.epics) + 1)
-        self.epics.put(added, before)
-        return self.opened.save_added(added, self)
+        return self.epics.made(self.epic_class(name, len(self.epics) + 1))
 
     @mcp
     @agent_tool

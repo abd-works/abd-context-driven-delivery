@@ -6,7 +6,7 @@ from __future__ import annotations
 import inspect
 from collections.abc import Callable, Iterator, Mapping
 from functools import cached_property
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ForwardRef, get_type_hints
 
 from harness.annotations.name import Name
 from harness.graph.kind_schema import KindSchema
@@ -21,6 +21,12 @@ _TEXT_OF = {dict: "a JSON object", list: "a JSON list", int: "a JSON number", bo
 _RELATIONS = "declared_relations"
 # How a link tool's caller names a linked node.
 _LINK_NAMED = "by its path, or by a markdown link to it, ``[Its name](#its/path)``"
+# The argument every ``new_<type>`` tool takes the place of the node it adds by: the path of the sibling it goes just
+# before, none for last. The base declares it once here, marks each such tool with it (``placed_by``), and the language
+# adapter reads the mark to leave it out of a form and to send it from a page's + (``ChildKind.edit``).
+PLACING = "before"
+# The mark on a tool that names the argument it takes its node's place by.
+PLACED_BY = "placed_by"
 
 
 class Needed:
@@ -172,6 +178,33 @@ class DeclaredTools:
                           f"{self._called} as the node it edited (``PersistentNode.moved_after``). other is named by its path. Refused "
                           "as move_before refuses, before any line is written.")
 
+    def placed_add(self, child: str, body: Callable[..., Any]) -> Callable[..., Any]:
+        """The kind's ``new_<type>`` tool for child, a type of its ``child_kinds`` whose add its class writes by hand as
+        body: body's arguments and the place (``PLACING``), last. body makes the child and hands it back with the list
+        that holds it (``ModelChildren.made``); the base puts it there just before the sibling at the path the place
+        names, or last (``ModelChildren.put``, a sibling the list does not hold refused with *NodeAddRefused*), and the
+        node saves it once (``child_saved``), so an add at a place is one edit in the change log and one write, and a
+        change logged before the place was taken replays the add last."""
+        hints = get_type_hints(body)
+        given = list(inspect.signature(body).parameters.values())[1:]
+        takes = {parameter.name: hints.get(parameter.name, str) for parameter in given}
+
+        def placed(*arguments: Any, **named: Any) -> Any:
+            asked = dict(inspect.signature(placed).bind(*arguments, **named).arguments)
+            parent, before = asked.pop("self"), asked.pop(PLACING, "")
+            return parent.child_saved(body(parent, **asked).put(before))
+
+        placed.__name__ = body.__name__
+        # What it answers, as the kind's child_saved names it, resolved in the kind's module: a name such as "StoryMap"
+        # read in this module's would name nothing when a change in the log is made again (``_arguments_of``).
+        answers = ForwardRef(self._answers, module=self._kind.__module__) if isinstance(self._answers, str) else self._answers
+        said = " ".join((body.__doc__ or "").split())
+        tool = self._tool(placed, {**takes, PLACING: str},
+                          f"{said} It goes just before the {_words(child)} this {self._called} holds at the path {PLACING}, or last when "
+                          f"{PLACING} is empty, in one edit; a {PLACING} it does not hold is refused (*NodeAddRefused*).",
+                          defaults={**{parameter.name: parameter.default for parameter in given}, PLACING: ""}, answers=answers)
+        return tool
+
     def _new_child(self, child: str, fields: Mapping[str, type]) -> Callable[..., Any]:
         called = _words(child)
 
@@ -193,14 +226,14 @@ class DeclaredTools:
                           "before any line is written (*NodeAddRefused*).",
                           defaults={"before": "", **{field: "" if held is str else None for field, held in optional.items()}})
 
-    def _tool(self, tool: Callable[..., Any], takes: dict[str, Any], described: str, defaults: Mapping[str, Any] | None = None) -> Callable[..., Any]:
+    def _tool(self, tool: Callable[..., Any], takes: dict[str, Any], described: str, defaults: Mapping[str, Any] | None = None, answers: Any = None) -> Callable[..., Any]:
         """tool as the kind's own operation: described, with what the kind says of it besides, and taking takes, each
         parameter by its type, which the change log and the server read off it."""
         details = self._kind.tool_details.get(tool.__name__, "")
         tool.__doc__ = f"{described} {details}".strip()
         tool.__module__ = self._kind.__module__
         tool.__qualname__ = f"{self._kind.__qualname__}.{tool.__name__}"
-        annotations = {**takes, "return": self._answers}
+        annotations = {**takes, "return": answers if answers is not None else self._answers}
         tool.__annotations__ = annotations
         # A wrapper functools.wraps makes, as an edit's logging is (``persisted``), takes __annotate__ and not
         # __annotations__ since Python 3.14; without it the wrapper's hints are empty, so an object argument such as
@@ -208,9 +241,11 @@ class DeclaredTools:
         tool.__annotate__ = lambda format: dict(annotations)
         given = defaults if defaults is not None else {name: each.default for name, each in inspect.signature(tool).parameters.items()}
         passed = inspect.Parameter.POSITIONAL_OR_KEYWORD
+        if PLACING in takes and tool.__name__.startswith("new_"):
+            setattr(tool, PLACED_BY, PLACING)
         tool.__signature__ = inspect.Signature(
             [inspect.Parameter("self", passed), *(inspect.Parameter(name, passed, default=given.get(name, inspect.Parameter.empty), annotation=held) for name, held in takes.items())],
-            return_annotation=self._answers)
+            return_annotation=annotations["return"])
         return tool
 
 
