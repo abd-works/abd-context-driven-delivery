@@ -24,6 +24,9 @@
       "@cdd/*": [
         "../../../.claude/language-adapters/typescript/*"
       ],
+      "@practices/*": [
+        "../../../cdd_guidance/practices/*"
+      ],
       "@comment-box/*": [
         "../../../harness/chat/app/comment-box/*"
       ],
