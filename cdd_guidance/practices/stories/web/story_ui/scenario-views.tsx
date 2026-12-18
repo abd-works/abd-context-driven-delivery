@@ -10,7 +10,7 @@ import { StepEdits, type StepData } from '@practices/stories/web/generated/model
 import { isNewEntry, onRoot, removedOn, renamedOn, sentOn } from '@cdd/harness/graph/root-shown-whole';
 import { reorderHandlers } from '@cdd/harness/graph/sibling-drag';
 import { useOnMap, type Edit } from '@practices/stories/web/story-map-shown';
-import { NEW_NAMES, newStep } from '@practices/stories/web/stories-on-the-map';
+import { NEW_NAMES, isOtherKeyword, newStep, stepsInOrder, type StepInOrder } from '@practices/stories/web/stories-on-the-map';
 
 import { RemoveButton } from './node-buttons';
 import { ScenarioNameField, ScenarioPanelShown, type StepRowShown } from './scenario-panel';
@@ -24,17 +24,17 @@ export function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit
   const map = useOnMap();
   const stepDragRef = useRef<string | null>(null);
   const andDragRef = useRef<string | null>(null);
-  const rowOf = (step: StepData, among: StepData[], dragRef: { current: string | null }, chained: boolean): StepRowShown => ({
+  const rowOf = ({ step, among, chained, ands }: StepInOrder): StepRowShown => ({
     key: step.read_path,
-    drag: reorderHandlers(dragRef, step.read_path, () => among.map((s) => s.read_path), (ids) => edit(() => map.reorder(among, ids))),
+    drag: reorderHandlers(chained ? andDragRef : stepDragRef, step.read_path, () => among.map((s) => s.read_path), (ids) => edit(() => map.reorder(among, ids))),
     line: <StepEditor step={step} chained={chained} />,
-    chained: chained ? [] : step.ands.map((and) => rowOf(and, step.ands, andDragRef, true)),
+    chained: ands.map(rowOf),
   });
   return (
     <ScenarioPanelShown
       header={<ScenarioHeaderControls scenario={scenario} />}
       onAddStep={() => edit(() => map.added({ ...newStep(scenario, 'given'), name: NEW_NAMES.step }))}
-      steps={scenario.steps.map((step) => rowOf(step, scenario.steps, stepDragRef, false))}
+      steps={stepsInOrder(scenario).map(rowOf)}
       examples={<ExampleTableView scenario={scenario} />}
     />
   );
@@ -63,7 +63,7 @@ function StepEditor({ step }: { step: StepData; chained: boolean }) {
         if (isNewEntry(text, step.text, typed)) sentOn(edited, map, step, { field: 'text', value: text }, StepEdits, (edits) => edits.rename(text));
       };
       const picked = (picked: string) => {
-        if (picked.toLowerCase() !== step.keyword.toLowerCase()) sentOn(edited, map, step, { field: 'keyword', value: picked }, StepEdits, (edits) => edits.editKeyword(picked));
+        if (isOtherKeyword(step, picked)) sentOn(edited, map, step, { field: 'keyword', value: picked }, StepEdits, (edits) => edits.editKeyword(picked));
       };
       return (
         <StepLine

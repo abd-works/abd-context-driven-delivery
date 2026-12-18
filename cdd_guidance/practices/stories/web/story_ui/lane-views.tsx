@@ -9,7 +9,7 @@ import { isBeingNamed } from '@cdd/harness/graph/node-view';
 import { onRoot, removedOn, renamedOn } from '@cdd/harness/graph/root-shown-whole';
 import type { dropLastZone, reorderHandlers, siblingDragHandlers } from '@cdd/harness/graph/sibling-drag';
 import { useOnMap, type Edit } from '@practices/stories/web/story-map-shown';
-import { storiesShown, type NewNode } from '@practices/stories/web/stories-on-the-map';
+import { storiesOpenedWith, type NewNode } from '@practices/stories/web/stories-on-the-map';
 
 import { RemoveButton } from './node-buttons';
 import { AddNodeButton, NewNodeNameField } from './new-node-views';
@@ -54,7 +54,7 @@ export function EpicLane({ lane, kind, isTop, laneClass, style, dragHandlers, on
   const map = useOnMap();
   const names = LANE_KINDS[kind];
   const isEpicsOwnStories = kind === 'sub-epic' && isTop;
-  const opened = isEpicsOwnStories ? lane.stories : storiesShown(lane);
+  const opened = storiesOpenedWith(lane, isEpicsOwnStories);
   const beingNamed = isBeingNamed(lane);
   const isFolded = folded.has(lane.read_path);
   return (

@@ -10,7 +10,7 @@ import { isBeingNamed, type NodeEdited } from '@cdd/harness/graph/node-view';
 import { isNewEntry, onRoot, removedOn, renamedOn, sentOn } from '@cdd/harness/graph/root-shown-whole';
 import type { siblingDragHandlers } from '@cdd/harness/graph/sibling-drag';
 import { useOnMap } from '@practices/stories/web/story-map-shown';
-import type { NewNode } from '@practices/stories/web/stories-on-the-map';
+import { newStoryIn, storyAfter } from '@practices/stories/web/stories-on-the-map';
 
 import { RemoveButton } from './node-buttons';
 import { AddNodeButton, NewNodeNameField } from './new-node-views';
@@ -51,17 +51,15 @@ export function StoryCard(props: StoryCardProps) {
 // this one goes before the story that follows it in its row.
 function StoryCardHeaderView({ story, row, increment, isFirst, isExpanded, onNodeClick, onExpand, dragHandlers }: StoryCardProps) {
   const map = useOnMap();
-  const following = row.stories[row.stories.findIndex((each) => each.read_path === story.read_path) + 1];
-  const storyAdded = (before?: StoryData): NewNode => ({ parent: row.read_path, kind: 'story', before: before?.read_path, increment: increment?.read_path });
   return (
     <StoryCardHeader onClick={() => onNodeClick(story.read_path)}>
       <StoriesNodeViewGenerated node={onRoot(map, story)} kind="story">{(edited) => (
         <StoryCardControls
-          leadAdd={isFirst && <AddNodeButton className="node-btn plus-btn row-lead-plus" title="Add Story at beginning" adds={storyAdded(row.stories[0])} />}
+          leadAdd={isFirst && <AddNodeButton className="node-btn plus-btn row-lead-plus" title="Add Story at beginning" adds={newStoryIn(row, row.stories[0], increment)} />}
           handle={dragHandlers}
           isExpanded={isExpanded}
           onExpand={() => onExpand(story.read_path, [])}
-          add={<AddNodeButton className="node-btn plus-btn" title="Add Story" adds={storyAdded(following)} />}
+          add={<AddNodeButton className="node-btn plus-btn" title="Add Story" adds={newStoryIn(row, storyAfter(row, story), increment)} />}
           removal={<RemoveButton title="Delete Story" node={story} onRemove={removedOn(edited, map, story, StoryEdits)} />}
           actor={<StoryActorEditor story={story} edited={edited} />}
           name={<StoryNameField shown={edited.refused('name') ?? story.name} onNamed={renamedOn(edited, map, story, StoryEdits)} />}

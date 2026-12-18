@@ -298,6 +298,30 @@ export function canMoveUnder(epic: EpicData, parent: EpicData): boolean {
   return parent.read_path !== epic.read_path && !idsWithin(epic).has(parent.read_path)
 }
 
+// Whether picked, a keyword the person chose for step, is another than the one it has, whatever its case: only another
+// is sent.
+export const isOtherKeyword = (step: StepData, picked: string): boolean => picked.toLowerCase() !== step.keyword.toLowerCase()
+
+// A step of a scenario as its lines are dragged: the steps it is reordered among, its scenario's or, for an And or But
+// line chained onto a step, that step's own; whether it is such a line; and the lines chained onto it.
+export type StepInOrder = { step: StepData; among: StepData[]; chained: boolean; ands: StepInOrder[] }
+
+// Every step of scenario in order, each with the lines chained onto it.
+export function stepsInOrder(scenario: ScenarioData): StepInOrder[] {
+  const inOrder = (step: StepData, among: StepData[], chained: boolean): StepInOrder => ({ step, among, chained, ands: chained ? [] : step.ands.map(and => inOrder(and, step.ands, true)) })
+  return scenario.steps.map(step => inOrder(step, scenario.steps, false))
+}
+
+// The stories opening a lane opens: in an epic's own lane only the epic's own stories, else every story the lane's epic
+// holds at any depth.
+export const storiesOpenedWith = (lane: EpicData, isEpicsOwnLane: boolean): StoryData[] => (isEpicsOwnLane ? lane.stories : storiesShown(lane))
+
+// The story after story in row, which a story added beside it goes ahead of; none when it is the last.
+export const storyAfter = (row: EpicData, story: NodeReference): StoryData | undefined => row.stories[row.stories.findIndex(each => each.read_path === story.read_path) + 1]
+
+// A new story of row, ahead of before, else last, and delivered by increment when it is added in that increment's lane.
+export const newStoryIn = (row: EpicData, before?: NodeReference, increment?: NodeReference): NewNode => ({ parent: row.read_path, kind: 'story', before: before?.read_path, increment: increment?.read_path })
+
 // Whether increment delivers story.
 export function delivers(increment: IncrementData, story: NodeReference): boolean {
   return increment.stories.some(each => each.read_path === story.read_path)

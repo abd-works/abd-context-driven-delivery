@@ -6,7 +6,10 @@ import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, movedBefore, renamed, unfoldedWithIncrement } from './stories-on-the-map'
+import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
+import type { StepData } from '@practices/stories/web/generated/model/step'
+
+import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, isOtherKeyword, movedBefore, newStoryIn, renamed, stepsInOrder, storiesOpenedWith, storyAfter, unfoldedWithIncrement } from './stories-on-the-map'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, epics, stories: stories.map(story => ({ read_path: story }) as StoryData) }) as EpicData
@@ -68,5 +71,41 @@ describe('an increment folded and focused on the map', () => {
 
   it('should fold, when focused, the other increments, each epic holding none of its stories, and each empty lane of the epics that do', () => {
     expect(foldedForFocus(MAP, ['unassigned', 'later'], delivered)).toEqual(['unassigned', 'later', 'top/fill', 'top/pay', 'ship', 'ship/pack'])
+  })
+})
+
+describe('a lane opened', () => {
+  it('should open only the epic\'s own stories in its own lane, and every story it holds at any depth in any other', () => {
+    const fill = epic('top/fill', [epic('top/fill/pick', [], ['top/fill/pick/one'])], ['top/fill/two'])
+    expect([storiesOpenedWith(fill, true), storiesOpenedWith(fill, false)].map(stories => stories.map(each => each.read_path))).toEqual([['top/fill/two'], ['top/fill/two', 'top/fill/pick/one']])
+  })
+})
+
+describe('a story added beside another in its row', () => {
+  const row = epic('top/fill', [], ['top/fill/a', 'top/fill/b'])
+
+  it('should go ahead of the story after it, and last after the last', () => {
+    expect([storyAfter(row, { file: '', read_path: 'top/fill/a' })?.read_path, storyAfter(row, { file: '', read_path: 'top/fill/b' })]).toEqual(['top/fill/b', undefined])
+  })
+
+  it('should be a story of the row, delivered by the increment whose lane it was added in', () => {
+    expect(newStoryIn(row, { file: '', read_path: 'top/fill/b' }, { file: '', read_path: 'in-1' })).toEqual({ parent: 'top/fill', kind: 'story', before: 'top/fill/b', increment: 'in-1' })
+  })
+})
+
+describe('a step\'s keyword picked', () => {
+  it('should be sent only when it is another than the step\'s, whatever its case', () => {
+    const step = { keyword: 'Given' } as StepData
+    expect([isOtherKeyword(step, 'given'), isOtherKeyword(step, 'When')]).toEqual([false, true])
+  })
+})
+
+describe('the steps of a scenario as their lines are dragged', () => {
+  it('should reorder a step among its scenario\'s steps, and an And line among its own step\'s', () => {
+    const and = { read_path: 's/1/and', ands: [] } as unknown as StepData
+    const first = { read_path: 's/1', ands: [and] } as unknown as StepData
+    const second = { read_path: 's/2', ands: [] } as unknown as StepData
+    const [one, two] = stepsInOrder({ steps: [first, second] } as unknown as ScenarioData)
+    expect([one!.among, one!.chained, one!.ands[0]!.among, one!.ands[0]!.chained, two!.ands]).toEqual([[first, second], false, [and], true, []])
   })
 })
