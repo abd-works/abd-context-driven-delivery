@@ -246,3 +246,24 @@ with description("the violations report a rules count opens") as self:
         with it("should list every rule's violations while its rules are off, as the count counts them"):
             self.session.collections["stories/scenarios"].is_on = False
             expect(rules_of(ViolationsReport(self.session, "stories", ["scenarios"]).read())).to(equal(["given-when-then"]))
+
+
+# Show Only Chosen Stages And Fidelities In Every Open UI: the person, 2026-12-17, "if i filter on dscovery only - stroy UI
+# and KG shows scenarios", with All files chosen.
+with description("the node types a guidance selection narrows every view to") as self:
+    with before.all:
+        from cdd_guidance.practices.stories.stories import Stories
+
+        self.stories = Stories()
+
+    with context("with Discovery alone chosen and every file shown"):
+        with before.each:
+            self.selection = _selection_choosing(self.stories, ["discovery"], _LiveGraphRules("stories", "verb-noun-format"))
+            self.selection._session.record.fields.guidance.files_shown = "all"
+
+        with it("should keep stories and leave scenarios out"):
+            types = self.selection.graph_filter["types"]
+            expect(("Story" in types, "Scenario" in types)).to(equal((True, False)))
+
+        with it("should name no file a node must be written in"):
+            expect("written_in" in self.selection.graph_filter).to(equal(False))

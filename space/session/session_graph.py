@@ -507,7 +507,8 @@ class SessionGraph(WriteFailuresTold):
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
         guidance = self._session.guidance
         is_narrowed = guidance.files_shown != ALL_FILES
-        types = [] if every_type else guidance.node_types_shown if is_narrowed else []
+        # The stages narrow the node types whatever files show: All files widens the files and formats alone.
+        types = [] if every_type else guidance.node_types_shown
         wanted = chosen.pop("types", None) or ([chosen.pop("type")] if chosen.get("type") else [])
         if types and wanted:
             types = [node_type for node_type in types if node_type in wanted]

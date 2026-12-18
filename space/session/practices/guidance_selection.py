@@ -409,11 +409,14 @@ class GuidanceSelection:
         """What the selection narrows every view of the knowledge graph to, as the graph's filter takes it: the node types
         the fidelities covered write (``node_types_shown``), the format groups shown, and the files a node must be written
         in, those of the fidelities covered while a stage is off, and of these the ones changed while only the changes
-        show; nothing while every file shows. Two stages write nodes of one type, such as the scenario of a scenarios file
+        show; the node types alone while every file shows. Two stages write nodes of one type, such as the scenario of a scenarios file
         and that of a story test, so the files tell them apart. None when no file shows, so no node does. No answer of the
         selection holds it, since which fidelity a file is of can wait for the graph."""
         if self.files_shown == ALL_FILES:
-            return {}
+            # Every file shows, yet a stage left out still hides the node types only it writes: Discovery alone shows
+            # stories without their scenarios whatever files are shown (the person, 2026-12-17).
+            types = self.node_types_shown
+            return {"types": types} if types else {}
         chosen = {"types": self.node_types_shown, "formats": self.formats_shown}
         files = self._files_shown_of(are_all_covered=not chosen["types"])
         if files is not None:
