@@ -233,7 +233,7 @@ Base components <<Fixed>>
 
 #### The app
 
-The guidance panel, `panel/apps/guidance_panel/`, is the app that draws the session. `page.ts` makes one `GuidancePanel` (`guidance-panel.ts`), which imports `SessionClientGenerated` from `@cdd/space/session/session`, reads the session with `show()`, and hands the session's data to `GuidancePanelView` (`guidance-panel-view.tsx`), which the page `GuidancePage` (`guidance-page.tsx`) draws. The app holds the page and where its panes sit; it decides nothing about the session.
+The guidance panel, `panel/apps/guidance_panel/`, is the app that draws the session. An app makes the generated client, places the generated view (or a hand-written sub-type of it) in its page, and decides where its panes sit. It reads nothing itself and decides nothing about the session.
 
 ### Realizations
 
@@ -272,29 +272,34 @@ Nothing generated is edited by hand. Change the Python, install again, and every
 #### 2. An app loads a session and changes it
 
 ```realization
-// load: the guidance panel, the app, opens on a session
-panel = new GuidancePanel(pageApi, link, fail)                      // panel/apps/guidance_panel/page.ts makes it once; guidance-panel.ts holds what the app's panes show
-panel.readOwnSession()
-  -> session = SessionClientGenerated.named(api, name)
-  -> SessionData = session.show()
-    -> SessionData = POST /session/:session/show                      // browser to the app's server
-    -> SessionData = SessionAdapter.fromRequest(cdd, request).show()  // sessionRoutes, on the app's server
-      -> SessionData = CddConnection.call('session.show', { session })
-        -> Session = Session.show()                                   // Python, in the cdd server, sent back as the session's data
-  -> panel.show(SessionData)
-    -> GuidancePanelView draws the session in the app's panes         // guidance-panel-view.tsx
+// load: the app's page draws the generated view on a generated client; the view reads, the app does not
+session = SessionClientGenerated.named(api, name)                     // the app, panel/apps/guidance_panel
+<SessionViewGenerated client={session} />                             // the app's page draws the view, or a hand-written sub-type of it
+  -> session = useSession(client)                                     // subscribes with session.onChanged, so the view draws again when the session changes
+  -> useReadFirst(session, () => session.show())                      // reads once, when the session is not read yet
+    -> SessionData = session.show()
+      -> SessionData = POST /session/:session/show                      // browser to the app's server
+      -> SessionData = SessionAdapter.fromRequest(cdd, request).show()  // sessionRoutes, on the app's server
+        -> SessionData = CddConnection.call('session.show', { session })
+          -> Session = Session.show()                                   // Python, in the cdd server, sent back as the session's data
+      -> session.changed(SessionData)                                 // the client takes on the data and tells its listeners
+  -> the view draws each data field with ReadOnlyField or EditableField, and each operation with OperationForm
 ```
 
 ```realization
-// change: the person chooses a workpath
-SessionData = session.chooseWorkpath(path)
-  -> SessionData = POST /session/:session/choose-workpath
-  -> SessionData = SessionAdapter.fromRequest(cdd, request).chooseWorkpath(path)
-    -> SessionData = CddConnection.call('session.choose_workpath', { session, path })
-      -> Session = Session.choose_workpath(path)      // Python decides, and saves the session's record
-session.changed(state)
-  -> useSession draws the view again
+// change: the person fills the view's form for choose_workpath and sends it
+OperationForm.send(path)                                              // in SessionViewGenerated
+  -> SessionData = session.chooseWorkpath(path)
+    -> SessionData = POST /session/:session/choose-workpath
+    -> SessionData = SessionAdapter.fromRequest(cdd, request).chooseWorkpath(path)
+      -> SessionData = CddConnection.call('session.choose_workpath', { session, path })
+        -> Session = Session.choose_workpath(path)                    // Python decides, and saves the session's record
+    -> session.changed(SessionData)
+      -> useSession draws the view again with what Python answered
 ```
+
+The app only makes the client and places the view in its page. It reads nothing itself, keeps no copy of the session's data, and names no tool or route: the generated view reads through the generated client, and the client holds the data. Where a view needs UI logic the generator cannot produce, the app places a hand-written sub-type of the generated view, and the flow stays the same.
+
 
 A load and a change go through the same layers: the app, which asks and draws; the generated client in the browser, the generated route and adapter on the app's server, the MCP tool, and the Python operation. Only Python decides anything. The other layers carry the call down and the session's data back up, and the client takes on that data so the view shows what Python answered. An agent in a chat calls the same MCP tool directly, so the app and the agent can never do two different things.
 
