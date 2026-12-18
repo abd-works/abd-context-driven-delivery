@@ -1,4 +1,4 @@
-// The content viewer app's presentation of stories nodes, kept by hand: only how that app draws them (a card, a tree line, an icon,
-// the order of children), built on the practice's generated views. It holds nothing yet, so the app draws them as the
-// generated views do; drawing of its own is added here without changing any app's imports.
-export {}
+import { STORIES_DRAWN } from '../stories-drawn';
+
+// The Content Viewer's presentation of Stories nodes, kept by hand: only how that app draws them. It draws nothing its own way yet, so it is how every app draws them.
+export const STORIES_IN_THE_CONTENT_VIEWER = STORIES_DRAWN;

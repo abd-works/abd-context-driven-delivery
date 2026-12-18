@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { CddApi } from '@cdd/cdd-shared';
 import type { NodeData } from '@cdd/harness/graph/graph';
-import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
-import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
-import { NodeGraphViews } from '../knowledge-graph/graph/node-graph-views';
+import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
+import { NodeGraphViews } from '../shared/graph/node-graph-views';
 
 // Card 8acdaf08f351, Edit A Node's Allowed Properties: the Node Editor drew a story from what the graph's tree answers of
 // any node, and so left its description and actor out with a note that they could not be shown yet. It now draws the
@@ -32,7 +31,7 @@ function bookshop(posted: string[]): CddApi {
 }
 
 function storyEditor(posted: string[] = []) {
-  return render(<>{new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated).ofType('Story')!.whole(bookshop(posted), NODE)}</>);
+  return render(<>{new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH).ofType('Story')!.whole(bookshop(posted), NODE)}</>);
 }
 
 const fieldValue = (label: string) => screen.getByText(label, { selector: '.cdd-field-label' }).parentElement!;
@@ -82,7 +81,7 @@ function practiceServer(tools: string, file: string, path: string, posted: strin
 
 function kindEditor(type: string, tools: string, file: string, path: string, posted: string[], sent: Record<string, unknown>[] = []) {
   const node = { node_id: path, name: path.split('/').pop(), type, type_label: type, practice: 'stories', source: { file, start_line: 1, end_line: 1 }, path, file_named_by_tools: file } as NodeData;
-  return render(<>{new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated).ofType(type)!.whole(practiceServer(tools, file, path, posted, sent), node)}</>);
+  return render(<>{new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH).ofType(type)!.whole(practiceServer(tools, file, path, posted, sent), node)}</>);
 }
 
 const SCENARIOS = 'story_tests/sell-books/fill-cart/add-book-to-cart/add_book_to_cart_story.test.md';
@@ -148,7 +147,7 @@ describe('The Node Editor showing a story whose read fails', () => {
 
   it('should say the story could not be read, with the reason the server gave', async () => {
     const failing: CddApi = { post: async () => Promise.reject(new Error('the cdd server is not running')) };
-    render(<>{new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated).ofType('Story')!.whole(failing, NODE)}</>);
+    render(<>{new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH).ofType('Story')!.whole(failing, NODE)}</>);
     expect((await screen.findByRole('alert')).textContent).toBe('Could not read the story: the cdd server is not running');
   });
 
@@ -157,7 +156,7 @@ describe('The Node Editor showing a story whose read fails', () => {
     let restarting = true;
     const answering = bookshop([]);
     const restarted: CddApi = { post: async <Result,>(path: string, body: Record<string, unknown>) => (restarting ? Promise.reject(new Error('the cdd server is restarting')) : answering.post<Result>(path, body)) };
-    render(<>{new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated).ofType('Story')!.whole(restarted, NODE)}</>);
+    render(<>{new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH).ofType('Story')!.whole(restarted, NODE)}</>);
     await screen.findByRole('alert');
     restarting = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -168,7 +167,7 @@ describe('The Node Editor showing a story whose read fails', () => {
   it('should leave the story shown as the later read answered it when an earlier read fails late', async () => {
     let failEarlier: (reason: Error) => void = () => undefined;
     const earlier: CddApi = { post: <Result,>() => new Promise<Result>((_, reject) => (failEarlier = reject)) };
-    const views = new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated).ofType('Story')!;
+    const views = new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH).ofType('Story')!;
     const { rerender } = render(<>{views.whole(earlier, NODE)}</>);
     rerender(<>{views.whole(bookshop([]), NODE)}</>);
     await screen.findByDisplayValue('Customer');

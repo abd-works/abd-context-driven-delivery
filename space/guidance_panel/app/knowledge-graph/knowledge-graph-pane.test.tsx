@@ -21,7 +21,7 @@ import { SourceView } from '../shared/source/SourceView';
 import type { Monaco } from '@monaco-editor/react';
 import type { SourceCallout } from '../shared/source/source-callouts';
 import { FoldKeys, VS_CODE_FOLD_KEYS } from '../shared/source/source-folding';
-import { NodeGraphViews } from './graph/node-graph-views';
+import { NodeGraphViews } from '../shared/graph/node-graph-views';
 import type { NodeEditing } from './graph/node-graph-view';
 
 // The files the page lists, which the Knowledge Graph reads the session's graph for.

@@ -8,13 +8,14 @@ import type { PracticeNodeViewProps } from '@cdd/harness/graph/node-view';
 // base node view, then the practice's base view, then the application's view.
 export type PracticeBaseView = (props: PracticeNodeViewProps) => ReactNode;
 
-// A practice's presentation in the app ({PRACTICE}_IN_THE_KNOWLEDGE_GRAPH, in its web/knowledge_graph/): the kinds of
-// node it declares, its generated base view, and the mark it draws beside each kind's name, by the kind's label.
+// A practice's presentation in one app ({PRACTICE}_IN_THE_{APP}, in its web/<app>/, such as STORIES_IN_THE_FILE_EXPLORER):
+// the kinds of node it declares, its generated base view, and the mark it draws beside each kind's name, by the kind's label.
 export type PracticeDrawn = { kinds: readonly NodeKind[]; baseView: PracticeBaseView; marks: Record<string, ReactNode> };
 
 // The kind of each node type, as each practice's node classes declare it in Python and the generator writes it
-// ({practice}-node-kinds.tsx), with its practice's generated base view, so the Knowledge Graph Explorer, the Node
-// Editor, the File Explorer and the Content Viewer draw a node with its practice's generated views and edit it through
+// ({practice}-node-kinds.tsx), with its practice's generated base view, registered once by each app from the
+// presentations of every practice for it, so the Knowledge Graph Explorer, the Node Editor, the File Explorer and the
+// Content Viewer each draw a node with its practice's generated views and edit it through
 // its practice's generated client, naming no practice and keeping no list of their own of what a node adds or moves
 // under, nor of which base view a practice has.
 export class NodeGraphViews {

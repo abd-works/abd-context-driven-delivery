@@ -4,10 +4,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import type { NodeEditing } from './node-graph-view';
-import type { NodeKind } from '@cdd/cdd-node-kinds';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
-import { NodeGraphViews } from './node-graph-views';
+import { NodeGraphViews } from '../../shared/graph/node-graph-views';
 import { NODE_VIEWS } from './practice-node-views';
+import { GENERATED_KINDS, unregisteredIn } from '../../shared/graph/node-graph-views-support';
 
 // A node of each practice as the graph answers it, named by its tools by its file and its path: each row of the outline
 // A node of any practice is renamed in the Node Editor through its practice's client (Edit Node In Practice Explorer).
@@ -91,17 +91,6 @@ describe('The kinds every practice declares in Python', () => {
     expect(NODE_VIEWS.ofType('UxMap')!.client({ post: async () => null }, MAP, 'ux-map').edits.remove).toBeUndefined();
   });
 });
-
-// Every *_NODE_KINDS list the install generates for a practice, found by its file name, so a practice added in Python
-// is checked here without anyone listing it (card a79996ef07d3).
-const GENERATED_KINDS = import.meta.glob<Record<string, unknown>>('@practices/*/web/generated/*-node-kinds.tsx', { eager: true });
-
-// The kinds of each generated list that views draw no node of: a node type none of them registers, or registers as
-// another kind, which the tree, the Node Editor, the File Explorer and the Content Viewer would draw as a plain row.
-function unregisteredIn(views: NodeGraphViews): string[] {
-  const lists = Object.values(GENERATED_KINDS).flatMap((module) => Object.entries(module).filter(([name]) => name.endsWith('_NODE_KINDS')));
-  return lists.flatMap(([name, kinds]) => (kinds as NodeKind[]).filter((kind) => kind.nodeTypes.some((nodeType) => views.ofType(nodeType) !== kind)).map((kind) => `${name} ${kind.tools}`));
-}
 
 describe('The generated node kinds of every practice', () => {
   it('should be found, one list for each practice the install generates', () => {

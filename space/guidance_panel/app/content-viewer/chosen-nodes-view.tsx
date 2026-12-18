@@ -6,7 +6,7 @@ import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
 import { PanelSavingView } from '../shared/panel-saving-view'
 import type { SessionFileData } from '@cdd/space/session/session'
 
-import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views'
+import { CONTENT_VIEWER_NODE_VIEWS } from './practice-node-views'
 import { filesPageEditing, NodeNameView } from '../knowledge-graph/graph/node-name-view'
 
 import { FileCommentsActions, type CommentLines } from '../shared/files/file-comments-actions'
@@ -47,8 +47,8 @@ export function ChosenNodesView({ page }: { page: FilesPage }) {
 // are sent as the page sends every chosen node's (ChosenNodes.viewerSending); any other part, such as a folder's range, as it is.
 function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean }) {
   const graphNode = node.source?.node
-  const kind = graphNode ? NODE_VIEWS.of(graphNode) : null
-  const BaseView = graphNode ? NODE_VIEWS.baseViewOf(graphNode) : null
+  const kind = graphNode ? CONTENT_VIEWER_NODE_VIEWS.of(graphNode) : null
+  const BaseView = graphNode ? CONTENT_VIEWER_NODE_VIEWS.baseViewOf(graphNode) : null
   const part = <NodePartLinesView page={page} node={node} isOneOfSeveral={isOneOfSeveral} />
   if (!kind || !BaseView) return part
   return (
@@ -147,7 +147,7 @@ function NodeHeadView({ page, node, isOneOfSeveral, isCollapsed }: { page: Files
         </button>
       ) : null}
       {graphNode ? (
-        <NodeNameView node={{ ...graphNode, node_id: node.nodeId, name: node.name, path: node.nodePath || graphNode.path }} editing={filesPageEditing(page, page.nodes.viewerSending)}>
+        <NodeNameView node={{ ...graphNode, node_id: node.nodeId, name: node.name, path: node.nodePath || graphNode.path }} editing={filesPageEditing(page, page.nodes.viewerSending, CONTENT_VIEWER_NODE_VIEWS)}>
           <span className="chosen-node-name">{node.name}</span>
         </NodeNameView>
       ) : (

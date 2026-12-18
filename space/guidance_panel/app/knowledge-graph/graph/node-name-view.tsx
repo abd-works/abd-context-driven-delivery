@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { editFailed, NodeEditRefused, renamed, renames } from './node-edits';
 import { NameInput, RefusalView, type NodeEditing } from './node-graph-view';
-import { NODE_VIEWS } from './practice-node-views';
+import type { NodeGraphViews } from '../../shared/graph/node-graph-views';
 import type { FilesPage } from '../../shared/files/files-page';
 import { reasonOf } from '../../shared/files/reason';
 import type { TreeSending } from '@cdd/harness/graph/explorer-trees';
@@ -38,12 +38,12 @@ export function NodeNameView({ node, editing, children }: { node: NodeData; edit
   );
 }
 
-// How a pane of the Files app edits the nodes it draws, through sending: the File Explorer's graph list through its
-// trees' edits, the Content Viewer through the chosen nodes' sending. The chosen nodes take a node an edit changed, and a
+// How a pane of the Files app edits the nodes it draws, through sending, with the node views the pane's app registers
+// (views): the File Explorer's graph list through its trees' edits, the Content Viewer through the chosen nodes' sending. The chosen nodes take a node an edit changed, and a
 // failure that is no refusal is told among the page's failures.
-export function filesPageEditing(page: FilesPage, sending: TreeSending): NodeEditing {
+export function filesPageEditing(page: FilesPage, sending: TreeSending, views: NodeGraphViews): NodeEditing {
   return {
-    views: NODE_VIEWS,
+    views,
     api: page.api,
     sending,
     changed: (nodeId, node) => page.nodes.nodeChanged(nodeId, node),

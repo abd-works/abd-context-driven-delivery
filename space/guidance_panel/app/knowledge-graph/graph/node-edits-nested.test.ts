@@ -6,7 +6,7 @@ import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { moved, removed, renamed } from './node-edits';
 import type { NodeEditing } from './node-graph-view';
-import { NodeGraphViews } from './node-graph-views';
+import { NodeGraphViews } from '../../shared/graph/node-graph-views';
 
 // Card f997629e01a8: the Knowledge Graph names each edit by the path the graph gave the node, as the Story UI does
 // (story-map-client.spec.tsx, an epic nested two deep). The fixture is the epic Pick Books nested two deep, under Sell

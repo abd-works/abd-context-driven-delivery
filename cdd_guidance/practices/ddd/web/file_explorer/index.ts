@@ -1,4 +1,4 @@
-// The file explorer app's presentation of ddd nodes, kept by hand: only how that app draws them (a card, a tree line, an icon,
-// the order of children), built on the practice's generated views. It holds nothing yet, so the app draws them as the
-// generated views do; drawing of its own is added here without changing any app's imports.
-export {}
+import { DDD_DRAWN } from '../ddd-drawn';
+
+// The File Explorer's presentation of DDD nodes, kept by hand: only how that app draws them. It draws nothing its own way yet, so it is how every app draws them.
+export const DDD_IN_THE_FILE_EXPLORER = DDD_DRAWN;

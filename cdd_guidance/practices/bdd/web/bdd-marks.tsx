@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-// The mark the Knowledge Graph draws beside each kind of BDD node, by the label a person reads its type as
+// The mark every app draws beside each kind of BDD node, by the label a person reads its type as
 // (type_label), inside a 16 by 16 view: only drawing. The frame every mark is drawn in, and the marks of what no
 // practice declares, are the app's (KindMark).
 export const BDD_MARKS: Record<string, ReactNode> = {

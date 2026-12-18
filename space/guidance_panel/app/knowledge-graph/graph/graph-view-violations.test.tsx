@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './pageless-graph-view';
-import { NodeGraphViews } from './node-graph-views';
+import { NodeGraphViews } from '../../shared/graph/node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
 const MAP = '.context/story-map.md';

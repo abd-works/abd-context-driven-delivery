@@ -7,7 +7,7 @@ import type { NodeEdited } from '@cdd/harness/graph/node-view'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { isAlso } from '../shared/graph/graph-selection'
 import { labelOf, rowsBelow, type TreeDrawing } from '@cdd/harness/graph/explorer-trees'
-import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views'
+import { FILE_EXPLORER_NODE_VIEWS } from './practice-node-views'
 import { filesPageEditing, NodeNameView } from '../knowledge-graph/graph/node-name-view'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
 import { WAITING_FOR_FILES } from '../shared/graph/query-progress'
@@ -37,8 +37,8 @@ function useFilesState(page: FilesPage) {
 // its practice's generated base view, with the ✕ that removes it through the base (PracticeNodeRowView); any other,
 // such as a practice's root, as it is.
 function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: ExplorerEntryData; hasBelow: boolean }) {
-  const kind = NODE_VIEWS.of(entry.node)
-  const BaseView = NODE_VIEWS.baseViewOf(entry.node)
+  const kind = FILE_EXPLORER_NODE_VIEWS.of(entry.node)
+  const BaseView = FILE_EXPLORER_NODE_VIEWS.baseViewOf(entry.node)
   if (!kind || !BaseView) return <GraphRowLineView page={page} entry={entry} hasBelow={hasBelow} />
   const removedFromTrees: TreeDrawing = trees => trees.withRemoved(entry.node.node_id)
   return (
@@ -59,7 +59,7 @@ const READ_WITH_THE_TREES = { isRead: true }
 // then Saved and reads the list again, or brings it back with Not saved and why. None for a node its practice gives no
 // remove, such as a UX map. A failure that is no refusal goes to the page's failures.
 function remover(page: FilesPage, entry: ExplorerEntryData, edited: NodeEdited): (() => void) | undefined {
-  const edits = NODE_VIEWS.of(entry.node)?.client(page.api, entry.node.file_named_by_tools, entry.node.path).edits
+  const edits = FILE_EXPLORER_NODE_VIEWS.of(entry.node)?.client(page.api, entry.node.file_named_by_tools, entry.node.path).edits
   const remove = edits?.remove?.bind(edits)
   if (!remove) return undefined
   const name = labelOf(entry)
@@ -82,9 +82,9 @@ function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage;
         <span className="tree-twist-spacer" />
       )}
       <NodeCommentView node={entry.node}>
-        <NodeNameView node={entry.node} editing={filesPageEditing(page, page.graph.sending)}>
+        <NodeNameView node={entry.node} editing={filesPageEditing(page, page.graph.sending, FILE_EXPLORER_NODE_VIEWS)}>
         <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
-          <KindMark label={entry.node.type_label} mark={NODE_VIEWS.markOf(entry.node.type_label)} />
+          <KindMark label={entry.node.type_label} mark={FILE_EXPLORER_NODE_VIEWS.markOf(entry.node.type_label)} />
           <span className="node-name">{labelOf(entry)}</span>
           {entry.violation_total ? <ViolationCount count={entry.violation_total} title={`${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`} /> : null}
         </button>

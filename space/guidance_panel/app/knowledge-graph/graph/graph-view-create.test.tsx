@@ -6,7 +6,7 @@ import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, type Saving, NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { PagelessGraphView } from './pageless-graph-view';
 import { failures } from './graph-page';
-import { NodeGraphViews } from './node-graph-views';
+import { NodeGraphViews } from '../../shared/graph/node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
 const MAP = '.context/story-map.md';
