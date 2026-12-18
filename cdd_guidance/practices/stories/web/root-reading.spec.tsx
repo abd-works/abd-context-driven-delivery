@@ -108,6 +108,28 @@ describe('a page following the root it shows whole while it edits roots read bes
     await vi.advanceTimersByTimeAsync(10)
     expect(reads).toBe(1)
   })
+  // The change log can tell of an edit before its graph.batch answers, as a rename whose files take a second to write
+  // does: while any root of the page is saving, the root shown whole waits for the answer before it weighs the edit.
+  it('should not read the root again for an edit told while another root of the page is still saving it', async () => {
+    const log = { position: 3 }
+    const following = new FollowingTold()
+    let reads = 0
+    let shown: Root | null = null
+    const reading: RootRead<unknown, Root> = { read: async (_api, file) => { reads++; return (shown ??= new Root(file ?? '', log.position)) }, what: 'the story map', page: 'the Story UI' }
+    const { failures } = failuresSaid()
+    const calls = callsWith(failures)
+    const followed = () => following
+    renderHook(() => useRootReading('map.md', calls, reading, followed))
+    await vi.advanceTimersByTimeAsync(0)
+    let answer: (made: { first_position: number; last_position: number }) => void = () => {}
+    const saving = shown!.editsMade.saved(() => new Promise<{ first_position: number; last_position: number }>(resolve => { answer = resolve }))
+    following.told(log, { practice: 'stories', path: 'st-one/sc-first/step-one', path_after: 'st-one/sc-first/step-renamed' })
+    await vi.advanceTimersByTimeAsync(10)
+    answer({ first_position: log.position, last_position: log.position })
+    await saving
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(reads).toBe(1)
+  })
 })
 
 describe('roots a page reads beside the one it shows whole, each followed at the node a view shows', () => {

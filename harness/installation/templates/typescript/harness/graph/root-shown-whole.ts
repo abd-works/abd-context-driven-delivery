@@ -302,9 +302,8 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // the failure refused makes of why the first edit it refused was not made. A file the answer names as waiting, as one
   // changed by hand is, holds none of the edits yet: the root is read again, so the page says so.
   protected async batched(edits: BatchEdit[], refused: (why: string) => Error = why => new NotSaved(why)): Promise<BatchAnsweredData> {
-    const answer = await new GraphClientGenerated(this.api).batch(edits);
+    const answer = await this.editsMade.saved(() => new GraphClientGenerated(this.api).batch(edits));
     if (!answer) throw new NotSaved(this.whyRefused);
-    this.editsMade.made(answer);
     const failed = answer.edits.find(each => each.failure);
     if (failed) throw refused(failed.refusal || failed.failure);
     if (answer.files_waiting.length) await this.show();

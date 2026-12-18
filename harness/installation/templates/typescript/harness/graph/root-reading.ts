@@ -25,11 +25,31 @@ const READ_OWED_LOOKS_MILLISECONDS = 250;
 // told to every following of the page's roots, each weighing them with a record of its own, since a record lets go of
 // what it has weighed (ChangesMadeHere). So an edit made through one root, such as a step added through the map of the
 // scenarios file that holds it, has no root of the page read again, the root it shows whole among them: each draws the
-// edit from its answer.
+// edit from its answer. The change log can tell of an edit before its call answers, as of a rename whose files take a
+// second to write, so while any root's call is out every following waits for its answer before weighing what it was told.
 export class EditsMadeOnPage {
   readonly #records = new Set<ChangesMadeHere>();
+  #saving = 0;
 
-  // A graph.batch answer of one of the page's roots: the changes it kept.
+  // Whether a call of one of the page's roots is out, whose changes the log may tell of before it answers.
+  get isSaving(): boolean {
+    return this.#saving > 0;
+  }
+
+  // A graph.batch call of one of the page's roots, sent by send: the changes its answer kept, known as the page's own
+  // before any following weighs them.
+  async saved<Answer extends { first_position: number; last_position: number } | null>(send: () => Promise<Answer>): Promise<Answer> {
+    this.#saving++;
+    try {
+      const answer = await send();
+      if (answer) this.made(answer);
+      return answer;
+    } finally {
+      this.#saving--;
+    }
+  }
+
+  // The changes an answer of one of the page's roots kept.
   made(answer: { first_position: number; last_position: number }): void {
     this.#records.forEach((record) => record.made(answer));
   }
@@ -176,7 +196,7 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
     const shown = new EditsMadeElsewhere<Changed>({
       shows: (node) => node.practice === held?.practice,
       get madeHere() { return ownEdits?.madeHere ?? null; },
-      get isSaving() { return editing.current || (held?.isSavingAny ?? false); },
+      get isSaving() { return editing.current || (held?.isSavingAny ?? false) || (held?.editsMade.isSaving ?? false); },
       readAgain: (upTo) => {
         wanted = Math.max(wanted, upTo);
         void readFor(`Reading ${what} again after an edit made elsewhere`);
@@ -257,7 +277,8 @@ export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends 
   followed(file: string, path: string, shown: (root: Root) => void): { stop: () => void } {
     let wanted = -1;
     let root: Root | null = this.#held.get(file) ?? null;
-    const ownEdits = this.editsMade.followed();
+    const editsMade = this.editsMade;
+    const ownEdits = editsMade.followed();
     const reads = new ReadInTurn(async () => {
       const read = await this.read(file).catch(() => null);
       if (!read) return false;
@@ -268,7 +289,7 @@ export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends 
     const edits = new EditsMadeElsewhere<Changed>({
       shows: (changed) => root !== null && changesAtOrUnder(changed, root.practice, path),
       get madeHere() { return ownEdits.madeHere; },
-      get isSaving() { return root?.isSavingAny ?? false; },
+      get isSaving() { return (root?.isSavingAny ?? false) || editsMade.isSaving; },
       readAgain: (upTo) => {
         wanted = Math.max(wanted, upTo);
         void reads.asked();
