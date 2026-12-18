@@ -48,8 +48,8 @@ import { BUILD_HEADER, CUT_OFF_HEADER } from './answer-headers';
 import { keepConnectionsOpen } from './server/keep-alive';
 import { isFromThisMachine } from './server/this-machine';
 import { DRAWIO_PORT } from './shared/files/files-paths';
-import { storyMapBuild, storyMapRoutes as storyUiRoutes } from '../../../cdd_guidance/practices/stories/client/story_editor/story-map-routes';
-import { STORY_MAP_PAGE } from '../../../cdd_guidance/practices/stories/client/story_editor/story-map-page';
+import { storyMapBuild, storyMapRoutes as storyUiRoutes } from '../../../panel/apps/story_ui/story-map-routes';
+import { STORY_MAP_PAGE } from '../../../panel/apps/story_ui/story-map-page';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const python = process.env.PYTHON || 'python';

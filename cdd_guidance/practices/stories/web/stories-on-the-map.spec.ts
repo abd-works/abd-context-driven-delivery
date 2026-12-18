@@ -1,5 +1,5 @@
 // The Stories practice's hand-written sub-type (stories-on-the-map.ts): what it decides on the Story Map's own answer that
-// no generated part can. Run by the Story UI's vitest (cdd_guidance/practices/stories/client/story_editor: npx vitest run).
+// no generated part can. Run by the Story UI's vitest (panel/apps/story_ui: npx vitest run ../../../cdd_guidance/practices/stories/web).
 import { describe, expect, it } from 'vitest'
 
 import type { EpicData } from '@practices/stories/web/generated/model/epic'

@@ -1,6 +1,6 @@
 // The base's reading of the root a page shows whole (@cdd/harness/graph/root-reading, written from
 // harness/installation/templates/typescript/harness/graph/root-reading.ts), as the Story UI reads its story map. Kept here,
-// where the Story UI's vitest runs it (cdd_guidance/practices/stories/client/story_editor: npx vitest run ../../web), since
+// where the Story UI's vitest runs it (panel/apps/story_ui: npx vitest run ../../../cdd_guidance/practices/stories/web), since
 // the template folder holds no examples; the page's own reads, the following and the waits are driven through the page in
 // story-map-client.spec.tsx.
 import { renderHook, waitFor } from '@testing-library/react'

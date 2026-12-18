@@ -2,7 +2,7 @@
 // opened story read as each of its scenarios files holds it, through a map of that file's own. The board's server is the
 // only seam, faked as it answers (story-map-spec-support.ts); the page's own drawing of an opened story, and its reads
 // again for the edits the graph's following tells of, are driven through the page in
-// client/story_editor/story-map/story-map-client.spec.tsx.
+// panel/apps/story_ui/story-map/story-map-client.spec.tsx.
 import { createElement, type ReactNode } from 'react'
 import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'

@@ -1,6 +1,6 @@
 // Which cards of the story map the Story UI shows open and which lanes and increments it shows folded (map-opened.ts,
 // the Stories sub-type): each by the node's path, never its name. Run by the Story UI's vitest
-// (cdd_guidance/practices/stories/client/story_editor: npx vitest run).
+// (panel/apps/story_ui: npx vitest run ../../../cdd_guidance/practices/stories/web).
 import { describe, expect, it } from 'vitest'
 
 import type { EpicData } from '@practices/stories/web/generated/model/epic'

@@ -1,6 +1,6 @@
 // The base's reordering of a node among its siblings by dragging it (@cdd/harness/graph/sibling-drag, written from
 // harness/installation/templates/typescript/harness/graph/sibling-drag.ts), as the Story UI's lanes and cards use it.
-// Kept here, where the Story UI's vitest runs it (cdd_guidance/practices/stories/client/story_editor: npx vitest run ../../web),
+// Kept here, where the Story UI's vitest runs it (panel/apps/story_ui: npx vitest run ../../../cdd_guidance/practices/stories/web),
 // since the template folder holds no examples.
 import type React from 'react'
 import { describe, expect, it } from 'vitest'

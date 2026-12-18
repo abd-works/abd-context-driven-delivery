@@ -1,7 +1,7 @@
 // The base's root a page shows whole (@cdd/harness/graph/root-shown-whole, written from
 // harness/installation/templates/typescript/harness/graph/root-shown-whole.ts), proved on a root of its own, a shelf of
 // books, so no Stories drawing stands between the examples and the base. Kept here, where the Story UI's vitest runs it
-// (cdd_guidance/practices/stories/client/story_editor: npx vitest run ../../web), since the template folder holds no
+// (panel/apps/story_ui: npx vitest run ../../../cdd_guidance/practices/stories/web), since the template folder holds no
 // examples. The fakes of the board's server are the Stories web package's shared ones (story-map-spec-support.ts).
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'

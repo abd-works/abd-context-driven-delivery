@@ -1,4 +1,4 @@
-import { STORY_MAP_PAGE } from '../../../../cdd_guidance/practices/stories/client/story_editor/story-map-page'
+import { STORY_MAP_PAGE } from '../../../../panel/apps/story_ui/story-map-page'
 import { API_ROOT, PAGE_FILES, STORY_DEMO_ROOT } from '../shared/files/files-paths'
 
 // What the page's Vite server passes on to the web server on port: the calls the page makes, and the files an HTML page

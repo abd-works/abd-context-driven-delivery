@@ -19,8 +19,8 @@ import { cddRoutes } from '@src/session-board/cdd-routes'
 import { API_ROOT } from '@src/session-board/board-server-paths'
 import { answerFailure, HttpException } from '@src/session-board/http-exception'
 
-import { STORY_MAP_PAGE } from '../../../../../cdd_guidance/practices/stories/client/story_editor/story-map-page'
-import { storyMapBuild, storyMapRoutes } from '../../../../../cdd_guidance/practices/stories/client/story_editor/story-map-routes'
+import { STORY_MAP_PAGE } from '../../../../../panel/apps/story_ui/story-map-page'
+import { storyMapBuild, storyMapRoutes } from '../../../../../panel/apps/story_ui/story-map-routes'
 
 // The header forces a preflight, which this server never answers, so a page on another site cannot post here.
 export const BOARD_HEADER = 'x-cdd-board'

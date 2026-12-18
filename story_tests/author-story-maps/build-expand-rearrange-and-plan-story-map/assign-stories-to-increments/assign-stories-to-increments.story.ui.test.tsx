@@ -3,7 +3,7 @@
  * given to that increment (StoryMapClient.deliver, increment.add_story), dropped on Unassigned it is taken out of its
  * increment (StoryMapClient.stopDelivering, increment.remove_story), and the next edit made on the story still names the
  * story at its own place under its sub-epic. Run by the Story UI's own vitest
- * (cdd_guidance/practices/stories/client/story_editor: npx vitest run).
+ * (panel/apps/story_ui: npx vitest run).
  *
  * The board's server is stubbed as the cdd server answers it: it keeps the story map, makes each edit of graph.batch on
  * the node the edit names by its path, and answers each edit with the node it changed, where the knowledge graph holds it
@@ -22,9 +22,9 @@ import type { IncrementData } from '@practices/stories/web/generated/model/incre
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { CALLED_AGAIN_UNTIL_DELIVERED, StoryMapApi, type Send } from '../../../../cdd_guidance/practices/stories/client/story_editor/story-map/story-map-api'
-import { StoryMapFailures } from '../../../../cdd_guidance/practices/stories/client/story_editor/story-map/story-map-failures'
-import { StoryMapWorkspaceView } from '../../../../cdd_guidance/practices/stories/client/story_editor/story-map/story-map-views'
+import { CALLED_AGAIN_UNTIL_DELIVERED, StoryMapApi, type Send } from '../../../../panel/apps/story_ui/story-map/story-map-api'
+import { StoryMapFailures } from '../../../../panel/apps/story_ui/story-map/story-map-failures'
+import { StoryMapWorkspaceView } from '../../../../panel/apps/story_ui/story-map/story-map-views'
 
 const FILE = '.context/story-map.md'
 

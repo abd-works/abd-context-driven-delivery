@@ -46,7 +46,7 @@ export default defineConfig({
   webServer: {
     // The board serves the Story UI from the stories app's own build, so it is built too: else every story-ui run tests
     // whichever Story UI was last built by hand.
-    command: 'npx tsx test-utils/fixture-repo.ts && npm run build && npm --prefix ../../../cdd_guidance/practices/stories/client/story_editor run build && npx tsx packages/session-board/serve.ts',
+    command: 'npx tsx test-utils/fixture-repo.ts && npm run build && npm --prefix ../../../panel/apps/story_ui run build && npx tsx packages/session-board/serve.ts',
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: false,
     timeout: 120_000,

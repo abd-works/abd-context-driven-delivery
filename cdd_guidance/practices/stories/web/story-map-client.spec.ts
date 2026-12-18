@@ -3,7 +3,7 @@
 // by the graph's answer, and a read of the map met by edits under way. The board's server is the only seam, faked as it
 // answers (story-map-spec-support.ts); the story map tools themselves are specified against a real cdd server in
 // cdd_guidance/practices/stories/model/story_map_edits_spec.py, and what the page draws from the client beside the page
-// (client/story_editor/story-map/story-map-client.spec.tsx).
+// (panel/apps/story_ui/story-map/story-map-client.spec.tsx).
 // Stories: Refactor Story UI App To Web Domain Access; Open Story UI On Ticket Scope.
 import { describe, expect, it } from 'vitest'
 

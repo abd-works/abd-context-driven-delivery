@@ -1,7 +1,7 @@
 // What the Story Map client's examples and the Story UI page's examples share, kept once (spec support beside the
 // Stories sub-type): the story maps the story map tools send, a server faked at the page's one seam, the board's server,
 // and each edit as a node view of the Story UI sends it. The client's own examples (story-map-client.spec.ts,
-// story-map-client-reads.spec.ts) and the page's (client/story_editor/story-map/story-map-client.spec.tsx) import it.
+// story-map-client-reads.spec.ts) and the page's (panel/apps/story_ui/story-map/story-map-client.spec.tsx) import it.
 import { BrowserApi, CallingAgain, isUnanswered, type Send } from '@cdd/cdd-browser-api'
 import type { BatchEdit } from '@cdd/cdd-shared'
 import { blankExplorerEntryData, type BatchAnsweredData, type MadeInTreeData } from '@cdd/harness/graph/graph'
@@ -20,7 +20,7 @@ import { lanes } from '@practices/stories/web/story_ui'
 // The board's server reached through send, as every page's api reaches it (the base's BrowserApi): a refused call answers
 // null and says why in refusal, which the client shows as the reason an edit was not saved; a call no server answered is
 // refused as UNANSWERED, and none is sent again. What the page's own api adds, calling again while the cdd server
-// restarts and telling the chat, is the page's (client/story_editor/story-map/story-map-api.ts), specified beside it.
+// restarts and telling the chat, is the page's (panel/apps/story_ui/story-map/story-map-api.ts), specified beside it.
 export class AnsweringApi extends BrowserApi {
   refusal: string | null = null
 

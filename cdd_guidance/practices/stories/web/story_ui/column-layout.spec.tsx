@@ -1,6 +1,6 @@
 // The Story UI's grid of the story map (column-layout.ts, hierarchy-grid.tsx): which row each part of the map is drawn in,
 // and the cell a story card takes in its column. Run by the Story UI's vitest
-// (cdd_guidance/practices/stories/client/story_editor: npx vitest run ../../web).
+// (panel/apps/story_ui: npx vitest run ../../../cdd_guidance/practices/stories/web).
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 

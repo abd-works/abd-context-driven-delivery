@@ -11,8 +11,8 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
     "paths": {
-      "@cdd/*": ["../../../../../.claude/language-adapters/typescript/*"],
-      "@practices/*": ["../../../../../cdd_guidance/practices/*"],
+      "@cdd/*": ["../../../.claude/language-adapters/typescript/*"],
+      "@practices/*": ["../../../cdd_guidance/practices/*"],
       "react": ["./node_modules/@types/react"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
       "@monaco-editor/react": ["./node_modules/@monaco-editor/react"],
@@ -21,5 +21,5 @@
     },
     "baseUrl": "."
   },
-  "include": ["*.ts", "*.tsx", "story-map", "../../web/**/*.spec.ts", "../../web/**/*.spec.tsx", "../../../../../story_tests/author-story-maps/**/*.story.ui.test.tsx"]
+  "include": ["*.ts", "*.tsx", "story-map", "../../../cdd_guidance/practices/stories/web/**/*.spec.ts", "../../../cdd_guidance/practices/stories/web/**/*.spec.tsx", "../../../story_tests/author-story-maps/**/*.story.ui.test.tsx"]
 }
