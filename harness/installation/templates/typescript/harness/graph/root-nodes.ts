@@ -26,6 +26,9 @@ export type NodeBeingAdded = NodeAdded & { name: string; type_label: string };
 const heldAs = (field: string): string => field.replace(/[A-Z]/g, capital => `_${capital.toLowerCase()}`);
 
 export class RootNodes<Data extends object> {
+  // Whether a node of a type can hold a node of some types, by both, as the kinds answered it once.
+  readonly #holding = new Map<string, boolean>();
+
   constructor(private readonly kinds: NodeKind[]) {}
 
   // The lists a node of type holds the nodes under it in, as its kind names them; none for a type no kind takes.
@@ -172,6 +175,26 @@ export class RootNodes<Data extends object> {
     return paths;
   }
 
+  // Every node of types that node holds at any depth, each before the nodes it holds, a node's lists taken in the order
+  // its kind names them: the one walk of a root's lists, so a practice's sub-type keeps none of its own, as the story
+  // map's epics within an epic or the stories an epic shows. It walks only through a node whose kind can hold a node of
+  // those types at some depth, so a story map's walk for its epics and stories never walks a story's scenarios or steps.
+  nodesWithin(node: HeldNode, types: readonly string[]): HeldNode[] {
+    const found: HeldNode[] = [];
+    const walk = (held: HeldNode) => {
+      for (const key of this.listsOf(held.type)) {
+        const list = held[key];
+        if (!Array.isArray(list)) continue;
+        for (const each of list as HeldNode[]) {
+          if (each.type !== undefined && types.includes(each.type)) found.push(each);
+          if (this.canHold(each.type, types)) walk(each);
+        }
+      }
+    };
+    walk(node);
+    return found;
+  }
+
   // The paths of the nodes the root holds at any depth whose ids are among ids: how a page
   // that draws its nodes by path finds the nodes the session keeps by id (PageOpenNodes); an id no node holds is left out.
   pathsOf(root: Data, ids: Iterable<string>): string[] {
@@ -213,6 +236,27 @@ export class RootNodes<Data extends object> {
 
   private kindOf(type: string | undefined): NodeKind | undefined {
     return type === undefined ? undefined : kindOfType(this.kinds, type);
+  }
+
+  // Whether a node of type can hold a node of any of types at some depth, as its kind's lists and theirs say.
+  private canHold(type: string | undefined, types: readonly string[]): boolean {
+    const asked = `${type}:${types.join(',')}`;
+    const known = this.#holding.get(asked);
+    if (known !== undefined) return known;
+    const holding = this.kindHolds(type, types);
+    this.#holding.set(asked, holding);
+    return holding;
+  }
+
+  private kindHolds(type: string | undefined, types: readonly string[]): boolean {
+    const seen = new Set<NodeKind>();
+    const holds = (kind: NodeKind | undefined): boolean => {
+      if (!kind || seen.has(kind)) return false;
+      seen.add(kind);
+      const held = Object.values(kind.childLists).flat();
+      return held.some(each => types.includes(each)) || held.some(each => holds(this.kindOf(each)));
+    };
+    return holds(this.kindOf(type));
   }
 
   // held made anew with change made on each list its kind holds nodes in, each node in it walked first.

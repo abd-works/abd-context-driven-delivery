@@ -18,10 +18,17 @@ import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
 import { scenarioKind } from '@practices/stories/web/generated/model/scenario-views'
+import { epicKind } from '@practices/stories/web/generated/model/epic-views'
+import { storyKind } from '@practices/stories/web/generated/model/story-views'
 
-// Every epic nested under epic, at any depth.
+// The map's nodes as the generated Stories kinds say each is held (the base's RootNodes): every edit drawn on the map
+// at once, a node changed, renamed, described, removed, moved, added or named where the graph names it now, is made
+// there, and every walk of the map's lists.
+export const MAP_NODES = new RootNodes<StoryMapData>(STORIES_NODE_KINDS)
+
+// Every epic nested under epic, at any depth, each before those nested under it (the base's walk of a root's lists).
 export function epicsWithin(epic: EpicData): EpicData[] {
-  return epic.epics.flatMap(nested => [nested, ...epicsWithin(nested)])
+  return MAP_NODES.nodesWithin(epic, epicKind.nodeTypes) as unknown as EpicData[]
 }
 
 // The epic, top or one nested under it at any depth, that holds lane: top for its own lane.
@@ -69,10 +76,6 @@ export function foldedForFocus(epics: EpicData[], others: string[], delivered: (
 export type StepKeyword = 'given' | 'when' | 'then' | 'and' | 'but'
 
 export type ShownEdit = ShownOn<StoryMapData>
-
-// The map's nodes as the generated Stories kinds say each is held (the base's RootNodes): every edit drawn on the map
-// at once, a node changed, renamed, described, removed, moved, added or named where the graph names it now, is made there.
-export const MAP_NODES = new RootNodes<StoryMapData>(STORIES_NODE_KINDS)
 
 // The story carrying story delivered by the increment carrying increment alone, or by none for null.
 export function delivered(story: { file: string; read_path: string }, increment: string | null): ShownEdit {
@@ -158,20 +161,15 @@ export function shownAdded(adding: Adding, file: string): ShownEdit {
 // where a new step goes. Each only arranges what a page shows: whether an action is allowed is Python's to decide
 // (epic.move_under, step.edit_keyword refuse what a page's copy only hides).
 
-// Every story epic holds, its own and those of every epic nested under it, which opening the epic opens.
+// Every story epic holds, its own and those of every epic nested under it, which opening the epic opens: those of its
+// sub-epics first, as Python lists an epic's epics before its stories.
 export function storiesShown(epic: EpicData): StoryData[] {
-  return [...epic.stories, ...epic.epics.flatMap(storiesShown)]
+  return MAP_NODES.nodesWithin(epic, storyKind.nodeTypes) as unknown as StoryData[]
 }
 
 // Every epic and sub-epic of epics, at any depth, by path.
 export function everyEpicByPath(epics: EpicData[]): Map<string, EpicData> {
   return new Map(epics.flatMap(epic => [epic, ...epicsWithin(epic)]).map(each => [each.read_path, each] as const))
-}
-
-// The story at path, under an epic of epics at any depth; none when they hold no story there. A story has the same path
-// on every file the knowledge graph reads it from, so a scenarios file's map finds the story the story map shows.
-export function storyAt(epics: EpicData[], path: string): StoryData | undefined {
-  return epics.flatMap(storiesShown).find(story => story.read_path === path)
 }
 
 // epic with only the epics and stories scope names, as the graph's filter kept them: none when scope does not name it.

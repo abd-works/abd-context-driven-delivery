@@ -123,3 +123,22 @@ describe('the nodes of a root found by the ids the graph holds them at', () => {
     expect(NODES.idsOf(HELD, ['novels/new'])).toEqual([])
   })
 })
+
+describe('the nodes of given types a node holds at any depth (nodesWithin)', () => {
+  const NESTED: HeldNode = { read_path: 'novels', type: 'Shelf', books: [book('novels/emma')], shelves: [{ read_path: 'novels/old', type: 'Shelf', shelves: [], books: [book('novels/old/clarissa')] }] }
+
+  it('should answer each, at any depth, before the nodes it holds', () => {
+    expect(NODES.nodesWithin(LIBRARY, ['Shelf', 'Book']).map(each => each.read_path)).toEqual(['novels', 'novels/emma', 'novels/ulysses', 'manuals'])
+  })
+
+  it('should take a node\'s lists in the order its kind names them', () => {
+    expect(NODES.nodesWithin(NESTED, ['Book']).map(each => each.read_path)).toEqual(['novels/old/clarissa', 'novels/emma'])
+  })
+
+  it('should not walk through a node whose kind can hold none of those types, as a book holds no shelf', () => {
+    const walked: string[] = []
+    const watched = { ...LIBRARY, shelves: (LIBRARY.shelves as HeldNode[]).map(each => ({ ...each, books: (each.books as HeldNode[]).map(held => new Proxy(held, { get: (target, key) => (key === 'chapters' && walked.push(target.read_path), target[key as string]) })) })) }
+    NODES.nodesWithin(watched, ['Shelf'])
+    expect(walked).toEqual([])
+  })
+})

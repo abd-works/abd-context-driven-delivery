@@ -18,7 +18,7 @@ export function holds(epic: EpicData): string {
 // The lanes a top epic's stories are drawn in: the epic itself while it holds stories of its own, then each epic nested
 // under it, at any depth, each with its own stories, its own name and its own place to drop a story.
 export function lanes(epic: EpicData): EpicData[] {
-  return [...(epic.stories.length ? [epic] : []), ...epic.epics.flatMap(nested => [nested, ...epicsWithin(nested)])]
+  return [...(epic.stories.length ? [epic] : []), ...epicsWithin(epic)]
 }
 
 // The columns of a scenario's one table of examples: every field any example has, in the order they first appear.

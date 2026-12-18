@@ -46,7 +46,7 @@ export class MapDrops {
     return kind !== 'story'
   }
 
-  // The story at path the page draws; none when it draws none there.
+  // The story at path the page draws; none when it draws none there: the one lookup of a story by its path.
   storyAt(path: string): StoryData | undefined {
     return this.#storiesByPath.get(path)
   }

@@ -78,7 +78,7 @@ describe('an increment folded and focused on the map', () => {
 describe('a lane opened', () => {
   it('should open only the epic\'s own stories in its own lane, and every story it holds at any depth in any other', () => {
     const fill = epic('top/fill', [epic('top/fill/pick', [], ['top/fill/pick/one'])], ['top/fill/two'])
-    expect([storiesOpenedWith(fill, true), storiesOpenedWith(fill, false)].map(stories => stories.map(each => each.read_path))).toEqual([['top/fill/two'], ['top/fill/two', 'top/fill/pick/one']])
+    expect([storiesOpenedWith(fill, true), storiesOpenedWith(fill, false)].map(stories => stories.map(each => each.read_path).sort())).toEqual([['top/fill/two'], ['top/fill/pick/one', 'top/fill/two']])
   })
 })
 

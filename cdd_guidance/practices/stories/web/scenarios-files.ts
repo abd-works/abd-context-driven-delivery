@@ -10,7 +10,7 @@ import { RootsReadBeside, useRootsReadBeside } from '@cdd/harness/graph/root-rea
 import type { ChangedNodeData } from '@cdd/space/session/session'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import { StoryMapClient } from '@practices/stories/web/story-map-client'
-import { storyAt } from '@practices/stories/web/stories-on-the-map'
+import { MapDrops } from '@practices/stories/web/map-drops'
 
 // The scenarios files a page has opened, one map each.
 export type ScenariosFilesOpened = RootsReadBeside<StoryMapClient, ChangedNodeData>
@@ -43,7 +43,7 @@ export function storyOnEveryMap(map: StoryMapClient, story: StoryData, inFiles: 
 export function useStoryInScenariosFiles(story: StoryData, scenariosShown: boolean): StoryOnItsMap[] {
   const maps = useRootsReadBeside(useContext(ScenariosFilesContext), scenariosShown ? story.scenarios_files : [], story.read_path)
   return maps.flatMap(map => {
-    const held = storyAt(map.shown.epics, story.read_path)
+    const held = new MapDrops(map.shown.epics).storyAt(story.read_path)
     return held ? [{ map, story: held }] : []
   })
 }
