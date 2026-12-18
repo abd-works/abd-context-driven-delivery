@@ -248,21 +248,26 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   readonly #said: SaidSending<Shown>;
 
   // shown is told what to show and what the pane says of the edits it sent, each time either changes; carried says what a
-  // read keeps of the drawings on it; page is the sending of the page the view is on, which it joins, a page of its own
-  // when it is the page's only view.
+  // read keeps of the drawings on it; page is the sending of the page the view is on, which the view joins once it is put
+  // on the page (joined), as a pane mounted does, and leaves when taken off, so a view made in a render that never mounts
+  // draws nothing and holds no place (second judge of card 5257b958bc64, fault 4); or, for the page's only view, how
+  // its page of its own sends the edits, which it joins at once.
   constructor(
     read: Shown,
     private readonly shown: (shown: Shown, saving: Saving) => void,
     private readonly carried: CarriedOnRead<Shown> = (each) => each,
-    private readonly page: PageSending<Shown> = new PageSending<Shown>(),
+    page: PageSending<Shown> | EditOrder = 'at once',
   ) {
     this.#read = read;
-    this.#said = page.saidBy(() => this.#show());
-    page.join(this);
+    this.page = page instanceof PageSending ? page : new PageSending<Shown>(page);
+    this.#said = this.page.saidBy(() => this.#show());
+    if (!(page instanceof PageSending)) this.page.join(this);
   }
 
-  // The view joins its page's sending again, as a pane drawn again after it was taken off the page does; the call
-  // answered takes it off.
+  private readonly page: PageSending<Shown>;
+
+  // The view joins its page's sending, as a pane put on the page does; the call answered takes it off, as a pane taken
+  // off the page is.
   joined(): () => void {
     return this.page.join(this);
   }

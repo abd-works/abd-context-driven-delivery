@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import type { RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph'
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
@@ -239,9 +239,11 @@ function GraphFixAllView({ page }: { page: FilesPage }) {
 }
 
 // The file bar's graph view: Fix all, then the practice trees of the session's graph holding only the nodes of the files
-// the bar lists, each collapsed until a person opens it.
+// the bar lists, each collapsed until a person opens it. The graph list joins the page's sending while it is shown, so
+// every edit the page makes is drawn on it, and leaves it once taken off the page.
 export function FilesGraphView({ page }: { page: FilesPage }) {
   const { graph } = useFilesState(page)
+  useEffect(() => page.graph.edits.joined(), [page])
   return (
     <>
       <GraphFixAllView page={page} />

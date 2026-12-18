@@ -8,7 +8,7 @@ import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
-import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, PageSending, type ReadStarted, type Saving } from '@cdd/harness/graph/drawn-edits'
+import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type ReadStarted, type Saving } from '@cdd/harness/graph/drawn-edits'
 import type { NodeEntry } from '@cdd/harness/graph/node-view'
 
 import { StoryMapApi } from './story-map-api'
@@ -273,7 +273,7 @@ export class StoryMapClient {
   }
 
   private get drawnEdits(): DrawnEdits<StoryMapData> {
-    this.drawn ??= new DrawnEdits<StoryMapData>(this.#client.toJSON(), shown => this.drawnOn(shown), read => read, new PageSending('in order'))
+    this.drawn ??= new DrawnEdits<StoryMapData>(this.#client.toJSON(), shown => this.drawnOn(shown), read => read, 'in order')
     return this.drawn
   }
 

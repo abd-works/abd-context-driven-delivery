@@ -345,7 +345,8 @@ describe('Show Node Editor As Pane', () => {
     beforeEach(() => {
       tree = new ExplorerTrees([entry])
       treeSaving = { state: 'idle' }
-      new DrawnEdits(tree, (shown, saving) => { tree = shown; treeSaving = saving }, undefined, page.edits)
+      new DrawnEdits(tree, (shown, saving) => { tree = shown; treeSaving = saving }, undefined, page.edits).joined()
+      page.graph.edits.joined()
       page.graph.edits.read(new ExplorerTrees([entry]), page.graph.edits.reading())
     })
 

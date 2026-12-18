@@ -281,7 +281,7 @@ describe('Edits drawn on the Knowledge Graph trees', () => {
 describe('Edits sent in order', () => {
   function editsInOrder() {
     const shown: { trees: ExplorerTrees; saving: Saving } = { trees: ExplorerTrees.NONE, saving: { state: 'idle' } };
-    const drawn = new DrawnEdits(mapOf('sell', 'ship'), (trees, saving) => { shown.trees = trees; shown.saving = saving; }, (read) => read, new PageSending('in order'));
+    const drawn = new DrawnEdits(mapOf('sell', 'ship'), (trees, saving) => { shown.trees = trees; shown.saving = saving; }, (read) => read, 'in order');
     const epics = () => shown.trees.entries[0]?.children.map((each) => each.node.node_id) ?? [];
     return { drawn, epics };
   }
@@ -355,5 +355,17 @@ describe('the nodes a page has edits saving on', () => {
     answer();
     await saved;
     expect([page.isSaving('shop-books/add-book'), page.isSavingAny]).toEqual([false, false]);
+  });
+});
+
+// Fault 4 of the second judge of card 5257b958bc64: a view made in a render that never mounts stayed joined to its page
+// for the page's life. A view joins the page it is given when it is put on the page (joined), and leaves when taken off.
+describe('a view made on a page and never put on it', () => {
+  it('should draw none of the edits the page sends', async () => {
+    const page = new PageSending<string>();
+    const drawings: string[] = [];
+    new DrawnEdits<string>('read', (shown) => drawings.push(shown), undefined, page);
+    await page.drawnAndSent(() => 'drawn', async () => null);
+    expect(drawings).toEqual([]);
   });
 });

@@ -228,7 +228,7 @@ describe('Refactor Content Viewer To Use Practice Model Shaped UI Components', (
     })
 
     it('And the Knowledge Graph pane shows its tree, which draws every edit the page sends', () => {
-      act(() => void new DrawnEdits<ExplorerTrees>(tree, shown => { tree = shown }, undefined, page.edits))
+      act(() => void new DrawnEdits<ExplorerTrees>(tree, shown => { tree = shown }, undefined, page.edits).joined())
     })
 
     it('When the Person renames the story Add a book in the Node Editor', () => {
