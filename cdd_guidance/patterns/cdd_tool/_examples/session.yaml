@@ -22,20 +22,22 @@ cddAppServer:
   serves: [sessionRoutes]
   through: cdd-connection
 
-cddHandWrittenSubType: []     # none for a session today
+cddHandWrittenClient: []     # none for a session today
+
+cddHandWrittenView: []       # none for a session today
 
 cddGeneratedViewState:
   name: useSession
   path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
   generatedFrom: Session
-  generatedBy: TypeScriptViews
+  isGenerated: true
   reads: SessionClientGenerated
 
 cddGeneratedView:
   name: SessionViewGenerated
   path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
   generatedFrom: Session
-  generatedBy: TypeScriptViews
+  isGenerated: true
   shows: SessionClientGenerated
   uses: useSession
   buildsOn: [cdd-views]
@@ -44,7 +46,7 @@ cddGeneratedClient:
   name: SessionClientGenerated
   path: "{install}/language-adapters/typescript/space/session/session.ts"
   generatedFrom: Session
-  generatedBy: TypeScriptToolset
+  isGenerated: true
   extends: Session
   postsTo: sessionRoutes
 
@@ -53,7 +55,7 @@ cddGeneratedModel:
   dataType: SessionData
   path: "{install}/language-adapters/typescript/space/session/session.ts"
   generatedFrom: Session
-  generatedBy: TypeScriptToolset
+  isGenerated: true
   mirrors: Session (space/session/session.py)
   fields: [title]
 
@@ -61,21 +63,21 @@ cddGeneratedEdits:
   name: SessionEdits
   path: "{install}/language-adapters/typescript/space/session/session.ts"
   generatedFrom: Session
-  generatedBy: TypeScriptToolset
+  isGenerated: true
   names: [session.choose_workpath]
 
 cddGeneratedRoutes:
   name: sessionRoutes
   path: "{install}/language-adapters/typescript/space/session/session.ts"
   generatedFrom: Session
-  generatedBy: TypeScriptToolset
+  isGenerated: true
   runs: SessionAdapter
 
 cddGeneratedAdapter:
   name: SessionAdapter
   path: "{install}/language-adapters/typescript/space/session/session.ts"
   generatedFrom: Session
-  generatedBy: TypeScriptToolset
+  isGenerated: true
   extends: Session
   calls: [session.show, session.choose_workpath]
   through: cdd-connection
