@@ -27,6 +27,9 @@ export const FRAMED_GRAPH_CHANGES = 'cdd-story-ui-graph-changes'
 // (card 1a0d457442ba).
 export const FRAMED_CHOSEN = 'cdd-story-ui-chosen'
 export type FramedNode = { nodeId: string; name: string }
+// The nodes opened and closed, by their ids, both ways: the Story UI hands up those a person opened and closed, which the
+// pane's window hands the panes synced with it; the pane hands down those they opened and closed (card 1a0d457442ba).
+export const FRAMED_OPENED = 'cdd-story-ui-opened'
 
 export type FramedMessage =
   | { cdd: typeof FRAMED_FAILURE; failure: string; context: string }
@@ -36,6 +39,7 @@ export type FramedMessage =
   | { cdd: typeof FRAMED_LOOK; look: FramedLook }
   | { cdd: typeof FRAMED_GRAPH_CHANGES; changed: ChangedNodeData[] | null; span: ChangesSpan | null }
   | { cdd: typeof FRAMED_CHOSEN; nodes: FramedNode[] }
+  | { cdd: typeof FRAMED_OPENED; opened: string[]; closed: string[] }
 
 export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
   // The node types the framing page shows; empty, every type, until it says and while every stage is chosen.
@@ -43,6 +47,7 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
   // The ids of the nodes chosen: those a person pressed here, or those the framing page handed down.
   private chosenIds: readonly string[] = []
   private readonly listeners = new Set<() => void>()
+  private readonly openedFollowers = new Set<(opened: string[], closed: string[]) => void>()
   // What on this page is told the graph's edits the framing page hands on.
   private readonly changesShown = new Set<{ readonly shown: ChangesShown<ChangedNodeData> }>()
   // The last position of the change log the framing page told this page of; -1 before it told one, and once it told
@@ -73,6 +78,17 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
     this.send({ cdd: FRAMED_CHOSEN, nodes })
   }
 
+  // A person opened and closed nodes here: handed up to the pane, whose window hands them to the panes synced with it.
+  shareOpened(opened: string[], closed: string[]): void {
+    this.send({ cdd: FRAMED_OPENED, opened, closed })
+  }
+
+  // follower is told the nodes the panes synced with this one opened and closed, until the answer is called.
+  onOpened(follower: (opened: string[], closed: string[]) => void): () => void {
+    this.openedFollowers.add(follower)
+    return () => void this.openedFollowers.delete(follower)
+  }
+
   showFailure(failure: string, context: string): void {
     this.send({ cdd: FRAMED_FAILURE, failure, context })
   }
@@ -98,6 +114,7 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
       if (message?.cdd === FRAMED_GRAPH_CHANGES) return this.changesTold(message.changed, message.span)
       if (message?.cdd === FRAMED_LOOK) return worn(page.document, message.look)
       if (message?.cdd === FRAMED_CHOSEN) return this.chosenNow(message.nodes.map(node => node.nodeId))
+      if (message?.cdd === FRAMED_OPENED) return this.openedFollowers.forEach(follower => follower(message.opened, message.closed))
       if (message?.cdd !== FRAMED_NODE_TYPES) return
       this.types = message.types
       this.changed()

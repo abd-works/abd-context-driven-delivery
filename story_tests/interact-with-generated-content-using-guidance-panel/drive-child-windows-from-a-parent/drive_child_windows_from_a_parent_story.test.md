@@ -202,6 +202,22 @@ Intended: today a selection made in a child is followed by no other window; only
 *Then* its sync toggle still shows Parent, how it was synchronized last, and takes no press, saying the other windows cannot be reached  
   *And* once the cdd server answers again, the toggle takes a press again
 
+#### Scenario: A node opened or closed in a synced pane opens or closes in the others
+
+*Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd, with the Story UI and the Knowledge Graph app on  
+  *And* the Knowledge Graph app is the parent, and the Story UI is synchronized with it  
+  *And* both show the epic Filter All UIs By Format open, with the story Toggle Formats closed  
+*When* the Person opens the card of the story Toggle Formats and folds the lane of the epic Keep Chosen Formats Across Actions in the Story UI, then pauses  
+*Then* the Knowledge Graph app shows the story Toggle Formats open and the epic Keep Chosen Formats Across Actions closed  
+  *And* the Story UI tells the session and the hub once each, after the pause, and the tree is not read again
+
+#### Scenario: A pane turned off keeps the nodes it opens and closes to itself
+
+*Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd, with the Story UI and the Knowledge Graph app on  
+  *And* the Knowledge Graph app is the parent, and the Story UI's toggle shows Off  
+*When* the Person presses Collapse All in the Story UI  
+*Then* the Knowledge Graph app shows its nodes open and closed as before
+
 
 ## Story: Sync All Panes With Parent
 

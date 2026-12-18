@@ -6,7 +6,7 @@ import type { ChangedNodeData } from '@cdd/space/session/session';
 import { PaneSync } from '@panes-app/pane-actions';
 
 import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
-import { FRAMED_CHOSEN, FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMED_READY, FRAMED_SAID, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
+import { FRAMED_CHOSEN, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMED_READY, FRAMED_SAID, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
 import type { ChosenNodes } from '../shared/files/chosen-nodes';
 import type { PageLook } from '../shared/page-look';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
@@ -33,7 +33,9 @@ function typesOf(graphFilter: string | null): string[] {
 // every pane (card 1a0d457442ba): a node a person presses in the Story UI is chosen in that window as in every pane
 // (ChosenNodes.chooseIn), so the hub, the Content Viewer and the panes following it take it while it drives; the nodes
 // the windows it follows chose are handed to the Story UI, which marks them and unfolds to them, and those another
-// page's window chose are chosen on this page too, as the Knowledge Graph follows them.
+// page's window chose are chosen on this page too, as the Knowledge Graph follows them. The nodes a person opens and
+// closes in the Story UI are handed to its window, and those the windows synced with it open and close are handed down,
+// so the Story UI and the other panes open and close the same nodes, both ways, while neither is off.
 export function StoryUiPane({ failed, said, graphFilter, changes, look, sync, nodes }: { failed: (failure: string, context: string) => void; said: (said: string) => void; graphFilter: string | null; changes: GraphChangesJoined<ChangedNodeData>; look: Pick<PageLook, 'worn' | 'onChanged'>; sync: WindowSync; nodes: Pick<ChosenNodes, 'chooseIn' | 'follow'> }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const handedOn = (message: FramedMessage) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
@@ -42,9 +44,11 @@ export function StoryUiPane({ failed, said, graphFilter, changes, look, sync, no
       handedOn({ cdd: FRAMED_CHOSEN, nodes: selected.nodeIds.map((nodeId) => ({ nodeId, name: '' })) });
       if (!isPaneOfThisPage(from) && selected.nodeIds.length) await nodes.follow(selected);
     });
+    const stopOpened = sync.onOpened(({ opened, closed }) => handedOn({ cdd: FRAMED_OPENED, opened, closed }));
     const leave = sync.start();
     return () => {
       stopSelection();
+      stopOpened();
       leave();
     };
   }, [sync, nodes]);
@@ -60,6 +64,7 @@ export function StoryUiPane({ failed, said, graphFilter, changes, look, sync, no
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
       if (message?.cdd === FRAMED_FAILURE) failed(message.failure, message.context);
       if (message?.cdd === FRAMED_SAID) said(message.said);
+      if (message?.cdd === FRAMED_OPENED) sync.opened(message.opened, message.closed);
       if (message?.cdd === FRAMED_CHOSEN) for (const { nodeId, name } of message.nodes) void nodes.chooseIn(sync, { nodeId, name, rules: [] });
       if (message?.cdd !== FRAMED_READY) return;
       told();

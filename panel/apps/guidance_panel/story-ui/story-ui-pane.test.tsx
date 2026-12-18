@@ -5,8 +5,8 @@ import type { CddApi } from '@cdd/cdd-shared';
 
 import type { Look } from '../shared/page-look';
 import type { PressedNode } from '../shared/files/chosen-nodes';
-import { WindowSync, type SyncedSelection } from '../shared/sync/window-sync';
-import { FRAMED_CHOSEN, FRAMED_LOOK, FRAMED_READY } from '../../story_ui/story-map/story-map-framing';
+import { WindowSync, type SyncedOpened, type SyncedSelection } from '../shared/sync/window-sync';
+import { FRAMED_CHOSEN, FRAMED_LOOK, FRAMED_OPENED, FRAMED_READY } from '../../story_ui/story-map/story-map-framing';
 import { StoryUiPane } from './story-ui-pane';
 
 afterEach(cleanup);
@@ -50,6 +50,12 @@ function shown(look: LookShown = new LookShown('light')) {
     followers.push(follower);
     return () => undefined;
   });
+  const openedFollowers: ((change: SyncedOpened, window: string) => unknown)[] = [];
+  vi.spyOn(sync, 'onOpened').mockImplementation((follower) => {
+    openedFollowers.push(follower);
+    return () => undefined;
+  });
+  const shared = vi.spyOn(sync, 'opened').mockImplementation(() => undefined);
   const nodes = new NodesChosen();
   render(<StoryUiPane failed={() => undefined} said={() => undefined} graphFilter={null} changes={NO_CHANGES} look={look} sync={sync} nodes={nodes} />);
   const frame = document.querySelector('iframe.story-ui-pane') as HTMLIFrameElement;
@@ -59,7 +65,9 @@ function shown(look: LookShown = new LookShown('light')) {
   const looksTold = () => posted.mock.calls.map(([message]) => message as { cdd: string; look?: Look }).filter((message) => message.cdd === FRAMED_LOOK).map((message) => message.look);
   const chosenTold = () => posted.mock.calls.map(([message]) => message as { cdd: string; nodes?: unknown }).filter((message) => message.cdd === FRAMED_CHOSEN).map((message) => message.nodes);
   const selected = (selection: SyncedSelection, window: string) => act(async () => void (await Promise.all(followers.map((follower) => follower(selection, window)))));
-  return { ready, looksTold, said, nodes, chosenTold, selected };
+  const openedTold = () => posted.mock.calls.map(([message]) => message as { cdd: string }).filter((message) => message.cdd === FRAMED_OPENED);
+  const followedOpened = (change: SyncedOpened, window: string) => act(async () => void (await Promise.all(openedFollowers.map((follower) => follower(change, window)))));
+  return { ready, looksTold, said, nodes, chosenTold, selected, shared, openedTold, followedOpened };
 }
 
 // The Story UI wears the guidance page's look, one look for the whole page (the person, 2026-12-18: "dark mode light
@@ -105,5 +113,21 @@ describe('the Story UI pane synced with the other windows', () => {
     const { selected, nodes, chosenTold } = shown();
     await selected({ nodeIds: ['stories:Story:three'], files: [] }, 'knowledge-graph-elsewhere');
     expect([chosenTold(), nodes.followed]).toEqual([[[{ nodeId: 'stories:Story:three', name: '' }]], [{ nodeIds: ['stories:Story:three'], files: [] }]]);
+  });
+});
+
+// Card 1a0d457442ba: while the Story UI and another pane are synced, a node opened or closed in one is opened or closed
+// in the other, both ways, through the pane's window.
+describe('the Story UI pane opening and closing nodes with the other windows', () => {
+  it('should hand its window the nodes a person opened and closed in the Story UI', async () => {
+    const { said, shared } = shown();
+    await said({ cdd: FRAMED_OPENED, opened: ['stories:Story:one'], closed: ['stories:Epic:top'] });
+    expect(shared.mock.calls).toEqual([[['stories:Story:one'], ['stories:Epic:top']]]);
+  });
+
+  it('should hand the Story UI the nodes another window opened and closed', async () => {
+    const { followedOpened, openedTold } = shown();
+    await followedOpened({ opened: ['stories:Story:two'], closed: [] }, 'knowledge-graph-1');
+    expect(openedTold()).toEqual([{ cdd: FRAMED_OPENED, opened: ['stories:Story:two'], closed: [] }]);
   });
 });

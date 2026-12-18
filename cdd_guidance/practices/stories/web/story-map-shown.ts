@@ -4,6 +4,7 @@
 // the new node the person is naming; every Story UI presentation reads them, so no presentation imports the page.
 import { createContext, useContext } from 'react'
 import type { StoryMapClient } from '@practices/stories/web/story-map-client'
+import type { OpenedSharing } from '@practices/stories/web/map-opened'
 
 // The map whose nodes the views under it draw and edit: the story map's, or a scenarios file's around its scenarios.
 export const OnMapContext = createContext<StoryMapClient | null>(null)
@@ -23,8 +24,9 @@ export const useScenariosShown = (): boolean => useContext(ScenariosShownContext
 // The page that frames this one, as the Story UI is only ever framed as a pane of the guidance page: how to say
 // something to the person on its error icon, where every pane's failures are listed, and the nodes chosen, by the ids
 // the graph holds them at: those a person pressed here, handed up to the pane (choose), and those the windows the pane
-// follows chose (chosen), told to each subscriber as they change.
-export type PageFraming = {
+// follows chose (chosen), told to each subscriber as they change; and the nodes opened and closed, handed to the panes
+// synced with it and followed from them (OpenedSharing).
+export type PageFraming = OpenedSharing & {
   say(said: string): void
   readonly chosen: readonly string[]
   choose(nodes: { nodeId: string; name: string }[]): void
@@ -33,4 +35,4 @@ export type PageFraming = {
 
 const NONE_CHOSEN: readonly string[] = []
 
-export const PageFramingContext = createContext<PageFraming>({ say: () => {}, chosen: NONE_CHOSEN, choose: () => {}, subscribe: () => () => {} })
+export const PageFramingContext = createContext<PageFraming>({ say: () => {}, chosen: NONE_CHOSEN, choose: () => {}, subscribe: () => () => {}, shareOpened: () => {}, onOpened: () => () => {} })

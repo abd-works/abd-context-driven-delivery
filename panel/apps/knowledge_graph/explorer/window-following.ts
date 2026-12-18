@@ -32,9 +32,12 @@ export function useWindowFollowing(filter: ExplorerFilter, nodes: ChosenNodes, s
       if (isPaneOfThisPage(window)) return setPlacesFollowed(await markedOf(selected, latest.current));
       if (selected.nodeIds.length) await latest.current.nodes.follow(selected);
     });
+    // The nodes another window opened and closed open and close here, both ways (card 1a0d457442ba).
+    const stopOpened = sync.onOpened(({ opened, closed }) => latest.current.filter.openNodes.followed(opened, closed));
     const leave = sync.start();
     return () => {
       stopSelection();
+      stopOpened();
       leave();
     };
   }, []);

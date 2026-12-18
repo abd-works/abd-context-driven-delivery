@@ -294,6 +294,63 @@ describe('the folds an earlier Story UI left in the browser', () => {
   })
 })
 
+// Card 1a0d457442ba: while the Story UI and another pane are synced, a node opened or closed in one is opened or closed
+// in the other, both ways: a story or scenario by its card, an epic or sub-epic by its lane, folded as closed.
+describe('the cards and folds of a story map shared with the panes synced with it', () => {
+  // What shares the map's opens and closes with the panes, keeping each change handed to it and the follower it is given.
+  const sharing = () => {
+    const shared: [string[], string[]][] = []
+    let follower: (opened: string[], closed: string[]) => void = () => {}
+    return { shared, follow: (opened: string[], closed: string[]) => follower(opened, closed), shareOpened: (opened: string[], closed: string[]) => void shared.push([opened, closed]), onOpened: (given: typeof follower) => ((follower = given), () => {}) }
+  }
+
+  it('should hand on a story card opened and an epic lane folded, as nodes opened and closed', async () => {
+    const panes = sharing()
+    const opened = new MapOpenedKept(session, () => {}, PAUSE, panes)
+    const taken = opened.taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(null))!
+    opened.sent(KEPT_MAP(), taken, taken.opening(['top/browse']).folding(['top']))
+    await paused()
+    expect(panes.shared).toEqual(expect.arrayContaining([[['stories:Story:browse'], []], [[], ['stories:Epic:top']]]))
+    expect(panes.shared).toHaveLength(2)
+  })
+
+  it('should hand on neither an epic card opened nor an increment folded, which are no node opened or closed', async () => {
+    const panes = sharing()
+    const opened = new MapOpenedKept(session, () => {}, PAUSE, panes)
+    const taken = opened.taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(null))!
+    opened.sent(KEPT_MAP(), taken, taken.opening(['top']).folding(['increments/built']))
+    await paused()
+    expect(panes.shared).toEqual([])
+  })
+
+  it('should open the card of a story and fold the lane of an epic another pane opened and closed', () => {
+    const opened = new MapOpenedKept(session, () => {}, PAUSE, sharing())
+    const taken = opened.taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(null))!
+    const followed = opened.followed(KEPT_MAP(), ['stories:Story:browse'], ['stories:Epic:top'])!(taken)
+    expect([followed.isOpen('top/browse'), followed.isFolded('top'), followed.isOpen('top')]).toEqual([true, true, false])
+  })
+
+  it('should send on to neither the session nor the panes what it followed', async () => {
+    const kept = session()
+    const panes = sharing()
+    const opened = new MapOpenedKept(() => kept, () => {}, PAUSE, panes)
+    const taken = opened.taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(null))!
+    const followed = opened.followed(KEPT_MAP(), ['stories:Story:browse'], ['stories:Epic:top'])!(taken)
+    opened.sent(KEPT_MAP(), taken, followed)
+    await paused()
+    expect([kept.sent, panes.shared]).toEqual([[], []])
+  })
+
+  it('should show on the page what another pane opened and closed', async () => {
+    const panes = sharing()
+    const map = { file: 'map.md', shown: KEPT_MAP(PAGES([], [])), openNodesSent: session }
+    const { result } = renderHook(() => useMapOpened(map, [], () => {}, leftInBrowser(null), PAUSE, panes))
+    await act(paused)
+    act(() => panes.follow(['stories:Story:browse'], []))
+    expect(result.current.opened.isOpen('top/browse')).toBe(true)
+  })
+})
+
 describe('the cards open on the map of a file the page shows', () => {
   const mapOf = (file: string, shown = KEPT_MAP()) => ({ file, shown, openNodesSent: session })
 

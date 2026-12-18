@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { CddApi } from '@cdd/cdd-shared'
 
 import { StoryMapFailures } from './story-map-failures'
-import { FRAMED_CHOSEN, FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_NODE_TYPES, FRAMED_READY, FramingPage } from './story-map-framing'
+import { FRAMED_CHOSEN, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_NODE_TYPES, FRAMED_READY, FramingPage } from './story-map-framing'
 
 const ORIGIN = 'http://127.0.0.1:6173'
 
@@ -73,6 +73,27 @@ describe('a Story UI framed in the guidance page, choosing nodes', () => {
     window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_CHOSEN, nodes: [{ nodeId: 'stories:Story:two', name: '' }] }, origin: ORIGIN }))
     stop()
     expect([page.chosen, told, framing.posted]).toEqual([['stories:Story:two'], 1, [{ cdd: FRAMED_READY }]])
+  })
+})
+
+// Card 1a0d457442ba: while the Story UI and another pane are synced, a node opened or closed in one is opened or closed
+// in the other, both ways, through the pane's window.
+describe('a Story UI framed in the guidance page, opening and closing nodes', () => {
+  it('should hand the guidance page the nodes a person opened and closed', () => {
+    const framing = framingWindow()
+    new FramingPage(framing.window, ORIGIN).shareOpened(['stories:Story:one'], ['stories:Epic:top'])
+    expect(framing.posted).toEqual([{ cdd: FRAMED_OPENED, opened: ['stories:Story:one'], closed: ['stories:Epic:top'] }])
+  })
+
+  it('should tell each follower the nodes the guidance page hands down opened and closed, and hand nothing back', () => {
+    const framing = framingWindow()
+    const page = new FramingPage(framing.window, ORIGIN)
+    const stop = page.listenOn(window)
+    const followed: unknown[] = []
+    page.onOpened((opened, closed) => void followed.push([opened, closed]))
+    window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_OPENED, opened: ['stories:Story:two'], closed: [] }, origin: ORIGIN }))
+    stop()
+    expect([followed, framing.posted]).toEqual([[[['stories:Story:two'], []]], [{ cdd: FRAMED_READY }]])
   })
 })
 

@@ -23,17 +23,18 @@ const FILL_CART = entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add
 const OPENED = [entry('', [entry('sell-books', [FILL_CART, entry('sell-books/check-out')])])];
 
 // A page's tree, held by the page as the Graph app holds it, with a pane of page joined that keeps its open nodes.
-function pageTree(reads: FakeReads, page = 'knowledge-graph') {
+function pageTree(reads: FakeReads, page = 'knowledge-graph', shared: [string[], string[]][] | null = null) {
   let shown = ExplorerTrees.NONE;
   const failed: string[] = [];
   const tree = NodeTree.fromPage<ChangedNodeData>(new PageSending<ExplorerTrees>(), { join: () => ({ leave: () => undefined }) } as never, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), 'the tree');
-  const openNodes = new OpenNodesShown(page, () => tree, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), PAUSE);
+  const sharing = shared ? { shared: (opened: string[], closed: string[]) => void shared.push([opened, closed]) } : null;
+  const openNodes = new OpenNodesShown(page, () => tree, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), PAUSE, () => sharing);
   tree.joinedBy({ wanted: () => READ_WITH, openNodes, readsWhole: async (reading) => void (await reading), shows: (trees: ExplorerTrees, _saving: Saving) => void (shown = trees) });
   return { tree, openNodes, failed, shown: () => shown };
 }
 
-async function opened(reads: FakeReads, page?: string) {
-  const held = pageTree(reads, page);
+async function opened(reads: FakeReads, page?: string, shared: [string[], string[]][] | null = null) {
+  const held = pageTree(reads, page, shared);
   await held.tree.readWhole();
   await settled();
   reads.asked.length = 0;
@@ -41,6 +42,32 @@ async function opened(reads: FakeReads, page?: string) {
 }
 
 describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
+  // Card 1a0d457442ba: while panes are synced, a node opened or closed in one is opened or closed in the others.
+  describe('synced with other panes', () => {
+    it('should hand them the nodes a person opened and closed, once the person pauses', async () => {
+      const reads = new FakeReads();
+      reads.trees = OPENED;
+      reads.openNodeIds = ['id:sell-books'];
+      const shared: [string[], string[]][] = [];
+      const { openNodes } = await opened(reads, undefined, shared);
+      openNodes.open(['id:sell-books/fill-cart']);
+      openNodes.close('id:sell-books');
+      await paused();
+      expect(shared).toEqual([[['id:sell-books/fill-cart'], ['id:sell-books']]]);
+    });
+
+    it('should open a node another pane opened, reading the branch its entry left out without keeping it, and hand nothing back', async () => {
+      const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
+      reads.trees = CLOSED;
+      reads.openNodeIds = [];
+      const shared: [string[], string[]][] = [];
+      const { openNodes, shown } = await opened(reads, undefined, shared);
+      openNodes.followed(['id:sell-books'], []);
+      await paused();
+      expect([openNodes.isOpen('id:sell-books'), shown().nodeOf('id:sell-books/fill-cart')?.name, reads.asked, shared]).toEqual([true, 'fill-cart', ['graph_branch id:sell-books'], []]);
+    });
+  });
+
   describe('a page opened again', () => {
     it('should draw its open nodes from one whole read and read no branch', async () => {
       const reads = new FakeReads();

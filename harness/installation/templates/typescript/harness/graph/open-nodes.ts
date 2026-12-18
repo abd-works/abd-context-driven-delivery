@@ -20,6 +20,12 @@ export interface OpenNodesTree {
   openBranch(nodeId: string, openedOn?: string): Promise<void>;
 }
 
+// What hands the nodes a page opened and closed to the panes synced with it, such as its window of the windows hub,
+// which opens and closes them there too (card 1a0d457442ba); none while the page shares them with no pane.
+export interface OpenNodesShared {
+  shared(opened: string[], closed: string[]): void;
+}
+
 // How long the person pauses, in milliseconds, before the nodes opened and closed since the last pause are sent together.
 const SEND_PAUSE = 2000;
 
@@ -51,7 +57,8 @@ export function heldOn(pages: readonly PageHeldData[], page: string): OpenNodesH
 // session was last told are sent together once the person pauses, never one call for each; until the session has said
 // the page's nodes, they are kept in the page alone, since what it says is laid under them. An entry the page shows that
 // is no node, such as the Story UI's band of stories no increment delivers, is kept the same way by the key the page
-// names it with.
+// names it with. A page synced with other panes hands them its nodes opened and closed with the same pause (shared), and
+// shows those another pane opened and closed (followed) without sending them on, so two panes never answer each other.
 export class PageOpenNodes {
   #open = new Set<string>();
   #closed = new Set<string>();
@@ -62,6 +69,10 @@ export class PageOpenNodes {
   readonly #closedSince = new Set<string>();
   readonly #entriesOpenedSince = new Set<string>();
   readonly #entriesClosedSince = new Set<string>();
+  // The nodes opened and closed since the panes synced with this page were last handed them.
+  readonly #sharedOpened = new Set<string>();
+  readonly #sharedClosed = new Set<string>();
+  readonly #followers = new Set<(opened: string[], closed: string[]) => void>();
   #sending: ReturnType<typeof setTimeout> | null = null;
   #isAnswered = false;
   readonly #listeners = new Set<() => void>();
@@ -73,6 +84,7 @@ export class PageOpenNodes {
     private readonly sent: () => OpenNodesSent,
     private readonly failed: TreeFailed,
     private readonly pause = SEND_PAUSE,
+    private readonly sharing: () => OpenNodesShared | null = () => null,
   ) {}
 
   // A number that changes each time a node opens or closes, for a view to draw again on.
@@ -107,26 +119,52 @@ export class PageOpenNodes {
     return this.#closedEntries.has(key);
   }
 
-  // Shows each of nodeIds open, sent with the next pause; one the call that read it kept already (isKept), as a branch
-  // read naming the page does, is not sent again.
+  // Shows each of nodeIds not open yet open, sent and shared with the next pause; one the call that read it kept already
+  // (isKept), as a branch read naming the page does, is not sent again.
   open(nodeIds: string[], isKept = false): void {
-    for (const nodeId of nodeIds) {
+    for (const nodeId of nodeIds.filter((each) => !this.#open.has(each))) {
       this.#open.add(nodeId);
       this.#closed.delete(nodeId);
       if (isKept) this.#closedSince.delete(nodeId);
       else this.#sends(this.#closedSince, this.#openedSince, nodeId);
+      this.#sends(this.#sharedClosed, this.#sharedOpened, nodeId);
     }
     this.changedInPage();
   }
 
-  // Shows each of nodeIds closed, sent with the next pause.
+  // Shows each of nodeIds not closed yet closed, sent and shared with the next pause.
   close(nodeIds: string[]): void {
-    for (const nodeId of nodeIds) {
+    for (const nodeId of nodeIds.filter((each) => !this.#closed.has(each))) {
       this.#open.delete(nodeId);
       this.#closed.add(nodeId);
       this.#sends(this.#openedSince, this.#closedSince, nodeId);
+      this.#sends(this.#sharedOpened, this.#sharedClosed, nodeId);
     }
     this.changedInPage();
+  }
+
+  // Another pane synced with this page opened and closed these nodes: each changed shows so here, sent to neither the
+  // session nor the panes, and each follower is told those that changed, for a page that draws them its own way.
+  followed(opened: string[], closed: string[]): void {
+    const opening = opened.filter((nodeId) => !this.#open.has(nodeId));
+    const closing = closed.filter((nodeId) => !this.#closed.has(nodeId));
+    if (!opening.length && !closing.length) return;
+    for (const nodeId of opening) {
+      this.#open.add(nodeId);
+      this.#closed.delete(nodeId);
+    }
+    for (const nodeId of closing) {
+      this.#open.delete(nodeId);
+      this.#closed.add(nodeId);
+    }
+    for (const follower of [...this.#followers]) follower(opening, closing);
+    this.changedInPage();
+  }
+
+  // follower is told the nodes each follow of another pane opened and closed, until the call answered is made.
+  onFollowed(follower: (opened: string[], closed: string[]) => void): () => void {
+    this.#followers.add(follower);
+    return () => void this.#followers.delete(follower);
   }
 
   // The nodes shown open now, by their ids, against those shown open before: each opened since is opened and each
@@ -199,6 +237,7 @@ export class PageOpenNodes {
 
   async #send(): Promise<boolean> {
     this.#sending = null;
+    this.#share();
     const opened = [...this.#openedSince];
     const closed = [...this.#closedSince];
     const entriesOpened = [...this.#entriesOpenedSince];
@@ -214,6 +253,15 @@ export class PageOpenNodes {
       this.failed(reasonOf(cause), `Keeping the nodes opened and closed on ${this.page}`);
       return false;
     }
+  }
+
+  // Hands the panes synced with this page the nodes opened and closed since they were last handed them, once.
+  #share(): void {
+    const opened = [...this.#sharedOpened];
+    const closed = [...this.#sharedClosed];
+    this.#sharedOpened.clear();
+    this.#sharedClosed.clear();
+    if (opened.length || closed.length) this.sharing()?.shared(opened, closed);
   }
 
   // Tells every listener the page draws differently, such as a branch that began or ended being read, though no node
@@ -247,8 +295,9 @@ export class OpenNodesShown {
     private readonly sent: () => OpenNodesSent,
     private readonly failed: TreeFailed,
     pause = SEND_PAUSE,
+    sharing: () => OpenNodesShared | null = () => null,
   ) {
-    this.#kept = new PageOpenNodes(page, sent, failed, pause);
+    this.#kept = new PageOpenNodes(page, sent, failed, pause, sharing);
   }
 
   // A number that changes each time a node opens, closes or ends opening, for a view to draw again on.
@@ -292,6 +341,20 @@ export class OpenNodesShown {
     this.#readFor.delete(key);
     if (first !== key) this.#kept.forgot(first);
     this.#kept.close([key]);
+  }
+
+  // Another pane synced with this one opened and closed these nodes: each shows so here, sent on to neither the session
+  // nor the panes, and each opened whose entry left its entries out reads its branch once, as a node kept open does.
+  followed(opened: string[], closed: string[]): void {
+    for (const nodeId of closed) this.#readFor.delete(nodeId);
+    this.#kept.followed(opened, closed);
+    const trees = this.tree().trees;
+    const leftOut = opened.flatMap((nodeId) => {
+      const entry = trees.entryOf(nodeId);
+      return entry?.children_left_out && !this.#opening.has(nodeId) && this.#readFor.get(nodeId) !== entry ? [entry] : [];
+    });
+    for (const entry of leftOut) this.#readFor.set(entry.node.node_id, entry);
+    leftOut.forEach((entry) => void this.#readBranch(entry.node.node_id, undefined));
   }
 
   // Closes key when open, else opens it, answering once its branch, when read, has landed.

@@ -12,7 +12,7 @@
 // its file is shown on pages of its own, which the session names for the file, so its cards and folds are kept apart.
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { PageOpenNodes, heldOf, type OpenNodesSent } from '@cdd/harness/graph/open-nodes'
+import { PageOpenNodes, heldOf, type OpenNodesSent, type OpenNodesShared } from '@cdd/harness/graph/open-nodes'
 import type { TreeFailed } from '@cdd/harness/graph/tree-reading'
 
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
@@ -198,16 +198,30 @@ export const FOLDS_LEFT_IN_BROWSER: FoldsLeftInBrowser = {
   },
 }
 
+// What shares the nodes a story map opened and closed with the panes synced with the Story UI, by their ids, and tells
+// it those they opened and closed (card 1a0d457442ba): the page's frame, which hands them to its window of the hub.
+export interface OpenedSharing {
+  shareOpened(opened: string[], closed: string[]): void
+  onOpened(follower: (opened: string[], closed: string[]) => void): () => void
+}
+
 // The cards open and the lanes folded on one story map as the session keeps them, each page's through the base's
 // PageOpenNodes: taken from the map's read once, and each change after told to the session by the ids of its nodes.
+// While the Story UI is synced with other panes, a story or scenario card opened or closed, and an epic or sub-epic lane
+// unfolded or folded, is handed to them as that node opened or closed (sharing), with the same pause; an epic card opened
+// shows its description and an increment folded hides a band, so neither is a node opened or closed. What the panes
+// opened and closed is shown the same way (followed), sent on to neither.
 export class MapOpenedKept {
   // The cards' page and the lanes' page, made once the map's read names them.
   #pages: { cards: PageOpenNodes; lanes: PageOpenNodes } | null = null
+  // The ids of the map's epics and sub-epics, whose lanes fold, as of the map last read.
+  #laneIds: ReadonlySet<string> = new Set()
 
   constructor(
     private readonly sentTo: () => OpenNodesSent,
     private readonly failed: TreeFailed,
     private readonly pause?: number,
+    private readonly sharing?: OpenedSharing,
   ) {}
 
   // was with the cards and folds the session keeps for map's pages laid over it, the first time a read answers them,
@@ -220,8 +234,9 @@ export class MapOpenedKept {
   taken(map: StoryMapData, was: MapOpened, left: FoldsLeftInBrowser): MapOpened | null {
     const [cardsHeld, lanesHeld] = map.pages_open_nodes ?? []
     if (!cardsHeld || !lanesHeld || this.#pages) return null
-    const pages = { cards: this.#pageOf(cardsHeld.page), lanes: this.#pageOf(lanesHeld.page) }
+    const pages = { cards: this.#pageOf(cardsHeld.page, id => !this.#laneIds.has(id)), lanes: this.#pageOf(lanesHeld.page, id => this.#laneIds.has(id)) }
     this.#pages = pages
+    this.#laneIds = laneIdsOf(map)
     const [cards, lanes] = [heldOf(cardsHeld), heldOf(lanesHeld)]
     pages.cards.answered(cards)
     pages.lanes.answered(lanes)
@@ -245,6 +260,7 @@ export class MapOpenedKept {
   // unfolded; nothing before the map's read answered the pages' nodes.
   sent(map: StoryMapData, before: MapOpened, now: MapOpened): void {
     if (!this.#pages) return
+    this.#laneIds = laneIdsOf(map)
     const { cards, lanes } = this.#pages
     if (before.opened !== now.opened) cards.openNow(MAP_NODES.idsOf(map, before.opened), MAP_NODES.idsOf(map, now.opened))
     if (before.folded !== now.folded) lanes.closedNow(MAP_NODES.idsOf(map, before.folded), MAP_NODES.idsOf(map, now.folded))
@@ -252,9 +268,35 @@ export class MapOpenedKept {
     if (before.isUnassignedFolded !== now.isUnassignedFolded) lanes.entriesClosedNow(unassigned(before), unassigned(now))
   }
 
-  #pageOf(page: string): PageOpenNodes {
-    return new PageOpenNodes(page, this.sentTo, this.failed, this.pause)
+  // The change another pane made on map, its nodes opened and closed by their ids, as a change of the cards and folds:
+  // a story's or scenario's card opened or closed, an epic's or sub-epic's lane unfolded or folded; shown on each page
+  // alone, so it is sent on to neither the session nor the panes. None before the map's read answered the pages.
+  followed(map: StoryMapData, opened: string[], closed: string[]): ((was: MapOpened) => MapOpened) | null {
+    if (!this.#pages) return null
+    this.#laneIds = laneIdsOf(map)
+    const lane = (id: string) => this.#laneIds.has(id)
+    const card = (id: string) => !lane(id)
+    this.#pages.cards.followed(opened.filter(card), closed.filter(card))
+    this.#pages.lanes.followed(opened.filter(lane), closed.filter(lane))
+    const paths = (ids: string[]) => MAP_NODES.pathsOf(map, ids)
+    return was => was.opening(paths(opened.filter(card))).closing(paths(closed.filter(card))).unfolding(paths(opened.filter(lane))).folding(paths(closed.filter(lane)))
   }
+
+  // A page whose nodes kept, those it hands on, are handed to the panes synced with the Story UI.
+  #pageOf(page: string, handsOn: (id: string) => boolean): PageOpenNodes {
+    const sharing = this.sharing
+    const handedOn = (opened: string[], closed: string[]) => {
+      const [openedOn, closedOn] = [opened.filter(handsOn), closed.filter(handsOn)]
+      if (openedOn.length || closedOn.length) sharing?.shareOpened(openedOn, closedOn)
+    }
+    const shared: OpenNodesShared | null = sharing ? { shared: handedOn } : null
+    return new PageOpenNodes(page, this.sentTo, this.failed, this.pause, () => shared)
+  }
+}
+
+// The ids of every epic and sub-epic of map, whose lanes fold.
+function laneIdsOf(map: StoryMapData): ReadonlySet<string> {
+  return new Set(MAP_NODES.idsOf(map, [...lanesHeld(map.epics ?? []).keys()]))
 }
 
 // The story map whose cards are opened and lanes folded: its file, the map as read, and where its open nodes are kept.
@@ -268,11 +310,12 @@ const NOTHING_OPEN = new MapOpened(new Set(), new Set(), false)
 
 // The cards open and lanes folded on map, as the session keeps them for its pages, taken from the map's read and each
 // change told to the session once the person pauses; with nothing open on a file turned to. The lanes of epics, the whole
-// map whatever the scope shown, unfold where a node lands. Failures go to failed.
-export function useMapOpened(map: MapKept, epics: EpicData[], failed: TreeFailed, left: FoldsLeftInBrowser = FOLDS_LEFT_IN_BROWSER, pause?: number) {
+// map whatever the scope shown, unfold where a node lands. Failures go to failed. While sharing, the cards and folds
+// change with the nodes the panes synced with the Story UI open and close, and hand them theirs.
+export function useMapOpened(map: MapKept, epics: EpicData[], failed: TreeFailed, left: FoldsLeftInBrowser = FOLDS_LEFT_IN_BROWSER, pause?: number, sharing?: OpenedSharing) {
   const mapNow = useRef(map)
   mapNow.current = map
-  const keptFor = (file: string) => ({ file, opened: NOTHING_OPEN, kept: new MapOpenedKept(() => mapNow.current.openNodesSent(), failed, pause) })
+  const keptFor = (file: string) => ({ file, opened: NOTHING_OPEN, kept: new MapOpenedKept(() => mapNow.current.openNodesSent(), failed, pause, sharing) })
   const [held, setHeld] = useState(() => keptFor(map.file))
   if (held.file !== map.file) setHeld(keptFor(map.file))
   const change = useCallback((changed: (was: MapOpened) => MapOpened) => setHeld(was => {
@@ -293,6 +336,10 @@ export function useMapOpened(map: MapKept, epics: EpicData[], failed: TreeFailed
     told.current = taken
     change(() => taken)
   }, [map.shown, held.kept, held.opened, left, change])
+  useEffect(() => sharing?.onOpened((opened, closed) => {
+    const followed = held.kept.followed(mapNow.current.shown, opened, closed)
+    if (followed) change(followed)
+  }), [sharing, held.kept, change])
   const epicsBefore = useRef<EpicData[] | null>(null)
   useEffect(() => {
     const before = epicsBefore.current

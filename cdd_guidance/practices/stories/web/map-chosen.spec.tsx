@@ -25,6 +25,10 @@ class Frame implements PageFraming {
   handedUp: { nodeId: string; name: string }[][] = []
   private readonly listeners = new Set<() => void>()
   say(): void {}
+  shareOpened(): void {}
+  onOpened(): () => void {
+    return () => {}
+  }
   choose(nodes: { nodeId: string; name: string }[]): void {
     this.handedUp.push(nodes)
   }

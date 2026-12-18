@@ -154,6 +154,27 @@ describe('a window joining its project', () => {
       sync.selected({ nodeIds: ['stories:Story:order'], files: [] });
       expect(hub.said('selection')).toBe(1);
     });
+
+    // Card 1a0d457442ba: while panes are synced, a node opened or closed in one is opened or closed in the others.
+    it('should say the nodes a person opened and closed', () => {
+      sync.opened(['stories:Story:order'], ['stories:Epic:sell']);
+      expect(hub.calls.filter((call) => call.path === '/windows/publish' && call.body.topic === 'opened').map((call) => JSON.parse(String(call.body.payload)))).toEqual([{ opened: ['stories:Story:order'], closed: ['stories:Epic:sell'] }]);
+    });
+
+    it('should follow the nodes another window opened and closed', async () => {
+      const followed: unknown[] = [];
+      sync.onOpened((change, window) => void followed.push([change, window]));
+      hub.waiting.push({ version: 5, window: 'story-ui-1', kind: 'story-ui', topic: 'opened', payload: JSON.stringify({ opened: ['stories:Story:order'], closed: [] }) });
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+      expect(followed).toEqual([[{ opened: ['stories:Story:order'], closed: [] }, 'story-ui-1']]);
+    });
+
+    it('should not say back the nodes it opened while following another window', async () => {
+      sync.onOpened((change) => sync.opened(change.opened, change.closed));
+      hub.waiting.push({ version: 5, window: 'story-ui-1', kind: 'story-ui', topic: 'opened', payload: '{"opened":["a"],"closed":[]}' });
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+      expect(hub.said('opened')).toBe(0);
+    });
   });
 
   // React's StrictMode runs an effect, cleans it up and runs it again at once, and a pane drawn again for another

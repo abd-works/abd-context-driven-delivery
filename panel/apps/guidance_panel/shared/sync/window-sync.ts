@@ -13,6 +13,9 @@ export type SyncedFile = { path: string; start?: number; end?: number; nodeId?: 
 // What a person selected in a window: the graph's nodes, by the ids every window reads from the session's graph, and
 // the files and lines they sit in, so a window that shows files and not nodes can follow it too.
 export type SyncedSelection = { nodeIds: string[]; files: SyncedFile[] };
+// The nodes a person opened and closed in one window, by their ids, which every window synced with it opens and closes
+// too, both ways (card 1a0d457442ba).
+export type SyncedOpened = { opened: string[]; closed: string[] };
 
 // How often a page asks the hub what its windows should follow. A second keeps the windows in step as a person works.
 export const FOLLOW_EVERY_MILLISECONDS = 1_000;
@@ -110,7 +113,7 @@ export class WindowSync {
   private hasJoined = false;
   private isAnswering = true;
   private readonly listeners = new Set<() => void>();
-  private readonly followers = { selection: [] as Follower<SyncedSelection>[] };
+  private readonly followers = { selection: [] as Follower<SyncedSelection>[], opened: [] as Follower<SyncedOpened>[] };
 
   constructor(
     api: CddApi,
@@ -234,6 +237,16 @@ export class WindowSync {
 
   onSelection(follower: Follower<SyncedSelection>): () => void {
     return this.add(this.followers.selection, follower);
+  }
+
+  // A person opened and closed nodes in this window; a window that is off says nothing, since no window follows it.
+  opened(opened: string[], closed: string[]): void {
+    if (this.isOff || (!opened.length && !closed.length)) return;
+    this.say('opened', { opened, closed } satisfies SyncedOpened);
+  }
+
+  onOpened(follower: Follower<SyncedOpened>): () => void {
+    return this.add(this.followers.opened, follower);
   }
 
   // Synchronizes this window as the parent, which makes the parent before it a child, as a child or off.
@@ -362,9 +375,9 @@ export class WindowSync {
   // page goes on asking every second for its other windows.
   private async follow(message: WindowMessageData): Promise<void> {
     this.version = Math.max(this.version, message.version);
-    if (message.topic !== 'selection') return;
+    if (message.topic !== 'selection' && message.topic !== 'opened') return;
     const payload = JSON.parse(message.payload || '{}');
-    const followers: Follower<never>[] = this.followers.selection;
+    const followers: Follower<never>[] = this.followers[message.topic];
     this.following += 1;
     try {
       for (const follower of followers) await this.attempt(`Following a ${message.topic} from ${message.window}`, async () => follower(payload as never, message.window));

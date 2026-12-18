@@ -124,3 +124,55 @@ describe('the nodes a read answered for the pages it named', () => {
     expect(heldOn([], 'lanes')).toBeNull()
   })
 })
+
+// Card 1a0d457442ba: while panes are synced, a node opened or closed in one is opened or closed in the others, both ways.
+// The page hands its opens and closes to what shares them with the other panes, once the person pauses, beside its one
+// send to the session; and shows another pane's in the page alone, sending them to neither.
+describe('the nodes a page synced with other panes opens and closes', () => {
+  // What shares a page's opens and closes with the panes synced with it, keeping each change handed to it.
+  const sharing = () => {
+    const shared: [string[], string[]][] = []
+    return { shared, sharer: { shared: (opened: string[], closed: string[]) => void shared.push([opened, closed]) } }
+  }
+  const syncedPage = (kept = session()) => {
+    const { shared, sharer } = sharing()
+    const page = new PageOpenNodes('library', () => kept, () => undefined, PAUSE, () => sharer)
+    page.answered(NOTHING_HELD)
+    return { page, shared, kept }
+  }
+
+  it('should hand each opened and each closed to the panes it is synced with once the person pauses, beside the session', async () => {
+    const { page, shared, kept } = syncedPage()
+    page.open(['story'])
+    page.close(['epic'])
+    await paused()
+    expect([shared, kept.sent]).toEqual([[[['story'], ['epic']]], [['library', ['story'], ['epic']]]])
+  })
+
+  it('should hand on a node opened whose read kept it already, which the session is not sent again', async () => {
+    const { page, shared, kept } = syncedPage()
+    page.open(['story'], true)
+    await paused()
+    expect([shared, kept.sent]).toEqual([[[['story'], []]], []])
+  })
+
+  it('should show the nodes another pane opened and closed, telling what follows them, and send them to neither', async () => {
+    const { page, shared, kept } = syncedPage()
+    const told: [string[], string[]][] = []
+    page.onFollowed((opened, closed) => void told.push([opened, closed]))
+    page.close(['story'])
+    await paused()
+    page.followed(['story'], ['epic'])
+    await paused()
+    expect([page.isOpen('story'), page.isClosed('epic'), told, shared.length, kept.sent.length]).toEqual([true, true, [[['story'], ['epic']]], 1, 1])
+  })
+
+  it('should send nothing back when its own drawing then opens and closes what it followed', async () => {
+    const { page, shared, kept } = syncedPage()
+    page.followed(['story'], ['epic'])
+    page.openNow([], ['story'])
+    page.closedNow([], ['epic'])
+    await paused()
+    expect([shared, kept.sent]).toEqual([[], []])
+  })
+})
