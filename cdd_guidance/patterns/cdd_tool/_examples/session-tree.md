@@ -24,10 +24,9 @@ space.session  (cddDomainModule)  space/session/
    │     ├─ publishes  session.close  (cddMcpTool)
    │     └─ publishes  /close-session  (cddCommand)
    │
-   ├─ testedBy                                   required for every CDD tool
-   │  ├─ session_folder_spec.py  (cddSpec)  Mamba, beside the class; unit, heavy in *_heavy_spec.py
+   ├─ testedBy                                   required: story tests only (a Mamba spec is optional)
    │  └─ Switch Session  (story)  story_tests/…/work-in-a-session/switch-session/
-   │     ├─ switch_session_story.test.py  (cddStoryTest)  Python, no tiers; runs the operations        exists
+   │     ├─ switch_session_story.test.py  (cddStoryTest)  Python, no tiers; the tool's unit test       exists
    │     └─ switch-session.story.shared.ts  (cddSharedStoryTest)  states each scenario once            not written
    │        ├─ executedBy  switch-session.story.ui.test.tsx  (cddPageStoryTest)  unit
    │        │  └─ draws  → SessionViewGenerated, api faked                                             not written

@@ -76,18 +76,16 @@ space.session:
             session.close: {type: cddMcpTool, publishedBy: McpInstallation}
             /close-session: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/close-session.md}
 
-      testedBy:                               # the artifacts every CDD tool must have, beside its code
-        session_spec:
-          type: cddSpec                       # Mamba, beside the domain class; unit tier, real resources in *_heavy_spec.py
-          path: space/session/session_folder_spec.py    # one of the module's specs
-          describes: -> space.session.Session
+      testedBy:                               # required of every CDD tool: its stories' tests, and only those.
+                                              # A Mamba spec beside the class is welcome and never required.
         Switch Session:
           type: story                         # the Stories node; its tests sit in its folder, mirroring the story map
           path: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/
           invokes: -> space.session.Session operations
           storyTests:
             switch_session_story.test.py:
-              type: cddStoryTest              # Python, one for the story, no tiers: runs the agentic operations directly
+              type: cddStoryTest              # Python, one for the story, no tiers: runs the agentic operations directly.
+                                              # This is the tool's unit test: fast, on the domain class, no server
               exists: true
               runs: -> space.session.Session operations
             switch-session.story.shared.ts:
