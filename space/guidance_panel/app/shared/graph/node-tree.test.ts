@@ -375,6 +375,36 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
       expect(reads.asked).toEqual([]);
     });
 
+    // Sixth judge of card 17d7688e8ff0, fault 2, third part: each edit missed is found by the path its node stands at now,
+    // carried through the edits missed after it, never by a path the graph gave up since.
+    async function shownAfter(reads: FakeReads, missed: ChangedNodeData[], placed?: [string, string]) {
+      const { tree, shownPane } = await hiddenTree(reads);
+      if (placed) tree.drawn.places.movedTo(placed[0], { file: '', read_path: placed[1] });
+      for (const each of missed) await tree.changedAt([each]);
+      shownPane.current = true;
+      tree.wantChecked();
+      await settled();
+      return tree;
+    }
+
+    it('should read again the entry of a node edited under a parent renamed after the edit, where the page names it now', async () => {
+      const reads = new FakeReads({ 'id:sell-books': entry('sell-books', [entry('sell-books/fill-basket', [entry('sell-books/fill-basket/add-book')])]), 'id:sell-books/fill-cart/add-book': entry('sell-books/fill-basket/add-book') });
+      await shownAfter(reads, [changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-book'), changed('sell-books/fill-cart', 'sell-books/fill-basket')], ['sell-books/fill-cart', 'sell-books/fill-basket']);
+      expect([...reads.asked].sort()).toEqual(['graph_branch id:sell-books', 'graph_branch id:sell-books/fill-cart/add-book']);
+    });
+
+    it('should read again only the entry above a node removed, never the entries of the nodes edited under it before', async () => {
+      const reads = new FakeReads({ 'id:sell-books': entry('sell-books', [entry('sell-books/check-out', [], 1)]) });
+      const tree = await shownAfter(reads, [changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-book'), changed('sell-books/fill-cart', null)]);
+      expect([reads.asked, tree.trees.nodeOf('id:sell-books/fill-cart')]).toEqual([['graph_branch id:sell-books'], null]);
+    });
+
+    it('should read again the entry above a node edited and then renamed once, where it stood and stands', async () => {
+      const reads = new FakeReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
+      const tree = await shownAfter(reads, [changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-book'), changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
+      expect([reads.asked, tree.trees.nodeOf('id:sell-books/fill-cart/add-books')?.name]).toEqual([['graph_branch id:sell-books/fill-cart'], 'add-books']);
+    });
+
     it('should read nothing for a want changed while hidden, and the trees whole once shown again', async () => {
       const reads = new FakeReads();
       const want = { current: STORIES as TreeReadWith | null };

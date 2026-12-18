@@ -82,8 +82,10 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   #wasShown = true;
   // The edits of the graph the pane missed while hidden, each numbered as it came (#editsSeen), and the number of the last
   // that could not say which nodes changed (0: none): a whole read lets go only those that came before it asked the
-  // session, since it holds none of those after (sixth judge of card 17d7688e8ff0, fault 2).
-  readonly #missed: { changed: Changed; seen: number }[] = [];
+  // session, since it holds none of those after (sixth judge of card 17d7688e8ff0, fault 2). Each names its node by the
+  // paths it stood and stands at as of the last edit missed, carried through every edit missed after it, so it is
+  // found where the graph names it now, as an edit shown at once is (MissedEdit.carriedThrough).
+  readonly #missed: { changed: MissedEdit; seen: number }[] = [];
   #missedRootsAt = 0;
   #editsSeen = 0;
   // Whether the pane was shown again while a read was out: the edits it missed are read once the last read lands.
@@ -161,7 +163,13 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     const isRootsMissed = this.#missedRootsAt > 0;
     this.#missedRootsAt = 0;
     if (isRootsMissed) await this.rootsChanged();
-    if (missed.length) await this.changedAt(missed);
+    if (missed.length) await this.#readChanged(missed);
+  }
+
+  // Keeps an edit missed while hidden, carrying each edit missed before it through it.
+  #keepMissed(changed: NodeChanged): void {
+    for (const { changed: kept } of this.#missed) kept.carriedThrough(changed);
+    this.#missed.push({ changed: new MissedEdit(changed), seen: ++this.#editsSeen });
   }
 
   // A whole read asked once the edits seen through asked had come lets go of them, and of the entries stale since.
@@ -360,7 +368,14 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // Reads again the entries that show the nodes an edit changed, with every entry whose read again failed before: an
   // entry open stays open, so the tree keeps its open entries and where it is scrolled to.
   async changedAt(changed: Changed[]): Promise<void> {
-    if (!this.#isShown()) return void this.#missed.push(...changed.map((each) => ({ changed: each, seen: ++this.#editsSeen })));
+    if (!this.#isShown()) {
+      for (const each of changed) this.#keepMissed(each);
+      return;
+    }
+    await this.#readChanged(changed);
+  }
+
+  async #readChanged(changed: NodeChanged[]): Promise<void> {
     const stale = [...this.#stale.keys()].filter((nodeId) => this.trees.nodeOf(nodeId));
     await this.#readEachAgain([...entriesToReadAgain(this.trees, changed, this.drawn.places), ...stale]);
   }
@@ -430,6 +445,37 @@ export function entriesToReadAgain(trees: ExplorerTrees, changed: NodeChanged[],
     }
   }
   return [...found];
+}
+
+// An edit of the graph a hidden pane missed, naming its node by where it stood and where it stands as of the last edit
+// missed: each edit missed after it that renamed, moved or removed its node or a node above it carries it along
+// (carriedThrough), so once the pane shows it is found where the graph names it now, never by a path the graph gave up
+// since (sixth judge of card 17d7688e8ff0, fault 2). A node removed with the node above it stands nowhere, and the
+// place it stood under the removed node is that node's own, since reading again the entry above the removed node
+// shows both.
+export class MissedEdit implements NodeChanged {
+  practice: string;
+  path: string;
+  path_after: string | null;
+
+  constructor(changed: NodeChanged) {
+    this.practice = changed.practice;
+    this.path = changed.path;
+    this.path_after = changed.path_after;
+  }
+
+  // This edit as of the later edit later, which named its node or a node above it from later.path to later.path_after.
+  carriedThrough(later: NodeChanged): void {
+    if (later.practice !== this.practice || later.path_after === later.path) return;
+    const from = later.path;
+    const to = later.path_after;
+    if (this.path_after !== null && isAtOrUnder(this.path_after, from)) this.path_after = to === null ? null : `${to}${this.path_after.slice(from.length)}`;
+    if (isAtOrUnder(this.path, from)) this.path = to === null ? from : `${to}${this.path.slice(from.length)}`;
+  }
+}
+
+function isAtOrUnder(path: string, above: string): boolean {
+  return path === above || path.startsWith(`${above}/`);
 }
 
 // The entry the trees show nodeId under, placed there; null for a root or an entry the trees do not show.
