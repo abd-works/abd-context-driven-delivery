@@ -3,7 +3,7 @@ import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
-import { GraphView } from './GraphView';
+import { PagelessGraphView } from './pageless-graph-view';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
@@ -29,7 +29,7 @@ describe('The Knowledge Graph tree with violations under its nodes', () => {
 
   function shown() {
     const trees = new ExplorerTrees([entry('Sell Books', 'Epic', 3, [entry('Fill Cart', 'Story', 3), entry('Pay', 'Story', 0)]), entry('Ship Books', 'Epic', 1)]);
-    render(<GraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+    render(<PagelessGraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={NO_EDITING} />);
   }
 
   it('should show on a closed epic the violations of every node under it', () => {
@@ -64,7 +64,7 @@ describe('The Knowledge Graph tree with nothing broken under a node', () => {
   afterEach(cleanup);
 
   it('should show no count on it', () => {
-    render(<GraphView trees={new ExplorerTrees([entry('Sell Books', 'Epic', 0)])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+    render(<PagelessGraphView trees={new ExplorerTrees([entry('Sell Books', 'Epic', 0)])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={NO_EDITING} />);
     expect(totalOn('Sell Books')).toBeNull();
   });
 });

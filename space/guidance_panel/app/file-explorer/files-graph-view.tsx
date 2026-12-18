@@ -21,6 +21,11 @@ import type { FilesPage } from '../shared/files/files-page'
 import type { FilesGraphState } from '../shared/files/files-state'
 import { NodeRemoveView } from '../shared/node-remove-view'
 
+// The entries the graph list shows open, drawn again each time one opens, closes or ends opening.
+function useOpenNodes(page: FilesPage): number {
+  return useSyncExternalStore(page.graph.openNodes.changed, () => page.graph.openNodes.version)
+}
+
 function useFilesState(page: FilesPage) {
   return useSyncExternalStore(page.store.subscribe, () => page.store.state)
 }
@@ -64,6 +69,7 @@ function remover(page: FilesPage, entry: ExplorerEntryData, edited: NodeEdited):
 }
 
 function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage; entry: ExplorerEntryData; hasBelow: boolean; removes?: () => void }) {
+  useOpenNodes(page)
   const isOpen = page.graph.isOpen(entry)
   const isSelected = page.graph.isSelected(entry)
   return (
@@ -95,6 +101,7 @@ function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage;
 // One node of a practice tree, with the entries below it while it is open.
 function GraphEntryView({ page, entry }: { page: FilesPage; entry: ExplorerEntryData }) {
   useFilesState(page)
+  useOpenNodes(page)
   const below = page.graph.childrenOf(entry)
   const rules = page.graph.rulesShownOf(entry)
   const metrics = entry.metrics

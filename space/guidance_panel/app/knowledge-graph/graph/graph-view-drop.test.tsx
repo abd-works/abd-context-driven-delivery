@@ -5,7 +5,7 @@ import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
-import { GraphView } from './GraphView';
+import { PagelessGraphView } from './pageless-graph-view';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
@@ -44,7 +44,7 @@ describe('The Knowledge Graph tree, an epic dragged over another', () => {
   });
 
   function tree(names: string[]) {
-    return <GraphView trees={new ExplorerTrees(names.map(epic))} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />;
+    return <PagelessGraphView trees={new ExplorerTrees(names.map(epic))} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} editing={EDITING} />;
   }
 
   function shown() {
@@ -140,7 +140,7 @@ describe('The Knowledge Graph tree, an epic dragged over an example, which its t
   }
 
   it('should draw no cue on it, and fail nowhere', () => {
-    render(<GraphView trees={new ExplorerTrees([epic('One'), example('Two')])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />);
+    render(<PagelessGraphView trees={new ExplorerTrees([epic('One'), example('Two')])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} editing={EDITING} />);
     dragged('dragStart', rowOf('One'));
     dragged('dragOver', rowOf('Two'), 0.9);
     expect([...rowOf('Two').classList].filter((each) => each.startsWith('is-drop'))).toEqual([]);

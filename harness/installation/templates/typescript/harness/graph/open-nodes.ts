@@ -79,12 +79,13 @@ export class OpenNodesShown {
   }
 
   // Opens each of keys not open yet: a node whose entry left its entries out reads its branch, naming the page; any other
-  // node is sent with the next pause; a row opens in the page alone.
-  open(keys: string[]): void {
+  // node is sent with the next pause; a row opens in the page alone. Answers once the branches read have landed.
+  async open(keys: string[]): Promise<void> {
     const opening = keys.filter((key) => !this.isOpen(key));
     if (!opening.length) return;
-    for (const key of opening) this.#opens(key);
+    const reads = opening.map((key) => this.#opens(key));
     this.#told();
+    await Promise.all(reads);
   }
 
   // Closes key, reading nothing; a node is sent with the next pause.
@@ -102,9 +103,10 @@ export class OpenNodesShown {
     this.#told();
   }
 
-  toggle(key: string): void {
-    if (this.isOpen(key)) this.close(key);
-    else this.open([key]);
+  // Closes key when open, else opens it, answering once its branch, when read, has landed.
+  async toggle(key: string): Promise<void> {
+    if (this.isOpen(key)) return this.close(key);
+    await this.open([key]);
   }
 
   // A whole read of the trees for this page: the nodes the session says it shows open, with the opens and closes not
@@ -141,15 +143,15 @@ export class OpenNodesShown {
     if (leftOut.length) queueMicrotask(() => leftOut.forEach((entry) => void this.#readBranch(entry.node.node_id, undefined)));
   }
 
-  #opens(key: string): void {
+  #opens(key: string): Promise<void> {
     const trees = this.tree().trees;
     const entry = trees.entryOf(key);
-    if (!entry || !trees.nodeOf(key)) return void this.#rows.add(key);
+    if (!entry || !trees.nodeOf(key)) return Promise.resolve(void this.#rows.add(key));
     this.#nodes.add(key);
-    if (!entry.children_left_out) return this.#sends(this.#closed, this.#opened, key);
+    if (!entry.children_left_out) return Promise.resolve(this.#sends(this.#closed, this.#opened, key));
     this.#closed.delete(key);
     this.#readFor.set(key, entry);
-    void this.#readBranch(key, this.#isAnswered ? this.page : undefined);
+    return this.#readBranch(key, this.#isAnswered ? this.page : undefined);
   }
 
   // nodeId undoes a change not sent yet (undone), or is to be sent as one (kept), once the person pauses; nothing is sent
@@ -183,6 +185,8 @@ export class OpenNodesShown {
       this.#opening.delete(nodeId);
       this.#told();
     }
+    // An answer dropped for trees read again while it was out, such as after a change of filter, is read again for them.
+    this.drawn(this.tree().trees);
   }
 
   // The open nodes at places, each opened once the trees hold its entry, the entries above read first.

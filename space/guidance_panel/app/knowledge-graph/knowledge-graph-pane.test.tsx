@@ -12,7 +12,7 @@ import { NO_CHAT_CHOSEN } from '../shared/files/fix-sending';
 import { FilesPage } from '../shared/files/files-page';
 import { linkTo } from '../shared/files/panel-of-files';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
-import { GraphView } from './graph/GraphView';
+import { PagelessGraphView } from './graph/pageless-graph-view';
 import { failures } from './graph/graph-page';
 import type { BatchAnsweredData, ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
 import type { FileEntryData, GuidanceSelectionData } from '@cdd/space/session/session';
@@ -1057,7 +1057,7 @@ it('should show invokes, observes, and demonstrates on a step', async () => {
       },
     ],
   };
-  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<PagelessGraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand when the User enters valid account credentials' }));
   expect(document.querySelector('[data-relation="invokes"]')).toBeTruthy();
   expect(document.querySelector('[data-relation="observes"]')).toBeTruthy();
@@ -1073,7 +1073,7 @@ it("should show a node's metrics, each as the graph says it, under a metrics row
   const user = userEvent.setup();
   const total = sent({ type: 'Operation', name: 'total', node_id: 'op-total', children: [] }) as ExplorerEntryData;
   const measured = { ...total, metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }] };
-  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<PagelessGraphView trees={new ExplorerTrees([measured])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand total' }));
   await user.click(screen.getByRole('button', { name: 'Expand metrics' }));
   expect(screen.getByText('lines in a function: 62, limit 50, past the limit')).toBeTruthy();
@@ -1718,7 +1718,7 @@ describe('the Knowledge Graph with a branch open', () => {
       metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }],
       warnings: [{ fidelity: 'code', kept_in: 'src/old', message: 'code still keeps total in src/old' }],
     } as ExplorerEntryData;
-    const shown = (trees: ExplorerTrees) => <GraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />;
+    const shown = (trees: ExplorerTrees) => <PagelessGraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} editing={NO_EDITING} />;
     const { rerender } = render(shown(new ExplorerTrees([measured])));
     await user.click(screen.getByRole('button', { name: 'Expand total' }));
     for (const row of ['metrics', 'warnings', 'rules']) await user.click(screen.getByRole('button', { name: `Expand ${row}` }));
@@ -1920,6 +1920,20 @@ describe('the Knowledge Graph keeping its tree while the guidance panel changes 
     await act(async () => new Promise((settled) => setTimeout(settled, 0)));
     expect([screen.queryByText('AccountCredentials') !== null, screen.queryByTestId('tree-opening')]).toEqual([true, null]);
     await act(async () => held.forEach((each) => each()));
+  });
+});
+
+// Card 17d7688e8ff0, B3: the session keeps the nodes the Knowledge Graph's page shows open, and answers them with the
+// page's one whole read of the trees, each with the entries below it.
+describe('the Knowledge Graph opened again on a session that keeps its open nodes', () => {
+  it('should draw the nodes open as the person left them from its one read of the trees, reading no branch', async () => {
+    const [epic] = storiesTree.children as Entry[];
+    const [story] = epic!.children;
+    const openedTree = { ...storiesTree, children: [{ ...epic!, children: [opened(story!)], children_left_out: 0 }] } as Entry;
+    answeredInstead.set('graph_trees', (body) => ({ ...treesSent([sent(openedTree)]), open_node_ids: body.page === 'knowledge-graph' ? ['stories', 'epic-1', 'story-1'] : [] }));
+    render(<PanesOfPage />);
+    expect(await screen.findByText('Create account')).toBeTruthy();
+    expect([calls.filter((call) => call.operation === 'graph_trees').map((call) => call.body.page), calls.filter((call) => call.operation === 'graph_branch')]).toEqual([['knowledge-graph'], []]);
   });
 });
 

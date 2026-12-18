@@ -63,6 +63,22 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       expect((await tree.readWanted()).openNodeIds).toBeNull();
     });
 
+    it('should read the trees without the page, once and from then on, when the session refuses it, as a cdd server older than the page does', async () => {
+      const reads = new FakeReads();
+      const graphTrees = reads.graphTrees.bind(reads);
+      reads.graphTrees = async (paths, filter, page) => {
+        if (page) throw new Error("TypeError: Session.graph_trees() got an unexpected keyword argument 'page'");
+        return graphTrees(paths, filter, page);
+      };
+      let shown = ExplorerTrees.NONE;
+      const failed: string[] = [];
+      const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, (reason) => failed.push(reason), 'the tree');
+      tree.joinedBy({ wanted: () => ({ filter: {}, paths: ['story-map.md'] }), openNodes: keeping('knowledge-graph'), readsWhole: async (reading) => void (await reading) });
+      const said = await tree.readWanted();
+      await tree.read({ filter: { types: ['Story'] }, paths: ['story-map.md'] }, () => true);
+      expect([reads.asked, said.openNodeIds, shown.nodeOf('id:sell-books')?.name, failed]).toEqual([['graph_trees', 'graph_trees'], null, 'sell-books', []]);
+    });
+
     it('should read a branch opened on a page for that page', async () => {
       const reads = new FakeReads({ 'id:sell-books/check-out': entry('sell-books/check-out', [entry('sell-books/check-out/pay')]) });
       const { tree } = await treeRead(reads);
@@ -188,7 +204,7 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       await tree.readWanted();
       want.current = { ...STORIES, filter: { ...STORIES.filter, types: ['Scenario'] } };
       await tree.readWanted();
-      expect(graphTrees.mock.calls[1]).toEqual([['story-map.md'], { stages: ['scenarios'], types: ['Scenario', 'Story'] }, undefined]);
+      expect(graphTrees.mock.calls[1]).toEqual([['story-map.md'], { stages: ['scenarios'], types: ['Scenario', 'Story'] }]);
     });
 
     it('should read again once the read out lands, for a want changed while it was out that the trees do not hold', async () => {

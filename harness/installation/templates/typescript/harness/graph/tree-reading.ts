@@ -34,6 +34,9 @@ export type TreeReadWith = { filter: Record<string, unknown>; paths: string[]; a
 // Whether a whole read of the trees is out, and each step the cdd server reported for it, newest last.
 export type TreeReadProgress = { isReading: boolean; log: string[] };
 
+// What a cdd server older than the page answers a whole read that names the page it is read for.
+const PAGE_REFUSED = "unexpected keyword argument 'page'";
+
 // How often a whole read under way asks the cdd server what it is doing, in milliseconds.
 const PROGRESS_EVERY = 400;
 
@@ -123,6 +126,8 @@ export class TreeReading {
   // The steps the cdd server reported for the reads out now, and which following of them is the current one.
   #readLog: string[] = [];
   #progressRuns = 0;
+  // Whether the session refused the page a whole read named, as a cdd server older than the page does.
+  #isPageRefused = false;
 
   constructor(
     // The tree's sending of edits, which draws every read and every edit on the trees.
@@ -361,7 +366,7 @@ export class TreeReading {
     const page = this.held.page();
     try {
       const reads = this.reads();
-      const said = treesAnswered(readWith ? await reads.graphTrees(readWith.paths, readWith.filter, page || undefined) : null, page);
+      const said = treesAnswered(readWith ? await this.#treesFor(reads, readWith, page) : null, page);
       const answered = new ExplorerTrees(said.trees);
       const leftOut = this.trees.branchesHeld.filter((nodeId) => !isOpenedIn(answered, nodeId));
       const branches = readWith ? await Promise.all(leftOut.map((nodeId) => reads.graphBranch(nodeId, readWith.paths, readWith.filter))) : [];
@@ -375,6 +380,20 @@ export class TreeReading {
       return said;
     } finally {
       this.drawn.abandoned(started);
+    }
+  }
+
+  // The trees for readWith, read for page while the session takes a page; a session that refuses the page, as a cdd
+  // server older than the page does until it is started again, is read without it from then on, so the tree shows, its
+  // open nodes kept in the page alone.
+  async #treesFor(reads: TreeReads, readWith: TreeReadWith, page: string): Promise<unknown> {
+    if (!page || this.#isPageRefused) return reads.graphTrees(readWith.paths, readWith.filter);
+    try {
+      return await reads.graphTrees(readWith.paths, readWith.filter, page);
+    } catch (cause) {
+      if (!reasonOf(cause).includes(PAGE_REFUSED)) throw cause;
+      this.#isPageRefused = true;
+      return reads.graphTrees(readWith.paths, readWith.filter);
     }
   }
 

@@ -4,6 +4,7 @@ import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session
 import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { NodeTree } from '@cdd/harness/graph/node-tree';
+import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
 import { failures } from '../graph/graph-page';
 import { ExplorerFilter } from './explorer-filter';
 import type { LoadStatus } from './load-status';
@@ -38,6 +39,7 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     patternsOn: { current: '' },
     rulesCounted: { current: '' },
     view: { current: null },
+    openNodes: new OpenNodesShown('knowledge-graph', () => tree, () => session, (reason, doing) => failures.fail(reason, doing)),
     status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,
   });
   // The pane shown, joined to its tree as useExplorerFilter joins it.
@@ -275,7 +277,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
     const branch = held<ExplorerEntryData | null>();
     const filter = filterReading(() => branch.asked, drawn);
-    const opened = filter.openBranch('id:sell-books');
+    const opened = filter.tree.openBranch('id:sell-books');
     await filter.sending.sent(RENAMED, async () => null);
     branch.fail(new Error('The server answered 500 to /session/graph_branch.'));
     await opened;
@@ -286,7 +288,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
     const branch = held<ExplorerEntryData | null>();
     const filter = filterReading(() => branch.asked, drawn);
-    const opened = filter.openBranch('id:sell-books');
+    const opened = filter.tree.openBranch('id:sell-books');
     await filter.sending.sent(RENAMED, async () => null);
     branch.answer(null);
     await opened;

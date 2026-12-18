@@ -356,7 +356,8 @@ describe('Switch Files App To Graph View', () => {
     it('should show each practice tree collapsed', async () => {
       const { page, stop } = await showingGraph()
       stop()
-      expect(page.state.graph.openNodes).toEqual([])
+      const walked = (entry: ExplorerEntryData): ExplorerEntryData[] => [entry, ...entry.children.flatMap(walked)]
+      expect((page.state.graph.trees ?? []).flatMap(walked).filter(entry => page.graph.isOpen(entry))).toEqual([])
     })
 
     it('should keep the open file open in the source view', async () => {

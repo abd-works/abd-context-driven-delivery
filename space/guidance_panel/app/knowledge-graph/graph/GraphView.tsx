@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { KindMark } from '../../shared/labels/kind-mark';
 import { ViolationCount, violationsSaid } from '@guidance-app/violation-count';
 import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees, labelOf, rowsBelow } from '@cdd/harness/graph/explorer-trees';
+import type { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
 import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
 import { LoadProgressView } from '../../shared/graph/LoadProgressView';
 import { NodeCommentView } from '../../shared/files/node-comment-view';
 import { NodeNameView } from './node-name-view';
 import { NodeGraphView, nodeDragging, useDragEndedWhenGone, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
 
-type GraphViewProps = {
+export type GraphViewProps = {
   trees: ExplorerTrees;
   loading: boolean;
   loadingLabel?: string;
@@ -21,61 +22,26 @@ type GraphViewProps = {
   onSelect: (selection: GraphSelection, also: boolean) => void;
   // The keys of entries to open, so a node another pane selected shows, as the trees hold the entries above it.
   openedFor?: string[];
-  // Reads the entries a closed entry left out, the first time a person opens it.
-  onOpenBranch: (nodeId: string) => Promise<void>;
+  // The entries the tree shows open, kept by the session for the page (OpenNodesShown): a node opened the first time
+  // reads the entries its answer left out, and a row that is no node, such as a node's metrics, opens in the page alone.
+  opened: OpenNodesShown;
   editing: NodeEditing;
   // Opens the violations of a practice in the right panel, as a press on an entry's count asks; without it a count is
   // only shown.
   onOpenViolations?: (practice: string) => void;
 };
 
-// The entries of the tree a person opened, by their key, kept by the tree rather than by each entry: a read that answers
-// no tree for a moment, such as All files while the session lists its files, takes every entry away, and each that comes
-// back opens again as the person left it. A node's relationship, metrics, warnings and rules rows are kept under the
-// node's key and the row's name (<node>:metrics).
-class OpenEntries {
-  constructor(private readonly state: [ReadonlySet<string>, (change: (open: ReadonlySet<string>) => ReadonlySet<string>) => void]) {}
-
-  isOpen(key: string): boolean {
-    return this.state[0].has(key);
-  }
-
-  // Opens each entry of keys, so a node added under it shows; one open already stays open.
-  opened(keys: string[]): void {
-    this.state[1]((open) => (keys.every((key) => open.has(key)) ? open : new Set([...open, ...keys])));
-  }
-
-  // The entry from opened as to instead, as a node an edit gave another id stays open under it; from is open no longer,
-  // so once the person closes to it stays closed, whenever its entry is drawn again.
-  movedTo(from: string, to: string): void {
-    this.state[1]((open) => {
-      if (!open.has(from)) return open;
-      const changed = new Set(open);
-      changed.delete(from);
-      return changed.add(to);
-    });
-  }
-
-  toggle(key: string): void {
-    this.state[1]((open) => {
-      const changed = new Set(open);
-      if (!changed.delete(key)) changed.add(key);
-      return changed;
-    });
-  }
-}
-
-export function GraphView({ trees, loading, loadingLabel, loadingLog = [], selectedIds, activeRule, rulesShownOf, onSelect, openedFor = [], onOpenBranch, editing, onOpenViolations }: GraphViewProps) {
-  const opened = new OpenEntries(useState<ReadonlySet<string>>(() => new Set()));
+export function GraphView({ trees, loading, loadingLabel, loadingLog = [], selectedIds, activeRule, rulesShownOf, onSelect, openedFor = [], opened, editing, onOpenViolations }: GraphViewProps) {
+  useSyncExternalStore(opened.changed, () => opened.version);
   const toOpen = openedFor.join('\n');
   useEffect(() => {
-    if (openedFor.length) opened.opened(openedFor);
+    if (openedFor.length) opened.open(openedFor);
   }, [toOpen]);
   return (
     <div className="panel" data-testid="practice-graph-tree">
       <ul className="tree">
         {trees.entries.map((node) => (
-          <TreeNode key={node.node.node_id || node.node.name} node={node} around={aroundOf(trees.entries, node, null)} trees={trees} opened={opened} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} onOpenViolations={onOpenViolations} />
+          <TreeNode key={node.node.node_id || node.node.name} node={node} around={aroundOf(trees.entries, node, null)} trees={trees} opened={opened} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} editing={editing} onOpenViolations={onOpenViolations} />
         ))}
       </ul>
       {/* The load steps under the tree, so the tree stays at the top while the log grows (the person, 2026-12-16:
@@ -87,12 +53,11 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], selec
 
 type TreeRowProps = {
   trees: ExplorerTrees;
-  opened: OpenEntries;
+  opened: OpenNodesShown;
   selectedIds: string[];
   activeRule: string;
   rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[];
   onSelect: (selection: GraphSelection, also: boolean) => void;
-  onOpenBranch: (nodeId: string) => Promise<void>;
   editing: NodeEditing;
   onOpenViolations?: (practice: string) => void;
 };
@@ -125,26 +90,13 @@ function ViolationTotal({ entry, onOpen }: { entry: ExplorerEntryData; onOpen?: 
 }
 
 function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: ExplorerEntryData; around?: NodeAround }) {
-  const { trees, opened, selectedIds, rulesShownOf, onSelect, onOpenBranch, editing, onOpenViolations } = row;
+  const { opened, selectedIds, rulesShownOf, onSelect, editing, onOpenViolations } = row;
   const key = entry.node.node_id || entry.node.name;
+  // Open as the person left it, a renamed node too; while the entries its answer left out are read, it says it opens.
   const open = opened.isOpen(key);
-  // A node an edit gave another id, such as a renamed story, stays open as the person left it, so the branch it had
-  // open is read again under its new path, its story test with it; a whole read of the trees later keeps it open too.
-  const firstId = trees.firstIdOf(entry.node.node_id);
-  useEffect(() => {
-    if (firstId !== key && opened.isOpen(firstId)) opened.movedTo(firstId, key);
-  }, [firstId, key]);
-  // The trees the entry's children were last asked for and answered, or failed to be.
-  const [answeredFor, setAnsweredFor] = useState<object | null>(null);
   const shown = entry.node;
   const leftOut = entry.children_left_out;
-  const opening = open && leftOut > 0 && answeredFor !== trees.firstRead;
-  // An open entry whose answer left its children out reads them: when a person opens it, and when new trees, after a
-  // change of filter, arrive under an entry already open. Until they answer, the entry says it is opening.
-  useEffect(() => {
-    if (!open || leftOut === 0) return;
-    void onOpenBranch(shown.node_id).finally(() => setAnsweredFor(trees.firstRead));
-  }, [open, leftOut, shown.node_id, trees.firstRead]);
+  const opening = open && opened.isOpening(shown.node_id);
   const rules = rulesShownOf(entry);
   const opens = entry.children.length > 0 || entry.metrics.length > 0 || entry.warnings.length > 0 || rules.length > 0 || leftOut > 0;
   const violating = rules.some((rule) => rule.status === 'violating');
@@ -171,7 +123,7 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
           </NodeNameView>
         </NodeCommentView>
         <ViolationTotal entry={entry} onOpen={onOpenViolations} />
-        <NodeGraphView node={shown} editing={editing} creations={entry.creations} shownUnder={(ids) => opened.opened(ids)} />
+        <NodeGraphView node={shown} editing={editing} creations={entry.creations} shownUnder={(ids) => opened.open(ids)} />
       </div>
       {open && opens ? (
         <ul aria-busy={opening}>
@@ -243,7 +195,7 @@ function RelationNode({ ownerKey, relation, entries, ...row }: TreeRowProps & { 
 
 // A node's metrics, one row a person opens to see each metric as the graph says it, with its value and its limit; kept
 // open by the tree under its node's key, as the node's own entry is.
-function MetricsNode({ ownerKey, opened, metrics }: { ownerKey: string; opened: OpenEntries; metrics: NodeMetricData[] }) {
+function MetricsNode({ ownerKey, opened, metrics }: { ownerKey: string; opened: OpenNodesShown; metrics: NodeMetricData[] }) {
   const key = `${ownerKey}:metrics`;
   const open = opened.isOpen(key);
   return (
@@ -276,7 +228,7 @@ function MetricsNode({ ownerKey, opened, metrics }: { ownerKey: string; opened: 
 
 // A node's warnings, one row a person opens to see each as the graph says it, such as a fidelity that still keeps the
 // node in a folder named as it was before a rename. A warning is no violation, so its row is drawn as a warning.
-function WarningsNode({ ownerKey, opened, warnings }: { ownerKey: string; opened: OpenEntries; warnings: ExplorerEntryData['warnings'] }) {
+function WarningsNode({ ownerKey, opened, warnings }: { ownerKey: string; opened: OpenNodesShown; warnings: ExplorerEntryData['warnings'] }) {
   const key = `${ownerKey}:warnings`;
   const open = opened.isOpen(key);
   return (

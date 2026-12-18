@@ -1,6 +1,7 @@
 import { CddCallRefused, type BatchEdit, type CddApi } from '@cdd/cdd-shared'
 import type { EditSending, PageSending, SaidSending, Saving } from '@cdd/harness/graph/drawn-edits'
 import { NodeTree } from '@cdd/harness/graph/node-tree'
+import { OpenNodesShown } from '@cdd/harness/graph/open-nodes'
 import type { TreePane, TreeShared, TreeSide } from '@cdd/harness/graph/tree-panes'
 import type { TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/tree-reading'
 import type { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
@@ -34,6 +35,9 @@ const sectionRange = (foldOut: SourceCallout): RangeData => ({ path: foldOut.pat
 // rule that requires a judge listed for a reading. Either is shown with its message and opens the lines it names.
 export const isFailing = (rule: RuleOnNodeData): boolean => rule.status === 'violating' || rule.status === 'candidate'
 
+// The page the session keeps the File Explorer's open nodes for (OpenNodes, space/session/files/open_nodes.py).
+const FILE_EXPLORER_PAGE = 'file-explorer'
+
 // A rule's title, which a hover shows: its name, and what it found on its node when it found something.
 export function ruleTitleOf(rule: RuleOnNodeData): string {
   const messages = isFailing(rule) ? rule.violations.map(hit => hit.message).filter(Boolean) : []
@@ -63,6 +67,8 @@ export class FilesGraph {
   // What the list says of the edits it sends through the page's tree while it shows it: Saving, Saved or why not, said in
   // the list alone, since the person looks where they made the edit (PageSending.saidBy).
   private readonly said: SaidSending<ExplorerTrees>
+  // The entries the list shows open, kept by the session for the File Explorer's page, apart from the Knowledge Graph's.
+  readonly openNodes: OpenNodesShown
 
   constructor(
     private readonly store: FilesStore,
@@ -82,6 +88,7 @@ export class FilesGraph {
     this.own = NodeTree.fromPage<ChangedNodeData>(page, changes, () => this.session, failed, 'the Files app graph view')
     this.own.progressFrom(this.api, ({ isReading, log }) => this.store.change(({ graph }) => ({ graph: { ...graph, isReading, log } })))
     this.said = page.saidBy(saving => this.store.change(({ graph }) => ({ graph: { ...graph, saving } })))
+    this.openNodes = new OpenNodesShown(FILE_EXPLORER_PAGE, () => this.tree, () => this.session, failed)
   }
 
   // The tree the list shows now: the page's while it shares it, else its own.
@@ -140,6 +147,7 @@ export class FilesGraph {
     return {
       wanted: () => this.wanted,
       isShown: () => this.store.state.fileBar.view === 'graph',
+      openNodes: this.openNodes,
       readsWhole: reading => this.shown(reading),
       shows: (trees, saving) => this.showTrees(trees, this.shared?.side === 'page' ? this.said.saving : saving),
     }
@@ -239,19 +247,16 @@ export class FilesGraph {
   }
 
   isOpen(entry: ExplorerEntryData): boolean {
-    return this.store.state.graph.openNodes.includes(entry.node.node_id)
+    return this.openNodes.isOpen(entry.node.node_id)
   }
 
   isSelected(entry: ExplorerEntryData): boolean {
     return this.nodes().markedHere.includes(entry.node.node_id)
   }
 
-  // Opens or closes an entry, reading the entries its answer left out the first time it opens.
-  async toggle(entry: ExplorerEntryData): Promise<void> {
-    const isOpen = this.isOpen(entry)
-    this.store.change(({ graph }) => ({ graph: { ...graph, openNodes: isOpen ? graph.openNodes.filter(id => id !== entry.node.node_id) : [...graph.openNodes, entry.node.node_id] } }))
-    if (isOpen || !entry.children_left_out) return
-    await this.tree.openBranch(entry.node.node_id)
+  // Opens or closes an entry, reading the entries its answer left out the first time it opens (OpenNodesShown).
+  toggle(entry: ExplorerEntryData): Promise<void> {
+    return this.openNodes.toggle(entry.node.node_id)
   }
 
   // Chooses the node, alone or, with also, beside those already chosen. A node shown under a relationship group, such as

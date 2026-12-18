@@ -132,7 +132,7 @@ function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShow
         activeRule={rule}
         rulesShownOf={rulesShownOf}
         onSelect={(selection, also) => void following.choose(selection, also)}
-        onOpenBranch={(nodeId) => filter.openBranch(nodeId)}
+        opened={filter.openNodes}
         editing={editing}
         onOpenViolations={onOpenViolations}
       />

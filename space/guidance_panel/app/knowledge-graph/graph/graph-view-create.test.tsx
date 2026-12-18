@@ -5,7 +5,7 @@ import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-nod
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, type Saving, NodePlaces } from '@cdd/harness/graph/drawn-edits';
-import { GraphView } from './GraphView';
+import { PagelessGraphView } from './pageless-graph-view';
 import { failures } from './graph-page';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
@@ -41,7 +41,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       api: { post: async <Result,>(path: string, body: Record<string, unknown>) => { posted.push({ path, body }); return (await answered(path)) as Result; } },
       sending: drawn,
     };
-    const shown = () => <GraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={editing} />;
+    const shown = () => <PagelessGraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={editing} />;
     const view = render(shown());
     fireEvent.click(screen.getByRole('button', { name: 'Add to Story Map' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add Epic to Story Map' }));
@@ -151,7 +151,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       let trees = new ExplorerTrees([practice]);
       const drawn = new DrawnEdits(trees, (shown) => { trees = shown; });
       const editing: NodeEditing = { views: new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated), api: { post: async <Result,>() => MADE as Result }, sending: drawn };
-      const shown = () => <GraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={editing} />;
+      const shown = () => <PagelessGraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={editing} />;
       const view = render(shown());
       fireEvent.click(screen.getByRole('button', { name: 'Add to stories' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add Epic to stories' }));
@@ -295,7 +295,7 @@ describe('The Knowledge Graph tree, a renamed node the person had open', () => {
   const scenario = entry({ node_id: 'scenario-pay', name: 'Pay', type: 'Scenario', type_label: 'Scenario', practice: 'stories', source: { file: MAP, start_line: 3, end_line: 3 }, path: 'sell/checkout/pay', file_named_by_tools: MAP } as NodeData);
   const epic = (story: ExplorerEntryData) => entry({ node_id: 'epic-sell', name: 'Sell', type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: MAP, start_line: 1, end_line: 1 }, path: 'sell', file_named_by_tools: MAP } as NodeData, [story]);
   const editing: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
-  const shown = (trees: ExplorerTrees) => <GraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={editing} />;
+  const shown = (trees: ExplorerTrees) => <PagelessGraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={editing} />;
   const toggle = (label: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(Expand|Collapse) ${label}$`) }));
 
   it('should stay closed once closed, when its entry is drawn again', () => {

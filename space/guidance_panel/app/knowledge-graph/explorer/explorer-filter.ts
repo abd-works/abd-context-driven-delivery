@@ -6,6 +6,7 @@ import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import type { DrawnEdits, Saving } from '@cdd/harness/graph/drawn-edits';
 import type { NodeTree } from '@cdd/harness/graph/node-tree';
 import type { TreePane } from '@cdd/harness/graph/tree-panes';
+import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
 import type { TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/tree-reading';
 import type { LoadStatus } from './load-status';
 
@@ -40,8 +41,13 @@ interface ExplorerFilterState {
   // The trees as the panel shows them, kept for the trees held, the node types and the practices they were kept to, so
   // the tree is handed the same trees until one of them changes.
   view: MutableRefObject<{ held: ExplorerTrees; key: string; shown: ExplorerTrees } | null>;
+  // The entries the pane shows open, kept by the session for the Knowledge Graph's page (OpenNodesShown).
+  openNodes: OpenNodesShown;
   status: LoadStatus;
 }
+
+// The page the session keeps the Knowledge Graph's open nodes for (OpenNodes, space/session/files/open_nodes.py).
+const KNOWLEDGE_GRAPH_PAGE = 'knowledge-graph';
 
 // The trees the pane keeps and the filter they are read with: what the guidance panel has chosen, its only filter (the
 // person, 2026-12-15: "you can kill this we dont need connectors any more").
@@ -142,9 +148,9 @@ export class ExplorerFilter {
     }
   }
 
-  // A node opened for the first time: its branch, read by the base tree.
-  async openBranch(nodeId: string): Promise<void> {
-    await this.state.tree.openBranch(nodeId);
+  // The entries the pane shows open (OpenNodesShown), which open, close and read their branches themselves.
+  get openNodes(): OpenNodesShown {
+    return this.state.openNodes;
   }
 }
 
@@ -179,19 +185,9 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   patterns.current = patternsOn;
   const counted = useRef(rulesCounted);
   counted.current = rulesCounted;
-  const filter = new ExplorerFilter({
-    saving,
-    tree,
-    panelFilter: latest,
-    source: sourceNow,
-    practicesOn: practices,
-    patternsOn: patterns,
-    rulesCounted: counted,
-    view: useRef(null),
-    status,
-  });
-  const filterNow = useRef(filter);
-  filterNow.current = filter;
+  const treeNow = useRef(tree);
+  treeNow.current = tree;
+  // The pane as it joins the page's tree, made once, with the entries it shows open, kept for the Knowledge Graph's page.
   const pane = useRef<TreePane | null>(null);
   pane.current ??= {
     wanted: () => filterNow.current.wanted,
@@ -202,7 +198,22 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
       showSaving(said);
     },
     failed: (reason, doing) => failures.fail(reason, doing),
+    openNodes: new OpenNodesShown(KNOWLEDGE_GRAPH_PAGE, () => treeNow.current, () => sourceNow.current.session, (reason, doing) => failures.fail(reason, doing)),
   };
+  const filter: ExplorerFilter = new ExplorerFilter({
+    saving,
+    tree,
+    panelFilter: latest,
+    source: sourceNow,
+    practicesOn: practices,
+    patternsOn: patterns,
+    rulesCounted: counted,
+    view: useRef(null),
+    openNodes: pane.current.openNodes!,
+    status,
+  });
+  const filterNow = useRef<ExplorerFilter>(filter);
+  filterNow.current = filter;
   const joined = pane.current;
   useEffect(() => tree.joinedBy(joined).leave, [tree, joined]);
   useEffect(() => tree.wantChecked());
