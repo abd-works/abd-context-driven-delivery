@@ -11,7 +11,7 @@ import type { StoryData } from '@practices/stories/web/generated/model/story'
 import { MapOpened, foldsKeptInBrowser, useMapOpened, type FoldsKept } from './map-opened'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
-  ({ read_path, epics, stories: stories.map(story => ({ read_path: story }) as StoryData) }) as EpicData
+  ({ read_path, type: 'Epic', epics, stories: stories.map(story => ({ read_path: story, type: 'Story' }) as StoryData) }) as EpicData
 
 const NONE = new MapOpened(new Set(), new Set(), false)
 

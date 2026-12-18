@@ -1,4 +1,5 @@
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
+import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 import type { NodeKind } from '@cdd/cdd-node-kinds'
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic'
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment'
@@ -6,7 +7,7 @@ import { ScenarioEdits } from '@practices/stories/web/generated/model/scenario'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
-import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, namedNow, newNameOf, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
+import { MAP_NODES, delivered, enteredOn, newNameOf, shownAdded, shownMade, type Adding, type AddingWithout, type NewNode, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
 
 import { BEING_NAMED, type NodeEntry, type NodeReference } from '@cdd/harness/graph/node-view'
 import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type Side } from '@cdd/harness/graph/root-shown-whole'
@@ -50,7 +51,7 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
   }
 
   protected movedBeside(path: string, other: string, side: Side): ShownEdit {
-    return side === 'before' ? movedBefore(path, other) : movedAfter(path, other)
+    return MAP_NODES.movedBeside(path, other, side)
   }
 
   protected entryShown(path: string, entry: NodeEntry): ShownEdit {
@@ -58,7 +59,12 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
   }
 
   protected namedNow(map: StoryMapData, saved: (path: string) => string): StoryMapData {
-    return namedNow(map, saved)
+    return MAP_NODES.namedNow(map, saved)
+  }
+
+  // The session's choice of format for the story map's fidelity, made through the session's output.
+  protected formatChosen(format: string, isChosen: boolean): Promise<unknown> {
+    return new FidelitySessionOutputClientGenerated(this.api, this.client.formats).chooseFormat(format, isChosen)
   }
 
   get session(): string {
@@ -154,7 +160,7 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
   // epic moved, with every node under it, to be the last sub-epic of parent, which may hold none yet: shown there at
   // once, and saved as one move naming parent.
   moveUnder(epic: EpicData, parent: EpicData): Answer {
-    return this.moved(epic.read_path, movedUnder(epic.read_path, parent.read_path), [named => new EpicEdits(named(epic).file, named(epic).read_path).moveUnder(named(parent))])
+    return this.moved(epic.read_path, MAP_NODES.movedUnder(epic.read_path, parent.read_path), [named => new EpicEdits(named(epic).file, named(epic).read_path).moveUnder(named(parent))])
   }
 
   // story given to increment, leaving the increment that delivered it, as the story model keeps it in one at most:

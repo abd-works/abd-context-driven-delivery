@@ -1008,6 +1008,9 @@ with description("a language adapter"):
             with it("should be written with the root a page shows whole, its edits drawn at once, which a practice sub-types once, beside the tree"):
                 expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("root-shown-whole.ts"))
 
+            with it("should be written with the nodes of the root a page shows whole, each edit drawn as the kinds hold each node, beside the tree"):
+                expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("root-nodes.ts"))
+
             with it("should be what each practice's generated base view builds on"):
                 expect(self.stories_view).to(contain("export function StoriesNodeViewGenerated(props: PracticeNodeViewProps): ReactNode {\n  return <NodeView {...props} parts={{ ...storiesNodeViewParts, ...props.parts }} practice=\"stories\" />\n}"))
 

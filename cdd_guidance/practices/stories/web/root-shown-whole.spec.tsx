@@ -12,7 +12,7 @@ import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
 import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, kindOfType, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useNodeBeingNamed, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
-import type { FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
+import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
 const FILE = 'shelf.md'
@@ -66,6 +66,7 @@ class Shelf extends RootShownWhole<ShelfData, ShelfClient> implements NamesNewNo
   protected get kinds() { return [BOOK, MARGIN_NOTE] }
   get session() { return 's' }
   get practice() { return 'shelves' }
+  protected formatChosen(format: string, isChosen: boolean) { return new FidelitySessionOutputClientGenerated(this.api, this.client.formats).chooseFormat(format, isChosen) }
   protected entryShown(path: string, entry: NodeEntry): ShownOn<ShelfData> {
     if ('field' in entry) return DRAWS_NOTHING
     if (entry.operation === 'remove') return changedBook(path, () => null)

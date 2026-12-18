@@ -3,19 +3,19 @@
 // own answer (StoryMapData), where one epic holds both its sub-epics and its stories and the Story UI draws them as
 // lanes. Every app's presentation of Stories nodes builds on it (web/<app>/), and none keeps a copy of its own.
 //
-// It holds where a sub-epic added beside a lane goes, and each edit as it is drawn at once on the Story Map's answer
-// while its save runs (ShownEdit, given to the base's DrawnEdits as its drawing): the map last answered with the edit
-// made on it, kept while the map is read again and taken back only when the save is refused. Each edit names nodes by
-// path; saved names the path the graph gives a node now (NodePlaces.pathNow), once an add or a move answered.
-import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
+// It holds where a sub-epic added beside a lane goes, and what only a story map draws of an edit while its save runs
+// (ShownEdit, given to the base's DrawnEdits as its drawing): an increment's giving of a story, a step's text, a node
+// being added. Every other edit is drawn by the base (RootNodes), from the lists the generated kinds say hold each node.
 import type { NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
-import type { MadeNode } from '@cdd/harness/graph/root-shown-whole'
+import { RootNodes, type NodeAdded } from '@cdd/harness/graph/root-nodes'
+import type { MadeNode, ShownOn } from '@cdd/harness/graph/root-shown-whole'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
 import type { StepData } from '@practices/stories/web/generated/model/step'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
+import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
 
 // Every epic nested under epic, at any depth.
 export function epicsWithin(epic: EpicData): EpicData[] {
@@ -66,119 +66,11 @@ export function foldedForFocus(epics: EpicData[], others: string[], delivered: (
 // The keywords a step's line may open with.
 export type StepKeyword = 'given' | 'when' | 'then' | 'and' | 'but'
 
-export type ShownEdit = (map: StoryMapData, saved: (path: string) => string) => StoryMapData
+export type ShownEdit = ShownOn<StoryMapData>
 
-// A node of the map as the page holds it: its path and the lists of the nodes under it.
-type MapNode = { read_path: string; [list: string]: unknown }
-
-// The lists a node holds the nodes under it in, each of one kind: an epic's sub-epics and stories, a story's
-// scenarios, a scenario's steps and examples, a step's continuations. An increment's stories name the stories it
-// delivers and hold none, so they are no list here.
-const LISTS = ['epics', 'stories', 'scenarios', 'steps', 'examples', 'ands'] as const
-
-// The list a node of type is kept in, as its parent holds it.
-const LIST_OF: Record<string, string> = { Epic: 'epics', SubEpic: 'epics', Story: 'stories', Scenario: 'scenarios', Step: 'steps', Example: 'examples', Increment: 'increments' }
-
-// The map with change made on every list it holds, the increments among them, each list made anew, its nodes in it
-// changed first.
-function eachList(map: StoryMapData, change: (list: MapNode[], key: string) => MapNode[]): StoryMapData {
-  const node = (held: MapNode): MapNode => {
-    const copy: MapNode = { ...held }
-    for (const key of LISTS) if (Array.isArray(copy[key])) copy[key] = change((copy[key] as MapNode[]).map(node), key)
-    return copy
-  }
-  const epics = change((map.epics as unknown as MapNode[]).map(node), 'epics')
-  const increments = change(map.increments as unknown as MapNode[], 'increments')
-  return { ...map, epics: epics as unknown as StoryMapData['epics'], increments: increments as unknown as StoryMapData['increments'] }
-}
-
-// The node at path, at any depth; none when the map holds none.
-function found(map: StoryMapData, path: string): MapNode | undefined {
-  let held: MapNode | undefined
-  eachList(map, list => {
-    held = held ?? list.find(each => each.read_path === path)
-    return list
-  })
-  return held
-}
-
-// The node at path changed by change, wherever it is.
-export function changed(path: string, change: (node: MapNode) => MapNode): ShownEdit {
-  return (map, saved) => eachList(map, list => list.map(each => (each.read_path === saved(path) ? change(each) : each)))
-}
-
-export const renamed = (path: string, name: string): ShownEdit => changed(path, node => ({ ...node, name }))
-
-export const described = (path: string, description: string): ShownEdit => changed(path, node => ({ ...node, description_text: description }))
-
-// The node at path taken off the map with every node under it, and out of each increment delivering it.
-export function removed(path: string): ShownEdit {
-  return (map, saved) => {
-    const gone = saved(path)
-    const taken = eachList(map, list => list.filter(each => each.read_path !== gone))
-    return { ...taken, increments: taken.increments.map(increment => ({ ...increment, stories: increment.stories.filter(story => story.read_path !== gone) })) }
-  }
-}
-
-// The node at path taken from where it is and put just before the node carrying other, in other's list.
-export function movedBefore(path: string, other: string): ShownEdit {
-  return moved(path, (list, node) => {
-    const at = list.findIndex(each => each.read_path === other)
-    return at < 0 ? list : [...list.slice(0, at), node, ...list.slice(at)]
-  })
-}
-
-// The node at path taken from where it is and put just after the node carrying other, in other's list.
-export function movedAfter(path: string, other: string): ShownEdit {
-  return moved(path, (list, node) => {
-    const at = list.findIndex(each => each.read_path === other)
-    return at < 0 ? list : [...list.slice(0, at + 1), node, ...list.slice(at + 1)]
-  })
-}
-
-// The node at path taken from where it is and put last under the node carrying parent, in the list of its
-// own kind there.
-export function movedUnder(path: string, parent: string): ShownEdit {
-  return (map, saved) => {
-    const node = found(map, saved(path))
-    if (!node) return map
-    const key = LIST_OF[String(node.type)] ?? 'stories'
-    const under = changed(parent, held => ({ ...held, [key]: [...((held[key] as MapNode[] | undefined) ?? []), node] }))
-    return under(eachList(map, list => list.filter(each => each.read_path !== node.read_path)), saved)
-  }
-}
-
-// The node at path taken out of its list and put in the list place chooses, once.
-function moved(path: string, place: (list: MapNode[], node: MapNode) => MapNode[]): ShownEdit {
-  return (map, saved) => {
-    const node = found(map, saved(path))
-    if (!node) return map
-    return eachList(map, list => place(list.filter(each => each.read_path !== node.read_path), node))
-  }
-}
-
-// Every node of the map, and each increment delivering it, named at the path the graph names it by now (saved: the page's
-// record of places, NodePlaces.pathNow, kept by its sending), as a rename or a move to another parent leaves a node and
-// every node under it; a node no edit moved keeps its path.
-export const namedNow: ShownEdit = (map, saved) => {
-  const named = eachList(map, list => list.map(each => (saved(each.read_path) === each.read_path ? each : { ...each, read_path: saved(each.read_path), path: saved(each.read_path) })))
-  return { ...named, increments: named.increments.map(increment => ({ ...increment, stories: increment.stories.map(story => ({ ...story, read_path: saved(story.read_path) })) })) }
-}
-
-// node put under the node carrying parent, the map's top for null, in the list of its kind (key, for a list its kind
-// does not name, such as the And steps chained onto a step), before the node carrying before, else last; once only, so a
-// map that holds a node at its path already, as a read after its add answered does, is drawn as it is.
-export function added(node: MapNode & { type: string }, parent: string | null, before?: string, key = LIST_OF[node.type] ?? 'stories'): ShownEdit {
-  const placed = (list: MapNode[]) => {
-    const at = before === undefined ? -1 : list.findIndex(each => each.read_path === before)
-    return at < 0 ? [...list, node] : [...list.slice(0, at), node, ...list.slice(at)]
-  }
-  return (map, saved) => {
-    if (found(map, node.read_path)) return map
-    if (parent === null) return key === 'increments' ? { ...map, increments: placed(map.increments as unknown as MapNode[]) as unknown as StoryMapData['increments'] } : { ...map, epics: placed(map.epics as unknown as MapNode[]) as unknown as StoryMapData['epics'] }
-    return changed(parent, held => ({ ...held, [key]: placed((held[key] as MapNode[] | undefined) ?? []) }))(map, saved)
-  }
-}
+// The map's nodes as the generated Stories kinds say each is held (the base's RootNodes): every edit drawn on the map
+// at once, a node changed, renamed, described, removed, moved, added or named where the graph names it now, is made there.
+export const MAP_NODES = new RootNodes<StoryMapData>(STORIES_NODE_KINDS)
 
 // The story carrying story delivered by the increment carrying increment alone, or by none for null.
 export function delivered(story: { file: string; read_path: string }, increment: string | null): ShownEdit {
@@ -191,31 +83,11 @@ export function delivered(story: { file: string; read_path: string }, increment:
   })
 }
 
-// A field of the map's nodes as the page names it, such as descriptionText, as the map holds it, description_text.
-const heldAs = (field: string): string => field.replace(/[A-Z]/g, capital => `_${capital.toLowerCase()}`)
-
-// The one drawing of what the person entered in a node's view (NodeEntry), on the node at path: a field typed sets the
-// map's field of that name, a step's text its name as well, since a step's words are its name; a rename, a description
-// and a removal draw as those edits do anywhere on the page; an example's cell changed sets that cell of its row. An
-// entry no drawing knows draws nothing, and the map the edit answers shows it.
+// What the person entered in a node's view (NodeEntry), drawn on the node at path as the base draws every entry (RootNodes
+// enteredOn), but a step's text, whose words are its name as well.
 export function enteredOn(path: string, entry: NodeEntry): ShownEdit {
-  if ('field' in entry) return fieldEntered(path, entry.field, String(entry.value))
-  if (entry.operation === 'remove') return removed(path)
-  if (entry.operation === 'rename') return renamed(path, String(entry.values.name))
-  if (entry.operation === 'editField') return cellEntered(path, String(entry.values.field), String(entry.values.text))
-  return DRAWS_NOTHING
-}
-
-function fieldEntered(path: string, field: string, value: string): ShownEdit {
-  if (field === 'name') return renamed(path, value)
-  if (field === 'descriptionText') return described(path, value)
-  if (field === 'text') return changed(path, node => ({ ...node, text: value, name: value }))
-  return changed(path, node => ({ ...node, [heldAs(field)]: value }))
-}
-
-// A cell of an example's row; a node with no row has its field of that name set.
-function cellEntered(path: string, field: string, text: string): ShownEdit {
-  return changed(path, node => (node.row ? { ...node, row: { ...(node.row as Record<string, string>), [field]: text } } : { ...node, [heldAs(field)]: text }))
+  if ('field' in entry && entry.field === 'text') return MAP_NODES.changed(path, node => ({ ...node, text: String(entry.value), name: String(entry.value) }))
+  return MAP_NODES.enteredOn(path, entry)
 }
 
 // An epic, sub-epic, story, scenario, increment or step whose add is still saving, or still being named: where the page
@@ -259,25 +131,21 @@ const writtenAsPython = (keyword: StepKeyword): string => keyword.charAt(0).toUp
 // type, under the scenario's last step (Scenario.new_step), so the page guesses no place of its own.
 export function shownMade(adding: Adding, made: MadeNode, before: string | undefined): ShownEdit {
   const placed = placedAhead({ ...adding, read_path: made.read_path, increment: undefined }, before)
-  const node = (made.data ?? shownAdding(placed, made.file)) as MapNode & { type: string }
-  if (placed.kind !== 'step') return added(node, placed.parent, placed.before)
+  const node = (made.data ?? shownAdding(placed, made.file)) as NodeAdded
+  if (placed.kind !== 'step') return MAP_NODES.added(node, placed.parent, placed.before)
   return stepMadeUnder(node, made.read_path.slice(0, Math.max(made.read_path.lastIndexOf('/'), 0)), placed.parent)
 }
 
-// A step made drawn last under the node its path names, a step's ands or a scenario's steps; under the scenario it was
-// added to when the map holds no node at that path.
-function stepMadeUnder(step: MapNode & { type: string }, parent: string, scenario: string | null): ShownEdit {
-  return (map, saved) => {
-    const named = found(map, saved(parent))
-    if (!named) return added(step, scenario, undefined, 'steps')(map, saved)
-    return added(step, parent, undefined, Array.isArray(named.ands) ? 'ands' : 'steps')(map, saved)
-  }
+// A step made drawn last under the node its path names, a step's ands or a scenario's steps, as the kinds hold a step under
+// each; under the scenario it was added to when the map holds no node at that path.
+function stepMadeUnder(step: NodeAdded, parent: string, scenario: string | null): ShownEdit {
+  return (map, saved) => MAP_NODES.added(step, MAP_NODES.found(map, saved(parent)) ? parent : scenario)(map, saved)
 }
 
 // A node added, as the page shows it while it is named and saved: under its parent, and in the increment it was added
 // in, when it was added in an increment's lane.
 export function shownAdded(adding: Adding, file: string): ShownEdit {
-  const placed = added(shownAdding(adding, file), adding.parent, adding.before)
+  const placed = MAP_NODES.added(shownAdding(adding, file) as NodeAdded, adding.parent, adding.before)
   if (!adding.increment) return placed
   const inIncrement = delivered({ file, read_path: adding.read_path }, adding.increment)
   return (map, saved) => inIncrement(placed(map, saved), saved)
@@ -304,11 +172,6 @@ export function storyAt(epics: EpicData[], path: string): StoryData | undefined 
   return epics.flatMap(storiesShown).find(story => story.read_path === path)
 }
 
-// The paths of every sub-epic and story epic holds, at any depth.
-export function idsWithin(epic: EpicData): ReadonlySet<string> {
-  return new Set([...epicsWithin(epic), ...storiesShown(epic)].map(node => node.read_path))
-}
-
 // epic with only the epics and stories scope names, as the graph's filter kept them: none when scope does not name it.
 export function within(epic: EpicData, scope: ReadonlySet<string>): EpicData | null {
   if (!scope.has(epic.read_path)) return null
@@ -321,11 +184,6 @@ export function within(epic: EpicData, scope: ReadonlySet<string>): EpicData | n
 export function epicsShown(map: StoryMapData, scoped: boolean): EpicData[] {
   const scope = new Set(map.scope.map(story => story.read_path))
   return scoped && scope.size ? map.epics.flatMap(epic => within(epic, scope) ?? []) : map.epics
-}
-
-// Whether epic can be moved under parent: parent is neither epic nor any epic under it.
-export function canMoveUnder(epic: EpicData, parent: EpicData): boolean {
-  return parent.read_path !== epic.read_path && !idsWithin(epic).has(parent.read_path)
 }
 
 // Whether picked, a keyword the person chose for step, is another than the one it has, whatever its case: only another

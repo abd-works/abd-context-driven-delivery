@@ -1,0 +1,216 @@
+// The nodes of a root a page shows whole, such as the Story UI's story map, as its practice's generated kinds say they
+// are held, the same for every practice: each node holds the nodes under it in the lists its kind names (NodeKind
+// childLists, an epic's epics and stories), and names nodes held elsewhere in its reference lists (an increment's
+// stories). Each edit drawn at once on the root's data is made here (ShownOn, given to RootShownWhole's sending): a node
+// changed, renamed, described, removed, moved beside another or under another, added, or named where the graph names it
+// now, each found by its path, so no page keeps a list of where a kind of node is held, nor guesses one. Written by the
+// CDD installer into the language adapters from harness/installation/templates/typescript/harness/graph/root-nodes.ts:
+// change the template, not this.
+import type { NodeKind } from '../../cdd-node-kinds';
+import { DRAWS_NOTHING } from './drawn-edits';
+import type { NodeEntry } from './node-view';
+import { kindOfType, type ShownOn } from './root-shown-whole';
+
+// A node of a root as the page holds it: its path, its type as Python sends it, and the lists of the nodes under it.
+export type HeldNode = { read_path: string; type?: string; [list: string]: unknown };
+
+// A node an add puts on the root: its type says which list of its parent holds it.
+export type NodeAdded = HeldNode & { type: string };
+
+// A field of a node as a page names it, such as descriptionText, as the node's data holds it, description_text.
+const heldAs = (field: string): string => field.replace(/[A-Z]/g, capital => `_${capital.toLowerCase()}`);
+
+export class RootNodes<Data extends object> {
+  constructor(private readonly kinds: NodeKind[]) {}
+
+  // The lists a node of type holds the nodes under it in, as its kind names them; none for a type no kind takes.
+  listsOf(type: string | undefined): string[] {
+    return Object.keys(this.kindOf(type)?.childLists ?? {});
+  }
+
+  // The list a node of parentType holds a node of type in: the one its kind names as holding that type, or a type of the
+  // kind type names, as a step being added, typed Step, is held where a Given, When or Then is; none when its kind holds
+  // no such node.
+  listOf(parentType: string | undefined, type: string): string | undefined {
+    const lists = this.kindOf(parentType)?.childLists ?? {};
+    const types = [type, ...(this.kindOf(type)?.nodeTypes ?? [])];
+    return Object.keys(lists).find(list => lists[list]!.some(held => types.includes(held)));
+  }
+
+  // The root with change made on every list of nodes it holds at any depth, each list made anew, its nodes changed first.
+  eachList(root: Data, change: (list: HeldNode[], key: string) => HeldNode[]): Data {
+    return this.walked(root as unknown as HeldNode, change) as unknown as Data;
+  }
+
+  // The node at path, at any depth; none when the root holds none.
+  found(root: Data, path: string): HeldNode | undefined {
+    let held: HeldNode | undefined;
+    this.eachList(root, list => {
+      held = held ?? list.find(each => each.read_path === path);
+      return list;
+    });
+    return held;
+  }
+
+  // The node at path changed by change, wherever it is.
+  changed(path: string, change: (node: HeldNode) => HeldNode): ShownOn<Data> {
+    return (root, saved) => this.eachList(root, list => list.map(each => (each.read_path === saved(path) ? change(each) : each)));
+  }
+
+  renamed(path: string, name: string): ShownOn<Data> {
+    return this.changed(path, node => ({ ...node, name }));
+  }
+
+  described(path: string, description: string): ShownOn<Data> {
+    return this.changed(path, node => ({ ...node, description_text: description }));
+  }
+
+  // The node at path taken off the root with every node under it, and out of each list naming it elsewhere.
+  removed(path: string): ShownOn<Data> {
+    return (root, saved) => {
+      const gone = saved(path);
+      const taken = this.eachList(root, list => list.filter(each => each.read_path !== gone));
+      return this.referencesChanged(taken, names => names.filter(each => each.read_path !== gone));
+    };
+  }
+
+  // The node at path taken from where it is and put just before, or just after, the node carrying other, in other's list.
+  movedBeside(path: string, other: string, side: 'before' | 'after'): ShownOn<Data> {
+    return this.moved(path, (list, node) => {
+      const at = list.findIndex(each => each.read_path === other);
+      if (at < 0) return list;
+      const to = side === 'before' ? at : at + 1;
+      return [...list.slice(0, to), node, ...list.slice(to)];
+    });
+  }
+
+  // The node at path taken from where it is and put last under the node carrying parent, in the list the parent's kind
+  // holds its type in, else in the list of the name it is held in now.
+  movedUnder(path: string, parent: string): ShownOn<Data> {
+    return (root, saved) => {
+      const node = this.found(root, saved(path));
+      const under = this.found(root, saved(parent));
+      if (!node || !under) return root;
+      const key = this.listOf(under.type, String(node.type)) ?? this.heldIn(root, node.read_path);
+      if (!key) return root;
+      const taken = this.eachList(root, list => list.filter(each => each.read_path !== node.read_path));
+      return this.changed(parent, held => ({ ...held, [key]: [...((held[key] as HeldNode[] | undefined) ?? []), node] }))(taken, saved);
+    };
+  }
+
+  // node put under the node carrying parent, the root's top for null, in the list the parent's kind holds its type in,
+  // before the node carrying before, else last; once only, so a root that holds a node at its path already, as a read
+  // after its add answered does, is drawn as it is. A parent whose kind holds no node of its type draws nothing.
+  added(node: NodeAdded, parent: string | null, before?: string): ShownOn<Data> {
+    const placed = (list: HeldNode[]) => {
+      const at = before === undefined ? -1 : list.findIndex(each => each.read_path === before);
+      return at < 0 ? [...list, node] : [...list.slice(0, at), node, ...list.slice(at)];
+    };
+    return (root, saved) => {
+      if (this.found(root, node.read_path)) return root;
+      if (parent === null) {
+        const key = this.listOf((root as unknown as HeldNode).type, node.type);
+        return key ? ({ ...root, [key]: placed(((root as unknown as HeldNode)[key] as HeldNode[] | undefined) ?? []) } as Data) : root;
+      }
+      const under = this.found(root, saved(parent));
+      const key = under && this.listOf(under.type, node.type);
+      if (!key) return root;
+      return this.changed(parent, held => ({ ...held, [key]: placed((held[key] as HeldNode[] | undefined) ?? []) }))(root, saved);
+    };
+  }
+
+  // Every node of the root, and every list naming one elsewhere, named at the path the graph names it by now (saved, the
+  // page's record of places), as a rename or a move to another parent leaves a node and every node under it; a node no
+  // edit moved keeps its path.
+  get namedNow(): ShownOn<Data> {
+    return (root, saved) => {
+      const named = this.eachList(root, list => list.map(each => (saved(each.read_path) === each.read_path ? each : { ...each, read_path: saved(each.read_path), path: saved(each.read_path) })));
+      return this.referencesChanged(named, names => names.map(each => ({ ...each, read_path: saved(each.read_path) })));
+    };
+  }
+
+  // The one drawing of what the person entered in a node's view (NodeEntry), on the node at path: a field typed sets the
+  // node's field of that name; a rename, a description and a removal draw as those edits do anywhere on the page; a
+  // field edited sets that cell of a node's row when it has one, else its field. An entry no drawing knows draws
+  // nothing, and the root the edit answers shows it.
+  enteredOn(path: string, entry: NodeEntry): ShownOn<Data> {
+    if ('field' in entry) return this.fieldEntered(path, entry.field, String(entry.value));
+    if (entry.operation === 'remove') return this.removed(path);
+    if (entry.operation === 'rename') return this.renamed(path, String(entry.values.name));
+    if (entry.operation === 'editField') return this.cellEntered(path, String(entry.values.field), String(entry.values.text));
+    return DRAWS_NOTHING;
+  }
+
+  // The paths of every node node holds at any depth.
+  within(node: HeldNode): ReadonlySet<string> {
+    const paths = new Set<string>();
+    this.walked(node, list => {
+      for (const each of list) paths.add(each.read_path);
+      return list;
+    });
+    return paths;
+  }
+
+  // Whether node can be moved under parent: parent is neither node nor any node under it. Whether the move is allowed
+  // is Python's to decide (its move_under refuses it); this only keeps a page from offering a drop into itself.
+  canMoveUnder(node: HeldNode, parent: HeldNode): boolean {
+    return parent.read_path !== node.read_path && !this.within(node).has(parent.read_path);
+  }
+
+  // The node at path taken out of its list and put in the list place chooses, once.
+  private moved(path: string, place: (list: HeldNode[], node: HeldNode) => HeldNode[]): ShownOn<Data> {
+    return (root, saved) => {
+      const node = this.found(root, saved(path));
+      if (!node) return root;
+      return this.eachList(root, list => place(list.filter(each => each.read_path !== node.read_path), node));
+    };
+  }
+
+  private kindOf(type: string | undefined): NodeKind | undefined {
+    return type === undefined ? undefined : kindOfType(this.kinds, type);
+  }
+
+  // held made anew with change made on each list its kind holds nodes in, each node in it walked first.
+  private walked(held: HeldNode, change: (list: HeldNode[], key: string) => HeldNode[]): HeldNode {
+    const copy: HeldNode = { ...held };
+    for (const key of this.listsOf(held.type)) {
+      const list = copy[key];
+      if (Array.isArray(list)) copy[key] = change((list as HeldNode[]).map(each => this.walked(each, change)), key);
+    }
+    return copy;
+  }
+
+  // The name of the list the node at path is held in now.
+  private heldIn(root: Data, path: string): string | undefined {
+    let key: string | undefined;
+    this.eachList(root, (list, name) => {
+      key = key ?? (list.some(each => each.read_path === path) ? name : undefined);
+      return list;
+    });
+    return key;
+  }
+
+  // The root with change made on every list naming nodes held elsewhere, as its kinds name them, at any depth.
+  private referencesChanged(root: Data, change: (names: HeldNode[]) => HeldNode[]): Data {
+    const named = (held: HeldNode): HeldNode => {
+      const references = this.kindOf(held.type)?.referenceLists ?? [];
+      if (!references.some(key => Array.isArray(held[key]))) return held;
+      const copy: HeldNode = { ...held };
+      for (const key of references) if (Array.isArray(copy[key])) copy[key] = change(copy[key] as HeldNode[]);
+      return copy;
+    };
+    const top = named(root as unknown as HeldNode);
+    return this.walked(top, list => list.map(named)) as unknown as Data;
+  }
+
+  private fieldEntered(path: string, field: string, value: string): ShownOn<Data> {
+    if (field === 'name') return this.renamed(path, value);
+    if (field === 'descriptionText') return this.described(path, value);
+    return this.changed(path, node => ({ ...node, [heldAs(field)]: value }));
+  }
+
+  // A cell of a node's row, as an outline's example holds one; a node with no row has its field of that name set.
+  private cellEntered(path: string, field: string, text: string): ShownOn<Data> {
+    return this.changed(path, node => (node.row ? { ...node, row: { ...(node.row as Record<string, string>), [field]: text } } : { ...node, [heldAs(field)]: text }));
+  }
+}

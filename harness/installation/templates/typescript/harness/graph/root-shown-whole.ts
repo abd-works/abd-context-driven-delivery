@@ -12,7 +12,6 @@
 import { createContext, useContext, useMemo, useState } from 'react';
 import type { NodeKind } from '../../cdd-node-kinds';
 import type { BatchEdit, CddApi } from '../../cdd-shared';
-import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '../../space/session/practices/fidelity-session-output';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
 import { EditsMadeOnPage } from './root-reading';
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type Drawing, type EditSending, type ReadStarted, type Saving } from './drawn-edits';
@@ -84,9 +83,12 @@ export function movedInOrder(before: string[], order: string[]): { moved: string
   return { moved, before: order[order.indexOf(moved) + 1] };
 }
 
-// A root whose generated client writes the session's formats, as the story map's does: the session's choice of formats
-// for the fidelity, and a format written with every change it is missing.
-type WritesFormats<Data> = { readonly formats: FidelitySessionOutputData; activateFormat(format: string): Promise<{ toJSON(): Data } | null> };
+// A root whose generated client writes the session's formats, as the story map's does: a format written with every
+// change it is missing.
+type WritesFormats<Data> = { activateFormat(format: string): Promise<{ toJSON(): Data } | null> };
+
+// A format chosen on a root whose practice keeps no choice of formats.
+export class ChoosesNoFormat extends Error {}
 
 export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // How many nodes the page has added, numbering the path of its own each is shown at until the graph names it.
@@ -207,8 +209,14 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // A format turned on or off here is the session's choice for the fidelity, the one the chat bar's chips show, and the
   // next edit renders to it.
   chooseFormat<Root extends RootShownWhole<Data, Client & WritesFormats<Data>>>(this: Root, format: string, isChosen: boolean): Promise<Root | null> {
-    const formats = new FidelitySessionOutputClientGenerated(this.api, this.client.formats);
-    return this.edited('', DRAWS_NOTHING, async () => ((await formats.chooseFormat(format, isChosen)) ? this.show() : null));
+    return this.edited('', DRAWS_NOTHING, async () => ((await this.formatChosen(format, isChosen)) ? this.show() : null));
+  }
+
+  // The session's choice of format for the root's fidelity made, through the session's output, which the base, shared by
+  // every practice and app, does not reach itself: what it answered, none when it was refused. A practice whose root
+  // writes formats gives it.
+  protected formatChosen(_format: string, _isChosen: boolean): Promise<unknown> {
+    return Promise.reject(new ChoosesNoFormat('This root keeps no choice of formats.'));
   }
 
   // A format that is off, behind or failed written: it writes every change it is missing, and the root answered says

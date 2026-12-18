@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
-import { everyEpicByPath, foldedForFocus, idsWithin, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map'
+import { MAP_NODES, everyEpicByPath, foldedForFocus, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map'
 
 // Which stories an increment band shows: those it delivers, or for Unassigned those no increment delivers.
 export type Delivered = (story: StoryData) => boolean
@@ -134,7 +134,7 @@ export class MapOpened {
 
 // Every epic and sub-epic of epics, at any depth, by path, with the paths of every node it holds.
 function lanesHeld(epics: EpicData[]): Map<string, ReadonlySet<string>> {
-  return new Map([...everyEpicByPath(epics).values()].map(lane => [lane.read_path, idsWithin(lane)] as const))
+  return new Map([...everyEpicByPath(epics).values()].map(lane => [lane.read_path, MAP_NODES.within(lane)] as const))
 }
 
 // Where the folds of one story map file are kept between visits.

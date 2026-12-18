@@ -9,10 +9,10 @@ import type { StoryMapData } from '@practices/stories/web/generated/model/story-
 import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
 import type { StepData } from '@practices/stories/web/generated/model/step'
 
-import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, isOtherKeyword, movedBefore, newStoryIn, renamed, stepsInOrder, storiesOpenedWith, storyAfter, unfoldedWithIncrement } from './stories-on-the-map'
+import { addedAfter, epicsWithin, foldedForFocus, headedBy, holderOf, isOtherKeyword, MAP_NODES, newStoryIn, stepsInOrder, storiesOpenedWith, storyAfter, unfoldedWithIncrement } from './stories-on-the-map'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
-  ({ read_path, epics, stories: stories.map(story => ({ read_path: story }) as StoryData) }) as EpicData
+  ({ read_path, type: 'Epic', epics, stories: stories.map(story => ({ read_path: story, type: 'Story' }) as StoryData) }) as EpicData
 
 // A top epic with two sub-epics, the first holding a sub-epic of its own.
 const NESTED = epic('top/fill/pick')
@@ -45,17 +45,17 @@ describe('a lane of the story map', () => {
 })
 
 // A map of one epic holding three stories, and no increments.
-const MAP = { epics: [{ ...epic('top', [], ['top/a', 'top/b', 'top/c']), name: 'Top' }], increments: [] } as unknown as StoryMapData
+const MAP = { type: 'StoryMap', epics: [{ ...epic('top', [], ['top/a', 'top/b', 'top/c']), name: 'Top' }], increments: [] } as unknown as StoryMapData
 const AS_SAVED = (path: string) => path
 const storiesOf = (map: StoryMapData) => map.epics[0]!.stories.map(story => story.read_path)
 
 describe('an edit drawn on the story map at once', () => {
   it('should draw a rename on the node at its path', () => {
-    expect(renamed('top', 'Sell Books')(MAP, AS_SAVED).epics[0]!.name).toBe('Sell Books')
+    expect(MAP_NODES.renamed('top', 'Sell Books')(MAP, AS_SAVED).epics[0]!.name).toBe('Sell Books')
   })
 
   it('should draw a move before another node in that node\'s list', () => {
-    expect(storiesOf(movedBefore('top/c', 'top/a')(MAP, AS_SAVED))).toEqual(['top/c', 'top/a', 'top/b'])
+    expect(storiesOf(MAP_NODES.movedBeside('top/c', 'top/a', 'before')(MAP, AS_SAVED))).toEqual(['top/c', 'top/a', 'top/b'])
   })
 })
 

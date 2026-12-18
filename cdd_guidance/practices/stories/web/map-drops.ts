@@ -3,13 +3,13 @@
 // sub-epic dragged may land inside another, and the move a drop on an edge sends. The base's sibling drag (sibling-drag.ts)
 // says the edge a drop landed on; a presentation only draws the drag (web/story_ui/drag-visuals.ts). Whether a node may go
 // into a list is Python's: each kind's movable_under, generated into NodeKind.movableUnder; that a node never lands on
-// itself or under itself is true of every tree (canMoveUnder), and Python refuses it too.
+// itself or under itself is true of every tree (the base's RootNodes.canMoveUnder), and Python refuses it too.
 import { insertedBefore, type DropEdge } from '@cdd/harness/graph/sibling-drag'
 import { kindOfType } from '@cdd/harness/graph/root-shown-whole'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
-import { canMoveUnder, everyEpicByPath, storiesShown } from '@practices/stories/web/stories-on-the-map'
+import { MAP_NODES, everyEpicByPath, storiesShown } from '@practices/stories/web/stories-on-the-map'
 import type { StoryMapClient } from '@practices/stories/web/story-map-client'
 
 // The kind of node a drag on the story map lifts: one drag is shared by every lane and card, and this tells them apart,
@@ -59,7 +59,7 @@ export class MapDrops {
   // holder's kind, never on itself or an epic under it; a story lands among a lane's stories, never inside it.
   acceptsInside(path: string | null, holder: EpicData): boolean {
     const dragged = this.#epicsByPath.get(path ?? '')
-    return dragged ? movesUnder(dragged.type, holder.type) && canMoveUnder(dragged, holder) : false
+    return dragged ? movesUnder(dragged.type, holder.type) && MAP_NODES.canMoveUnder(dragged, holder) : false
   }
 
   // The move a drop of the node of kind at path on edge sends; none when the drop names no node the page draws. A story
