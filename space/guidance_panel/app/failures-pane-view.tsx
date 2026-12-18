@@ -53,7 +53,8 @@ export function FailuresPaneView({ failures, files }: { failures: GraphFailures;
       {failures.shown.length || filesState?.problem ? (
         <ul className="failure-band">
           {filesState?.problem ? <FailureLineView failure={filesState.problem} failures={failures} onDismiss={() => files?.dismissProblem()} /> : null}
-          {failures.shown.map((pageFailure) => (
+          {/* The newest failure on top, as FailureDashboardView.dc.html lists them; failures.shown keeps the order met. */}
+          {[...failures.shown].reverse().map((pageFailure) => (
             <FailureLineView key={pageFailure.failure} failure={pageFailure.failure} count={pageFailure.count} fixStage={pageFailure.fixStage} failures={failures} onDismiss={() => failures.dismiss(pageFailure.failure)} />
           ))}
         </ul>
