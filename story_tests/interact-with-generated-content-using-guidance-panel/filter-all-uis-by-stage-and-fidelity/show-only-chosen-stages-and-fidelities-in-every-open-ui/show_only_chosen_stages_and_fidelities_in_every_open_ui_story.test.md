@@ -310,3 +310,16 @@ Round 3 of exploratory testing (r3-lens-06): with no practice on, the graph was 
 *Given* Discovery, Specification and Implementation are chosen, with the markdown and code formats on  
 *When* the Person turns the code format off in the guidance panel, leaving markdown alone  
 *Then* the Knowledge Graph app shows Add one book and not Remove the only book
+
+#### Scenario: A stage turned off hides its nodes and leaves the tree open as it was
+
+*Given* every file shows, Discovery and Specification are chosen, and the Person has opened the story Add Book and its epics in the Knowledge Graph app, which shows the scenario Add one book under it  
+*When* the Person turns Specification off in the guidance panel  
+*Then* the Knowledge Graph app no longer shows Add one book, and Add Book and its epics stay open where they were  
+  *And* the Knowledge Graph app reads none of its practice trees again, since the tree it holds already has every node left to show
+
+#### Scenario: A stage turned on again shows the nodes the tree already holds
+
+*Given* every file shows, and the Person turned Specification off after opening the story Add Book with it on  
+*When* the Person turns Specification on again in the guidance panel  
+*Then* the Knowledge Graph app shows Add one book under Add Book again, without reading its practice trees

@@ -168,3 +168,35 @@ with story("Show Only Chosen Stages And Fidelities In Every Open UI"):
             expect([name for kind, name in self.shown if kind in ("Epic", "Story")]).to(equal([]))
         with and_("the File Explorer no longer lists the story map"):
             expect(self.files).not_to(contain(STORY_MAP))
+    # The person, 2026-12-17: "we just add or remove what we need not redraw the whole tree" (card 23e0d20ab2a5). The
+    # session's part is that the filter a stage turned off leaves differs from the one before only by the node types it
+    # keeps, fewer of them, so the tree the app holds already has every node left to show; that the pane hides the
+    # scenarios in the page, keeps its open entries open and reads no tree is proven in knowledge-graph-pane.test.tsx.
+    with scenario("A stage turned off hides its nodes and leaves the tree open as it was"):
+        with given("every file shows, Discovery and Specification are chosen, and the Person has opened the story Add Book and its epics in the Knowledge Graph app, which shows the scenario Add one book under it"):
+            self.page = open_with_scenarios()
+            self.page.press("files", "all")
+            self.page.press("stage", "specification")
+            self.filter_before = self.page.graph_filter()
+            expect(scenarios_and_stories(self.page.nodes_drawn())).to(equal(["Add Book", "Add one book"]))
+        with when("the Person turns Specification off in the guidance panel"):
+            self.page.press("stage", "specification")
+            self.filter_after, self.shown = self.page.graph_filter(), self.page.nodes_drawn()
+        with then("the Knowledge Graph app no longer shows Add one book, and Add Book and its epics stay open where they were"):
+            expect([each for each in self.shown if each[0] in ("Epic", "SubEpic", "Story", "Scenario")]).to(equal([("Epic", "Sell Books"), ("SubEpic", "Fill Cart"), ("Story", "Add Book")]))
+        with and_("the Knowledge Graph app reads none of its practice trees again, since the tree it holds already has every node left to show"):
+            expect(set(self.filter_after) | set(self.filter_before)).to(equal({"types"}))
+            expect(set(self.filter_after["types"]) < set(self.filter_before["types"])).to(equal(True))
+    with scenario("A stage turned on again shows the nodes the tree already holds"):
+        with given("every file shows, and the Person turned Specification off after opening the story Add Book with it on"):
+            self.page = open_with_scenarios()
+            self.page.press("files", "all")
+            self.page.press("stage", "specification")
+            self.filter_held = self.page.graph_filter()
+            self.page.press("stage", "specification")
+        with when("the Person turns Specification on again in the guidance panel"):
+            self.page.press("stage", "specification")
+            self.filter_after, self.shown = self.page.graph_filter(), self.page.nodes_drawn()
+        with then("the Knowledge Graph app shows Add one book under Add Book again, without reading its practice trees"):
+            # The filter is the one the held tree was read with, so the pane shows it again from the tree it holds.
+            expect((scenarios_and_stories(self.shown), self.filter_after)).to(equal((["Add Book", "Add one book"], self.filter_held)))

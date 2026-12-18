@@ -43,16 +43,21 @@ export class GraphLoad {
 }
 
 // loadedFor names the practices and the patterns the guidance panel has on, null until it has read them: the graph holds
-// those only, so it loads once they are read and again when they change.
-export function useGraphLoad(filter: ExplorerFilter, status: LoadStatus, loadedFor: string | null): GraphLoad {
+// those only, so it loads once they are read and again when they change, but for practices turned off, or turned on
+// again while the trees still hold them, which the tree hides and shows in the page with no read (card 23e0d20ab2a5).
+export function useGraphLoad(filter: ExplorerFilter, status: LoadStatus, loadedFor: { practices: string[]; patterns: string } | null): GraphLoad {
   const loader = new GraphLoad(useRef(0), status, filter);
   const last = useRef<string | null>(null);
+  const lastPatterns = useRef<string | null>(null);
+  const key = loadedFor === null ? null : `${loadedFor.practices.join(',')};${loadedFor.patterns}`;
   // React.StrictMode runs this effect twice on the same component, and the graph loads once.
   useEffect(() => {
-    if (loadedFor === null || last.current === loadedFor) return;
-    last.current = loadedFor;
-    void loader.load();
-  }, [loadedFor]);
+    if (loadedFor === null || last.current === key) return;
+    const isShownInPage = lastPatterns.current === loadedFor.patterns && filter.holdsPractices(loadedFor.practices);
+    last.current = key;
+    lastPatterns.current = loadedFor.patterns;
+    if (!isShownInPage) void loader.load();
+  }, [key]);
   // The session's files can change while the page is open, so the pane reads its graph again whenever the person comes
   // back to it; nothing is pushed to it.
   useEffect(() => {

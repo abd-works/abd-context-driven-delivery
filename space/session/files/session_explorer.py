@@ -79,6 +79,17 @@ class SessionExplorer:
             return None if branch is None else branch.totalled(self._violation_totals())
 
     @idempotent
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def graph_violation_totals(self, node_ids: list[str]) -> dict[str, int]:
+        """Return how many violations each node of node_ids holds with every node under it, by its id, as graph_trees and graph_branch total their entries (violation_total); 0 for a node that holds none or that the graph no longer holds. The Knowledge Graph app reads it when Rules is turned on or off or a check of the rules ends, and draws the counts on the tree it holds, never reading its trees again (the person, 2026-12-17: "it should not redraw the tree just the violation counts")."""
+        self.session_graph.current(None, [])
+        with self.graph.reads.taken():
+            totals = self._violation_totals()
+            return {node_id: totals.of(node_id) for node_id in node_ids}
+
+    @idempotent
     @waits_for_news
     @long_call
     @mcp

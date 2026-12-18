@@ -34,6 +34,8 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     panelFilter: { current: JSON.stringify(chosen) },
     source: { current: { session, paths: SHOWN.paths } },
     hasRead: { current: true },
+    practicesOn: { current: null },
+    view: { current: null },
     staleEntries: new Set(),
     readsUnderWay: new Map(),
     status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,

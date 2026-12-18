@@ -302,17 +302,24 @@ with description("a session's graph"):
                 with patch.object(type(session.session_graph), "violations_held", lambda graph, practice: held if practice == "clean_engineering" else []):
                     trees = session.graph_trees(paths).trees
                     branch = session.graph_branch(ticket.node.node_id, paths)
+                    root = next(tree for tree in trees if tree.node.practice_key == "clean_engineering")
+                    counted = session.graph_violation_totals([ticket.node.node_id, root.node.node_id, "no-such-node"])
                 from harness.installation.data_class import data_of
 
-                return {data_of(tree)["node"]["practice"]: tree.violation_total for tree in trees}, branch.violation_total
+                return {data_of(tree)["node"]["practice"]: tree.violation_total for tree in trees}, branch.violation_total, counted, (ticket.node.node_id, root.node.node_id)
 
-            self.root_totals, self.ticket_total = _read_once(totals)
+            self.root_totals, self.ticket_total, self.counted, (self.ticket_id, self.root_id) = _read_once(totals)
 
         with it("should give the class Ticket the violation found on it"):
             expect(self.ticket_total).to(equal(1))
 
         with it("should give the Clean Engineering tree the total of every node under it"):
             expect(self.root_totals["clean_engineering"]).to(equal(1))
+
+        # The person, 2026-12-17, of Rules turned on or off: "it should not redraw the tree just the violation counts"
+        # (card 23e0d20ab2a5): the Knowledge Graph app reads each entry's count alone, without its trees.
+        with it("should answer each node's count alone, as its entry counts it, and 0 for a node the graph does not hold"):
+            expect(self.counted).to(equal({self.ticket_id: 1, self.root_id: 1, "no-such-node": 0}))
 
     # A violation two practices both hold, such as one found in a file both read, is one violation: it counts once, by
     # the rule that found it, not once for each practice holding it.

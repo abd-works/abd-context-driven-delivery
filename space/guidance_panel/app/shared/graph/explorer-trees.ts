@@ -120,6 +120,50 @@ export class ExplorerTrees {
     return new ExplorerTrees(changed(this.entries, nodeId, () => entry), this.firstRead, firstIds);
   }
 
+  // These trees as the guidance panel shows them, with no read: each practice's root only while its practice is on
+  // (practices, every practice while null), and each entry only while its node type is among types (every type while
+  // empty), with every entry below it. A practice's root and an area of it, such as the Story Map, are the way to the
+  // nodes below them, matched by no type, so they stay while they lead to an entry shown or to entries not read yet,
+  // as the server keeps them. The stages name the types of a fidelity and of the fidelities below it, so a type left
+  // out never sits above one shown. The first read stays the same, so an entry the person had open stays open and is
+  // not read again (the person, 2026-12-17: "we just add or remove what we need not redraw the whole tree").
+  keptTo(types: string[], practices: string[] | null): ExplorerTrees {
+    const shownTypes = new Set(types.map(typeWords));
+    const isShown = (entry: ExplorerEntryData): boolean => shownTypes.size === 0 || shownTypes.has(typeWords(entry.node.type));
+    const kept = (entry: ExplorerEntryData): ExplorerEntryData | null => {
+      const children = entry.children.map(kept).filter((child): child is ExplorerEntryData => child !== null);
+      if (!WAY_TYPES.has(entry.node.type)) return isShown(entry) ? { ...entry, children } : null;
+      const leads = entry.node.type === 'Practice' || children.length > 0 || (entry.children.length === 0 && entry.children_left_out > 0);
+      return leads ? { ...entry, children } : null;
+    };
+    const roots = this.entries.filter((root) => practices === null || !root.node.practice || practices.includes(root.node.practice));
+    return new ExplorerTrees(roots.map(kept).filter((root): root is ExplorerEntryData => root !== null), this.firstRead, this.firstIds);
+  }
+
+  // The practices whose roots these trees hold, by key.
+  get practicesHeld(): string[] {
+    return this.entries.map((root) => root.node.practice).filter(Boolean);
+  }
+
+  // The id of every node these trees hold, which their counts are read again for.
+  get nodeIds(): string[] {
+    return [...walkedEntries(this.entries)].map((entry) => entry.node.node_id).filter(Boolean);
+  }
+
+  // The ids of the entries whose children these trees hold, below the practices' roots and their areas, which come
+  // with the roots: what a read with another filter reads again, each in its place, so nothing the person opened closes.
+  // A parent comes before the entries under it.
+  get branchesHeld(): string[] {
+    return [...walkedEntries(this.entries)].filter((entry) => entry.children.length > 0 && !WAY_TYPES.has(entry.node.type)).map((entry) => entry.node.node_id);
+  }
+
+  // These trees with each entry counting the violations totals gives its node, the count drawn beside it; an entry
+  // totals does not name keeps its count.
+  withTotals(totals: Record<string, number>): ExplorerTrees {
+    const counted = (entry: ExplorerEntryData): ExplorerEntryData => ({ ...entry, violation_total: totals[entry.node.node_id] ?? entry.violation_total, children: entry.children.map(counted) });
+    return new ExplorerTrees(this.entries.map(counted), this.firstRead, this.firstIds);
+  }
+
   // These trees, read again, keeping the first id of each node an edit gave another id in shown, the trees shown
   // until now, so a renamed node the person had open stays open after the whole read.
   withFirstIdsOf(shown: ExplorerTrees): ExplorerTrees {
@@ -143,6 +187,23 @@ export class ExplorerTrees {
   // The node nodeId as its entry sends it; none for a node the trees do not hold.
   nodeOf(nodeId: string): NodeData | null {
     return found(this.entries, nodeId)?.node ?? null;
+  }
+}
+
+// The node types the server keeps only as the way to the nodes below them, never by a filter's types: a practice's root
+// and an area of it (ExplorerLevel, harness/graph/explorer.py).
+const WAY_TYPES = new Set(['Practice', 'Area']);
+
+// A node type in the words a filter names it by, in any case: OoadClass, ooad-class and ooad_class are one type, as the
+// server's Filter.is_of_chosen_type reads them.
+function typeWords(type: string): string {
+  return type.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[-\s]+/g, '_').toLowerCase();
+}
+
+function* walkedEntries(entries: ExplorerEntryData[]): Generator<ExplorerEntryData> {
+  for (const entry of entries) {
+    yield entry;
+    yield* walkedEntries(entry.children);
   }
 }
 

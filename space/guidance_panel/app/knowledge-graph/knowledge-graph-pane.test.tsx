@@ -29,11 +29,11 @@ const PAGE_FILES = ['src'];
 
 // The Knowledge Graph app beside the Content Viewer and the Node Editor, as the guidance page draws them: a node chosen
 // in the one shows in the others. showEditor stands for the page turning the Node Editor on.
-function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', rulesShown = true, paths = PAGE_FILES, showEditor = () => undefined }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; rulesShown?: boolean; paths?: string[]; showEditor?: () => void }) {
+function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', rulesCounted = '', rulesShown = true, paths = PAGE_FILES, showEditor = () => undefined }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; rulesCounted?: string; rulesShown?: boolean; paths?: string[]; showEditor?: () => void }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, showEditor));
   return (
     <>
-      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} session={files.session} paths={paths} />
+      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesCounted={rulesCounted} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} session={files.session} paths={paths} />
       <ContentViewerPane page={files} />
       <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />
     </>
@@ -1663,6 +1663,74 @@ describe('the Knowledge Graph with a branch open', () => {
     rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} nodeFilter={JSON.stringify({ formats: ['code'] })} />);
     await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees').at(-1)?.body.node_filter).toEqual({ formats: ['code'] }));
     expect(await screen.findByText('AccountCredentials')).toBeTruthy();
+  });
+});
+
+// The person, 2026-12-17: "when filtering is it necessary to redraw the tree from scratch on KG we dont do it in Story
+// UI.. we just add or remove what we need", and of Rules: "it should not redraw the tree just the violation counts"
+// (card 23e0d20ab2a5). Show Only Chosen Stages And Fidelities In Every Open UI: 'A stage turned off hides its nodes and
+// leaves the tree open as it was', 'A stage turned on again shows the nodes the tree already holds'; Count Violations:
+// 'Rules turned on or off reads only the counts of the Knowledge Graph'.
+describe('the Knowledge Graph keeping its tree while the guidance panel changes what it shows', () => {
+  const STORY_TYPES = ['Epic', 'Story'];
+  const WITH_SCENARIOS = { types: [...STORY_TYPES, 'Scenario', 'When'] };
+  const treeReads = () => calls.filter((call) => call.operation === 'graph_trees' || call.operation === 'graph_branch').length;
+
+  const openCreateAccount = async (user: UserEvent) => {
+    const shown = render(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(WITH_SCENARIOS)} />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    for (const name of ['stories', 'Onboard', 'Create Account']) await expand(user, name);
+    expect(screen.getByText('Create account')).toBeTruthy();
+    return shown;
+  };
+
+  it('should hide the scenarios of a stage turned off, reading no tree', async () => {
+    const { rerender } = await openCreateAccount(userEvent.setup());
+    const before = treeReads();
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ types: STORY_TYPES })} />);
+    await waitFor(() => expect(screen.queryByText('Create account')).toBeNull());
+    expect(treeReads()).toBe(before);
+  });
+
+  it('should keep the epic and the story open where they were once a stage is turned off', async () => {
+    const { rerender } = await openCreateAccount(userEvent.setup());
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ types: STORY_TYPES })} />);
+    await waitFor(() => expect(screen.queryByText('Create account')).toBeNull());
+    expect([screen.queryByRole('button', { name: 'Collapse Onboard' }) !== null, screen.queryByText('Create Account') !== null, screen.queryByTestId('tree-opening')]).toEqual([true, true, null]);
+  });
+
+  it('should show the scenarios again once the stage is turned on again, reading no tree', async () => {
+    const { rerender } = await openCreateAccount(userEvent.setup());
+    const before = treeReads();
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ types: STORY_TYPES })} />);
+    await waitFor(() => expect(screen.queryByText('Create account')).toBeNull());
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(WITH_SCENARIOS)} />);
+    expect(await screen.findByText('Create account')).toBeTruthy();
+    expect(treeReads()).toBe(before);
+  });
+
+  it('should read only the counts, and no tree, when Rules is turned on', async () => {
+    answeredInstead.set('graph_violation_totals', (body) => Object.fromEntries((body.node_ids as string[]).map((nodeId) => [nodeId, nodeId === 'epic-1' ? 3 : 0])));
+    const { rerender } = await openCreateAccount(userEvent.setup());
+    const before = treeReads();
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(WITH_SCENARIOS)} rulesCounted="stories/story_map:3" />);
+    await waitFor(() => expect(within(screen.getByRole('button', { name: 'Collapse Onboard' }).closest('.tree-row') as HTMLElement).queryByTestId('tree-violation-total')).not.toBeNull());
+    expect([treeReads() - before, screen.queryByText('Create account') !== null]).toEqual([0, true]);
+  });
+
+  it('should keep the tree drawn, its open entries open, until the branches it holds are read with the new formats', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" paths={['src']} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await expand(user, 'clean_engineering');
+    await expand(user, 'account');
+    const held: (() => void)[] = [];
+    answeredInstead.set('graph_branch', (body) => new Promise((done) => held.push(() => done(answer('graph_branch', body)))));
+    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} nodeFilter={JSON.stringify({ formats: ['code'] })} />);
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees').at(-1)?.body.node_filter).toEqual({ formats: ['code'] }));
+    await act(async () => new Promise((settled) => setTimeout(settled, 0)));
+    expect([screen.queryByText('AccountCredentials') !== null, screen.queryByTestId('tree-opening')]).toEqual([true, null]);
+    await act(async () => held.forEach((each) => each()));
   });
 });
 

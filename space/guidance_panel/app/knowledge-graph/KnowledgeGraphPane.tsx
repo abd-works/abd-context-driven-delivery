@@ -35,8 +35,9 @@ import { api, sync } from './graph/graph-page';
 export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
-  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, rulesCounted ?? '');
-  const graph = useGraphLoad(filter, status, practicesOn === null || patternsOn === null ? null : `${practicesOn};${patternsOn}`);
+  const practices = practicesOn === null ? null : practicesOn.split(',').filter(Boolean);
+  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, rulesCounted ?? '', practices);
+  const graph = useGraphLoad(filter, status, practices === null || patternsOn === null ? null : { practices, patterns: patternsOn });
   const following = useWindowFollowing(filter, nodes, session);
   // An edit made anywhere, such as by a chat, reads again the entries it changed (GraphChangesFollowed).
   useGraphChangesFollowed(session, filter);
@@ -129,9 +130,11 @@ function waitOf(isPanelUnanswered: boolean, isListingFiles: boolean): string {
 // The tree of the graph, and the load view while the pane waits or reads it.
 function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShownOf, editing, onOpenViolations }: { status: LoadStatus; waitingFor: string; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; editing: NodeEditing; onOpenViolations?: (practice: string) => void }) {
   const { ids, rule } = useChosenNodes(nodes, sync);
-  const { trees } = filter;
+  // The trees held, which hold every node's rules, and the trees as the guidance panel shows them, which the tree draws.
+  const { trees: held } = filter;
+  const trees = filter.shownTrees;
   // Another window names a node without its rules, and a tree read again may hold others.
-  useEffect(() => nodes.acceptRules((nodeId) => trees.rulesHeldBy(nodeId)), [nodes, trees, ids.join('\n')]);
+  useEffect(() => nodes.acceptRules((nodeId) => held.rulesHeldBy(nodeId)), [nodes, held, ids.join('\n')]);
   // The nodes a file holds that a pane of this page this one follows selected: marked, and the entries above them opened.
   const { placesFollowed } = following;
   const marked = [...ids, ...idsAt(trees.entries, placesFollowed)];

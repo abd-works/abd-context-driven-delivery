@@ -210,27 +210,32 @@ def _(s):
         session.guidance.toggle("files", "all")
         session.guidance.select(["discovery"], None, None)
         world.filter_before = session.graph_filter()
-        world.totals_before = practice_totals_of(world.data_of(session.graph_trees(paths=LISTED))["trees"])
+        trees = world.data_of(session.graph_trees(paths=LISTED))["trees"]
+        world.totals_before = practice_totals_of(trees)
+        # The roots the app holds, by practice: what it reads the counts of again, without its trees.
+        world.roots = {tree["node"]["practice"]: tree["node"]["node_id"] for tree in trees}
 
     @s.when("the Person chooses the Implementation stage beside Discovery in the guidance panel")
     def _(world):
         session = session_of(world)
         session.toggle_guidance("stage", "implementation")
         world.filter_after = session.graph_filter()
-        world.trees = world.data_of(session.graph_trees(paths=LISTED))["trees"]
+        counted = session.graph_violation_totals(list(world.roots.values()))
+        world.totals = {practice: counted[node_id] for practice, node_id in world.roots.items()}
         world.selection = world.data_of(session.guidance_selection())
 
-    @s.then("the Knowledge Graph app reads its practice trees again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice")
+    @s.then("the Knowledge Graph app reads its practice trees again for the node types Implementation adds, every branch it holds read in place, and reads the counts of its entries again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice")
     def _(world):
-        # The graph filter the Knowledge Graph app reads its trees with is the same before and after, every file showing,
-        # so the app reads again on the rules counted, not only on the filter (the page tier proves it reads again).
-        expect((world.filter_before, world.filter_after)).to(equal(({}, {})))
-        expect((world.totals_before, practice_totals_of(world.trees))).to(equal(({"stories": 2, "clean_engineering": 0}, {"stories": 2, "clean_engineering": 1})))
-        expect(practice_counts_of(world.selection)).to(equal(practice_totals_of(world.trees)))
+        # Every file still shows, so the graph filter the Knowledge Graph app reads its trees with names node types alone,
+        # and Implementation adds the types of the code to Discovery's: the app reads its trees again for them, and the
+        # counts of every entry it holds (session.graph_violation_totals); the page tier proves what it reads.
+        expect((set(world.filter_before), set(world.filter_after), set(world.filter_before["types"]) < set(world.filter_after["types"]))).to(equal(({"types"}, {"types"}, True)))
+        expect((world.totals_before, world.totals)).to(equal(({"stories": 2, "clean_engineering": 0}, {"stories": 2, "clean_engineering": 1})))
+        expect(practice_counts_of(world.selection)).to(equal(world.totals))
 
     @s.and_("the practices count the 3 violations between them, each on the one practice whose node holds it, as the session's counts of the practices add up to")
     def _(world):
-        expect((sum(practice_totals_of(world.trees).values()), sum(practice_counts_of(world.selection).values()))).to(equal((3, 3)))
+        expect((sum(world.totals.values()), sum(practice_counts_of(world.selection).values()))).to(equal((3, 3)))
 
 
 @shared_stories.scenario("Count Violations", "A violation of a rule two chosen fidelities carry counts once on its practice")
@@ -264,3 +269,22 @@ def _(s):
         expect((practice_totals_of(world.trees).get("clean_engineering"), practice_counts_of(world.selection).get("clean_engineering"), practice_counted.count(SHARED_RULE))).to(
             equal((len(distinct), len(distinct), 1))
         )
+
+
+@shared_stories.scenario("Count Violations", "Rules turned on or off reads only the counts of the Knowledge Graph")
+def _(s):
+    @s.given("the Person has a branch of checkout-flow's Clean Engineering tree open in the Knowledge Graph app, with Rules off")
+    def _(world):
+        raise NotImplementedError
+
+    @s.when("the Person turns Rules on in the guidance panel, or a check of the rules ends and changes the counts")
+    def _(world):
+        raise NotImplementedError
+
+    @s.then("the Knowledge Graph app reads each entry's count of violations again and draws it, and reads none of its practice trees again")
+    def _(world):
+        raise NotImplementedError
+
+    @s.and_("every branch the Person had open stays open where it was")
+    def _(world):
+        raise NotImplementedError

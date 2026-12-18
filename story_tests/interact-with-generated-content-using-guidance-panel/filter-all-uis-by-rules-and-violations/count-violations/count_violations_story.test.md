@@ -101,7 +101,7 @@ section: body
 
 *Given* checkout-flow's ++live graph++ holds 2 ++violation++s of the Stories story map's rules and 1 of the Clean Engineering code's, every file shows, and the ++Knowledge Graph app++ counts 2 on Stories and none on Clean Engineering while the Person has the Discovery stage alone chosen  
 *When* the Person chooses the Implementation stage beside Discovery in the guidance panel  
-*Then* the Knowledge Graph app reads its practice trees again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice  
+*Then* the Knowledge Graph app reads its practice trees again for the node types Implementation adds, every branch it holds read in place, and reads the counts of its entries again, though every file still shows, and Clean Engineering counts 1, the same count as the session gives the practice  
   *And* the practices count the 3 violations between them, each on the one practice whose node holds it, as the session's counts of the practices add up to
 
 #### Scenario: A violation of a rule two chosen fidelities carry counts once on its practice
@@ -110,3 +110,10 @@ section: body
 *When* the Person opens checkout-flow's practice trees in the ++Knowledge Graph app++  
 *Then* the Clean Engineering model's rules and the code's each count it, since it breaks a rule of each  
   *And* the Clean Engineering practice counts it once, the same count as the session gives the practice
+
+#### Scenario: Rules turned on or off reads only the counts of the Knowledge Graph
+
+*Given* the Person has a branch of checkout-flow's Clean Engineering tree open in the ++Knowledge Graph app++, with Rules off  
+*When* the Person turns Rules on in the guidance panel, or a check of the rules ends and changes the counts  
+*Then* the Knowledge Graph app reads each entry's count of violations again and draws it, and reads none of its practice trees again  
+  *And* every branch the Person had open stays open where it was
