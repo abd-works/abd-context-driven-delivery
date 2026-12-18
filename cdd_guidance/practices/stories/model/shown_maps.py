@@ -25,15 +25,21 @@ WAITED_IN_LINE_SECONDS = 0.5
 
 
 class _Shown:
-    """One map shown, with the graph's count of node and path changes it was made at."""
+    """One map shown, with the graph's count of node and path changes and the change log's last position it was made
+    at."""
 
-    def __init__(self, shown: StoryMap, revision: int) -> None:
+    def __init__(self, shown: StoryMap, revision: int, position: int) -> None:
         self.shown = shown
         self.revision = revision
+        self.position = position
         self.at = time.monotonic()
 
-    def holds(self, revision: int) -> bool:
-        return self.revision == revision and time.monotonic() - self.at < CHECKED_EVERY_SECONDS
+    def holds(self, revision: int, position: int) -> bool:
+        """Whether it is answered again as it is: the graph counted no change and the change log told no edit since it
+        was made, within CHECKED_EVERY_SECONDS. An edit is in the log before its nodes are counted changed, so a page
+        the log told of it reads a map holding it, never the one made before it (2026-12-18: a chat's rename showed 83 s
+        late)."""
+        return self.revision == revision and self.position == position and time.monotonic() - self.at < CHECKED_EVERY_SECONDS
 
 
 class StoryMapCatchingUp(RuntimeError):
@@ -84,12 +90,14 @@ class ShownMaps:
     def shown_for(self, session: Session, made: Callable[[], StoryMap]) -> StoryMap:
         """The map held for session while it still holds, the one made otherwise, or, once the nodes changed and other
         calls held the graph for WAITED_AT_MOST_SECONDS, *StoryMapCatchingUp*."""
-        revision = session.graph.paths.revision
+        revision, position = session.graph.paths.revision, session.graph.changes.last_position
         with self._lock:
             held = self._held.get(session.session_graph)
-        if held is not None and held.holds(revision):
+        if held is not None and held.holds(revision, position):
             return held.shown
-        # A map of the nodes the graph holds now is answered at once during an edit or a read; any other waits for them.
+        # A map of the nodes the graph holds now is answered at once during an edit or a read, saying the older position
+        # it was made at (``StoryMap.position``) when the log told an edit since, which the page reads again past; any
+        # other waits for them.
         unchanged = held is not None and held.revision == revision
         # Named as waiting for the reads while it tries, so a read in the background gives way to it.
         with session.graph.reads.changing.waiting_in_line():
@@ -132,8 +140,8 @@ class ShownMaps:
             if not reads.take_if_free():
                 return None
             try:
-                revision = session.graph.paths.revision
-                return _Shown(made(), revision)
+                revision, position = session.graph.paths.revision, session.graph.changes.last_position
+                return _Shown(made(), revision, position)
             finally:
                 reads.release()
         finally:

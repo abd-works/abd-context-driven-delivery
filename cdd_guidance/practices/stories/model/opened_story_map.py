@@ -2542,6 +2542,8 @@ class UnopenedStoryMap:
     session's stories, keeps no increments, is shown as it was read, and refuses every save."""
 
     file = ""
+    # Shown from no session's graph, so at no position of a change log.
+    shown_at = 0
     refusal = "it was opened from no file"
     text_left = ""
     scenarios_left = ""

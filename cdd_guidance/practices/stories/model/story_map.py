@@ -4857,6 +4857,13 @@ class StoryMap(StoryNode, FormatAdapter):
 
     @property
     @data_field
+    def position(self) -> int:
+        """The session graph's change log's last position when the map was made from the graph: a page told of an edit
+        past it reads the map again until a map holds it (*ShownMaps*); 0 for a map read any other way."""
+        return self.opened.shown_at
+
+    @property
+    @data_field
     def formats(self) -> "FidelitySessionOutput":
         """What the fidelity declaring its file keeps in the session: the formats it offers, and the ones chosen, which
         a save renders beside its file."""

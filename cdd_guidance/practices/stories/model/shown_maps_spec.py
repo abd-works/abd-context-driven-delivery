@@ -132,6 +132,8 @@ class _Graph:
 
     def __init__(self, clock: "_Clock") -> None:
         self.revision = 1
+        # The change log's last position: an edit appends to it before the nodes it changes are counted.
+        self.position = 0
         self.turn = _Lock(clock)
         self.reads = _Lock(clock)
 
@@ -143,7 +145,7 @@ class _Graph:
         holder.name = "orders"
         holder.graph = type("Graph", (), {})()
         holder.graph.paths = type("Paths", (), {"revision": property(lambda _: graph.revision)})()
-        holder.graph.changes = type("Changes", (), {})()
+        holder.graph.changes = type("Changes", (), {"last_position": property(lambda _: graph.position)})()
         holder.graph.changes.taking_turns = graph.turn
         holder.graph.reads = type("Reads", (), {})()
         holder.graph.reads.changing = graph.reads
@@ -190,6 +192,12 @@ with description("the story map the Story UI polls"):
 
         with it("should no longer show the epic"):
             expect(self.shown).to(equal(["Sell Books", "Work In Session"]))
+
+        # 2026-12-18, live: a chat's story.rename was told to the Story UI, whose read 0.2 s later was answered the map
+        # from before the rename, and the rename showed only at the minute's read, 83 s later. The map says the change
+        # log's position it was made at, so a page told of a later edit reads again until a map holds it.
+        with it("should say the change log's position it was made at, past the removal"):
+            expect(StoryMap.open_in_session(call=self.project.call).position).to(equal(self.project.call.session.graph.changes.last_position))
 
     with context("polled again after the nodes changed, while another call reads files into the graph for a moment"):
         with before.all:
@@ -271,6 +279,33 @@ with description("the story map the Story UI polls"):
 
         with it("should answer at once, without waiting for that edit"):
             expect(self.clock.at).to(equal(60))
+
+    # 2026-12-18, live: the change log told a chat's rename while the rename still held the graph's turn and its nodes
+    # counted no change yet; the map shown before it was answered within the time a map is held, saying nothing of being
+    # older than the edit the page was told of, so the rename showed only at the minute's read, 83 s later.
+    with context("polled again within the time a map is held, after an edit the change log tells though the nodes counted no change"):
+        with before.all:
+            _polled_again(self, changed=False)
+            self.graph.position += 1
+            self.shown = self.shown_maps.shown_for(self.graph.session, self.maps)
+
+        with it("should make the map again, holding the edit"):
+            expect(self.shown).to(equal("map 2"))
+
+    with context("polled again after an edit the change log tells, while that edit still holds the turn"):
+        with before.all:
+            _polled_again(self, changed=False)
+            self.graph.position += 1
+            self.graph.turn.held_elsewhere = True
+            self.shown = self.shown_maps.shown_for(self.graph.session, self.maps)
+            self.graph.turn.held_elsewhere = False
+            self.again = self.shown_maps.shown_for(self.graph.session, self.maps)
+
+        with it("should answer the map shown at once, which says the older position it was made at"):
+            expect((self.shown, self.clock.at)).to(equal((self.first, 60)))
+
+        with it("should make the map again once the edit let the turn go"):
+            expect(self.again).to(equal("map 2"))
 
     # From the review of card 15cabd7b3499: the map is stamped with the nodes it was made from, so an edit that lands
     # while it is made is seen by the next poll, never hidden behind a map that looks current.
