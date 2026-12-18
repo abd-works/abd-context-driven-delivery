@@ -14,7 +14,7 @@ import type { SyncedSelection, WindowSync } from '@cdd/harness/windows/window-sy
 import type { FilesPage } from './files-page'
 import type { ChosenNode, EditedNode, FilesStore, PressedPlace } from './files-state'
 import { partKeyOf } from './open-files'
-import { listAnswered, reasonOf } from './reason'
+import { reasonOf } from './reason'
 
 const NO_SOURCE = 'The graph holds no source for this node. Load the graph again if it should.'
 // How many files of a folder's node show open; the rest show their names, to press.
@@ -321,7 +321,7 @@ export class ChosenNodes {
       if (ranges.length) return await this.page.showLines(ranges.map(lines => ({ nodeId, lines })))
       await this.page.open(path)
     } catch (failure) {
-      this.page.notices.fail(`${file} did not open at ${name}: ${reasonOf(failure)}`, 'Opening another file of a node, calling session.graph_node_ranges', { kind: 'file_display' })
+      this.page.notices.fail(`${file} did not open at ${name}: ${reasonOf(failure)}`, 'Opening another file of a node', { kind: 'file_display' })
     }
   }
 
@@ -420,9 +420,8 @@ export class ChosenNodes {
     await Promise.all(this.all.filter(node => node.nodeId === nodeId && !this.page.openFiles.isCollapsed(partKeyOf(node))).map(node => this.readFile(node.path)))
   }
 
-  private async rangesOf(nodeId: string, paths: string[]): Promise<RangeData[]> {
-    if (!paths.length) return []
-    return listAnswered<RangeData>('session.graph_node_ranges', await this.page.session.graphNodeRanges(nodeId, paths))
+  private rangesOf(nodeId: string, paths: string[]): Promise<RangeData[]> {
+    return this.page.nodeSources.rangesOf(nodeId, paths)
   }
 
   // The file at path as the session answers it without the graph, for its comments, the chat's changes and its links.

@@ -7,11 +7,3 @@ export const saidBy = (answer: unknown): string => {
   const error = (answer as { error?: unknown } | null)?.error
   return error !== undefined ? String(error) : JSON.stringify(answer)
 }
-
-// The list a tool answered: none is an empty list, and anything else, such as the text or error a server lane answers
-// for a call it cannot run, is that tool's failure, so the page shows it rather than drawing it as a list.
-export function listAnswered<Item>(tool: string, answer: unknown): Item[] {
-  if (answer === null || answer === undefined) return []
-  if (Array.isArray(answer)) return answer as Item[]
-  throw new Error(`${tool} answered no list: ${saidBy(answer)}`)
-}

@@ -1,5 +1,6 @@
 import { CddCallRefused, type BatchEdit, type CddApi } from '@cdd/cdd-shared'
 import type { EditSending, PageSending, SaidSending, Saving } from '@cdd/harness/graph/drawn-edits'
+import { NodeSources } from '@cdd/harness/graph/node-sources'
 import { NodeTree } from '@cdd/harness/graph/node-tree'
 import { OpenNodesShown, type OpenNodesShared } from '@cdd/harness/graph/open-nodes'
 import type { TreePane, TreeShared, TreeSide } from '@cdd/harness/graph/tree-panes'
@@ -18,7 +19,7 @@ import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import type { ChosenNodes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
-import { listAnswered, reasonOf, saidBy } from './reason'
+import { reasonOf, saidBy } from './reason'
 
 // Which Fix was pressed in the graph view: Fix all names neither, Fix rule the rule, Fix this one the rule and its node.
 export type GraphFix = { rule?: string; nodeId?: string }
@@ -69,6 +70,8 @@ export class FilesGraph {
   private readonly said: SaidSending<ExplorerTrees>
   // The entries the list shows open, kept by the session for the File Explorer's page, apart from the Knowledge Graph's.
   readonly openNodes: OpenNodesShown
+  // Where the session's nodes are, read through the base: the lines a fold-out's node is at.
+  private readonly nodeSources: NodeSources<RangeData, unknown, unknown>
 
   constructor(
     private readonly store: FilesStore,
@@ -90,6 +93,7 @@ export class FilesGraph {
     this.own = NodeTree.fromPage<ChangedNodeData>(page, changes, () => this.session, failed, 'the Files app graph view')
     this.own.progressFrom(this.api, ({ isReading, log }) => this.store.change(({ graph }) => ({ graph: { ...graph, isReading, log } })))
     this.said = page.saidBy(saving => this.store.change(({ graph }) => ({ graph: { ...graph, saving } })))
+    this.nodeSources = new NodeSources(() => this.session)
     this.openNodes = new OpenNodesShown(FILE_EXPLORER_PAGE, () => this.tree, () => this.session, failed, undefined, sharing)
   }
 
@@ -220,11 +224,11 @@ export class FilesGraph {
   // tree opens it; a section a markdown link opens is no node, so its file opens at the lines it names.
   async goToFile(foldOut: SourceCallout): Promise<void> {
     try {
-      const ranges = foldOut.kind === 'section' ? [sectionRange(foldOut)] : listAnswered<RangeData>('session.graph_node_ranges', await this.session.graphNodeRanges(foldOut.id, this.paths))
+      const ranges = foldOut.kind === 'section' ? [sectionRange(foldOut)] : await this.nodeSources.rangesOf(foldOut.id, this.paths)
       if (!ranges.length) return
       await this.showLines(ranges.map(lines => ({ nodeId: foldOut.id, lines })))
     } catch (failure) {
-      this.notices.fail(`The Files app did not open the file of ${foldOut.title}: ${reasonOf(failure)}`, 'Go to file on a fold-out, calling session.graph_node_ranges', { kind: 'file_display' })
+      this.notices.fail(`The Files app did not open the file of ${foldOut.title}: ${reasonOf(failure)}`, 'Go to file on a fold-out', { kind: 'file_display' })
     }
   }
 

@@ -5,7 +5,8 @@ import { EditsMadeElsewhere, GraphChangesFollowed } from '@cdd/harness/graph/gra
 import { NodeTree } from '@cdd/harness/graph/node-tree'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
-import { SessionClientGenerated, type ChangedNodeData, type FileEntryData, type SessionFileData } from '@cdd/space/session/session'
+import { SessionClientGenerated, type AreaNodeData, type ChangedNodeData, type FileEntryData, type NodeSourceData, type RangeData, type SessionFileData } from '@cdd/space/session/session'
+import { NodeSources } from '@cdd/harness/graph/node-sources'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '../source/source-callouts'
@@ -44,6 +45,8 @@ import { reasonOf } from './reason'
 export class FilesPage {
   readonly store = new FilesStore()
   readonly session: SessionClientGenerated
+  // Where the session's nodes are: a node's lines, a file's members and nodes, read through the base.
+  readonly nodeSources: NodeSources<RangeData, NodeSourceData, AreaNodeData>
   // The ticket whose session the page shows, which lists its files and the violations its reports find.
   readonly ticket: TicketClientGenerated
   // Every comment of the session, on lines and on nodes, in the one client every pane and the guidance panel use.
@@ -112,6 +115,7 @@ export class FilesPage {
     this.fixSending = fixSending
     this.refusedEntries.namedBy(this.edits.places)
     this.session = SessionClientGenerated.named(api, link.sessionFile)
+    this.nodeSources = new NodeSources(() => this.session)
     this.ticket = TicketClientGenerated.named(api, link.ticket)
     this.notices = new FilesNotices(this.store, api, fixSending)
     this.foldKeys = new FilesFoldKeys(this.session, this.notices)
