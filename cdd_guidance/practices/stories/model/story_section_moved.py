@@ -87,6 +87,11 @@ class StorySectionMoved:
         return {path for table in self._tables_used() if self._left(table, others) for path in table.targets}
 
     @property
+    def is_only_story(self) -> bool:
+        """Whether the file heads no story but this one, so taking the story out leaves nothing of it."""
+        return self._only_story
+
+    @property
     def own_heading_line(self) -> int:
         """The line (1-based) its own file heads the story at."""
         return len(self._front_matter()) + 1

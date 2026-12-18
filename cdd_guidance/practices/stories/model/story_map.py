@@ -4117,6 +4117,28 @@ class Story(Grounded):
     @mcp
     @agent_tool
     @persisted
+    def remove(self, with_code: bool = False) -> "StoryMap":
+        """Take this story off its story map and out of every other format the session keeps it in: its section of each
+        scenarios file that heads it, or the file when it heads no other story, and each story test of a chosen language
+        that writes it, the whole file when it writes no other story, else the story's block. Save the map and return
+        it. Refused with StoryMapEditRefused when a shared story file holds its scenarios, which the tier files beside it
+        replay: remove each of its scenarios first (scenario.remove); and, unless with_code is true, when one of its own
+        story tests holds a line a person wrote outside its steps, such as a helper or an import, which the refusal
+        names."""
+        opened = self.story_map.opened
+        self._story_tests_before = {format: opened.story_removal_checked(self, format, with_code) for format in self.formats_active if Format(format).is_code}
+        return super().remove()
+
+    def took_over_from(self, edited: PersistentNode) -> None:
+        """Hold the story tests edited, the story a removal was made on, wrote it in before the removal took it off the
+        graph (``remove``), beside its blocks there (``StoryNode.took_over_from``)."""
+        super().took_over_from(edited)
+        if "_story_tests_before" in edited.__dict__:
+            self._story_tests_before = edited.__dict__["_story_tests_before"]
+
+    @mcp
+    @agent_tool
+    @persisted
     def move_scenarios_to(self, into: str) -> "StoryMap":
         """Move this story's scenarios, with its heading and notes, out of the scenarios file of its sub-epic that holds
         them into into, another scenarios file of the same sub-epic's folder or of the story's own folder under it,
@@ -4192,8 +4214,8 @@ class Story(Grounded):
         block of the story (*StoryNamesInCode*), its actor on the comment line that names it, the story rendered through the format's adapter (``rendered_in_code``); a scenario added put in after
         the block of its last scenario in a story test that writes one, whether or not a scenarios file names that
         scenario (``put_in_code``). A move writes nothing in code, which keeps no order of
-        stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
-        left; a move of its scenarios to another scenarios file writes nothing in code either (``writes_edit_in``), since
+        stories; a removal takes away each story test that wrote the story alone, and its block out of one that writes
+        another story too (``OpenedStoryMap.story_taken_out_of_code``); a move of its scenarios to another scenarios file writes nothing in code either (``writes_edit_in``), since
         the move itself gives each story test named for the file it leaves its new name. A move under another epic, or before a story of one, moves its block out of a story test of format it shares with its
         sub-epic's other stories into its own, in the folder its new path names (``story_blocks_moved``); its own folder
         went there when the move was made (``OpenedStoryMap.story_folder_moved``). A story no story test
@@ -4202,14 +4224,17 @@ class Story(Grounded):
         if change.operation in ("move_under", "move_before"):
             self.story_map.opened.story_blocks_moved(self, change.node_path, self.read_path, format)
             return True
+        opened = self.story_map.opened
         if change.operation in ("make_story_test", "remove_story_test"):
-            opened = self.story_map.opened
             if format != change.arguments.get("language", "python"):
                 return True
             if change.operation == "make_story_test":
                 return opened.story_test_made(self, format)
             return opened.story_test_taken_away(self, format, bool(change.arguments.get("with_code", False)))
-        if change.operation in ("remove", "move_scenarios_to"):
+        if change.operation == "remove":
+            files = self.__dict__.get("_story_tests_before", {}).get(format, [])
+            return opened.story_taken_out_of_code(self, format, files, bool(change.arguments.get("with_code", False)))
+        if change.operation == "move_scenarios_to":
             return True
         if change.operation == "rename":
             return self._renamed_in_code(format, change)

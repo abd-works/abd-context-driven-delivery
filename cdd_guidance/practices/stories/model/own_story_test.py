@@ -4,6 +4,8 @@ and what a removal of it would lose."""
 
 from __future__ import annotations
 
+import re
+
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -12,6 +14,12 @@ from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOL
 from cdd_guidance.practices.stories.model.story_test_kept import StoryTestKept
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
 from cdd_guidance.practices.stories.model.story_test_library import LIBRARY_IMPORT
+
+# The calls that hold steps, whose own lines a story test's removal gives up but whose other lines a person wrote.
+_HOLDERS = ("story", "scenario", "background")
+_COMMENT_OPENINGS = ("#", "//", "/*", "*")
+# The import of the story test library in Python, which a story test made now writes too.
+_PYTHON_LIBRARY_IMPORT = re.compile(r"^\s*from\s+story_test\s+import\b")
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
@@ -67,6 +75,24 @@ class OwnStoryTest:
         written = set(lines_with_code(lines))
         given_up = [line for at, line in enumerate(lines) if at in opened or line.strip() in made or at not in written or LIBRARY_IMPORT.search(line)]
         StoryTestKept(lines, [], is_python).refuse_lost(given_up, [call.said or "" for call in calls if call.verb == "scenario"])
+
+    def refuse_lines_outside_steps(self, path: Path, text: str) -> None:
+        """Refuse the removal of text, the story test at path, with its story (*StoryTestLeft*), when it holds a line of
+        code a person wrote outside the steps of its scenarios, such as a helper, an import or a set-up: a line no call of
+        a story, a scenario, a background or a step opens or closes, and no step holds. The code of its steps goes with
+        its scenarios, as a scenario's removal takes it, and so do its comments, such as those naming its epic, its
+        story and its examples, which say nothing the story's removal leaves to keep."""
+        lines = text.splitlines()
+        try:
+            calls = list(every_call(story_calls(text, path.suffix == ".py")))
+        except CodeNotRead as unread:
+            raise StoryTestLeft(f"it does not read as code, so what a person wrote in it is not known: {unread}") from unread
+        line_of = lambda offset: text.count("\n", 0, offset)  # noqa: E731 - the line an offset of text stands on
+        calls_written = {line_of(at) for call in calls for at in (call.start, max(call.start, call.end - 1))}
+        in_steps = {at for call in calls if call.verb not in _HOLDERS for at in range(line_of(call.start), line_of(max(call.start, call.end - 1)) + 1)}
+        for at in lines_with_code(lines):
+            if at not in calls_written and at not in in_steps and not lines[at].lstrip().startswith(_COMMENT_OPENINGS) and not LIBRARY_IMPORT.search(lines[at]) and not _PYTHON_LIBRARY_IMPORT.match(lines[at]):
+                raise StoryTestLeft("which no tool wrote and the removal would lose", at + 1, lines[at].strip())
 
     def other_stories(self, path: Path, text: str) -> list[str]:
         """The name of each other story text, the story test at path, writes."""

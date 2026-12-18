@@ -945,15 +945,58 @@ class OpenedStoryMap(OpenedSections):
             raise StoryMapEditRefused(story, "remove_story_test", f"no story test in {format} writes {story.name}")
         if not story.scenarios:
             raise StoryMapEditRefused(story, "remove_story_test", self._no_scenarios_said(story, ", so what its story test holds that no tool wrote cannot be told"))
-        named ={block.file for block in self.story_names_in(format).last_naming(story.read_path, "")}
-        if shared := sorted({*named, *(file for file in files if SHARED_STORY_FILE in file.rpartition("/")[2])}):
-            raise StoryMapEditRefused(story, "remove_story_test", f"{', '.join(shared)} holds scenarios other files run, which would no longer load: remove each scenario of {story.name} instead (scenario.remove)")
+        self._refused_in_shared_story_files(story, format, files, "remove_story_test", "remove each scenario of {story} instead (scenario.remove)")
         self._story_tests_lose_nobody_s_lines(story, format, files, with_code)
         return self._shown_as_held()
 
-    def _story_tests_lose_nobody_s_lines(self, story: StoryNode, format: str, files: list[str], with_code: bool) -> None:
-        """Refuse (*StoryMapEditRefused*) the removal of files, the story tests of format that write story, when one
-        writes another story too, or, without with_code, holds code or any other line a person wrote. Each is read as
+    def _refused_in_shared_story_files(self, story: StoryNode, format: str, files: list[str], operation: str, instead: str) -> None:
+        """Refuse operation (*StoryMapEditRefused*) when a shared story file of format, among files or naming story's
+        scenarios, holds them: the tier files beside it replay them, and would no longer load; instead says what to do,
+        {story} standing for its name."""
+        named = {block.file for block in self.story_names_in(format).last_naming(story.read_path, "")}
+        if shared := sorted({*named, *(file for file in files if SHARED_STORY_FILE in file.rpartition("/")[2])}):
+            raise StoryMapEditRefused(story, operation, f"{', '.join(shared)} holds scenarios other files run, which would no longer load: {instead.format(story=story.name)}")
+
+    def story_removal_checked(self, story: StoryNode, format: str, with_code: bool) -> list[str]:
+        """Each story test of format, a code format, that writes story, named from the source root, which its removal
+        (``Story.remove``) takes away, or takes the story's block out of when it writes another story too
+        (``story_taken_out_of_code``). Refused (*StoryMapEditRefused*) when a shared story file holds its scenarios, and,
+        without with_code, when one of its own holds code or any other line a person wrote."""
+        files = sorted(self._story_tests_naming(story, format))
+        self._refused_in_shared_story_files(story, format, files, "remove", "remove each scenario of {story} first (scenario.remove), then the story")
+        self._story_tests_lose_nobody_s_lines(story, format, self._own_of(story, format, files), with_code, "remove")
+        return files
+
+    def story_taken_out_of_code(self, story: StoryNode, format: str, files: list[str], with_code: bool) -> bool:
+        """Take each of files, the story tests of format that wrote story before its removal, off the disk when it
+        writes no other story, else the story's block out of it (``StoryNode.taken_out_of_code``), and have the graph read
+        them again. Refused, the files left, when one of its own holds by now what a person wrote and with_code is not
+        given, as ``story_removal_checked`` refuses it: a removal written later, as ``graph.synch`` writes it, never
+        takes away code typed since."""
+        own = self._own_of(story, format, files)
+        self._story_tests_lose_nobody_s_lines(story, format, own, with_code, "remove")
+        texts = self._session.graph.file_texts
+        # A write of one still held would put it back once the writes held are made.
+        texts.write_held()
+        for file in own:
+            texts.take_away(self._root_of_files / file)
+        blocks = [block for held in story._blocks_held(format)[:1] for block in held if block.file not in own]
+        taken = story.taken_out_of_code(blocks)
+        if own:
+            self.story_tests_read_again(own)
+        return taken
+
+    def _own_of(self, story: StoryNode, format: str, files: list[str]) -> list[str]:
+        """The files of files, story tests of format, that write no story but story, as the disk holds them."""
+        test = self._own_story_test(story, format)
+        on_disk = [(file, self._root_of_files / file) for file in files]
+        return [file for file, path in on_disk if long_path(path).exists() and not test.other_stories(path, bytes_on_disk(path).decode("utf-8", "replace").replace("\r\n", "\n"))]
+
+    def _story_tests_lose_nobody_s_lines(self, story: StoryNode, format: str, files: list[str], with_code: bool, operation: str = "remove_story_test") -> None:
+        """Refuse (*StoryMapEditRefused*) operation, the removal of files, the story tests of format that write story,
+        when one writes another story too, or, without with_code, holds code or any other line a person wrote; the code
+        of its steps only when operation removes the story test alone, since a removal of the story takes its steps' code
+        with its scenarios, as a scenario's removal does. Each is read as
         the disk holds it, not as the graph kept it: a person types in an editor without the graph knowing, and the
         removal takes away what the disk holds (card 4cfa9b32546a)."""
         own = self._own_story_test(story, format)
@@ -964,16 +1007,19 @@ class OpenedStoryMap(OpenedSections):
             # The disk, not a text the file waits for nor one it is read as while an edit runs (*FilesWaiting*).
             text = bytes_on_disk(path).decode("utf-8", "replace").replace("\r\n", "\n")
             if others := own.other_stories(path, text):
-                raise StoryMapEditRefused(story, "remove_story_test", f"{file} writes {', '.join(others)} too: remove each scenario of {story.name} instead (scenario.remove)")
+                raise StoryMapEditRefused(story, operation, f"{file} writes {', '.join(others)} too: remove each scenario of {story.name} instead (scenario.remove)")
             if with_code:
                 continue
-            if coded := own.steps_with_code(path, text):
-                raise StoryMapEditRefused(story, "remove_story_test", f"{file} holds the code of {len(coded)} steps, the first '{coded[0]}', which would be lost: ask again with with_code true to remove it too")
+            if operation == "remove_story_test" and (coded := own.steps_with_code(path, text)):
+                raise StoryMapEditRefused(story, operation, f"{file} holds the code of {len(coded)} steps, the first '{coded[0]}', which would be lost: ask again with with_code true to remove it too")
             try:
-                own.refuse_lines_lost(path, text)
+                if operation == "remove":
+                    own.refuse_lines_outside_steps(path, text)
+                else:
+                    own.refuse_lines_lost(path, text)
             except StoryTestLeft as held:
                 where = f"line {held.line}, `{held.call}`, which no tool wrote and the removal would lose" if held.line else held.reason
-                raise StoryMapEditRefused(story, "remove_story_test", f"{file} holds {where}: move what you keep to another file, or ask again with with_code true to remove it too") from held
+                raise StoryMapEditRefused(story, operation, f"{file} holds {where}: move what you keep to another file, or ask again with with_code true to remove it too") from held
 
     def story_test_taken_away(self, story: StoryNode, format: str, with_code: bool) -> bool:
         """Take each story test of format that writes story off the disk, and off the graph; nothing once none does.
@@ -1445,8 +1491,9 @@ class OpenedStoryMap(OpenedSections):
         and they are written on in this file (*OutlineNodeLines* ``taken_out_with_under``), every other line left as it
         was, and the bullet of each story removed out of the increments of the thin slice that delivered or retired it
         (*DeliveredLines* ``removed``), and having the knowledge graph drop those nodes (*MovedInGraph*
-        ``removed``); answer the map as it then holds it. A story's scenarios file is left as it was: what a person
-        wrote of the story there is theirs to keep or delete. A scenario removed from its scenarios file has its own lines
+        ``removed``); answer the map as it then holds it. A story removed leaves each scenarios file that heads it too:
+        its section is taken out, or the file when it heads no other story (``_story_section_taken_out``), so no format
+        draws it again (the person, 2026-12-18). A scenario removed from its scenarios file has its own lines
         taken out there (*ScenarioNodeLines* ``taken_out``), and a step, or a step chained onto one, its own lines
         (``_save_step_removed``, ``_save_continuation_removed``). Refused (``_refused_off_own_lines``) when this file is
         neither, or its graph holds no node of removed read from it. An increment is written in the thin slice
@@ -1495,7 +1542,44 @@ class OpenedStoryMap(OpenedSections):
         also = self._slice_written(lambda lines: lines.removed(on_slice), named=True) if on_slice else None
         if on_slice and also is None:
             self._refused_off_own_lines()
-        return self._save_on_own_lines(LinesEdit(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.read_path), also, kind=EditKind.REMOVAL))
+        headed = sorted(self._scenarios_headings_of(removed) if removed.semantic_type() == "Story" else [], key=lambda heading: heading[1], reverse=True)
+        sections = [(Location(file, line), lambda heading=(file, line): self._story_section_taken_out(removed, heading)) for file, line in headed]
+        saved = self._save_on_own_lines(LinesEdit(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.read_path), also, sections, EditKind.REMOVAL))
+        self._scenarios_files_emptied_taken_away(dict.fromkeys(file for file, _line in headed))
+        return saved
+
+    def _scenarios_headings_of(self, story: StoryNode) -> list[tuple[str, int]]:
+        """Each scenarios file that heads story, named from the source root, and the line it heads it at: the file a
+        node of its path was read from, and each heading the graph keeps of it in another (``headings_of``)."""
+        reading = self._practice.reading
+        nodes = reading.in_graph.nodes_at_path(story.read_path)
+        places = [(node.source.file, node.source.start_line) for node in nodes if node.source is not None]
+        places += [(place.file, place.line) for node in nodes for place in reading.headings_of(node)]
+        return list(dict.fromkeys((file, line) for file, line in places if file.endswith(STORY_FILE_SUFFIXES) and line))
+
+    def _story_section_taken_out(self, story: StoryNode, heading: tuple[str, int]) -> bool:
+        """Take story's section headed at heading, a scenarios file named from the source root and a line, out of that
+        file, with each domain term, Examples table and Background no other story there links (*StorySectionMoved*
+        ``taken_out``), through the lines the graph keeps of the file, so its nodes below move with it and nothing is
+        read again; a file that heads no other story is left with nothing in it, which
+        ``_scenarios_files_emptied_taken_away`` takes away once the removal is saved. Whether it was taken out."""
+        in_graph, texts = self._practice.reading.in_graph, self._session.graph.file_texts
+        lines = list(texts.of(Path(in_graph.source_root) / heading[0]))
+        section = StorySectionMoved("".join(lines), heading[1], (story.read_path.rpartition("/")[0], story.read_path, story.read_path), ("", ""), self._shared_examples(heading[0]))
+        for first, last in [] if section.is_only_story else section.taken_out:
+            lines = lines[:first - 1] + lines[last:]
+        NodeLines(in_graph.file_node(heading[0]), texts).rewrite_file("".join(lines) if not section.is_only_story else "")
+        return True
+
+    def _scenarios_files_emptied_taken_away(self, files: Iterable[str]) -> None:
+        """Take each of files, scenarios files named from the source root, off the disk when a story's removal left it
+        with nothing in it, and have the graph read it again, so it holds no node of a file that is gone."""
+        root = Path(self._practice.reading.in_graph.source_root)
+        emptied = [root / file for file in files if long_path(root / file).exists() and not "".join(self._session.graph.file_texts.of(root / file)).strip()]
+        for file in emptied:
+            self._session.graph.file_texts.take_away(file)
+        if emptied:
+            self._session.session_graph.read_again(emptied)
 
     @property
     def fidelities(self) -> list[FidelityGuidance]:

@@ -2367,8 +2367,9 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
                 expect(([line for line in removed if line], added)).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], [])))
 
-            with it("should leave the story's scenarios file as it was"):
-                expect(self.project.text(SNAPSHOT_SCENARIO_FILE)).to(equal(self.scenarios))
+            # The person, 2026-12-18: a story removed in one format is removed in every other.
+            with it("should take the story's section out of its scenarios file, the other stories kept"):
+                expect(["## Story: Open Story UI Side Panel From Chat Bar" in self.project.text(SNAPSHOT_SCENARIO_FILE), len(self.project.text(SNAPSHOT_SCENARIO_FILE).split("## Story:")) == len(self.scenarios.split("## Story:")) - 1]).to(equal([False, True]))
 
             with it("should answer the map without the story"):
                 expect(lambda: self.project.story_at(self.shown, "Open Story UI Side Panel From Chat Bar")).to(raise_error(LookupError))
