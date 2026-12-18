@@ -5,16 +5,30 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { GuidanceSelectionData } from '@cdd/space/session/session';
 
-import type { PageApi } from './page-api';
-import { PanelCalls } from './panel-calls';
-import { SelectionFollowed } from './selection-followed';
+import type { CddApi } from '@cdd/cdd-shared';
+import { SelectionFollowed, type SelectionCalls } from '@cdd/space/session/selection-followed';
+
+// The page's calls: each made at once, a failure answered as not done, and nothing drawn.
+class PanelCalls implements SelectionCalls {
+  constructor(private readonly told: (failure: string) => void = () => undefined) {}
+  async attempt(_doing: string, call: () => Promise<void>): Promise<boolean> {
+    try {
+      await call();
+      return true;
+    } catch (failure) {
+      this.told(String(failure));
+      return false;
+    }
+  }
+  changed(): void {}
+}
 
 const selection = (version: number) => ({ version, practices: [], rules: [{ key: 'stories', violation_count: version }] }) as unknown as GuidanceSelectionData;
 
 // The session's server: each press answered by the next selection of answers, and the graph filter as Stories alone.
 function sessionServer(...answers: GuidanceSelectionData[]) {
   const post = vi.fn(async (path: string) => (path.endsWith('/graph-filter') ? { practices: ['stories'] } : answers.shift() ?? null));
-  return { post } as unknown as PageApi;
+  return { post } as unknown as CddApi;
 }
 
 describe("The guidance panel's selection", () => {
@@ -43,7 +57,7 @@ describe("The guidance panel's selection", () => {
       vi.useFakeTimers();
       try {
         let reads = 0;
-        const api = { post: vi.fn(async () => { reads += 1; throw new Error('the cdd server is restarting'); }) } as unknown as PageApi;
+        const api = { post: vi.fn(async () => { reads += 1; throw new Error('the cdd server is restarting'); }) } as unknown as CddApi;
         new SelectionFollowed(api, new PanelCalls(() => undefined)).follow({ name: 'graph-fixes' } as never);
         await vi.advanceTimersByTimeAsync(7_000);
         expect(reads).toBe(3);

@@ -9,7 +9,7 @@ import { PanelCalls } from './panel-calls';
 import { PanelFixSending } from './panel-fix-sending';
 import { PanelPanes } from './panel-panes';
 import { PanelPatterns } from './panel-patterns';
-import { SelectionFollowed } from './selection-followed';
+import { SelectionFollowed } from '@cdd/space/session/selection-followed';
 
 // What the guidance panel shows: the sessions a person can open and the one open, the open session's stages, practices
 // and formats, and the panes. Each of them is the domain object's own, read and changed through its generated client;

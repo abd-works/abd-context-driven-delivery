@@ -1,11 +1,16 @@
-import { SessionClientGenerated, type GuidanceSelectionData, type SessionData } from '@cdd/space/session/session';
-import type { SelectionPart } from '@session-practices/guidance-selection-view';
+// The open session's guidance selection as every page follows it, written once here beside the session's generated
+// client, so no app follows it, reads its graph filter or counts its rules itself (card b4ff53a63098, step 5 (b)).
+import type { CddApi } from '../../cdd-shared';
+import { ReadInTurn } from '../../cdd-browser-api';
+import { SessionGraphReads } from '../../harness/graph/session-graph-reads';
+import { SessionClientGenerated, type GuidanceSelectionData, type SessionData } from './session';
 
-import { ReadInTurn } from '@cdd/cdd-browser-api';
-import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads';
-
-import type { PageApi } from './page-api';
-import type { PanelCalls } from './panel-calls';
+// How the page makes a call of the selection and tells it changed: each call made with what it does in words, its
+// failure told by the page and answered as whether it worked, and every change drawn (the guidance panel's PanelCalls).
+export interface SelectionCalls {
+  attempt(doing: string, call: () => Promise<void>): Promise<boolean>;
+  changed(): void;
+}
 
 // The reads of the choice the panes that show the graph wait on, each by what it is, as its failure says it.
 const STAGES_READ = 'Reading the stages and practices';
@@ -41,8 +46,8 @@ export class SelectionFollowed {
   private stagesReads: ReadInTurn | null = null;
 
   constructor(
-    private readonly api: PageApi,
-    private readonly calls: PanelCalls,
+    private readonly api: CddApi,
+    private readonly calls: SelectionCalls,
   ) {}
 
   // The practices on, as one text, so a pane that reads them can tell when they changed; null until they are read.
@@ -72,7 +77,7 @@ export class SelectionFollowed {
   // A press on a stage, practice, collection or format group. The session decides what it changes: a format group is
   // chosen alone, in place of the others, while a pane other than the File Explorer is the parent (Session.toggle_guidance,
   // PaneLayout.chooses_one_format), so a parent chosen in another window or by a chat counts.
-  async toggle(part: SelectionPart, name: string): Promise<void> {
+  async toggle(part: string, name: string): Promise<void> {
     const generation = this.generation;
     await this.calls.attempt(`Changing the ${part} ${name}`, async () => this.accept(await this.sessionClient().toggleGuidance(part, name), generation));
   }

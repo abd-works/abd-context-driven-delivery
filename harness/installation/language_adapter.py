@@ -99,6 +99,10 @@ _CHOSEN_NODES_FILE = f"{_NODE_EDITS_FOLDER}/chosen-nodes.ts"
 _NODE_RULES_FILE = f"{_NODE_EDITS_FOLDER}/node-rules.ts"
 # What a pane shows of its whole reads of the trees and what it wants them read with (TreeReadsShown, treesWantedWith).
 _TREE_READ_SHOWN_FILE = f"{_NODE_EDITS_FOLDER}/tree-read-shown.ts"
+# The open session's guidance selection as every page follows it, with the graph filter and rule counts it narrows every
+# view of the graph to (SelectionFollowed), written beside the session's generated client.
+_SELECTION_FOLLOWED_FILE = "space/session/selection-followed.ts"
+_SESSION_CLASS = "Session"
 _NODE_VIEW = "NodeView"
 # What a page's + calls the sibling a child goes before, as ChildKind.edit takes it, sent as the argument its tool's
 # mark names (*Placed*).
@@ -1630,6 +1634,8 @@ class LanguageAdapters(InstallPlace):
         if any(peer.node_kind for peer in peers.values()):
             named[_NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
             named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _SIBLING_DRAG_FILE, _NODE_ADD_VIEW_FILE, _NODE_GRAPH_VIEWS_FILE, _NODE_EDITS_FILE, _NODE_GRAPH_VIEW_FILE, _NODE_REMOVE_VIEW_FILE, _NODE_NAME_VIEW_FILE, _ROOT_READING_FILE, _ROOT_EDITS_FILE, _ROOT_SHOWN_WHOLE_FILE, _ROOT_NODES_FILE, _SESSION_GRAPH_READS_FILE, _GRAPH_CHANGES_FOLLOWED_FILE, _CHOSEN_NODES_FILE, _NODE_RULES_FILE, _TREE_READ_SHOWN_FILE)})
+            if _SESSION_CLASS in peers:
+                named[_SELECTION_FOLLOWED_FILE] = self._template(_SELECTION_FOLLOWED_FILE)
         named.update(self._practice_kinds(peers))
         for practice, folder in self._practice_folders(peers).items():
             kept = self._kept_view_parts(practice, folder)
