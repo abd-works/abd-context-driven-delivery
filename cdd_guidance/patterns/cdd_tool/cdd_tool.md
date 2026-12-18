@@ -251,12 +251,12 @@ class Session                         // @agent_toolset @language_adapter(langua
 // a person runs the install
 installer = Installer.create(ide, path, repo)
 installer.install()
-  -> McpInstallation.write(tool)      // for each operation annotated @mcp
-  -> CommandInstallation              // for each operation annotated @command
-  -> LanguageAdapters.record(toolset) // for each class annotated @language_adapter
+  -> MCP tool session.choose_workpath = McpInstallation.write(tool)                  // one for each operation annotated @mcp
+  -> .claude/commands/space/session/close-session.md = CommandInstallation.write()   // one for each operation annotated @command
+  -> LanguageAdapters.record(toolset)                                                // for each class annotated @language_adapter
   -> LanguageAdapters.write_all()
-    -> TypeScriptToolset.render()
-    -> TypeScriptViews.render()
+    -> session.ts = TypeScriptToolset.render()         // Session, SessionData, SessionClientGenerated, sessionRoutes, SessionAdapter, SessionEdits
+    -> session-views.tsx = TypeScriptViews.render()    // useSession, SessionViewGenerated
 ```
 
 The person writes only the Python: the class, its operations and properties, and one annotation for each thing they want published. Each annotation says one thing to the installer:
@@ -274,22 +274,20 @@ Nothing generated is edited by hand. Change the Python, install again, and every
 ```realization
 // load: the guidance panel reads the session
 session = SessionClientGenerated.named(api, name)
-session.show()
-  -> POST /session/:session/show                      // browser to the app's server
-  -> SessionAdapter.fromRequest(cdd, request).show()  // sessionRoutes, on the app's server
-    -> CddConnection.call('session.show', { session })
-      -> Session.show()                               // Python, in the cdd server
-  <- SessionData
+SessionData = session.show()
+  -> SessionData = POST /session/:session/show                      // browser to the app's server
+  -> SessionData = SessionAdapter.fromRequest(cdd, request).show()  // sessionRoutes, on the app's server
+    -> SessionData = CddConnection.call('session.show', { session })
+      -> Session = Session.show()                                   // Python, in the cdd server, sent back as the session's data
 ```
 
 ```realization
 // change: the person chooses a workpath
-session.chooseWorkpath(path)
-  -> POST /session/:session/choose-workpath
-  -> SessionAdapter.fromRequest(cdd, request).chooseWorkpath(path)
-    -> CddConnection.call('session.choose_workpath', { session, path })
-      -> Session.choose_workpath(path)                // Python decides, and saves the session's record
-  <- SessionData
+SessionData = session.chooseWorkpath(path)
+  -> SessionData = POST /session/:session/choose-workpath
+  -> SessionData = SessionAdapter.fromRequest(cdd, request).chooseWorkpath(path)
+    -> SessionData = CddConnection.call('session.choose_workpath', { session, path })
+      -> Session = Session.choose_workpath(path)      // Python decides, and saves the session's record
 session.changed(state)
   -> useSession draws the view again
 ```
