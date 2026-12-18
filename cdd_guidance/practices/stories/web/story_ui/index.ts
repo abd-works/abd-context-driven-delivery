@@ -1,4 +1,3 @@
-// The story ui app's presentation of stories nodes, kept by hand: only how that app draws them (a card, a tree line, an icon,
-// the order of children), built on the practice's generated views. It holds nothing yet, so the app draws them as the
-// generated views do; drawing of its own is added here without changing any app's imports.
-export {}
+// The Story UI's presentation of Stories nodes, kept by hand: only how that app draws them (a card, a lane, a field, an
+// icon, the order of children), built on the practice's views. The Story UI imports what it draws with from here.
+export { ShownInput, ShownTextArea, useShownIn, type HoldsWords } from './shown-fields'

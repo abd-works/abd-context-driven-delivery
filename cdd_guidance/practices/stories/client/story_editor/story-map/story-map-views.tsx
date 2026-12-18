@@ -12,8 +12,7 @@ import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stori
 
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { AddedButNotPlaced, StoryMapClient, type Answer } from './story-map-client';
-import { EnteredEdits, onMap } from './story-map-entered-edits';
-import { isNewEntry, ShownInput, ShownTextArea, useShownIn } from './story-map-fields';
+import { EnteredEdits, isNewEntry, onMap } from './story-map-entered-edits';
 import { WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
@@ -48,6 +47,7 @@ import {
 } from './story-map-node-reading';
 import { addedAfter, headedBy, holderOf, reorderIds, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
+import { ShownInput, ShownTextArea, useShownIn } from '@practices/stories/web/story_ui';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
 // page following the open session shows the ticket activated last.

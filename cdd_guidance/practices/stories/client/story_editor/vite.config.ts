@@ -14,7 +14,7 @@ const BOARD = 'http://127.0.0.1:8778'
 const STORY_UI_STORY_TESTS = '../../../../../story_tests/author-story-maps'
 
 // The Stories practice's web package, whose hand-written sub-type of the generated Stories classes the Story UI draws on,
-// with the specs of that sub-type beside it.
+// and the Story UI's presentation of Stories nodes (story_ui/), with the specs of each beside it.
 const STORIES_WEB = '../../web'
 
 // The generated story map classes sit in the Stories practice's web package, and what every practice shares in the
@@ -40,7 +40,7 @@ export default defineConfig({
   test: {
     // The page's own specs, the page-tier story tests of the Story UI's stories in story_tests (*.story.ui.test.tsx;
     // the *.story.ui.spec.ts beside them are Playwright's), and the specs of the Stories web package's sub-type.
-    include: ['**/*.{test,spec}.?(c|m)[jt]s?(x)', `${STORY_UI_STORY_TESTS}/**/*.story.ui.test.tsx`, `${STORIES_WEB}/*.spec.ts`],
+    include: ['**/*.{test,spec}.?(c|m)[jt]s?(x)', `${STORY_UI_STORY_TESTS}/**/*.story.ui.test.tsx`, `${STORIES_WEB}/**/*.spec.{ts,tsx}`],
     environment: 'jsdom',
     // Node 25 and later give every process a localStorage of their own, which is undefined without a file to keep it in
     // and hides jsdom's, so the tests run with it off and read jsdom's.

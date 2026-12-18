@@ -8,6 +8,12 @@ import type { StoryMapData } from '@practices/stories/web/generated/model/story-
 
 import type { Answer, StoryMapClient } from './story-map-client'
 
+// Whether what a person left in a field is an edit to send: it differs from what the map holds and from what they typed
+// there in an edit that was refused, which the field shows until it saves and only Retry sends again, so leaving a
+// refused field untouched sends nothing. Escape in a field puts back what it showed (typed ?? held), the refused words
+// included, since it takes back only what is being typed now.
+export const isNewEntry = (entered: string, held: string, refused: string | undefined): boolean => entered !== held && entered !== refused;
+
 // The page's edit, which shows a change saving and keeps a refused one for Retry.
 export type PageEdit = (change: () => Answer) => Promise<boolean> | void
 

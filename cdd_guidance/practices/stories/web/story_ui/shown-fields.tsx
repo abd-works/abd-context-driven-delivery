@@ -1,12 +1,6 @@
-// The text fields the Story UI's cards, lanes and increments edit a node's words in, and when what a person left in one
-// is an edit to send.
+// The text fields the Story UI's cards, lanes and increments show a node's words in, kept by hand in the Story UI's
+// presentation of Stories nodes: only how a field draws what the map holds while the person is or is not in it.
 import { useCallback, useEffect, useRef } from 'react';
-
-// Whether what a person left in a field is an edit to send: it differs from what the map holds and from what they typed
-// there in an edit that was refused, which the field shows until it saves and only Retry sends again, so leaving a
-// refused field untouched sends nothing. Escape in a field puts back what it showed (typed ?? held), the refused words
-// included, since it takes back only what is being typed now.
-export const isNewEntry = (entered: string, held: string, refused: string | undefined): boolean => entered !== held && entered !== refused;
 
 // A field holds its words as its value, or, content-editable, as its text.
 export type HoldsWords = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
