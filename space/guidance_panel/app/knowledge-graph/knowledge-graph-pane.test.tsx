@@ -12,7 +12,7 @@ import { NO_CHAT_CHOSEN } from '../shared/files/fix-sending';
 import { FilesPage } from '../shared/files/files-page';
 import { linkTo } from '../shared/files/panel-of-files';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
-import { PagelessGraphView } from './graph/pageless-graph-view';
+import { PagelessGraphView } from './graph/graph-view-fixtures';
 import { failures } from './graph/graph-page';
 import type { BatchAnsweredData, ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
 import type { FileEntryData, GuidanceSelectionData } from '@cdd/space/session/session';

@@ -24,7 +24,7 @@ import { ChosenNodesView } from '../../../../space/guidance_panel/app/content-vi
 import { FilesGraphView } from '../../../../space/guidance_panel/app/file-explorer/files-graph-view'
 import { GraphView } from '../../../../space/guidance_panel/app/knowledge-graph/graph/GraphView'
 import { NODE_VIEWS } from '../../../../space/guidance_panel/app/knowledge-graph/graph/practice-node-views'
-import { PagelessGraphView } from '../../../../space/guidance_panel/app/knowledge-graph/graph/pageless-graph-view'
+import { PagelessGraphView } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-view-fixtures'
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'

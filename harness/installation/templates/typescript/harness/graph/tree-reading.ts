@@ -67,11 +67,11 @@ export interface TreeTaken {
   ended(): void;
 }
 
-// The trees session.graph_trees answered, or none for no answer; an answer that names no trees throws, saying what it
-// answered, so a broken answer is told and never shown as an empty graph.
 // What a whole read says once the tree it was out for was let go: no trees, since it holds none.
 const NOTHING_HELD: TreeReadSaid = Object.freeze({ trees: [], rebuiltBecause: '', filesWaiting: 0, page: '', openNodeIds: null });
 
+// The trees session.graph_trees answered, or none for no answer; an answer that names no trees throws, saying what it
+// answered, so a broken answer is told and never shown as an empty graph.
 export function treesAnswered(answer: unknown, page = ''): TreeReadSaid {
   if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '', filesWaiting: 0, page, openNodeIds: null };
   const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown; files_waiting?: unknown; open_node_ids?: unknown };

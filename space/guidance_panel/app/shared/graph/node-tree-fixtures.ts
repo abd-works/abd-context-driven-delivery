@@ -84,7 +84,7 @@ export class HeldBranchReads extends FakeReads {
   }
 }
 
-export const settled =() => new Promise((resolve) => setTimeout(resolve, 0));
+export const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // A tree that reads what a pane joined wants (want), never read yet, counting how many times it read whole; the pane
 // shows while shownPane says so, and counts what counted says.

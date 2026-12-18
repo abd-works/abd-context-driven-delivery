@@ -20,8 +20,8 @@ import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-
 import { SessionCommentsContext } from '../../../../space/guidance_panel/app/shared/files/node-comment-view'
 import { SessionCommentsView } from '../../../../space/guidance_panel/app/shared/files/session-comments-view'
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
-import { PagelessGraphView } from '../../../../space/guidance_panel/app/knowledge-graph/graph/pageless-graph-view'
-import { NodeGraphViews } from '../../../../space/guidance_panel/app/knowledge-graph/graph/node-graph-views'
+import { PagelessGraphView } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-view-fixtures'
+import { NodeGraphViews } from '../../../../space/guidance_panel/app/shared/graph/node-graph-views'
 import { selectLines } from '../monaco-stand-in'
 import { ADD_BOOK_TO_CART, CHECKOUT_CHAT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, ORDER_FILE, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
 
