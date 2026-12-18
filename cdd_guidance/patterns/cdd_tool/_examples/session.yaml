@@ -1,0 +1,149 @@
+# The CDD tool schema filled in for Session, the worked example of cdd_tool.md. Only what that document follows.
+# The app's part is the pattern, not today's code: the guidance panel does not yet draw SessionViewGenerated
+# (Backlog: "Check guidance panel app against CDD tool pattern").
+
+cddApp:
+  name: guidance_panel
+  path: panel/apps/guidance_panel/
+  page: GuidancePage
+  server: server.ts
+
+cddAppPage:
+  name: GuidancePage
+  path: panel/apps/guidance_panel/guidance-page.tsx
+  belongsTo: guidance_panel
+  creates: [SessionClientGenerated]
+  draws: [SessionViewGenerated]
+
+cddAppServer:
+  name: server.ts
+  path: panel/apps/guidance_panel/server.ts | panel/apps/guidance_panel/server/files-routes.ts
+  belongsTo: guidance_panel
+  serves: [sessionRoutes]
+  through: cdd-connection
+
+cddHandWrittenSubType: []     # none for a session today
+
+cddGeneratedFile:
+  - name: session.ts
+    path: "{install}/language-adapters/typescript/space/session/session.ts"
+    language: typescript
+    generatedFrom: Session
+    generatedBy: TypeScriptToolset
+    holds: [SessionClientGenerated, Session, SessionEdits, sessionRoutes, SessionAdapter]
+  - name: session-views.tsx
+    path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
+    language: typescript
+    generatedFrom: Session
+    generatedBy: TypeScriptViews
+    holds: [useSession, SessionViewGenerated]
+
+cddGeneratedViewState:
+  name: useSession
+  belongsTo: session-views.tsx
+  reads: SessionClientGenerated
+
+cddGeneratedView:
+  name: SessionViewGenerated
+  belongsTo: session-views.tsx
+  shows: SessionClientGenerated
+  uses: useSession
+  buildsOn: [cdd-views]
+
+cddGeneratedClient:
+  name: SessionClientGenerated
+  belongsTo: session.ts
+  extends: Session
+  postsTo: sessionRoutes
+
+cddGeneratedModel:
+  name: Session
+  dataType: SessionData
+  belongsTo: session.ts
+  mirrors: Session (space/session/session.py)
+  fields: [title]
+
+cddGeneratedEdits:
+  name: SessionEdits
+  belongsTo: session.ts
+  names: [session.choose_workpath]
+
+cddGeneratedRoutes:
+  name: sessionRoutes
+  belongsTo: session.ts
+  runs: SessionAdapter
+
+cddGeneratedAdapter:
+  name: SessionAdapter
+  belongsTo: session.ts
+  extends: Session
+  calls: [session.show, session.choose_workpath]
+  through: cdd-connection
+
+cddBaseComponent:
+  - name: cdd-connection.ts
+    path: harness/installation/templates/typescript/cdd-connection.ts
+    installedAs: "@cdd/cdd-connection"
+    filledIn: [the checkout's folder, the Python interpreter]
+  - name: cdd-views.tsx
+    path: harness/installation/templates/typescript/cdd-views.tsx
+    installedAs: "@cdd/cdd-views"
+
+cddMcpTool:
+  - name: session.show
+    publishedFrom: Session.show
+    calledBy: [SessionAdapter]
+  - name: session.choose_workpath
+    publishedFrom: Session.choose_workpath
+    calledBy: [SessionAdapter, SessionEdits]
+
+cddDomainClass:
+  name: Session
+  path: space/session/session.py
+  toolset: session
+  languageAdapter: typescript
+  identity: [session_file]
+  belongsTo: space/session
+  buildsOn: [SessionLogTools]
+  operations: [show, choose_workpath, close]
+  dataFields: [title]
+  generates: [session.ts, session-views.tsx]
+
+cddSharedBase:
+  name: SessionLogTools
+  operations: [mark_loop, append_log]
+
+cddAgenticOperation:
+  - name: choose_workpath
+    annotations: ["@mcp", "@agent_tool"]
+    belongsTo: Session
+    publishes: [session.choose_workpath]
+    returns: Session
+  - name: close
+    belongsTo: Session
+    publishes: [session.close, /close-session]
+
+cddDataField:
+  name: title
+  belongsTo: Session
+
+cddDomainModule:
+  name: space/session
+  path: space/session/
+  moduleContext: space/session/.context/module-context.md
+  domainClasses: [Session]
+
+cddInstaller:
+  - name: McpInstallation
+    publishes: [session.show, session.choose_workpath]
+  - name: CommandInstallation
+    publishes: [/close-session]
+  - name: TypeScriptToolset
+    generates: [session.ts]
+  - name: TypeScriptViews
+    generates: [session-views.tsx]
+
+cddCommand:
+  name: close-session
+  path: .claude/commands/space/session/close-session.md
+  publishedFrom: Session.close
