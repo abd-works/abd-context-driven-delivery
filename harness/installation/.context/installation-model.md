@@ -731,7 +731,7 @@ A file destination whose annotation may name what it installs: `@skill("name")`,
 
 ## LanguageAdapter : Annotation
 
-`@language_adapter(language="typescript")` on a toolset: install generates typed code in `{ide}/language-adapters/typescript/` that reaches the toolset's MCP operations from outside Python; `shares_file_views=True` marks the toolset whose client the shared file views read files through.
+`@language_adapter(language="typescript")` on a toolset: install generates typed code in `{ide}/language-adapters/typescript/`, a practice's in `cdd_guidance/practices/<practice>/web/generated/` (*GeneratedPlaces*, *GeneratedWebPackages*), that reaches the toolset's MCP operations from outside Python; `shares_file_views=True` marks the toolset whose client the shared file views read files through.
 
 + LanguageAdapter(language: str, shares_file_views: bool = False)
 ------

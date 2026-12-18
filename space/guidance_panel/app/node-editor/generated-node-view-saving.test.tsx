@@ -4,10 +4,10 @@ import { CddCallRefused } from '@cdd/cdd-shared';
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
 import { EntriesCaughtBy, NodeViewPartsFor, type NodeEntered } from '@cdd/harness/graph/node-view';
 import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits';
-import { EpicClientGenerated, type EpicData } from '@cdd/practices/stories/model/epic';
-import { EpicViewGenerated } from '@cdd/practices/stories/model/epic-views';
-import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map';
-import { StoryMapViewGenerated } from '@cdd/practices/stories/model/story-map-views';
+import { EpicClientGenerated, type EpicData } from '@practices/stories/web/generated/model/epic';
+import { EpicViewGenerated } from '@practices/stories/web/generated/model/epic-views';
+import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map';
+import { StoryMapViewGenerated } from '@practices/stories/web/generated/model/story-map-views';
 
 // Card 2c07e4fa0690: the base every node view sends its edits through lives beside the graph's client (harness/graph),
 // so a practice's generated node view, with no hand code, draws its edits and says Saving, Saved or why an edit was not

@@ -3,13 +3,13 @@
 // and the columns of a scenario's examples. Each is a plain function over the generated data, since each only arranges
 // what the page shows: whether an action is allowed is Python's to decide (epic.move_under, step.edit_keyword refuse
 // what the page's copy only hides), and the page keeps no node objects of its own beside the data.
-import type { EpicData } from '@cdd/practices/stories/model/epic'
-import type { ExampleData } from '@cdd/practices/stories/model/example'
-import type { IncrementData } from '@cdd/practices/stories/model/increment'
-import type { ScenarioData } from '@cdd/practices/stories/model/scenario'
-import type { StepData } from '@cdd/practices/stories/model/step'
-import type { StoryData } from '@cdd/practices/stories/model/story'
-import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
+import type { EpicData } from '@practices/stories/web/generated/model/epic'
+import type { ExampleData } from '@practices/stories/web/generated/model/example'
+import type { IncrementData } from '@practices/stories/web/generated/model/increment'
+import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
+import type { StepData } from '@practices/stories/web/generated/model/step'
+import type { StoryData } from '@practices/stories/web/generated/model/story'
+import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
 import type { Adding } from './story-map-shown-edits'
 

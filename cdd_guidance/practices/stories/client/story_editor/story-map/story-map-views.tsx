@@ -5,10 +5,10 @@
 
 import React, { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
-import type { FormatStateData } from '@cdd/practices/stories/model/story-map';
+import type { FormatStateData } from '@practices/stories/web/generated/model/story-map';
 import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-views';
 import { NodeViewPartsFor, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
-import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
+import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { AddedButNotPlaced, StoryMapClient, type Answer } from './story-map-client';
@@ -18,13 +18,13 @@ import { WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
-import { EpicEdits, type EpicData } from '@cdd/practices/stories/model/epic';
-import { ExampleEdits } from '@cdd/practices/stories/model/example';
-import { IncrementEdits, type IncrementData } from '@cdd/practices/stories/model/increment';
-import { ScenarioEdits, type ScenarioData } from '@cdd/practices/stories/model/scenario';
-import { StepEdits, type StepData } from '@cdd/practices/stories/model/step';
-import { StoryEdits, type StoryData } from '@cdd/practices/stories/model/story';
-import type { StoryMapData } from '@cdd/practices/stories/model/story-map';
+import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic';
+import { ExampleEdits } from '@practices/stories/web/generated/model/example';
+import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment';
+import { ScenarioEdits, type ScenarioData } from '@practices/stories/web/generated/model/scenario';
+import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step';
+import { StoryEdits, type StoryData } from '@practices/stories/web/generated/model/story';
+import type { StoryMapData } from '@practices/stories/web/generated/model/story-map';
 import type { BatchEdit } from '@cdd/cdd-shared';
 import {
   BEING_NAMED,

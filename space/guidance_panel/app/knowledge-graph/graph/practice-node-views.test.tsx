@@ -4,8 +4,8 @@ import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import type { NodeEditing } from './node-graph-view';
 import type { NodeKind } from '@cdd/cdd-node-kinds';
-import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
-import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
+import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
+import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 import { NodeGraphViews } from './node-graph-views';
 import { NODE_VIEWS } from './practice-node-views';
 
@@ -94,7 +94,7 @@ describe('The kinds every practice declares in Python', () => {
 
 // Every *_NODE_KINDS list the install generates for a practice, found by its file name, so a practice added in Python
 // is checked here without anyone listing it (card a79996ef07d3).
-const GENERATED_KINDS = import.meta.glob<Record<string, unknown>>('@cdd/practices/*/*-node-kinds.tsx', { eager: true });
+const GENERATED_KINDS = import.meta.glob<Record<string, unknown>>('@practices/*/web/generated/*-node-kinds.tsx', { eager: true });
 
 // The kinds of each generated list that views draw no node of: a node type none of them registers, or registers as
 // another kind, which the tree, the Node Editor, the File Explorer and the Content Viewer would draw as a plain row.

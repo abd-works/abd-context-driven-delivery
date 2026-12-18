@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, createEvent, fireEvent, render } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
-import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
-import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
+import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
+import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
 import { GraphView } from './GraphView';
 import { NodeGraphViews } from './node-graph-views';

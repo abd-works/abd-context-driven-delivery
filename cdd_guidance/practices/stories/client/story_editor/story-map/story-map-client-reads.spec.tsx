@@ -11,8 +11,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BatchEdit } from '@cdd/cdd-shared'
-import { StoryEdits } from '@cdd/practices/stories/model/story'
-import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
+import { StoryEdits } from '@practices/stories/web/generated/model/story'
+import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
 import { StoryMapApi } from './story-map-api'
 import { StoryMapClient } from './story-map-client'

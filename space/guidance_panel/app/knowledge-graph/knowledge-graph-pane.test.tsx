@@ -1102,7 +1102,7 @@ it('should show each load step while the graph is loading', async () => {
 describe("the Knowledge Graph's pane header", () => {
   async function drawnInPane(): Promise<{ head: HTMLElement; body: HTMLElement }> {
     render(
-      <PaneView pane={{ kind: 'knowledge-graph', title: 'Knowledge Graph', is_in_app: true, is_on: true, is_parent: false }} onMakeParent={() => undefined} onTurnOff={() => undefined}>
+      <PaneView pane={{ kind: 'knowledge-graph', title: 'Knowledge Graph', is_in_app: true, is_on: true, is_parent: false, width: 1 }} onMakeParent={() => undefined} onTurnOff={() => undefined}>
         <PanesOfPage />
       </PaneView>,
     );
@@ -1561,6 +1561,7 @@ function selectionWithRules(version: number, isOn: boolean): GuidanceSelectionDa
     files_shown: 'session',
     rules: [{ key: 'clean_engineering/code', is_on: isOn, violation_count: 0, rules: [{ slug: 'limit-operation-parameters', body: '', is_on: isOn }] }],
     is_cross_file: false,
+    are_rules_counted: true,
     change_count: 0,
     changes_mark: '',
     node_filter: {},

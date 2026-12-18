@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { CddApi } from '@cdd/cdd-shared';
 import type { NodeData } from '@cdd/harness/graph/graph';
-import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
-import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
+import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
+import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 import { NodeGraphViews } from '../knowledge-graph/graph/node-graph-views';
 
 // Card 8acdaf08f351, Edit A Node's Allowed Properties: the Node Editor drew a story from what the graph's tree answers of

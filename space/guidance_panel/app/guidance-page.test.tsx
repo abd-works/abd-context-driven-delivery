@@ -115,7 +115,7 @@ class GuidancePageServer {
   presses = 0;
   // The page's waiting reads of a session's selection, each answered once the selection changes elsewhere.
   waitingReads: { session: string; answered: (selection: GuidanceSelectionData) => void }[] = [];
-  panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind), is_parent: false }));
+  panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind), is_parent: false, width: 0 }));
   // The checkout each call named, beside its path.
   readonly calls: { path: string; project: string | null; body: Record<string, unknown> }[] = [];
   // What a test holds back until it lets it answer, by path, and what it makes fail.

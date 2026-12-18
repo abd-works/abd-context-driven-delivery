@@ -12,10 +12,11 @@ import { wholePageReload } from './server/whole-page-reload';
 
 const resolved = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
-// The generated graph classes and views sit in the install, outside this package, as do the views of the sessions and the
-// panes beside their own classes, so they take React and Monaco from here.
+// The generated graph classes and views sit in the install, and each practice's in its web package, outside this package,
+// as do the views of the sessions and the panes beside their own classes, so they take React and Monaco from here.
 const aliases = {
   '@cdd': resolved('../../../.claude/language-adapters/typescript'),
+  '@practices': resolved('../../../cdd_guidance/practices'),
   '@comment-box': resolved('../../../harness/chat/app/comment-box'),
   '@guidance-app': resolved('../../../harness/guidance/app'),
   '@panes-app': resolved('../../../harness/panes/app'),

@@ -4,7 +4,7 @@
 // edit, which keeps a refused edit for its Retry).
 import { DRAWS_NOTHING, type Drawing, type EditSending } from '@cdd/harness/graph/drawn-edits'
 import type { NodeEntered, NodeEntry } from '@cdd/harness/graph/node-view'
-import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
+import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
 import type { Answer, StoryMapClient } from './story-map-client'
 

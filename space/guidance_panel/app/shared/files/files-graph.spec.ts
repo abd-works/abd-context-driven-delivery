@@ -215,6 +215,7 @@ class FakeFilesServer implements CddApi {
       files_shown: 'session',
       rules: [CODE_RULES].map(key => ({ key, is_on: this.rulesOn.includes(key), violation_count: 0, rules: ACTIVATE_RULES.map(rule => ({ slug: rule.slug, body: '', is_on: this.rulesOn.includes(key) })) })),
       is_cross_file: false,
+      are_rules_counted: true,
       change_count: 0,
       changes_mark: '',
       node_filter: {},

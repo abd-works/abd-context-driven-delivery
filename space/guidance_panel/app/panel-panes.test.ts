@@ -8,7 +8,7 @@ import type { PageApi } from './page-api';
 import { PanelCalls } from './panel-calls';
 import { PanelPanes } from './panel-panes';
 
-const pane = (kind: string, title: string, is_on: boolean): PaneData => ({ kind, title, is_in_app: true, is_on, is_parent: false });
+const pane = (kind: string, title: string, is_on: boolean): PaneData => ({ kind, title, is_in_app: true, is_on, is_parent: false, width: 0 });
 
 // The CDD server's pane layout: the Story UI and the Knowledge Graph app on, the File Explorer off, until a pane is turned.
 // A turn the server answers with a pane is kept, as Pane.turn_on keeps it, so the layout read again holds it; one it

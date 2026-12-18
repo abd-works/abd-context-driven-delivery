@@ -5,11 +5,11 @@
 // node the page still shows as being added, once its add answered.
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { NodeEntry } from '@cdd/harness/graph/node-view'
-import type { IncrementData } from '@cdd/practices/stories/model/increment'
-import type { ScenarioData } from '@cdd/practices/stories/model/scenario'
-import type { StepData } from '@cdd/practices/stories/model/step'
-import type { StoryData } from '@cdd/practices/stories/model/story'
-import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
+import type { IncrementData } from '@practices/stories/web/generated/model/increment'
+import type { ScenarioData } from '@practices/stories/web/generated/model/scenario'
+import type { StepData } from '@practices/stories/web/generated/model/step'
+import type { StoryData } from '@practices/stories/web/generated/model/story'
+import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
 import type { StepKeyword } from './story-map-node-reading'
 

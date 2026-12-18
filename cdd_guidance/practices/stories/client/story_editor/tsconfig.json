@@ -12,6 +12,7 @@
     "types": ["node", "vite/client"],
     "paths": {
       "@cdd/*": ["../../../../../.claude/language-adapters/typescript/*"],
+      "@practices/*": ["../../../../../cdd_guidance/practices/*"],
       "react": ["./node_modules/@types/react"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
       "@monaco-editor/react": ["./node_modules/@monaco-editor/react"],

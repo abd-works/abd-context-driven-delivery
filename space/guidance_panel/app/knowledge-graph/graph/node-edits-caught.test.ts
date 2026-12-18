@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import type { NodeEntered } from '@cdd/harness/graph/node-view';
-import { STORIES_NODE_KINDS } from '@cdd/practices/stories/stories-node-kinds';
-import { StoriesNodeViewGenerated } from '@cdd/practices/stories/stories-node-view';
+import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
+import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 import { added, childAddings, moved, removed, renamed } from './node-edits';
