@@ -1454,6 +1454,15 @@ describe('the Knowledge Graph while the graph has not read everything', () => {
     await openPane(user);
     expect((await screen.findByText('12 files are not read yet')).className).toBe('load-said');
   });
+
+  it('should keep the place of what the load said when it said nothing, so the tree under it does not move', async () => {
+    const user = userEvent.setup();
+    await openPane(user);
+    await screen.findByText('stories');
+    const said = document.querySelector('.explore-knowledge-graph > .knowledge-graph-explorer > p.load-said[role="status"]');
+    expect(said).not.toBeNull();
+    expect(said?.textContent?.trim()).toBe('');
+  });
 });
 
 it('should load the graph again when the practices on in the guidance panel change', async () => {

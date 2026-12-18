@@ -69,7 +69,8 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
             </button>
           </p>
         ) : null}
-        {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
+        {/* Always drawn, and kept while the graph is read again, so the tree under it never moves (the person, 2026-12-17). */}
+        <p className="load-said" role="status">{status.said}</p>
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <SavingView saving={filter.saving} />
         <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.nodeChanged(nodeId, node), removed: (node) => nodes.nodeRemoved(node), caught }} />
