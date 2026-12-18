@@ -4,9 +4,12 @@
 // again and repeats it, so the node it names by path is found where the graph holds it now. While an edit is under way
 // the page's reads wait (RootReadCalls.editing). Written by the CDD installer into the language adapters from
 // harness/installation/templates/typescript/harness/graph/root-edits.ts: change the template, not this.
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
-import type { RootReadApi, RootReadCalls } from './root-reading';
+import type { FailureFixData } from '../../cdd-page-failures';
+import type { NodePlaces } from './drawn-edits';
+import type { RefusedEntries } from './node-view';
+import { useRootReading, type RootFollowing, type RootRead, type RootReadApi, type RootReadCalls, type RootReadFailures, type RootShown } from './root-reading';
 
 // An edit a view makes: a call on a node, or on the root, that answers the root as its file now holds it; none when
 // it was refused, the refusal shown already.
@@ -76,4 +79,46 @@ export function useRootEdits<Api extends RootReadApi, Root extends RootEdited<Ro
   const retryOf = (failure: string | null) => (refused && refused.failure === failure ? () => repeat(refused.change) : null);
   const repeatOnceServerAnswers = refused && repeated.isServerAway(refused.failure) ? () => void repeat(refused.change) : null;
   return { edit, retryOf, repeatOnceServerAnswers };
+}
+
+// Where a page's failures go, as its failure band shows them: the failure shown and the fix a chat is making of it, both
+// heard as they change; whether the person sent it to the chat already; and sending it to the chat again.
+export interface RootPageFailures extends RootReadFailures {
+  readonly fix: FailureFixData | null;
+  readonly isSentByHand: boolean;
+  readonly subscribe: (listener: () => void) => () => void;
+  sendShownToChat(): Promise<void>;
+}
+
+// What a page's reads and edits share, made once for its failures, with what the person typed in every refused edit on
+// the page's node views (RefusedEntries).
+export interface RootPageCalls<Api extends RootReadApi> extends RootReadCalls<Api> {
+  failures: RootPageFailures;
+  refusedEntries: RefusedEntries;
+}
+
+// The page of a root shown whole, the same for every practice's page that shows one: the root read as reading says,
+// its edits made and repeated as repeated says, and what its failure band offers: the failure shown and its fix, a
+// Retry that saves a refused edit again or reads a failed read again, sending the failure to the chat again, and
+// dismissing it, which lets go of what the person typed in every edit it refused, each field showing the root again.
+// What the person typed in a refused edit follows its node where an answer moves it (the root's record of places).
+export function useRootPage<Api extends RootReadApi, Root extends RootShown<Root, Started> & RootEdited<Root> & { readonly places: NodePlaces }, Changed extends { practice: string }, Started = unknown>(
+  file: string | null,
+  calls: RootPageCalls<Api>,
+  reading: RootRead<Api, Root>,
+  repeated: RootEditsRepeated<Root>,
+  following: RootFollowing<Api, Changed> | null,
+) {
+  const { failures, refusedEntries, serverAnswered } = calls;
+  const failure = useSyncExternalStore(failures.subscribe, () => failures.shown);
+  const fix = useSyncExternalStore(failures.subscribe, () => failures.fix);
+  const sentToChat = useSyncExternalStore(failures.subscribe, () => failures.isSentByHand);
+  const { root, failedRead, catchingUp, followed, readAgain } = useRootReading(file, calls, reading, following);
+  const { edit, retryOf, repeatOnceServerAnswers } = useRootEdits(root, calls, repeated);
+  useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
+  useEffect(() => (root ? refusedEntries.namedBy(root.places) : undefined), [root, refusedEntries]);
+  const retry = retryOf(failure) ?? (failure !== null && failure === failedRead ? readAgain : null);
+  const sendToChat = () => void failures.sendShownToChat();
+  const dismissFailure = () => { failures.dismiss(); refusedEntries.letGo(); };
+  return { root, failure, fix, edit, retry, sendToChat, sentToChat, catchingUp, dismissFailure, refusedEntries, followed };
 }

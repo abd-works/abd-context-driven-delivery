@@ -3,11 +3,13 @@
 // where the Story UI's vitest runs it (panel/apps/story_ui: npx vitest run ../../../cdd_guidance/practices/stories/web), since
 // the template folder holds no examples; the page's own edits, refusals and Retry are driven through the page in
 // story-map-client.spec.tsx.
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { useRootEdits, type RootEdited, type RootEditsRepeated } from '@cdd/harness/graph/root-edits'
-import type { RootReadCalls, RootReadFailures } from '@cdd/harness/graph/root-reading'
+import type { NodePlaces } from '@cdd/harness/graph/drawn-edits'
+import type { RefusedEntries } from '@cdd/harness/graph/node-view'
+import { useRootEdits, useRootPage, type RootEdited, type RootEditsRepeated, type RootPageFailures } from '@cdd/harness/graph/root-edits'
+import { EditsMadeOnPage, type RootRead, type RootReadCalls, type RootReadFailures } from '@cdd/harness/graph/root-reading'
 
 class Root implements RootEdited<Root> {
   readonly isSavingAny = false
@@ -145,5 +147,64 @@ describe('a page editing the root it shows whole', () => {
       await act(async () => { await result.current.edit(async () => { during = calls.editing.current; return root }) })
       expect([during, calls.editing.current]).toEqual([true, false])
     })
+  })
+})
+
+// The base's page of a root shown whole (useRootPage): the root read, its edits, and what the failure band offers, the
+// same for every practice's page; the Story UI's (useStoryMapPage) is only its reads, edits and calls.
+describe('a page of a root shown whole with a failure shown', () => {
+  class PageRoot extends Root {
+    readonly file = 'map.md'
+    readonly position = 0
+    readonly session = 'session'
+    readonly practice = 'stories'
+    readonly editsMade = new EditsMadeOnPage()
+    readonly places = { following: () => () => {} } as unknown as NodePlaces
+    readStarting(): number { return 0 }
+    override async show(): Promise<PageRoot> { this.shows += 1; return this }
+  }
+  const repeatedOnPage: RootEditsRepeated<PageRoot> = { page: 'the page', repeatedAfter: (_thrown, change) => change, isServerAway: () => false }
+
+  const pageCalls = () => {
+    const said = { sent: 0, letGo: 0 }
+    const listeners = new Set<() => void>()
+    const failures: RootPageFailures & { shown: string | null } = {
+      ...failuresShown(),
+      fix: null,
+      isSentByHand: false,
+      subscribe: (listener) => { listeners.add(listener); return () => void listeners.delete(listener) },
+      sendShownToChat: async () => { said.sent += 1 },
+    }
+    failures.fail = (reason) => { failures.shown = reason; listeners.forEach(each => each()) }
+    failures.failWith = (thrown) => failures.fail((thrown as Error).message, '')
+    failures.dismiss = () => { failures.shown = null; listeners.forEach(each => each()) }
+    const refusedEntries = { namedBy: () => () => {}, letGo: () => { said.letGo += 1 } } as unknown as RefusedEntries
+    return { said, failures, calls: { ...callsWith(failures), failures, refusedEntries } }
+  }
+
+  it('should offer reading the root again as the Retry of a read that failed', async () => {
+    const { calls } = pageCalls()
+    let reads = 0
+    const reading: RootRead<{ catchingUp: string | null }, PageRoot> = { read: async () => { reads += 1; if (reads === 1) throw new Error('fetch failed'); return new PageRoot() }, what: 'the map', page: 'the page' }
+    const { result } = renderHook(() => useRootPage('map.md', calls, reading, repeatedOnPage, null))
+    await waitFor(() => expect(result.current.retry).not.toBeNull())
+    await act(async () => { result.current.retry?.() })
+    await waitFor(() => expect(reads).toBe(2))
+  })
+
+  it('should let go of what the person typed in every refused edit once the failure is dismissed', async () => {
+    const { said, calls } = pageCalls()
+    const reading: RootRead<{ catchingUp: string | null }, PageRoot> = { read: async () => new PageRoot(), what: 'the map', page: 'the page' }
+    const { result } = renderHook(() => useRootPage('map.md', calls, reading, repeatedOnPage, null))
+    act(() => { calls.failures.fail('refused', ''); result.current.dismissFailure() })
+    expect([said.letGo, calls.failures.shown]).toEqual([1, null])
+  })
+
+  it('should send the failure shown to the chat again', async () => {
+    const { said, calls } = pageCalls()
+    const reading: RootRead<{ catchingUp: string | null }, PageRoot> = { read: async () => new PageRoot(), what: 'the map', page: 'the page' }
+    const { result } = renderHook(() => useRootPage('map.md', calls, reading, repeatedOnPage, null))
+    act(() => { result.current.sendToChat() })
+    expect(said.sent).toBe(1)
   })
 })
