@@ -60,7 +60,7 @@ space.session  (cddDomainModule)  space/session/
 panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area
 ├─ panes  knowledge_graph, file_explorer, content_viewer, story_ui
 ├─ page  GuidancePage  (cddAppPage)
-│  ├─ creates  → SessionClientGenerated   (link into the tool's hierarchy)
+│  ├─ instantiates  → SessionClientGenerated   (link into the tool's hierarchy)
 │  └─ draws  → SessionViewGenerated
 └─ server  answer  (cddAppServer)
    ├─ serves  → sessionRoutes

@@ -47,10 +47,10 @@ cddAppPage:
   - path: "panel/apps/{app}/{file}.tsx"    # the file that holds it: a constraint, not a node
   - name: string
   - belongsTo: cddApp [1]    # from the base type: narrowed, what holds it must be this type
-  - creates: cddGeneratedClient | cddHandWrittenClient [1..*]    # it makes one object of the far end
+  - instantiates: cddGeneratedClient | cddHandWrittenClient [1..*]    # it makes one object of the far end (new, or .named(api, ...))
   - draws: cddGeneratedView | cddHandWrittenView [1..*]    # it places the far end in a pane
   where:
-    - it creates one generated client object for each domain object it shows, with {Object}ClientGenerated.named(api, ...)
+    - it instantiates one generated client object for each domain object it shows, with {Object}ClientGenerated.named(api, ...)
     - it passes that object as client to the view it draws in a pane
     - it calls no operation that reads a domain object, since the view reads
     - it keeps no copy of a domain object's data
@@ -84,7 +84,7 @@ cddHandWrittenClient:
   - usedBy: cddAppPage [1..*]    # the app pages that create or draw it
   where:
     - it holds UI logic the generator cannot produce and several apps need, written once
-    - an app creates it in place of the generated client it extends
+    - an app instantiates it in place of the generated client it extends
 
 cddHandWrittenView:
   # recognised by: a component that wraps a cddGeneratedView, drawing it with fields or operations of its own, written beside the
