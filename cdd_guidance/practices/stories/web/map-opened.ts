@@ -292,7 +292,7 @@ export class MapOpenedKept {
       const [openedOn, closedOn] = [opened.filter(handsOn), closed.filter(handsOn)]
       if (openedOn.length || closedOn.length) sharing?.shareOpened(openedOn, closedOn)
     }
-    const shared: OpenNodesShared | null = sharing ? { shared: handedOn } : null
+    const shared: OpenNodesShared | null = sharing ? { opened: handedOn } : null
     return new PageOpenNodes(page, this.sentTo, this.failed, this.pause, () => shared)
   }
 }

@@ -1,7 +1,7 @@
 import { CddCallRefused, type BatchEdit, type CddApi } from '@cdd/cdd-shared'
 import type { EditSending, PageSending, SaidSending, Saving } from '@cdd/harness/graph/drawn-edits'
 import { NodeTree } from '@cdd/harness/graph/node-tree'
-import { OpenNodesShown } from '@cdd/harness/graph/open-nodes'
+import { OpenNodesShown, type OpenNodesShared } from '@cdd/harness/graph/open-nodes'
 import type { TreePane, TreeShared, TreeSide } from '@cdd/harness/graph/tree-panes'
 import type { TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/tree-reading'
 import type { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
@@ -83,12 +83,14 @@ export class FilesGraph {
     changes: GraphChangesFollowed<ChangedNodeData>,
     // The page's tree (FilesPage.tree), which the Knowledge Graph's pane joins and the list shares while one read serves both.
     private readonly pageTree: NodeTree<ChangedNodeData>,
+    // The File Explorer's window, which hands the entries the list opens and closes to the windows synced with it.
+    sharing: () => OpenNodesShared,
   ) {
     const failed = (reason: string, doing: string) => this.notices.fail(`The Files app did not read the session's graph: ${reason}`, doing, { kind: 'graph_view' })
     this.own = NodeTree.fromPage<ChangedNodeData>(page, changes, () => this.session, failed, 'the Files app graph view')
     this.own.progressFrom(this.api, ({ isReading, log }) => this.store.change(({ graph }) => ({ graph: { ...graph, isReading, log } })))
     this.said = page.saidBy(saving => this.store.change(({ graph }) => ({ graph: { ...graph, saving } })))
-    this.openNodes = new OpenNodesShown(FILE_EXPLORER_PAGE, () => this.tree, () => this.session, failed)
+    this.openNodes = new OpenNodesShown(FILE_EXPLORER_PAGE, () => this.tree, () => this.session, failed, undefined, sharing)
   }
 
   // The tree the list shows now: the page's while it shares it, else its own.

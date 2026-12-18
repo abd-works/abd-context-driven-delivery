@@ -11,8 +11,6 @@ import type { TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/tree-reading
 import type { LoadStatus } from './load-status';
 import { sync } from '../graph/graph-page';
 
-// The nodes this window opened and closed, handed to the windows synced with it through the hub.
-const OPENED_SHARED = { shared: (opened: string[], closed: string[]) => sync.opened(opened, closed) };
 
 // What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
 // node is in it.
@@ -203,7 +201,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     },
     failed: (reason, doing) => failures.fail(reason, doing),
     // The nodes a person opens and closes are handed to the windows synced with this one (card 1a0d457442ba).
-    openNodes: new OpenNodesShown(KNOWLEDGE_GRAPH_PAGE, () => treeNow.current, () => sourceNow.current.session, (reason, doing) => failures.fail(reason, doing), undefined, () => OPENED_SHARED),
+    openNodes: new OpenNodesShown(KNOWLEDGE_GRAPH_PAGE, () => treeNow.current, () => sourceNow.current.session, (reason, doing) => failures.fail(reason, doing), undefined, () => sync),
   };
   const filter: ExplorerFilter = new ExplorerFilter({
     saving,

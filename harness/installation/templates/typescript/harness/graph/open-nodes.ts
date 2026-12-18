@@ -20,10 +20,10 @@ export interface OpenNodesTree {
   openBranch(nodeId: string, openedOn?: string): Promise<void>;
 }
 
-// What hands the nodes a page opened and closed to the panes synced with it, such as its window of the windows hub,
-// which opens and closes them there too (card 1a0d457442ba); none while the page shares them with no pane.
+// What hands the nodes a page opened and closed to the panes synced with it, such as its window of the windows hub
+// (WindowSync), which opens and closes them there too (card 1a0d457442ba); none while the page shares them with no pane.
 export interface OpenNodesShared {
-  shared(opened: string[], closed: string[]): void;
+  opened(opened: string[], closed: string[]): void;
 }
 
 // How long the person pauses, in milliseconds, before the nodes opened and closed since the last pause are sent together.
@@ -261,7 +261,7 @@ export class PageOpenNodes {
     const closed = [...this.#sharedClosed];
     this.#sharedOpened.clear();
     this.#sharedClosed.clear();
-    if (opened.length || closed.length) this.sharing()?.shared(opened, closed);
+    if (opened.length || closed.length) this.sharing()?.opened(opened, closed);
   }
 
   // Tells every listener the page draws differently, such as a branch that began or ended being read, though no node

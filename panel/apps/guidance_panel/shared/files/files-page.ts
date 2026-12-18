@@ -126,7 +126,7 @@ export class FilesPage {
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
     this.changes = new GraphChangesFollowed(() => this.session, (reason, doing) => this.notices.fail(reason, doing, { kind: 'graph_view' }), 'the Graph app')
     this.tree = NodeTree.fromPage<ChangedNodeData>(this.edits, this.changes, () => this.session, (reason, doing) => this.notices.fail(reason, doing, { kind: 'graph_view' }), "the Graph app's tree")
-    this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), fixSending, this.edits, this.changes, this.tree)
+    this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), fixSending, this.edits, this.changes, this.tree, () => this.sync)
     this.nodes = new ChosenNodes(this, showViewer, showEditor)
     this.shownContent = new ShownContentFollowed(this)
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
@@ -174,9 +174,12 @@ export class FilesPage {
   // page's panes share it: the File Explorer marks the files that hold it (markFilesOf). Answers what leaves them.
   joinWindows(): () => void {
     const stopSelection = this.sync.onSelection((selection, window) => (isPaneOfThisPage(window) ? this.markFilesOf(selection) : this.followSelection(selection)))
+    // The nodes another window opened and closed open and close in the list too, both ways (card 1fdf43015170).
+    const stopOpened = this.sync.onOpened(({ opened, closed }) => this.graph.openNodes.followed(opened, closed))
     const leave = this.sync.start()
     return () => {
       stopSelection()
+      stopOpened()
       leave()
     }
   }

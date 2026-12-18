@@ -132,7 +132,7 @@ describe('the nodes a page synced with other panes opens and closes', () => {
   // What shares a page's opens and closes with the panes synced with it, keeping each change handed to it.
   const sharing = () => {
     const shared: [string[], string[]][] = []
-    return { shared, sharer: { shared: (opened: string[], closed: string[]) => void shared.push([opened, closed]) } }
+    return { shared, sharer: { opened: (opened: string[], closed: string[]) => void shared.push([opened, closed]) } }
   }
   const syncedPage = (kept = session()) => {
     const { shared, sharer } = sharing()
