@@ -183,6 +183,34 @@ with description("an example row of a table") as self:
             expect(Example("late", {"reason": "late", "group": "Refunds"}).table_cells).to(equal({"example": "late", "reason": "late", "group": "Refunds"}))
 
 
+# F8 of the judge of card 1fdf43015170: a step written with `*` or a word its line may not open with went to the Story
+# UI's keyword list as it was written, which shows its first choice while Python says otherwise.
+with description("the keyword a Step is shown with") as self:
+    with context("written with a keyword its line may open with, in any case"):
+        with it("should be the one its line writes"):
+            step = Step("the cart is empty", StepType.GIVEN, 1)
+            step.keyword = "when"
+            expect(step.allowed_keyword).to(equal("When"))
+
+    with context("of a scenario, written with *"):
+        with it("should give the keyword of its type, which it continues"):
+            step = Step("the cart is empty", StepType.WHEN, 1)
+            step.keyword = "*"
+            expect(step.allowed_keyword).to(equal("When"))
+
+    with context("chained onto a step, written with a word its line may not open with"):
+        with it("should give And, the keyword a line chained onto a step continues it with"):
+            chained = Step("a book is in the cart", StepType.GIVEN, 1).continue_with("Dado", "a book is in the cart")
+            expect(chained.allowed_keyword).to(equal("And"))
+
+    # The screen spec of story_file_spec.py: a browser story test writes And on a step of its scenario.
+    with context("of a scenario, written with And as a story test writes it"):
+        with it("should give the keyword of its type, and keep the And its line writes"):
+            step = Step("the Verify ID step shows", StepType.THEN, 4)
+            step.keyword = "And"
+            expect((step.allowed_keyword, step.keyword)).to(equal(("Then", "And")))
+
+
 with description("a Scenario") as self:
     with it("should report itself as a leaf StoryNode"):
         scenario = Scenario("Submit transfer before cutoff", 1)

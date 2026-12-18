@@ -2189,13 +2189,26 @@ class Step(CodeHeld):
         return counted(len(self._ands), "step chained onto it", "steps chained onto it") if self._ands else ""
 
     @property
-    @data_field
     def keyword(self) -> str:
-        """Gherkin keyword on the line: Given, When, Then, And, or But."""
+        """Gherkin keyword on the line, as its line writes it: Given, When, Then, And, or But, which every format writes
+        the step with; a story test may write And on a step of its scenario."""
         if self._keyword:
             return self._keyword[0].upper() + self._keyword[1:].lower()
         value = getattr(self.step_type, "value", self.step_type)
         return str(value).capitalize()
+
+    @property
+    @data_field(key="keyword")
+    def allowed_keyword(self) -> str:
+        """The keyword a page shows the step with, always one of its ``keywords_allowed``, which ``edit_keyword``
+        takes: its own; for a line written with ``*``, a word it may not open with, or And on a step of its scenario as
+        a story test writes it, the keyword it continues: And for a line chained onto a step, the keyword of its type
+        for a step of its scenario (seventh judge of card 1fdf43015170, F8)."""
+        allowed = self.keywords_allowed
+        if self.keyword in allowed:
+            return self.keyword
+        typed = str(getattr(self.step_type, "value", self.step_type)).capitalize()
+        return typed if typed in allowed else allowed[0]
 
     @keyword.setter
     def keyword(self, word: str) -> None:
