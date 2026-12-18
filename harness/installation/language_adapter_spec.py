@@ -751,6 +751,8 @@ with description("a language adapter"):
                 "cdd_guidance.practices.stories.model.story_map:Epic",
                 "cdd_guidance.practices.stories.model.story_map:Story",
                 "cdd_guidance.practices.stories.model.story_map:Scenario",
+                "cdd_guidance.practices.stories.model.story_map:Step",
+                "cdd_guidance.practices.stories.model.story_map:Increment",
                 "cdd_guidance.practices.ux.model.nodes:Region",
                 "cdd_guidance.practices.ddd.model.nodes:ContextMapping",
                 "harness.graph.graph:Graph",
@@ -766,6 +768,8 @@ with description("a language adapter"):
             self.story_map = _generated(self.web, "stories", "model/story-map-views.tsx")
             self.story = _generated(self.web, "stories", "model/story-views.tsx")
             self.scenario = _generated(self.web, "stories", "model/scenario-views.tsx")
+            self.step = _generated(self.web, "stories", "model/step-views.tsx")
+            self.increment = _generated(self.web, "stories", "model/increment-views.tsx")
             self.region = _generated(self.web, "ux", "model/region-views.tsx")
             self.stories = _generated(self.web, "stories", "stories-node-kinds.tsx")
             self.graph_folder = out / _ADAPTERS / "harness/graph"
@@ -874,6 +878,15 @@ with description("a language adapter"):
 
             with it("should name the fields its edit_field writes"):
                 expect(self.epic).to(contain("  editableFields: ['estimate'],\n"))
+
+            with it("should name each list of its data that holds the nodes under it, with the types of node each holds, as an epic's sub-epics and stories"):
+                expect(self.epic).to(contain("  childLists: { epics: ['Epic', 'SubEpic'], stories: ['Story'] },\n"))
+
+            with it("should name a step's chained steps as a list of steps, by the types a step is held as"):
+                expect(self.step).to(contain("  childLists: { ands: ['Given', 'When', 'Then'] },\n"))
+
+            with it("should name each list that names nodes held elsewhere apart, as an increment's stories"):
+                expect(self.increment).to(contain("  childLists: {},\n  referenceLists: ['stories'],\n"))
 
             with it("should draw the node with its view, leaving out each operation the tree offers beside it"):
                 expect(self.epic).to(contain("operations={offeredBeside('moveBefore', 'moveUnder', 'newEpic', 'newStory', 'remove', 'rename')}"))
@@ -1036,7 +1049,7 @@ with description("a language adapter"):
 
         with description("each practice's kinds"):
             with it("should list the kind of each node class of the practice"):
-                expect(self.stories).to(contain("export const STORIES_NODE_KINDS: NodeKind[] = [epicKind, scenarioKind, storyKind, storyMapKind]"))
+                expect(self.stories).to(contain("export const STORIES_NODE_KINDS: NodeKind[] = [epicKind, incrementKind, scenarioKind, stepKind, storyKind, storyMapKind]"))
 
         with context("the two kinds of generated view"):
             with context("with an object the knowledge graph holds no node of, as a session"):

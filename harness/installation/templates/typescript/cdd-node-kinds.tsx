@@ -34,7 +34,10 @@ export type ChildKind = { label: string; edit: (place: NodePlace, name: string, 
 // What a practice node class declares in Python, generated beside its views: the name its tools are published under,
 // the types of graph node they take, how to build its client and draw its whole view, the children it adds, the types
 // it moves under with the edit that moves it there, sent as its move_under takes the parent, and the fields its
-// edit_field writes.
+// edit_field writes; and the lists of its data that hold the nodes under it, each with the types of graph node it holds
+// (childLists, an epic's { epics: ['Epic', 'SubEpic'], stories: ['Story'] }), and those that name nodes held in full
+// elsewhere by their identity alone (referenceLists, an increment's stories), so a page draws a node added or moved in
+// the list Python holds it in and guesses none.
 export type NodeKind = {
   tools: string
   nodeTypes: string[]
@@ -44,6 +47,8 @@ export type NodeKind = {
   movableUnder: string[]
   moveUnder?: (place: NodePlace, parent: NodePlace) => BatchEdit
   editableFields: string[]
+  childLists: Record<string, string[]>
+  referenceLists?: string[]
 }
 
 // Draws nothing in place of each operation a page already offers beside the view, such as the tree's rename, remove,

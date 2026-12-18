@@ -35,7 +35,7 @@ class BookEdits {
   remove() { return bookEdits(this.file, this.readPath).remove() }
 }
 const kind = (tools: string, nodeTypes: string[], moves: boolean): NodeKind => ({
-  tools, nodeTypes, whole: () => null, childKinds: [], movableUnder: [], editableFields: [],
+  tools, nodeTypes, whole: () => null, childKinds: [], movableUnder: [], editableFields: [], childLists: {},
   client: (api, file, readPath) => ({
     edits: moves ? bookEdits(file, readPath) : { rename: bookEdits(file, readPath).rename },
     // A book's own read, as its generated client's show reads the node alone; a margin note's kind reads none.

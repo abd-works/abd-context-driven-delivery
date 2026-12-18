@@ -1030,8 +1030,40 @@ class _NodeKind:
             f"  movableUnder: [{self._quoted(getattr(self._kind, 'movable_under', ()) if mover else ())}],",
             *([f"  moveUnder: (place, parent) => {self._edits()}.moveUnder({self._parent_sent(mover)}),"] if mover else []),
             f"  editableFields: [{self._quoted(getattr(self._kind, 'editable_fields', {}))}],",
+            f"  childLists: {self._lists_written()},",
+            *([f"  referenceLists: [{self._quoted(self._reference_lists())}],"] if self._reference_lists() else []),
             "}",
         ]
+
+    def _lists_written(self) -> str:
+        """The child lists as the kind writes them: ``{ epics: ['Epic', 'SubEpic'] }``, ``{}`` for none."""
+        lists = ", ".join(f"{key}: [{self._quoted(types)}]" for key, types in self._child_lists().items())
+        return f"{{ {lists} }}" if lists else "{}"
+
+    def _child_lists(self) -> dict[str, tuple[str, ...]]:
+        """Each list of the class's data that holds the nodes under it in full, by its key, with the types of graph node
+        each holds (the held class's ``loaded_types``), as an epic's ``epics`` holds Epic and SubEpic: a page draws a
+        node added or moved in the list its type is held in, and guesses none."""
+        return {key: held.loaded_types() for key, held in self._lists_held(by_reference=False).items()}
+
+    def _reference_lists(self) -> list[str]:
+        """Each list of the class's data that names nodes held in full elsewhere, by their identity alone, as an
+        increment's ``stories``: a node removed is taken out of it, and one renamed or moved is named there anew."""
+        return list(self._lists_held(by_reference=True))
+
+    def _lists_held(self, by_reference: bool) -> dict[str, type]:
+        """The data's lists of practice nodes, by their key, with the node class each holds, sent in full or by identity."""
+        data = DataClass.of(self._kind)
+        held: dict[str, type] = {}
+        for key, field in data.fields.items():
+            if data.sends_by_identity(field) != by_reference:
+                continue
+            getter = field.fget
+            hint = get_type_hints(getter, globalns=getter.__globals__, localns=dict(self._owner.peer_classes)).get("return")
+            item = get_args(hint)[0] if get_origin(hint) is list and get_args(hint) else None
+            if isinstance(item, type) and callable(getattr(item, "loaded_types", None)):
+                held[key] = item
+        return held
 
     def named_client(self) -> str:
         """The client of the node the graph answered, named by its place."""
