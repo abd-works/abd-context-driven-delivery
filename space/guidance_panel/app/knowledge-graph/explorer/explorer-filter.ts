@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
-import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
+import { ExplorerTrees, carryFirstIds, placeGiven } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, type PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { NodeTree, type TreeReadWith } from '@cdd/harness/graph/node-tree';
 import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed';
@@ -176,7 +176,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   const [, showSaving] = saving;
   const drawn = useRef<DrawnEdits<ExplorerTrees> | null>(null);
   const treesNow = useRef<ExplorerTrees>(ExplorerTrees.NONE);
-  drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { treesNow.current = shown; showTrees(shown); showSaving(said); }, carryFirstIds, page);
+  drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { treesNow.current = shown; showTrees(shown); showSaving(said); }, carryFirstIds, page, placeGiven);
   const trees = drawn.current;
   useEffect(() => trees.joined(), [trees]);
   const practices = useRef<string[] | null>(null);

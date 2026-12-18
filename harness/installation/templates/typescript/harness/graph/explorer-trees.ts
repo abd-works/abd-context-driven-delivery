@@ -1,5 +1,5 @@
 import type { ExplorerEntryData, NodeData, RuleOnNodeData } from './graph';
-import type { CarriedOnRead, Drawing, EditSending } from './drawn-edits';
+import type { CarriedOnRead, Drawing, EditSending, MovedDrawing } from './drawn-edits';
 
 // What an edit draws on the Knowledge Graph's trees (Drawing, of the base node's sending).
 export type TreeDrawing = Drawing<ExplorerTrees>;
@@ -10,6 +10,9 @@ export type TreeSending = EditSending<ExplorerTrees>;
 // What a read of the trees keeps of the drawings on it: the first id of each node a rename gave another, so a renamed
 // node the person had open stays open.
 export const carryFirstIds: CarriedOnRead<ExplorerTrees> = (read, drawn) => read.withFirstIdsOf(drawn);
+
+// How a pane of trees draws a place the page gave while it was off the page (DrawnEdits' moved).
+export const placeGiven: MovedDrawing<ExplorerTrees> = (trees, from, to) => trees.withPlaceGiven(from, to);
 
 // What a row shows for entry: the label Python gave it, which tells it apart from the entries beside it.
 export function labelOf(entry: ExplorerEntryData): string {
@@ -109,6 +112,17 @@ export class ExplorerTrees {
   // These trees with the entry of nodeId named name.
   withRenamed(nodeId: string, name: string): ExplorerTrees {
     return new ExplorerTrees(changed(this.entries, nodeId, (held) => ({ ...held, label: name, node: { ...held.node, name } })), this.firstRead, this.firstIds);
+  }
+
+  // These trees with each node at the path from, or under it, named at to instead, as the page's record of places gave it
+  // while the pane drawing them was off the page (DrawnEdits' moved), so the pane names it where the graph does.
+  withPlaceGiven(from: string, to: string): ExplorerTrees {
+    const placed = (entries: ExplorerEntryData[]): ExplorerEntryData[] => entries.map((entry) => {
+      const { path } = entry.node;
+      const isMoved = path === from || path.startsWith(`${from}/`);
+      return { ...entry, node: isMoved ? { ...entry.node, path: `${to}${path.slice(from.length)}` } : entry.node, children: placed(entry.children) };
+    });
+    return new ExplorerTrees(placed(this.entries), this.firstRead, this.firstIds);
   }
 
   // These trees with entry in place of the entry of nodeId, wherever it sits, as the graph answered a node an edit
@@ -240,3 +254,4 @@ function found(entries: ExplorerEntryData[], nodeId: string): ExplorerEntryData 
   }
   return null;
 }
+

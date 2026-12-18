@@ -239,9 +239,9 @@ describe('the places of a page whose panes read again only by branch, an epic re
 });
 
 // The same fault: a pane taken off the page and put on it again, as the File Explorer's graph list is when hidden and
-// shown, started again at no place read, holding every place another pane had read and it had too. It starts where its
-// own reads stood; when a place was given while it was off the page, its trees do not show that edit, so only a whole
-// read counts for it until one lands.
+// shown. It draws each place given while it was off on what it shows as it joins (DrawnEdits' moved), and joins at the
+// page's count, so it holds no place it missed and never names a node by a path the graph gave up while it was off
+// (fifth judge of card 17d7688e8ff0, fault 3). A pane that has drawn no read names no node, so it holds no place.
 describe('the places of a page with a pane put on it again', () => {
   const rename = async (page: PageSending<string>, by: DrawnEdits<string>, to: string) => {
     await by.sent((shown) => shown, async () => {
@@ -250,12 +250,14 @@ describe('the places of a page with a pane put on it again', () => {
       return answer;
     });
   };
+  const moved = (shown: string, from: string, to: string) => shown.split(from).join(to);
   const twoPanes = () => {
     const page = new PageSending<string>();
     const tree = new DrawnEdits<string>('read', () => undefined, undefined, page);
-    const list = new DrawnEdits<string>('read', () => undefined, undefined, page);
+    let listShown = '';
+    const list = new DrawnEdits<string>('read', (shown) => void (listShown = shown), undefined, page, moved);
     tree.joined();
-    return { page, tree, list, leaveList: list.joined() };
+    return { page, tree, list, leaveList: list.joined(), listShown: () => listShown };
   };
 
   describe('with nothing given while it was off', () => {
@@ -270,25 +272,48 @@ describe('the places of a page with a pane put on it again', () => {
     });
   });
 
-  describe('with an epic renamed while it was off', () => {
+  describe('with an epic renamed while it was off, and let go by the other pane before it came back', () => {
     const renamedWhileOff = async () => {
-      const { page, tree, list, leaveList } = twoPanes();
+      const panes = twoPanes();
+      const { page, tree, list, leaveList } = panes;
+      list.read(ADD_BOOK, list.reading());
       leaveList();
       await rename(page, tree, 'sell-books/fill-cart/choose-books');
-      list.joined();
       tree.readInto((shown) => shown, tree.reading());
-      return { page, list };
+      list.joined();
+      return panes;
     };
 
-    it('should keep the place while it reads only by branch', async () => {
-      const { page, list } = await renamedWhileOff();
-      list.readInto((shown) => shown, list.reading());
-      expect(page.places.pathNow(ADD_BOOK)).toBe('sell-books/fill-cart/choose-books/add-book-to-cart');
+    it("should show the epic's stories at the epic's new path once put on the page again", async () => {
+      const { listShown } = await renamedWhileOff();
+      expect(listShown()).toBe('sell-books/fill-cart/choose-books/add-book-to-cart');
     });
 
-    it('should let the place go once it reads whole', async () => {
-      const { page, list } = await renamedWhileOff();
-      list.read('read again', list.reading());
+    it('should hold no place it missed, so the next read of the other pane lets go every place', async () => {
+      const { page, tree } = await renamedWhileOff();
+      await rename(page, tree, 'sell-books/fill-cart/choose-more-books');
+      tree.readInto((shown) => shown, tree.reading());
+      expect(page.places.pathNow('sell-books/fill-cart/choose-books/add-book-to-cart')).toBe('sell-books/fill-cart/choose-books/add-book-to-cart');
+    });
+  });
+
+  describe('with an epic renamed while it was on, but not read before it went off', () => {
+    it("should show the epic's stories at the epic's new path once put on the page again", async () => {
+      const { page, tree, list, leaveList, listShown } = twoPanes();
+      list.read(ADD_BOOK, list.reading());
+      await rename(page, tree, 'sell-books/fill-cart/choose-books');
+      leaveList();
+      tree.readInto((shown) => shown, tree.reading());
+      list.joined();
+      expect(listShown()).toBe('sell-books/fill-cart/choose-books/add-book-to-cart');
+    });
+  });
+
+  describe('with no read drawn yet', () => {
+    it("should hold no place, so the other pane's read lets the place go", async () => {
+      const { page, tree } = twoPanes();
+      await rename(page, tree, 'sell-books/fill-cart/choose-books');
+      tree.readInto((shown) => shown, tree.reading());
       expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
     });
   });

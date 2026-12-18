@@ -76,7 +76,7 @@ export class PageSending<Shown> {
   #panes = new Set<EditDrawer<Shown>>();
   // Each pane joined, with how many places were given when the last read it shows started: every place given by then
   // it shows where the graph names it; a pane that has shown no read since it joined holds every place.
-  #readThrough = new Map<EditDrawer<Shown>, number>();
+  #readThrough = new Map<EditDrawer<Shown>, number | null>();
   // The path each edit still saving was made on, once for each such edit (savingOn).
   #savingAt: string[] = [];
   // The edits sent so far, one after another, when they are sent in order: the next is sent once this settles.
@@ -86,8 +86,9 @@ export class PageSending<Shown> {
   constructor(private readonly order: EditOrder = 'at once') {}
 
   // pane draws every edit the page sends from now on, until the call answered is made, as a pane taken off the page does;
-  // it shows every place given up to readThrough where the graph names it, none when it has shown no read yet.
-  join(pane: EditDrawer<Shown>, readThrough = 0): () => void {
+  // it shows every place given up to readThrough where the graph names it; null while it shows no read and has none
+  // out, as it then names no node and holds no place (reads).
+  join(pane: EditDrawer<Shown>, readThrough: number | null = 0): () => void {
     this.#panes.add(pane);
     this.#readThrough.set(pane, readThrough);
     return () => {
@@ -104,6 +105,12 @@ export class PageSending<Shown> {
     if (!this.#readThrough.has(pane)) return;
     this.#readThrough.set(pane, Math.max(this.#readThrough.get(pane) ?? 0, placesGiven));
     this.#letGoWhatEveryPaneRead();
+  }
+
+  // pane, holding no place since it showed no read, starts a read once placesGiven places had been given: it holds every
+  // place given after, as the read may name its nodes where they stood.
+  reads(pane: EditDrawer<Shown>, placesGiven: number): void {
+    if (this.#readThrough.get(pane) === null) this.#readThrough.set(pane, placesGiven);
   }
 
   // send sent, the node shown at path saving until it answers, however it answers (isSaving).
@@ -130,7 +137,9 @@ export class PageSending<Shown> {
   }
 
   #letGoWhatEveryPaneRead(): void {
-    if (this.#readThrough.size) this.places.letGoThrough(Math.min(...this.#readThrough.values()));
+    if (!this.#readThrough.size) return;
+    const held = [...this.#readThrough.values()].filter((readThrough): readThrough is number => readThrough !== null);
+    this.places.letGoThrough(held.length ? Math.min(...held) : this.places.given);
   }
 
   // A sending of the page whose edits say is told Saving, Saved and why one failed of: a pane's, or a node view's.
@@ -234,6 +243,14 @@ export class SaidSending<Shown> implements EditSending<Shown> {
 }
 
 
+// How a view draws a node moved, with every node under it: what it shows with each path at or under from named under
+// to instead, as an answer that renamed or moved the node named it.
+export type MovedDrawing<Shown> = (shown: Shown, from: string, to: string) => Shown;
+
+// A place the page gave, from where the graph named a node to where it names it now, with the page's count once given
+// and whether the view was off the page then.
+type PlaceGiven = { from: string; to: string; given: number; isOff: boolean };
+
 // A read of the trees, numbered when it starts, with how many edits had answered then, each of them it shows, and how
 // many places the page's record had given then (NodePlaces.given), each of them it shows where the graph names it.
 export type ReadStarted = { number: number; answersBefore: number; placesGiven: number };
@@ -265,6 +282,16 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   // page: what it shows may name a node at a path the graph gave up, so only a whole read counts until one lands (third
   // judge of card 5257b958bc64, fault 1).
   #missedPlaces = false;
+  // Whether the view has shown a read: until then it names no node, so it holds no place (PageSending.reads).
+  #hasRead = false;
+  // Each place the page gave since the last read the view counted, followed from the first time it was put on the page,
+  // so the view draws on what it shows, when put on the page again, every place given while it was off or not read
+  // before it went off, which the other panes may have let go by then, and on a read that started before one given while
+  // it was off (fifth judge of card 17d7688e8ff0, fault 3: a pane put on the page again named nodes by paths the graph
+  // gave up while it was off). Only a view that gives no drawing of a move (moved) misses places.
+  readonly #placesSince: PlaceGiven[] = [];
+  #isFollowing = false;
+  #isOn = false;
 
   // shown is told what to show and what the pane says of the edits it sent, each time either changes; carried says what a
   // read keeps of the drawings on it; page is the sending of the page the view is on, which the view joins once it is put
@@ -276,6 +303,8 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
     private readonly shown: (shown: Shown, saving: Saving) => void,
     private readonly carried: CarriedOnRead<Shown> = (each) => each,
     page: PageSending<Shown> | EditOrder = 'at once',
+    // How the view draws a node moved, given by a view put on and taken off its page, as a pane hidden and shown is.
+    private readonly moved: MovedDrawing<Shown> | null = null,
   ) {
     this.#read = read;
     this.page = page instanceof PageSending ? page : new PageSending<Shown>(page);
@@ -293,9 +322,50 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   // off the page is. It joins where its own reads stood, where it joined at no read and held every place another pane
   // had let go with it (third judge of card 5257b958bc64, fault 1); when a place was given that it has not read, it
   // missed that edit, and only a whole read counts for it until one lands.
+  // A view that draws moves draws each place it missed on what it shows and joins at the page's count, holding no place
+  // it missed; one that has shown no read holds none.
   joined(): () => void {
-    this.#missedPlaces = this.#readThrough < this.places.given;
-    return this.page.join(this, this.#readThrough);
+    if (!this.moved) {
+      this.#missedPlaces = this.#readThrough < this.places.given;
+      return this.#on(this.page.join(this, this.#readThrough));
+    }
+    this.#follow();
+    const missed = this.#placesSince.filter((place) => place.given > this.#readThrough);
+    if (missed.length) this.#read = this.#movedOn(this.#read, missed);
+    this.#readThrough = this.places.given;
+    if (missed.length) this.#show();
+    return this.#on(this.page.join(this, this.#hasRead ? this.#readThrough : null));
+  }
+
+  #on(leave: () => void): () => void {
+    this.#isOn = true;
+    return () => {
+      this.#isOn = false;
+      leave();
+    };
+  }
+
+  // Follows each place the page gives from now on into placesSince, for as long as the view is kept: the follower holds
+  // the view weakly, so a view no page shows any more is let go, with its following.
+  #follow(): void {
+    if (this.#isFollowing) return;
+    this.#isFollowing = true;
+    const view = new WeakRef(this);
+    const { places } = this;
+    const stop = places.following((from, to) => {
+      const following = view.deref();
+      if (!following) return stop();
+      following.#placesSince.push({ from, to, given: places.given, isOff: !following.#isOn });
+    });
+  }
+
+  #movedOn(shown: Shown, placed: PlaceGiven[]): Shown {
+    return placed.reduce((drawn, place) => this.moved!(drawn, place.from, place.to), shown);
+  }
+
+  // read with every place given while the view was off after it started drawn on it.
+  #placedSince(read: Shown, started: ReadStarted): Shown {
+    return this.#movedOn(read, this.#placesSince.filter((place) => place.isOff && place.given > started.placesGiven));
   }
 
   // What the pane says of the edits it sent.
@@ -327,6 +397,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   reading(): ReadStarted {
     const started = { number: ++this.#readsStarted, answersBefore: this.#answers, placesGiven: this.places.given };
     this.#readsOut.set(started.number, started.answersBefore);
+    this.page.reads(this, started.placesGiven);
     return started;
   }
 
@@ -353,8 +424,9 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
     // started once every other pane has read them too; while an edit is drawn on it, one unanswered or answered after the
     // read started, they stay.
     const holdsEveryEdit = this.#holdsEveryEdit(started);
-    this.#read = this.carried(this.#answeredSince(read, started), this.#drawnOnRead());
+    this.#read = this.carried(this.#answeredSince(this.#placedSince(read, started), started), this.#drawnOnRead());
     this.#missedPlaces = false;
+    this.#hasRead = true;
     this.#letGo();
     if (holdsEveryEdit) this.#readThroughPlaces(started);
     this.#show();
@@ -372,6 +444,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
     this.#readsOut.delete(started.number);
     const holdsEveryEdit = this.#holdsEveryEdit(started);
     this.#read = this.#answeredSince(change(this.#read), started);
+    this.#hasRead = true;
     this.#letGo();
     if (holdsEveryEdit && !this.#missedPlaces) this.#readThroughPlaces(started);
     this.#show();
@@ -386,6 +459,9 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   #readThroughPlaces(started: ReadStarted): void {
     this.#readThrough = Math.max(this.#readThrough, started.placesGiven);
     this.page.read(this, started.placesGiven);
+    if (this.#readsOut.size) return;
+    const kept = this.#placesSince.filter((place) => place.given > this.#readThrough);
+    this.#placesSince.splice(0, this.#placesSince.length, ...kept);
   }
 
   // A read started that is over without landing: it failed, answered nothing to draw, or its view dropped it, such as a

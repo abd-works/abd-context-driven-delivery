@@ -11,7 +11,7 @@ import { ChosenRules } from './chosen-rules'
 
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
-import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
+import { ExplorerTrees, placeGiven } from '@cdd/harness/graph/explorer-trees'
 import type { ChosenNodes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
@@ -81,7 +81,7 @@ export class FilesGraph implements ChangesShown<ChangedNodeData> {
     this.edits = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (shown, saving) => {
       this.treesNow = shown
       this.store.change(({ graph }) => ({ graph: { ...graph, trees: shown.entries, saving } }))
-    }, undefined, page)
+    }, undefined, page, placeGiven)
     const failed = (reason: string, doing: string) => this.notices.fail(`The Files app did not read the session's graph: ${reason}`, doing, { kind: 'graph_view' })
     this.tree = new NodeTree<ChangedNodeData>(this.edits, () => this.treesNow, () => this.session, failed, 'the Files app graph view', () => this.readWholeAgain())
   }
