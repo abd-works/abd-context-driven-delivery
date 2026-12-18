@@ -47,29 +47,210 @@ Python domain class  →  agentic operation  →  MCP tool (the installer publis
 
 ### Worked example: Session
 
-One domain class the guidance panel uses, followed from Python to the app. Each path is from the repository's root. Every file was checked to be there on 2026-12-18. The generated files are ignored by git and are generated again by each install.
+The model below is written in the Clean Engineering model notation: `+` is public, `<<Stereotype>>` says what kind of participant a class is, a `//` line is a note on the member above it, and `->` is a call on another class. It has two parts. **The example** is the one domain class followed here, `Session`, with what is generated for it: another domain class gives the same classes under its own name. **The fixed pieces** are the same for every domain class: nobody writes them again.
 
-| Participant | Session's |
-|---|---|
-| Domain module | `space/session`, with `.context/module-context.md` |
-| Domain class | `Session`, `space/session/session.py` line 595, annotated `@identity("session_file")`, `@language_adapter(language="typescript")` and `@agent_toolset` |
-| Toolset | `session` |
-| Shared base | `SessionLogTools` (line 431, `@hosted_only`), which gives it `mark_loop` and `append_log`. `Session` has six more such bases, one for each group of its operations, such as `SessionFileTools` (line 104). |
-| Agentic operations | `close` (line 1019, `@mcp @command(name="close-session") @agent_tool`), `choose_workpath` (line 1030, `@mcp @agent_tool`), `show` (line 1041, `@mcp @agent_tool`), and the other operations of Session |
-| Data fields | `name` (line 656), `title` (line 832), `branch` (line 845), `workpath` (the property `workpath_from_checkout`, line 957, sent as `workpath`), and the rest annotated `@data_field` |
-| MCP tools | `session.close`, `session.choose_workpath`, `session.show`, and the rest of `session.*` |
-| Command | `/close-session`, from `close`, and `/append-log`, from `append_log` on the shared base |
-| Generated model | `Session` and `SessionData`, `.claude/language-adapters/typescript/space/session/session.ts` |
-| Generated client | `SessionClientGenerated` in the same file. `chooseWorkpath(path)` posts to `/session/:session/choose-workpath`. |
-| Generated routes | `sessionPaths` and `sessionRoutes` in the same file |
-| Generated adapter | `SessionAdapter` in the same file. `chooseWorkpath(path)` calls `session.choose_workpath`. |
-| Generated edits | `SessionEdits` in the same file. `chooseWorkpath(path)` gives `{ tool: 'session.choose_workpath', arguments: { session, path } }`. |
-| Generated view state and view | `useSession` and `SessionViewGenerated`, in `session-views.tsx` beside it |
-| Base components | `@cdd/cdd-connection`, `@cdd/cdd-shared`, `@cdd/cdd-views` (`EditableField`, `OperationForm`), `@cdd/cdd-files` (`SourceField`) |
-| Installer | `TypeScriptToolset` generates `session.ts`, `TypeScriptViews` generates `session-views.tsx`, `GeneratedPlaces` names the install folder's `language-adapters/typescript/space/session/` as their folder, and `McpInstallation` publishes the MCP tools |
-| App | The guidance panel, `panel/apps/guidance_panel/guidance-panel.ts`, imports `SessionClientGenerated` from `@cdd/space/session/session` and reads the session with `show()`. |
+Every name was checked against the code on 2026-12-18. The generated files are ignored by git and are generated again by each install. Only the members this document follows are listed.
 
-An operation that names the field it changes with `@edits("field")` lets the generated view edit that field in place. `choose_workpath` names none, so the generated view offers it as a form that runs the operation, and shows the workpath read-only.
+#### The example: written by hand
+
+**Module:** `space/session`
+
+### **Session** <<Domain class>> <<Toolset: session>>
+
+The *Session* is one work session of a ticket. It is annotated `@agent_toolset`, `@language_adapter(language="typescript")` and `@identity("session_file")` (`space/session/session.py`), so the installer publishes it as the toolset `session` and generates its TypeScript.
+
++ Session : SessionLogTools, SessionFileTools, ...
+	// seven shared bases, one for each group of its operations
+------
++ <<data field>> name: str
++ <<data field>> title: str
++ <<data field>> branch: str
++ <<data field>> workpath_from_checkout: str
+	// sent as `workpath`, by `@data_field(key="workpath")`
+
++ <<agentic operation>> show(): Session
+	// `@mcp @agent_tool`: the MCP tool `session.show`; changes nothing
++ <<agentic operation>> choose_workpath(path: str): Session
+	// `@mcp @agent_tool`: the MCP tool `session.choose_workpath`
++ <<agentic operation>> close(call: ToolCall): None
+	// `@mcp @command(name="close-session") @agent_tool`: the MCP tool `session.close` and the slash command `/close-session`
+
+### **SessionLogTools** <<Shared base>>
+
+The *SessionLogTools* is annotated `@hosted_only`, so it is never published by itself: `Session` publishes its operations as `session.*`.
+
++ <<agentic operation>> mark_loop(call: ToolCall): str
++ <<agentic operation>> append_log(call: ToolCall, note: str): str
+	// `@mcp @command(name="append-log") @agent_tool`: the MCP tool `session.append_log` and the slash command `/append-log`
+
+#### The example: generated for Session
+
+**Files:** `session.ts` and `session-views.tsx`, in the install folder's `language-adapters/typescript/space/session/`, imported as `@cdd/space/session/session`.
+
+### **Session** <<Generated model>>
+
++ Session(state: SessionData | null)
+------
++ name, title, branch, workpath
+	// one for each data field of the Python class, typed by `SessionData`
++ onChanged(drawAgain): void
+	// a view asks to be drawn again when an operation answers
+
+### **SessionClientGenerated** <<Generated client>>
+
+Runs in the browser. Each operation posts to its route and takes on the state the answer holds.
+
++ SessionClientGenerated : Session
++ named(api: CddApi, session: string): SessionClientGenerated
+------
++ show(): Promise<this | null>
+	-> POST `/session/:session/show`
++ chooseWorkpath(path): Promise<this | null>
+	-> POST `/session/:session/choose-workpath`
+
+### **sessionRoutes** <<Generated routes>>
+
+One route for each operation, run on the app's server, with `sessionPaths` naming each path.
+
++ `/session/:session/choose-workpath`
+	-> SessionAdapter.fromRequest(cdd, request).chooseWorkpath(path)
+
+### **SessionAdapter** <<Generated adapter>>
+
+Runs on the app's server. Each operation calls the MCP tool of the same name.
+
++ SessionAdapter : Session
++ fromRequest(cdd: CddConnection, request: CddRequest): SessionAdapter
+------
++ show(): Promise<this>
+	-> CddConnection.call('session.show', { session })
++ chooseWorkpath(path): Promise<this>
+	-> CddConnection.call('session.choose_workpath', { session, path })
+
+### **SessionEdits** <<Generated edits>>
+
++ chooseWorkpath(path): BatchEdit
+	// gives `{ tool: 'session.choose_workpath', arguments: { session, path } }`, one entry of `graph.batch`
+
+### **SessionViewGenerated** <<Generated view>>
+
++ useSession(client): Session
+	// the view state: draws the view again when the client changes
++ SessionViewGenerated({ client, fields, operations })
+	// reads the session first with `show()`, then draws each data field and offers each operation
+	// `choose_workpath` names no field with `@edits`, so it is offered as a form and the workpath is shown read-only
+
+#### The fixed pieces: the same for every domain class
+
+### **Annotations** <<Fixed>>
+
+Written by hand on the class, its operations and its properties, and read by the installer. The Participants list above names each kind and its file.
+
+### **Installer** <<Fixed>>
+
+`harness/installation/installer.py`. Reads every annotated class and hands each to the installations below.
+
++ create(ide, path, repo): Installer
++ install(): InstallChannels
+
+### **McpInstallation** <<Fixed>>
+
+`harness/mcp/mcp_server.py`. Publishes each operation annotated `@mcp` as the MCP tool `{toolset}.{operation}`.
+
++ write(tool: AgentTool): None
+
+### **SkillInstallation, CommandInstallation, RulesInstallation** <<Fixed>>
+
+`harness/installation/files.py`. Each installs one file for an operation annotated `@skill`, `@command` or `@rules`.
+
+### **LanguageAdapters** <<Fixed>>
+
+`harness/installation/language_adapter.py`. Generates the TypeScript of every class annotated `@language_adapter`.
+
++ record(toolset: AgentToolSet): None
++ write_all(): list[Path]
+	-> TypeScriptToolset.render
+	// generates `{object}.ts`: the model, client, edits, adapter and routes
+	-> TypeScriptViews.render
+	// generates `{object}-views.tsx`: the view state and the view
+	-> GeneratedPlaces.place
+	// names the folder each generated file goes to
+
+### **Base components** <<Fixed>>
+
+Templates in `harness/installation/templates/typescript/`, installed as `@cdd/...`. Every generated file builds on them.
+
++ CddConnection.call(tool, args): Promise<Result>
+	// `cdd-connection`: the app server's one connection to the cdd server
++ CddApi.post(path, body)
+	// `cdd-browser-api` and `cdd-shared`: the browser's one way to the app's server
++ EditableField, OperationForm, ReadOnlyField
+	// `cdd-views`: what a generated view draws a data field and an operation with
+
+#### The app
+
+The guidance panel, `panel/apps/guidance_panel/guidance-panel.ts`, imports `SessionClientGenerated` from `@cdd/space/session/session` and reads the session with `show()`.
+
+### Realizations
+
+Two flows through the participants, written as realizations: one statement for each thing the code does, in the order it runs, with `->` for what a call sets off.
+
+#### 1. A domain class is written, annotated, generated and published
+
+```realization
+// a person writes the domain class and annotates it
+class Session                         // @agent_toolset @language_adapter(language="typescript") @identity("session_file")
+  title                               // @property @data_field
+  choose_workpath(path)               // @mcp @agent_tool
+  close(call)                         // @mcp @command(name="close-session") @agent_tool
+
+// a person runs the install
+installer = Installer.create(ide, path, repo)
+installer.install()
+  -> McpInstallation.write(tool)      // for each operation annotated @mcp
+  -> CommandInstallation              // for each operation annotated @command
+  -> LanguageAdapters.record(toolset) // for each class annotated @language_adapter
+  -> LanguageAdapters.write_all()
+    -> TypeScriptToolset.render()
+    -> TypeScriptViews.render()
+```
+
+The person writes only the Python: the class, its operations and properties, and one annotation for each thing they want published. Each annotation says one thing to the installer:
+
+- `@agent_toolset` makes the class a toolset, named `session` after the class.
+- `@mcp @agent_tool` on `choose_workpath` publishes the MCP tool `session.choose_workpath`, which the cdd server serves to chats and apps alike.
+- `@command(name="close-session")` on `close` installs the slash command `/close-session`, which tells the agent to call the MCP tool.
+- `@language_adapter(language="typescript")` on the class generates `session.ts` and `session-views.tsx`. Each `@data_field` becomes a field of `SessionData`, and each agentic operation becomes one operation on the client, one route, one operation on the adapter and one on the edits, all of the same name.
+- `@identity("session_file")` says what names one session, which becomes `:session` in every route.
+
+Nothing generated is edited by hand. Change the Python, install again, and every layer follows.
+
+#### 2. An app loads a session and changes it
+
+```realization
+// load: the guidance panel reads the session
+session = SessionClientGenerated.named(api, name)
+session.show()
+  -> POST /session/:session/show                      // browser to the app's server
+  -> SessionAdapter.fromRequest(cdd, request).show()  // sessionRoutes, on the app's server
+    -> CddConnection.call('session.show', { session })
+      -> Session.show()                               // Python, in the cdd server
+  <- SessionData
+```
+
+```realization
+// change: the person chooses a workpath
+session.chooseWorkpath(path)
+  -> POST /session/:session/choose-workpath
+  -> SessionAdapter.fromRequest(cdd, request).chooseWorkpath(path)
+    -> CddConnection.call('session.choose_workpath', { session, path })
+      -> Session.choose_workpath(path)                // Python decides, and saves the session's record
+  <- SessionData
+session.changed(state)
+  -> useSession draws the view again
+```
+
+A load and a change go through the same layers: the generated client in the browser, the generated route and adapter on the app's server, the MCP tool, and the Python operation. Only Python decides anything. The other layers carry the call down and the session's data back up, and the client takes on that data so the view shows what Python answered. An agent in a chat calls the same MCP tool directly, so the app and the agent can never do two different things.
 
 ---
 
