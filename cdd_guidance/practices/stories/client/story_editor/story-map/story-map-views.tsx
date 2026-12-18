@@ -96,6 +96,7 @@ import {
   NARROWEST_STORY_WIDTH,
   useColumnWidths,
   useStoryWidths,
+  StoryExpansionShown,
 } from '@practices/stories/web/story_ui';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
@@ -1395,21 +1396,21 @@ function StoryExpansionPanel({ story, edit, onOpenFile }: StoryCardProps) {
   const holders: StoryOnItsMap[] = [{ map: useOnMap(), story }, ...inFiles];
   const addedTo = inFiles[0] ?? holders[0]!;
   return (
-    <div className="story-expansion-panel">
-      <DescriptionEditor node={story} kind="story" />
-      <AcceptanceTestsView files={story.acceptance_tests} onOpen={onOpenFile} />
-      {scenariosShown && <div className="section-heading">
-        <span>Scenarios</span>
-        <button className="node-btn plus-btn" title="Add Scenario" onClick={() => edit(() => addedTo.map.added({ parent: addedTo.story.read_path, kind: 'scenario', name: NEW_NAMES.scenario }))}>+</button>
-      </div>}
-      {scenariosShown && holders.flatMap(({ map, story: holder }) => holder.scenarios.map((sc) => (
-        <div key={`${holder.file}:${sc.read_path}`} className="scenario-row-drag" {...makeDragHandlers(scenarioDragRef, sc.read_path, () => holder.scenarios.map((s) => s.read_path), (ids) => edit(() => map.reorder(holder.scenarios, ids)))}>
+    <StoryExpansionShown
+      description={<DescriptionEditor node={story} kind="story" />}
+      acceptanceTests={<AcceptanceTestsView files={story.acceptance_tests} onOpen={onOpenFile} />}
+      scenariosShown={scenariosShown}
+      onAddScenario={() => edit(() => addedTo.map.added({ parent: addedTo.story.read_path, kind: 'scenario', name: NEW_NAMES.scenario }))}
+      scenarios={holders.flatMap(({ map, story: holder }) => holder.scenarios.map((sc) => ({
+        key: `${holder.file}:${sc.read_path}`,
+        drag: makeDragHandlers(scenarioDragRef, sc.read_path, () => holder.scenarios.map((s) => s.read_path), (ids) => edit(() => map.reorder(holder.scenarios, ids))),
+        panel: (
           <OnMapContext.Provider value={map}>
             <ScenarioPanel scenario={sc} edit={edit} />
           </OnMapContext.Provider>
-        </div>
-      )))}
-    </div>
+        ),
+      })))}
+    />
   );
 }
 
