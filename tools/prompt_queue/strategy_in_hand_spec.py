@@ -1,8 +1,13 @@
 """Specs for the strategy a card names, kept in front of the lead as it cuts cards and of the robot each card is handed
-to (story Cut Cards With Strategy In Hand, epic Plan Queue With Strategy). A card names its strategy on a line
-``Strategy: <name>``; queue.new_item and bot.new answer that strategy's Cards and Rules unless the chat read it with
-queue-planning.strategy since its last card was cut, and queue.hand_out names each card's strategy and its robot's other
-open cards. The queue's file and the chat's record of what it read are kept in memory."""
+to (story Cut Cards With Strategy In Hand, epic Plan Queue With Strategy). A card names its strategy on a line of its
+own starting ``Strategy: <name>``; queue.new_item and bot.new answer that strategy's Cards and Rules unless the chat holds
+it in hand, having read it with queue-planning.strategy or been given it with an earlier card since the chat started and
+since the strategy's file last changed, and queue.hand_out names each card's strategy, or the strategy it names that is
+not found, and its robot's other cards to work. The queue's file and the chat's record of what it read are kept in
+memory."""
+import os
+import shutil
+import time
 from pathlib import Path
 
 from expects import contain, equal, expect, have_key, start_with
@@ -11,7 +16,8 @@ from mamba import after, before, context, describe, it
 import cdd_guidance.practices.kanban.strategy as strategy_module
 import tools.prompt_queue.prompt_queue as prompt_queue_module
 from cdd_guidance.practices.kanban.queue_planning import QueuePlanning
-from cdd_guidance.practices.kanban.strategy import Strategies
+from cdd_guidance.practices.kanban.strategy import STRATEGIES, Strategies, StrategyReadings
+from harness.chat.chat import CHATS_FOLDER
 from harness.installation.json_file import JsonFile, KeptJsonFile
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from tools.prompt_queue.in_memory_json_file import InMemoryJsonFile
@@ -22,6 +28,8 @@ BUG_FIX_CARD = "Strategy: bug-fix. Level 2: the tree closes every open entry on 
 SECOND_BUG_FIX_CARD = "Strategy: bug-fix. Level 2: the tree reads every file again on focus."
 NO_STRATEGY_CARD = "Level 2: the band draws the robot's name twice."
 UNKNOWN_STRATEGY_CARD = "Strategy: waterfall. Plan everything first."
+MISSPELT_STRATEGY_CARD = "Strategy: bugfix. Level 2: the tree reads every file again on focus."
+IN_A_SENTENCE_CARD = "Level 5: say what a card means by Strategy: bug-fix when the words sit inside a sentence."
 
 
 def strategy_said(answer: dict) -> str:
@@ -80,14 +88,32 @@ with describe(Queue):
         with it("leaves out the strategy's Cards and Rules"):
             expect(strategy_said(self.answer)).not_to(contain(self.bug_fix.part("Rules")))
 
-    with context("that the lead read the strategy before its last card was cut"):
+    with context("that the lead read the strategy before it cut other cards"):
         with before.each:
             QueuePlanning().strategy(BUG_FIX, chat="chat-strategy")
             self.queue.new_item("Write the scenarios", title="Write the scenarios")
             self.answer = self.queue.new_item(BUG_FIX_CARD, title="Keep open entries open")
 
+        with it("leaves out the strategy's Cards and Rules, which the chat holds in hand"):
+            expect(strategy_said(self.answer)).not_to(contain(self.bug_fix.part("Rules")))
+
+    with context("that the lead cuts two cards of a strategy one call at a time"):
+        with before.each:
+            self.queue.new_item(BUG_FIX_CARD, title="Keep open entries open")
+            self.answer = self.queue.new_item(SECOND_BUG_FIX_CARD, title="Read files only when changed")
+
+        with it("leaves out the strategy's Cards and Rules on the second, given with the first"):
+            expect(strategy_said(self.answer)).not_to(contain(self.bug_fix.part("Rules")))
+
+        with it("names the strategy and the whole path of its file on the second"):
+            expect(strategy_said(self.answer)).to(contain(BUG_FIX, str(self.bug_fix.file)))
+
+    with context("that the chat started again after it was given a strategy"):
         with it("answers the strategy's Cards and Rules again"):
-            expect(strategy_said(self.answer)).to(contain(self.bug_fix.part("Rules")))
+            self.queue.new_item(BUG_FIX_CARD, title="Keep open entries open")
+            self.queue.chat_started()
+            answer = self.queue.new_item(SECOND_BUG_FIX_CARD, title="Read files only when changed")
+            expect(strategy_said(answer)).to(contain(self.bug_fix.part("Rules")))
 
     with context("that the lead cuts a card naming no strategy"):
         with before.each:
@@ -106,6 +132,11 @@ with describe(Queue):
         with it("tells the lead the strategy is not kept and lists those that are"):
             answer = self.queue.new_item(UNKNOWN_STRATEGY_CARD, title="Plan everything first")
             expect(strategy_said(answer)).to(contain("waterfall", BUG_FIX))
+
+    with context("that the lead cuts a card saying Strategy: only inside a sentence"):
+        with it("tells the lead the card names no strategy"):
+            answer = self.queue.new_item(IN_A_SENTENCE_CARD, title="Say what a strategy inside a sentence means")
+            expect(strategy_said(answer)).to(contain("names no strategy"))
 
     with context("that a robot already holds an open bug fix card"):
         with before.each:
@@ -154,10 +185,81 @@ with describe(Queue):
             expect(self.card["other_cards"]).to(equal([{"id": self.second, "title": "Draw the robot's name once"}]))
 
     with context("that hands out a card naming no strategy"):
-        with it("names no strategy and no file"):
+        with before.each:
             self.queue.new_bot("Graph", "the graph's reading", [{"text": NO_STRATEGY_CARD, "title": "Draw the robot's name once"}])
-            card = self.queue.hand_out({})["cards"][0]
-            expect((card["strategy"], card["strategy_file"])).to(equal(("", "")))
+            self.card = self.queue.hand_out({})["cards"][0]
+
+        with it("names no strategy and no file"):
+            expect((self.card["strategy"], self.card["strategy_file"])).to(equal(("", "")))
+
+        with it("says no strategy was not found"):
+            expect(self.card["strategy_not_found"]).to(equal(""))
+
+    with context("that hands out a card naming a strategy CDD does not keep"):
+        with before.each:
+            self.queue.new_bot("Graph", "the graph's reading", [{"text": MISSPELT_STRATEGY_CARD, "title": "Read files only when changed"}])
+            self.card = self.queue.hand_out({})["cards"][0]
+
+        with it("says the strategy the card names was not found"):
+            expect(self.card["strategy_not_found"]).to(contain("bugfix"))
+
+        with it("lists the strategies CDD keeps"):
+            expect(self.card["strategy_not_found"]).to(contain(*Strategies().names))
+
+    with context("that hands out a robot's card while its other cards wait on the person and on another chat"):
+        with before.each:
+            self.prior_chats = os.environ.get("CDD_CHATS_FOLDER")
+            os.environ["CDD_CHATS_FOLDER"] = str(Path(SPEC_FOLDERS.made()) / "chats")
+            (CHATS_FOLDER.path / "chat-2").mkdir(parents=True)
+            ids = self.queue.new_bot("Graph", "the graph's reading", [{"text": BUG_FIX_CARD, "title": "Keep open entries open"}, {"text": NO_STRATEGY_CARD, "title": "Draw the robot's name once"}, {"text": SECOND_BUG_FIX_CARD, "title": "Read files only when changed"}, {"text": "Write the scenarios", "title": "Write the scenarios"}])["ids"]
+            self.queue.item(ids[1]).wait_on_person()
+            self.queue.item(ids[2]).wait_on_chat("chat-2")
+            self.to_work = ids[3]
+            self.card = self.queue.hand_out({})["cards"][0]
+
+        with after.each:
+            if self.prior_chats is None:
+                os.environ.pop("CDD_CHATS_FOLDER", None)
+            else:
+                os.environ["CDD_CHATS_FOLDER"] = self.prior_chats
+
+        with it("names only the other card to work"):
+            expect(self.card["other_cards"]).to(equal([{"id": self.to_work, "title": "Write the scenarios"}]))
+
+
+with describe(StrategyReadings):
+    with before.all:
+        strategy_module.JsonFile = InMemoryJsonFile
+
+    with after.all:
+        strategy_module.JsonFile = JsonFile
+
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+        InMemoryJsonFile.forget_all()
+        folder = Path(SPEC_FOLDERS.made())
+        shutil.copy(STRATEGIES / f"{BUG_FIX}.md", folder / f"{BUG_FIX}.md")
+        self.strategy = Strategies(folder).load(BUG_FIX)
+        self.readings = StrategyReadings(folder / "chat")
+        self.readings.read(BUG_FIX)
+
+    with after.each:
+        self.made.remove()
+
+    with context("that the chat read a strategy"):
+        with it("holds it in hand"):
+            expect(self.readings.is_in_hand(self.strategy)).to(equal(True))
+
+        with context("and the strategy's file changed since"):
+            with it("no longer holds it in hand"):
+                later = time.time() + 60
+                os.utime(self.strategy.file, (later, later))
+                expect(self.readings.is_in_hand(self.strategy)).to(equal(False))
+
+        with context("and the chat started again since"):
+            with it("no longer holds it in hand"):
+                self.readings.forget()
+                expect(self.readings.is_in_hand(self.strategy)).to(equal(False))
 
 
 with describe(QueuePlanning):
