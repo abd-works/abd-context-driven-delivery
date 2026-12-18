@@ -59,15 +59,16 @@ class HeldReads extends FakeReads {
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-// A tree that reads what a pane wants (want), never read yet, counting how many times it read whole again for an owed
-// read.
-function treeWanting(reads: FakeReads, want: { current: TreeReadWith | null }) {
+// A tree that reads what a pane joined wants (want), never read yet, counting how many times it read whole; the pane
+// shows while shownPane says so, and counts what counted says.
+function treeWanting(reads: FakeReads, want: { current: TreeReadWith | null }, counted = { current: '' }) {
   let shown = ExplorerTrees.NONE;
   const whole = { count: 0 };
+  const shownPane = { current: true };
   const drawn = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees), carryFirstIds);
-  const tree: NodeTree<ChangedNodeData> = new NodeTree<ChangedNodeData>(drawn, () => shown, () => reads, () => undefined, 'the tree', async () => { whole.count += 1; await tree.readWanted(); });
-  tree.wantedBy(() => want.current);
-  return { tree, whole };
+  const tree = new NodeTree<ChangedNodeData>(drawn, () => shown, () => reads, () => undefined, 'the tree');
+  tree.joinedBy({ wanted: () => want.current, isShown: () => shownPane.current, counted: () => counted.current, readsWhole: async (reading) => { whole.count += 1; await reading; } });
+  return { tree, whole, shownPane };
 }
 
 const STORIES = { filter: { types: ['Story'], stages: ['scenarios'] }, paths: ['story-map.md'] };
@@ -78,8 +79,10 @@ async function treeRead(reads: FakeReads) {
   const failed: string[] = [];
   const whole = { count: 0 };
   const drawn = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees), carryFirstIds);
-  const tree = new NodeTree(drawn, () => shown, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), 'the tree', async () => void (whole.count += 1));
-  await tree.read({ filter: {}, paths: ['story-map.md'] }, () => true);
+  const tree = new NodeTree(drawn, () => shown, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), 'the tree');
+  const readWith = { filter: {}, paths: ['story-map.md'] };
+  tree.joinedBy({ wanted: () => readWith, readsWhole: async (reading) => { whole.count += 1; await reading; } });
+  await tree.read(readWith, () => true);
   reads.asked.length = 0;
   return { tree, failed, whole, shown: () => shown };
 }
@@ -89,7 +92,7 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
     it('should read the trees whole once', async () => {
       const reads = new FakeReads();
       let shown = ExplorerTrees.NONE;
-      const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, () => undefined, 'the tree', async () => undefined);
+      const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, () => undefined, 'the tree');
       await tree.read({ filter: {}, paths: ['story-map.md'] }, () => true);
       expect([reads.asked, shown.nodeOf('id:sell-books')?.name]).toEqual([['graph_trees'], 'sell-books']);
     });
@@ -132,7 +135,8 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
       const reads = new FakeReads({});
       const { tree, whole } = await treeRead(reads);
       await tree.changedAt([changed('sell-books/fill-cart/add-book', null)]);
-      expect([reads.asked, whole.count]).toEqual([['graph_branch id:sell-books/fill-cart', 'graph_branch id:sell-books', 'graph_branch id:'], 1]);
+      // The base reads the trees whole itself once no entry above is held, with every branch the trees held.
+      expect([reads.asked.slice(0, 4), whole.count]).toEqual([['graph_branch id:sell-books/fill-cart', 'graph_branch id:sell-books', 'graph_branch id:', 'graph_trees'], 1]);
     });
   });
 
@@ -219,10 +223,8 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
           tree.owesTrees();
         }
       }, carryFirstIds);
-      const tree: NodeTree<ChangedNodeData> = new NodeTree<ChangedNodeData>(drawn, () => shown, () => reads, () => undefined, 'the tree', async () => {
-        if (want.current) await tree.readWanted();
-      });
-      tree.wantedBy(() => want.current);
+      const tree = new NodeTree<ChangedNodeData>(drawn, () => shown, () => reads, () => undefined, 'the tree');
+      tree.joinedBy({ wanted: () => want.current, readsWhole: async (reading) => void (await reading) });
       const reading = tree.readWanted();
       await settled();
       reads.out.shift()!();
@@ -282,8 +284,7 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
     it('should read again only the counts for a change of what the pane counts, never the trees', async () => {
       const reads = new FakeReads();
       const counted = { current: 'rules a' };
-      const { tree } = treeWanting(reads, { current: STORIES });
-      tree.countedBy(() => counted.current);
+      const { tree } = treeWanting(reads, { current: STORIES }, counted);
       tree.wantChecked();
       await settled();
       counted.current = 'rules b';
@@ -295,8 +296,7 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
     it('should read the counts once the read out lands, for a change of what the pane counts while it was out', async () => {
       const reads = new HeldReads();
       const counted = { current: 'rules a' };
-      const { tree } = treeWanting(reads, { current: STORIES });
-      tree.countedBy(() => counted.current);
+      const { tree } = treeWanting(reads, { current: STORIES }, counted);
       tree.wantChecked();
       await settled();
       counted.current = 'rules b';
@@ -338,9 +338,7 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
 
   describe('a pane hidden and shown again', () => {
     async function hiddenTree(reads: FakeReads, want: { current: TreeReadWith | null } = { current: STORIES }) {
-      const shownPane = { current: true };
-      const { tree, whole } = treeWanting(reads, want);
-      tree.shownBy(() => shownPane.current);
+      const { tree, whole, shownPane } = treeWanting(reads, want);
       tree.wantChecked();
       await settled();
       reads.asked.length = 0;
@@ -379,9 +377,7 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
     // none of it, so its landing must not drop the edit.
     it('should read again the entry an edit missed while a read was out changed, since that read asked before the edit', async () => {
       const reads = new HeldReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
-      const shownPane = { current: true };
-      const { tree } = treeWanting(reads, { current: STORIES });
-      tree.shownBy(() => shownPane.current);
+      const { tree, shownPane } = treeWanting(reads, { current: STORIES });
       tree.wantChecked();
       await settled();
       shownPane.current = false;
@@ -398,9 +394,7 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
 
     it('should read again the entries the edits it missed changed once the read out when it was shown again lands', async () => {
       const reads = new HeldReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
-      const shownPane = { current: true };
-      const { tree } = treeWanting(reads, { current: STORIES });
-      tree.shownBy(() => shownPane.current);
+      const { tree, shownPane } = treeWanting(reads, { current: STORIES });
       tree.wantChecked();
       await settled();
       reads.out.shift()?.();
@@ -421,9 +415,7 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
 
     it('should drop on a read the edits it missed before that read asked, since the read holds them', async () => {
       const reads = new HeldReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
-      const shownPane = { current: true };
-      const { tree } = treeWanting(reads, { current: STORIES });
-      tree.shownBy(() => shownPane.current);
+      const { tree, shownPane } = treeWanting(reads, { current: STORIES });
       tree.wantChecked();
       await settled();
       reads.out.shift()?.();

@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
-import type { PageSending } from '@cdd/harness/graph/drawn-edits';
+import type { NodeTree } from '@cdd/harness/graph/node-tree';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useGraphLoad } from './explorer/graph-load';
-import { useGraphChangesFollowed, type GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
 import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
 import { idsAt, keysAbove } from './explorer/places-followed';
@@ -14,7 +13,6 @@ import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
-import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PanelSavingView } from '../shared/panel-saving-view';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
@@ -29,22 +27,21 @@ import { api, sync } from './graph/graph-page';
 // once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter,
 // read again too when what the panel counts changes (rulesCounted), so each node's count stands beside the panel's;
 // its rules and violations show only as the panel's rules are on (rulesShownOf). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
-// The tree joins the page's one sending of edits (edits), so an edit made in any pane of the page is drawn on it at once,
-// and one made in the tree is drawn in every other pane.
+// The tree is the page's (tree, FilesPage.tree), which joins the page's one sending of edits while the pane shows, so an
+// edit made in any pane of the page is drawn on it at once, and one made in the tree is drawn in every other pane; it
+// follows the graph's changes for the page, so an edit a chat makes reads again only the entries it changed, and the
+// pane turned off and on again reads only what the edits it missed changed.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
 // onAskPanelAgain asks the guidance panel for what it has not answered, which Retry does once the pane stopped waiting for
 // it; why the panel did not answer shows on the guidance panel's error icon, never in this pane.
 // onOpenViolations opens a practice's violations in the right panel, as a press on a count in the tree asks.
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, edits, changes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; edits: PageSending<ExplorerTrees>; changes: GraphChangesFollowed<ChangedNodeData>; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, tree, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; tree: NodeTree<ChangedNodeData>; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const practices = practicesOn === null ? null : practicesOn.split(',').filter(Boolean);
-  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, edits, rulesCounted ?? '', practices, patternsOn);
+  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, tree, rulesCounted ?? '', practices, patternsOn);
   const graph = useGraphLoad(filter, status);
   const following = useWindowFollowing(filter, nodes, session);
-  // An edit made anywhere, such as by a chat, reads again the entries it changed, through the page's one following of
-  // the graph's changes (changes), which the File Explorer's graph list joins too.
-  useGraphChangesFollowed(changes, filter);
   // What the person enters in the tree goes to the one place the page catches it, as what they enter in a node's view does.
   const caught = useEntriesCaught();
   const panelWait = usePanelWait(practicesOn === null || patternsOn === null || nodeFilter === null, onAskPanelAgain);

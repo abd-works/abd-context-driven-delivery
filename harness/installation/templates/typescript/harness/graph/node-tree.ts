@@ -4,9 +4,9 @@
 // sending of edits (DrawnEdits), so an edit sent while a read is out is drawn again on what the read answers.
 import type { CddApi, CddProgress } from '../../cdd-shared';
 import type { ExplorerEntryData } from './graph';
-import type { DrawnEdits, NodePlaces } from './drawn-edits';
-import { ExplorerTrees } from './explorer-trees';
-import type { ChangesShown } from './graph-changes-followed';
+import { DrawnEdits, type NodePlaces, type PageSending, type Saving } from './drawn-edits';
+import { ExplorerTrees, carryFirstIds, placeGiven } from './explorer-trees';
+import type { ChangesShown, GraphChangesFollowed } from './graph-changes-followed';
 
 // A node an edit changed, as the tree needs it: its practice, the path it stood at and the path it stands at now, null
 // once removed. The app gives the type its session answers (the session's ChangedNodeData), so the base names nothing of
@@ -45,6 +45,20 @@ export type TreeReadSaid = { trees: ExplorerEntryData[]; rebuiltBecause: string;
 // What a failed read is told to: the page's failures, shown on the guidance panel's error icon and sent to the chat.
 export type TreeFailed = (reason: string, doing: string) => void;
 
+// A pane showing a tree, as it joins it (NodeTree.joinedBy): what it wants the trees read with now, null while it wants
+// none; whether it is shown now, always when it never says; what it counts on the trees, such as the rules the guidance
+// panel counts; what it does with a whole read of the trees the base makes, such as saying the pane reads until it lands;
+// what it shows of the trees and of the edits sent through them, each time either changes, for a tree the page holds;
+// and where its failures are told, when not where the tree's are.
+export interface TreePane {
+  wanted(): TreeReadWith | null;
+  isShown?(): boolean;
+  counted?(): string;
+  readsWhole(reading: Promise<TreeReadSaid>): Promise<void>;
+  shows?(trees: ExplorerTrees, saving: Saving): void;
+  failed?: TreeFailed;
+}
+
 // The trees session.graph_trees answered, or none for no answer; an answer that names no trees throws, saying what it
 // answered, so a broken answer is told and never shown as an empty graph.
 export function treesAnswered(answer: unknown): TreeReadSaid {
@@ -56,7 +70,8 @@ export function treesAnswered(answer: unknown): TreeReadSaid {
   return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause, filesWaiting };
 }
 
-// The trees of one pane and how they are read, and when. The pane says what it wants the trees read with (wantedBy); a
+// The trees the panes joined show and how they are read, and when. Each pane joins it saying what it wants the trees read
+// with (joinedBy, TreePane); a page may hold it, so it lives on while no pane shows it (fromPage). A
 // want the trees held already answer, read for the same files and the same filter but for fewer node types, or held for
 // every practice wanted, is shown by keeping the trees to it in the page, with no read. A whole read reads the roots and, with them, every branch the trees held,
 // each put in its place before the trees are shown, so no entry the person opened closes or opens again one level at a
@@ -72,8 +87,9 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   readonly #stale = new Map<string, number>();
   // The read again of each entry under way, so two entries that walk up to the same entry above them read it once.
   readonly #underWay = new Map<string, Promise<boolean>>();
-  // What the pane wants the trees read with now; null while it wants none.
-  #wanted: () => TreeReadWith | null = () => null;
+  // The panes joined, each saying what it wants, whether it shows and what it counts (TreePane): a tree no pane shows is
+  // hidden, reads nothing and keeps the edits it misses.
+  readonly #panes = new Set<TreePane>();
   // Whether the trees were read for what the pane wants yet: until then a change of it waits for the first read.
   #hasRead = false;
   // How many reads of the trees are out, and what is to be read once the last of them lands: the trees, when the want
@@ -82,14 +98,21 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   #out = 0;
   #treesOwed = false;
   #countsOwed = false;
-  // Whether the pane is shown now, as it says (shownBy), and was at the last check of its want: a hidden pane reads
-  // nothing, and keeps each edit of the graph it missed to read the entries it changed once it shows again.
-  #isShown: () => boolean = () => true;
-  #wasShown = true;
-  // What the pane counts on the trees, as it says (countedBy), and as it was at the last check: a change of it alone
-  // reads the counts again, never the trees.
-  #counted: (() => string) | null = null;
-  #lastCounted = '';
+  // Whether a pane joined shows the trees, as it was at the last check of the wants: hidden, the tree reads nothing, and
+  // keeps each edit of the graph it missed to read the entries it changed once shown again; it joins the page's sending
+  // of edits while shown (#leavesDrawing), so an edit made in another pane is drawn on it at once.
+  #wasShown = false;
+  #leavesDrawing: (() => void) | null = null;
+  // The page's following of the graph's changes, for a tree the page holds (fromPage): the tree follows it while a pane is
+  // joined or the page keeps it following (followsChanges), so a tree no pane shows still keeps the edits it misses.
+  #changes: GraphChangesFollowed<Changed> | null = null;
+  #followers = 0;
+  // Whether the page holds the tree (fromPage), so the tree, not its pane, joins the page's sending while shown.
+  #isPages = false;
+  #following: { leave: () => void } | null = null;
+  // What the panes count on the trees, as it was at the last check: a change of it alone reads the counts again, never
+  // the trees; null until a pane joined.
+  #lastCounted: string | null = null;
   // The edits of the graph the pane missed while hidden, each numbered as it came (#editsSeen), and the number of the last
   // that could not say which nodes changed (0: none): a whole read lets go only those that came before it asked the
   // session, since it holds none of those after (sixth judge of card 17d7688e8ff0, fault 2). Each names its node by the
@@ -121,16 +144,52 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     private readonly fail: TreeFailed,
     // The pane, as its failures name it, such as "the Graph app's tree".
     private readonly pane: string,
-    // Reads the trees whole again, saying the pane reads, for an edit no entry shown can hold.
-    private readonly readWhole: () => Promise<void>,
     // What the trees the pane's sending holds already were read with, null when it holds none read yet.
     readWithGiven: TreeReadWith | null = null,
   ) {
     this.#shown = readWithGiven;
   }
 
+  // A tree held by the page rather than by one pane, so a pane taken off the page and put on it again finds it: its trees
+  // and their sending (DrawnEdits) are its own, drawn on the page's sending (page) while a pane shows it, and each change
+  // of them is shown on the panes joined (TreePane.shows).
+  static fromPage<Changed extends NodeChanged>(page: PageSending<ExplorerTrees>, changes: GraphChangesFollowed<Changed>, reads: () => TreeReads, fail: TreeFailed, pane: string): NodeTree<Changed> {
+    const held: { trees: ExplorerTrees; tree: NodeTree<Changed> | null } = { trees: ExplorerTrees.NONE, tree: null };
+    const drawn = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees, saving) => {
+      held.trees = trees;
+      if (held.tree) held.tree.#shows(trees, saving);
+    }, carryFirstIds, page, placeGiven);
+    held.tree = new NodeTree<Changed>(drawn, () => held.trees, reads, fail, pane);
+    held.tree.#changes = changes;
+    held.tree.#isPages = true;
+    return held.tree;
+  }
+
+  // The page keeps the tree following the graph's changes while it is open, shown or not, until the call answered is
+  // made, so a pane put on the page again reads only what the edits it missed changed.
+  followsChanges(): () => void {
+    this.#followed(1);
+    let isFollowing = true;
+    return () => {
+      if (isFollowing) this.#followed(-1);
+      isFollowing = false;
+    };
+  }
+
+  #followed(by: number): void {
+    this.#followers += by;
+    if (this.#followers > 0 && !this.#following && this.#changes) this.#following = this.#changes.join(this);
+    if (this.#followers > 0 || !this.#following) return;
+    this.#following.leave();
+    this.#following = null;
+  }
+
   get trees(): ExplorerTrees {
     return this.treesNow();
+  }
+
+  #shows(trees: ExplorerTrees, saving: Saving): void {
+    for (const pane of this.#panes) pane.shows?.(trees, saving);
   }
 
   // What the trees shown were read with; null before a read has answered, or after one read for nothing.
@@ -138,23 +197,69 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     return this.#shown;
   }
 
-  // The pane says what it wants the trees read with, as it has it at each call.
-  wantedBy(wanted: () => TreeReadWith | null): void {
-    this.#wanted = wanted;
+  // pane shows the trees from now on, until it leaves, as a pane taken off the page does: the tree lives on without it,
+  // and, shown again by a pane, reads again only the entries the edits it missed changed. What the panes counted when the
+  // first joined is the count the next check compares with.
+  joinedBy(pane: TreePane): { leave: () => void } {
+    this.#panes.add(pane);
+    this.#lastCounted ??= this.#countedNow();
+    this.#followed(1);
+    return {
+      leave: () => {
+        if (!this.#panes.delete(pane)) return;
+        this.#followed(-1);
+        if (!this.#wasShown || this.#isShown()) return;
+        this.#wasShown = false;
+        this.#drawsEdits(false);
+      },
+    };
   }
 
-  // The pane says whether it is shown, as it has it at each call; a pane that never says is always shown.
-  shownBy(isShown: () => boolean): void {
-    this.#isShown = isShown;
-    this.#wasShown = isShown();
+  #shownPanes(): TreePane[] {
+    return [...this.#panes].filter((pane) => pane.isShown?.() ?? true);
   }
 
-  // The pane says what it counts on the trees, such as the rules the guidance panel counts, as it has it at each call; a
-  // pane that never says counts nothing that changes. Said again, as a pane drawn again says it, it keeps what was
-  // counted at the last check.
-  countedBy(counted: () => string): void {
-    if (this.#counted === null) this.#lastCounted = counted();
-    this.#counted = counted;
+  #isShown(): boolean {
+    return this.#shownPanes().length > 0;
+  }
+
+  // What the panes want the trees read with, those shown first, so a read out while the panes are hidden still reads
+  // what they want; null while none is joined or wants any.
+  #wanted(): TreeReadWith | null {
+    return (this.#shownPanes()[0] ?? [...this.#panes][0])?.wanted() ?? null;
+  }
+
+  // What the panes joined count, as one text; as it was at the last check while none is joined.
+  #countedNow(): string {
+    if (!this.#panes.size) return this.#lastCounted ?? '';
+    return [...this.#panes].map((pane) => pane.counted?.() ?? '').join('\n');
+  }
+
+  // The tree draws the edits the page sends while a pane shows it, and stops once none does.
+  #drawsEdits(isShown: boolean): void {
+    if (!this.#isPages) return;
+    if (isShown && !this.#leavesDrawing) this.#leavesDrawing = this.drawn.joined();
+    if (isShown || !this.#leavesDrawing) return;
+    this.#leavesDrawing();
+    this.#leavesDrawing = null;
+  }
+
+  // A failure, told where each pane shown tells its own, else where the tree's are told.
+  #failed(reason: string, doing: string): void {
+    const told = this.#shownPanes().filter((pane) => pane.failed);
+    if (!told.length) return this.fail(reason, doing);
+    for (const pane of told) pane.failed!(reason, doing);
+  }
+
+  // Reads the trees whole for what the panes shown want, each told of the read (TreePane.readsWhole). A pane that wants
+  // none shows none, read from nobody. Two checks of the wants in one pass of a page's effects make one read, since a
+  // check while a read is out reads nothing (wantChecked); an edit no entry shown can hold reads again even then, since
+  // the read out may have asked before the edit.
+  async readWhole(): Promise<void> {
+    const panes = this.#shownPanes();
+    const reading = this.readWanted();
+    reading.catch(() => undefined);
+    await Promise.all(panes.map((pane) => pane.readsWhole(reading)));
   }
 
   // The pane follows each whole read's progress: while one is out, the cdd server's newest step is asked for every so
@@ -171,6 +276,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   wantChecked(): void {
     const isShown = this.#isShown();
     const isShownAgain = isShown && !this.#wasShown;
+    if (isShown !== this.#wasShown) this.#drawsEdits(isShown);
     this.#wasShown = isShown;
     const isCountChanged = this.#isCountChanged();
     if (isShownAgain && this.#out > 0) this.#shownAgainOwed = true;
@@ -186,10 +292,10 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     if (this.#hasRead && (isCountChanged || (isShownAgain && this.#countsOwed))) void this.countAgain();
   }
 
-  // Whether what the pane counts changed since the last check.
+  // Whether what the panes count changed since the last check.
   #isCountChanged(): boolean {
-    const counted = this.#counted?.() ?? '';
-    const isChanged = counted !== this.#lastCounted;
+    const counted = this.#countedNow();
+    const isChanged = counted !== (this.#lastCounted ?? counted);
     this.#lastCounted = counted;
     return isChanged;
   }
@@ -239,7 +345,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
       if (!rootBranch) return void (await this.#readWholeWhenShown());
       this.drawn.readInto((trees) => branches.reduce((read, branch) => (branch ? read.withBranch(branch) : read), trees.withReplaced(nodeId, rootBranch)), started);
     } catch (cause) {
-      this.fail(reasonOf(cause), `Reading the ${practice} tree again in ${this.pane} after a run of edits of the graph`);
+      this.#failed(reasonOf(cause), `Reading the ${practice} tree again in ${this.pane} after a run of edits of the graph`);
       this.#stale.set(nodeId, ++this.#editsSeen);
     } finally {
       this.drawn.abandoned(started);
@@ -303,7 +409,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
         const wanted = this.#wanted();
         const asked = keyOf(wanted);
         this.#readKey = asked;
-        const said = await this.read(wanted && this.#readWith(wanted), () => asked === keyOf(this.#wanted()));
+        const said = await this.read(wanted && this.#readWith(wanted), () => !this.#panes.size || asked === keyOf(this.#wanted()));
         if (said) return said;
       }
     } finally {
@@ -363,7 +469,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
         this.drawn.readInto((trees) => trees.withTotals(totals ?? {}), started);
         return;
       } catch (cause) {
-        this.fail(reasonOf(cause), `Reading again the violations counted in ${this.pane}`);
+        this.#failed(reasonOf(cause), `Reading again the violations counted in ${this.pane}`);
         return;
       } finally {
         this.drawn.abandoned(started);
@@ -376,7 +482,8 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   #readOwed(): void {
     const isTreesOwed = this.#treesOwed;
     this.#treesOwed = false;
-    if (isTreesOwed && this.#wanted() === null) this.readNothing();
+    if (isTreesOwed && !this.#panes.size) this.#readKey = null;
+    else if (isTreesOwed && this.#wanted() === null) this.readNothing();
     else if (isTreesOwed && !this.holdsWanted) void this.#readWholeWhenShown();
     else if (this.#countsOwed) void this.countAgain();
     if (!this.#shownAgainOwed || !this.#isShown()) return;
@@ -437,7 +544,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
       const branch = current && (await this.reads().graphBranch(nodeId, current.paths, current.filter));
       if (branch && current === this.#shown) this.drawn.readInto((trees) => trees.withBranch(branch), started);
     } catch (cause) {
-      this.fail(reasonOf(cause), `Opening ${nodeId} in ${this.pane}`);
+      this.#failed(reasonOf(cause), `Opening ${nodeId} in ${this.pane}`);
     } finally {
       this.drawn.abandoned(started);
     }
@@ -500,7 +607,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
       this.drawn.readInto((trees) => trees.withReplaced(nodeId, branch), started);
       return true;
     } catch (cause) {
-      if (!this.#stale.has(nodeId)) this.fail(reasonOf(cause), `Reading ${nodeId} again in ${this.pane} after an edit of the graph`);
+      if (!this.#stale.has(nodeId)) this.#failed(reasonOf(cause), `Reading ${nodeId} again in ${this.pane} after an edit of the graph`);
       this.#stale.set(nodeId, ++this.#editsSeen);
       return true;
     } finally {

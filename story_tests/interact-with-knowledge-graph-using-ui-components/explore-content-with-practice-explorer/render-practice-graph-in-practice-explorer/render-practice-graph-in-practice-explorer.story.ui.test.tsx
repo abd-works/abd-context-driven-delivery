@@ -177,7 +177,7 @@ function PaneOfPanel({ panel }: { panel: GuidancePanel }) {
   return (
     <>
       <FailureIconView failures={failures} />
-      <KnowledgeGraphPane practicesOn={panel.selection.practicesOn} patternsOn={panel.patterns.shown?.on ?? null} nodeFilter={panel.selection.graphFilter} rulesCounted={panel.selection.graphCounted} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} changes={files.changes} session={files.session} paths={PAGE_FILES} onAskPanelAgain={() => void panel.readMissingChoice()} />
+      <KnowledgeGraphPane practicesOn={panel.selection.practicesOn} patternsOn={panel.patterns.shown?.on ?? null} nodeFilter={panel.selection.graphFilter} rulesCounted={panel.selection.graphCounted} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} tree={files.tree} session={files.session} paths={PAGE_FILES} onAskPanelAgain={() => void panel.readMissingChoice()} />
     </>
   )
 }
@@ -231,7 +231,7 @@ function PaneOfPage() {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, () => undefined))
   const [nodeFilter, setNodeFilter] = useState<string | null>(null)
   choose = setNodeFilter
-  return <KnowledgeGraphPane practicesOn="stories,clean_engineering" patternsOn="" nodeFilter={nodeFilter} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} changes={files.changes} session={files.session} paths={PAGE_FILES} />
+  return <KnowledgeGraphPane practicesOn="stories,clean_engineering" patternsOn="" nodeFilter={nodeFilter} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} tree={files.tree} session={files.session} paths={PAGE_FILES} />
 }
 
 // The pane shown with the trees of the specification stage read.

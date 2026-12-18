@@ -16,7 +16,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
-import { DrawnEdits, type PageSending, type Saving } from '@cdd/harness/graph/drawn-edits'
+import { DrawnEdits, PageSending, type Saving } from '@cdd/harness/graph/drawn-edits'
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph'
 import { SavingView } from '@cdd/harness/graph/node-edits-views'
 
@@ -29,7 +29,8 @@ import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session'
 import { useExplorerFilter } from '../../../../space/guidance_panel/app/knowledge-graph/explorer/explorer-filter'
-import { GraphChangesFollowed, useGraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
+import { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
+import { NodeTree } from '@cdd/harness/graph/node-tree'
 import { useLoadStatus } from '../../../../space/guidance_panel/app/knowledge-graph/explorer/load-status'
 import { failures } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
 
@@ -266,9 +267,9 @@ function FollowingKnowledgeGraph({ session }: { session: SessionClientGenerated 
   const status = useLoadStatus()
   const source = useMemo(() => ({ session, paths: [STORY_MAP] }), [session])
   // Every practice and no pattern on, as the guidance panel answers them; the base reads the trees once they are known.
-  const filter = useExplorerFilter(status, '{}', source, undefined as unknown as PageSending<ExplorerTrees>, '', [], '')
-  const changes = useMemo(() => new GraphChangesFollowed(() => session, () => undefined), [session])
-  useGraphChangesFollowed(changes, filter)
+  // The page's tree, following the session's changes while the pane shows it, as FilesPage holds it.
+  const tree = useMemo(() => NodeTree.fromPage<ChangedNodeData>(new PageSending<ExplorerTrees>(), new GraphChangesFollowed(() => session, () => undefined, 'the Graph app'), () => session, () => undefined, "the Graph app's tree"), [session])
+  const filter = useExplorerFilter(status, '{}', source, tree, '', [], '')
   return (
     <section aria-label="Knowledge Graph Explorer">
       <GraphView trees={filter.trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={(nodeId) => filter.openBranch(nodeId)} editing={{ views: NODE_VIEWS, api: new StoryMapServer(), sending: filter }} />

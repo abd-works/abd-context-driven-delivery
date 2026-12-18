@@ -29,12 +29,14 @@ const PAGE_FILES = ['src'];
 
 // The Knowledge Graph app beside the Content Viewer and the Node Editor, as the guidance page draws them: a node chosen
 // in the one shows in the others. showEditor stands for the page turning the Node Editor on.
-// isGraphOn stands for the Knowledge Graph's pane turned on or off, which PanesView draws only while it is on.
-function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', rulesCounted = '', rulesShown = true, paths = PAGE_FILES, showEditor = () => undefined, isGraphOn = true }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; rulesCounted?: string; rulesShown?: boolean; paths?: string[]; showEditor?: () => void; isGraphOn?: boolean }) {
+// isGraphOn stands for the Knowledge Graph's pane turned on or off, which PanesView draws only while it is on;
+// isPageFollowing for the page following the graph's changes for its tree, shown or not, as a started page does.
+function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', rulesCounted = '', rulesShown = true, paths = PAGE_FILES, showEditor = () => undefined, isGraphOn = true, isPageFollowing = false }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; rulesCounted?: string; rulesShown?: boolean; paths?: string[]; showEditor?: () => void; isGraphOn?: boolean; isPageFollowing?: boolean }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, showEditor));
+  useEffect(() => (isPageFollowing ? files.tree.followsChanges() : undefined), [files, isPageFollowing]);
   return (
     <>
-      {isGraphOn && <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesCounted={rulesCounted} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} edits={files.edits} changes={files.changes} session={files.session} paths={paths} />}
+      {isGraphOn && <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesCounted={rulesCounted} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} tree={files.tree} session={files.session} paths={paths} />}
       <ContentViewerPane page={files} />
       <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />
     </>
@@ -1541,6 +1543,36 @@ describe('the Knowledge Graph reading when the base decides', () => {
     await new Promise((settled) => setTimeout(settled, 20));
     expect(calls.filter((call) => call.operation === 'graph_branch' || call.operation === 'graph_trees')).toEqual([]);
   });
+
+  // Card 17d7688e8ff0, step 6 part (2): the tree is the page's, so the pane turned on again finds it as it left it.
+  it('should read only the entry an edit a chat made while it was off changed once turned on again, never the trees whole', async () => {
+    const user = userEvent.setup();
+    let notice: (answer: unknown) => void = () => undefined;
+    const waits = () => calls.filter((call) => call.operation === 'graph_changes_after').length;
+    answeredInstead.set('graph_changes_after', (body) => ((body.position as number) < 0 ? { position: 3, changed: [] } : waits() === 2 ? new Promise((resolve) => (notice = resolve)) : new Promise(() => undefined)));
+    const { rerender } = render(<PanesOfPage practicesOn="stories" isPageFollowing />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    await expand(user, 'stories');
+    await expand(user, 'Onboard');
+    await expand(user, 'Create Account');
+    await screen.findByText('Create account');
+    await waitFor(() => expect(waits()).toBe(2));
+    rerender(<PanesOfPage practicesOn="stories" isGraphOn={false} isPageFollowing />);
+    const story = storiesTree.children[0].children[0];
+    const kept = { type: 'Scenario', name: 'Sign in', node_id: 'scenario-2', children: [] };
+    answeredInstead.set('graph_branch', (body) => (body.node_id === 'story-1' ? sent(opened({ ...story, children: [kept] })) : answer('graph_branch', body)));
+    await act(async () => notice({ position: 4, changed: [{ practice: '', path: 'onboard/create-account/create-account', path_after: null }] }));
+    calls.length = 0;
+    rerender(<PanesOfPage practicesOn="stories" isPageFollowing />);
+    await waitFor(() => expect(calls.some((call) => call.operation === 'graph_branch')).toBe(true));
+    // Which entries were open is the pane's own until the page side of open nodes is built (step 4), so they are opened again.
+    await expand(user, 'stories');
+    await expand(user, 'Onboard');
+    await expand(user, 'Create Account');
+    await screen.findByText('Sign in');
+    await new Promise((settled) => setTimeout(settled, 20));
+    expect([calls.filter((call) => call.operation === 'graph_branch' || call.operation === 'graph_trees').map((call) => `${call.operation} ${call.body.node_id ?? ''}`.trim()), screen.queryByText('Create account')]).toEqual([['graph_branch story-1'], null]);
+  });
 });
 
 describe('the Knowledge Graph of the page\'s own session', () => {
@@ -1576,7 +1608,7 @@ function PaneOnPageFiles({ files, selection }: { files: FilesPage; selection: Gu
   useFilesState(files);
   useEffect(() => files.start(), [files]);
   useEffect(() => void files.guidance.accept(selection), [files, selection]);
-  return <KnowledgeGraphPane practicesOn="clean_engineering" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} edits={files.edits} changes={files.changes} session={files.session} paths={files.graph.paths} />;
+  return <KnowledgeGraphPane practicesOn="clean_engineering" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} tree={files.tree} session={files.session} paths={files.graph.paths} />;
 }
 
 // The session's guidance selection with Clean Engineering on, its code rules on or off.

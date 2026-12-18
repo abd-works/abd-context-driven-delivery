@@ -28,12 +28,9 @@ const SHOWN = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map
 function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES, { shown = SHOWN as typeof SHOWN | null, chosen = SHOWN.filter as Record<string, string[]> | null } = {}): ExplorerFilter {
   const session = { graphBranch: read, graphTrees: readTrees } as unknown as SessionClientGenerated;
   const treesNow = { current: trees };
-  let filter: ExplorerFilter | null = null;
-  const tree = new NodeTree(drawn, () => treesNow.current, () => session, (reason, doing) => failures.fail(reason, doing), "the Graph app's tree", async () => { if (!filter?.isNothingChosen) await filter?.showAgain(); }, shown);
-  filter = new ExplorerFilter({
-    treesNow,
+  const tree = new NodeTree<ChangedNodeData>(drawn, () => treesNow.current, () => session, (reason, doing) => failures.fail(reason, doing), "the Graph app's tree", shown);
+  const filter = new ExplorerFilter({
     saving: [{ state: 'idle' }, () => undefined],
-    drawn,
     tree,
     panelFilter: { current: JSON.stringify(chosen) },
     source: { current: { session, paths: SHOWN.paths } },
@@ -43,6 +40,8 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     view: { current: null },
     status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,
   });
+  // The pane shown, joined to its tree as useExplorerFilter joins it.
+  tree.joinedBy({ wanted: () => filter.wanted, readsWhole: (reading) => filter.showAgain(reading), failed: (reason, doing) => failures.fail(reason, doing) });
   return filter;
 }
 
@@ -54,8 +53,8 @@ describe('a Knowledge Graph reading again the entries an edit of the graph chang
   it('should tell a branch read that keeps failing once for the run of failures', async () => {
     const told = vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
     const filter = filterReading(async () => { throw new Error('The server answered 500 to /session/graph_branch.'); });
-    await filter.changedAt(REMOVED);
-    await filter.changedAt(REMOVED);
+    await filter.tree.changedAt(REMOVED);
+    await filter.tree.changedAt(REMOVED);
     expect(told).toHaveBeenCalledTimes(1);
   });
 
@@ -65,7 +64,7 @@ describe('a Knowledge Graph reading again the entries an edit of the graph chang
     answers[0].catch(() => undefined);
     answers[2].catch(() => undefined);
     const filter = filterReading(() => answers.shift()!);
-    for (let change = 0; change < 3; change += 1) await filter.changedAt(REMOVED);
+    for (let change = 0; change < 3; change += 1) await filter.tree.changedAt(REMOVED);
     expect(told).toHaveBeenCalledTimes(2);
   });
 
@@ -79,8 +78,8 @@ describe('a Knowledge Graph reading again the entries an edit of the graph chang
     it("should tell each entry's run of failing reads once", async () => {
       const told = vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
       const filter = filterReading(async () => { throw new Error('The server answered 500 to /session/graph_branch.'); });
-      await filter.changedAt([EPIC, STORY]);
-      await filter.changedAt([EPIC, STORY]);
+      await filter.tree.changedAt([EPIC, STORY]);
+      await filter.tree.changedAt([EPIC, STORY]);
       expect(told.mock.calls.map(([, what]) => what)).toEqual([
         "Reading id:sell-books again in the Graph app's tree after an edit of the graph",
         "Reading id:sell-books/add-book again in the Graph app's tree after an edit of the graph",
@@ -93,7 +92,7 @@ describe('a Knowledge Graph reading again the entries an edit of the graph chang
         if (nodeId === 'id:sell-books') throw new Error('The server answered 500.');
         return entry('sell-books/add-book');
       });
-      for (const changed of [EPIC, STORY, EPIC]) await filter.changedAt([changed]);
+      for (const changed of [EPIC, STORY, EPIC]) await filter.tree.changedAt([changed]);
       expect(told).toHaveBeenCalledTimes(1);
     });
   });
@@ -111,14 +110,14 @@ describe('a Knowledge Graph reading again an entry the graph no longer holds', (
       asked.push(nodeId);
       return nodeId === 'id:sell-books' ? entry('sell-books') : null;
     }, undefined, async () => { treesRead += 1; return null; });
-    await filter.changedAt(STORY_EDITED);
+    await filter.tree.changedAt(STORY_EDITED);
     expect([asked, treesRead]).toEqual([['id:sell-books/add-book', 'id:sell-books'], 0]);
   });
 
   it('should read the whole trees once the graph holds no entry above it either', async () => {
     let treesRead = 0;
     const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; });
-    await filter.changedAt(STORY_EDITED);
+    await filter.tree.changedAt(STORY_EDITED);
     expect(treesRead).toBe(1);
   });
 });
@@ -135,7 +134,7 @@ describe('a Knowledge Graph reading again two entries the graph no longer holds'
       asked.push(nodeId);
       return nodeId === 'id:fill-cart' ? entry('fill-cart') : null;
     }, undefined, undefined, SIBLINGS);
-    await filter.changedAt(BOTH_EDITED);
+    await filter.tree.changedAt(BOTH_EDITED);
     expect(asked.filter((nodeId) => nodeId === 'id:fill-cart')).toHaveLength(1);
   });
 });
@@ -147,7 +146,7 @@ describe('a Knowledge Graph whose change log cannot say which nodes changed', ()
     const asked: string[] = [];
     let treesRead = 0;
     const filter = filterReading(async (nodeId) => { asked.push(nodeId); return entry(''); }, undefined, async () => { treesRead += 1; return null; });
-    await filter.rootsChanged();
+    await filter.tree.rootsChanged();
     expect([asked, treesRead]).toEqual([['id:'], 0]);
   });
 });
@@ -159,14 +158,14 @@ describe('a Knowledge Graph whose first read has not answered yet', () => {
   it('should read the whole trees again for a change log that cannot say which nodes changed', async () => {
     let treesRead = 0;
     const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE, { shown: null });
-    await filter.rootsChanged();
+    await filter.tree.rootsChanged();
     expect(treesRead).toBe(1);
   });
 
   it('should read the whole trees again for an edit it names', async () => {
     let treesRead = 0;
     const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE, { shown: null });
-    await filter.changedAt(REMOVED);
+    await filter.tree.changedAt(REMOVED);
     expect(treesRead).toBe(1);
   });
 });
@@ -178,14 +177,14 @@ describe('a Knowledge Graph whose read answered no tree', () => {
   it('should read no trees whole again for an edit it names', async () => {
     let treesRead = 0;
     const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE);
-    await filter.changedAt(REMOVED);
+    await filter.tree.changedAt(REMOVED);
     expect(treesRead).toBe(0);
   });
 
   it('should read no trees whole again for a change log that cannot say which nodes changed', async () => {
     let treesRead = 0;
     const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE);
-    await filter.rootsChanged();
+    await filter.tree.rootsChanged();
     expect(treesRead).toBe(0);
   });
 });
@@ -194,7 +193,7 @@ describe('a Knowledge Graph with nothing chosen in the guidance panel', () => {
   it('should read no trees for an edit', async () => {
     let treesRead = 0;
     const filter = filterReading(async () => null, undefined, async () => { treesRead += 1; return null; }, ExplorerTrees.NONE, { shown: null, chosen: null });
-    await filter.changedAt(REMOVED);
+    await filter.tree.changedAt(REMOVED);
     expect(treesRead).toBe(0);
   });
 });
@@ -215,9 +214,9 @@ describe('a Knowledge Graph whose read again of an entry fails', () => {
       if (failing) throw new Error('The server answered 500 to /session/graph_branch.');
       return entry(nodeId.slice('id:'.length));
     });
-    await filter.changedAt(STORY_EDITED);
+    await filter.tree.changedAt(STORY_EDITED);
     failing = false;
-    await filter.changedAt(EPIC_EDITED);
+    await filter.tree.changedAt(EPIC_EDITED);
     expect(asked).toEqual(['id:sell-books/add-book', 'id:sell-books', 'id:sell-books/add-book']);
   });
 
@@ -225,7 +224,7 @@ describe('a Knowledge Graph whose read again of an entry fails', () => {
     vi.spyOn(failures, 'fail').mockImplementation(() => undefined);
     let treesRead = 0;
     const filter = filterReading(async () => { throw new Error('The server answered 500.'); }, undefined, async () => { treesRead += 1; return null; });
-    await filter.changedAt(STORY_EDITED);
+    await filter.tree.changedAt(STORY_EDITED);
     expect(treesRead).toBe(0);
   });
 
@@ -235,9 +234,9 @@ describe('a Knowledge Graph whose read again of an entry fails', () => {
     const answers = [Promise.reject(new Error('The server answered 500.')), Promise.resolve(entry('sell-books/add-book'))];
     answers[0].catch(() => undefined);
     const filter = filterReading((nodeId) => { asked.push(nodeId); return answers.shift() ?? Promise.resolve(entry('sell-books')); });
-    await filter.changedAt(STORY_EDITED);
-    await filter.changedAt(STORY_EDITED);
-    await filter.changedAt(EPIC_EDITED);
+    await filter.tree.changedAt(STORY_EDITED);
+    await filter.tree.changedAt(STORY_EDITED);
+    await filter.tree.changedAt(EPIC_EDITED);
     expect(asked).toEqual(['id:sell-books/add-book', 'id:sell-books/add-book', 'id:sell-books']);
   });
 });
@@ -338,7 +337,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
     const branch = held<ExplorerEntryData | null>();
     const changed = filterReading(() => branch.asked, drawn);
-    const readAgain = changed.changedAt(EDITED);
+    const readAgain = changed.tree.changedAt(EDITED);
     await changed.sending.sent(RENAMED, async () => null);
     branch.fail(new Error('The server answered 500 to /session/graph_branch.'));
     await readAgain;
@@ -351,7 +350,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
     const branch = held<ExplorerEntryData | null>();
     const changed = filterReading(() => branch.asked, drawn, () => held<unknown>().asked);
-    void changed.changedAt(EDITED);
+    void changed.tree.changedAt(EDITED);
     await changed.sending.sent(RENAMED, async () => null);
     branch.answer(null);
     await settled();
@@ -362,7 +361,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
     const branch = held<ExplorerEntryData | null>();
     const changed = filterReading(() => branch.asked, drawn);
-    const readAgain = changed.changedAt(EDITED);
+    const readAgain = changed.tree.changedAt(EDITED);
     await changed.sending.sent(RENAMED, async () => null);
     changed.tree.readNothing();
     branch.answer(entry('sell-books'));

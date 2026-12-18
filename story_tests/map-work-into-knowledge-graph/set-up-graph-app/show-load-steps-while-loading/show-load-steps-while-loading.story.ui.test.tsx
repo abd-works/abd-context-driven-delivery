@@ -103,7 +103,7 @@ class LoadingServer {
 // The Knowledge Graph app as the guidance page draws it for checkout-flow, with the Stories practice on.
 function KnowledgeGraphApp() {
   const [files] = useState(() => new FilesPage(pageApi, linkTo(CHECKOUT_FLOW), () => undefined, () => undefined))
-  return <KnowledgeGraphPane practicesOn="stories" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => entry.rules} nodes={files.nodes} changes={files.changes} session={files.session} paths={['.context']} />
+  return <KnowledgeGraphPane practicesOn="stories" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => entry.rules} nodes={files.nodes} tree={files.tree} session={files.session} paths={['.context']} />
 }
 
 function opened(server: LoadingServer): void {

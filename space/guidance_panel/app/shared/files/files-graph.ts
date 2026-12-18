@@ -1,6 +1,6 @@
 import { CddCallRefused, type BatchEdit, type CddApi } from '@cdd/cdd-shared'
 import { DrawnEdits, type PageSending } from '@cdd/harness/graph/drawn-edits'
-import { NodeTree, type TreeReadWith } from '@cdd/harness/graph/node-tree'
+import { NodeTree, type TreeReadSaid, type TreeReadWith } from '@cdd/harness/graph/node-tree'
 import type { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { GraphClientGenerated, type BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
@@ -39,7 +39,7 @@ export function ruleTitleOf(rule: RuleOnNodeData): string {
 }
 
 // The graph view of the Files app's file bar: the session's graph holding only the nodes of the files the bar lists, so
-// it is filtered as the file list is. It says what it wants the trees read with and whether it shows (wantedBy, shownBy),
+// it is filtered as the file list is. It joins its tree saying what it wants the trees read with and whether it shows (joinedBy),
 // and the base reads them when it decides (NodeTree), showing the cdd server's progress while it reads. It shows the
 // trees through its edits (DrawnEdits, as the Knowledge Graph's trees): each read lands on them, each branch a person
 // opens is read into them, and an edit, such as a node removed, is drawn on them at once and said Saving, Saved or Not
@@ -76,9 +76,8 @@ export class FilesGraph {
       this.store.change(({ graph }) => ({ graph: { ...graph, trees: shown.entries, saving } }))
     }, undefined, page, placeGiven)
     const failed = (reason: string, doing: string) => this.notices.fail(`The Files app did not read the session's graph: ${reason}`, doing, { kind: 'graph_view' })
-    this.tree = new NodeTree<ChangedNodeData>(this.edits, () => this.treesNow, () => this.session, failed, 'the Files app graph view', () => this.read())
-    this.tree.wantedBy(() => this.wanted)
-    this.tree.shownBy(() => this.store.state.fileBar.view === 'graph')
+    this.tree = new NodeTree<ChangedNodeData>(this.edits, () => this.treesNow, () => this.session, failed, 'the Files app graph view')
+    this.tree.joinedBy({ wanted: () => this.wanted, isShown: () => this.store.state.fileBar.view === 'graph', readsWhole: reading => this.shown(reading) })
     this.tree.progressFrom(this.api, ({ isReading, log }) => this.store.change(({ graph }) => ({ graph: { ...graph, isReading, log } })))
   }
 
@@ -122,8 +121,13 @@ export class FilesGraph {
   // the chat, and leaves no trees, in the edits as on the page, so an edit sent after it is drawn on no trees, never on
   // those read before.
   async read(): Promise<void> {
+    await this.shown(this.tree.readWanted())
+  }
+
+  // A whole read of the trees, the base's or the Person's (reading), told as it lands.
+  private async shown(reading: Promise<TreeReadSaid>): Promise<void> {
     try {
-      const said = await this.tree.readWanted()
+      const said = await reading
       if (said.rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${said.rebuiltBecause}`)
     } catch (failure) {
       this.tree.readNothing()

@@ -63,7 +63,7 @@ function PageWithKnowledgeGraph() {
         <FailureIconView failures={failures} />
       </header>
       <section data-testid="kg-app">
-        <KnowledgeGraphPane practicesOn="stories" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => entry.rules} nodes={files.nodes} changes={files.changes} session={files.session} paths={['.context/story-map.md']} />
+        <KnowledgeGraphPane practicesOn="stories" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => entry.rules} nodes={files.nodes} tree={files.tree} session={files.session} paths={['.context/story-map.md']} />
       </section>
       <FailuresPaneView failures={failures} files={null} />
     </>
