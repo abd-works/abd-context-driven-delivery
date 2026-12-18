@@ -12,6 +12,12 @@
 # TypeScript and those tiers execute it. The Python tiers (domain, heavy) state the base story's scenarios
 # themselves; what Python shares with the TypeScript, it shares through generation only.
 #
+# Only two tiers connect everything together, with nothing faked: the heavy story (MCP tool to Python, a real
+# cdd server, repository and file system) and the e2e story (the app's page in a real browser, through the
+# generated client, routes and adapter to that same server). The domain, client and server stories are unit
+# tests, each of one object on its own: the domain class, a hand-written client or view, a hand-written server
+# sub-type.
+#
 # What a CDD tool must have: a domain story, and a shared story with its e2e story when an app shows the tool.
 # A heavy story only when the domain story stubs something. A client or a server story only when the generated
 # client, view, routes or adapter is extended by a hand-written sub-type. A Mamba spec beside a class is welcome
@@ -67,6 +73,7 @@ cddHeavyStory:
   where:
     - it goes MCP tool to Python on a real cdd server, a real repository and the real file system, on a throwaway project
     - every heavy story has its domain story; a heavy story with none has nothing to trace a failure back to
+    - with the e2e story, it is one of the two tiers that connect everything together; every other tier tests one object
 
 cddClientStory:
   # recognised by: a file named {story}.story.ui.test.tsx in the story's folder
@@ -107,6 +114,8 @@ cddE2eStory:
   - opens: cddApp [1]    # the app it opens in a real browser
   where:
     - it drives the opened app as a person would, on a real cdd server and a throwaway project, nothing faked
+    - with the heavy story, it is one of the two tiers that connect everything together: the app's page, the
+      generated client, routes and adapter, the MCP tools and the Python
 
 cddPythonScenario:
   # a scenario of a cddDomainStory or a cddHeavyStory
