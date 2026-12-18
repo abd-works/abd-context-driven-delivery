@@ -85,11 +85,14 @@ class SessionRulesChosen:
         return self._fields.rules_counted
 
     def count(self, is_on: bool) -> None:
-        """Turn Rules on or off: whether the session counts and shows violations of rules at all."""
+        """Turn Rules on or off: whether the session counts and shows violations of rules at all. Turned on, the rules
+        not yet run are run in the background (``SessionGraph.count_rules_over_every_file``)."""
         def turned(fields) -> None:
             fields.guidance.rules_counted = is_on
 
         self._changed(turned, f"rules turned {'on' if is_on else 'off'}")
+        if is_on:
+            self._session.session_graph.count_rules_over_every_file()
 
     @property
     def _fields(self):

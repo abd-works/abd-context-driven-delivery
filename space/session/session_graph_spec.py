@@ -526,6 +526,27 @@ with description("a session's graph"):
         with it("should be one first read, whose seconds the server watch leaves out, and the next read none"):
             expect(self.first_reads).to(equal([1, 1]))
 
+        with context("asked to count the rules over every file, as turning Rules on does"):
+            with before.all:
+                self.counting_home = ExampleHome()
+                session = _session_with_code()
+                session.session_graph.current()
+                self.version_before = session.guidance.version
+                session.session_graph.count_rules_over_every_file()
+                session.session_graph.count_rules_over_every_file()
+                session.session_graph.rules_counting.join(30)
+                self.counted = (session.graph.reads.holds_whole_read, session.graph.reads.every_file_read.is_running)
+                self.version_after = session.guidance.version
+
+            with after.all:
+                self.counting_home.close()
+
+            with it("should read every file and run every rule in the background, once"):
+                expect(self.counted).to(equal((True, False)))
+
+            with it("should raise the guidance selection's version once the rules have run, so each page reads the counts again"):
+                expect(self.version_after).to(equal(self.version_before + 1))
+
         with context("made current again with nothing changed"):
             with it("should answer that it rebuilt nothing"):
                 expect(self.again).to(be_none)

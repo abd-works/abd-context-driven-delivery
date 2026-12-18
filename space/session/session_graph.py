@@ -163,6 +163,8 @@ class SessionGraph(WriteFailuresTold):
         # The thread making the graph current as the session opened (``warm``), while it runs, and the call it answers,
         # whose last progress a call waiting for it tells its own caller.
         self._warming: threading.Thread | None = None
+        # The thread that waits for the read of every file and its rules, begun as Rules was turned on, to tell the pages.
+        self.rules_counting: threading.Thread | None = None
         self._warm_call = ToolCall()
         # The checkout's one graph this session holds, with the checkout it was found for (``checkout_graph``).
         self._checkout_graph_held: tuple[Path, CheckoutGraph | None] | None = None
@@ -381,6 +383,25 @@ class SessionGraph(WriteFailuresTold):
         """Load the session's graph for the objects of the practice keyed practice_key, checking only files, the files
         of the nodes asked for, when it is not loaded yet (``GraphReads.current``); a graph already loaded reads none."""
         return self._made_current(call, [practice_key], files)
+
+    def count_rules_over_every_file(self) -> None:
+        """Begin, in the background, the read of every file the graph has not read and the running of every rule not yet
+        run (``EveryFileRead``), as turning Rules on asks, and raise the guidance selection's version once it ended, so
+        each page reads the counts again and draws nothing else anew. A graph opened by names has run no rule, so its
+        counts stay zero until this has run once (the person, 2026-12-17: "Yes, run it once"); its results are saved
+        with the graph, and a later start reads only the files changed since. Asked again while it runs, it starts
+        nothing."""
+        with self._practices.lock:
+            if self.rules_counting is not None and self.rules_counting.is_alive():
+                return
+            read = self.graph.reads.every_file_read
+            read.start()
+            self.rules_counting = threading.Thread(target=self._counts_told_after, args=(read,), name=f"rules-counted-{self._session.name}", daemon=True)
+            self.rules_counting.start()
+
+    def _counts_told_after(self, read) -> None:
+        read.wait()
+        self._session.guidance.changed()
 
     def warm(self, call: ToolCall | None = None) -> None:
         """Start making the session's graph current (``current``) on a thread of its own, as a chat opens the session,

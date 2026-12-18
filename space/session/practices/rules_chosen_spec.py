@@ -37,7 +37,8 @@ def _node(*rules: str) -> SimpleNamespace:
 def _graph(practice: str, nodes: list) -> SimpleNamespace:
     """A live graph that holds the violations of nodes on the nodes of one practice."""
     held = [violation for node in nodes for violation in node.violations]
-    return SimpleNamespace(violations_held=lambda asked: held if asked == practice else [])
+    counting: list[str] = []
+    return SimpleNamespace(violations_held=lambda asked: held if asked == practice else [], counting=counting, count_rules_over_every_file=lambda: counting.append("begun"))
 
 
 with description("the rules a session's panes show") as self:
@@ -45,7 +46,8 @@ with description("the rules a session's panes show") as self:
         self.record = _Record()
         self.guidance = _Guidance()
         self.graph = None
-        self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance=self.guidance, session_graph=_graph("", [])))
+        self.session_graph = _graph("", [])
+        self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance=self.guidance, session_graph=self.session_graph))
 
     with it("should have every collection off before the person turns one on"):
         expect(self.chosen.collection_on("stories/story_map")).to(equal(False))
@@ -101,6 +103,11 @@ with description("the rules a session's panes show") as self:
         with it("should count them again once Rules is turned on again"):
             self.chosen.count(True)
             expect(self.chosen.are_counted).to(equal(True))
+
+        with it("should begin, once Rules is turned on again, the running of the rules not yet run, and none while it is off"):
+            begun_while_off = list(self.session_graph.counting)
+            self.chosen.count(True)
+            expect((begun_while_off, self.session_graph.counting)).to(equal(([], ["begun"])))
 
     with context("with a live graph that has read the practice"):
         with before.each:
