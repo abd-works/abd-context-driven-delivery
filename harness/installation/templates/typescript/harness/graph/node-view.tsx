@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { ReadFailedView } from '../../cdd-views'
 import type { Saving } from './drawn-edits'
@@ -40,6 +40,63 @@ export function useEntriesCaught(): ((entered: NodeEntered) => void) | undefined
   return useContext(Caught) ?? undefined
 }
 
+// The field an entry was typed in and what was typed there: a field's value, a rename's name, the text of an editField;
+// none for an entry typed in no field, such as a removal.
+function typedIn(entry: NodeEntry): { field: string; typed: string } | null {
+  if ('field' in entry) return { field: entry.field, typed: String(entry.value) }
+  if (entry.operation === 'rename') return { field: 'name', typed: String(entry.values.name) }
+  if (entry.operation === 'editField') return { field: String(entry.values.field), typed: String(entry.values.text) }
+  return null
+}
+
+// What a page lets go of at once: what the person typed in each refused edit of every node view drawn inside it, let go
+// when the person dismisses the failure that said why it was not saved, so each field shows what its node holds again.
+export class RefusedEntries {
+  readonly #views = new Set<() => void>()
+
+  // A node view's letting go of what it keeps, heard until the view is gone (the answer stops hearing it).
+  heard(letGo: () => void): () => void {
+    this.#views.add(letGo)
+    return () => void this.#views.delete(letGo)
+  }
+
+  // Every node view inside the page lets go of every refused entry it keeps.
+  letGo(): void {
+    for (const letGo of [...this.#views]) letGo()
+  }
+}
+
+const RefusedKeptBy = createContext<RefusedEntries | null>(null)
+
+// Sets the page's refused entries for every node view drawn inside it, which the page lets go of together.
+export function RefusedEntriesKeptBy({ entries, children }: { entries: RefusedEntries; children: ReactNode }): ReactNode {
+  return <RefusedKeptBy.Provider value={entries}>{children}</RefusedKeptBy.Provider>
+}
+
+// What the person typed in each field of a node in an edit still saving or refused, by field: kept from the moment it is
+// sent, so the field shows the words while the edit's drawing is taken back, let go once it saves or the page lets every
+// refused entry go (RefusedEntries), and kept once it is refused, so a refusal never throws the person's words away. Each
+// field keeps its own, and a later entry in a field takes the place of an earlier one still saving.
+function useRefusedEntries(): { kept: ReadonlyMap<string, string>; sending(entry: NodeEntry): (saved: boolean) => void } {
+  const [kept, setKept] = useState<ReadonlyMap<string, string>>(new Map())
+  const latest = useRef(new Map<string, object>())
+  const page = useContext(RefusedKeptBy)
+  useEffect(() => page?.heard(() => { latest.current.clear(); setKept(new Map()) }), [page])
+  const sending = (entry: NodeEntry) => {
+    const typed = typedIn(entry)
+    if (!typed) return () => undefined
+    const sent = {}
+    latest.current.set(typed.field, sent)
+    setKept(held => new Map(held).set(typed.field, typed.typed))
+    return (saved: boolean) => {
+      if (!saved || latest.current.get(typed.field) !== sent) return
+      latest.current.delete(typed.field)
+      setKept(held => { const left = new Map(held); left.delete(typed.field); return left })
+    }
+  }
+  return { kept, sending }
+}
+
 const PartsByPractice = createContext<ReadonlyMap<string, NodeViewParts>>(new Map())
 
 // Sets parts of the base node view for every node of practice drawn inside it, such as an application drawing the
@@ -66,7 +123,9 @@ function NodeReadView(read: NodeRead): ReactNode {
 // What a node's view does with what the person entered: sent catches the entry, sends it through the base node's
 // sending, which draws it and says Saving and Saved, then reads the node back, unless send answered the node itself
 // (readsAgain false); it answers what send answered, or nothing when the server refused it.
-export type NodeEdited = { sent<T>(entry: NodeEntry, send: () => Promise<T>, readsAgain?: boolean): Promise<T | null> }
+// refused names what the person typed in field in an edit still saving or refused, none once it saved or the page let it
+// go, so the view's field shows the person's words rather than what the node holds.
+export type NodeEdited = { sent<T>(entry: NodeEntry, send: () => Promise<T>, readsAgain?: boolean): Promise<T | null>; refused(field: string): string | undefined }
 
 // What a practice's base view is handed by the node's view that builds on it; parts, the practice's own parts, which
 // the generated practice base view sets from what the practice keeps in its client folder.
@@ -105,6 +164,7 @@ function useNodeRead(node: { isRead: boolean }, read: () => Promise<unknown>): {
 
 // The base node view every node of the knowledge graph is drawn on, through its practice's generated base view: it reads
 // the node first and says why a read failed, with Try again to read it once more, sends each edit the person makes, drawn at once and said Saving and Saved,
+// keeps what the person typed in an edit that was refused (NodeEdited.refused),
 // reads the node back once it is saved, saying apart a read back that failed, and gives what the person entered to the
 // one place a page catches it. Each of the parts it says these with is the base's own unless the practice or the
 // application around it sets one (NodeViewParts, NodeViewPartsFor).
@@ -114,6 +174,7 @@ export function NodeView({ node, kind, practice, read, editOptions, parts = {}, 
   const caught = useContext(Caught)
   const [notReadAgain, setNotReadAgain] = useState('')
   const { failure, readAgain } = useNodeRead(read ? node : READ_ALREADY, read ?? READS_NOTHING)
+  const refused = useRefusedEntries()
   if (failure) return readView({ state: 'failed', kind, reason: failure, tryAgain: readAgain })
   if (!node.isRead) return readView({ state: 'reading', kind })
   const edited: NodeEdited = {
@@ -122,16 +183,18 @@ export function NodeView({ node, kind, practice, read, editOptions, parts = {}, 
       entered?.(enteredOn)
       caught?.(enteredOn)
       let saved = false
+      const answered = refused.sending(entry)
       const answer = await sending.sent(async () => {
-        const answered = await send()
+        const answer = await send()
         saved = true
-        return answered
-      })
+        return answer
+      }).finally(() => answered(saved))
       if (!saved || !readsAgain || !read) return answer
       setNotReadAgain('')
       await read().catch((failure: unknown) => setNotReadAgain(reasonOf(failure)))
       return answer
     },
+    refused: field => refused.kept.get(field),
   }
   return (
     <section className={`cdd-view cdd-node-view cdd-practice-${practice} cdd-${kind}`}>

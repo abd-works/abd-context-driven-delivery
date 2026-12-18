@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { CddCallRefused } from '@cdd/cdd-shared';
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
-import { EntriesCaughtBy, NodeViewPartsFor, type NodeEntered } from '@cdd/harness/graph/node-view';
+import { EntriesCaughtBy, NodeView, NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEntered } from '@cdd/harness/graph/node-view';
 import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { EpicClientGenerated, type EpicData } from '@practices/stories/web/generated/model/epic';
 import { EpicViewGenerated } from '@practices/stories/web/generated/model/epic-views';
@@ -169,6 +169,61 @@ describe("A practice's generated node view", () => {
       render(<EpicViewGenerated client={new EpicClientGenerated(apiAnswering(async () => { throw new CddCallRefused('The map is being written'); }), EPIC)} />);
       await savedDescription();
       expect((screen.getAllByRole('textbox')[0] as HTMLInputElement).value).toBe('Selling books');
+    });
+  });
+
+  // Card 5257b958bc64, B5: the base node view keeps what the person typed in each field of its node in an edit the server
+  // refused, which an application's field shows until it saves or the page lets it go (the Story UI kept its own copy,
+  // StoryMapClient.typedRefused, before).
+  describe('the base node view refused an edit typed in a field', () => {
+    const refusing = async (): Promise<never> => { throw new CddCallRefused('The map is being written'); };
+    const saving = async () => EPIC;
+    // A node's view with a rename and a description entered from buttons, each sent with send, showing what it keeps.
+    function Entered({ send }: { send: () => Promise<unknown> }) {
+      return (
+        <NodeView node={{ isRead: true }} kind="epic" practice="stories">
+          {(edited) => (
+            <>
+              <output data-testid="kept-name">{edited.refused('name') ?? 'none'}</output>
+              <output data-testid="kept-description">{edited.refused('descriptionText') ?? 'none'}</output>
+              <button type="button" onClick={() => void edited.sent({ operation: 'rename', values: { name: 'Sell Books' } }, send, false)}>Rename</button>
+              <button type="button" onClick={() => void edited.sent({ field: 'descriptionText', value: 'Selling books' }, send, false)}>Describe</button>
+            </>
+          )}
+        </NodeView>
+      );
+    }
+    const pressed = async (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name }));
+      await new Promise((settled) => setTimeout(settled, 0));
+    };
+    const kept = () => [screen.getByTestId('kept-name').textContent, screen.getByTestId('kept-description').textContent];
+
+    it('should keep the name the person typed once the rename is refused', async () => {
+      render(<Entered send={refusing} />);
+      await pressed('Rename');
+      expect(kept()).toEqual(['Sell Books', 'none']);
+    });
+
+    it("should keep each field's words apart when two fields are refused", async () => {
+      render(<Entered send={refusing} />);
+      await pressed('Rename');
+      await pressed('Describe');
+      expect(kept()).toEqual(['Sell Books', 'Selling books']);
+    });
+
+    it('should keep nothing once the edit saves', async () => {
+      render(<Entered send={saving} />);
+      await pressed('Rename');
+      expect(kept()).toEqual(['none', 'none']);
+    });
+
+    it('should let the words go once the page lets every refused entry go', async () => {
+      const entries = new RefusedEntries();
+      render(<RefusedEntriesKeptBy entries={entries}><Entered send={refusing} /></RefusedEntriesKeptBy>);
+      await pressed('Rename');
+      act(() => entries.letGo());
+      expect(kept()).toEqual(['none', 'none']);
     });
   });
 });

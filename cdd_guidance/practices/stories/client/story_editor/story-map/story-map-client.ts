@@ -54,19 +54,6 @@ export class NotMovable extends Error {}
 // A node of the map as the views draw it: its kind, as Python sends it, and what its tools name it by.
 type NodeOnMap = NodeReference & { type: string }
 
-// The field of a node's view entry was typed into, and what it typed there: a field's value, a rename's name, an
-// example cell's text; none for an entry typed in no field, such as a removal.
-function typedIn(entry: NodeEntry): { field: string; typed: string } | null {
-  if ('field' in entry) return { field: entry.field, typed: String(entry.value) }
-  if (entry.operation === 'rename') return { field: 'name', typed: String(entry.values.name) }
-  if (entry.operation === 'editField') return { field: String(entry.values.field), typed: String(entry.values.text) }
-  return null
-}
-
-// What a refused entry is kept by: its node's path and the field it was typed in, so each field of a node keeps its own.
-const KEPT_APART = '\n'
-const keptAt = (path: string, field: string): string => `${path}${KEPT_APART}${field}`
-
 // One batch of a move: the edit a node's own tools move it with, given how each node it names is named by its tools now
 // (StoryMapClient.moved).
 export type Moving = (named: (node: NodeReference) => NodeReference) => BatchEdit
@@ -107,12 +94,6 @@ export class StoryMapClient {
   // The path of the node each edit still saving was made on, once for each such edit.
   private readonly savingPaths: string[] = []
   private addedSoFar = 0
-  // What the person typed in each field of a node in an edit the story map's tools refused, by the node's path and the
-  // field (keptAt): the drawing is taken back, but the field the person typed in keeps showing what they typed until
-  // Retry saves it or they dismiss the failure (typedRefused, forgetRefused), so a refusal never throws their words
-  // away, and a second field refused on the same node never takes away the first's. Each is kept under the path the
-  // graph names the node by now, so a node renamed or moved since keeps them.
-  private readonly refusedEntries = new Map<string, string>()
 
   // Whether an edit's save on the node at path is still running.
   isSaving(path: string): boolean {
@@ -145,46 +126,21 @@ export class StoryMapClient {
   // What the person entered on the node at path, drawn on the map at once (enteredOn) while send saves it, and kept
   // drawn once it saved, since graph.batch answers no map: at the path the graph names the node by now, when the edit,
   // a rename, gave it another, the node moved there before the entry is drawn on it, since the entry finds its node by
-  // that path. A refused entry is kept for the field it was typed in before its drawing is taken back, and let go once
-  // it saves.
+  // that path. What the person typed in a refused entry is kept by the node view it was entered in (NodeEdited.refused).
   async entered(path: string, entry: NodeEntry, send: () => Answer): Answer {
-    const typed = typedIn(entry)
-    const kept = (refused: boolean) => {
-      if (!typed) return
-      if (refused) this.refusedEntries.set(keptAt(this.places.pathNow(path), typed.field), typed.typed)
-      else this.refusedEntries.delete(keptAt(this.places.pathNow(path), typed.field))
-    }
     const drawn = enteredOn(path, entry)
     const sending = async () => {
-      const answered = await send().catch((failure: unknown) => {
-        kept(true)
-        throw failure
-      })
-      kept(!answered)
+      const answered = await send()
       if (!answered) throw new NotSaved(this.whyRefused)
       return answered
     }
     return this.sentAfterTheOthers(path, drawn, sending, () => (map, saved) => drawn(repathed(path, saved(path))(map, saved), saved))
   }
 
-  // What the person typed into field of the node at path in an edit that was refused; none once it saved or the
-  // failure was dismissed.
-  typedRefused(path: string, field: string): string | undefined {
-    if (!this.refusedEntries.size) return undefined
-    return this.refusedEntries.get(keptAt(this.places.pathNow(path), field))
-  }
-
-  // The failure dismissed: each field shows what the map holds again.
-  forgetRefused(): void {
-    if (!this.refusedEntries.size) return
-    this.refusedEntries.clear()
-    this.toldViews()
-  }
-
   // An edit of node made with its kind's generated edits (Edits, such as StoryEdits), naming the node where the graph
   // names it now, sent through graph.batch, as every view of the knowledge graph sends a node's edits: the map once the
   // graph made it, or NotSaved naming why it did not. An edit that gave the node another path, as a rename does, names
-  // it there from then on (placedAfter), so the next edit, and the words kept of a refused one, follow it.
+  // it there from then on (placedAfter), so the next edit follows it.
   async saved<Edits>(edits: EditsOf<Edits>, node: NodeReference, edit: (edits: Edits) => BatchEdit): Answer {
     const named = this.places.named(node)
     const sent = edit(new edits(named.file, named.read_path))
@@ -306,24 +262,11 @@ export class StoryMapClient {
 
   // The node shown at path where answer to edit, sent naming it at named, put it: named there from now on, with every
   // node under it, when edit was made on that node, as a story's own move is, and not when it was made on another, as
-  // an increment's add_story is, whose answer names the increment while the story keeps its path. The words kept of
-  // its refused edits, and of those of every node under it, are kept there too. Answers where it was and is now.
+  // an increment's add_story is, whose answer names the increment while the story keeps its path. Answers where it was
+  // and is now.
   private placedAfter(path: string, edit: BatchEdit, named: string, answer: BatchAnsweredData): { from: string; to: string } | null {
     if (edit.arguments.read_path !== named) return null
-    const moved = this.places.answered(path, answer)
-    if (moved) this.refusedMoved(moved.from, moved.to)
-    return moved
-  }
-
-  // The words kept of the refused edits of the node at from, and of every node under it, kept at to.
-  private refusedMoved(from: string, to: string): void {
-    for (const [key, typed] of [...this.refusedEntries]) {
-      const [path = '', field = ''] = key.split(KEPT_APART)
-      const under = path === from || path.startsWith(`${from}/`)
-      if (!under) continue
-      this.refusedEntries.delete(key)
-      this.refusedEntries.set(keptAt(`${to}${path.slice(from.length)}`, field), typed)
-    }
+    return this.places.answered(path, answer)
   }
 
   // The shared sending, made on the first edit over the map shown then, sending the edits in order: an edit made while

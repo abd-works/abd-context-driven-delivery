@@ -7,7 +7,7 @@ import React, { Component, createContext, useCallback, useContext, useEffect, us
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 import type { FormatStateData } from '@practices/stories/web/generated/model/story-map';
 import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-views';
-import { NodeViewPartsFor, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
+import { NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
@@ -106,6 +106,8 @@ interface StoryMapPageCalls {
   editing: React.MutableRefObject<boolean>;
   refusal: React.MutableRefObject<string | null>;
   serverAnswered: React.MutableRefObject<() => void>;
+  // What the person typed in every refused edit on the page's node views, let go together once the failure is dismissed.
+  refusedEntries: RefusedEntries;
 }
 
 // The map the page shows, read when the page opens and again every READ_EVERY_MILLISECONDS, except while an edit is
@@ -203,6 +205,7 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
     if (await save(change, true)) {
       setRefused(null);
       calls.failures.dismiss();
+      calls.refusedEntries.letGo();
     }
   };
   const retryOf = (failure: string | null) => (refused && refused.failure === failure ? () => repeat(refused.change) : null);
@@ -224,7 +227,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
       refusal.current = message;
       failures.fail(message, context);
     };
-    return { api: new StoryMapApi(refused), failures, editing, refusal, serverAnswered };
+    return { api: new StoryMapApi(refused), failures, editing, refusal, serverAnswered, refusedEntries: new RefusedEntries() };
   }, [failures]);
   const { api } = calls;
   const { client, failedRead, catchingUp, readAgain } = useStoryMapReading(file, calls);
@@ -245,8 +248,8 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
   const sendToChat = () => void failures.sendShownToChat();
 
   // A failure dismissed lets go of what the person typed in an edit it refused: each field shows the map again.
-  const dismissFailure = () => { failures.dismiss(); client?.forgetRefused(); };
-  return { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure };
+  const dismissFailure = () => { failures.dismiss(); calls.refusedEntries.letGo(); };
+  return { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries: calls.refusedEntries };
 }
 
 // Which nodes the person has opened, by id.
@@ -1685,7 +1688,8 @@ function EpicLane({ lane, kind, isTop, laneClass, style, dragHandlers, onAddAfte
 // A name typed into a lane's or an increment's field, made one line, sent as the node's rename when it changed. Every
 // node on the map has a name, so a name cleared to nothing sends nothing and the field shows what it showed before, the
 // words of a refused rename included, as Escape puts back, rather than a nameless node the map file does not have.
-function sendTypedName(field: HTMLInputElement | HTMLTextAreaElement, typed: string | undefined, node: { name: string }, edited: NodeEdited, rename: (name: string) => Change): void {
+function sendTypedName(field: HTMLInputElement | HTMLTextAreaElement, node: { name: string }, edited: NodeEdited, rename: (name: string) => Change): void {
+  const typed = edited.refused('name');
   const name = field.value.replace(/\s*\n\s*/g, ' ').trim();
   if (!name) { field.value = typed ?? node.name; return; }
   if (isNewEntry(name, node.name, typed)) void edited.sent({ operation: 'rename', values: { name } }, rename(name), false);
@@ -1697,9 +1701,8 @@ function sendTypedName(field: HTMLInputElement | HTMLTextAreaElement, typed: str
 // map renames draws the field anew.
 function LaneNameEditor({ lane, edited }: { lane: EpicData; edited: NodeEdited }) {
   const map = useOnMap();
-  const typed = map.typedRefused(lane.read_path, 'name');
-  const shown = typed ?? lane.name;
-  const send = (field: HTMLTextAreaElement) => sendTypedName(field, typed, lane, edited, (name) => savedOn(map, EpicEdits, lane, (edits) => edits.rename(name)));
+  const shown = edited.refused('name') ?? lane.name;
+  const send = (field: HTMLTextAreaElement) => sendTypedName(field, lane, edited, (name) => savedOn(map, EpicEdits, lane, (edits) => edits.rename(name)));
   return (
     <ShownTextArea
       shown={shown}
@@ -1735,11 +1738,10 @@ function IncrementLabel({
   onFocus: () => void;
 }) {
   const map = useOnMap();
-  const typed = map.typedRefused(increment.read_path, 'name');
-  const send = (field: HTMLInputElement, edited: NodeEdited) => sendTypedName(field, typed, increment, edited, (name) => savedOn(map, IncrementEdits, increment, (edits) => edits.rename(name)));
+  const send = (field: HTMLInputElement, edited: NodeEdited) => sendTypedName(field, increment, edited, (name) => savedOn(map, IncrementEdits, increment, (edits) => edits.rename(name)));
   return (
     <div className="increment-label" onDoubleClick={focusNameFieldOnDoubleClick} {...dragHandlers}>
-      <StoriesNodeViewGenerated node={onMap(map, increment)} kind="increment">{(edited) => (<>
+      <StoriesNodeViewGenerated node={onMap(map, increment)} kind="increment">{(edited) => { const typed = edited.refused('name'); return (<>
       <span className="drag-handle" aria-hidden="true">⠿</span>
       <FoldButton kind="increment" name={increment.name} isFolded={isFolded} onToggle={onToggleFold} glyphs={UPWARDS} />
       <FocusButton name={increment.name} onFocus={onFocus} />
@@ -1758,7 +1760,7 @@ function IncrementLabel({
         onBlur={(e) => send(e.currentTarget, edited)}
       />
       <RemoveNodeButton title="Delete Increment" question={incrementRemoval(increment)} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, IncrementEdits, increment, (edits) => edits.remove()), false)} />
-      </>)}</StoriesNodeViewGenerated>
+      </>); }}</StoriesNodeViewGenerated>
     </div>
   );
 }
@@ -1861,7 +1863,7 @@ function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeCli
 // The field keeps what is typed and shows the story's actor anew whenever the map changes it.
 function StoryActorEditor({ story, edited }: { story: StoryData; edited: NodeEdited }) {
   const map = useOnMap();
-  const typed = map.typedRefused(story.read_path, 'actor');
+  const typed = edited.refused('actor');
   const save = (field: HTMLInputElement) => {
     const actor = field.value.trim();
     if (isNewEntry(actor, story.actor, typed)) void edited.sent({ field: 'actor', value: actor }, savedOn(map, StoryEdits, story, (edits) => edits.changeActor(actor)), false);
@@ -1892,7 +1894,7 @@ const plainName = (typed: string) => typed.replace(/\u00a0/g, ' ').trim();
 
 function StoryNameEditor({ story, edited }: { story: StoryData; edited: NodeEdited }) {
   const map = useOnMap();
-  const typed = map.typedRefused(story.read_path, 'name');
+  const typed = edited.refused('name');
   const shownIn = useShownIn(typed ?? story.name);
   // A content-editable field draws its text only when the story's name changes, so a cleared name is put back by hand.
   const saveName = (field: HTMLElement) => {
@@ -2130,9 +2132,9 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit: Edit 
 // nothing saves nothing and the field shows the scenario's name again.
 function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
   const map = useOnMap();
-  const typed = map.typedRefused(scenario.read_path, 'name');
   return (
     <StoriesNodeViewGenerated node={onMap(map, scenario)} kind="scenario">{(edited) => {
+      const typed = edited.refused('name');
       const save = (field: HTMLInputElement) => {
         const name = field.value.trim();
         if (!name) field.value = typed ?? scenario.name;
@@ -2167,10 +2169,10 @@ const writtenKeyword = (keyword: string): string => keyword[0]!.toUpperCase() + 
 // chained: an And or But line chained onto a step, rather than a step of its scenario.
 function StepEditor({ step, chained }: { step: StepData; chained: boolean }) {
   const map = useOnMap();
-  const typed = map.typedRefused(step.read_path, 'text');
   const keyword = keywordOf(step);
   return (
     <StoriesNodeViewGenerated node={onMap(map, step)} kind="step">{(edited) => {
+      const typed = edited.refused('text');
       const save = (field: HTMLInputElement) => {
         const text = field.value;
         if (isNewEntry(text, step.text, typed)) void edited.sent({ field: 'text', value: text }, savedOn(map, StepEdits, step, (edits) => edits.rename(text)), false);
@@ -2217,7 +2219,7 @@ function ExampleTableView({ scenario }: { scenario: ScenarioData }) {
                 <td key={column}>
                   {!(column in example.row) ? null : !isEditable(example, column)
                     ? <span className="example-cell-read-only" aria-label={`${column} of ${example.name}`}>{example.row[column]}</span>
-                    : <StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <ExampleCellEditor label={`${column} of ${example.name}`} value={example.row[column]!} shown={map.typedRefused(example.read_path, column) ?? example.row[column]!} onSave={(text) => void edited.sent({ operation: 'editField', values: { field: column, text } }, savedOn(map, ExampleEdits, example, (edits) => edits.editField(column, text)), false)} />}</StoriesNodeViewGenerated>}
+                    : <StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <ExampleCellEditor label={`${column} of ${example.name}`} value={example.row[column]!} shown={edited.refused(column) ?? example.row[column]!} onSave={(text) => void edited.sent({ operation: 'editField', values: { field: column, text } }, savedOn(map, ExampleEdits, example, (edits) => edits.editField(column, text)), false)} />}</StoriesNodeViewGenerated>}
                 </td>
               ))}
               <td><StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => <RemoveNodeButton title="Delete Example" question={exampleRemoval(example)} onRemove={() => void edited.sent({ operation: 'remove', values: {} }, savedOn(map, ExampleEdits, example, (edits) => edits.remove()), false)} />}</StoriesNodeViewGenerated></td>
@@ -2250,10 +2252,10 @@ function ExampleCellEditor({ label, value, shown, onSave }: { label: string; val
 // through the node's edit_description when it changes.
 function DescriptionEditor({ node, kind }: { node: EpicData | StoryData; kind: 'epic' | 'story' }) {
   const map = useOnMap();
-  const typed = map.typedRefused(node.read_path, 'descriptionText');
   const described = (text: string) => (kind === 'epic' ? savedOn(map, EpicEdits, node, (edits) => edits.editDescription(text)) : savedOn(map, StoryEdits, node, (edits) => edits.editDescription(text)));
   return (
     <StoriesNodeViewGenerated node={onMap(map, node)} kind={kind}>{(edited) => {
+      const typed = edited.refused('descriptionText');
       const save = (field: HTMLTextAreaElement) => {
         const text = field.value;
         if (isNewEntry(text.trim(), node.description_text, typed?.trim())) void edited.sent({ field: 'descriptionText', value: text }, described(text), false);
@@ -2443,7 +2445,7 @@ function useCanvasPanning() {
 }
 
 export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewProps) {
-  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure } = useStoryMapPage(file, failures);
+  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries } = useStoryMapPage(file, failures);
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const [theme, setTheme] = useState<ColorMode>(themeOnOpen);
   const panning = useCanvasPanning();
@@ -2463,7 +2465,7 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
           <div className="loading"><span className="status-dot pending" />Loading story map…</div>
         </>;
   }
-  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
+  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} refusedEntries={refusedEntries} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
 }
 
 type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandNode' | 'collapseNode' | 'expandDescendants' | 'collapseAll'> & {
@@ -2589,7 +2591,7 @@ function newNameOf(adding: NewNode): string {
 }
 
 function StoryMapCanvasView(props: StoryMapCanvasProps) {
-  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
+  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
   const map = useStoryMapShown(client);
   const { shown, naming } = useNodeBeingNamed(map, edit);
   const epics = epicsShown(shown, props.scoped);
@@ -2613,6 +2615,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
         <ScenariosFilesContext.Provider value={scenariosFiles}>
           <NodeViewPartsFor practice="stories" parts={parts}>
+            <RefusedEntriesKeptBy entries={refusedEntries}>
             <EditsSentThrough sending={sending}>
               <OnMapContext.Provider value={map}>
               <NamingContext.Provider value={naming}>
@@ -2620,6 +2623,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
               </NamingContext.Provider>
               </OnMapContext.Provider>
             </EditsSentThrough>
+            </RefusedEntriesKeptBy>
           </NodeViewPartsFor>
         </ScenariosFilesContext.Provider>
       </div>
