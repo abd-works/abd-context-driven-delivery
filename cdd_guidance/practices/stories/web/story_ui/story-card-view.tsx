@@ -9,6 +9,7 @@ import { StoryEdits, type StoryData } from '@practices/stories/web/generated/mod
 import { isBeingNamed, type NodeEdited } from '@cdd/harness/graph/node-view';
 import { isNewEntry, onRoot, removedOn, renamedOn, sentOn } from '@cdd/harness/graph/root-shown-whole';
 import type { siblingDragHandlers } from '@cdd/harness/graph/sibling-drag';
+import { useChosen } from '@practices/stories/web/map-chosen';
 import { useOnMap } from '@practices/stories/web/story-map-shown';
 import { newStoryIn, storyAfter } from '@practices/stories/web/stories-on-the-map';
 
@@ -38,9 +39,10 @@ export interface StoryCardProps {
 export function StoryCard(props: StoryCardProps) {
   const { story, isExpanded, dragHandlers, dropIndicatorClass = '', expansion } = props;
   const map = useOnMap();
+  const chosen = useChosen();
   if (isBeingNamed(story)) return <NewStoryCard nameField={<NewNodeNameField kind="story" placeholder="Story title (optional)" className="story-name-input" />} />;
   return (
-    <StoryCardShown isExpanded={isExpanded} isSaving={map.isSaving(story.read_path)} extraClass={dropIndicatorClass} drag={dragHandlers}>
+    <StoryCardShown isExpanded={isExpanded} isChosen={chosen.isChosen(story.read_path)} isSaving={map.isSaving(story.read_path)} extraClass={dropIndicatorClass} drag={dragHandlers}>
       <StoryCardHeaderView {...props} />
       {isExpanded && expansion}
     </StoryCardShown>

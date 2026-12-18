@@ -94,6 +94,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 | the Knowledge Graph app | the File Explorer | the story Toggle Formats | `.context/story-map.md` marked at line 1785, the file that holds Toggle Formats |
 | the File Explorer | the Knowledge Graph app | the story Toggle Stages | Toggle Stages, marked, under the epic Filter All UIs By Stage And Fidelity |
 | the File Explorer | the Knowledge Graph app | the file `.context/story-map.md` | the epics `.context/story-map.md` holds, marked, under the Story Map opened to them |
+| the Story UI | the Content Viewer | the story Toggle Formats, by a press on its card | `.context/story-map.md` at the story Toggle Formats |
 
 
 #### Scenario: A synced pane moves the parent and every other synced pane

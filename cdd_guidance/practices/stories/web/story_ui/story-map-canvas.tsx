@@ -9,6 +9,7 @@ import { NodeViewPartsFor, RefusedEntriesKeptBy } from '@cdd/harness/graph/node-
 import { NamingContext, useEnteredEdits, useNodeBeingNamed, useRootShown, type PageEdit } from '@cdd/harness/graph/root-shown-whole';
 import type { EpicData } from '@practices/stories/web/generated/model/epic';
 import type { IncrementData } from '@practices/stories/web/generated/model/increment';
+import { MapChosenContext, useMapChosen } from '@practices/stories/web/map-chosen';
 import { useMapOpened, type MapOpened, type MapOpenedChange } from '@practices/stories/web/map-opened';
 import { scenariosFilesOpened, ScenariosFilesContext } from '@practices/stories/web/scenarios-files';
 import { epicsShown, storiesShown } from '@practices/stories/web/stories-on-the-map';
@@ -123,10 +124,10 @@ function MapSavingView({ map }: { map: StoryMapClient }) {
   const waits = map.client.editsWait;
   const saving = map.saving;
   const framing = useContext(PageFramingContext);
-  // Framed as a pane of the guidance page, an edit not saved goes to that page's error icon and is not drawn here.
-  const saidOnPanel = framing.isFramed && saving.state === 'failed';
+  // An edit not saved goes to the guidance page's error icon and is not drawn here.
+  const saidOnPanel = saving.state === 'failed';
   useEffect(() => {
-    if (framing.isFramed && saving.state === 'failed') framing.say(`Not saved in the Story UI: ${saving.reason}`);
+    if (saving.state === 'failed') framing.say(`Not saved in the Story UI: ${saving.reason}`);
   }, [framing, saving]);
   return (
     <div className="status-rail">
@@ -143,6 +144,8 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   const epics = epicsShown(shown, props.scoped);
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
   const { opened, change } = useMapOpened(map, shown.epics, props.failed);
+  // The node chosen, pressed here or chosen in a pane the Story UI follows (the Stories sub-type's useMapChosen).
+  const chosen = useMapChosen(shown, shown.epics, change);
   const columnWidths = useColumnWidths(opened.folded);
   const scenariosFiles = useMemo(() => scenariosFilesOpened(map, props.followed), [map, props.followed]);
   // The map's sending, lent to every node view on the canvas, and the entry hook it draws each of their edits from.
@@ -163,7 +166,9 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
             <EditsSentThrough sending={sending}>
               <OnMapContext.Provider value={map}>
               <NamingContext.Provider value={naming}>
+              <MapChosenContext.Provider value={chosen}>
               <StoryHierarchyView map={map} epics={epics} increments={shown.increments} opened={opened} change={change} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} edit={edit} onOpenFile={showInChat} columnWidths={columnWidths} />
+              </MapChosenContext.Provider>
               </NamingContext.Provider>
               </OnMapContext.Provider>
             </EditsSentThrough>

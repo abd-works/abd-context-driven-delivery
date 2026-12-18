@@ -5,6 +5,7 @@ import type React from 'react';
 import type { ReactNode } from 'react';
 
 import { FoldButton, ResizeHandle, SIDEWAYS } from './row-buttons';
+import { useChosenMark } from './chosen-mark';
 import { ShownTextArea } from './shown-fields';
 import { focusNameFieldOnDoubleClick, nameLeftIn } from './name-fields';
 import type { DragHandle } from './story-card';
@@ -18,19 +19,22 @@ export type LaneKind = keyof typeof LANE_KINDS;
 
 // The lane: folded or not, set to a width or not, with the classes the drag under way and the row give it; clicked to
 // pick it, dragged to move it, and a double-click puts the pointer in its name.
-export function EpicLaneShown({ kind, extraClass, isFolded, isSized, style, onClick, drag, children }: {
+export function EpicLaneShown({ kind, extraClass, isFolded, isChosen = false, isSized, style, onClick, drag, children }: {
   kind: LaneKind;
   extraClass: string;
   isFolded: boolean;
+  isChosen?: boolean;
   isSized: boolean;
   style: React.CSSProperties;
   onClick: () => void;
   drag: React.HTMLAttributes<HTMLDivElement>;
   children: ReactNode;
 }) {
+  const { ref, chosenClass } = useChosenMark(isChosen);
   return (
     <div
-      className={`${kind}-lane${extraClass}${isFolded ? ' folded' : ''}${isSized ? ' sized' : ''}`}
+      ref={ref}
+      className={`${kind}-lane${extraClass}${isFolded ? ' folded' : ''}${chosenClass}${isSized ? ' sized' : ''}`}
       style={style}
       onClick={onClick}
       onDoubleClick={focusNameFieldOnDoubleClick}

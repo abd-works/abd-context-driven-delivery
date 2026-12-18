@@ -1,10 +1,10 @@
-// The Story UI page's own views (layer 7): how the page is told its session's edits, framed in the guidance page or
-// opened alone, and what it draws when a view fails. The map itself, its reading, its edits and its drawing, is the
+// The Story UI page's own views (layer 7): how the page is told its session's edits by the guidance page that frames it,
+// and what it draws when a view fails. The map itself, its reading, its edits and its drawing, is the
 // Stories web package's (its sub-type and its Story UI presentation); the page only hands it the file, the failures
 // and its frame.
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
-import { followedAlone, PageFramingContext, ScenariosShownContext, type ChangesFollowing } from '@practices/stories/web';
+import { PageFramingContext, ScenariosShownContext, type ChangesFollowing } from '@practices/stories/web';
 import { StoryMapShownView } from '@practices/stories/web/story_ui';
 
 import type { StoryMapFailures } from './story-map-failures';
@@ -12,9 +12,9 @@ import { FRAMING_PAGE, useScenariosShownByFrame } from './story-map-framing';
 
 export type { ChangesFollowing };
 
-// How the page is told the edits of its session's graph: the page framing it hands on its one following of the graph,
-// as the Graph app does; a page opened alone follows the session of the map it shows itself.
-export const CHANGES_FOLLOWED: ChangesFollowing = (api, session, failed) => (FRAMING_PAGE.isFramed ? FRAMING_PAGE : followedAlone(api, session, failed));
+// How the page is told the edits of its session's graph: the guidance page framing it hands on its one following of the
+// graph, as the Graph app does.
+export const CHANGES_FOLLOWED: ChangesFollowing = () => FRAMING_PAGE;
 
 interface StoryMapWorkspaceViewProps {
   // The Stories file to open, from the page's ?file= link; none follows the session open in the project.

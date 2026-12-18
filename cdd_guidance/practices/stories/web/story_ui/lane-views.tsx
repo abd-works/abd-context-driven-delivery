@@ -8,6 +8,7 @@ import { IncrementEdits, type IncrementData } from '@practices/stories/web/gener
 import { isBeingNamed } from '@cdd/harness/graph/node-view';
 import { onRoot, removedOn, renamedOn, type PageEdit } from '@cdd/harness/graph/root-shown-whole';
 import type { dropLastZone, reorderHandlers, siblingDragHandlers } from '@cdd/harness/graph/sibling-drag';
+import { useChosen } from '@practices/stories/web/map-chosen';
 import { useOnMap } from '@practices/stories/web/story-map-shown';
 import type { StoryMapClient } from '@practices/stories/web/story-map-client';
 import { storiesOpenedWith, type NewNode } from '@practices/stories/web/stories-on-the-map';
@@ -58,8 +59,9 @@ export function EpicLane({ lane, kind, isEpicsOwnStories = false, laneClass, sty
   const opened = storiesOpenedWith(lane, isEpicsOwnStories);
   const beingNamed = isBeingNamed(lane);
   const isFolded = folded.has(lane.read_path);
+  const chosen = useChosen();
   return (
-    <EpicLaneShown kind={kind} extraClass={laneClass} isFolded={isFolded} isSized={widths.has(lane.read_path)} style={style} onClick={() => onNodeClick(lane.read_path)} drag={dragHandlers}>
+    <EpicLaneShown kind={kind} extraClass={laneClass} isFolded={isFolded} isChosen={chosen.isChosen(lane.read_path)} isSized={widths.has(lane.read_path)} style={style} onClick={() => onNodeClick(lane.read_path)} drag={dragHandlers}>
       <StoriesNodeViewGenerated node={onRoot(map, lane)} kind="epic">{(edited) => (
         <EpicLaneControls
           kind={kind}

@@ -91,6 +91,8 @@ export class FilesPage {
   readonly sync: WindowSync
   // The Content Viewer's and the Node Editor's own windows, each the parent, a child or off, as every pane is.
   readonly viewerSync: WindowSync
+  // The Story UI pane's window, which drives or follows the others as every pane's does (card 1a0d457442ba).
+  readonly storyUiSync: WindowSync
   readonly editorSync: WindowSync
   // What the Content Viewer shows, read again for the edits made elsewhere that the page's following names in it.
   readonly shownContent: ShownContentFollowed
@@ -132,6 +134,7 @@ export class FilesPage {
     this.sync = new WindowSync(api, 'file-explorer', 'File Explorer', reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))
     this.viewerSync = new WindowSync(api, 'content-viewer', 'Content Viewer', reason => this.notices.fail(reason, 'Keeping the Content Viewer in step with the other windows'))
     this.editorSync = new WindowSync(api, 'node-editor', 'Node Editor', reason => this.notices.fail(reason, 'Keeping the Node Editor in step with the other windows'))
+    this.storyUiSync = new WindowSync(api, 'story-ui', 'Story UI', reason => this.notices.fail(reason, 'Keeping the Story UI in step with the other windows'))
   }
 
   // The Content Viewer pane was turned on or off beside the File Explorer: turned on, it reads the file marked open.

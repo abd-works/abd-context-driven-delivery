@@ -15,6 +15,7 @@ import type { Delivered, MapOpened, MapOpenedChange } from '@practices/stories/w
 import { storyOnEveryMap, useStoryInScenariosFiles } from '@practices/stories/web/scenarios-files';
 import { addedAfter, delivers, headedBy, holderOf, incrementOf, isEpicsOwnLane, storiesShown, unassignedIn } from '@practices/stories/web/stories-on-the-map';
 import type { StoryMapClient } from '@practices/stories/web/story-map-client';
+import { useChosen } from '@practices/stories/web/map-chosen';
 import { OnMapContext, useOnMap, useScenariosShown } from '@practices/stories/web/story-map-shown';
 
 import { AcceptanceTestsView } from './acceptance-tests';
@@ -81,7 +82,12 @@ export function StoryHierarchyView({
   const scenariosShown = useScenariosShown();
   const { widths, setWidth } = columnWidths;
   const expandedNodeIds = opened.opened;
-  const onNodeClick = (path: string) => change((was) => was.opening([path]));
+  // A press on a card or lane opens it and chooses it, as a press on a node in any pane chooses it.
+  const chosen = useChosen();
+  const onNodeClick = (path: string) => {
+    change((was) => was.opening([path]));
+    chosen.choose(path);
+  };
   const onExpand = (path: string, openedWith: string[]) => change((was) => was.toggled(path, openedWith));
   const laneControls: LaneControls = { folds: { folded, toggleFold: (path) => change((was) => was.foldToggled(path)), ...columnWidths }, expandedNodeIds, onNodeClick, onExpand, edit };
   // A row's buttons act on each card in it as that card's own buttons do: its fold button folds it and shows what it

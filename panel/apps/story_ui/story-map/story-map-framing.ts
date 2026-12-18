@@ -5,8 +5,8 @@ import { scenariosShownAmong, type ChangedNodeData, type ChangesShown, type Chan
 // What passes between the Story UI and the guidance page that frames it as a pane (panel/apps/guidance_panel/story-ui):
 // the Story UI hands the page each failure it meets, which the page shows on its error icon, where every pane's
 // failures are listed, and the page hands the Story UI the node types the stages chosen in the guidance panel show.
-// Both are windows of one origin, so each takes messages of that origin alone. A Story UI page opened on its own has no
-// framing page: it shows its own failures and every node type.
+// Both are windows of one origin, so each takes messages of that origin alone. The Story UI is only ever a pane of the
+// guidance page, never opened on its own (the person, 2026-12-18), so it always has its framing page.
 export const FRAMED_FAILURE = 'cdd-story-ui-failure'
 // What the Story UI has to say to the person alone, such as why an edit was not saved: shown on the framing page's error
 // icon and told to no chat.
@@ -21,6 +21,12 @@ export type FramedLook = 'light' | 'engineering'
 // the Story UI framed holds no call of its own open: the nodes changed with the positions of the change log they were
 // made at, or, with no nodes, that the log cannot say which changed.
 export const FRAMED_GRAPH_CHANGES = 'cdd-story-ui-graph-changes'
+// The nodes chosen, by the ids the graph holds them at, both ways: the Story UI hands up the node a person pressed, which
+// the pane chooses as every pane does (ChosenNodes.chooseIn), so the hub and the Content Viewer follow it while the pane
+// is the parent; the pane hands down the nodes the windows it follows chose, which the Story UI marks and unfolds to
+// (card 1a0d457442ba).
+export const FRAMED_CHOSEN = 'cdd-story-ui-chosen'
+export type FramedNode = { nodeId: string; name: string }
 
 export type FramedMessage =
   | { cdd: typeof FRAMED_FAILURE; failure: string; context: string }
@@ -29,10 +35,13 @@ export type FramedMessage =
   | { cdd: typeof FRAMED_NODE_TYPES; types: string[] }
   | { cdd: typeof FRAMED_LOOK; look: FramedLook }
   | { cdd: typeof FRAMED_GRAPH_CHANGES; changed: ChangedNodeData[] | null; span: ChangesSpan | null }
+  | { cdd: typeof FRAMED_CHOSEN; nodes: FramedNode[] }
 
 export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
   // The node types the framing page shows; empty, every type, until it says and while every stage is chosen.
   private types: string[] = []
+  // The ids of the nodes chosen: those a person pressed here, or those the framing page handed down.
+  private chosenIds: readonly string[] = []
   private readonly listeners = new Set<() => void>()
   // What on this page is told the graph's edits the framing page hands on.
   private readonly changesShown = new Set<{ readonly shown: ChangesShown<ChangedNodeData> }>()
@@ -40,21 +49,28 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
   // that the log cannot say which nodes changed, as after the cdd server started again.
   private toldUpTo = -1
 
-  // framing is the window that frames this one, null for a page opened on its own.
-  constructor(private readonly framing: Window | null, private readonly origin: string) {}
+  // framing is the window that frames this one, the guidance page.
+  constructor(private readonly framing: Window, private readonly origin: string) {}
 
   static ofWindow(page: Window): FramingPage {
-    return new FramingPage(page.parent !== page ? page.parent : null, page.location.origin)
+    return new FramingPage(page.parent, page.location.origin)
   }
 
-  get isFramed(): boolean {
-    return this.framing !== null
-  }
-
-  // The node types the stages chosen in the guidance panel show: empty, every type, until it says and on a page opened
-  // on its own.
+  // The node types the stages chosen in the guidance panel show: empty, every type, until it says.
   get typesShown(): readonly string[] {
     return this.types
+  }
+
+  // The ids of the nodes chosen, pressed here or chosen in the windows the pane follows.
+  get chosen(): readonly string[] {
+    return this.chosenIds
+  }
+
+  // A person pressed nodes here: they are chosen here at once, and handed up to the pane, which chooses them as every
+  // pane does.
+  choose(nodes: FramedNode[]): void {
+    this.chosenNow(nodes.map(node => node.nodeId))
+    this.send({ cdd: FRAMED_CHOSEN, nodes })
   }
 
   showFailure(failure: string, context: string): void {
@@ -81,9 +97,10 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
       if (event.origin !== this.origin) return
       if (message?.cdd === FRAMED_GRAPH_CHANGES) return this.changesTold(message.changed, message.span)
       if (message?.cdd === FRAMED_LOOK) return worn(page.document, message.look)
+      if (message?.cdd === FRAMED_CHOSEN) return this.chosenNow(message.nodes.map(node => node.nodeId))
       if (message?.cdd !== FRAMED_NODE_TYPES) return
       this.types = message.types
-      for (const listener of this.listeners) listener()
+      this.changed()
     }
     page.addEventListener('message', taken)
     this.send({ cdd: FRAMED_READY })
@@ -95,13 +112,22 @@ export class FramingPage implements GraphChangesJoined<ChangedNodeData> {
     return () => this.listeners.delete(listener)
   }
 
+  private chosenNow(nodeIds: string[]): void {
+    this.chosenIds = nodeIds
+    this.changed()
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) listener()
+  }
+
   private changesTold(changed: ChangedNodeData[] | null, span: ChangesSpan | null): void {
     this.toldUpTo = changed && span ? span.upTo : -1
     for (const { shown } of this.changesShown) void (changed && span ? shown.changedAt(changed, span) : shown.rootsChanged())
   }
 
   private send(message: FramedMessage): void {
-    this.framing?.postMessage(message, this.origin)
+    this.framing.postMessage(message, this.origin)
   }
 }
 

@@ -136,6 +136,13 @@ export class MapOpened {
     return this.foldingOnly(foldedForFocus(epics, increments.map(increment => increment.read_path), delivered), false)
   }
 
+  // The nodes at paths shown: every folded lane of epics above one of them unfolded, so a node chosen in a pane the Story
+  // UI follows is never hidden; every other lane as it was, and the same opened when no lane above them is folded.
+  showing(epics: EpicData[], paths: string[]): MapOpened {
+    const above = [...lanesHeld(epics)].filter(([lane, within]) => this.folded.has(lane) && paths.some(path => within.has(path))).map(([lane]) => lane)
+    return above.length ? this.unfolding(above) : this
+  }
+
   // A folded lane of before that holds a node on after it did not hold before, moved or added there by a tool, another
   // page or this one, unfolds with every lane above it, so the node never vanishes from view as if it were deleted. Only a
   // lane before held is compared: a map read for the first time, or a lane new on it, gains nothing.

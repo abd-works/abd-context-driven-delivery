@@ -4,6 +4,7 @@
 import type React from 'react';
 import type { ReactNode } from 'react';
 
+import { useChosenMark } from './chosen-mark';
 import { useShownIn, ShownInput } from './shown-fields';
 import { focusNameFieldOnDoubleClick, selectWholeName } from './name-fields';
 
@@ -14,16 +15,19 @@ export interface DragHandle {
   onDragEnd: () => void;
 }
 
-// The card: opened or not, saving a move between increments or not, with the classes the drag under way gives it.
-export function StoryCardShown({ isExpanded, isSaving, extraClass, drag, children }: {
+// The card: opened or not, chosen or not, saving a move between increments or not, with the classes the drag under way
+// gives it.
+export function StoryCardShown({ isExpanded, isChosen = false, isSaving, extraClass, drag, children }: {
   isExpanded: boolean;
+  isChosen?: boolean;
   isSaving: boolean;
   extraClass: string;
   drag: React.HTMLAttributes<HTMLDivElement>;
   children: ReactNode;
 }) {
+  const { ref, chosenClass } = useChosenMark(isChosen);
   return (
-    <div className={`story-card${isExpanded ? ' expanded' : ''}${isSaving ? ' saving-delivery' : ''}${extraClass}`} title={isSaving ? 'Saving the move between increments…' : undefined} {...drag}>
+    <div ref={ref} className={`story-card${isExpanded ? ' expanded' : ''}${chosenClass}${isSaving ? ' saving-delivery' : ''}${extraClass}`} title={isSaving ? 'Saving the move between increments…' : undefined} {...drag}>
       {children}
     </div>
   );

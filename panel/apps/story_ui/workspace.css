@@ -1482,3 +1482,11 @@ html[data-theme="engineering"] .brand-logo.for-light { display: none; }
 .cdd-node-view {
   display: contents;
 }
+
+/* The node chosen, pressed here or chosen in a pane the Story UI follows (card 1a0d457442ba). */
+.story-card.chosen,
+.epic-lane.chosen,
+.sub-epic-lane.chosen {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

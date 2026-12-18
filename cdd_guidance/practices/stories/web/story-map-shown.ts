@@ -14,14 +14,23 @@ export function useOnMap(): StoryMapClient {
   return map
 }
 
-// Whether the stories drawn show their scenarios: a page framed in the guidance page shows them only while the stages
-// chosen there do; a page opened alone always does.
+// Whether the stories drawn show their scenarios: only while the stages chosen in the guidance page that frames the
+// Story UI show them; every story shows them until it says.
 export const ScenariosShownContext = createContext(true)
 
 export const useScenariosShown = (): boolean => useContext(ScenariosShownContext)
 
-// The page that frames this one, as the Story UI is framed as a pane of the guidance page: whether it is framed, and how
-// to say something to the person on its error icon, where every pane's failures are listed.
-export type PageFraming = { readonly isFramed: boolean; say(said: string): void }
+// The page that frames this one, as the Story UI is only ever framed as a pane of the guidance page: how to say
+// something to the person on its error icon, where every pane's failures are listed, and the nodes chosen, by the ids
+// the graph holds them at: those a person pressed here, handed up to the pane (choose), and those the windows the pane
+// follows chose (chosen), told to each subscriber as they change.
+export type PageFraming = {
+  say(said: string): void
+  readonly chosen: readonly string[]
+  choose(nodes: { nodeId: string; name: string }[]): void
+  subscribe(listener: () => void): () => void
+}
 
-export const PageFramingContext = createContext<PageFraming>({ isFramed: false, say: () => {} })
+const NONE_CHOSEN: readonly string[] = []
+
+export const PageFramingContext = createContext<PageFraming>({ say: () => {}, chosen: NONE_CHOSEN, choose: () => {}, subscribe: () => () => {} })

@@ -1,15 +1,14 @@
 // The story map a page shows, kept by hand in the Stories sub-type (layer 5, logic-is-sub-typed-once): how a page reads
-// its map, how its edits fail and are repeated, and how it is told the edits of its session's graph when no framing page
-// hands them on. The page only says which file and where its failures go; the Story UI's presentation draws what this
+// its map and how its edits fail and are repeated. The page only says which file and where its failures go; the Story UI's presentation draws what this
 // answers (web/story_ui/story-map-canvas.tsx).
 import { useCallback, useMemo } from 'react'
 
-import { GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
+import type { GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
 import { RefusedEntries } from '@cdd/harness/graph/node-view'
 import { useRootPage, type RootEditsRepeated, type RootPageCalls, type RootPageFailures } from '@cdd/harness/graph/root-edits'
 import type { RootRead } from '@cdd/harness/graph/root-reading'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
-import { SessionClientGenerated, type ChangedNodeData } from '@cdd/space/session/session'
+import type { ChangedNodeData } from '@cdd/space/session/session'
 
 import { StoryMapApi, isServerAway } from './story-map-api'
 import { AddedButNotPlaced, StoryMapClient } from './story-map-client'
@@ -20,12 +19,9 @@ export interface PageFailures extends RootPageFailures {
   readonly openedFrom: string
 }
 
-// How the page is told the edits of its session's graph: the page framing it hands on its one following of the graph,
-// as the Graph app does; a page opened alone follows the session of the map it shows itself (followedAlone).
+// How the page is told the edits of its session's graph: the guidance page framing it hands on its one following of the
+// graph, as the Graph app does.
 export type ChangesFollowing = (api: StoryMapApi, session: string, failed: (reason: string, doing: string) => void) => GraphChangesJoined<ChangedNodeData>
-
-// A page opened alone follows its session's graph itself, with one call held open.
-export const followedAlone: ChangesFollowing = (api, session, failed) => new GraphChangesFollowed(() => SessionClientGenerated.named(api, session), failed, 'the Story UI')
 
 // How the Story UI reads its map: the file its link names, else the story map of the session open in the project.
 const STORY_MAP_READ: RootRead<StoryMapApi, StoryMapClient> = {

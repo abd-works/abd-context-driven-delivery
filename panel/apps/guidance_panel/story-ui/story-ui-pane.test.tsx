@@ -1,8 +1,12 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { CddApi } from '@cdd/cdd-shared';
+
 import type { Look } from '../shared/page-look';
-import { FRAMED_LOOK, FRAMED_READY } from '../../story_ui/story-map/story-map-framing';
+import type { PressedNode } from '../shared/files/chosen-nodes';
+import { WindowSync, type SyncedSelection } from '../shared/sync/window-sync';
+import { FRAMED_CHOSEN, FRAMED_LOOK, FRAMED_READY } from '../../story_ui/story-map/story-map-framing';
 import { StoryUiPane } from './story-ui-pane';
 
 afterEach(cleanup);
@@ -23,14 +27,39 @@ class LookShown {
 
 const NO_CHANGES = { join: () => ({ leave: () => undefined }) };
 
+// The page's nodes chosen, as the pane reaches them: what it chose in its window, and what it followed of another page's.
+class NodesChosen {
+  chosen: { window: string; pressed: PressedNode }[] = [];
+  followed: SyncedSelection[] = [];
+  async chooseIn(window: WindowSync, pressed: PressedNode): Promise<void> {
+    this.chosen.push({ window: window.kind, pressed });
+  }
+  async follow(selection: SyncedSelection): Promise<void> {
+    this.followed.push(selection);
+  }
+}
+
+// A hub that answers nothing, so the pane's window joins and asks without a cdd server.
+const NO_HUB: CddApi = { post: async () => null } as unknown as CddApi;
+
 // The Story UI pane framed under the guidance panel, with what it posts to the Story UI's window.
-function shown(look: LookShown) {
-  render(<StoryUiPane failed={() => undefined} said={() => undefined} graphFilter={null} changes={NO_CHANGES} look={look} />);
+function shown(look: LookShown = new LookShown('light')) {
+  const sync = new WindowSync(NO_HUB, 'story-ui', 'Story UI', () => undefined, 'story-ui-1');
+  const followers: ((selection: SyncedSelection, window: string) => unknown)[] = [];
+  vi.spyOn(sync, 'onSelection').mockImplementation((follower) => {
+    followers.push(follower);
+    return () => undefined;
+  });
+  const nodes = new NodesChosen();
+  render(<StoryUiPane failed={() => undefined} said={() => undefined} graphFilter={null} changes={NO_CHANGES} look={look} sync={sync} nodes={nodes} />);
   const frame = document.querySelector('iframe.story-ui-pane') as HTMLIFrameElement;
   const posted = vi.spyOn(frame.contentWindow!, 'postMessage');
-  const ready = () => act(() => void window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_READY }, origin: window.location.origin, source: frame.contentWindow })));
+  const said = (data: unknown) => act(() => void window.dispatchEvent(new MessageEvent('message', { data, origin: window.location.origin, source: frame.contentWindow })));
+  const ready = () => said({ cdd: FRAMED_READY });
   const looksTold = () => posted.mock.calls.map(([message]) => message as { cdd: string; look?: Look }).filter((message) => message.cdd === FRAMED_LOOK).map((message) => message.look);
-  return { ready, looksTold };
+  const chosenTold = () => posted.mock.calls.map(([message]) => message as { cdd: string; nodes?: unknown }).filter((message) => message.cdd === FRAMED_CHOSEN).map((message) => message.nodes);
+  const selected = (selection: SyncedSelection, window: string) => act(async () => void (await Promise.all(followers.map((follower) => follower(selection, window)))));
+  return { ready, looksTold, said, nodes, chosenTold, selected };
 }
 
 // The Story UI wears the guidance page's look, one look for the whole page (the person, 2026-12-18: "dark mode light
@@ -48,5 +77,33 @@ describe('the Story UI pane in the guidance page', () => {
     ready();
     act(() => look.wear('engineering'));
     expect(looksTold()).toEqual(['light', 'engineering']);
+  });
+});
+
+// Card 1a0d457442ba: the Story UI pane has the same Parent, Child and Off toggle as every other pane, and its window
+// drives or follows the others through the hub.
+describe('the Story UI pane synced with the other windows', () => {
+  it('should show the sync toggle in its header', () => {
+    shown();
+    expect(document.querySelector('.story-ui-pane-sync')).not.toBeNull();
+  });
+
+  it('should choose a node pressed in the Story UI in its own window, as every pane chooses one', async () => {
+    const { said, nodes } = shown();
+    await said({ cdd: FRAMED_CHOSEN, nodes: [{ nodeId: 'stories:Story:one', name: 'Add one book' }] });
+    expect(nodes.chosen).toEqual([{ window: 'story-ui', pressed: { nodeId: 'stories:Story:one', name: 'Add one book', rules: [] } }]);
+  });
+
+  it('should hand the Story UI the nodes a pane of this page chose, which already show here', async () => {
+    new WindowSync(NO_HUB, 'knowledge-graph', 'Knowledge Graph', () => undefined, 'knowledge-graph-1');
+    const { selected, nodes, chosenTold } = shown();
+    await selected({ nodeIds: ['stories:Story:two'], files: [] }, 'knowledge-graph-1');
+    expect([chosenTold(), nodes.followed]).toEqual([[[{ nodeId: 'stories:Story:two', name: '' }]], []]);
+  });
+
+  it('should choose on this page the nodes a window of another page chose, and hand them to the Story UI', async () => {
+    const { selected, nodes, chosenTold } = shown();
+    await selected({ nodeIds: ['stories:Story:three'], files: [] }, 'knowledge-graph-elsewhere');
+    expect([chosenTold(), nodes.followed]).toEqual([[[{ nodeId: 'stories:Story:three', name: '' }]], [{ nodeIds: ['stories:Story:three'], files: [] }]]);
   });
 });

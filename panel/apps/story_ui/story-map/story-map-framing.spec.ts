@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { CddApi } from '@cdd/cdd-shared'
 
 import { StoryMapFailures } from './story-map-failures'
-import { FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_NODE_TYPES, FRAMED_READY, FramingPage } from './story-map-framing'
+import { FRAMED_CHOSEN, FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_NODE_TYPES, FRAMED_READY, FramingPage } from './story-map-framing'
 
 const ORIGIN = 'http://127.0.0.1:6173'
 
@@ -54,12 +54,25 @@ describe('a Story UI framed in the guidance page', () => {
   })
 })
 
-describe('a Story UI page opened on its own', () => {
-  it('should show its own failure and every node type', () => {
-    const page = new FramingPage(null, ORIGIN)
-    const failures = new StoryMapFailures('', () => chatApi([]), page)
-    failures.fail('The story map did not load', 'Reading the story map')
-    expect([failures.shown, page.typesShown]).toEqual(['The story map did not load', []])
+// Card 1a0d457442ba: the Story UI is a pane synced with the others: a node pressed in it is chosen as in every pane, and
+// a node the windows the pane follows chose is chosen in it.
+describe('a Story UI framed in the guidance page, choosing nodes', () => {
+  it('should hand the guidance page a node a person pressed, and hold it chosen at once', () => {
+    const framing = framingWindow()
+    const page = new FramingPage(framing.window, ORIGIN)
+    page.choose([{ nodeId: 'stories:Story:one', name: 'Add one book' }])
+    expect([framing.posted, page.chosen]).toEqual([[{ cdd: FRAMED_CHOSEN, nodes: [{ nodeId: 'stories:Story:one', name: 'Add one book' }] }], ['stories:Story:one']])
+  })
+
+  it('should hold the nodes the guidance page hands down chosen, telling each subscriber, and hand nothing back', () => {
+    const framing = framingWindow()
+    const page = new FramingPage(framing.window, ORIGIN)
+    const stop = page.listenOn(window)
+    let told = 0
+    page.subscribe(() => void (told += 1))
+    window.dispatchEvent(new MessageEvent('message', { data: { cdd: FRAMED_CHOSEN, nodes: [{ nodeId: 'stories:Story:two', name: '' }] }, origin: ORIGIN }))
+    stop()
+    expect([page.chosen, told, framing.posted]).toEqual([['stories:Story:two'], 1, [{ cdd: FRAMED_READY }]])
   })
 })
 

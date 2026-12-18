@@ -136,6 +136,29 @@ describe('a folded lane a node lands in', () => {
   })
 })
 
+// Card 1a0d457442ba: a node chosen in a pane the Story UI follows shows, with every lane above it unfolded.
+describe('a node of the story map chosen in another pane', () => {
+  const MAP = [epic('top', [epic('top/fill', [], ['top/fill/one'])]), epic('ship', [], ['ship/one'])]
+
+  it('should unfold every lane above it', () => {
+    const shown = NONE.folding(['top', 'top/fill']).showing(MAP, ['top/fill/one'])
+    expect([shown.isFolded('top'), shown.isFolded('top/fill')]).toEqual([false, false])
+  })
+
+  it('should leave every other lane as it was', () => {
+    expect(NONE.folding(['ship']).showing(MAP, ['top/fill/one']).isFolded('ship')).toBe(true)
+  })
+
+  it('should leave a lane chosen itself folded, as only the lanes above it hide it', () => {
+    expect(NONE.folding(['top/fill']).showing(MAP, ['top/fill']).isFolded('top/fill')).toBe(true)
+  })
+
+  it('should change nothing when no lane above it is folded', () => {
+    const opened = NONE.folding(['ship'])
+    expect(opened.showing(MAP, ['top/fill/one'])).toBe(opened)
+  })
+})
+
 // A story map of one lane holding a story, and one increment, each with the id the graph holds it at; the session's
 // pages' cards and folds as its read answers them.
 const KEPT_MAP = (pages: StoryMapData['pages_open_nodes'] = []): StoryMapData => ({

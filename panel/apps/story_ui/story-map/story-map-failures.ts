@@ -59,7 +59,7 @@ export class StoryMapFailures extends ChatToldFailures {
   }
 
   protected tellChat(failure: string, context: string): void {
-    if (this.framing?.isFramed) return
+    if (this.framing) return
     if (this.endedSinceTold.delete(failure)) return void this.sendToChat(failure, context)
     super.tellChat(failure, context)
   }
@@ -71,13 +71,13 @@ export class StoryMapFailures extends ChatToldFailures {
   }
 
   protected show(failure: string, context: string): void {
-    if (this.framing?.isFramed) return this.framing.showFailure(failure, context)
+    if (this.framing) return this.framing.showFailure(failure, context)
     this.showOnly(failure)
     this.shownContext = context
   }
 
   protected notTold(reason: string): void {
-    if (this.framing?.isFramed) return
+    if (this.framing) return
     this.showOnly(`The chat chosen for messages was not told: ${reason}`)
     this.shownContext = 'Telling the chat chosen for messages of a failure in the Story UI'
   }

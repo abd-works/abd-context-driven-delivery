@@ -3,9 +3,14 @@ import { useEffect, useRef } from 'react';
 import { useGraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
 import type { ChangedNodeData } from '@cdd/space/session/session';
 
+import { PaneSync } from '@panes-app/pane-actions';
+
 import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
-import { FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMED_READY, FRAMED_SAID, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
+import { FRAMED_CHOSEN, FRAMED_FAILURE, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMED_READY, FRAMED_SAID, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
+import type { ChosenNodes } from '../shared/files/chosen-nodes';
 import type { PageLook } from '../shared/page-look';
+import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
+import { isPaneOfThisPage, type WindowSync } from '../shared/sync/window-sync';
 
 // The node types a graph filter of the guidance selection names (SelectionFollowed.graphFilter, as JSON); none named,
 // so every type shows, while every stage is chosen or the filter is not read yet.
@@ -24,9 +29,25 @@ function typesOf(graphFilter: string | null): string[] {
 // changes it, so the whole page shows one look and the Story UI offers no switch of its own.
 // It hands the Story UI each edit of the session's graph the page's one following of it tells (changes), so the Story UI
 // holds no call of its own open and reads its map again only for an edit it did not make (card 17d7688e8ff0, B2).
-export function StoryUiPane({ failed, said, graphFilter, changes, look }: { failed: (failure: string, context: string) => void; said: (said: string) => void; graphFilter: string | null; changes: GraphChangesJoined<ChangedNodeData>; look: Pick<PageLook, 'worn' | 'onChanged'> }) {
+// Its window (sync) joins the others while the pane shows, with the same Parent, Child and Off toggle in its header as
+// every pane (card 1a0d457442ba): a node a person presses in the Story UI is chosen in that window as in every pane
+// (ChosenNodes.chooseIn), so the hub, the Content Viewer and the panes following it take it while it drives; the nodes
+// the windows it follows chose are handed to the Story UI, which marks them and unfolds to them, and those another
+// page's window chose are chosen on this page too, as the Knowledge Graph follows them.
+export function StoryUiPane({ failed, said, graphFilter, changes, look, sync, nodes }: { failed: (failure: string, context: string) => void; said: (said: string) => void; graphFilter: string | null; changes: GraphChangesJoined<ChangedNodeData>; look: Pick<PageLook, 'worn' | 'onChanged'>; sync: WindowSync; nodes: Pick<ChosenNodes, 'chooseIn' | 'follow'> }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const handedOn = (message: FramedMessage) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
+  useEffect(() => {
+    const stopSelection = sync.onSelection(async (selected, from) => {
+      handedOn({ cdd: FRAMED_CHOSEN, nodes: selected.nodeIds.map((nodeId) => ({ nodeId, name: '' })) });
+      if (!isPaneOfThisPage(from) && selected.nodeIds.length) await nodes.follow(selected);
+    });
+    const leave = sync.start();
+    return () => {
+      stopSelection();
+      leave();
+    };
+  }, [sync, nodes]);
   useGraphChangesFollowed(changes, {
     changedAt: async (changed, span) => void handedOn({ cdd: FRAMED_GRAPH_CHANGES, changed, span }),
     rootsChanged: async () => void handedOn({ cdd: FRAMED_GRAPH_CHANGES, changed: null, span: null }),
@@ -39,6 +60,7 @@ export function StoryUiPane({ failed, said, graphFilter, changes, look }: { fail
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
       if (message?.cdd === FRAMED_FAILURE) failed(message.failure, message.context);
       if (message?.cdd === FRAMED_SAID) said(message.said);
+      if (message?.cdd === FRAMED_CHOSEN) for (const { nodeId, name } of message.nodes) void nodes.chooseIn(sync, { nodeId, name, rules: [] });
       if (message?.cdd !== FRAMED_READY) return;
       told();
       lookTold();
@@ -50,6 +72,15 @@ export function StoryUiPane({ failed, said, graphFilter, changes, look }: { fail
       window.removeEventListener('message', taken);
       stopLooking();
     };
-  }, [failed, said, graphFilter, look]);
-  return <iframe ref={frame} className="story-ui-pane" title="Story UI" src={`${STORY_MAP_PAGE}/${window.location.search}`} />;
+  }, [failed, said, graphFilter, look, sync, nodes]);
+  return (
+    <>
+      <PaneSync>
+        <span className="story-ui-pane-sync">
+          <WindowSyncBar sync={sync} />
+        </span>
+      </PaneSync>
+      <iframe ref={frame} className="story-ui-pane" title="Story UI" src={`${STORY_MAP_PAGE}/${window.location.search}`} />
+    </>
+  );
 }
