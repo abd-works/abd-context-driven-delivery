@@ -18,6 +18,10 @@
 # Every key starts cdd, so no node type clashes with another practice's, such as DDD's domain class.
 # "recognised by" comments say how the overlay's reading would find each node; the reader skips comment lines.
 # No written: block on purpose: harness/guidance/written_blocks.py reads every pattern folder's schema, registered or not.
+# An attribute the refined type already carries (baseClass, belongsTo, name) is not a new attribute: written here
+# under the same name, it narrows what that attribute may hold on this type, as cddGeneratedClient's
+# baseClass: cddGeneratedModel [1] says a generated client's base class is always the generated model. Its comment
+# starts "from". Every other attribute is new with this overlay.
 # The comment after an attribute says what the attribute means; it means the same on every type that carries it.
 # Rules come on card 4b30b07f07d0.
 
@@ -42,7 +46,7 @@ cddAppPage:
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - path: "panel/apps/{app}/{file}.tsx"    # the file that holds it: a constraint, not a node
   - name: string
-  - belongsTo: cddApp [1]    # the node that holds it
+  - belongsTo: cddApp [1]    # from the base type: narrowed, what holds it must be this type
   - creates: cddGeneratedClient | cddHandWrittenClient [1..*]    # it makes one object of the far end
   - draws: cddGeneratedView | cddHandWrittenView [1..*]    # it places the far end in a pane
   where:
@@ -58,7 +62,7 @@ cddAppServer:
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - path: "panel/apps/{app}/server.ts | panel/apps/{app}/server/{file}.ts"    # the file that holds it: a constraint, not a node
   - name: string
-  - belongsTo: cddApp [1]    # the node that holds it
+  - belongsTo: cddApp [1]    # from the base type: narrowed, what holds it must be this type
   - serves: cddGeneratedRoutes [1..*]    # the routes it answers
   - through: cddBaseComponent [1]    # the connection it reaches the cdd server by
   where:
@@ -76,7 +80,7 @@ cddHandWrittenClient:
   - path: "{module}/{file}.ts"    # the file that holds it: a constraint, not a node
   - name: string
   - isGenerated: false    # true when the installer writes it at every install; false when written by hand
-  - extends: cddGeneratedClient [1]    # inheritance: it is a sub-type of the far end
+  - baseClass: cddGeneratedClient [1]    # from class: narrowed, its base class must be this type
   - usedBy: cddAppPage [1..*]    # the app pages that create or draw it
   where:
     - it holds UI logic the generator cannot produce and several apps need, written once
@@ -136,7 +140,7 @@ cddGeneratedClient:
   - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
-  - extends: cddGeneratedModel [1]    # inheritance: it is a sub-type of the far end
+  - baseClass: cddGeneratedModel [1]    # from class: narrowed, its base class must be this type
   - postsTo: cddGeneratedRoutes [1]    # the routes its calls are sent to
   where:
     - each operation posts to the route of the same verb and answers what the MCP tool answers
@@ -181,7 +185,7 @@ cddGeneratedAdapter:
   - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
-  - extends: cddGeneratedModel [1]    # inheritance: it is a sub-type of the far end
+  - baseClass: cddGeneratedModel [1]    # from class: narrowed, its base class must be this type
   - calls: cddMcpTool [1..*]    # the MCP tools it calls
   - through: cddBaseComponent [1]    # the connection it reaches the cdd server by
 
@@ -224,8 +228,8 @@ cddDomainClass:
   - toolset: string
   - languageAdapter?: string
   - identity?: [string]
-  - belongsTo: cddDomainModule | module | package [1]    # the node that holds it
-  - extends: cddSharedBase [0..*]    # inheritance: it is a sub-type of the far end
+  - belongsTo: cddDomainModule | module | package [1]    # from the base type: narrowed, what holds it must be this type
+  - baseClass: cddSharedBase [0..*]    # from class: narrowed, its base class must be this type
   - operations: cddAgenticOperation | cddAgenticInstructions [1..*]    # the operations written on it
   - dataFields: cddDataField [0..*]    # the fields it shows to other languages
   - generates: cddGeneratedViewState | cddGeneratedView | cddGeneratedClient | cddGeneratedModel | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedAdapter [0..*]    # generation: what the installer writes from this
@@ -254,7 +258,7 @@ cddAgenticOperation:
   - name: string
   - annotations: cddAnnotation [1..*]    # each annotation written on it
   - longCall?: boolean
-  - belongsTo: cddDomainClass | cddSharedBase [1]    # the node that holds it
+  - belongsTo: cddDomainClass | cddSharedBase [1]    # from the base type: narrowed, what holds it must be this type
   - publishes: cddMcpTool | cddSkill | cddCommand | cddHook [0..*]    # publishing: what the installer publishes from this
   - returns: cddDomainClass | class [0..1]    # what the operation answers
   - changes: cddDataField [0..*]    # the data fields the operation edits
@@ -268,7 +272,7 @@ cddAgenticInstructions:
   - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
   - annotations: cddAnnotation [1..*]    # each annotation written on it
-  - belongsTo: cddDomainClass | cddSharedBase [1]    # the node that holds it
+  - belongsTo: cddDomainClass | cddSharedBase [1]    # from the base type: narrowed, what holds it must be this type
   - publishes: cddMcpTool | cddSkill | cddCommand | cddRulesFile [1..*]    # publishing: what the installer publishes from this
   where:
     - it answers text the agent is handed to follow, not a domain object
@@ -279,7 +283,7 @@ cddDataField:
   - name: string
   - key?: string
   - sourceFile?: boolean
-  - belongsTo: cddDomainClass [1]    # the node that holds it
+  - belongsTo: cddDomainClass [1]    # from the base type: narrowed, what holds it must be this type
   where:
     - key is the name the data carries it by when @data_field(key=...) gives one
     - sourceFile is true for a field typed Annotated[str, SourceFile], which every view opens the same way

@@ -4,7 +4,8 @@
 #   refines - the Clean Engineering node the entry sub-types (module, class, operation or property), with the fields
 #             Clean Engineering's own schema gives that node: id, name, belongsTo, baseClass, dependsOn, participants,
 #             parameters, returnType, type. An entry with no refines sub-types nothing Clean Engineering keeps.
-#   adds    - what the CDD tool overlay adds to that node.
+#   adds    - what the CDD tool overlay adds to that node. An attribute the overlay only narrows, such as baseClass,
+#             is written once, under refines, with the value the overlay requires.
 # An id is the names from the root module down to the node, joined by dots, as Clean Engineering writes it.
 # Session has 12 data fields and over 40 operations; the example follows one field (title) and three operations
 # (show, choose_workpath, mark_loop), and says so where a list is cut short.
@@ -102,7 +103,6 @@ cddGeneratedClient:
     path: "{install}/language-adapters/typescript/space/session/session.ts"
     generatedFrom: space.session.Session
     isGenerated: true
-    extends: Session
     postsTo: sessionRoutes
 
 cddGeneratedModel:
@@ -152,7 +152,6 @@ cddGeneratedAdapter:
     path: "{install}/language-adapters/typescript/space/session/session.ts"
     generatedFrom: space.session.Session
     isGenerated: true
-    extends: Session
     calls: [session.show, session.choose_workpath]
     through: CddConnection
 
@@ -224,7 +223,6 @@ cddDomainClass:
     toolset: session
     languageAdapter: typescript
     identity: [session_file]
-    extends: [SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionFilterTools, SessionLogTools, SessionDecisionTools]
     operations: [show, choose_workpath, close]
     dataFields: [title]
     generates: [useSession, SessionViewGenerated, SessionClientGenerated, Session, SessionEdits, sessionRoutes, SessionAdapter]
