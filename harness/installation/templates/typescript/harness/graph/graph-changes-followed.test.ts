@@ -118,10 +118,18 @@ async function settled(): Promise<void> {
   await vi.waitFor(() => expect(heldCalls.held).toBeGreaterThanOrEqual(heldCalls.waitedFor), { interval: 1 });
 }
 
-// Nothing is held anew, so nothing is waited on but the page's own answers, each of which is a promise chain a turn of the
-// event loop finishes.
-async function quiet(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+// Longer than any wait a following makes before its next call, after an answer or after a failure, so an example that
+// moves the faked clock past it and finds no further call knows none is coming.
+const PAST_EVERY_WAIT_MS = 60_000;
+
+// An example run on faked timers, so it moves the clock past every wait and counts the calls exactly.
+async function onFakeTimers(example: () => Promise<void>): Promise<void> {
+  vi.useFakeTimers();
+  try {
+    await example();
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 function heldByHand(held: { answer: (answer: GraphChangesData) => void }[]): Promise<GraphChangesData> {
@@ -195,17 +203,18 @@ describe("a page following the edits of its session's graph", () => {
     expect({ told, asked }).toEqual({ told: ['sell-books'], asked: [7, 8] });
   });
 
-  it('should have a pane joining a following that stands past the position its content was read at read its roots again', async () => {
+  it('should have a pane joining a following that stands past the position its content was read at read its roots again', () => onFakeTimers(async () => {
+    const asked: number[] = [];
     const told: string[] = [];
-    const followed = new GraphChangesFollowed(sessionGiven([{ position: 9, changed: [] }], []), () => undefined, 'the Graph app');
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 9, changed: [] }], asked), () => undefined, 'the Graph app');
     const first = followed.join(shownRecorded([]));
-    await settled();
+    await vi.runAllTimersAsync();
     const joined = followed.join(shownRecorded(told), 7);
-    await quiet();
+    await vi.advanceTimersByTimeAsync(PAST_EVERY_WAIT_MS);
     first.leave();
     joined.leave();
-    expect(told).toEqual(['roots']);
-  });
+    expect({ told, asked }).toEqual({ told: ['roots'], asked: [-1, 9] });
+  }));
 
   it('should have a pane that joined before the following knew where the log stands read its roots again once the log stands past its position', async () => {
     const told: string[] = [];
@@ -251,23 +260,18 @@ describe('a following on a page that is hidden', () => {
     return page;
   };
 
-  it('should hold no next call until the page is shown again, then hold it at once', async () => {
-    vi.useFakeTimers();
-    try {
-      const asked: number[] = [];
-      const page = hiddenPage();
-      const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }], asked), () => undefined, 'the Graph app', undefined, page);
-      const joined = followed.join(shownRecorded([]));
-      await vi.advanceTimersByTimeAsync(60_000);
-      const whileHidden = [...asked];
-      page.shown();
-      await vi.advanceTimersByTimeAsync(0);
-      joined.leave();
-      expect({ whileHidden, asked }).toEqual({ whileHidden: [-1], asked: [-1, 7] });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+  it('should hold no next call until the page is shown again, then hold it at once', () => onFakeTimers(async () => {
+    const asked: number[] = [];
+    const page = hiddenPage();
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }], asked), () => undefined, 'the Graph app', undefined, page);
+    const joined = followed.join(shownRecorded([]));
+    await vi.advanceTimersByTimeAsync(PAST_EVERY_WAIT_MS);
+    const whileHidden = [...asked];
+    page.shown();
+    await vi.advanceTimersByTimeAsync(0);
+    joined.leave();
+    expect({ whileHidden, asked }).toEqual({ whileHidden: [-1], asked: [-1, 7] });
+  }));
 });
 
 // Card 17d7688e8ff0: a cdd server restart while the Story UI's following was open told the chat bar twice, once that
@@ -388,35 +392,37 @@ describe('a page showing a file whole that is written outside the node tools', (
     expect(sent.slice(1)).toEqual([{ position: 7, shownWhole: {} }, { position: 7, shownWhole: { 'notes.md': 'v1' } }]);
   });
 
-  it('should ask nothing again while the files shown are those the held call carries', async () => {
+  it('should ask nothing again while the files shown are those the held call carries', () => onFakeTimers(async () => {
     const sent: { position: number; shownWhole: Record<string, unknown> | null | undefined }[] = [];
     const followed = new GraphChangesFollowed(sessionSent([{ position: 7, changed: [], files_changed: [] }], sent, []), () => undefined, 'the Graph app');
     const joined = followed.join(paneShowing({ 'notes.md': 'v1' }, []));
-    await settled();
+    await vi.runAllTimersAsync();
     followed.shownWholeChanged();
-    await quiet();
+    await vi.advanceTimersByTimeAsync(PAST_EVERY_WAIT_MS);
     joined.leave();
     expect(sent.length).toBe(2);
-  });
+  }));
 
-  it('should tell the edits a held call answered after it was asked again, when the next call names them', async () => {
+  it('should tell the edits a held call answered after it was asked again, when the next call names them', () => onFakeTimers(async () => {
     const sent: { position: number; shownWhole: Record<string, unknown> | null | undefined }[] = [];
     const held: { answer: (answer: GraphChangesData) => void }[] = [];
     const told: string[] = [];
     const versions: Record<string, string> = {};
     const followed = new GraphChangesFollowed(sessionSent([{ position: 7, changed: [], files_changed: [] }], sent, held), () => undefined, 'the Graph app');
     const joined = followed.join({ ...paneShowing(versions, []), changedAt: async (nodes) => void told.push(nodes.map((node) => node.path).join(',')) });
-    await settled();
+    await vi.runAllTimersAsync();
     versions['notes.md'] = 'v1';
     followed.shownWholeChanged();
-    await settled();
+    await vi.runAllTimersAsync();
     held[0]!.answer({ position: 8, changed: [changed('sell-books', 'sell-books')], files_changed: [] });
-    await quiet();
+    await vi.advanceTimersByTimeAsync(PAST_EVERY_WAIT_MS);
+    // The answer of the call let go of is told nothing, and holds no call of its own.
+    const afterTheLetGo = { told: [...told], sent: sent.length };
     held[1]!.answer({ position: 8, changed: [changed('sell-books', 'sell-books')], files_changed: [] });
-    await settled();
+    await vi.runAllTimersAsync();
     joined.leave();
-    expect(told).toEqual(['sell-books']);
-  });
+    expect({ afterTheLetGo, told, sent: sent.length }).toEqual({ afterTheLetGo: { told: [], sent: 3 }, told: ['sell-books'], sent: 4 });
+  }));
 });
 
 // Card 17d7688e8ff0, B2 for the Story UI: the Story UI read its whole map (1.11 MB) every two seconds to find a chat's
