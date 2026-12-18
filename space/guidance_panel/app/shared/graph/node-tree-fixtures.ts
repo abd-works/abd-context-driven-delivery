@@ -55,7 +55,25 @@ export class HeldReads extends FakeReads {
   }
 }
 
-export const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+// Fake reads whose read of a branch is held until answered, and answered with what branches held when it was asked, as
+// the server reads the graph as it stands when the call reaches it.
+export class HeldBranchReads extends FakeReads {
+  readonly out: (() => void)[] = [];
+
+  async graphBranch(nodeId: string): Promise<ExplorerEntryData | null> {
+    this.asked.push(`graph_branch ${nodeId}`);
+    const answer = this.branches[nodeId];
+    await new Promise<void>((answered) => this.out.push(answered));
+    if (answer instanceof Error) throw answer;
+    return answer === undefined ? null : answer;
+  }
+
+  answerAll(): void {
+    for (const answer of this.out.splice(0)) answer();
+  }
+}
+
+export const settled =() => new Promise((resolve) => setTimeout(resolve, 0));
 
 // A tree that reads what a pane joined wants (want), never read yet, counting how many times it read whole; the pane
 // shows while shownPane says so, and counts what counted says.

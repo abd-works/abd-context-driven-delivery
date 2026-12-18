@@ -85,8 +85,11 @@ export class TreeReading {
   // at the next edit, until a read of it answers or a whole read asked after that edit lands, and each entry's run of
   // failures is told once.
   readonly #stale = new Map<string, number>();
-  // The read again of each entry under way, so two entries that walk up to the same entry above them read it once.
+  // The read again of each entry under way.
   readonly #underWay = new Map<string, Promise<boolean>>();
+  // The read each entry owes once its read under way lands, for an edit told while that read was out, which it may have
+  // asked before: one for every such edit, however many come.
+  readonly #owedAfter = new Map<string, Promise<boolean>>();
   // How many times the session's answer for one want changed (answerChanged), and how many times it had when the trees
   // shown were asked for: a whole read asked before a change is read again.
   #answers = 0;
@@ -444,23 +447,38 @@ export class TreeReading {
   // read whole again; once a read has answered, the entries are read again even when it answered none.
   async #readEachAgain(nodeIds: string[]): Promise<void> {
     if (this.#shown === null) return this.readWholeWhenShown();
-    const read = await Promise.all([...new Set(nodeIds)].map((nodeId) => this.#readAgainOrAbove(nodeId)));
+    const thisEdit = new Map<string, Promise<boolean>>();
+    const read = await Promise.all([...new Set(nodeIds)].map((nodeId) => this.#readAgainOrAbove(nodeId, thisEdit)));
     if (read.includes(false)) await this.readWholeWhenShown();
   }
 
-  async #readAgainOrAbove(nodeId: string): Promise<boolean> {
+  // Two entries of one edit that walk up to the same entry above read it once (thisEdit); a later edit owes it a read.
+  async #readAgainOrAbove(nodeId: string, thisEdit: Map<string, Promise<boolean>>): Promise<boolean> {
     for (let reading: string | undefined = nodeId; reading; reading = entryAbove(this.trees, reading)?.node.node_id) {
-      if (await this.#readAgain(reading)) return true;
+      const asked = thisEdit.get(reading) ?? this.#readAgain(reading);
+      thisEdit.set(reading, asked);
+      if (await asked) return true;
     }
     return false;
   }
 
   #readAgain(nodeId: string): Promise<boolean> {
+    const owed = this.#owedAfter.get(nodeId);
+    if (owed) return owed;
     const underWay = this.#underWay.get(nodeId);
-    if (underWay) return underWay;
+    if (underWay) return this.#owedOnceLanded(nodeId, underWay);
     const reading = this.#readOnce(nodeId).finally(() => this.#underWay.delete(nodeId));
     this.#underWay.set(nodeId, reading);
     return reading;
+  }
+
+  #owedOnceLanded(nodeId: string, underWay: Promise<boolean>): Promise<boolean> {
+    const owed = underWay.then(() => {
+      this.#owedAfter.delete(nodeId);
+      return this.#readAgain(nodeId);
+    });
+    this.#owedAfter.set(nodeId, owed);
+    return owed;
   }
 
   // Reads the entry of nodeId again and puts it in place; false when the graph no longer holds the node. A read that

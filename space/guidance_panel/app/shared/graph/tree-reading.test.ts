@@ -4,7 +4,7 @@ import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
 import { NodeTree } from '@cdd/harness/graph/node-tree';
 import type { TreeReadWith } from '@cdd/harness/graph/tree-reading';
-import { FakeReads, HeldReads, STORIES, changed, entry, settled, treeWanting } from './node-tree-fixtures';
+import { FakeReads, HeldBranchReads, HeldReads, STORIES, changed, entry, settled, treeWanting } from './node-tree-fixtures';
 
 // The reading of a tree of nodes (TreeReading), through the tree that holds it (NodeTree), on a fake session: what it
 // reads on opening, on a branch opened, and after an edit of the graph, and when it reads for what the pane wants, so the
@@ -66,6 +66,21 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       const { tree, whole, shown } = await treeRead(reads);
       await tree.changedAt([changed('sell-books/fill-cart/add-book', null)]);
       expect([reads.asked, whole.count, shown().nodeOf('id:sell-books/fill-cart')]).toEqual([['graph_branch id:sell-books/fill-cart', 'graph_branch id:sell-books'], 0, null]);
+    });
+
+    it('should read an entry once more after its read out lands, for an edit of it made while that read was out, however many such edits come', async () => {
+      const reads = new HeldBranchReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books', [], 0)]) });
+      const { tree, shown } = await treeRead(reads);
+      const first = tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
+      await settled();
+      reads.branches['id:sell-books/fill-cart'] = entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-many-books', [], 0)]);
+      const second = tree.changedAt([changed('sell-books/fill-cart/add-books', 'sell-books/fill-cart/add-many-books')]);
+      const third = tree.changedAt([changed('sell-books/fill-cart/add-many-books', 'sell-books/fill-cart/add-many-books')]);
+      reads.answerAll();
+      await settled();
+      reads.answerAll();
+      await Promise.all([first, second, third]);
+      expect([reads.asked, shown().nodeOf('id:sell-books/fill-cart/add-many-books')?.name]).toEqual([['graph_branch id:sell-books/fill-cart', 'graph_branch id:sell-books/fill-cart'], 'add-many-books']);
     });
 
     it('should read the trees whole once no entry above is held either', async () => {
