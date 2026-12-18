@@ -21,3 +21,7 @@ export { ExampleCellField, ExampleCellShown, ExampleTable } from './example-tabl
 export { DescriptionField } from './description-field'
 export { AcceptanceTestsView } from './acceptance-tests'
 export { FocusButton, FoldButton, ResizeHandle, RowButtons, SIDEWAYS, UPWARDS, type RowOfCards } from './row-buttons'
+export { AddButton, NewNameField, RemoveButton } from './node-buttons'
+export { focusNameFieldOnDoubleClick, nameLeftIn } from './name-fields'
+export { NewStoryCard, StoryActorField, StoryCardControls, StoryCardHeader, StoryCardShown, StoryNameField, type DragHandle } from './story-card'
+export { IncrementControls, IncrementLabelShown } from './increment-label'
