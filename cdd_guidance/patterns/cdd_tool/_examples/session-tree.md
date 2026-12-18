@@ -49,9 +49,10 @@ space.session  (cddDomainModule)  space/session/
 
 panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area
 ├─ panes  knowledge_graph, file_explorer, content_viewer, story_ui
-├─ page  GuidancePage  (cddAppPage)
-│  ├─ instantiates  → SessionClientGenerated   (link into the tool's hierarchy)
-│  └─ draws  → SessionViewGenerated
+├─ root  GuidancePanel  (cddAppRoot)  a class
+│  └─ instantiates  → SessionClientGenerated   (link into the tool's hierarchy)
+├─ page  GuidancePage  (cddAppPage)  a function component
+│  └─ draws  → SessionViewGenerated   (link into the tool's hierarchy)
 ├─ server  answer  (cddAppServer)
 │  ├─ serves  → sessionRoutes
 │  └─ through  → CddConnection
@@ -106,6 +107,6 @@ UX practice
 ```
 
 
-## What the hierarchy needs from the schema
+## Checked against the schemas
 
-The schema writes each relationship from one end only (`baseClass`, `wraps`, `generatedFrom`). The tree is written from the owner down, so it uses the other end of each: `generates`, `extendedBy`, `wrappedBy`, `runBy`, `readBy`, `shownBy`, `drawnBy`, The schema does not yet name those.
+Every node here names a type of one of the three overlay schemas (Clean Engineering, Stories, UX), its `is:` agrees with that type's, and every attribute it carries is one the type or the base type it refines declares. The Clean Engineering schema names each relationship at both ends and says which end owns the node (`owns:`) and which only names it (`link:`), so this tree is that schema read from the root down.

@@ -30,6 +30,7 @@ cddToolStory:
   # recognised by: a story on the map whose steps a CDD tool carries out; the story itself, never a test of it
   - fidelity: acceptance_tests
   - is: stories.story    # the base story, with one named place for each test of it
+  - path: "story_tests/{epic}/{sub-epic}/{story}/"    # the folder that holds its tests: a constraint, not a node
   - domainStory: cddDomainStory [1]    # the Python unit test of the tool; always there
   - heavyStory: cddHeavyStory [0..1]    # one, when the domain story stubs something
   - sharedStory: cddSharedStory [0..1]    # one, when an app shows the tool
@@ -69,6 +70,7 @@ cddDomainStory:
   - scenarios: cddPythonScenario [1..*]    # from story: narrowed
   - stubs: [string]    # what it replaces with a fake, such as git or the file system; empty when it stubs nothing
   - provenBy: cddHeavyStory [0..1]    # the heavy story that runs the same scenarios with nothing stubbed
+  - tests: cddDomainClass [1]    # link: the domain class whose operations its scenarios invoke; the other end of testedBy
   where:
     - it runs the agentic operations directly on the cddDomainClass, with no cdd server, no MCP call and no browser
     - it is the tool's unit test, and stubs only what makes an example slower than the unit budget

@@ -136,19 +136,24 @@ space.session:
                   drawnBy: -> panel.apps.guidance_panel.GuidancePage    # a link to the app's own hierarchy, below
 
 # The app is a root of its own, in the app's area of the graph. It is joined to the tool's hierarchy by links only:
-# its page instantiates the generated client and draws the generated view; its server serves the generated routes.
+# its root instantiates the generated client, its page draws the generated view; its server serves the generated routes.
 
 panel.apps.guidance_panel:
   type: cddApp
   is: module
   path: panel/apps/guidance_panel/
   panes: [knowledge_graph, file_explorer, content_viewer, story_ui]    # apps with no server of their own
+  root:
+    GuidancePanel:
+      type: cddAppRoot
+      is: class
+      path: panel/apps/guidance_panel/guidance-panel.ts
+      instantiates: -> space.session.Session / SessionClientGenerated    # SessionClientGenerated.named(api, name)
   page:
     GuidancePage:
       type: cddAppPage
       is: operation
       path: panel/apps/guidance_panel/guidance-page.tsx
-      instantiates: -> space.session.Session / SessionClientGenerated
       draws: -> space.session.Session / SessionViewGenerated
   server:
     answer:
