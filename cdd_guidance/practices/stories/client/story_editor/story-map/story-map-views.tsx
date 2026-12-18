@@ -46,9 +46,8 @@ import {
   storyAt,
   type NewNode,
 } from './story-map-node-reading';
-import { addedAfter, headedBy, holderOf } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, headedBy, holderOf, reorderIds, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
-import { shownAdded, type Adding } from './story-map-shown-edits';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
 // page following the open session shows the ticket activated last.
@@ -299,13 +298,6 @@ export function useStoryMapViewState() {
 // A single ref per rendering scope tracks the dragged node id; makeDragHandlers
 // is a plain function (not a hook) so it is safe to call from inside .map().
 // ---------------------------------------------------------------------------
-
-function reorderIds(ids: string[], draggedId: string, dropTargetId: string): string[] {
-  if (draggedId === dropTargetId || !ids.includes(draggedId) || !ids.includes(dropTargetId)) return ids;
-  const next = ids.filter((id) => id !== draggedId);
-  next.splice(next.indexOf(dropTargetId), 0, draggedId);
-  return next;
-}
 
 function makeDragHandlers(
   dragRef: { current: string | null },

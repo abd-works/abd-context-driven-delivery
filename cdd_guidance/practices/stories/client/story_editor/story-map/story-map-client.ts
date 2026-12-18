@@ -6,6 +6,7 @@ import { ScenarioEdits } from '@practices/stories/web/generated/model/scenario'
 import { StepEdits } from '@practices/stories/web/generated/model/step'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
+import { delivered, enteredOn, movedAfter, movedBefore, movedInOrder, movedUnder, namedNow, shownAdded, type Adding, type ShownEdit } from '@practices/stories/web/stories-on-the-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type ReadStarted, type Saving } from '@cdd/harness/graph/drawn-edits'
@@ -13,7 +14,6 @@ import type { NodeEntry } from '@cdd/harness/graph/node-view'
 
 import { StoryMapApi } from './story-map-api'
 import type { NodeReference } from './story-map-node-reading'
-import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, namedNow, shownAdded, type Adding, type ShownEdit } from './story-map-shown-edits'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.
 export type Answer = Promise<StoryMapClient | null>
@@ -507,12 +507,11 @@ export class StoryMapClient {
 
   // A drag reports the order the siblings take: the node dropped goes before the one now after it, else last.
   async reorder(siblings: NodeOnMap[], order: string[]): Answer {
-    const before = siblings.map(node => node.read_path)
     const byPath = new Map(siblings.map(node => [node.read_path, node]))
-    const without = (nodes: string[], node: string) => nodes.filter(each => each !== node).join('\n')
-    const moved = byPath.get(order.find((node, index) => node !== before[index] && without(before, node) === without(order, node)) ?? '')
+    const drag = movedInOrder(siblings.map(node => node.read_path), order)
+    const moved = drag && byPath.get(drag.moved)
     if (!moved) return this
-    return this.moveInto(moved, siblings, byPath.get(order[order.indexOf(moved.read_path) + 1] ?? ''))
+    return this.moveInto(moved, siblings, byPath.get(drag.before ?? ''))
   }
 
   // A format turned on or off here is the session's choice for the fidelity, the one the chat bar's chips show, and the

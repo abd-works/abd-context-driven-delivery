@@ -10,9 +10,7 @@ import type { ScenarioData } from '@practices/stories/web/generated/model/scenar
 import type { StepData } from '@practices/stories/web/generated/model/step'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
-import { epicsWithin } from '@practices/stories/web/stories-on-the-map'
-
-import type { Adding } from './story-map-shown-edits'
+import { epicsWithin, type Adding, type StepKeyword } from '@practices/stories/web/stories-on-the-map'
 
 // What a tool names a node of the map by: the file its map was read from and the node's path.
 export type NodeReference = { file: string; read_path: string }
@@ -23,7 +21,6 @@ export type NewNode = Omit<Adding, 'read_path' | 'name'>
 // "1 story", "2 stories": a count and what it counts, as a question about a deletion names them.
 export const counted = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
 
-export type StepKeyword = 'given' | 'when' | 'then' | 'and' | 'but'
 export const STEP_KEYWORDS: readonly StepKeyword[] = ['given', 'when', 'then', 'and', 'but']
 const SCENARIO_KEYWORDS: readonly StepKeyword[] = ['given', 'when', 'then']
 const CHAINED_KEYWORDS: readonly StepKeyword[] = ['and', 'but']

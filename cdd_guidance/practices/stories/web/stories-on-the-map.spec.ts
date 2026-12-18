@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest'
 
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
+import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { addedAfter, epicsWithin, headedBy, holderOf } from './stories-on-the-map'
+import { addedAfter, epicsWithin, headedBy, holderOf, movedBefore, movedInOrder, renamed, reorderIds } from './stories-on-the-map'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, epics, stories: stories.map(story => ({ read_path: story }) as StoryData) }) as EpicData
@@ -37,5 +38,38 @@ describe('a lane of the story map', () => {
 
   it('should take a sub-epic added after it under its holder, before the lane after it', () => {
     expect([addedAfter(TOP, FILL), addedAfter(TOP, PAY)]).toEqual([{ parent: 'top', kind: 'epic', before: 'top/pay' }, { parent: 'top', kind: 'epic', before: undefined }])
+  })
+})
+
+// A map of one epic holding three stories, and no increments.
+const MAP = { epics: [{ ...epic('top', [], ['top/a', 'top/b', 'top/c']), name: 'Top' }], increments: [] } as unknown as StoryMapData
+const AS_SAVED = (path: string) => path
+const storiesOf = (map: StoryMapData) => map.epics[0]!.stories.map(story => story.read_path)
+
+describe('an edit drawn on the story map at once', () => {
+  it('should draw a rename on the node at its path', () => {
+    expect(renamed('top', 'Sell Books')(MAP, AS_SAVED).epics[0]!.name).toBe('Sell Books')
+  })
+
+  it('should draw a move before another node in that node\'s list', () => {
+    expect(storiesOf(movedBefore('top/c', 'top/a')(MAP, AS_SAVED))).toEqual(['top/c', 'top/a', 'top/b'])
+  })
+})
+
+describe('an order a drag gives siblings', () => {
+  it('should put the node dragged before the node it was dropped on', () => {
+    expect(reorderIds(['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b'])
+  })
+
+  it('should leave the order as it was for a drop on the node itself', () => {
+    expect(reorderIds(['a', 'b', 'c'], 'b', 'b')).toEqual(['a', 'b', 'c'])
+  })
+
+  it('should name the node moved and the one now after it', () => {
+    expect([movedInOrder(['a', 'b', 'c'], ['c', 'a', 'b']), movedInOrder(['a', 'b', 'c'], ['b', 'c', 'a'])]).toEqual([{ moved: 'c', before: 'a' }, { moved: 'a', before: undefined }])
+  })
+
+  it('should name no node for an order that moves none', () => {
+    expect(movedInOrder(['a', 'b'], ['a', 'b'])).toBeUndefined()
   })
 })
