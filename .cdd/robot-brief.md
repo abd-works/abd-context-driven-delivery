@@ -4,19 +4,7 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 
 ## The architecture is mandatory
 
-**The three layers** (cdd_architecture.md, *Modelling an application's views*; the person pasted this table, 2026-12-18, after "show the layers ... simple a--> b_> c" and "look into the practice areas to see what isd gneerated and what snt"):
-
-`{Object}View` --> `{Object}ClientGenerated` --> Python domain class (the arrow from client to Python is the MCP tool, such as `story.rename`)
-
-| Layer | Holds | Written |
-|---|---|---|
-| Application views | `{Object}View` | By hand, once, starting from `{Object}ViewGenerated`, then kept |
-| Generated clients | `{Object}ClientGenerated` | By the installer, on every install |
-| Python domain | The domain class, with `@language_adapter`, `@identity`, `@data_field` and its `@mcp @agent_tool` operations | By hand, in Python |
-
-`{object}Routes`, `{Object}Adapter` and `CddConnection` sit between the client and Python, are generated, one for each client, and are never drawn or written as a layer: the tool's name stands for them. A view holds only the generated client of the object it shows, and every state it shows is a field and an operation of that Python object.
-
-**Who writes each file.** Three kinds: **[Python]** written by hand in the practice or module; **[generated]** written by the installer on every install into `<install>/language-adapters/typescript/`, imported as `@cdd/...`, never committed and never edited; **[kept]** TypeScript written by hand and committed.
+**The layers, and who writes each** (the person, 2026-12-18: "show the layers in the instriucitns pelase soimple a--> b_> c"; then, of the first version, "this shoews you dont udnersnd the archgitucre look into the practice areas to see what isd gneerated and what snt"). Three kinds of file: **[Python]** written by hand in the practice or module; **[generated]** written by the installer on every install into `<install>/language-adapters/typescript/`, imported as `@cdd/...`, never committed and never edited; **[kept]** TypeScript written by hand and committed.
 
 Where each lives, for Stories (every practice is the same):
 - [Python] `cdd_guidance/practices/stories/`: `stories.py`, `stories.md`, `model/schema.yaml`, `model/*.py` (the node classes, whose `@agent_tool` operations are the MCP tools), `stories_formats.py`, `model/graph_reading.py`.
