@@ -271,6 +271,15 @@ describe('an edit through the story map tools', () => {
     expect(editsSent(posted)).toEqual([['story.move_before', { file: FILE, read_path: second, other: { file: FILE, read_path: first } }]])
   })
 
+  // Card 1fdf43015170: a drag costs one call, its graph.batch, and no read of the map: the change log names the move as
+  // the page's own edit (EditsMadeOnPage), so the page's following of the graph reads nothing for it either.
+  it('should send a drag as one graph.batch and read no map for it', async () => {
+    const posted: Posted[] = []
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() }, posted)), CHECKOUT_FLOW)
+    await client.reorder(rowsOf(client)[0]!.stories, [TRACE_STORY, OPEN_STORY_UI])
+    expect(posted.map(each => each.path.replace(/^.*\/api/, ''))).toEqual(['/graph/batch'])
+  })
+
   it('should keep a story dropped first where it was dropped once its move answers, before the map is read again', async () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering() })), CHECKOUT_FLOW)
     await client.reorder(rowsOf(client)[0]!.stories, [TRACE_STORY, OPEN_STORY_UI])
