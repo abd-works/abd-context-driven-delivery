@@ -1761,6 +1761,20 @@ with description("a story map edited through its tools") as self:
                 removed, _ = _changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))
                 expect(removed).to(equal(["- *Open Story UI Side Panel From Chat Bar*"]))
 
+        # B7 of card 5257b958bc64, for increments: an add takes its place, as an epic's does, in one edit.
+        with context("with an increment added before the second increment"):
+            with before.all:
+                self.project = _sliced_project()
+                second = self.project.named("Integrate Practice Content Editor Apps")["read_path"]
+                self.added = self.project.call("story-map.new_increment", file=MAP_FILE, name="Edit Story Maps In Story UI", before=second)
+
+            with it("should answer the increment between the first and the one it was added before"):
+                expect([increment["name"] for increment in self.added["increments"]]).to(equal(["Built Today", "Edit Story Maps In Story UI", "Integrate Practice Content Editor Apps", "Maybe Later"]))
+
+            with it("should write the increment just before that one in thin-slice.md"):
+                text = self.project.text(THIN_SLICE_FILE)
+                expect(text.index("Edit Story Maps In Story UI") < text.index("Integrate Practice Content Editor Apps") and text.index("Built Today") < text.index("Edit Story Maps In Story UI")).to(be_true)
+
         # Card abbd0dab7a06: the Story UI adds a story on a card in an increment's lane, then gives the new story to that
         # increment, so it stays in the lane it was added in.
         with context("with a story added and given at once to an increment"):

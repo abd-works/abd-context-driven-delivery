@@ -26,7 +26,7 @@ import { StoryEdits, type StoryData } from '@practices/stories/web/generated/mod
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map';
 import type { BatchEdit } from '@cdd/cdd-shared';
 import { canMoveUnder, delivers, epicsShown, incrementOf, newStep } from './story-map-node-reading';
-import { addedAfter, headedBy, holderOf, insertedBefore, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, headedBy, holderOf, insertedBefore, shownAdded, type AddingWithout } from '@practices/stories/web/stories-on-the-map';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { EditsMadeElsewhere, GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
 import { SessionClientGenerated, type ChangedNodeData } from '@cdd/space/session/session';
@@ -1817,7 +1817,7 @@ function useNodeBeingNamed(map: StoryMapClient, edit: Edit): { shown: StoryMapDa
     finish: (name) => {
       setNamed(null);
       if (!named) return Promise.resolve(null);
-      const adding: Omit<Adding, 'read_path'> = { ...named, name: name || newNameOf(named) };
+      const adding: AddingWithout<'read_path'> = { ...named, name: name || newNameOf(named) };
       let answer: Answer = Promise.resolve(null);
       edit(() => (answer = map.added(adding)));
       return answer;

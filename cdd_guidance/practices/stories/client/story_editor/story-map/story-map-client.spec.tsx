@@ -634,6 +634,13 @@ describe('an edit through the story map tools', () => {
     expect(editsSent(posted)).toEqual([['story-map.new_epic', { file: FILE, name: 'Trace Work', before: 'ep-epic01' }]])
   })
 
+  it('should add an increment before the increment it is added ahead of in one edit naming that increment, with no move', async () => {
+    const posted: Posted[] = []
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'story-map.new_increment': madeInTree('in-incr02', 'Trace Work', 'Increment') }) }, posted)), CHECKOUT_FLOW)
+    await client.added({ parent: null, kind: 'increment', name: 'Trace Work', before: INCREMENT })
+    expect(editsSent(posted)).toEqual([['story-map.new_increment', { file: FILE, name: 'Trace Work', before: INCREMENT }]])
+  })
+
   it('should add a story last when it is added ahead of none', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({ 'epic.new_story': madeInTree('st-new0001', 'New Story', 'Story') }) }, posted)), CHECKOUT_FLOW)

@@ -199,8 +199,25 @@ function cellEntered(path: string, field: string, text: string): ShownEdit {
 // An epic, sub-epic, story, scenario, increment, step or And step whose add is still saving, or still being named: where
 // the page shows it, under the node carrying parent (the map's top for null) and ahead of the node carrying before, else
 // last, the increment carrying increment that delivers a story added in its lane, a step's keyword, whose words are its
-// name, and the path the page shows it with.
-export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment' | 'step' | 'and'; name: string; before?: string; increment?: string; keyword?: StepKeyword; read_path: string }
+// name, and the path the page shows it with. A step or an And is added last and carries no before: the step before a
+// new step's place decides whether it is chained onto it as an And, so its add takes no place (Scenario.new_step).
+type AddingOf<Kind, Before> = { parent: string | null; kind: Kind; name: string; before?: Before; increment?: string; keyword?: StepKeyword; read_path: string }
+export type Adding = AddingOf<'epic' | 'story' | 'scenario' | 'increment', string> | AddingOf<'step' | 'and', never>
+
+// An add as asked for, kind by kind, without what Key names, such as the path the page shows it with, which the page
+// gives it once asked: a step or an And still carries no before.
+export type AddingWithout<Key extends keyof Adding> = Adding extends infer Each ? (Each extends Adding ? Omit<Each, Key> : never) : never
+
+// adding drawn ahead of the node at before, else last; a step or an And, whose add takes no place, stays last.
+export function placedAhead(adding: Adding, before: string | undefined): Adding {
+  switch (adding.kind) {
+    case 'step':
+    case 'and':
+      return adding
+    default:
+      return { ...adding, before }
+  }
+}
 
 // The node an add shows while its save runs, as the data a saved node of its kind is sent with, carrying the path the
 // page shows it with and its kind as its label, which Delete asks by until the graph says its question.

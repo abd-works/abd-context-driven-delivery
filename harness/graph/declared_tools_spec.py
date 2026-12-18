@@ -242,6 +242,13 @@ with description("the place every add of a child is given"):
 
             expect([list(inspect.signature(Epic.new_story).parameters), Placed.by(Epic.new_story)]).to(equal([["self", "name", "actor", "kind", PLACING], PLACING]))
 
+        with it("should take the place of a story map's increment too, as it takes an epic's"):
+            from cdd_guidance.practices.stories.model.story_map import StoryMap
+            from harness.annotations.placed import Placed
+            from harness.graph.declared_tools import PLACING
+
+            expect([list(inspect.signature(StoryMap.new_increment).parameters), Placed.by(StoryMap.new_increment)]).to(equal([["self", "name", PLACING], PLACING]))
+
         with it("should answer what the kind saves the child as, its story map"):
             from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap
 

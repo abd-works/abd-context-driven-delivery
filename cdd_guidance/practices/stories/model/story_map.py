@@ -4986,19 +4986,14 @@ class StoryMap(StoryNode, FormatAdapter):
         self.refuse_epic_named(name, self, "new_epic")
         return self.epics.made(self.epic_class(name, len(self.epics) + 1))
 
-    @mcp
-    @agent_tool
-    @persisted
-    def new_increment(self, name: str) -> "StoryMap":
-        """Add an increment called name after the map's increments, delivering no story yet; save the map and return
-        it. A map that keeps no increments, such as a scenario file, refuses it with StoryMapEditRefused, as does no
-        name or one an increment of the map has (``refuse_increment_named``)."""
+    def new_increment(self, name: str) -> ChildMade:
+        """Add an increment called name to the map, delivering no story yet; save the map and return it. A map that
+        keeps no increments, such as a scenario file, refuses it with StoryMapEditRefused, as does no name or one an
+        increment of the map has (``refuse_increment_named``)."""
         if not self.opened.keeps_increments:
             raise StoryMapEditRefused(self, "new_increment", f"{self.file} keeps no increments")
         self.refuse_increment_named(name)
-        added = self.increment_class(name, len(self.increments) + 1)
-        self.increments.append(added)
-        return self.opened.save_added(added, self)
+        return self._increments.made(self.increment_class(name, len(self.increments) + 1))
 
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
@@ -5163,6 +5158,12 @@ class NumberedChildren(ModelChildren):
 
     def append(self, held: StoryNode) -> None:
         super().append(held)
+        _renumber(self)
+
+    def insert(self, place: int, held: StoryNode) -> None:
+        """Hold held at place, as an add at a place puts it (``ModelChildren.put``), every part numbered again in the
+        order it now stands."""
+        super().insert(place, held)
         _renumber(self)
 
 
