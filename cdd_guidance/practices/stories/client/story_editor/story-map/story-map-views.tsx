@@ -5,7 +5,6 @@
 
 import React, { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
-import type { FormatStateData } from '@practices/stories/web/generated/model/story-map';
 import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-views';
 import { BEING_NAMED, isBeingNamed, NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
@@ -1602,27 +1601,14 @@ function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: (change: C
       const caughtUp = state.active && !state.behind && !state.failure;
       return {
         format: state.format,
-        standing: formatStanding(state),
-        said: formatSaid(state),
+        standing: state.standing,
+        said: state.said,
         isOn: state.active,
         behind: state.behind,
         onPress: () => void edit(() => (caughtUp ? map.chooseFormat(state.format, false) : map.writeFormat(state.format))),
       };
     })} />
   );
-}
-
-function formatStanding(state: FormatStateData): 'failed' | 'behind' | 'off' | 'caught-up' {
-  if (state.failure) return 'failed';
-  if (!state.active) return 'off';
-  return state.behind ? 'behind' : 'caught-up';
-}
-
-function formatSaid(state: FormatStateData): string {
-  if (state.failure) return `${state.failure.replace(/\.?$/, '.')} Click to write it again.`;
-  if (!state.active) return `${state.format} is off${state.behind ? ` and ${state.behind} changes behind` : ''}. Click to turn it on and write every change.`;
-  if (state.behind) return `${state.format} is ${state.behind} changes behind. Click to write them.`;
-  return `${state.format} holds every change. Click to turn it off.`;
 }
 
 export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewProps) {

@@ -53,7 +53,7 @@ const CHECKOUT_FLOW: StoryMapData = {
   scope: [],
   increments: [{ ...node(INCREMENT, 'Integrate Practice Content Editor Apps', 'Increment', '**Outcome:** the editor apps open on the ticket.'), stories: [{ file: FILE, read_path: OPEN_STORY_UI }] }],
   formats: { session_file: '.sessions/checkout-flow/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown', 'drawio'] },
-  format_states: [{ format: 'markdown', active: true, behind: 0, failure: '' }, { format: 'drawio', active: true, behind: 0, failure: '' }],
+  format_states: [{ format: 'markdown', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'markdown holds every change. Click to turn it off.' }, { format: 'drawio', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'drawio holds every change. Click to turn it off.' }],
   epics: [
     {
       ...node('ep-epic01', 'Move Work Forward From Chat Bar', 'Epic'),
@@ -1422,7 +1422,8 @@ describe('a field the map renames while the person is in it', () => {
 // clicking a format that is off, behind or failed activates it, which writes every change it is missing.
 describe("a story map's format badges", () => {
   const standing = (markdown: Partial<FormatStateData>, drawio: Partial<FormatStateData>): StoryMapData => ({ ...CHECKOUT_FLOW, format_states: [
-    { format: 'markdown', active: true, behind: 0, failure: '', ...markdown }, { format: 'drawio', active: true, behind: 0, failure: '', ...drawio },
+    { format: 'markdown', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'markdown holds every change. Click to turn it off.', ...markdown },
+    { format: 'drawio', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'drawio holds every change. Click to turn it off.', ...drawio },
   ] })
   const badgesOf = async (state: StoryMapData, posted: Posted[] = []) => {
     vi.stubGlobal('fetch', serverAnswering({ '/show': state, '/activate-format': CHECKOUT_FLOW, '/choose-format': CHECKOUT_FLOW.formats }, posted))
@@ -1441,28 +1442,28 @@ describe("a story map's format badges", () => {
   })
 
   it('should show an active format behind in yellow with the changes it has not written', async () => {
-    expect((await badgesOf(standing({ behind: 2 }, {}))).getByRole('button', { name: /^markdown/ }).classList.contains('behind')).toBe(true)
+    expect((await badgesOf(standing({ behind: 2, standing: 'behind', said: 'markdown is 2 changes behind. Click to write them.' }, {}))).getByRole('button', { name: /^markdown/ }).classList.contains('behind')).toBe(true)
   })
 
   it('should show a format whose last write failed in red, saying what failed', async () => {
-    const badge = (await badgesOf(standing({}, { failure: "drawio cannot write one Story's own lines yet" }))).getByRole('button', { name: 'drawio' })
+    const badge = (await badgesOf(standing({}, { failure: "drawio cannot write one Story's own lines yet", standing: 'failed', said: "drawio cannot write one Story's own lines yet. Click to write it again." }))).getByRole('button', { name: 'drawio' })
     expect([badge.classList.contains('failed'), badge.title.startsWith('drawio cannot write')]).toEqual([true, true])
   })
 
   it('should show a format that is off in grey', async () => {
-    expect((await badgesOf(standing({}, { active: false, behind: 3 }))).getByRole('button', { name: /^drawio/ }).classList.contains('off')).toBe(true)
+    expect((await badgesOf(standing({}, { active: false, behind: 3, standing: 'off', said: 'drawio is off and 3 changes behind. Click to turn it on and write every change.' }))).getByRole('button', { name: /^drawio/ }).classList.contains('off')).toBe(true)
   })
 
   it('should activate a format that is off when clicked', async () => {
     const posted: Posted[] = []
-    fireEvent.click((await badgesOf(standing({}, { active: false, behind: 3 }), posted)).getByRole('button', { name: /^drawio/ }))
+    fireEvent.click((await badgesOf(standing({}, { active: false, behind: 3, standing: 'off', said: 'drawio is off and 3 changes behind. Click to turn it on and write every change.' }), posted)).getByRole('button', { name: /^drawio/ }))
     await waitFor(() => expect(posted.find(each => each.path.endsWith('/activate-format'))?.body).toEqual({ format: 'drawio' }))
   })
 
   // A red badge clicked while the hand edit still conflicts writes nothing: the server answers the map with the badge
   // still red, saying how to clear the conflict, and the page says the edit still waits.
   it('should say the edit still waits once a red badge clicked is answered still red', async () => {
-    const red = standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations' }, {})
+    const red = standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {})
     vi.stubGlobal('fetch', serverAnswering({ '/show': red, '/activate-format': red }, []))
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
     await screen.findAllByText('Move Work Forward From Chat Bar')
@@ -1471,12 +1472,12 @@ describe("a story map's format badges", () => {
   })
 
   it('should say edits wait in the change log while an active format failed, before any edit is sent', async () => {
-    await badgesOf(standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations' }, {}))
+    await badgesOf(standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {}))
     expect(screen.getByText(/waits in the change log/)).toBeTruthy()
   })
 
   it('should say saved once a red badge clicked is answered caught up', async () => {
-    const red = standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations' }, {})
+    const red = standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations', standing: 'failed', said: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations. Click to write it again.' }, {})
     vi.stubGlobal('fetch', serverAnswering({ '/show': red, '/activate-format': standing({}, {}) }, []))
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
     await screen.findAllByText('Move Work Forward From Chat Bar')
@@ -2499,8 +2500,8 @@ describe('an epic dragged onto another epic on the page', () => {
     describe('because the file was changed by hand, so it waits in the change log', () => {
       const WAITING: BatchAnsweredData = { ...batchAnswered([{ tool: 'epic.move_before', arguments: {} }]), files_waiting: [FILE] }
       const WAITS: StoryMapData = { ...WITH_TWO_EPICS, format_states: [
-        { format: 'markdown', active: true, behind: 1, failure: '.context/story-map.md was changed by hand since the graph kept its text, so markdown did not write change 1 (move_before on keep-cdd-version-current-in-chat-bar) over it' },
-        { format: 'drawio', active: true, behind: 0, failure: '' },
+        { format: 'markdown', active: true, behind: 1, failure: '.context/story-map.md was changed by hand since the graph kept its text, so markdown did not write change 1 (move_before on keep-cdd-version-current-in-chat-bar) over it', standing: 'failed', said: '.context/story-map.md was changed by hand since the graph kept its text, so markdown did not write change 1 (move_before on keep-cdd-version-current-in-chat-bar) over it. Click to write it again.' },
+        { format: 'drawio', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'drawio holds every change. Click to turn it off.' },
       ] }
 
       it('should say the move waits in the change log', async () => {

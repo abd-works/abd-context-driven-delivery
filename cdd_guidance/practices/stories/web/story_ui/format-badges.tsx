@@ -4,7 +4,7 @@
 // One format's badge: standing gives its colour, said its tooltip, behind the changes it has still to write.
 export interface FormatBadge {
   format: string;
-  standing: 'failed' | 'behind' | 'off' | 'caught-up';
+  standing: string;
   said: string;
   isOn: boolean;
   behind: number;

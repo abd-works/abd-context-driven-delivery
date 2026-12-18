@@ -30,7 +30,7 @@ const SELL_BOOKS: StoryMapData = {
   scope: [],
   increments: [],
   formats: { session_file: '.sessions/sell-books/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown'], chosen_formats: ['markdown'] },
-  format_states: [{ format: 'markdown', active: true, behind: 0, failure: '' }],
+  format_states: [{ format: 'markdown', active: true, behind: 0, failure: '', standing: 'caught-up', said: 'markdown holds every change. Click to turn it off.' }],
   epics: [{ ...node('sell-books', 'Sell Books', 'Epic'), epics: [], stories: [story('sell-books/add-book-to-cart', 'Add Book To Cart')] }],
 }
 const RENAMED = 'Add A Book To The Cart'

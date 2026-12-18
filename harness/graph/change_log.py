@@ -293,6 +293,31 @@ class FormatState:
         """What failed on the format's last write; empty when it did not fail."""
         return self._failure
 
+    @property
+    @data_field
+    def standing(self) -> str:
+        """Where its badge shows it: failed when its last write failed, off when it is not active, behind when it has
+        changes it has not written, else caught-up."""
+        if self._failure:
+            return "failed"
+        if not self._active:
+            return "off"
+        return "behind" if self._behind else "caught-up"
+
+    @property
+    @data_field
+    def said(self) -> str:
+        """What its badge says of where it stands and of what a press on it does: a press writes what it failed at or
+        is behind, turns it on when it is off, and turns it off when it holds every change."""
+        if self._failure:
+            return f"{self._failure.removesuffix('.')}. Click to write it again."
+        if not self._active:
+            behind = f" and {self._behind} changes behind" if self._behind else ""
+            return f"{self._format} is off{behind}. Click to turn it on and write every change."
+        if self._behind:
+            return f"{self._format} is {self._behind} changes behind. Click to write them."
+        return f"{self._format} holds every change. Click to turn it off."
+
 
 @dataclass(frozen=True)
 class _Failure:
