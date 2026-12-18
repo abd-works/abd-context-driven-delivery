@@ -4,7 +4,7 @@ What every robot in session graph-fixes follows, beside the global and project i
 
 ## Goal and scope
 
-From the person on 2026-12-18: this run is the refactor of the Knowledge Graph, the File Explorer, the Content Viewer and the Story UI onto the CDD architecture, and nothing else ("stick to the refactor"). Every other robot is off the queue, the hardening robots included, because the refactor fixes or replaces the code their cards were about.
+From the person on 2026-12-18: this run is the refactor of the Knowledge Graph, the File Explorer, the Content Viewer and the Story UI onto the CDD architecture, and nothing else. Every other robot is off the queue, the hardening robots included, because the refactor fixes or replaces the code their cards were about.
 
 - Done is: each of those apps holds only its page and where its panes sit; each practice has its `web/` package with a presentation for every app; loading, reading again, expanding, collapsing and edits belong to the base components alone.
 - A defect met on the way is fixed only when it blocks the refactor. Any other is named in the report and left, since the code it is in is being replaced.
@@ -56,11 +56,11 @@ A card whose work does not fit the chain stops and goes to the lead as a design 
 
 ## What the refactor changes, and what it only moves
 
-From the person on 2026-12-18: "KG code , gnerated code etc NONE of tast s beign refsctoed its just mkving folder locatrins; ONlty rthe apps are bbeing rtefactored to use node sub types", and then "but you need to vlook athe apps in case base is missing stuff".
+Decided 2026-12-18.
 
 - The generated code and the base components are not rewritten. They move to their new folders and keep working as they do.
 - Only the apps are refactored: each drops its own node code and draws every node through a sub-type of that node's generated view, kept in the practice's `web/<app>/` folder.
-- **Read each app's node code before deleting it, and decide where each piece goes** (the person, 2026-12-18: "if tis common logic stick it in the base; if its gernatable great if not sub type! ive saiod this a millon times!"):
+- **Read each app's node code before deleting it, and decide where each piece goes**:
   1. **Logic every node needs, common to the apps:** it goes in the base. Where the generator can produce it, add it to the template the base is generated from, so every practice gets it.
   2. **Logic the generator cannot produce:** it goes in one hand-written sub-type of the generated base, in the practice's `web/` folder, and every presentation of that practice builds on that sub-type.
   3. **How one app draws a node:** it goes in that app's presentation, `web/<app>/`, a sub-type holding drawing and layout only.
@@ -80,7 +80,7 @@ From the person on 2026-12-18: every item in the queue is judged, each one, not 
 
 ## Speed and memory are held on every card
 
-From the person on 2026-12-18: "keep the performance metrics --> all bots need to not create a memory and perf nightmare like before". The refactor keeps every speed and memory target and every measured fact; none is removed, raised or skipped to make a card pass.
+Decided 2026-12-18. The refactor keeps every speed and memory target and every measured fact; none is removed, raised or skipped to make a card pass.
 
 - Read `cdd_guidance/practices/performance/performance.md` before the first card, as the global instructions say, and hold its rules with the architecture's.
 - A card that moves loading or reading into the base components says in its report how many calls and how many file reads opening the page makes, before and after. More than before is a fault, not a detail.
@@ -92,7 +92,7 @@ From the person on 2026-12-18: "keep the performance metrics --> all bots need t
 
 ## Overnight, 2026-12-18: no questions, and the apps work at the end of every card
 
-From the person on 2026-12-18, going to bed: "you restart, redeploy whatever this needs to be working by mornfing".
+Decided 2026-12-18, for the night.
 
 - Install, restart the cdd server and reopen the apps whenever a card needs it, and say so in the report. This replaces "do not restart the cdd server" on any card.
 - Ask the person nothing. Decide from the architecture document, this brief, the scenarios and the code, write the reason on the card, and go on.
@@ -107,13 +107,13 @@ From the person on 2026-12-15: the cards of this run need no human review. Put n
 
 - The cdd server restart, plugin reload and install: the lead's alone. The server serves this worktree's code as it was started; a fix that needs the server to serve it is named in your report, and the lead restarts once for many.
 - Heavy and e2e specs: none run by a robot; name them in your report.
-- The browser pane: the lead's. The person, 2026-12-17: "Robots can check against the page". A robot may open the Graph app page (the address `app.open` Graph answers) in a browser tab of its own (`tabs_create`) to reproduce a fault and to check its fix once the lead has deployed it, and closes that tab when done. It never acts in the person's tab, because the person is testing there, and never restarts the page's server or changes `C:\dev\abd-cdd-graph-fixes-live`, which stay the lead's.
+- The browser pane: the lead's. A robot may open the Graph app page (the address `app.open` Graph answers) in a browser tab of its own (`tabs_create`) to reproduce a fault and to check its fix once the lead has deployed it, and closes that tab when done. It never acts in the person's tab, because the person is testing there, and never restarts the page's server or changes `C:\dev\abd-cdd-graph-fixes-live`, which stay the lead's.
 
 ## Decide for yourself
 
-- The person, 2026-12-16: "do not block on any decisions you have the architecture guidance robot instructions; USE those! the specs and the models". Never stop to ask and never leave a choice open on a card. Decide from this brief, the cdd-architecture and practice rules, the module's `.context` (module-context, domain-context, cdr), the class models and the specs, and name in your report which source decided it.
+- Never stop to ask and never leave a choice open on a card. Decide from this brief, the cdd-architecture and practice rules, the module's `.context` (module-context, domain-context, cdr), the class models and the specs, and name in your report which source decided it.
 - Stop only before lost work or something that cannot be undone.
-- The person, 2026-12-16, later: "merge when you want, rebuild when you want, DO NOT ASK ME". The lead merges graph-fixes to main, reinstalls and restarts the cdd server when the runs are green, without asking. A robot does none of these itself: they are the lead's alone (Things there is one of).
+- The lead merges graph-fixes to main, reinstalls and restarts the cdd server when the runs are green, without asking. A robot does none of these itself: they are the lead's alone (Things there is one of).
 
 ## Sharing the checkout
 
