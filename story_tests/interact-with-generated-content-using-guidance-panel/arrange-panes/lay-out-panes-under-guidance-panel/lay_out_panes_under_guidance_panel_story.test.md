@@ -119,8 +119,8 @@ Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-
   *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on  
   *But* nobody has turned a [pane](../../../../harness/panes/.context/panes-model.md#pane) on or off on that repo's [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)  
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)  
-*Then* the Knowledge Graph app, the File Explorer, the Content Viewer and the Node Editor show below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) from left to right  
-  *And* the CDD Kanban, the Story UI and the Story Explorer, whose UIs the page does not have yet, are off
+*Then* the Story UI, the Knowledge Graph app, the File Explorer, the Content Viewer and the Node Editor show below the guidance panel from left to right  
+  *And* the CDD Kanban and the Story Explorer, whose UIs the page does not have yet, are off
 
 #### Scenario: Keep each pane in its own place in the row whenever it was turned on
 
@@ -131,7 +131,7 @@ Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-
   *And* the File Explorer is off  
   *And* the Node Editor is off  
 *When* the Person turns the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)  
-*Then* the row shows, from left to right, the Knowledge Graph app, the File Explorer and the Content Viewer
+*Then* the row shows, from left to right, the Story UI, the Knowledge Graph app, the File Explorer and the Content Viewer
 
 #### Scenario: Show no pane while the panes cannot be read
 

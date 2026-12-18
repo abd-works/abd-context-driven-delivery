@@ -52,6 +52,7 @@
     "*.ts",
     "*.tsx",
     "knowledge-graph",
+    "story-ui",
     "file-explorer",
     "content-viewer",
     "shared",

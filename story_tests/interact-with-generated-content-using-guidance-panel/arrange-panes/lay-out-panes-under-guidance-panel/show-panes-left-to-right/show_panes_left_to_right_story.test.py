@@ -32,10 +32,10 @@ with story("Show Panes Left To Right"):
         with when("the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)"):
             # GuidancePanel.readPanes -> PaneLayout.show
             self.shown = self.page.ask(self.page_on, "pane-layout.show")["panes"]
-        with then("the Knowledge Graph app, the File Explorer, the Content Viewer and the Node Editor show below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) from left to right"):
-            expect([pane["title"] for pane in self.shown if pane["is_on"]]).to(equal(["Knowledge Graph", "File Explorer", "Content Viewer", "Node Editor"]))
-        with and_("the CDD Kanban, the Story UI and the Story Explorer, whose UIs the page does not have yet, are off"):
-            expect([(pane["title"], pane["is_in_app"]) for pane in self.shown if not pane["is_on"]]).to(equal([("CDD Kanban", False), ("Story UI", False), ("Story Explorer", False)]))
+        with then("the Story UI, the Knowledge Graph app, the File Explorer, the Content Viewer and the Node Editor show below the guidance panel from left to right"):
+            expect([pane["title"] for pane in self.shown if pane["is_on"]]).to(equal(["Story UI", "Knowledge Graph", "File Explorer", "Content Viewer", "Node Editor"]))
+        with and_("the CDD Kanban and the Story Explorer, whose UIs the page does not have yet, are off"):
+            expect([(pane["title"], pane["is_in_app"]) for pane in self.shown if not pane["is_on"]]).to(equal([("CDD Kanban", False), ("Story Explorer", False)]))
     with scenario("Keep each pane in its own place in the row whenever it was turned on"):
         with given("the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd"):
             self.page = GuidancePageProject()
@@ -54,6 +54,6 @@ with story("Show Panes Left To Right"):
         with when("the Person turns the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)"):
             # GuidancePanel.turnPaneOn -> Pane.turn_on
             self.page.ask(self.page_on, "pane.turn_on", {"pane": "file-explorer", "is_on": True})
-        with then("the row shows, from left to right, the Knowledge Graph app, the File Explorer and the Content Viewer"):
+        with then("the row shows, from left to right, the Story UI, the Knowledge Graph app, the File Explorer and the Content Viewer"):
             self.shown = self.page.ask(self.page_on, "pane-layout.show")["panes"]
-            expect([pane["title"] for pane in self.shown if pane["is_on"]]).to(equal(["Knowledge Graph", "File Explorer", "Content Viewer"]))
+            expect([pane["title"] for pane in self.shown if pane["is_on"]]).to(equal(["Story UI", "Knowledge Graph", "File Explorer", "Content Viewer"]))

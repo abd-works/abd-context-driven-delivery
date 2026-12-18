@@ -12,6 +12,7 @@ import { failures, panel } from './page';
 import { NodeEditorPane } from './node-editor/node-editor-pane';
 import { look } from './page-look';
 import { PaneErrorBoundary } from './pane-error-boundary';
+import { StoryUiPane } from './story-ui/story-ui-pane';
 import { RightPanel } from './right-panel';
 import { RightPanelView } from './right-panel-view';
 import { useSessionFiles } from './session-files';
@@ -74,6 +75,7 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
     </PaneErrorBoundary>
   );
   return {
+    'story-ui': bounded('Story UI', <StoryUiPane />),
     'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} graphCounted={graphCounted} files={files} openViolations={openViolations} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} />),

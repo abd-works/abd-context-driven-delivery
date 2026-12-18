@@ -22,7 +22,7 @@ FILE_EXPLORER = "file-explorer"
 # (space/guidance_panel/app), its title, and whether the master app has that UI yet.
 _PANES = (
     ("kanban", "CDD Kanban", False),
-    ("story-ui", "Story UI", False),
+    ("story-ui", "Story UI", True),
     ("knowledge-graph", "Knowledge Graph", True),
     (FILE_EXPLORER, "File Explorer", True),
     ("content-viewer", "Content Viewer", True),

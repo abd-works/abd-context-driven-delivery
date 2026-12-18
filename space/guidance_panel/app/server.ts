@@ -48,6 +48,8 @@ import { BUILD_HEADER, CUT_OFF_HEADER } from './answer-headers';
 import { keepConnectionsOpen } from './server/keep-alive';
 import { isFromThisMachine } from './server/this-machine';
 import { DRAWIO_PORT } from './shared/files/files-paths';
+import { storyMapBuild, storyMapRoutes as storyUiRoutes } from '../../../cdd_guidance/practices/stories/client/story_editor/story-map-routes';
+import { STORY_MAP_PAGE } from '../../../cdd_guidance/practices/stories/client/story_editor/story-map-page';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const python = process.env.PYTHON || 'python';
@@ -132,6 +134,10 @@ const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scen
 const practiceNodeRoutes = [...screenRoutes, ...regionRoutes, ...controlRoutes, ...interactionRoutes, ...transitionRoutes, ...contentTypeRoutes, ...navComponentRoutes, ...uxContextRoutes, ...boundedContextRoutes, ...aggregateRoutes, ...domainClassRoutes, ...domainEventRoutes, ...moduleRoutes, ...packageRoutes, ...ooadClassRoutes, ...specRoutes, ...descriptionRoutes, ...contextRoutes, ...observationRoutes];
 const panelRoutes = [...paneLayoutRoutes, ...paneRoutes, ...sessionsRoutes.filter((route) => SESSIONS_ROUTES.includes(route.path))];
 const routes = [...graphRoutes, ...storiesRoutes, ...practiceNodeRoutes, ...windowsRoutes, ...cddProgressRoutes, ...panelRoutes, ...filesRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
+// The Story UI pane is the Story UI editor's own page, framed under the panel and served here, so its calls reach this
+// server: every route it calls that the page's own routes do not already answer, such as the formats chosen for a fidelity.
+const pageRoutes = new Set(routes.map((route) => route.path));
+routes.push(...storyUiRoutes.filter((route) => !pageRoutes.has(route.path)));
 for (const route of routes) {
   app.post(`${API_ROOT}${route.path}`, (request, response) => {
     answer(route, request, response).catch((failure) => unanswered(route.path, failure));
@@ -141,6 +147,11 @@ for (const route of routes) {
 const explorerUi = process.env.EXPLORER_UI_URL || `http://localhost:${ports.app[0]}`;
 const port = Number(process.env.PORT || ports.web[0]);
 serveFiles(app, { projects, drawio: new DrawioViewer(repository, python, process.env.DRAWIO_PORT ? Number(process.env.DRAWIO_PORT) : DRAWIO_PORT), opener: explorerUi, pageFiles: new PageFiles(express.static) });
+
+app.use(STORY_MAP_PAGE, express.static(storyMapBuild));
+app.get(`${STORY_MAP_PAGE}/*`, (_request, response) => {
+  response.sendFile(path.join(storyMapBuild, 'index.html'));
+});
 
 app.get('/', (_request, response) => {
   response.redirect(302, explorerUi);

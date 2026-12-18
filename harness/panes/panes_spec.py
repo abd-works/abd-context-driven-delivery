@@ -16,7 +16,9 @@ from space.session.spec_support.throwaway_project import ExampleHome
 
 KNOWLEDGE_GRAPH = "knowledge-graph"
 # The panes whose UI the master app has, which are on until somebody turns one off.
-IN_APP = [KNOWLEDGE_GRAPH, "file-explorer", "content-viewer", "node-editor"]
+IN_APP = ["story-ui", KNOWLEDGE_GRAPH, "file-explorer", "content-viewer", "node-editor"]
+# The panes on once the Knowledge Graph is turned off.
+IN_APP_BUT_GRAPH = [kind for kind in IN_APP if kind != KNOWLEDGE_GRAPH]
 
 
 def shown_on(project: Path) -> list[str]:
@@ -59,10 +61,10 @@ with description("the panes of a guidance page") as self:
             expect(shown_on(self.repo)).to(equal(IN_APP))
 
         with it("should share the row equally among the panes on"):
-            expect(widths_on(self.repo)).to(equal({kind: 0.25 for kind in IN_APP}))
+            expect(widths_on(self.repo)).to(equal({kind: 0.2 for kind in IN_APP}))
 
         with it("should give each pane off no share of the row"):
-            expect({kind: width for kind, width in widths_of(self.repo).items() if kind not in IN_APP}).to(equal({"kanban": 0.0, "story-ui": 0.0, "story-explorer": 0.0}))
+            expect({kind: width for kind, width in widths_of(self.repo).items() if kind not in IN_APP}).to(equal({"kanban": 0.0, "story-explorer": 0.0}))
 
     with context("with the Knowledge Graph kept at 0.4 of the row and the File Explorer at 0.3, the two panes on"):
         with before.each:
@@ -83,12 +85,12 @@ with description("the panes of a guidance page") as self:
             expect(self.turned.is_on).to(be_false)
 
         with it("should keep it off for the next page opened"):
-            expect(shown_on(self.repo)).to(equal(IN_APP[1:]))
+            expect(shown_on(self.repo)).to(equal(IN_APP_BUT_GRAPH))
 
         with it("should keep it off in another worktree of the repository"):
             worktree = Path(SPEC_FOLDERS.made()).resolve() / "graph-fixes"
             self.git.add_worktree("graph-fixes", worktree)
-            expect(shown_on(worktree)).to(equal(IN_APP[1:]))
+            expect(shown_on(worktree)).to(equal(IN_APP_BUT_GRAPH))
             shutil.rmtree(worktree.parent, ignore_errors=True)
 
         with it("should leave another repository's panes as they were"):

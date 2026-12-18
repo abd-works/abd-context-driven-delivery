@@ -100,7 +100,7 @@ Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-
   *And* the File Explorer was turned off in the main checkout's page after the second page read the panes  
 *When* the Person turns the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) off in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) of the graph-fixes page  
 *Then* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) holds both the File Explorer and the Knowledge Graph app off  
-  *And* the guidance page of the main checkout and that of graph-fixes each open with only the Content Viewer and the Node Editor on
+  *And* the guidance page of the main checkout and that of graph-fixes each open with only the Story UI, the Content Viewer and the Node Editor on
 
 #### Scenario: Leave a pane as it was when CDD does not turn it on
 

@@ -143,3 +143,11 @@
    its line with its marker just after it, and the comment box opens under the row. */
 .tree-row > .commentable { display: inline-flex; flex-wrap: wrap; align-items: center; min-width: 0; padding-right: 14px; }
 .tree-row > .commentable > .comment-place { flex-basis: 100%; }
+
+/* The Story UI pane frames the Story UI editor page, filling the pane. */
+.story-ui-pane {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
