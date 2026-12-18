@@ -50,6 +50,7 @@ from .shown_maps import SHOWN_MAPS
 from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from .step_terms import StepTerms, TermNotInStep
 from .step_changes_waiting import StepChangesWaiting
+from .step_left_in_linked_tests import StepLeftInLinkedTests
 from .story_copies import StoryCopies
 from .story_map_files import STORY_FILE_SUFFIXES, source_at
 from .outline_runs import OutlineRuns, columns_named, scenario_path_of
@@ -1957,6 +1958,18 @@ class Step(CodeHeld):
         none of the step's words. Issue #260: a rename waited there, holding back every later change of the test."""
         return [at for holder, at in self.story_map.opened.code_places_of(self.read_path, format) if is_screen_spec_file(at.file) and not self.opens_at(holder, at)]
 
+    def _refuse_left_in_linked_tests(self, format: str, unsaid: List[Location]) -> None:
+        """Refuse its edit, once each other story test took it, where a story test of format its scenario's Test: line
+        links was left without its words (*StepLeftInLinkedTests*), so the change waits for graph.synch and the answer
+        names that test; a step of a background, which no Test: line links, has none."""
+        scenario = self._held_in
+        if not isinstance(scenario, Scenario):
+            return
+        refused = StepLeftInLinkedTests(self, scenario, _step_lines(scenario.steps), format).refused(unsaid)
+        if refused is not None:
+            self.left_unwritten_in(format, refused.file)
+            raise refused
+
     def story_tests_not_chosen(self) -> List[Tuple[str, str]]:
         """Each story test in a language the session has not chosen that runs this step, which its rename or removal
         leaves as it is (``OpenedStoryMap.story_tests_not_chosen``)."""
@@ -2190,8 +2203,10 @@ class Step(CodeHeld):
                 said = {"name": background.recorded_name, "given": self._said_before(change), "text": self._said_by(change), "others": givens_said(change, _BESIDE_KEPT) or background.words_beside([self])}
                 return BackgroundInCode(background.parent).written(format, "given_said", said)
             SaidOtherwise(self._graph_node).drop_said_before(change.node_name)
-            unsaid = tuple(at.file for at in self._places_saying_no_words(format))
-            return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.words_in_code}, skipping=unsaid)
+            unsaid = self._places_saying_no_words(format)
+            written = self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.words_in_code}, skipping=tuple(at.file for at in unsaid))
+            self._refuse_left_in_linked_tests(format, unsaid)
+            return written
         if isinstance(self._held_in, Background) and change.operation == "new_continuation":
             return self._held_in.given_written_in_code(format, change.arguments["keyword"].strip().capitalize(), change.arguments["text"].strip(), [*givens_said(change), *givens_said(change, _BESIDE_KEPT)], self._said_before(change))
         if isinstance(self._held_in, Background) and change.operation == "remove":

@@ -83,6 +83,12 @@ PAGE_WRITTEN = (
     "# Sub-epic: Open Boards\n\n## Story: Open Any Board\n\n#### Scenario: Open a board\n\n*Given* a board is listed\n*And* it is closed\n"
     "*When* the Person presses it\n*Then* the board opens\n*And* it takes 4/7 of the row\n"
 )
+# The scenario linked by its Test: line to the page test, which writes its block under another name, so the graph holds no
+# place of its steps there; and the page test that says no step's words in the Then's it while every other it does
+# (card adba224851ea).
+PAGE_LINKED = PAGE_WRITTEN.replace("#### Scenario: Open a board\n\n", f"#### Scenario: Open a board\n\nTest: `{PAGE_TEST}`.\n\n")
+PAGE_UNDER_ANOTHER_NAME = PAGE.replace("describe('Open a board'", "describe('Open the board'")
+PAGE_THEN_UNSAID = PAGE.replace("it('Then the board opens', async", "it('shows the board open', async")
 GROUPED = OPENING + '  test.describe("Open a board", () => {\n    test("When the Person presses it", async () => {\n      await press();\n    });\n    test("Then the board opens", async () => {\n      await seen();\n    });\n  });\n});\n'
 WRITTEN = (
     f"# Sub-epic: Open Boards\n\n## Story: Open Any Board\n\n{BACKGROUND}#### Scenario: Open a board\n\n*When* the Person presses it\n*Then* the board opens\n\n"
@@ -318,6 +324,28 @@ with description("a browser story test of a story") as self:
 
         with it("should leave no change waiting"):
             expect([edit.waits for edit in (self.given_and, self.then, self.then_and)]).to(equal([""] * 3))
+
+    # Card adba224851ea: a page story test left a renamed Then unwritten and the change was passed as written, with nobody
+    # told. A step the graph holds no place of, or a place that opens no step there, in a page test its scenario links,
+    # is told as a failed write and waits for graph.synch; a scenario whose source links no page test is passed.
+    with context("written as a page story test its scenario links, whose step the test does not say where the graph places it"):
+        with before.all:
+            edit = lambda test, written: BrowserTestEdit(test, "step.rename", "open-a-board/step-3", written, PAGE_TEST, name="the board shows")
+            self.unplaced = edit(PAGE_UNDER_ANOTHER_NAME, PAGE_LINKED)
+            self.unlinked = edit(PAGE_UNDER_ANOTHER_NAME, PAGE_WRITTEN)
+            self.unsaid = edit(PAGE_THEN_UNSAID, PAGE_LINKED)
+
+        with it("should tell a failed write naming the page test, where the graph holds no place of the step in it"):
+            expect(self.unplaced.waits).to(contain(PAGE_TEST))
+
+        with it("should tell a failed write naming the page test, where the place it holds opens no step there"):
+            expect(self.unsaid.waits).to(contain(PAGE_TEST))
+
+        with it("should leave the change waiting for graph.synch in each"):
+            expect([bool(each.waits_at_synch[-1]) for each in (self.unplaced, self.unsaid)]).to(equal([True, True]))
+
+        with it("should pass the step of a scenario whose source links no page test, with no change waiting"):
+            expect(self.unlinked.waits).to(equal(""))
 
     # Judged on 2026-12-15: 119 of this repository's 343 such calls were passed over, and the answer said done.
     with context("whose steps each hold one call and no braces"):
