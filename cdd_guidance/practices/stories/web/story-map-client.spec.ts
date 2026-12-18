@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 import { referenceOf } from '@cdd/harness/graph/node-view'
 import type { MadeInTreeData } from '@cdd/harness/graph/graph'
+import type { BatchEdit } from '@cdd/cdd-shared'
 import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import { StoryMapClientGenerated, type StoryMapData } from '@practices/stories/web/generated/model/story-map'
@@ -664,11 +665,10 @@ describe('a node renamed or described on the page that is still saving', () => {
   // Card cb64efdd777e item 2: a step renamed kept asking to delete it by its old name until the map was read again.
   it('should ask Delete\'s question of a renamed step by the name the graph\'s answer gives it', async () => {
     const question = 'Delete the step "the board is open"? Are you sure?'
-    const renamed = madeInTree(STEP, 'the board is open', 'Given')
-    const changed = { ...renamed, entry: { ...renamed.entry, node: { ...renamed.entry.node, removal_question: question } } }
-    const client = new StoryMapClient(new AnsweringApi(serverAnswering({ '/graph/batch': graphAnswering({}, { 'step.rename': changed }) })), WITH_EXAMPLES)
-    const step = rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!
-    await client.entered(step.read_path, { field: 'text', value: 'the board is open' }, () => client.saved(StepEdits, step, edits => edits.rename('the board is open')))
+    const renamedAs = (sent: { edits: BatchEdit[] }) => ({ ...batchAnswered(sent.edits), answer: { ...step(STEP, 'Given', 'the board is open'), removal_question: question } })
+    const client = new StoryMapClient(new AnsweringApi(serverAnswering({ '/graph/batch': renamedAs })), WITH_EXAMPLES)
+    const given = rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!
+    await client.entered(given.read_path, { field: 'text', value: 'the board is open' }, () => client.saved(StepEdits, given, edits => edits.rename('the board is open')))
     expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.removal_question).toBe(question)
   })
 

@@ -68,13 +68,21 @@ export type NodeAdding = { parent: string | null; before?: string; read_path: st
 // the read was refused, so the page draws it as it was added, where the answer names it.
 export type MadeNode = NodeReference & { data: unknown | null };
 
-// What the graph holds of a node an edit changed, as its answer gives it once the edit is made: the path its tools name
-// it by now and the question Delete asks of it, which names it as it is now, as a rename changes it.
+// What Python says of a node an edit changed, as graph.batch answers it once the edit is made (its answer, the node as its
+// class answers it): the path its tools name it by now and the question Delete asks of it, which names it as it is now,
+// as a rename changes it.
 export type NodeHeldNow = { path: string; removal_question: string };
 
-// What an edit of a node saved answers: the node it changed as the graph holds it now, none when the graph holds it no
-// more, as after a removal.
+// What an edit of a node saved answers: the node it changed as Python says it now, none when the answer names no node,
+// as after a removal.
 export type NodeSaved = { changed: NodeHeldNow | null };
+
+// The node graph.batch's answer says its edit changed, as its class answers it: none when the answer is no node.
+function heldNowIn(answer: BatchAnsweredData): NodeHeldNow | null {
+  const node = answer.answer as { read_path?: unknown; removal_question?: unknown } | null;
+  if (typeof node?.read_path !== 'string' || typeof node.removal_question !== 'string') return null;
+  return { path: node.read_path, removal_question: node.removal_question };
+}
 
 // The kind of kinds a node of type is: the kind whose tools name the graph's nodes of that type, else, for a type the
 // graph holds under others, as a step is held as the Given, When or Then it is, the kind whose tools are published under
@@ -194,7 +202,7 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   }
 
   // An edit of node made with its kind's generated edits, naming the node where the graph names it now, sent through
-  // graph.batch: the node it changed as the graph holds it now (NodeSaved), or NotSaved naming why it was not made. An
+  // graph.batch: the node it changed as Python says it now (NodeSaved), or NotSaved naming why it was not made. An
   // edit that gave the node another path, as a rename does, names it there from then on (placedAfter), so the next edit
   // follows it.
   async saved<Edits>(edits: EditsOf<Edits>, node: NodeReference, edit: (edits: Edits) => BatchEdit): Promise<NodeSaved> {
@@ -202,7 +210,7 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
     const sent = edit(new edits(named.file, named.read_path));
     const answer = await this.batched([sent]);
     this.placedAfter(node.read_path, sent, named.read_path, answer);
-    return { changed: answer.edits[0]?.changed?.[0]?.entry.node ?? null };
+    return { changed: heldNowIn(answer) };
   }
 
   // node moved before other, in other's list, which may be under another parent: sent through graph.batch as the node's

@@ -163,8 +163,7 @@ describe('a root a page shows whole', () => {
     // renamed still asked to delete "New step".
     it('should ask Delete\'s question of the renamed node as the graph\'s answer says it now', async () => {
       const question = 'Delete the book "Ay"? Are you sure?'
-      const renamed = madeInTree('a', 'Ay', 'Book', FILE)
-      const shelf = shelfOf({ '/graph/batch': (sent: { edits: BatchEdit[] }) => batchAnswered(sent.edits, {}, { 'book.rename': { ...renamed, entry: { ...renamed.entry, node: { ...renamed.entry.node, removal_question: question } } } }) })
+      const shelf = shelfOf({ '/graph/batch': (sent: { edits: BatchEdit[] }) => ({ ...batchAnswered(sent.edits), answer: { ...book('a', 'Ay'), removal_question: question } }) })
       await shelf.entered('a', { operation: 'rename', values: { name: 'Ay' } }, () => shelf.saved(BookEdits, book('a'), each => each.rename('Ay')))
       expect(shelf.shown.books[0]!.removal_question).toBe(question)
     })
