@@ -33,6 +33,17 @@ const TREES = {
 
 const graphAnswered = (path: string): unknown => (path.endsWith('/graph-trees') ? TREES : path.endsWith('/cdd/progress') ? [] : null)
 
+// The File Explorer pane on: its page started, and its window joined as the pane joins it while it shows
+// (FileExplorerPane, FilesPage.joinWindows). Answers what turns it off.
+const fileExplorerOn = (page: FilesPage): (() => void) => {
+  const stopPage = page.start()
+  const leave = page.joinWindows()
+  return () => {
+    leave()
+    stopPage()
+  }
+}
+
 // The File Explorer's page joined to the hub, its graph list drawn and read.
 async function graphListShown(hub: WindowsHub): Promise<FilesPage> {
   const page = new FilesPage(hub, linkTo('checkout-flow'), () => undefined, vi.fn())
@@ -70,7 +81,7 @@ describe('Refactor File Explorer To Be Independent And Synchronized', () => {
     })
 
     it('When the File Explorer starts', async () => {
-      stop = page.start()
+      stop = fileExplorerOn(page)
       await waitFor(() => expect(hub.holds('file-explorer')).toBe(true))
     })
 
@@ -151,7 +162,7 @@ describe('Refactor File Explorer To Be Independent And Synchronized', () => {
 
     it('Given the File Explorer is a child, and a File Explorer open in another tab is the parent', async () => {
       page = new FilesPage(hub, linkTo('checkout-flow'), () => undefined, vi.fn())
-      stop = page.start()
+      stop = fileExplorerOn(page)
       await waitFor(() => expect(page.sync.sync).toBe('child'))
     })
 

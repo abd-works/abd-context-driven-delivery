@@ -155,23 +155,21 @@ export class FilesPage {
     void this.readWorkpathFiles()
     const stopComments = this.sessionComments.follow()
     const stopFollowing = this.follow()
-    const stopSyncing = this.followWindows()
     const reread = () => void this.refreshShown()
     window.addEventListener('focus', reread)
     return () => {
       window.removeEventListener('focus', reread)
       stopFollowing()
-      stopSyncing()
       stopComments()
     }
   }
 
-  // Joins the project's windows and follows the one driving this page: a selection shows the nodes it names, or opens the
-  // first file it names. A selection made in another pane of this page, such as the Knowledge Graph app, shows already,
-  // since the page's panes share it: the File Explorer marks the files that hold it (markFilesOf). The Content Viewer's
-  // and the Node Editor's windows join from their panes, only while each pane shows, so a pane turned off never takes the
-  // parent nobody sees (ContentViewerPane, NodeEditorPane).
-  private followWindows(): () => void {
+  // The File Explorer's window joins the project's windows, from its pane and only while that pane shows, as the Content
+  // Viewer's and the Node Editor's do (ContentViewerPane, NodeEditorPane), so a pane turned off never takes the parent
+  // nobody sees; it follows the one driving this page: a selection shows the nodes it names, or opens the first file it
+  // names. A selection made in another pane of this page, such as the Knowledge Graph app, shows already, since the
+  // page's panes share it: the File Explorer marks the files that hold it (markFilesOf). Answers what leaves them.
+  joinWindows(): () => void {
     const stopSelection = this.sync.onSelection((selection, window) => (isPaneOfThisPage(window) ? this.markFilesOf(selection) : this.followSelection(selection)))
     const leave = this.sync.start()
     return () => {

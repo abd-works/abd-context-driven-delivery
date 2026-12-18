@@ -1414,3 +1414,25 @@ describe('Show Node Editor As Pane', () => {
     })
   })
 })
+
+// The second judging of card 17d7688e8ff0: the File Explorer's window joined the hub whenever the page ran, its pane off
+// too, so the hub could hand the parent to a pane nobody sees. It joins only while its pane shows, as the Content
+// Viewer's and the Node Editor's do.
+describe("The File Explorer's window beside the other windows", () => {
+  const fileExplorerJoins = (server: FakeFilesServer) => server.posted('/windows/join').filter(({ body }) => body.kind === 'file-explorer').length
+
+  it('should join no window for a page whose File Explorer pane is off', async () => {
+    const { server, stop } = await opened()
+    stop()
+    expect(fileExplorerJoins(server)).toBe(0)
+  })
+
+  it('should join once its pane shows', async () => {
+    const { page, server, stop } = await opened()
+    const leave = page.joinWindows()
+    await settled()
+    leave()
+    stop()
+    expect(fileExplorerJoins(server)).toBe(1)
+  })
+})

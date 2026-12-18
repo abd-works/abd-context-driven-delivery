@@ -35,6 +35,17 @@ const graphAnswered = (path: string): unknown => (path.endsWith('/graph-trees') 
 
 const newPage = (hub: WindowsHub) => new FilesPage(hub, linkTo('checkout-flow'), () => undefined, vi.fn())
 
+// The File Explorer pane on: its page started, and its window joined as the pane joins it while it shows
+// (FileExplorerPane, FilesPage.joinWindows). Answers what turns it off.
+const fileExplorerOn = (page: FilesPage): (() => void) => {
+  const stopPage = page.start()
+  const leave = page.joinWindows()
+  return () => {
+    leave()
+    stopPage()
+  }
+}
+
 // How often the Content Viewer read a node's lines from the graph.
 const reads = (hub: WindowsHub) => hub.asked.filter(path => path === '/graph/source').length
 
@@ -52,7 +63,7 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
 
     it('Given the guidance panel is open on the repo abd-cdd, with the File Explorer on and the Content Viewer off', async () => {
       page = newPage(hub)
-      stop = page.start()
+      stop = fileExplorerOn(page)
       await waitFor(() => expect(hub.holds('file-explorer')).toBe(true))
       expect(hub.holds('content-viewer')).toBe(false)
     })
@@ -85,7 +96,7 @@ describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
 
     it('Given the Content Viewer is on and a child, showing no node, and a Knowledge Graph app open in another tab is the parent', async () => {
       page = newPage(hub)
-      stop = page.start()
+      stop = fileExplorerOn(page)
       render(<ContentViewerPane page={page} />)
       await waitFor(() => expect([page.sync.sync, page.viewerSync.sync]).toEqual(['child', 'child']))
       expect(page.nodes.ids).toEqual([])

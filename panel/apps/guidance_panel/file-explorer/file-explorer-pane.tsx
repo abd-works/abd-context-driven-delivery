@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import type { FilesPage } from '../shared/files/files-page'
 import { useFilesState } from '../shared/files/use-files-state'
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar'
@@ -13,6 +14,8 @@ import { ViolationsPanelView } from './violations-view'
 // graph, for the stages, practices and formats the guidance panel has on. It opens no file itself: one pressed here opens
 // in the Content Viewer, which draws the same page's open files.
 export function FileExplorerPane({ page }: { page: FilesPage }) {
+  // The File Explorer's window joins the others while this pane shows, and leaves once it is turned off.
+  useEffect(() => page.joinWindows(), [page])
   return (
     <div className="files-ui file-explorer">
       <PaneSync>

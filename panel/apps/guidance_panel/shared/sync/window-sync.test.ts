@@ -300,6 +300,26 @@ describe('a window joining its project', () => {
       expect(hub.asked()).toEqual([['content-viewer-1']]);
     });
 
+    // The second judging of card 17d7688e8ff0, fault 3: a follower that threw made the page's ask count as failed, so
+    // every pane of the page followed a selection up to 32 seconds late.
+    it("should go on asking every second when one window's follower fails", async () => {
+      graph.onSelection(() => {
+        throw new Error('the tree is gone');
+      });
+      hub.waiting.push({ version: 5, window: 'file-explorer-1', kind: 'file-explorer', topic: 'selection', payload: JSON.stringify({ nodeIds: [], files: [{ path: 'src/order.py' }] }) });
+      await vi.advanceTimersByTimeAsync(3 * FOLLOW_EVERY_MILLISECONDS);
+      expect(hub.asks()).toBe(3);
+    });
+
+    it("should say a follower's failure at once, as its own window's", async () => {
+      graph.onSelection(() => {
+        throw new Error('the tree is gone');
+      });
+      hub.waiting.push({ version: 5, window: 'file-explorer-1', kind: 'file-explorer', topic: 'selection', payload: JSON.stringify({ nodeIds: [], files: [{ path: 'src/order.py' }] }) });
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+      expect(failures).toEqual(['graph: Following a selection from file-explorer-1 failed: the tree is gone']);
+    });
+
     it("should count a failed ask against each window, so each says it once its asks failed four times in a row", async () => {
       hub.isRestarting = true;
       await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS + untilFailed(FAILED_FOLLOWS_SHOWN));
@@ -329,6 +349,52 @@ describe('a window joining its project', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect([whileHidden, hub.asks()]).toEqual([0, 1]);
     });
+  });
+});
+
+type SaidMessage = FakeHub['waiting'][number];
+
+// The hub as the cdd server answers each window's ask: every message said past the version the window asks from, held
+// until the test lets the asks answer, so two asks can be out at once.
+class HeldHub extends FakeHub {
+  messages: SaidMessage[] = [];
+  private held: (() => void)[] = [];
+
+  override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+    if (path !== '/windows/since-each') return super.post(path, body);
+    this.calls.push({ path, body });
+    await new Promise<void>((answer) => this.held.push(answer));
+    const versions = body.versions as Record<string, number>;
+    return Object.fromEntries(Object.entries(versions).map(([window, from]) => [window, this.messages.filter((message) => message.version > from)])) as Result;
+  }
+
+  answerAll(): void {
+    for (const answer of this.held.splice(0)) answer();
+  }
+}
+
+// The second judging of card 17d7688e8ff0, fault 3: followNow asked beside the page's ask from the same version, so a
+// message reached the window twice.
+describe("a window asked to follow now while its page's ask is out", () => {
+  it('should follow each message the hub holds once', async () => {
+    vi.useFakeTimers();
+    const hub = new HeldHub();
+    const sync = new WindowSync(hub, 'content-viewer', 'Content Viewer', () => {}, 'content-viewer-3');
+    const leave = sync.start();
+    await vi.advanceTimersByTimeAsync(0);
+    const followed: string[] = [];
+    sync.onSelection((selection) => void followed.push(selection.files[0].path));
+    hub.messages.push({ version: 5, window: 'file-explorer-1', kind: 'file-explorer', topic: 'selection', payload: JSON.stringify({ nodeIds: [], files: [{ path: 'src/order.py' }] }) });
+    await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+    const now = sync.followNow();
+    for (let round = 0; round < 3; round += 1) {
+      hub.answerAll();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    await now;
+    leave();
+    vi.useRealTimers();
+    expect(followed).toEqual(['src/order.py']);
   });
 });
 

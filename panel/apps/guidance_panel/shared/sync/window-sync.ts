@@ -31,7 +31,9 @@ type Follower<Payload> = (payload: Payload, window: string) => Promise<void> | v
 // The asks of one page's windows: one ask a second for every window the page has started, through the hub's since_each,
 // in place of one ask a second for each pane (card 17d7688e8ff0: 176 asks a still minute with four panes shown). A
 // window not joined yet joins first, on the page's next ask; a failed ask is counted against each window it asked for,
-// so each window says its failure as it did alone. The page asks nothing while it holds no started window.
+// so each window says its failure as it did alone. The page asks nothing while it holds no started window, and every
+// ask of a started window goes through the page's one ask in turn (followNow too), so no two asks from one version are
+// out at once and no message reaches a window twice.
 class PageWindows {
   readonly client: WindowsClientGenerated;
   private readonly started = new Set<WindowSync>();
@@ -49,6 +51,13 @@ class PageWindows {
     return () => this.left(window);
   }
 
+  // An ask now for window: the page's next ask in turn when the page asks for it, else window's own, as for a window
+  // a spec or a view asks without starting it. Answers whether the hub answered.
+  askedNow(window: WindowSync): Promise<boolean> {
+    if (this.asks && this.started.has(window)) return this.asks.asked();
+    return window.followedAlone();
+  }
+
   // What the hub answers each of windows to follow, by window id.
   async since(windows: WindowSync[]): Promise<Record<string, WindowMessageData[]>> {
     return (await this.client.sinceEach(Object.fromEntries(windows.map((window) => [window.id, window.followedTo])))) ?? {};
@@ -61,8 +70,9 @@ class PageWindows {
     this.asks = null;
   }
 
-  // One ask of the page: each window that joins first joins, and the rest are asked together. Answers whether every
-  // window was answered, so a server that is down is asked after longer waits.
+  // One ask of the page: each window that joins first joins, and the rest are asked together. Answers whether the hub
+  // answered any of them, so a server that is down is asked after longer waits, and one window failing, such as one
+  // whose join the hub refuses, slows no other window of the page.
   private async ask(): Promise<boolean> {
     const windows = [...this.started];
     const following = windows.filter((window) => !window.joinsFirst);
@@ -70,7 +80,7 @@ class PageWindows {
     const answered = await Promise.all(
       windows.map((window) => (asked && following.includes(window) ? window.keptFollowing(asked.then((answer) => answer[window.id] ?? [])) : window.joinedFirst())),
     );
-    return answered.every(Boolean);
+    return answered.some(Boolean);
   }
 }
 
@@ -237,9 +247,16 @@ export class WindowSync {
   // server started again, in the message it marks as telling so (WindowMessage.tells_windows_changed). A join on every
   // ask drew the window again every second and never moved the version it asked from (the person, 2026-12-17: "why does
   // KG keep refreshing"; card ad6c6621f2ec).
+  // A started window asks through its page's ask in turn, so it never asks beside it from the same version.
   async followNow(): Promise<void> {
-    if (!this.hasJoined) return this.rejoin();
-    await this.followed(this.pageWindows.since([this]).then((answer) => answer[this.id] ?? []));
+    await this.pageWindows.askedNow(this);
+  }
+
+  // Follows now through an ask of its own, for a window that is not started, so no page's ask runs beside it.
+  // Answers whether the hub answered.
+  followedAlone(): Promise<boolean> {
+    if (!this.hasJoined) return this.rejoin().then(() => true);
+    return this.followed(this.pageWindows.since([this]).then((answer) => answer[this.id] ?? [])).then(() => true);
   }
 
   // Follows what the hub answered this window, and joins again when it says the windows changed. A failed ask, as
@@ -341,6 +358,8 @@ export class WindowSync {
     void this.attempt(`Telling the other windows of a ${topic}`, () => this.withId((id) => this.windows.publish(id, topic, JSON.stringify(payload))));
   }
 
+  // Hands message to each follower. A follower's own failure is this window's, said at once, and never the hub's: the
+  // page goes on asking every second for its other windows.
   private async follow(message: WindowMessageData): Promise<void> {
     this.version = Math.max(this.version, message.version);
     if (message.topic !== 'selection') return;
@@ -348,7 +367,7 @@ export class WindowSync {
     const followers: Follower<never>[] = this.followers.selection;
     this.following += 1;
     try {
-      for (const follower of followers) await follower(payload as never, message.window);
+      for (const follower of followers) await this.attempt(`Following a ${message.topic} from ${message.window}`, async () => follower(payload as never, message.window));
     } finally {
       this.following -= 1;
     }
