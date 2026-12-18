@@ -10,7 +10,7 @@ import { GuidancePanelView } from './guidance-panel-view';
 import { FailuresPaneView } from './failures-pane-view';
 import { KnowledgeGraphPane } from './knowledge-graph/KnowledgeGraphPane';
 import { failures, panel } from './page';
-import { NodeEditorPane } from './node-editor/node-editor-pane';
+import { NodeEditorPane } from '../node_editor/node-editor-pane';
 import { look } from './page-look';
 import { PaneErrorBoundary } from './pane-error-boundary';
 import { StoryUiPane } from './story-ui/story-ui-pane';

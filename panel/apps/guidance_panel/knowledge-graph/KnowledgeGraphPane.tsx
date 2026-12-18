@@ -20,7 +20,7 @@ import { PaneActions, PaneSync } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
 
 // The Knowledge Graph pane: the graph of the session open in the page as a tree, whose entries offer Edit, which shows
-// the node in the Node Editor pane (app/node-editor), and the tree's own edits. Every
+// the node in the Node Editor pane (panel/apps/node_editor), and the tree's own edits. Every
 // read names that session (session) and the files the page lists (paths), as the File Explorer's graph view does, so
 // the tree shows the nodes of those files and never the session another page or chat opened on the same checkout.
 // The tree follows the guidance panel: it holds the practices and patterns the panel has on (practicesOn, patternsOn), loaded

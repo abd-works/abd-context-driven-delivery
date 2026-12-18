@@ -4,7 +4,7 @@ import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
 import { NodeAddView } from '@cdd/harness/graph/node-add-view';
 import { NameInput } from '@cdd/harness/graph/node-graph-view';
 import { added, childAddings, editFailed, renamed, type NodeEditing } from '@cdd/harness/graph/node-edits';
-import { NodeCommentView } from '../shared/files/node-comment-view';
+import { NodeCommentView } from '@guidance-panel/shared/files/node-comment-view';
 
 // The node's own values, drawn by its practice's generated whole view over its generated client, holding what the graph
 // answered of the node, so each is saved through the operation that changes it, sent through the Node Editor's sending

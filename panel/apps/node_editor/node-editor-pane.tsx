@@ -1,12 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import type { ChosenNodes } from '../shared/files/chosen-nodes';
-import type { WindowSync } from '../shared/sync/window-sync';
-import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
+import type { ChosenNodes } from '@guidance-panel/shared/files/chosen-nodes';
+import type { WindowSync } from '@guidance-panel/shared/sync/window-sync';
+import { WindowSyncBar } from '@guidance-panel/shared/sync/WindowSyncBar';
 import { PaneSync } from '@panes-app/pane-actions';
 import { NODE_EDITOR_NODE_VIEWS } from './practice-node-views';
 import { NodeEditorView } from './node-editor-view';
-import { PanelSavingView } from '../shared/panel-saving-view';
-import { failures } from '../shared/page-failures';
+import { PanelSavingView } from '@guidance-panel/shared/panel-saving-view';
+import { failures } from '@guidance-panel/shared/page-failures';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import './node-editor.css';
 

@@ -14,7 +14,7 @@ import type { NodeData } from '@cdd/harness/graph/graph'
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { FailureBandView } from '../../../../panel/apps/guidance_panel/shared/files/failure-band-view'
-import { NodeEditorPane } from '../../../../panel/apps/guidance_panel/node-editor/node-editor-pane'
+import { NodeEditorPane } from '../../../../panel/apps/node_editor/node-editor-pane'
 
 const STORY_MAP = '.context/story-map.md'
 

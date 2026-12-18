@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeData } from '@cdd/harness/graph/graph';
-import { unregisteredIn } from '../shared/graph/node-graph-views-support';
+import { unregisteredIn } from '@guidance-panel/shared/graph/node-graph-views-support';
 import { NODE_EDITOR_NODE_VIEWS } from './practice-node-views';
 
 // A node of each practice as the graph answers it, named by its tools by its file and its path.

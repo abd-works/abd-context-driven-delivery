@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { KnowledgeGraphPane } from './KnowledgeGraphPane';
 import { ContentViewerPane } from '../content-viewer/content-viewer-pane';
-import { NodeEditorPane } from '../node-editor/node-editor-pane';
+import { NodeEditorPane } from '../../node_editor/node-editor-pane';
 import { PaneView } from '@panes-app/pane-view';
 import { pageApi } from '../page-api';
 import { NO_CHAT_CHOSEN } from '../shared/files/fix-sending';

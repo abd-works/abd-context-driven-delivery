@@ -13,7 +13,7 @@ import { StoryMapViewGenerated } from '@practices/stories/web/generated/model/st
 // so a practice's generated node view, with no hand code, draws its edits and says Saving, Saved or why an edit was not
 // saved by itself, and says nothing of its own when a page lends it the page's sending.
 const MAP = '.context/story-map.md';
-const EPIC: EpicData = { node_id: 'epic:sell', name: 'Sell', type: 'Epic', source: null, type_label: 'Epic', practice: 'stories', path: 'sell', file_named_by_tools: MAP, file: MAP, read_path: 'sell', description_text: '', epics: [], stories: [] };
+const EPIC: EpicData = { node_id: 'epic:sell', name: 'Sell', type: 'Epic', source: null, type_label: 'Epic', removal_question: '', practice: 'stories', path: 'sell', file_named_by_tools: MAP, file: MAP, read_path: 'sell', description_text: '', epics: [], stories: [] };
 
 // An api that answers each read of the epic with it, and each edit as answer says: answered, or refused.
 function apiAnswering(answer: () => Promise<unknown>) {

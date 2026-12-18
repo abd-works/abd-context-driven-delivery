@@ -12,9 +12,14 @@ import { wholePageReload } from './server/whole-page-reload';
 
 const resolved = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
+// The panes of this page, each a folder of its own beside this one in panel/apps, built, served and tested as part of it.
+const PANES = ['../node_editor'];
+
 // The generated graph classes and views sit in the install, and each practice's in its web package, outside this package,
-// as do the views of the sessions and the panes beside their own classes, so they take React and Monaco from here.
+// as do the views of the sessions, the panes beside their own classes and this page's panes in panel/apps, so they take
+// React, Monaco and the page's other packages from here, and a pane reaches what the page shares by @guidance-panel.
 const aliases = {
+  '@guidance-panel': resolved('../guidance_panel'),
   '@cdd': resolved('../../../.claude/language-adapters/typescript'),
   '@practices': resolved('../../../cdd_guidance/practices'),
   '@comment-box': resolved('../../../harness/chat/app/comment-box'),
@@ -26,6 +31,10 @@ const aliases = {
   // The story tests of the page's stories sit in story_tests, outside this package, and take its test libraries from here.
   '@testing-library/react': resolved('./node_modules/@testing-library/react'),
   '@monaco-editor/react': resolved('./node_modules/@monaco-editor/react'),
+  '@testing-library/user-event': resolved('./node_modules/@testing-library/user-event'),
+  'monaco-editor': resolved('./node_modules/monaco-editor'),
+  dompurify: resolved('./node_modules/dompurify'),
+  marked: resolved('./node_modules/marked'),
 };
 
 // The ping a page or a script asks to learn the app answers: where it listens, as a page would reach it.
@@ -73,9 +82,13 @@ export default defineConfig({
   // The build the page is served from, which page-api.ts holds each answer's build to (answer-headers.ts).
   define: { __CDD_PAGE_BUILD__: JSON.stringify(SERVER_BUILD) },
   test: {
-    // The page's own specs, and the UI story tests in story_tests that its stories hold (*.story.ui.test.tsx; the Story UI's
-    // *.story.ui.spec.ts there are Playwright's).
-    include: ['**/*.{test,spec}.?(c|m)[jt]s?(x)', '../../../story_tests/**/*.story.ui.test.tsx'],
+    // The page's own specs, its panes', and the UI story tests in story_tests that its stories hold (*.story.ui.test.tsx; the
+    // Story UI's *.story.ui.spec.ts there are Playwright's).
+    include: [
+      '**/*.{test,spec}.?(c|m)[jt]s?(x)',
+      ...PANES.map(pane => `${pane}/**/*.{test,spec}.?(c|m)[jt]s?(x)`),
+      '../../../story_tests/**/*.story.ui.test.tsx',
+    ],
     environment: 'jsdom',
     // Node 26 makes its own localStorage, empty without a file, which hides jsdom's; the tests use jsdom's.
     poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },

@@ -6,7 +6,7 @@ import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge
 import { failures } from '../page-failures';
 import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop } from '@cdd/harness/graph/node-graph-view';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';
-import { NodeEditorView } from '../../node-editor/node-editor-view';
+import { NodeEditorView } from '../../../node_editor/node-editor-view';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, NodePlaces } from '@cdd/harness/graph/drawn-edits';

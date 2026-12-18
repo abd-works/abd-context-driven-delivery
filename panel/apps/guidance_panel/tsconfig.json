@@ -13,6 +13,9 @@
     ],
     "baseUrl": ".",
     "paths": {
+      "@guidance-panel/*": [
+        "./*"
+      ],
       "@cdd/*": [
         "../../../.claude/language-adapters/typescript/*"
       ],
@@ -48,6 +51,21 @@
       ],
       "monaco-editor": [
         "./node_modules/monaco-editor/esm/vs/editor/editor.api.d.ts"
+      ],
+      "dompurify": [
+        "./node_modules/dompurify"
+      ],
+      "marked": [
+        "./node_modules/marked"
+      ],
+      "vitest": [
+        "./node_modules/vitest"
+      ],
+      "@testing-library/react": [
+        "./node_modules/@testing-library/react"
+      ],
+      "@testing-library/user-event": [
+        "./node_modules/@testing-library/user-event"
       ]
     }
   },
@@ -60,6 +78,7 @@
     "content-viewer",
     "shared",
     "server",
+    "../node_editor",
     "../../../harness/panes/app",
     "../../../harness/guidance/app",
     "../../../space/session/app"
