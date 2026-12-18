@@ -493,13 +493,13 @@ describe('an edit through the story map tools', () => {
       expect(editsSent(posted).at(-1)).toEqual(['story.rename', { file: FILE, read_path: MOVED_TO, name: 'Trace Story Across Artifacts' }])
     })
 
-    it('should move it last in two batches, the second naming it at its new path', async () => {
+    // Card f997629e01a8: one edit, the story's own move after the last story, where the page sent two moves before.
+    it('should move it last in one batch, its own move after the last story there', async () => {
       const posted: Posted[] = []
       const client = new StoryMapClient(new StoryMapApi(() => {}, answers(posted)), TWO_LANES)
       await client.moveInto(storyNamed(client, 'Trace Story Through Artifacts'), otherLane(client).stories)
       expect(posted.filter(each => each.path.endsWith('/graph/batch')).map(each => (each.body.edits as BatchEdit[]).map(edit => [edit.tool, edit.arguments]))).toEqual([
-        [['story.move_before', { file: FILE, read_path: TRACE_STORY, other: { file: FILE, read_path: OTHER_STORY } }]],
-        [['story.move_before', { file: FILE, read_path: OTHER_STORY, other: { file: FILE, read_path: MOVED_TO } }]],
+        [['story.move_after', { file: FILE, read_path: TRACE_STORY, other: { file: FILE, read_path: OTHER_STORY } }]],
       ])
     })
   })

@@ -14,6 +14,7 @@ export type NodeEdits = {
   rename?(name: string): BatchEdit
   remove?(): BatchEdit
   moveBefore?(other: NodePlace): BatchEdit
+  moveAfter?(other: NodePlace): BatchEdit
   editField?(field: string, text: string): BatchEdit
 }
 

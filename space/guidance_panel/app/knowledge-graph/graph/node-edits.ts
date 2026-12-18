@@ -108,20 +108,20 @@ export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsw
   return editing.sending.sent((trees) => trees.withRemoved(node.node_id), send, undefined, toldOf);
 }
 
-// Moves the node of nodeId with edits, sent through graph.batch in order, as a rename is: drawn where to says at once,
-// then, once the graph answers, drawn as the graph holds it now (EditAnswered.changed of the first edit), with the path
-// a move to another parent gives it, so its next edit names it where it is, and what the page holds of it takes it as it
-// is now (NodeEditing.changed); a move beside its siblings keeps its path, and is answered with no change. A move to the
-// end of an area is two edits, the second moving the last node back before it, whose failure laterFailed says (card
-// dd2a52877138: a drop called the node's client, whose answer the tree never drew, so the node kept a path it no longer
-// had). A refusal written for the person is thrown as NodeEditRefused; any other failure by its kind.
-export function moved(editing: NodeEditing, node: { node_id: string; type: string; practice?: string }, edits: BatchEdit[], to: TreePlace, laterFailed?: (reason: string) => string): Promise<BatchAnsweredData | null> {
+// Moves the node of nodeId with edit, its own move sent through graph.batch, as a rename is: drawn where to says at once,
+// then, once the graph answers, drawn as the graph holds it now (EditAnswered.changed), with the path a move to another
+// parent gives it, so its next edit names it where it is, and what the page holds of it takes it as it is now
+// (NodeEditing.changed); a move beside its siblings keeps its path, and is answered with no change. A move to the end of
+// an area is the node's own move after the last node, one edit (card f997629e01a8; card dd2a52877138: a drop called the
+// node's client, whose answer the tree never drew, so the node kept a path it no longer had). A refusal written for the
+// person is thrown as NodeEditRefused; any other failure by its kind.
+export function moved(editing: NodeEditing, node: { node_id: string; type: string; practice?: string }, edit: BatchEdit, to: TreePlace): Promise<BatchAnsweredData | null> {
   const nodeId = node.node_id;
   entered(editing, node, { operation: 'move', values: to });
   const drawing: TreeDrawing = (trees) => trees.withMoved(nodeId, to);
   const nowOf = (answer: BatchAnsweredData | null) => answer?.edits[0]?.changed?.[0];
   const send = async () => {
-    const answer = await batchSent(editing, edits, laterFailed);
+    const answer = await batchSent(editing, edit);
     const now = nowOf(answer);
     if (now) editing.changed?.(nodeId, now.entry.node);
     return answer;
@@ -147,18 +147,14 @@ function fieldSaid(field: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-// Edits sent through graph.batch in order, answered as the graph answers them; a refusal written for the person is
-// thrown as NodeEditRefused, any other failure by its kind. The batch keeps the edits made before the one that failed, so
-// laterFailed, when given, says what a failure of an edit after the first leaves.
-async function batchSent(editing: NodeEditing, edits: BatchEdit | BatchEdit[], laterFailed?: (reason: string) => string): Promise<BatchAnsweredData | null> {
-  const answer = await new GraphClientGenerated(editing.api).batch(Array.isArray(edits) ? edits : [edits]);
-  const at = answer?.failed ? answer.edits.findIndex((each) => each.failure) : -1;
-  const failed = at < 0 ? undefined : answer?.edits[at];
+// One edit sent through graph.batch, answered as the graph answers it; a refusal written for the person is thrown as
+// NodeEditRefused, any other failure by its kind.
+async function batchSent(editing: NodeEditing, edit: BatchEdit): Promise<BatchAnsweredData | null> {
+  const answer = await new GraphClientGenerated(editing.api).batch([edit]);
+  const failed = answer?.failed ? answer.edits.find((each) => each.failure) : undefined;
   if (!failed) return answer;
-  const reason = failed.refusal || failed.failure;
-  const said = at > 0 && laterFailed ? laterFailed(reason) : reason;
-  if (failed.refusal) throw new NodeEditRefused(said);
-  throw new Error(said);
+  if (failed.refusal) throw new NodeEditRefused(failed.refusal);
+  throw new Error(failed.failure);
 }
 
 // Each node the edits of answer changed, where the tree shows it now.

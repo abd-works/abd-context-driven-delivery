@@ -22,7 +22,7 @@ class _Asked:
     def added(self, *asked: Any) -> tuple:
         return asked
 
-    field_edited = linked = unlinked = relinked = moved_under = moved_before = removed = added
+    field_edited = linked = unlinked = relinked = moved_under = moved_before = moved_after = removed = added
 
     def parent_at(self, path: str) -> str:
         return f"the node at {path}"

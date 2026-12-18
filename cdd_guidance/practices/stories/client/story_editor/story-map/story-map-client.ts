@@ -41,8 +41,8 @@ export class AddedButNotPlaced extends Error {
 // A node of the map's kind's generated edits, made for the node a tool names by its file and path.
 type EditsOf<Edits> = new (file: string, readPath: string) => Edits
 
-// The edits a node of the map moves before another with, by the kind of node the map sends it as.
-type MovedBefore = { moveBefore(other: NodeReference): BatchEdit }
+// The edits a node of the map moves before or after another with, by the kind of node the map sends it as.
+type MovedBefore = { moveBefore(other: NodeReference): BatchEdit; moveAfter(other: NodeReference): BatchEdit }
 const MOVED_AS: Record<string, EditsOf<MovedBefore>> = { Epic: EpicEdits, SubEpic: EpicEdits, Story: StoryEdits, Scenario: ScenarioEdits, Step: StepEdits, Increment: IncrementEdits }
 
 // The edits a node added is placed with once its add answered, by its kind: moved before the node it was added ahead of.
@@ -550,16 +550,15 @@ export class StoryMapClient {
     return this.moved(node.read_path, movedBefore(node.read_path, other.read_path), [this.movedBefore(node, other)])
   }
 
-  // node dropped in a list of siblings goes before the node before names, else last: after the last of them, sent as a
-  // move before it and then that node's move before this one where the first move put it, as a node moves only before
-  // another. A list with no other node is moved into by epic.move_under.
+  // node dropped in a list of siblings goes before the node before names, else last: its own move after the last of
+  // them, one edit (card f997629e01a8). A list with no other node is moved into by epic.move_under.
   moveInto(node: NodeOnMap, siblings: NodeOnMap[], before?: NodeOnMap): Answer {
     const at = siblings.findIndex(each => each.read_path === node.read_path)
     if (at >= 0 && siblings[at + 1]?.read_path === before?.read_path) return Promise.resolve(this)
     if (before) return this.moveBefore(node, before)
     const last = siblings.filter(each => each.read_path !== node.read_path).at(-1)
     if (!last) return Promise.resolve(this)
-    return this.moved(node.read_path, movedAfter(node.read_path, last.read_path), [this.movedBefore(node, last), this.movedBefore(last, node)])
+    return this.moved(node.read_path, movedAfter(node.read_path, last.read_path), [this.movedAfterIt(node, last)])
   }
 
   // epic moved, with every node under it, to be the last sub-epic of parent, which may hold none yet: shown there at
@@ -583,6 +582,13 @@ export class StoryMapClient {
     const edits = MOVED_AS[node.type]
     if (!edits) throw new NotMovable(`A ${node.type} is not moved before another.`)
     return named => new edits(named(node).file, named(node).read_path).moveBefore(named(other))
+  }
+
+  // node's own move after other, each named as its tools name it when the move is sent.
+  private movedAfterIt(node: NodeOnMap, other: NodeOnMap): Moving {
+    const edits = MOVED_AS[node.type]
+    if (!edits) throw new NotMovable(`A ${node.type} is not moved after another.`)
+    return named => new edits(named(node).file, named(node).read_path).moveAfter(named(other))
   }
 
   // A drag reports the order the siblings take: the node dropped goes before the one now after it, else last.

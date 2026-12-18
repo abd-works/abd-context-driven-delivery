@@ -236,6 +236,13 @@ class OoadClass(OoadNode):
 
     @mcp
     @agent_tool
+    def move_after(self, other: OoadClass) -> OoadClass:
+        """Move this class to just after other under the same parent, last when other is the last there: its move
+        before other, then other's move before it, each kept as a move before (``PersistentNode.moved_after``)."""
+        return self.moved_after(other)
+
+    @mcp
+    @agent_tool
     @persisted
     def move_before(self, other: OoadClass) -> OoadClass:
         """Move this class to just before other under the same parent in its markdown file, with every node headed

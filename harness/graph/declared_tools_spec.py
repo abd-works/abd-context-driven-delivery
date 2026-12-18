@@ -37,7 +37,7 @@ _UX_KINDS = (Screen, Control, Interaction, Transition, NavComponent)
 def _every_kind(kind: type) -> list[type]:
     """kind and every class of it."""
     return [kind, *(each for sub in kind.__subclasses__() for each in _every_kind(sub))]
-_DECLARED = {"edit_field", "link", "unlink", "relink", "move_under", "move_before", "remove", "new_drawer", "new_price_tag", "new_bookend"}
+_DECLARED = {"edit_field", "link", "unlink", "relink", "move_under", "move_before", "move_after", "remove", "new_drawer", "new_price_tag", "new_bookend"}
 
 
 class _PlainShelf(Shelf):
@@ -109,6 +109,9 @@ with description("a kind of persistent node that declares what is edited of it")
 
     with it("should move before another node of its kind under the same parent"):
         expect(asked_by(Shelf, "move_before", "the shelf at bookcase/poetry/shelf-2")).to(equal(("the shelf at bookcase/poetry/shelf-2",)))
+
+    with it("should move after another node of its kind under the same parent, in one edit where a page sent two moves"):
+        expect(asked_by(Shelf, "move_after", "the shelf at bookcase/poetry/shelf-2")).to(equal(("the shelf at bookcase/poetry/shelf-2",)))
 
     with it("should take the node it moves before as one of its own kind"):
         expect(inspect.signature(Shelf.move_before).parameters["other"].annotation).to(be(Shelf))

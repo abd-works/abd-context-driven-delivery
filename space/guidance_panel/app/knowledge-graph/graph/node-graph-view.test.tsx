@@ -61,7 +61,7 @@ function dropped(from: NodeData, on: NodeData, editing: NodeEditing, depth = 0.5
 const posts = () => [] as { path: string; body: Record<string, unknown> }[];
 // One move as graph.batch is sent it: the moved node's tool, its file and path, and where it goes (card dd2a52877138: a
 // drop called the node's client, whose answer the tree never drew, so the node kept the path it no longer had).
-const moveOf = (type: string, path: string, how: 'before' | 'under', place: string, file = FILE) => ({ tool: `${type}.move_${how}`, arguments: { file, read_path: path, [how === 'before' ? 'other' : 'parent']: { file, read_path: place } } });
+const moveOf = (type: string, path: string, how: 'before' | 'after' | 'under', place: string, file = FILE) => ({ tool: `${type}.move_${how}`, arguments: { file, read_path: path, [how === 'under' ? 'parent' : 'other']: { file, read_path: place } } });
 const batchOf = (...edits: Record<string, unknown>[]) => ({ path: '/graph/batch', body: { edits } });
 
 describe('A tree entry of the Knowledge Graph', () => {
@@ -240,30 +240,18 @@ describe('A tree entry of the Knowledge Graph', () => {
   });
 
   // From the review of card 625e2e930783: the last epic sits under the Story Map area, which has no path to move under.
+  // Card f997629e01a8: the move to the end is one edit, the epic's own move_after, where the tree sent two moves before
+  // and a refusal of the second left the epic before the last one.
   describe('that shows the last epic, another epic dropped near its bottom edge', () => {
-    it('should move the dropped epic to the end, after it', async () => {
+    it('should move the dropped epic after it, in one edit', async () => {
       const posted = posts();
       dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), editingThatKeeps(posted), 0.9, { parent: nodeOf('RootArea', '') });
       await new Promise((settled) => setTimeout(settled, 0));
-      expect(posted).toEqual([batchOf(moveOf('epic', 'one', 'before', 'three'), moveOf('epic', 'three', 'before', 'one'))]);
+      expect(posted).toEqual([batchOf(moveOf('epic', 'one', 'after', 'three'))]);
     });
 
     it('should show a line under the entry while the epic is dragged over it', () => {
       expect(dragOver(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), EDITING, 0.9, { parent: nodeOf('RootArea', '') }).shown).toEqual(['after']);
-    });
-
-    // From the review of card 8a9da626cc14: the move to the end is two moves, and the second can fail on its own.
-    describe('whose second move, of the last epic back before it, fails', () => {
-      it('should say in the failure that the dropped epic stands before the last one, not after it', async () => {
-        const failed = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
-        const secondFailed = { edits: [{ tool: 'epic.move_before', position: 4, failure: '', refusal: '', told: {}, made: [], changed: [] }, { tool: 'epic.move_before', position: 4, failure: 'NodeNotMovable: refused', refusal: '', told: {}, made: [], changed: [] }], failed: true };
-        const refusing: NodeEditing = { ...EDITING, api: { post: async () => secondFailed as never } };
-        dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), refusing, 0.9, { parent: nodeOf('RootArea', '') });
-        await new Promise((settled) => setTimeout(settled, 0));
-        const failure = failed.mock.calls[0]?.[0] as Error | undefined;
-        failed.mockRestore();
-        expect(String(failure?.message)).toMatch(/^one was moved before three, but three could not then be moved before it, so one stands before three, not after it: .*refused/);
-      });
     });
   });
 

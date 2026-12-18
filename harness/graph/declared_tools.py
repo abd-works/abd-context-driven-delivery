@@ -143,6 +143,9 @@ class DeclaredTools:
         def move_before(self: PersistentNode, other: PersistentNode) -> PersistentNode:
             return self.moved_before(other)
 
+        def move_after(self: PersistentNode, other: PersistentNode) -> PersistentNode:
+            return self.moved_after(other)
+
         def remove(self: PersistentNode) -> PersistentNode:
             return self.removed()
 
@@ -151,6 +154,10 @@ class DeclaredTools:
                          f"writes it and on the knowledge graph; answer the {self._called} (``PersistentNode.moved_before``). other is "
                          f"named by its path. Other under another {holders}, or in another file, is refused before any line is written "
                          "(*OwnLinesNotWritten*).")
+        yield self._tool(move_after, {"other": self._kind},
+                         f"Move this {self._called} to just after other, {_with_article(self._called)} of the same {holders}, last when "
+                         f"other is the last of them, as its move before other then other's move before it, the call naming this "
+                         f"{self._called} as the node it edited (``PersistentNode.moved_after``). other is named by its path. Refused as move_before refuses.")
         yield self._tool(remove, {},
                          f"Take this {self._called}, with every node under it, out of its {holders} in each format that writes it and "
                          f"off the knowledge graph; answer the {self._called} taken out (``PersistentNode.removed``).")

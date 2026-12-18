@@ -837,6 +837,24 @@ class PersistentNode(ModelNode):
         MovedInGraph(node.practice.reading.in_graph, node.source.file).made(node.path, before.path)
         return self
 
+    def moved_after(self, other: PersistentNode) -> Any:
+        """Move this node to just after other, its kind's ``move_after`` tool: before other, then other before it, each
+        through its kind's own ``move_before``, kept in the change log as the move it is, so every format writes it as it
+        writes a move before; answer what the second move answered, the call naming this node as the one it edited. A
+        drop after the last of a node's siblings was sent by each page as the two moves, and a refusal of the second left
+        the node before other (card f997629e01a8). A kind that moves no node before another refuses it
+        (*NodeNotMovable*)."""
+        move_before = getattr(self, "move_before", None)
+        if move_before is None:
+            raise NodeNotMovable(self, f"after {other.change_path}", f"a {self.type} is not moved before another, so it is not moved after one either")
+        move_before(other)
+        call = CALLS_BEING_ANSWERED.current
+        moved = call.edited if call is not None else None
+        answer = other.again().move_before(self.again())
+        if call is not None:
+            call.edited = moved
+        return answer
+
     def moved_under(self, parent: PersistentNode, before: str = "") -> PersistentNode:
         """Move this node, with every node under it, under parent, a node of its file its practice's schema puts one of
         its kind under, which may be the parent it has and need hold no node yet: just before the child of parent at the

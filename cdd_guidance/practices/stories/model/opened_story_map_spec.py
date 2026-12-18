@@ -217,6 +217,31 @@ with description("a story map opened in a session, an edit of one of its nodes s
         with it("should hold the parts a read of the story map gives"):
             expect(self.headed).to(equal(self.read_again))
 
+    with context("of a story moved after the story beside it, and of a sub-epic moved after the last sub-epic of its epic (move_after, one edit where a page sent two)"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_MAP_FILE, _STORY_MAP + "\n### (S) Customer --> Ship Order\n\n## (E) Return Orders\n")
+            story_map = StoryMap.load(_MAP_FILE, call=self.project.call)
+            stories = story_map.epics[0].epics[0].stories
+            stories[0].move_after(stories[1])
+            self.stories_moved = _headed(StoryMap.load(_MAP_FILE, call=self.project.call))
+            story_map = StoryMap.load(_MAP_FILE, call=self.project.call)
+            sub_epics = story_map.epics[0].epics
+            self.answered = sub_epics[0].move_after(sub_epics[1])
+            self.headed, self.read_again = _headed(self.answered), _headed(_map_read_again(self.project))
+
+        with after.all:
+            self.project.removed()
+
+        with it("should put the story just after the one it was moved after, before the story that followed that one"):
+            expect([name for name, *_ in self.stories_moved]).to(equal(["Sell Books", "Take Orders", "Pay Order", "Gift Order", "Ship Order", "Return Orders"]))
+
+        with it("should put the sub-epic last among its epic's sub-epics, with every story under it"):
+            expect([name for name, *_ in self.headed]).to(equal(["Sell Books", "Return Orders", "Take Orders", "Pay Order", "Gift Order", "Ship Order"]))
+
+        with it("should hold the parts a read of the story map gives"):
+            expect(self.headed).to(equal(self.read_again))
+
     with context("of a story renamed to the name of a sub-epic on its map"):
         with before.all:
             self.project = _Project()

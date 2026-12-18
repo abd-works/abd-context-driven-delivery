@@ -44,7 +44,7 @@ describe("The Knowledge Graph tree's edits", () => {
 
   it('should give a move to the catch as where the person dropped the node', async () => {
     const caught: NodeEntered[] = [];
-    await moved(editingCaughtBy(caught), EPIC, [], { under: 'stories:Area:Story Map' });
+    await moved(editingCaughtBy(caught), EPIC, { tool: 'epic.move_under', arguments: {} }, { under: 'stories:Area:Story Map' });
     expect(caught.map(({ entry }) => entry)).toEqual([{ operation: 'move', values: { under: 'stories:Area:Story Map' } }]);
   });
 });
