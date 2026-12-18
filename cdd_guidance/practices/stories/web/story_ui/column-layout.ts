@@ -4,8 +4,9 @@
 import { useEffect, useRef } from 'react';
 import type { EpicData } from '@practices/stories/web/generated/model/epic';
 
-import { everyEpicByPath } from './lanes';
-import { computeDisplayIds, EPIC_LIST_KEY, type DragPreview } from './drag-visuals';
+import { everyEpicByPath } from '@practices/stories/web/stories-on-the-map';
+import { EPIC_LIST_KEY } from '@practices/stories/web/map-drops';
+import { computeDisplayIds, type DragPreview } from './drag-visuals';
 
 // ---------------------------------------------------------------------------
 // Column layout — every row (Epic / SubEpic / Spine / Increment) shares one

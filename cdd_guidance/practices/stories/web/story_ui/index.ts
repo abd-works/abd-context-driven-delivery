@@ -3,7 +3,6 @@
 export { ShownInput, ShownTextArea, useShownIn, type HoldsWords } from './shown-fields'
 export {
   counted,
-  everyEpicByPath,
   exampleColumns,
   holds,
   lanes,
@@ -21,14 +20,12 @@ export { ScenarioNameField, ScenarioPanelShown, type StepRowShown } from './scen
 export {
   computeDisplayIds,
   dropIndicatorClass,
-  EPIC_LIST_KEY,
   draggedClass,
   isBeingDragged,
   isDropScopeActive,
   movedInList,
   STORY_MAP_DRAG_PLACES,
   useDragVisuals,
-  type DragKind,
   type DragList,
   type DragPreview,
   type DragState,

@@ -21,11 +21,6 @@ export function lanes(epic: EpicData): EpicData[] {
   return [...(epic.stories.length ? [epic] : []), ...epic.epics.flatMap(nested => [nested, ...epicsWithin(nested)])]
 }
 
-// Every epic and sub-epic of epics, at any depth, by path.
-export function everyEpicByPath(epics: EpicData[]): Map<string, EpicData> {
-  return new Map(epics.flatMap(epic => [epic, ...epicsWithin(epic)]).map(each => [each.read_path, each] as const))
-}
-
 // The columns of a scenario's one table of examples: every field any example has, in the order they first appear.
 export function exampleColumns(scenario: ScenarioData): string[] {
   return [...new Set(scenario.examples.flatMap(example => Object.keys(example.row)))]

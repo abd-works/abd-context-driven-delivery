@@ -5,6 +5,7 @@ import type React from 'react';
 import { useRef, useState } from 'react';
 
 import { insertedBefore, type DragPlaces, type DropEdge, type DropEdgeShown } from '@cdd/harness/graph/sibling-drag';
+import type { DragKind } from '@practices/stories/web/map-drops';
 
 // ---------------------------------------------------------------------------
 // Cross-parent drag — Story cards and SubEpic lanes accept drops from a sibling
@@ -16,11 +17,6 @@ import { insertedBefore, type DragPlaces, type DropEdge, type DropEdgeShown } fr
 // actually persisted until the drop completes.
 // ---------------------------------------------------------------------------
 
-/** Epic/SubEpic/Story share one dragRef (for cross-parent drops) — this tags which
- *  level is actually being dragged so a zone for one level (e.g. a SubEpic lane)
- *  never reacts to a drag of another level (e.g. a Story) passing over it. */
-export type DragKind = 'epic' | 'sub-epic' | 'story';
-
 /** The node currently being dragged, and the list it started out in (its `listKey` —
  *  a SubEpic id for a Story, an Epic id for a SubEpic, or EPIC_LIST_KEY for an Epic). */
 export interface DragState { kind: DragKind; id: string; originListKey: string; }
@@ -31,10 +27,6 @@ export interface DragList { listKey: string; kind: DragKind; }
 /** What a drag under way shows: the node dragged and the edge it would land on. A node dropped is drawn where it
  *  landed by the map itself, which shows every edit at once while its save runs (StoryMapClient.edited). */
 export type DragPreview = { dragState: DragState | null; dropEdge: DropEdge | null };
-
-/** Shared top-level "list key" for Epics — Epics have only one list (there's no parent
- *  to move between), so every Epic-kind drag/drop always targets this same key. */
-export const EPIC_LIST_KEY = '__epics__';
 
 /** What the Story UI shows of the drag under way, as the base's DropEdgeShown, with the node dragged and the edge it
  *  would land on drawn this render. */

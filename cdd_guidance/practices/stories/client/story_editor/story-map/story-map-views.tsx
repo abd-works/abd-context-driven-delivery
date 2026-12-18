@@ -18,10 +18,11 @@ import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import type { EpicData } from '@practices/stories/web/generated/model/epic';
 import type { IncrementData } from '@practices/stories/web/generated/model/increment';
 import type { StoryData } from '@practices/stories/web/generated/model/story';
-import { addedAfter, canMoveUnder, delivers, epicsShown, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, NEW_NAMES, storiesShown, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, delivers, epicsShown, everyEpicByPath, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, NEW_NAMES, storiesShown, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map';
 import { useIncrementDrop } from '@practices/stories/web/increment-drop';
+import { EPIC_LIST_KEY, MapDrops, type DragKind } from '@practices/stories/web/map-drops';
 import { OnMapContext, useOnMap } from '@practices/stories/web/story-map-shown';
-import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
+import { dropCommitted, dropLastZone, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
 import { useRootReading, type RootRead, type RootReadCalls } from '@cdd/harness/graph/root-reading';
@@ -31,20 +32,17 @@ import {
   AcceptanceTestsView,
   RowButtons,
   type RowOfCards,
-  everyEpicByPath,
   holds,
   lanes,
   colTemplate,
   computeColumnLayout,
   computeDisplayIds,
   dropIndicatorClass,
-  EPIC_LIST_KEY,
   draggedClass as draggedClassOf,
   isDropScopeActive,
   STORY_MAP_DRAG_PLACES,
   useDragVisuals,
   useStickySubEpicRow,
-  type DragKind,
   FormatBadges,
   StoryMapToolbarShown,
   useCanvasPanning,
@@ -325,14 +323,15 @@ export function StoryHierarchyView({
   };
   const focusIncrement = (focused: string, delivered: (story: StoryData) => boolean) =>
     foldOnly(foldedForFocus(epics, [UNASSIGNED, ...increments.map((inc) => inc.read_path)].filter((id) => id !== focused), delivered));
-  // The stories a drop names by id, among those the view draws.
+  // Every story the view draws, at any depth.
   const storiesOnMap = epics.flatMap(storiesShown);
-  const storiesById = new Map(storiesOnMap.map((story) => [story.read_path, story]));
+  // Which drop moves which node where, and the lists each kind is dragged among (the Stories sub-type).
+  const drops = useMemo(() => new MapDrops(epics), [epics]);
   // The node being dragged, shared by every lane and card so a drag of one kind is never taken for another's.
   const dragged: DraggedNode<DragKind> = { id: useRef<string | null>(null), kind: useRef<DragKind | null>(null), landsOnTarget: useRef(false) };
   const incDragRef = useRef<string | null>(null);
   // A story dropped on an increment, not among its siblings: the grid's drop surface lets that drag go.
-  const incrementDrop = useIncrementDrop(dragged, () => surface.letGo(), (path) => storiesById.get(path));
+  const incrementDrop = useIncrementDrop(dragged, () => surface.letGo(), (path) => drops.storyAt(path));
 
   const dragVisuals = useDragVisuals();
   const { dragState } = dragVisuals;
@@ -348,46 +347,18 @@ export function StoryHierarchyView({
   // story can be dropped on it from any increment below: its name bar, cards, drop band and row buttons are placed so.
   const unassignedLane = showIncrements && !folded.has(UNASSIGNED) ? ' unassigned-lane' : '';
 
-  /** Render a StoryCard with all callbacks wired — used in both spine and increment rows.
-   *  Pass `isFirst=true` for the first story in a sub-epic group to show the prepend + button. */
-  // The rows of every epic, and the epics, by the id a drop's list names them by.
-  const rowsById = new Map(epics.flatMap((e) => lanes(e).map((s) => [s.read_path, s] as const)));
-  // Every epic and sub-epic, at any depth, by id: each holds the list of sub-epics a sub-epic is dragged in.
-  const holdersById = everyEpicByPath(epics);
-  const getSubEpicStoryIds = (subEpicId: string) => rowsById.get(subEpicId)?.stories.map((st) => st.read_path) ?? [];
-  const getEpicIds = () => epics.map((e) => e.read_path);
-  const getSubEpicIdsOf = (holderId: string) => holdersById.get(holderId)?.epics.map((s) => s.read_path) ?? [];
-  // A node dropped into a list goes before the node that follows it there, else last in it; the map shows it there at
-  // once while the move saves.
-  const moveInto = (siblings: (EpicData | StoryData)[], dragged: EpicData | StoryData | undefined, order: string[]) => {
-    const next = siblings.find((each) => each.read_path === order[order.indexOf(dragged?.read_path ?? '') + 1]);
-    return dragged ? edit(() => map.moveInto(dragged, siblings, next)) : undefined;
-  };
-  const onMoveStory = (storyId: string, rowId: string, order: string[]) => moveInto(rowsById.get(rowId)?.stories ?? [], storiesById.get(storyId), order);
-  const onMoveSubEpic = (subEpicId: string, holderId: string, order: string[]) => moveInto(holdersById.get(holderId)?.epics ?? [], holdersById.get(subEpicId), order);
-  const onReorderEpics = (order: string[]) => edit(() => map.reorder(epics, order));
-  // An epic or sub-epic dropped last under an epic or sub-epic, inside it or after its last sub-epic, becomes its last
-  // sub-epic through one move naming it, whether it held sub-epics or none; never under itself or an epic under it.
-  const lanesDragged = () => (dragged.kind.current === 'epic' || dragged.kind.current === 'sub-epic' ? holdersById.get(dragged.id.current ?? '') : undefined);
-  const acceptsInside = (holder: EpicData) => { const dragged = lanesDragged(); return dragged ? canMoveUnder(dragged, holder) : false; };
+  const acceptsInside = (holder: EpicData) => drops.acceptsInside(dragged.kind.current, dragged.id.current, holder);
   const isDroppedInside = (holderId: string) => dragState?.kind !== 'story' && isDropScopeActive(dropEdge, holderId) && dropEdge?.beforeId === null;
-  const onMoveUnder = (draggedId: string, holderId: string) => {
-    const dragged = holdersById.get(draggedId);
-    const holder = holdersById.get(holderId);
-    return dragged && holder && canMoveUnder(dragged, holder) ? edit(() => map.moveUnder(dragged, holder)) : undefined;
-  };
-
-  // A drop is committed once, on the grid, from the edge shown last (the base's dropCommitted).
+  // A drop is committed once, on the grid, from the edge shown last (the base's dropCommitted); the map shows the node
+  // where it lands at once while the move saves.
   const savedMove = (kind: DragKind, draggedId: string, edge: DropEdge) => {
-    if (kind === 'story') return onMoveStory(draggedId, edge.listKey, insertedBefore(getSubEpicStoryIds(edge.listKey), draggedId, edge.beforeId));
-    if (edge.listKey !== EPIC_LIST_KEY && edge.beforeId === null) return onMoveUnder(draggedId, edge.listKey);
-    if (kind === 'sub-epic') return onMoveSubEpic(draggedId, edge.listKey, insertedBefore(getSubEpicIdsOf(edge.listKey), draggedId, edge.beforeId));
-    return onReorderEpics(insertedBefore(getEpicIds(), draggedId, edge.beforeId));
+    const move = drops.moveOf(kind, draggedId, edge);
+    return move ? edit(() => move(map)) : undefined;
   };
   const surface = dropCommitted(dragged, dragVisuals, savedMove);
 
   const renderStoryCard = (story: StoryData, row: EpicData, isFirst = false, increment?: IncrementData) => {
-    const dragHandlers = incrementDrop.cardDragged(story.read_path, siblingDragHandlers(dragged, { kind: 'story', id: story.read_path, listKey: row.read_path, ids: () => getSubEpicStoryIds(row.read_path) }, dragVisuals, STORY_MAP_DRAG_PLACES));
+    const dragHandlers = incrementDrop.cardDragged(story.read_path, siblingDragHandlers(dragged, { kind: 'story', id: story.read_path, listKey: row.read_path, ids: () => drops.storyPathsOf(row.read_path) }, dragVisuals, STORY_MAP_DRAG_PLACES));
 
     return (
       <StoryCard
@@ -456,7 +427,7 @@ export function StoryHierarchyView({
                 isTop={true}
                 laneClass={draggedClass('epic', epic.read_path)}
                 style={{ gridRow: rows.epics, gridColumn: `${at.start} / span ${at.span}` }}
-                dragHandlers={siblingDragHandlers(dragged, { kind: 'epic', id: epic.read_path, listKey: EPIC_LIST_KEY, ids: getEpicIds, holdsDropInside: true }, dragVisuals, STORY_MAP_DRAG_PLACES)}
+                dragHandlers={siblingDragHandlers(dragged, { kind: 'epic', id: epic.read_path, listKey: EPIC_LIST_KEY, ids: () => drops.epicPaths(), holdsDropInside: true }, dragVisuals, STORY_MAP_DRAG_PLACES)}
                 onAddAfter={{ parent: null, kind: 'epic', before: epics[epicIdx + 1]?.read_path }}
                 dropInside={dropLastZone(() => acceptsInside(epic), epic.read_path, dragVisuals)}
                 dropInsideActive={isDroppedInside(epic.read_path)}
@@ -470,7 +441,7 @@ export function StoryHierarchyView({
       {epics.flatMap((epic) => {
         const epicAt = epicCols.get(epic.read_path);
         if (!epicAt) return [];
-        const displaySubEpicIds = computeDisplayIds(getSubEpicIdsOf(epic.read_path), { listKey: epic.read_path, kind: 'sub-epic' }, dragVisuals);
+        const displaySubEpicIds = computeDisplayIds(drops.subEpicPathsOf(epic.read_path), { listKey: epic.read_path, kind: 'sub-epic' }, dragVisuals);
         if (folded.has(epic.read_path)) return [];
         // An epic left with no lanes, as while its last sub-epic is dragged away, shows where to add or drop one.
         const emptyZone = epic.stories.length === 0 && displaySubEpicIds.length === 0 ? [
@@ -502,8 +473,8 @@ export function StoryHierarchyView({
           const holder = holderOf(epic, sub);
           const isEpicsOwn = sub.read_path === epic.read_path;
           const dragHandlers = isEpicsOwn
-            ? siblingDragHandlers(dragged, { kind: 'epic', id: epic.read_path, listKey: EPIC_LIST_KEY, ids: getEpicIds, holdsDropInside: true }, dragVisuals, STORY_MAP_DRAG_PLACES)
-            : siblingDragHandlers(dragged, { kind: 'sub-epic', id: sub.read_path, listKey: holder.read_path, ids: () => getSubEpicIdsOf(holder.read_path), holdsDropInside: true }, dragVisuals, STORY_MAP_DRAG_PLACES);
+            ? siblingDragHandlers(dragged, { kind: 'epic', id: epic.read_path, listKey: EPIC_LIST_KEY, ids: () => drops.epicPaths(), holdsDropInside: true }, dragVisuals, STORY_MAP_DRAG_PLACES)
+            : siblingDragHandlers(dragged, { kind: 'sub-epic', id: sub.read_path, listKey: holder.read_path, ids: () => drops.subEpicPathsOf(holder.read_path), holdsDropInside: true }, dragVisuals, STORY_MAP_DRAG_PLACES);
           return (
             <EpicLane
               key={sub.read_path}
