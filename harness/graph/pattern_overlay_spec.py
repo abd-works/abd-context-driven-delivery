@@ -92,7 +92,7 @@ with description("pattern overlays") as self:
 with description("pattern overlays recording what content is generated with") as self:
     with it("should give each pattern's roles from its layer table"):
         overlay = PatternOverlays(["cdd_architecture"]).patterns[0].graph_overlay
-        expect(overlay.roles).to(equal(["Domain", "Tool", "Contract", "Annotation", "Language adapter", "Connection"]))
+        expect(overlay.roles).to(equal(["1. Node schema (YAML)", "2. Python domain", "3. MCP tool", "4. Generated TypeScript", "5. Base components", "6. Practice presentation", "7. App"]))
 
 
 class _StaticCheck(PracticeGraphRule):
