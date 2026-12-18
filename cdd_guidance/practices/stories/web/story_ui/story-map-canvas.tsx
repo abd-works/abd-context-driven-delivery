@@ -84,7 +84,7 @@ interface StoryMapShownViewProps {
 
 // The story map a page shows: loading, failed, or drawn whole with its toolbar, its failures and what it is saving.
 export function StoryMapShownView({ file, failures, following = null }: StoryMapShownViewProps) {
-  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries, followed } = useStoryMapPage(file, failures, following);
+  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries, followed, failed } = useStoryMapPage(file, failures, following);
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, toggleShowScenarios } = useStoryMapViewState();
   const { theme, setTheme } = useColorMode();
   const panning = useCanvasPanning();
@@ -99,7 +99,7 @@ export function StoryMapShownView({ file, failures, following = null }: StoryMap
           <div className="loading"><span className="status-dot pending" />Loading story map…</div>
         </>;
   }
-  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} refusedEntries={refusedEntries} followed={followed} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} theme={theme} setTheme={setTheme} panning={panning} />;
+  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} refusedEntries={refusedEntries} followed={followed} failed={failed} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} theme={theme} setTheme={setTheme} panning={panning} />;
 }
 
 type StoryMapCanvasProps = Omit<StoryMapPage, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth'> & {
@@ -182,7 +182,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   const { shown, naming } = useNodeBeingNamed(map, edit);
   const epics = epicsShown(shown, props.scoped);
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
-  const { opened, change } = useMapOpened(map.file, shown.epics);
+  const { opened, change } = useMapOpened(map, shown.epics, props.failed);
   const columnWidths = useColumnWidths(opened.folded);
   const scenariosFiles = useMemo(() => scenariosFilesOpened(map, props.followed), [map, props.followed]);
   // The map's sending, lent to every node view on the canvas, and the entry hook it draws each of their edits from.

@@ -1835,53 +1835,77 @@ describe('a story map folded on the page', () => {
     })
   })
 
-  // The page remembers what the person folded on each story map, by each node's path, so a refresh shows the map
-  // folded as they left it, and a node renamed since keeps its fold.
+  // The session remembers what the person folded on its story map, by the id the graph holds each node at, sent once the
+  // person pauses and answered with the map's read (card cb64efdd777e, item 8), so a refresh, another browser or a
+  // server restart shows the map folded as they left it, and a node renamed since keeps its fold.
   describe('with the page refreshed', () => {
     const EPIC = 'Move Work Forward From Chat Bar'
     const SUB = 'Integrate Practice Content Editor Apps In Chat Bar'
-    // The page shown again from nothing, as a refresh does, once the map's epic is drawn.
-    const shownAgain = async (answer: StoryMapData = WITH_EXAMPLES, epicName = EPIC) => {
+    // A session that keeps the lanes folded on the Story UI's lanes' page, as the ids sent to it, and answers them with
+    // its map's read.
+    const sessionKeeping = () => {
+      const lanes = new Set<string>()
+      const held = (page: string, closed: string[]) => ({ page, open_nodes: [], open_node_ids: [], closed_nodes: [], closed_node_ids: closed })
+      return (map: StoryMapData) => serverAnswering({
+        '/open-in-session': () => ({ ...map, pages_open_nodes: [held('story-ui', []), held('story-ui-lanes', [...lanes])] }),
+        '/graph-nodes-shown': (sent: { page: string; opened: string[]; closed: string[] }) => {
+          if (sent.page === 'story-ui-lanes') { sent.closed.forEach(id => lanes.add(id)); sent.opened.forEach(id => lanes.delete(id)) }
+          return null
+        },
+      })
+    }
+    // The session's map shown, by a page opened on no file, as a refresh does, once its epic is drawn.
+    const shownOn = async (session: (map: StoryMapData) => unknown, answer: StoryMapData = WITH_EXAMPLES, epicName = EPIC) => {
       cleanup()
-      vi.stubGlobal('fetch', serverAnswering({ '/show': answer }))
-      render(<StoryMapWorkspaceView file={answer.file} failures={new StoryMapFailures(CHAT, apiSending())} />)
+      vi.stubGlobal('fetch', session(answer))
+      render(<StoryMapWorkspaceView file={null} failures={new StoryMapFailures(CHAT, apiSending())} />)
       await screen.findAllByDisplayValue(epicName)
+    }
+    // Each button pressed, then the person pauses, so the page sends what changed.
+    const pressedThenPaused = async (...buttons: string[]) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      for (const button of buttons) fireEvent.click(screen.getByRole('button', { name: button }))
+      await vi.advanceTimersByTimeAsync(2_000)
+      vi.useRealTimers()
     }
 
     it('should keep a folded epic folded', async () => {
-      await opened()
-      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
-      await shownAgain()
+      const session = sessionKeeping()
+      await shownOn(session)
+      await pressedThenPaused(`Fold epic ${EPIC}`)
+      await shownOn(session)
       expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: `Unfold epic ${EPIC}` }).length]).toEqual([[], 1])
     })
 
     it('should keep a folded sub-epic folded', async () => {
-      await opened()
-      fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${SUB}` }))
-      await shownAgain()
+      const session = sessionKeeping()
+      await shownOn(session)
+      await pressedThenPaused(`Fold sub-epic ${SUB}`)
+      await shownOn(session)
       expect(screen.getAllByRole('button', { name: `Unfold sub-epic ${SUB}` }).length).toBe(1)
     })
 
     it('should keep an epic unfolded again unfolded', async () => {
-      await opened()
-      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
-      fireEvent.click(screen.getByRole('button', { name: `Unfold epic ${EPIC}` }))
-      await shownAgain()
+      const session = sessionKeeping()
+      await shownOn(session)
+      await pressedThenPaused(`Fold epic ${EPIC}`, `Unfold epic ${EPIC}`)
+      await shownOn(session)
       expect(screen.getAllByRole('button', { name: `Fold epic ${EPIC}` }).length).toBe(1)
     })
 
     it('should keep the fold of an epic renamed since', async () => {
-      await opened()
-      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
+      const session = sessionKeeping()
+      await shownOn(session)
+      await pressedThenPaused(`Fold epic ${EPIC}`)
       const renamed: StoryMapData = { ...WITH_EXAMPLES, epics: [{ ...WITH_EXAMPLES.epics[0]!, name: 'Advance Work From Chat Bar' }] }
-      await shownAgain(renamed, 'Advance Work From Chat Bar')
+      await shownOn(session, renamed, 'Advance Work From Chat Bar')
       expect(screen.getAllByRole('button', { name: 'Unfold epic Advance Work From Chat Bar' }).length).toBe(1)
     })
 
-    it('should leave another story map unfolded', async () => {
-      await opened()
-      fireEvent.click(screen.getByRole('button', { name: `Fold epic ${EPIC}` }))
-      await shownAgain({ ...WITH_EXAMPLES, file: 'other/.context/story-map.md' })
+    it('should leave the story map of another session unfolded', async () => {
+      await shownOn(sessionKeeping())
+      await pressedThenPaused(`Fold epic ${EPIC}`)
+      await shownOn(sessionKeeping(), { ...WITH_EXAMPLES, file: 'other/.context/story-map.md' })
       expect(screen.getAllByRole('button', { name: `Fold epic ${EPIC}` }).length).toBe(1)
     })
   })

@@ -11,8 +11,9 @@ import { DRAWS_NOTHING } from './drawn-edits';
 import type { NodeEntry } from './node-view';
 import { kindOfType, type NodeHeldNow, type ShownOn } from './root-shown-whole';
 
-// A node of a root as the page holds it: its path, its type as Python sends it, and the lists of the nodes under it.
-export type HeldNode = { read_path: string; type?: string; [list: string]: unknown };
+// A node of a root as the page holds it: its path, its type as Python sends it, the id the graph holds it at, and the
+// lists of the nodes under it.
+export type HeldNode = { read_path: string; type?: string; node_id?: string; [list: string]: unknown };
 
 // A node an add puts on the root: its type says which list of its parent holds it.
 export type NodeAdded = HeldNode & { type: string };
@@ -171,10 +172,34 @@ export class RootNodes<Data extends object> {
     return paths;
   }
 
+  // The paths of the nodes the root holds at any depth whose ids are among ids: how a page
+  // that draws its nodes by path finds the nodes the session keeps by id (PageOpenNodes); an id no node holds is left out.
+  pathsOf(root: Data, ids: Iterable<string>): string[] {
+    const wanted = new Set(ids);
+    return this.held(root).flatMap(node => (node.node_id && wanted.has(node.node_id) ? [node.read_path] : []));
+  }
+
+  // The ids of the nodes the root holds at any depth at paths: how a page that draws its
+  // nodes by path tells the session which it shows open; a path no node with an id holds, as a node being added, is left out.
+  idsOf(root: Data, paths: Iterable<string>): string[] {
+    const wanted = new Set(paths);
+    return this.held(root).flatMap(node => (node.node_id && wanted.has(node.read_path) ? [node.node_id] : []));
+  }
+
   // Whether node can be moved under parent: parent is neither node nor any node under it. Whether the move is allowed
   // is Python's to decide (its move_under refuses it); this only keeps a page from offering a drop into itself.
   canMoveUnder(node: HeldNode, parent: HeldNode): boolean {
     return parent.read_path !== node.read_path && !this.within(node).has(parent.read_path);
+  }
+
+  // Every node the root holds at any depth, those under a node before it.
+  private held(root: Data): HeldNode[] {
+    const nodes: HeldNode[] = [];
+    this.eachList(root, list => {
+      nodes.push(...list);
+      return list;
+    });
+    return nodes;
   }
 
   // The node at path taken out of its list and put in the list place chooses, once.

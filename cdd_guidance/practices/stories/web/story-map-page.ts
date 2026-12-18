@@ -93,7 +93,7 @@ export function useStoryMapPage(file: string | null, failures: PageFailures, fol
   useEffect(() => (client ? calls.refusedEntries.namedBy(client.places) : undefined), [client, calls])
   // A failure dismissed lets go of what the person typed in an edit it refused: each field shows the map again.
   const dismissFailure = () => { failures.dismiss(); calls.refusedEntries.letGo() }
-  return { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries: calls.refusedEntries, followed }
+  return { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries: calls.refusedEntries, followed, failed: failures.fail }
 }
 
 export type StoryMapPage = ReturnType<typeof useStoryMapPage>

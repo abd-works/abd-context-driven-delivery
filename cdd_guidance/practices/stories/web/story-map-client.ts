@@ -9,7 +9,10 @@ import { MAP_NODES, childKindOf, delivered, enteredOn, shownAdded, shownMade, ty
 
 import { BEING_NAMED, type NodeEntry, type NodeReference } from '@cdd/harness/graph/node-view'
 import { NotSaved, RootShownWhole, type MadeNode, type NamesNewNodes, type NodeHeldNow, type Side } from '@cdd/harness/graph/root-shown-whole'
+import type { OpenNodesSent } from '@cdd/harness/graph/open-nodes'
 import type { EditsMadeOnPage } from '@cdd/harness/graph/root-reading'
+import { SessionClientGenerated } from '@cdd/space/session/session'
+import { MAP_PAGES } from '@practices/stories/web/map-opened'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.
 export type Answer = Promise<StoryMapClient | null>
@@ -77,10 +80,16 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
     return this.shown.practice
   }
 
+  // Where the session keeps the nodes the map's pages show open (MapOpenedKept): the session the map's formats are chosen in.
+  openNodesSent(): OpenNodesSent {
+    return SessionClientGenerated.named(this.api, this.session)
+  }
+
   // The story map of the session open in the project: the page with no file to open follows it, so a ticket activated
-  // on the board shows its own map on the next read.
+  // on the board shows its own map on the next read. The read names the pages the map's cards and lanes are shown on, so
+  // it answers the cards open and the lanes folded with the map, and opening the page makes no call more.
   static async inOpenSession(api: CddApi): Promise<StoryMapClient | null> {
-    const state = await StoryMapClientGenerated.openInSession(api)
+    const state = await StoryMapClientGenerated.openInSession(api, [MAP_PAGES.cards, MAP_PAGES.lanes])
     return state ? new StoryMapClient(api, state) : null
   }
 

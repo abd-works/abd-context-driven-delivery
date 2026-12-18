@@ -98,3 +98,28 @@ describe('the nodes of a root named where the graph names them now', () => {
     expect([pathsIn(shelf(named, 'novels'), 'books')[0], pathsIn(shelf(named, 'summer'), 'books')]).toEqual(['manuals/emma', ['manuals/emma']])
   })
 })
+
+describe('the nodes of a root found by the ids the graph holds them at', () => {
+  const HELD: HeldNode = {
+    read_path: '',
+    type: 'Library',
+    shelves: [{ read_path: 'novels', node_id: 'library:Shelf:novels', type: 'Shelf', shelves: [], books: [{ ...book('novels/emma'), node_id: 'library:Book:emma' }, book('novels/new')] }],
+    lists: [{ read_path: 'summer', node_id: 'library:ReadingList:summer', type: 'ReadingList', books: [] }],
+  }
+
+  it('should answer the path of each node held at any depth whose id is named', () => {
+    expect(NODES.pathsOf(HELD, ['library:Book:emma', 'library:ReadingList:summer']).sort()).toEqual(['novels/emma', 'summer'])
+  })
+
+  it('should leave out an id no node holds', () => {
+    expect(NODES.pathsOf(HELD, ['library:Book:gone'])).toEqual([])
+  })
+
+  it('should answer the id of each node at a path named', () => {
+    expect(NODES.idsOf(HELD, ['novels', 'novels/emma']).sort()).toEqual(['library:Book:emma', 'library:Shelf:novels'])
+  })
+
+  it('should leave out a node with no id yet, as one being added', () => {
+    expect(NODES.idsOf(HELD, ['novels/new'])).toEqual([])
+  })
+})

@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest'
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
+import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { MapOpened, foldsKeptInBrowser, useMapOpened, type FoldsKept } from './map-opened'
+import { MapOpened, MapOpenedKept, useMapOpened } from './map-opened'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, type: 'Epic', epics, stories: stories.map(story => ({ read_path: story, type: 'Story' }) as StoryData) }) as EpicData
@@ -135,37 +136,116 @@ describe('a folded lane a node lands in', () => {
   })
 })
 
-describe('the folds of a story map file kept in the browser', () => {
-  const kept = (file: string) => {
-    const read = foldsKeptInBrowser(file).read()
-    return [[...read.folded], read.unassignedFolded]
-  }
+// A story map of one lane holding a story, and one increment, each with the id the graph holds it at; the session's
+// pages' cards and folds as its read answers them.
+const KEPT_MAP = (pages: StoryMapData['pages_open_nodes'] = []): StoryMapData => ({
+  read_path: 'story-map', type: 'StoryMap', file: 'map.md', pages_open_nodes: pages,
+  epics: [{ ...epic('top', [], ['top/browse']), node_id: 'stories:Epic:top', stories: [{ read_path: 'top/browse', type: 'Story', node_id: 'stories:Story:browse' } as StoryData] }],
+  increments: [{ read_path: 'increments/built', type: 'Increment', node_id: 'stories:Increment:built' } as IncrementData],
+}) as unknown as StoryMapData
+const PAGES = (cards: string[], lanes: string[]): StoryMapData['pages_open_nodes'] => [
+  { page: 'story-ui', open_nodes: [], open_node_ids: cards, closed_nodes: [], closed_node_ids: [] },
+  { page: 'story-ui-lanes', open_nodes: [], open_node_ids: [], closed_nodes: [], closed_node_ids: lanes },
+]
+const PAUSE = 5
+const paused = () => new Promise(resolve => setTimeout(resolve, PAUSE * 4))
 
-  it('should read none for a file never folded', () => {
-    window.localStorage.clear()
-    expect(kept('a.md')).toEqual([[], false])
+// A session that keeps what it is sent.
+function session() {
+  const sent: [string, string[], string[]][] = []
+  return { sent, graphNodesShown: async (page: string, opened: string[], closed: string[]) => void sent.push([page, opened, closed]) }
+}
+
+// The folds an earlier Story UI left in the browser, for map.md alone, and whether they were removed.
+function leftInBrowser(folded: string[] | null, unassignedFolded = false) {
+  const left = { isRemoved: false, read: (file: string) => (file === 'map.md' && folded ? { folded: new Set(folded), unassignedFolded } : null), removed: () => void (left.isRemoved = true) }
+  return left
+}
+
+describe('the cards and folds of a story map kept by the session', () => {
+  it('should take the cards open and the lanes folded from the map\'s read, by the ids the graph holds them at', () => {
+    const taken = new MapOpenedKept(session, () => {}, PAUSE).taken(KEPT_MAP(PAGES(['stories:Story:browse'], ['stories:Epic:top', 'stories:Increment:built'])), NONE, leftInBrowser(null))!
+    expect([[...taken.opened], [...taken.folded].sort()]).toEqual([['top/browse'], ['increments/built', 'top']])
   })
 
-  it('should read the folds kept for that file alone', () => {
-    window.localStorage.clear()
-    foldsKeptInBrowser('a.md').keep({ folded: new Set(['top']), unassignedFolded: true })
-    expect([kept('a.md'), kept('b.md')]).toEqual([[['top'], true], [[], false]])
+  it('should take them from the first read alone, the page holding them after', () => {
+    const kept = new MapOpenedKept(session, () => {}, PAUSE)
+    kept.taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(null))
+    expect(kept.taken(KEPT_MAP(PAGES(['stories:Story:browse'], [])), NONE, leftInBrowser(null))).toBeNull()
   })
 
-  it('should refuse folds that are not a list of node paths, naming them', () => {
-    window.localStorage.clear()
-    window.localStorage.setItem('story-map-folds:a.md', '{"top": 1}')
-    expect(() => foldsKeptInBrowser('a.md').read()).toThrow(/not a list of node paths/)
+  it('should take nothing from a map read by its file, which names no page, so nothing is sent', async () => {
+    const kept = session()
+    const opened = new MapOpenedKept(() => kept, () => {}, PAUSE)
+    opened.sent(KEPT_MAP(), NONE, NONE.folding(['top']))
+    await paused()
+    expect([opened.taken(KEPT_MAP(), NONE, leftInBrowser(null)), kept.sent]).toEqual([null, []])
+  })
+
+  it('should send a card opened and a lane folded once the person pauses, each on its own page', async () => {
+    const kept = session()
+    const opened = new MapOpenedKept(() => kept, () => {}, PAUSE)
+    const taken = opened.taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(null))!
+    opened.sent(KEPT_MAP(), taken, taken.opening(['top/browse']).folding(['top']))
+    await paused()
+    expect(kept.sent.sort()).toEqual([['story-ui', ['stories:Story:browse'], []], ['story-ui-lanes', [], ['stories:Epic:top']]])
+  })
+
+  it('should send a lane unfolded as opened on the lanes\' page', async () => {
+    const kept = session()
+    const opened = new MapOpenedKept(() => kept, () => {}, PAUSE)
+    const taken = opened.taken(KEPT_MAP(PAGES([], ['stories:Epic:top'])), NONE, leftInBrowser(null))!
+    opened.sent(KEPT_MAP(), taken, taken.unfolding(['top']))
+    await paused()
+    expect(kept.sent).toEqual([['story-ui-lanes', ['stories:Epic:top'], []]])
+  })
+})
+
+describe('the folds an earlier Story UI left in the browser', () => {
+  it('should be shown and sent to the session at once on the first read the session holds nothing for', async () => {
+    const kept = session()
+    const taken = new MapOpenedKept(() => kept, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(['top'], true))!
+    await Promise.resolve()
+    expect([[...taken.folded], taken.isUnassignedFolded, kept.sent]).toEqual([['top'], true, [['story-ui-lanes', [], ['stories:Epic:top']]]])
+  })
+
+  it('should be removed from the browser once the session kept them', async () => {
+    const left = leftInBrowser(['top'])
+    new MapOpenedKept(session, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], [])), NONE, left)
+    await paused()
+    expect(left.isRemoved).toBe(true)
+  })
+
+  it('should stay in the browser when the session refused them', async () => {
+    const left = leftInBrowser(['top'])
+    const refusing = { graphNodesShown: async () => { throw new Error('away') } }
+    new MapOpenedKept(() => refusing, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], [])), NONE, left)
+    await paused()
+    expect(left.isRemoved).toBe(false)
+  })
+
+  it('should not be carried when the session holds the page\'s folds already, and be removed', () => {
+    const left = leftInBrowser(['top'])
+    const taken = new MapOpenedKept(session, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], ['stories:Increment:built'])), NONE, left)!
+    expect([[...taken.folded], left.isRemoved]).toEqual([['increments/built'], true])
   })
 })
 
 describe('the cards open on the map of a file the page shows', () => {
-  const keptNowhere = (): FoldsKept => ({ read: () => ({ folded: new Set(), unassignedFolded: false }), keep: () => {} })
+  const mapOf = (file: string, shown = KEPT_MAP()) => ({ file, shown, openNodesSent: session })
 
   it('should open no card of the file left when the page turns to another file', () => {
-    const { result, rerender } = renderHook(({ file }) => useMapOpened(file, [], keptNowhere), { initialProps: { file: 'a.md' } })
+    const { result, rerender } = renderHook(({ map }) => useMapOpened(map, [], () => {}, leftInBrowser(null), PAUSE), { initialProps: { map: mapOf('a.md') } })
     act(() => result.current.change(was => was.opening(['top/browse'])))
-    rerender({ file: 'b.md' })
+    rerender({ map: mapOf('b.md') })
     expect(result.current.opened.isOpen('top/browse')).toBe(false)
+  })
+
+  it('should show the cards and folds the map\'s read answered, sending none of them back', async () => {
+    const kept = session()
+    const map = { file: 'map.md', shown: KEPT_MAP(PAGES(['stories:Story:browse'], ['stories:Epic:top'])), openNodesSent: () => kept }
+    const { result } = renderHook(() => useMapOpened(map, [], () => {}, leftInBrowser(null), PAUSE))
+    await act(paused)
+    expect([result.current.opened.isOpen('top/browse'), result.current.opened.isFolded('top'), kept.sent]).toEqual([true, true, []])
   })
 })

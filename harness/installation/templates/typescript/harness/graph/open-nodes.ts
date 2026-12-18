@@ -25,6 +25,17 @@ const SEND_PAUSE = 2000;
 // The ids of the nodes the session keeps a page showing open and showing closed.
 export type OpenNodesHeldIds = { openNodeIds: string[]; closedNodeIds: string[] };
 
+// The open and closed nodes the session keeps for one page, as a read answers them for each page it named, such as a
+// whole root's read answering the pages its nodes are shown on (a story map's pages_open_nodes).
+export type PageHeldData = { page: string; open_node_ids: string[]; closed_node_ids: string[] };
+
+// The nodes the session keeps page showing open and closed, among those a read answered for the pages it named; none when
+// it named no such page, as a root read by its file names none.
+export function heldOn(pages: readonly PageHeldData[], page: string): OpenNodesHeldIds | null {
+  const held = pages.find((each) => each.page === page);
+  return held ? { openNodeIds: held.open_node_ids, closedNodeIds: held.closed_node_ids } : null;
+}
+
 // The nodes a page shows open and those it shows closed, by their ids, kept by the session for that page (OpenNodes,
 // Python), so a page opened again draws them as the person left them: what any tree of nodes a page shows keeps, an
 // explorer's (OpenNodesShown) or a whole root's, such as the story map's cards, closed until opened, and its lanes, open
@@ -96,6 +107,30 @@ export class PageOpenNodes {
     this.changedInPage();
   }
 
+  // The nodes shown open now, by their ids, against those shown open before: each opened since is opened and each
+  // closed since is closed, sent together with the next pause; how a page that holds its open nodes itself, as a whole
+  // root's page does, tells the session of a change.
+  openNow(before: Iterable<string>, now: Iterable<string>): void {
+    const [opened, closed] = changedFrom(before, now);
+    if (opened.length) this.open(opened);
+    if (closed.length) this.close(closed);
+  }
+
+  // The nodes shown closed now against those shown closed before, for a page whose nodes show open until closed, as a
+  // story map's lanes do: each closed since is closed and each opened since is opened, sent with the next pause.
+  closedNow(before: Iterable<string>, now: Iterable<string>): void {
+    const [closed, opened] = changedFrom(before, now);
+    if (closed.length) this.close(closed);
+    if (opened.length) this.open(opened);
+  }
+
+  // Sends at once the opens and closes not sent yet, answering whether the session kept them: false when the send failed,
+  // which failed is told; true when nothing was left to send.
+  keptNow(): Promise<boolean> {
+    if (this.#sending) clearTimeout(this.#sending);
+    return this.#send();
+  }
+
   // Lets go of nodeId in the page alone, sending nothing, as of the id a node had before an edit gave it another.
   forgot(nodeId: string): void {
     this.#open.delete(nodeId);
@@ -121,17 +156,19 @@ export class PageOpenNodes {
     this.#sending ??= setTimeout(() => void this.#send(), this.pause);
   }
 
-  async #send(): Promise<void> {
+  async #send(): Promise<boolean> {
     this.#sending = null;
     const opened = [...this.#openedSince];
     const closed = [...this.#closedSince];
     this.#openedSince.clear();
     this.#closedSince.clear();
-    if (!opened.length && !closed.length) return;
+    if (!opened.length && !closed.length) return true;
     try {
       await this.sent().graphNodesShown(this.page, opened, closed);
+      return true;
     } catch (cause) {
       this.failed(reasonOf(cause), `Keeping the nodes opened and closed on ${this.page}`);
+      return false;
     }
   }
 
@@ -310,6 +347,13 @@ function openLeftOut(entries: ExplorerEntryData[], isOpen: (key: string) => bool
     if (entry.edge || !nodeId || !isOpen(nodeId)) return [];
     return entry.children_left_out > 0 ? [entry] : openLeftOut(entry.children, isOpen);
   });
+}
+
+// The ids in now and not in before, and those in before and not in now.
+function changedFrom(before: Iterable<string>, now: Iterable<string>): [string[], string[]] {
+  const was = new Set(before);
+  const is = new Set(now);
+  return [[...is].filter((id) => !was.has(id)), [...was].filter((id) => !is.has(id))];
 }
 
 function reasonOf(cause: unknown): string {
