@@ -8,11 +8,12 @@ import { ExplorerTrees } from './explorer-trees';
 import type { ChangesShown } from './graph-changes-followed';
 import type { ChangedNodeData } from '../../space/session/session';
 
-// The two reads of the session's graph a tree makes: its roots for the files listed, kept to a filter, and one node's
-// branch for the same files and filter, null when the graph no longer holds that node.
+// The reads of the session's graph a tree makes: its roots for the files listed, kept to a filter, one node's branch for
+// the same files and filter, null when the graph no longer holds that node, and how many violations each node counts.
 export interface TreeReads {
   graphTrees(paths: string[], filter: Record<string, unknown>): Promise<unknown>;
   graphBranch(nodeId: string, paths: string[], filter: Record<string, unknown>): Promise<ExplorerEntryData | null>;
+  graphViolationTotals(nodeIds: string[]): Promise<Record<string, number> | null>;
 }
 
 // What the trees shown were read with, which a branch opened later is read with too.
@@ -36,7 +37,9 @@ export function treesAnswered(answer: unknown): TreeReadSaid {
   return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause, filesWaiting };
 }
 
-// The trees of one pane and how they are read. A whole read reads the roots and, with them, every branch the trees held,
+// The trees of one pane and how they are read, and when. The pane says what it wants the trees read with (wantedBy); a
+// want the trees held already answer, read for the same files and the same filter but for fewer node types, or held for
+// every practice wanted, is shown by keeping the trees to it in the page, with no read. A whole read reads the roots and, with them, every branch the trees held,
 // each put in its place before the trees are shown, so no entry the person opened closes or opens again one level at a
 // time; it is made only on opening the pane and on a change of the files or of a filter the trees do not already
 // answer. A branch is read the first time its node opens. An edit of the graph reads again only the entries it changed,
@@ -49,6 +52,16 @@ export class NodeTree implements ChangesShown {
   readonly #stale = new Set<string>();
   // The read again of each entry under way, so two entries that walk up to the same entry above them read it once.
   readonly #underWay = new Map<string, Promise<boolean>>();
+  // What the pane wants the trees read with now; null while it wants none.
+  #wanted: () => TreeReadWith | null = () => null;
+  // Whether the trees were read for what the pane wants yet: until then a change of it waits for the first read.
+  #hasRead = false;
+  // How many reads of the trees are out, and what is to be read once the last of them lands: the trees, when the want
+  // changed while they were read, since that read may have asked before the change, unless they hold what is wanted
+  // then; the counts, when what is counted changed, since a read of the trees may reach the server after the change did.
+  #out = 0;
+  #treesOwed = false;
+  #countsOwed = false;
 
   constructor(
     // The pane's sending of edits, which draws every read and every edit on the trees.
@@ -75,6 +88,117 @@ export class NodeTree implements ChangesShown {
   // What the trees shown were read with; null before a read has answered, or after one read for nothing.
   get shown(): TreeReadWith | null {
     return this.#shown;
+  }
+
+  // The pane says what it wants the trees read with, as it has it at each call.
+  wantedBy(wanted: () => TreeReadWith | null): void {
+    this.#wanted = wanted;
+  }
+
+  get hasRead(): boolean {
+    return this.#hasRead;
+  }
+
+  // Whether trees are being read now.
+  get isReading(): boolean {
+    return this.#out > 0;
+  }
+
+  // Whether the trees held already have every node of what the pane wants now: read for the same files and with the
+  // same filter but for the node types, which held every type or each of the types wanted.
+  get holdsWanted(): boolean {
+    const held = this.#shown;
+    const wanted = this.#wanted();
+    if (!held || !wanted || held.paths.join('\n') !== wanted.paths.join('\n') || !isSameBesideTypes(held.filter, wanted.filter)) return false;
+    const heldTypes = typesOf(held.filter);
+    const wantedTypes = typesOf(wanted.filter);
+    return heldTypes.length === 0 || (wantedTypes.length > 0 && wantedTypes.every((type) => heldTypes.includes(type)));
+  }
+
+  // Whether the trees held have the root of each practice of practices, so turning practices on and off shows them by
+  // keeping the trees to them in the page, with no read.
+  holdsPractices(practices: string[]): boolean {
+    const held = this.trees.practicesHeld;
+    return this.#shown !== null && practices.every((practice) => held.includes(practice));
+  }
+
+  // Reads the trees for what the pane wants, again while it wanted another read by the time one answered, and answers
+  // what the last read said. Once the last read out lands, reads what was owed while it was out.
+  async readWanted(): Promise<TreeReadSaid> {
+    this.#hasRead = true;
+    this.#out += 1;
+    try {
+      for (;;) {
+        const wanted = this.#wanted();
+        const asked = keyOf(wanted);
+        const said = await this.read(wanted && this.#readWith(wanted), () => asked === keyOf(this.#wanted()));
+        if (said) return said;
+      }
+    } finally {
+      this.#out -= 1;
+      if (this.#out === 0) this.#readOwed();
+    }
+  }
+
+  // The trees are to be read again once the reads out land, unless they hold what is wanted then.
+  owesTrees(): void {
+    this.#treesOwed = true;
+  }
+
+  // The counts are to be read again once the reads out land, or by the next read when none has been made yet.
+  owesCounts(): void {
+    this.#countsOwed = true;
+  }
+
+  // Reads again how many violations each entry held counts, and draws them on the trees held, never reading the trees.
+  // While trees are read, the counts are read once the last read lands; counts answered for trees another read has
+  // replaced since are read again for the trees held then.
+  async countAgain(): Promise<void> {
+    if (this.#out > 0) return this.owesCounts();
+    this.#countsOwed = false;
+    for (;;) {
+      const current = this.#shown;
+      const nodeIds = this.trees.nodeIds;
+      if (!current || !nodeIds.length) return;
+      const started = this.drawn.reading();
+      try {
+        const totals = await this.reads().graphViolationTotals(nodeIds);
+        if (this.#out > 0) return this.owesCounts();
+        if (current !== this.#shown) continue;
+        this.drawn.readInto((trees) => trees.withTotals(totals ?? {}), started);
+        return;
+      } catch (cause) {
+        this.fail(reasonOf(cause), `Reading again the violations counted in ${this.pane}`);
+        return;
+      } finally {
+        this.drawn.abandoned(started);
+      }
+    }
+  }
+
+  // Once the last read of the trees lands: the trees owed, else the counts owed, since a read of the trees reads the
+  // counts after it.
+  #readOwed(): void {
+    const isTreesOwed = this.#treesOwed;
+    this.#treesOwed = false;
+    if (isTreesOwed && !this.holdsWanted) void this.readWhole();
+    else if (this.#countsOwed) void this.countAgain();
+  }
+
+  // The filter the trees are read with for wanted: wanted's own, but for its node types while the trees held were read
+  // for the same files with the same filter beside them, which become every type either read, so a stage turned off and
+  // on again finds its nodes held.
+  #readWith(wanted: TreeReadWith): TreeReadWith {
+    const held = this.#shown;
+    if (!held || held.paths.join('\n') !== wanted.paths.join('\n') || !isSameBesideTypes(held.filter, wanted.filter)) return wanted;
+    const heldTypes = typesOf(held.filter);
+    const chosen = typesOf(wanted.filter);
+    if (!heldTypes.length || !chosen.length) {
+      const { types: _types, ...beside } = wanted.filter;
+      return { filter: beside, paths: wanted.paths };
+    }
+    if (chosen.every((type) => heldTypes.includes(type))) return { filter: held.filter, paths: wanted.paths };
+    return { filter: { ...wanted.filter, types: [...chosen, ...heldTypes.filter((type) => !chosen.includes(type))] }, paths: wanted.paths };
   }
 
   // Reads the trees whole for readWith, with every branch the trees held, while isStill says the pane still wants that
@@ -233,6 +357,27 @@ function placedAt(entries: ExplorerEntryData[], practice: string, path: string, 
     if (below) return below;
   }
   return null;
+}
+
+// The node types filter keeps nodes of; none, every type, when it names none.
+function typesOf(filter: Record<string, unknown>): string[] {
+  return (filter.types as string[] | undefined) ?? [];
+}
+
+// Whether two filters keep the same nodes but for their node types.
+function isSameBesideTypes(one: Record<string, unknown>, other: Record<string, unknown>): boolean {
+  const { types: _one, ...oneBeside } = one;
+  const { types: _other, ...otherBeside } = other;
+  return JSON.stringify(sortedKeys(oneBeside)) === JSON.stringify(sortedKeys(otherBeside));
+}
+
+function sortedKeys(filter: Record<string, unknown>): [string, unknown][] {
+  return Object.entries(filter).sort(([one], [other]) => one.localeCompare(other));
+}
+
+// A want as one text, so a want asked again with the same filter and files is the same want.
+function keyOf(wanted: TreeReadWith | null): string {
+  return wanted ? `${JSON.stringify(wanted.filter)}\n${wanted.paths.join('\n')}` : 'null';
 }
 
 function reasonOf(cause: unknown): string {

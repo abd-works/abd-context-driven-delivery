@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData } from '@cdd/space/session/session';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
-import { NodeTree, type TreeReads } from '@cdd/harness/graph/node-tree';
+import { NodeTree, type TreeReadWith, type TreeReads } from '@cdd/harness/graph/node-tree';
 
 // The base's reading of a tree of nodes by itself (NodeTree), on a fake session: what it reads on opening, on a branch
 // opened, and after an edit of the graph, so the behaviour holds while the apps' own reading moves into it (fourth judge
@@ -39,7 +39,38 @@ class FakeReads implements TreeReads {
     if (answer instanceof Error) throw answer;
     return answer === undefined ? null : answer;
   }
+
+  async graphViolationTotals(nodeIds: string[]): Promise<Record<string, number> | null> {
+    this.asked.push(`graph_violation_totals ${nodeIds.length}`);
+    return {};
+  }
 }
+
+// Fake reads whose read of the trees is held until answered, so a change while it is out can be made.
+class HeldReads extends FakeReads {
+  readonly out: (() => void)[] = [];
+
+  async graphTrees(): Promise<unknown> {
+    this.asked.push('graph_trees');
+    await new Promise<void>((answer) => this.out.push(answer));
+    return { trees: ROOTS };
+  }
+}
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+// A tree that reads what a pane wants (want), never read yet, counting how many times it read whole again for an owed
+// read.
+function treeWanting(reads: FakeReads, want: { current: TreeReadWith | null }) {
+  let shown = ExplorerTrees.NONE;
+  const whole = { count: 0 };
+  const drawn = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees), carryFirstIds);
+  const tree: NodeTree = new NodeTree(drawn, () => shown, () => reads, () => undefined, 'the tree', async () => { whole.count += 1; await tree.readWanted(); });
+  tree.wantedBy(() => want.current);
+  return { tree, whole };
+}
+
+const STORIES = { filter: { types: ['Story'], stages: ['scenarios'] }, paths: ['story-map.md'] };
 
 // A tree read once on fake reads, with what it told as failed and how many times it read whole again.
 async function treeRead(reads: FakeReads) {
@@ -126,6 +157,67 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
       reads.asked.length = 0;
       await tree.changedAt([changed('sell-books/check-out', 'sell-books/check-out')]);
       expect(reads.asked).toEqual(['graph_branch id:sell-books/check-out']);
+    });
+  });
+
+  describe('read for what the pane wants', () => {
+    it('should read the trees once with what the pane wants', async () => {
+      const reads = new FakeReads();
+      const { tree } = treeWanting(reads, { current: STORIES });
+      await tree.readWanted();
+      expect([reads.asked, tree.hasRead, tree.shown]).toEqual([['graph_trees'], true, STORIES]);
+    });
+
+    it('should hold a want that differs only by fewer of the node types it was read with, so it needs no read', async () => {
+      const reads = new FakeReads();
+      const want = { current: { ...STORIES, filter: { ...STORIES.filter, types: ['Story', 'Scenario'] } } as TreeReadWith | null };
+      const { tree } = treeWanting(reads, want);
+      await tree.readWanted();
+      want.current = STORIES;
+      expect([tree.holdsWanted, tree.holdsPractices(['stories']), tree.holdsPractices(['ux'])]).toEqual([true, true, false]);
+    });
+
+    it('should read every node type either read once the types wanted are not all held, so a stage turned off and on again finds its nodes', async () => {
+      const reads = new FakeReads();
+      const graphTrees = vi.spyOn(reads, 'graphTrees');
+      const want = { current: STORIES as TreeReadWith | null };
+      const { tree } = treeWanting(reads, want);
+      await tree.readWanted();
+      want.current = { ...STORIES, filter: { ...STORIES.filter, types: ['Scenario'] } };
+      await tree.readWanted();
+      expect(graphTrees.mock.calls[1]).toEqual([['story-map.md'], { stages: ['scenarios'], types: ['Scenario', 'Story'] }]);
+    });
+
+    it('should read again once the read out lands, for a want changed while it was out that the trees do not hold', async () => {
+      const reads = new HeldReads();
+      const want = { current: STORIES as TreeReadWith | null };
+      const { tree, whole } = treeWanting(reads, want);
+      const reading = tree.readWanted();
+      await settled();
+      expect(tree.isReading).toBe(true);
+      want.current = { ...STORIES, paths: ['other.md'] };
+      tree.owesTrees();
+      reads.out.shift()!();
+      await settled();
+      reads.out.shift()?.();
+      await reading;
+      await settled();
+      reads.out.shift()?.();
+      await settled();
+      expect([reads.asked.filter((asked) => asked === 'graph_trees').length, whole.count, tree.shown]).toEqual([2, 0, want.current]);
+    });
+
+    it('should read the counts once the read out lands, never while it is out', async () => {
+      const reads = new HeldReads();
+      const { tree } = treeWanting(reads, { current: STORIES });
+      const reading = tree.readWanted();
+      await settled();
+      await tree.countAgain();
+      expect(reads.asked).toEqual(['graph_trees']);
+      reads.out.shift()!();
+      await reading;
+      await settled();
+      expect(reads.asked.map((asked) => asked.split(' ')[0])).toEqual(['graph_trees', 'graph_violation_totals']);
     });
   });
 });

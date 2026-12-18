@@ -37,12 +37,8 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     tree,
     panelFilter: { current: JSON.stringify(chosen) },
     source: { current: { session, paths: SHOWN.paths } },
-    hasRead: { current: true },
     practicesOn: { current: null },
     view: { current: null },
-    treesOut: { current: 0 },
-    countsOwed: { current: false },
-    treesOwed: { current: false },
     status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,
   });
   return filter;
@@ -366,7 +362,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const changed = filterReading(() => branch.asked, drawn);
     const readAgain = changed.changedAt(EDITED);
     await changed.sending.sent(RENAMED, async () => null);
-    (changed as unknown as { state: { tree: NodeTree } }).state.tree.readNothing();
+    changed.tree.readNothing();
     branch.answer(entry('sell-books'));
     await readAgain;
     expect(drawn.editsDrawn).toBe(0);

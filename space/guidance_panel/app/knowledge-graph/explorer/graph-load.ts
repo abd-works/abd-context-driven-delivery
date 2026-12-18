@@ -56,7 +56,7 @@ export function useGraphLoad(filter: ExplorerFilter, status: LoadStatus, loadedF
   // React.StrictMode runs this effect twice on the same component, and the graph loads once.
   useEffect(() => {
     if (loadedFor === null || last.current === key) return;
-    const isShownInPage = lastPatterns.current === loadedFor.patterns && filter.holdsPractices(loadedFor.practices);
+    const isShownInPage = lastPatterns.current === loadedFor.patterns && filter.tree.holdsPractices(loadedFor.practices);
     last.current = key;
     lastPatterns.current = loadedFor.patterns;
     if (!isShownInPage) void loader.load();
