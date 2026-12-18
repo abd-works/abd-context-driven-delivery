@@ -70,7 +70,7 @@
     }
   },
   "guidance": {
-    "version": 121,
+    "version": 122,
     "stages": [
       "discovery",
       "specification",
@@ -78,7 +78,7 @@
     ],
     "chips": {
       "diagram": false,
-      "markdown": false,
+      "markdown": true,
       "code": false
     },
     "files_shown": "session",
