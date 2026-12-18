@@ -4,9 +4,10 @@ import type { ChangedNodeData, SessionFileData } from '@cdd/space/session/sessio
 
 import type { FilesPage } from './files-page'
 
-// Whether file, as the graph names it, such as .context/story-map.md for a practice's folder, is shown, as the page
-// names it from the project.
-const isShown = (file: string, shown: string[]): boolean => shown.some(each => each === file || each.endsWith(`/${file}`) || file.endsWith(`/${each}`))
+// Whether file is shown: the graph, the change log, the comments and the page each name a file by its exact path from
+// the project, the checkout the graph is read from and the page is open on, so a file is joined by that path alone,
+// never by how its name ends.
+const isShown = (file: string, shown: string[]): boolean => shown.includes(file)
 
 // What the Content Viewer shows, read again only when something changed it (card 17d7688e8ff0, B1 and B2): an edit made
 // elsewhere, such as by a chat, that the page's one following of the change log names in it, a node chosen or a node
