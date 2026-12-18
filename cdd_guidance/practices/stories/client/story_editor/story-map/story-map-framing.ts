@@ -1,0 +1,70 @@
+import { useSyncExternalStore } from 'react'
+
+// What passes between the Story UI and the guidance page that frames it as a pane (space/guidance_panel/app/story-ui):
+// the Story UI hands the page each failure it meets, which the page shows on its error icon, where every pane's
+// failures are listed, and the page hands the Story UI the node types the stages chosen in the guidance panel show.
+// Both are windows of one origin, so each takes messages of that origin alone. A Story UI page opened on its own has no
+// framing page: it shows its own failures and every node type.
+export const FRAMED_FAILURE = 'cdd-story-ui-failure'
+export const FRAMED_READY = 'cdd-story-ui-ready'
+export const FRAMED_NODE_TYPES = 'cdd-story-ui-node-types'
+
+export type FramedMessage =
+  | { cdd: typeof FRAMED_FAILURE; failure: string; context: string }
+  | { cdd: typeof FRAMED_READY }
+  | { cdd: typeof FRAMED_NODE_TYPES; types: string[] }
+
+export class FramingPage {
+  // The node types the framing page shows; empty, every type, until it says and while every stage is chosen.
+  private types: string[] = []
+  private readonly listeners = new Set<() => void>()
+
+  // framing is the window that frames this one, null for a page opened on its own.
+  constructor(private readonly framing: Window | null, private readonly origin: string) {}
+
+  static ofWindow(page: Window): FramingPage {
+    return new FramingPage(page.parent !== page ? page.parent : null, page.location.origin)
+  }
+
+  get isFramed(): boolean {
+    return this.framing !== null
+  }
+
+  // Whether the stages chosen show scenarios: Discovery alone shows stories without them.
+  get showsScenarios(): boolean {
+    return this.types.length === 0 || this.types.includes('Scenario')
+  }
+
+  showFailure(failure: string, context: string): void {
+    this.send({ cdd: FRAMED_FAILURE, failure, context })
+  }
+
+  // Take what the framing page says from now on, and ask it for the node types it shows now; returns how to stop.
+  listenOn(page: Window): () => void {
+    const taken = (event: MessageEvent) => {
+      const message = event.data as FramedMessage | null
+      if (event.origin !== this.origin || message?.cdd !== FRAMED_NODE_TYPES) return
+      this.types = message.types
+      for (const listener of this.listeners) listener()
+    }
+    page.addEventListener('message', taken)
+    this.send({ cdd: FRAMED_READY })
+    return () => page.removeEventListener('message', taken)
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  private send(message: FramedMessage): void {
+    this.framing?.postMessage(message, this.origin)
+  }
+}
+
+// The framing page of this window, one for the page.
+export const FRAMING_PAGE = FramingPage.ofWindow(window)
+
+export function useScenariosShown(): boolean {
+  return useSyncExternalStore(FRAMING_PAGE.subscribe, () => FRAMING_PAGE.showsScenarios)
+}

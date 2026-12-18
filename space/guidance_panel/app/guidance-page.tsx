@@ -75,7 +75,7 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
     </PaneErrorBoundary>
   );
   return {
-    'story-ui': bounded('Story UI', <StoryUiPane />),
+    'story-ui': bounded('Story UI', <StoryUiPane failed={failures.fail} graphFilter={graphFilter} />),
     'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} graphCounted={graphCounted} files={files} openViolations={openViolations} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} />),

@@ -1,8 +1,13 @@
+import type { CddApi } from '@cdd/cdd-shared'
 import { ChatToldFailures, type FailureFixData } from '@cdd/cdd-page-failures'
+
+import type { FramingPage } from './story-map-framing'
 
 // What failed on the Story UI page: shown on the page until the person dismisses it, and sent to the chat chosen for
 // messages, once each, through the StoryMapApi the page makes for it (main.tsx); with how far that chat's fix of it has
-// come, as the chat reports it.
+// come, as the chat reports it. Framed as a pane of the guidance page, it shows none itself and tells no chat: each goes
+// to that page's error icon, where every pane's failures are listed and Fix sends one to the chat (the person,
+// 2026-12-17: "why are erros showing here they belong in the pnel").
 export class StoryMapFailures extends ChatToldFailures {
   private shownFailure: string | null = null
   // What the page was doing when the shown failure happened, sent with it to the chat.
@@ -13,6 +18,10 @@ export class StoryMapFailures extends ChatToldFailures {
   // The failures shown and ended since the chat was told them.
   private readonly endedSinceTold = new Set<string>()
   private readonly listeners = new Set<() => void>()
+
+  constructor(openedFrom: string, apiTelling: (notTold: (reason: string) => void) => CddApi, private readonly framing: FramingPage | null = null) {
+    super(openedFrom, apiTelling)
+  }
 
   get shown(): string | null {
     return this.shownFailure
@@ -51,6 +60,7 @@ export class StoryMapFailures extends ChatToldFailures {
   }
 
   protected tellChat(failure: string, context: string): void {
+    if (this.framing?.isFramed) return
     if (this.endedSinceTold.delete(failure)) return void this.sendToChat(failure, context)
     super.tellChat(failure, context)
   }
@@ -62,11 +72,13 @@ export class StoryMapFailures extends ChatToldFailures {
   }
 
   protected show(failure: string, context: string): void {
+    if (this.framing?.isFramed) return this.framing.showFailure(failure, context)
     this.showOnly(failure)
     this.shownContext = context
   }
 
   protected notTold(reason: string): void {
+    if (this.framing?.isFramed) return
     this.showOnly(`The chat chosen for messages was not told: ${reason}`)
     this.shownContext = 'Telling the chat chosen for messages of a failure in the Story UI'
   }

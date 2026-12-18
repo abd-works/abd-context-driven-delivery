@@ -55,6 +55,7 @@ import {
   storyRemoval,
   type NewNode,
 } from './story-map-node-reading';
+import { useScenariosShown } from './story-map-framing';
 import { shownAdded, type Adding } from './story-map-shown-edits';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
@@ -1959,6 +1960,8 @@ function useStoryInScenariosFiles(story: StoryData): StoryOnItsMap[] {
 // which writes the story its first scenarios file.
 function StoryExpansionPanel({ story, edit, onOpenFile }: StoryCardProps) {
   const scenarioDragRef = useRef<string | null>(null);
+  // Framed in the guidance page, a story shows its scenarios only while the stages chosen there show them.
+  const scenariosShown = useScenariosShown();
   const inFiles = useStoryInScenariosFiles(story);
   const holders: StoryOnItsMap[] = [{ map: useOnMap(), story }, ...inFiles];
   const addedTo = inFiles[0] ?? holders[0]!;
@@ -1966,11 +1969,11 @@ function StoryExpansionPanel({ story, edit, onOpenFile }: StoryCardProps) {
     <div className="story-expansion-panel">
       <DescriptionEditor node={story} kind="story" />
       <AcceptanceTestsView files={story.acceptance_tests} onOpen={onOpenFile} />
-      <div className="section-heading">
+      {scenariosShown && <div className="section-heading">
         <span>Scenarios</span>
         <button className="node-btn plus-btn" title="Add Scenario" onClick={() => edit(() => addedTo.map.added({ parent: addedTo.story.read_path, kind: 'scenario', name: NEW_NAMES.scenario }))}>+</button>
-      </div>
-      {holders.flatMap(({ map, story: holder }) => holder.scenarios.map((sc) => (
+      </div>}
+      {scenariosShown && holders.flatMap(({ map, story: holder }) => holder.scenarios.map((sc) => (
         <div key={`${holder.file}:${sc.read_path}`} className="scenario-row-drag" {...makeDragHandlers(scenarioDragRef, sc.read_path, () => holder.scenarios.map((s) => s.read_path), (ids) => edit(() => map.reorder(holder.scenarios, ids)))}>
           <OnMapContext.Provider value={map}>
             <ScenarioPanel scenario={sc} edit={edit} />
@@ -2481,6 +2484,7 @@ function StoryMapToolbar({ map, epics, increments, edit, viewMode, toggleViewMod
   // Every epic and sub-epic card, and every story under them.
   const cards = epics.flatMap((epic) => [epic.read_path, ...lanes(epic).map((sub) => sub.read_path)]);
   const stories = epics.flatMap((epic) => storiesWithin(epic).map((story) => story.read_path));
+  const scenariosShown = useScenariosShown();
   // Expand All unfolds every epic, sub-epic and increment, and opens every story's scenarios, whether or not Show
   // Scenarios is on (the person, 2026-12-17); Collapse All folds every epic and closes every open card.
   const expandAll = () => {
@@ -2496,7 +2500,7 @@ function StoryMapToolbar({ map, epics, increments, edit, viewMode, toggleViewMod
       <img className="brand-logo" src={`${import.meta.env.BASE_URL}${theme === 'engineering' ? 'logo-wordmark-white.svg' : 'logo-wordmark-black.svg'}`} alt="abd.works" />
       <span className="toolbar-file" title={map.file}>{map.file}</span>
       <span className="toolbar-sep" />
-      <button className={`toolbar-btn${showScenarios ? ' active' : ''}`} onClick={toggleShowScenarios}>Show Scenarios</button>
+      <button className={`toolbar-btn${showScenarios ? ' active' : ''}`} disabled={!scenariosShown} title={scenariosShown ? undefined : 'The stages chosen in the guidance panel show no scenarios'} onClick={toggleShowScenarios}>Show Scenarios</button>
       <button className={`toolbar-btn${viewMode === 'increment' ? ' active' : ''}`} aria-pressed={viewMode === 'increment'} onClick={toggleViewMode}>Increments</button>
       {map.client.scope.length > 0 && (
         <button className={`toolbar-btn${scoped ? ' active' : ''}`} aria-pressed={scoped} onClick={toggleScoped} title="The stories the ticket's session names">Ticket scope</button>

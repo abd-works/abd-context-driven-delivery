@@ -1,9 +1,34 @@
+import { useEffect, useRef } from 'react';
+
 import { STORY_MAP_PAGE } from '../../../../cdd_guidance/practices/stories/client/story_editor/story-map-page';
+import { FRAMED_FAILURE, FRAMED_NODE_TYPES, FRAMED_READY, type FramedMessage } from '../../../../cdd_guidance/practices/stories/client/story_editor/story-map/story-map-framing';
+
+// The node types a graph filter of the guidance selection names (SelectionFollowed.graphFilter, as JSON); none named,
+// so every type shows, while every stage is chosen or the filter is not read yet.
+function typesOf(graphFilter: string | null): string[] {
+  const filter = graphFilter ? (JSON.parse(graphFilter) as { types?: string[] } | null) : null;
+  return filter?.types ?? [];
+}
 
 // The Story UI pane: the Story UI editor's own page, framed under the guidance panel and served by the page's server, so
 // its edits go through the same cdd server as every other pane. It is framed rather than drawn into the page because its
 // stylesheet and theme set the whole document's look. The page's own query goes with it: ?chat= names the chat its
-// failures are told to, and ?project= the project whose story map it opens.
-export function StoryUiPane() {
-  return <iframe className="story-ui-pane" title="Story UI" src={`${STORY_MAP_PAGE}/${window.location.search}`} />;
+// failures are told to, and ?project= the project whose story map it opens. Each failure the Story UI meets it hands to
+// this page (failed), which lists it on the error icon with every other pane's, and it is told the node types the stages
+// chosen show (graphFilter), once it says it is ready and each time they change, so Discovery alone shows no scenario.
+export function StoryUiPane({ failed, graphFilter }: { failed: (failure: string, context: string) => void; graphFilter: string | null }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const told = () => frame.current?.contentWindow?.postMessage({ cdd: FRAMED_NODE_TYPES, types: typesOf(graphFilter) } satisfies FramedMessage, window.location.origin);
+    const taken = (event: MessageEvent) => {
+      const message = event.data as FramedMessage | null;
+      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
+      if (message?.cdd === FRAMED_FAILURE) failed(message.failure, message.context);
+      if (message?.cdd === FRAMED_READY) told();
+    };
+    window.addEventListener('message', taken);
+    told();
+    return () => window.removeEventListener('message', taken);
+  }, [failed, graphFilter]);
+  return <iframe ref={frame} className="story-ui-pane" title="Story UI" src={`${STORY_MAP_PAGE}/${window.location.search}`} />;
 }
