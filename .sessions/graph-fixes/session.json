@@ -70,7 +70,7 @@
     }
   },
   "guidance": {
-    "version": 167,
+    "version": 168,
     "stages": [
       "implementation"
     ],
@@ -87,7 +87,7 @@
     ],
     "master_format": "",
     "cross_file": false,
-    "rules_counted": false
+    "rules_counted": true
   },
   "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
   "overlays": []
