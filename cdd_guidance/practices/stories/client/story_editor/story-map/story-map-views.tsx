@@ -200,12 +200,13 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
     }
   }, [client, calls, keptWithItsFailure]);
   const edit = useCallback((change: Change) => save(change, false), [save]);
-  // The failure stays shown while Retry saves, so the node dropped stays where it was dropped until the map shows it.
+  // The failure stays shown while Retry saves, so the node dropped stays where it was dropped until the map shows it. A
+  // Retry repeats the edit its node view sent, which lets go of that field's words once it saves; any other field
+  // refused keeps its words until its own edit saves or the person dismisses its failure.
   const repeat = async (change: Change) => {
     if (await save(change, true)) {
       setRefused(null);
       calls.failures.dismiss();
-      calls.refusedEntries.letGo();
     }
   };
   const retryOf = (failure: string | null) => (refused && refused.failure === failure ? () => repeat(refused.change) : null);

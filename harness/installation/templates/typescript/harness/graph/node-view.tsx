@@ -74,8 +74,8 @@ export function RefusedEntriesKeptBy({ entries, children }: { entries: RefusedEn
 }
 
 // What the person typed in each field of a node in an edit still saving or refused, by field: kept from the moment it is
-// sent, so the field shows the words while the edit's drawing is taken back, let go once it saves or the page lets every
-// refused entry go (RefusedEntries), and kept once it is refused, so a refusal never throws the person's words away. Each
+// sent, so the field shows the words while the edit's drawing is taken back, let go once it saves, a Retry of it
+// included, or the page lets every refused entry go (RefusedEntries), and kept once it is refused, so a refusal never throws the person's words away. Each
 // field keeps its own, and a later entry in a field takes the place of an earlier one still saving.
 function useRefusedEntries(): { kept: ReadonlyMap<string, string>; sending(entry: NodeEntry): (saved: boolean) => void } {
   const [kept, setKept] = useState<ReadonlyMap<string, string>>(new Map())
@@ -184,11 +184,14 @@ export function NodeView({ node, kind, practice, read, editOptions, parts = {}, 
       caught?.(enteredOn)
       let saved = false
       const answered = refused.sending(entry)
+      // The field's words are let go the moment its edit saves, also when a page's Retry repeats this send after a
+      // refusal, so a Retry lets go only the field it saved and every other field refused keeps its words.
       const answer = await sending.sent(async () => {
         const answer = await send()
         saved = true
+        answered(true)
         return answer
-      }).finally(() => answered(saved))
+      })
       if (!saved || !readsAgain || !read) return answer
       setNotReadAgain('')
       await read().catch((failure: unknown) => setNotReadAgain(reasonOf(failure)))

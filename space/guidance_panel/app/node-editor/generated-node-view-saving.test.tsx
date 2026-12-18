@@ -218,6 +218,21 @@ describe("A practice's generated node view", () => {
       expect(kept()).toEqual(['none', 'none']);
     });
 
+    // Regression (a) of commit e99700941: a Retry that saved one field's edit let every refused field go, so the words
+    // the person typed in the other field were thrown away. A Retry repeats the edit the node view sent, which lets go
+    // only its own field once it saves.
+    it("should keep the other field's words once a Retry saves the last field's edit", async () => {
+      let answering: () => Promise<unknown> = refusing;
+      const repeats: (() => Promise<unknown>)[] = [];
+      const page = { sent: async (_drawing: unknown, send: () => Promise<unknown>) => { repeats.push(send); return send(); } } as unknown as DrawnEdits<null>;
+      render(<EditsSentThrough sending={page}><Entered send={() => answering()} /></EditsSentThrough>);
+      await pressed('Rename');
+      await pressed('Describe');
+      answering = saving;
+      await act(async () => { await repeats[1]!(); });
+      expect(kept()).toEqual(['Sell Books', 'none']);
+    });
+
     it('should let the words go once the page lets every refused entry go', async () => {
       const entries = new RefusedEntries();
       render(<RefusedEntriesKeptBy entries={entries}><Entered send={refusing} /></RefusedEntriesKeptBy>);
