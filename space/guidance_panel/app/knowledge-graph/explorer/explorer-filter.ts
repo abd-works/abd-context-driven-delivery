@@ -4,7 +4,7 @@ import { reasonOf } from '@cdd/cdd-page-failures';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
 import { ExplorerTrees, carryFirstIds, type TreeDrawing, type TreeSending } from '../../shared/graph/explorer-trees';
-import { DrawnEdits, type AnswerSaid, type Saving } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, type AnswerSaid, type NodePlaces, type Saving } from '@cdd/harness/graph/drawn-edits';
 import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
 import { entriesToReadAgain, entryAbove, practiceRoots, type ChangesShown } from './graph-changes';
@@ -113,6 +113,11 @@ export class ExplorerFilter implements TreeSending, ChangesShown {
   // (GraphChangesFollowed), where a whole read after every edit took 10-18 s on this repository's graph (card dd2a52877138).
   sent<T>(drawing: TreeDrawing, send: () => Promise<T>, answered?: (answer: T) => TreeDrawing, said?: AnswerSaid<T>): Promise<T> {
     return this.state.drawn.sent(drawing, send, answered, said);
+  }
+
+  // Where the graph names each node the trees show now, kept by the trees' sending (NodePlaces).
+  get places(): NodePlaces {
+    return this.state.drawn.places;
   }
 
   // Whether no node is in what the guidance panel has chosen.

@@ -156,6 +156,9 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 	-> [RenderStamps](graph-populate-model.md#renderstamps).write(drawing, rendered, by, over, ids)
 	-> _tell_failed(format, change, error)
 
+//
++ moved_after(other: PersistentNode): Any
+
 // Telling the Chat
 - _tell_failed(format: str, change: NodeChange, error: Exception): None
 	// the format's place stays before the change, so the chat's graph.synch writes it once the file or the code is fixed
@@ -305,6 +308,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 ------
 ----
 + made(): Iterator[Callable]
++ move_after(): Callable
 
 ## AddedBy
 

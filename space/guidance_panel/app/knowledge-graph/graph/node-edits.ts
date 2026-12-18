@@ -5,8 +5,6 @@ import { GraphClientGenerated, blankExplorerEntryData } from '@cdd/harness/graph
 import { failures } from './graph-page';
 import type { TreeDrawing, TreePlace } from '../../shared/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
-import type { NodeKind } from '@cdd/cdd-node-kinds';
-import { placeOf } from './node-graph-views';
 
 // One child the + of an entry or of the Node Editor offers to add: what a person calls it, and the edit graph.batch is
 // sent to add one called name.
@@ -61,8 +59,13 @@ export function renames(editing: NodeEditing, node: NodeData): boolean {
   return Boolean(editsOf(editing, node)?.rename);
 }
 
+// node's generated edits, naming it where the graph names it now (NodePlaces, kept by the page's sending), which is
+// another path than the tree shows it at when an edit of a node above it moved or renamed it since the tree was read.
 function editsOf(editing: NodeEditing, node: NodeData) {
-  return editing.views.of(node)?.client(editing.api, node.file_named_by_tools, node.path).edits;
+  const kind = editing.views.of(node);
+  if (!kind) return undefined;
+  const now = editing.sending.places.placeOf(node);
+  return kind.client(editing.api, now.file, now.read_path).edits;
 }
 
 // Renames node name through its own node tool's rename, built by its client's edits and sent through graph.batch: drawn under its new name at once,
@@ -78,6 +81,7 @@ export function renamed(editing: NodeEditing, node: NodeData, name: string): Pro
   entered(editing, node, { field: 'name', value: name });
   const send = async () => {
     const answer = await batchSent(editing, rename(name));
+    editing.sending.places.answered(node.path, answer);
     const now = changedOf(answer)[0];
     if (now) editing.changed?.(node.node_id, now.entry.node);
     return answer;
@@ -115,13 +119,15 @@ export function removed(editing: NodeEditing, node: NodeData): Promise<BatchAnsw
 // an area is the node's own move after the last node, one edit (card f997629e01a8; card dd2a52877138: a drop called the
 // node's client, whose answer the tree never drew, so the node kept a path it no longer had). A refusal written for the
 // person is thrown as NodeEditRefused; any other failure by its kind.
-export function moved(editing: NodeEditing, node: { node_id: string; type: string; practice?: string }, edit: BatchEdit, to: TreePlace): Promise<BatchAnsweredData | null> {
+// node's read_path is the path the tree shows it at, which the page's sending names it by from the answer on.
+export function moved(editing: NodeEditing, node: { node_id: string; type: string; practice?: string; read_path: string }, edit: BatchEdit, to: TreePlace): Promise<BatchAnsweredData | null> {
   const nodeId = node.node_id;
   entered(editing, node, { operation: 'move', values: to });
   const drawing: TreeDrawing = (trees) => trees.withMoved(nodeId, to);
   const nowOf = (answer: BatchAnsweredData | null) => answer?.edits[0]?.changed?.[0];
   const send = async () => {
     const answer = await batchSent(editing, edit);
+    editing.sending.places.answered(node.read_path, answer);
     const now = nowOf(answer);
     if (now) editing.changed?.(nodeId, now.entry.node);
     return answer;
@@ -162,11 +168,12 @@ function changedOf(answer: BatchAnsweredData | null): MadeInTreeData[] {
   return answer?.edits.flatMap((each) => each.changed ?? []) ?? [];
 }
 
-// What the + of node offers to add under it: each child its kind declares, sent through graph.batch to the node's own
-// tool, which its generated edits name with the node's place.
-export function childAddings(node: NodeData, kind: NodeKind): ChildAdding[] {
-  const place = placeOf(node);
-  return kind.childKinds.map((child) => ({ label: child.label, edit: (name) => child.edit(place, name) }));
+// What the + of node offers to add under it: each child its kind declares, none for a node of no kind, sent through
+// graph.batch to the node's own tool, which its generated edits name with the node's place as the page's sending names
+// it when the child is added.
+export function childAddings(editing: NodeEditing, node: NodeData): ChildAdding[] {
+  const kind = editing.views.of(node);
+  return (kind?.childKinds ?? []).map((child) => ({ label: child.label, edit: (name) => child.edit(editing.sending.places.placeOf(node), name) }));
 }
 
 // What the + of an entry no node stands on offers, such as the Stories practice's, which the graph answers with the

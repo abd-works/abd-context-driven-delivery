@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blankExplorerEntryData, type BatchAnsweredData } from '@cdd/harness/graph/graph';
-import { NodeNotAdded, NodePlaces } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, NodeNotAdded, NodePlaces } from '@cdd/harness/graph/drawn-edits';
 
 // Card f997629e01a8: every page names a node's next edit by the path graph.batch's answer gave it, kept once in the base
 // (NodePlaces), where the Story UI kept its own record of paths (madeAs, namedNow, pathNow) and the trees their own.
@@ -28,7 +28,7 @@ describe('the places of the nodes a page edits', () => {
   describe('with the epic nested two deep renamed, the graph answering it at its new path', () => {
     const renamed = () => {
       const places = new NodePlaces();
-      const moved = places.answered({ file: FILE, read_path: PICK_BOOKS }, answered('changed', 'sell-books/fill-cart/choose-books'));
+      const moved = places.answered(PICK_BOOKS, answered('changed', 'sell-books/fill-cart/choose-books'));
       return { places, moved };
     };
 
@@ -47,7 +47,7 @@ describe('the places of the nodes a page edits', () => {
     describe('that is then moved under another epic', () => {
       it('should name it from the path the page read it at where the second answer put it', () => {
         const { places } = renamed();
-        places.answered({ file: FILE, read_path: PICK_BOOKS }, answered('changed', 'ship-books/choose-books'));
+        places.answered(PICK_BOOKS, answered('changed', 'ship-books/choose-books'));
         expect(places.pathNow(ADD_BOOK)).toBe('ship-books/choose-books/add-book-to-cart');
       });
     });
@@ -55,7 +55,7 @@ describe('the places of the nodes a page edits', () => {
 
   describe('with an edit answered that left the node where it was, as a move beside its siblings is', () => {
     it('should say nothing moved', () => {
-      expect(new NodePlaces().answered({ file: FILE, read_path: PICK_BOOKS }, answered('changed', PICK_BOOKS))).toBeNull();
+      expect(new NodePlaces().answered(PICK_BOOKS, answered('changed', PICK_BOOKS))).toBeNull();
     });
   });
 
@@ -88,7 +88,7 @@ describe('a node added under the epic nested two deep, the epic then renamed', (
   it('should name the added node under the epic\'s new path', () => {
     const places = new NodePlaces();
     places.made('adding-1', answered('made', `${PICK_BOOKS}/gift-a-book`));
-    places.answered({ file: FILE, read_path: PICK_BOOKS }, answered('changed', 'sell-books/fill-cart/choose-books'));
+    places.answered(PICK_BOOKS, answered('changed', 'sell-books/fill-cart/choose-books'));
     expect(places.named({ file: FILE, read_path: 'adding-1' }).read_path).toBe('sell-books/fill-cart/choose-books/gift-a-book');
   });
 });
@@ -97,7 +97,7 @@ describe('a node added under the epic nested two deep, the epic then renamed', (
 describe('the places kept once the page reads the tree again', () => {
   it('should name a node where the read put it, holding none of the places kept before it', () => {
     const places = new NodePlaces();
-    places.answered({ file: FILE, read_path: PICK_BOOKS }, answered('changed', 'sell-books/fill-cart/choose-books'));
+    places.answered(PICK_BOOKS, answered('changed', 'sell-books/fill-cart/choose-books'));
     places.readAgain();
     expect(places.pathNow(`${PICK_BOOKS}/add-book-to-cart`)).toBe(`${PICK_BOOKS}/add-book-to-cart`);
   });
@@ -107,6 +107,30 @@ describe('the places kept once the page reads the tree again', () => {
     places.notMade('adding-1', 'A story of that name is on the map already.');
     places.readAgain();
     expect(() => places.named({ file: FILE, read_path: 'adding-1' })).toThrow(NodeNotAdded);
+  });
+});
+
+// Judge faults 1 and 3 of card f997629e01a8: the page's one sending keeps the places, so every pane of the page names a
+// node by one record, and lets them go itself once a read lands holding every edit, where each page called readAgain.
+describe('the places kept by the sending of a page', () => {
+  const renamedThenRead = async (readStartedBeforeTheAnswer: boolean) => {
+    const sending = new DrawnEdits<string>('read', () => undefined);
+    const early = sending.reading();
+    await sending.sent((shown) => shown, async () => {
+      const answer = answered('changed', 'sell-books/fill-cart/choose-books');
+      sending.places.answered(PICK_BOOKS, answer);
+      return answer;
+    });
+    sending.read('read again', readStartedBeforeTheAnswer ? early : sending.reading());
+    return sending.places.pathNow(ADD_BOOK);
+  };
+
+  it('should let the places go once a read started after every answer lands', async () => {
+    expect(await renamedThenRead(false)).toBe(ADD_BOOK);
+  });
+
+  it('should keep them while the read that lands started before an answer', async () => {
+    expect(await renamedThenRead(true)).toBe('sell-books/fill-cart/choose-books/add-book-to-cart');
   });
 });
 

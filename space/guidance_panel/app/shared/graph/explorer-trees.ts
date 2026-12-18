@@ -84,8 +84,8 @@ export class ExplorerTrees {
   }
 
   // These trees with the entry of nodeId moved before or after the entry of another node, beside it, or last under
-  // the entry of a node. A move to another parent gives the node, and every node below it, the path it has there, so
-  // the next edit of it names it where it now is. As they were when the trees do not show the node or where it goes.
+  // the entry of a node, drawn with the path it was read at: the page's sending names it, and every node below it,
+  // where the graph's answer put it (NodePlaces). As they were when the trees do not show the node or where it goes.
   withMoved(nodeId: string, to: TreePlace): ExplorerTrees {
     const moved = found(this.entries, nodeId);
     const target = 'under' in to ? to.under : 'before' in to ? to.before : to.after;
@@ -94,16 +94,14 @@ export class ExplorerTrees {
     if ('under' in to) {
       const parent = found(rest, to.under);
       if (!parent) return this;
-      const into = (held: ExplorerEntryData) => (held.children_left_out > 0 && held.children.length === 0 ? { ...held, children_left_out: held.children_left_out + 1 } : { ...held, children: [...held.children, repathed(moved, held.node.path)] });
+      const into = (held: ExplorerEntryData) => (held.children_left_out > 0 && held.children.length === 0 ? { ...held, children_left_out: held.children_left_out + 1 } : { ...held, children: [...held.children, moved] });
       return new ExplorerTrees(changed(rest, to.under, into), this.firstRead, this.firstIds);
     }
-    const holder = holderOf(rest, target);
-    const at = holder ? holder.node.path : '';
     const beside = (entries: ExplorerEntryData[]): ExplorerEntryData[] => {
       const index = entries.findIndex((each) => each.node.node_id === target);
       if (index < 0) return entries.map((each) => ({ ...each, children: beside(each.children) }));
       const place = 'before' in to ? index : index + 1;
-      return [...entries.slice(0, place), repathed(moved, at), ...entries.slice(place)];
+      return [...entries.slice(0, place), moved, ...entries.slice(place)];
     };
     return new ExplorerTrees(beside(rest), this.firstRead, this.firstIds);
   }
@@ -115,13 +113,13 @@ export class ExplorerTrees {
 
   // These trees with entry in place of the entry of nodeId, wherever it sits, as the graph answered a node an edit
   // changed (EditAnswered.changed): a rename gives the node another id and path, which its next edit names. The graph
-  // answers the entry closed (Graph.changed_in_tree), so the children shown under it stay, each at its path under the
-  // node's new one, and the next edit of one of them names it where it is, while its branch is read again, as the
-  // children the answer left out say (card f997629e01a8: a story under an epic nested two deep left the tree on the
-  // epic's rename, and was named by its old path).
+  // answers the entry closed (Graph.changed_in_tree), so the children shown under it stay, drawn as they were read,
+  // while its branch is read again, as the children the answer left out say; the page's sending names each where the
+  // answer put it (NodePlaces; card f997629e01a8: a story under an epic nested two deep left the tree on the epic's
+  // rename, and was named by its old path).
   withReplaced(nodeId: string, entry: ExplorerEntryData): ExplorerTrees {
     const firstIds = new Map(this.firstIds).set(entry.node.node_id, this.firstIdOf(nodeId));
-    const kept = (held: ExplorerEntryData): ExplorerEntryData => (entry.children.length || !held.children.length ? entry : { ...entry, children: held.children.map((child) => repathed(child, entry.node.path)) });
+    const kept = (held: ExplorerEntryData): ExplorerEntryData => (entry.children.length || !held.children.length ? entry : { ...entry, children: held.children });
     return new ExplorerTrees(changed(this.entries, nodeId, kept), this.firstRead, firstIds);
   }
 
@@ -232,26 +230,6 @@ function placed(children: ExplorerEntryData[], entry: ExplorerEntryData, after: 
   if (after === '') return [entry, ...children];
   const index = children.findIndex((each) => each.node.node_id === after);
   return index < 0 ? [...children, entry] : [...children.slice(0, index + 1), entry, ...children.slice(index + 1)];
-}
-
-function holderOf(entries: ExplorerEntryData[], nodeId: string): ExplorerEntryData | null {
-  for (const entry of entries) {
-    if (entry.children.some((child) => child.node.node_id === nodeId)) return entry;
-    const below = holderOf(entry.children, nodeId);
-    if (below) return below;
-  }
-  return null;
-}
-
-// entry with the path it has under a parent at the path at, empty for an area or a practice's root, as a node's path
-// is its parent's and its own last part; each entry below it takes its new path the same way.
-function repathed(entry: ExplorerEntryData, at: string): ExplorerEntryData {
-  const own = entry.node.path.slice(entry.node.path.lastIndexOf('/') + 1);
-  const path = at ? `${at}/${own}` : own;
-  if (path === entry.node.path) return entry;
-  const before = entry.node.path;
-  const moved = (each: ExplorerEntryData): ExplorerEntryData => ({ ...each, node: { ...each.node, path: each.node.path.startsWith(`${before}/`) ? `${path}${each.node.path.slice(before.length)}` : path }, children: each.children.map(moved) });
-  return moved(entry);
 }
 
 function found(entries: ExplorerEntryData[], nodeId: string): ExplorerEntryData | null {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import type { NodeEntered } from '@cdd/harness/graph/node-view';
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
@@ -16,7 +17,7 @@ function editingCaughtBy(caught: NodeEntered[]): NodeEditing {
   return {
     views: new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated),
     api: { post: async <Result,>() => ({ failed: false, edits: [] }) as Result },
-    sending: { sent: async (_drawing, send) => send() },
+    sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() },
     caught: (entered) => caught.push(entered),
   };
 }
@@ -37,14 +38,14 @@ describe("The Knowledge Graph tree's edits", () => {
   it('should give an add to the catch as the child the person added under the node, by its kind and name', async () => {
     const caught: NodeEntered[] = [];
     const editing = editingCaughtBy(caught);
-    const story = childAddings(EPIC, editing.views.of(EPIC)!).find((each) => each.label === 'Story')!;
+    const story = childAddings(editing, EPIC).find((each) => each.label === 'Story')!;
     await added(editing, EPIC, story, 'Gift a book');
     expect(caught.map(({ node, entry }) => ({ node: node === EPIC, entry }))).toEqual([{ node: true, entry: { operation: 'add', values: { child: 'Story', name: 'Gift a book' } } }]);
   });
 
   it('should give a move to the catch as where the person dropped the node', async () => {
     const caught: NodeEntered[] = [];
-    await moved(editingCaughtBy(caught), EPIC, { tool: 'epic.move_under', arguments: {} }, { under: 'stories:Area:Story Map' });
+    await moved(editingCaughtBy(caught), { ...EPIC, read_path: EPIC.path }, { tool: 'epic.move_under', arguments: {} }, { under: 'stories:Area:Story Map' });
     expect(caught.map(({ entry }) => entry)).toEqual([{ operation: 'move', values: { under: 'stories:Area:Story Map' } }]);
   });
 });

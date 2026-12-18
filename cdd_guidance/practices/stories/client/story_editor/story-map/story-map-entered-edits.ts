@@ -2,7 +2,7 @@
 // edit is drawn on the map from what the person entered in the node's view, the entry the base node view hands its
 // entry hook just before it sends (NodeViewParts.entered), and saved through the map's one way of saving (the page's
 // edit, which keeps a refused edit for its Retry).
-import { DRAWS_NOTHING, type Drawing, type EditSending } from '@cdd/harness/graph/drawn-edits'
+import { DRAWS_NOTHING, type Drawing, type EditSending, type NodePlaces } from '@cdd/harness/graph/drawn-edits'
 import type { NodeEntered, NodeEntry } from '@cdd/harness/graph/node-view'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
@@ -27,6 +27,11 @@ export class EnteredEdits implements EditSending<StoryMapData> {
     private readonly map: StoryMapClient,
     private readonly edit: PageEdit,
   ) {}
+
+  // Where the graph names each node of the map now, kept by the map's sending.
+  get places(): NodePlaces {
+    return this.map.places
+  }
 
   // The entry the base node view hands over just before it sends it: the next send draws it.
   entered(entered: NodeEntered): void {

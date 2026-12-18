@@ -63,7 +63,7 @@ function Renaming({ node, editing }: { node: NodeData; editing: NodeEditing }) {
 function ChildAdding({ node, editing }: { node: NodeData; editing: NodeEditing }) {
   const views = editing.views.of(node);
   const [adding, setAdding] = useState('');
-  const addings = views ? childAddings(node, views) : [];
+  const addings = childAddings(editing, node);
   if (addings.length === 0) return null;
   const add = async (label: string, name: string) => {
     const creation = addings.find((each) => each.label === label);

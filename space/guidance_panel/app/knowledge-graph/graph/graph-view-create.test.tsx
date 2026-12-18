@@ -4,7 +4,7 @@ import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
-import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, type Saving, NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { GraphView } from './GraphView';
 import { failures } from './graph-page';
 import { NodeGraphViews } from './node-graph-views';
@@ -294,7 +294,7 @@ describe('The Knowledge Graph tree, a renamed node the person had open', () => {
   const storyNamed = (name: string) => ({ node_id: `story-${name}`, name, type: 'Story', type_label: 'Story', practice: 'stories', source: { file: MAP, start_line: 2, end_line: 2 }, path: `sell/${name.toLowerCase()}`, file_named_by_tools: MAP }) as NodeData;
   const scenario = entry({ node_id: 'scenario-pay', name: 'Pay', type: 'Scenario', type_label: 'Scenario', practice: 'stories', source: { file: MAP, start_line: 3, end_line: 3 }, path: 'sell/checkout/pay', file_named_by_tools: MAP } as NodeData);
   const epic = (story: ExplorerEntryData) => entry({ node_id: 'epic-sell', name: 'Sell', type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: MAP, start_line: 1, end_line: 1 }, path: 'sell', file_named_by_tools: MAP } as NodeData, [story]);
-  const editing: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send() } };
+  const editing: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
   const shown = (trees: ExplorerTrees) => <GraphView trees={trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={editing} />;
   const toggle = (label: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(Expand|Collapse) ${label}$`) }));
 

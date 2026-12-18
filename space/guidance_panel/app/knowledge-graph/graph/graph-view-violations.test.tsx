@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
@@ -7,7 +8,7 @@ import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
 const MAP = '.context/story-map.md';
-const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send() } };
+const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
 
 // An entry as the graph answers it: violation_total the violations of the node and of every node under it, added up
 // (ExplorerEntry.violation_total).

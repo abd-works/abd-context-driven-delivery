@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
+import { NodePlaces } from '@cdd/harness/graph/drawn-edits'
 
 import { FilesPage } from '../shared/files/files-page'
 import { linkTo } from '../shared/files/panel-of-files'
@@ -309,7 +310,7 @@ describe('Show Node Editor As Pane', () => {
     })
 
     it('should say nothing of its own while a tree sends its edits', () => {
-      page.nodes.sendEditsThrough({ sent: () => new Promise(() => {}) })
+      page.nodes.sendEditsThrough({ sent: () => new Promise(() => {}), places: new NodePlaces() })
       void page.nodes.sending.sent(trees => trees, () => new Promise(() => {}))
       expect(page.nodes.saving).toEqual({ state: 'idle' })
     })

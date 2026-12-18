@@ -107,10 +107,6 @@ export class StoryMapClient {
   // The path of the node each edit still saving was made on, once for each such edit.
   private readonly savingPaths: string[] = []
   private addedSoFar = 0
-  // Where the graph names each node the page edits now, as graph.batch's answers gave it (NodePlaces, the base every
-  // page names its edits by): an edit made on a node still being added or moved is sent after the add or move, as every
-  // edit is sent after the ones before it, so it goes out under the path the answer gave, and is drawn on it.
-  private readonly places = new NodePlaces()
   // What the person typed in each field of a node in an edit the story map's tools refused, by the node's path and the
   // field (keptAt): the drawing is taken back, but the field the person typed in keeps showing what they typed until
   // Retry saves it or they dismiss the failure (typedRefused, forgetRefused), so a refusal never throws their words
@@ -174,6 +170,7 @@ export class StoryMapClient {
   // What the person typed into field of the node at path in an edit that was refused; none once it saved or the
   // failure was dismissed.
   typedRefused(path: string, field: string): string | undefined {
+    if (!this.refusedEntries.size) return undefined
     return this.refusedEntries.get(keptAt(this.places.pathNow(path), field))
   }
 
@@ -313,7 +310,7 @@ export class StoryMapClient {
   // its refused edits, and of those of every node under it, are kept there too. Answers where it was and is now.
   private placedAfter(path: string, edit: BatchEdit, named: string, answer: BatchAnsweredData): { from: string; to: string } | null {
     if (edit.arguments.read_path !== named) return null
-    const moved = this.places.answered({ file: this.file, read_path: path }, answer)
+    const moved = this.places.answered(path, answer)
     if (moved) this.refusedMoved(moved.from, moved.to)
     return moved
   }
@@ -333,6 +330,13 @@ export class StoryMapClient {
   // others still save goes to the server once they have answered, so each is made on the file as the one before it
   // left it, none is refused for meeting another's change, and one made on a node still being added goes out under the
   // path the add's answer gave it.
+  // Where the graph names each node the page edits now, as graph.batch's answers gave it, kept by the page's sending
+  // (NodePlaces): an edit made on a node still being added or moved is sent after the add or move, as every edit is sent
+  // after the ones before it, so it goes out under the path the answer gave, and is drawn on it.
+  get places(): NodePlaces {
+    return this.drawnEdits.places
+  }
+
   private get drawnEdits(): DrawnEdits<StoryMapData> {
     this.drawn ??= new DrawnEdits<StoryMapData>(this.#client.toJSON(), shown => this.drawnOn(shown), read => read, 'in order')
     return this.drawn
@@ -368,9 +372,6 @@ export class StoryMapClient {
     this.readShown = started.number
     this.holding(state)
     this.drawnEdits.read(state, started)
-    // The map read names every node where the graph does, so the places answers gave are let go, unless an edit still
-    // saving names its node by one of them.
-    if (!this.isSavingAny) this.places.readAgain()
     return this
   }
 

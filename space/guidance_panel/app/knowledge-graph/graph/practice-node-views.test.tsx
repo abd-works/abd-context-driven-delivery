@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
@@ -27,7 +28,7 @@ function nodeOf(node: (typeof PRACTICE_NODES)[number]): NodeData {
 
 // The node views the Knowledge Graph app registers for every practice, over an API that keeps each call.
 function editingThatKeeps(posted: { path: string; body: Record<string, unknown> }[]): NodeEditing {
-  return { views: NODE_VIEWS, api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send() } };
+  return { views: NODE_VIEWS, api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
 }
 
 afterEach(cleanup);

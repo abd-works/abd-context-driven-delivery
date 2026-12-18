@@ -9,7 +9,7 @@ import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeE
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import { NodeGraphViews } from './node-graph-views';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
-import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 
 // node's entry of the tree, holding children.
@@ -23,7 +23,7 @@ const SLICE = '.context/thin-slice.md';
 
 // The Stories practice's own node views, as the Knowledge Graph app registers them, over an API that keeps each call.
 function editingThatKeeps(posted: { path: string; body: Record<string, unknown> }[]): NodeEditing {
-  return { views: new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated), api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send() } };
+  return { views: new NodeGraphViews().registered(STORIES_NODE_KINDS, StoriesNodeViewGenerated), api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
 }
 
 const EDITING = editingThatKeeps([]);
@@ -320,7 +320,7 @@ describe('A tree entry of the Knowledge Graph', () => {
       const droppedAnswered = async () => {
         const changed = vi.fn();
         let answeredDrawing: ((trees: ExplorerTrees) => ExplorerTrees) | undefined;
-        const sending: NodeEditing['sending'] = { sent: async (_drawing, send, answered) => { const answer = await send(); answeredDrawing = answered?.(answer as never); return answer; } };
+        const sending: NodeEditing['sending'] = { sent: async (_drawing, send, answered) => { const answer = await send(); answeredDrawing = answered?.(answer as never); return answer; }, places: new NodePlaces() };
         dropped(STORY, nodeOf('SubEpic', 'sell/check-out'), { ...EDITING, api: { post: async () => ANSWER as never }, sending, changed });
         await new Promise((settled) => setTimeout(settled, 0));
         return { changed, answeredDrawing };

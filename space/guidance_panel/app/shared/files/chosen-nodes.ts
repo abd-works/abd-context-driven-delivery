@@ -131,15 +131,26 @@ export class ChosenNodes {
   // once the edit answers. Saved is said as the edit answers, so a read again that is slow or fails never holds it back or
   // turns it into a failure: that read tells its own failure. It is one sending for the page's life, which asks at each
   // edit whether a tree shows, so a view drawn before the Knowledge Graph's pane opened sends through its tree too.
-  readonly sending: TreeSending = {
-    sent: async (drawing, send, answered, said) => {
-      const drawnAfter: DrawnLater = composed => trees => drawing(composed(trees))
-      const tree = this.treeSending
-      if (tree) return this.drawnHere.sent(drawnAfter, () => tree.sent(drawing, send, answered, said), ANSWER_DRAWN_ALREADY)
-      const answer = await this.drawnHere.sent(drawnAfter, send, ANSWER_DRAWN_ALREADY, said)
-      await this.readAgain().catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit in the Node Editor', { kind: 'file_display' }))
-      return answer
-    },
+  readonly sending: TreeSending = this.pageSending()
+
+  private pageSending(): TreeSending {
+    const nodes = this
+    return {
+      // The places the tree's sending keeps while it shows, so the Node Editor names a node as the tree does.
+      get places() {
+        return (nodes.treeSending ?? nodes.drawnHere).places
+      },
+      sent: (drawing, send, answered, said) => nodes.sentHere(drawing, send, answered, said),
+    }
+  }
+
+  private readonly sentHere: TreeSending['sent'] = async (drawing, send, answered, said) => {
+    const drawnAfter: DrawnLater = composed => trees => drawing(composed(trees))
+    const tree = this.treeSending
+    if (tree) return this.drawnHere.sent(drawnAfter, () => tree.sent(drawing, send, answered, said), ANSWER_DRAWN_ALREADY)
+    const answer = await this.drawnHere.sent(drawnAfter, send, ANSWER_DRAWN_ALREADY, said)
+    await this.readAgain().catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit in the Node Editor', { kind: 'file_display' }))
+    return answer
   }
 
   // What the Node Editor says of its edits: nothing while a tree sends them, which says it in its own pane.

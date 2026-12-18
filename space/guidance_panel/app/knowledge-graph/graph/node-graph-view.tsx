@@ -8,7 +8,7 @@ import { NodeAddView } from './node-add-view';
 import { NodeRemoveView } from '../../shared/node-remove-view';
 import type { NodePlace } from '@cdd/cdd-node-kinds';
 import { added, childAddings, creationAddings, editFailed, moved, NodeEditRefused, removed, type ChildAdding } from './node-edits';
-import { placeOf, type NodeGraphViews } from './node-graph-views';
+import type { NodeGraphViews } from './node-graph-views';
 
 // What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
 // draws it on the trees at once and reads them again once it answers; where the tree offers the ✎ on an entry, what it
@@ -31,7 +31,7 @@ export function NodeGraphView({ node, editing, creations = [], shownUnder }: { n
   const views = editing.views.of(node);
   const [adding, setAdding] = useState('');
   if (!views) return creations.length > 0 ? <NodeCreationsView node={node} editing={editing} creations={creations} shownUnder={shownUnder} /> : null;
-  const childAdds = childAddings(node, views);
+  const childAdds = childAddings(editing, node);
   const removes = Boolean(views.client(editing.api, node.file_named_by_tools, node.path).edits.remove);
   return (
     <span className="node-edits" data-testid="node-edits">
@@ -177,13 +177,15 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
     if (dragged.read_path === node.path || node.path.startsWith(`${dragged.read_path}/`)) return {};
     const movedViews = editing.views.ofType(dragged.type);
     // The move_before its generated edits build, bound: a node whose tools move it before no other has none, so no drop moves it so.
-    const edits = movedViews?.client(editing.api, dragged.file, dragged.read_path).edits;
+    const places = editing.sending.places;
+    const draggedPlace = places.named(dragged);
+    const edits = movedViews?.client(editing.api, draggedPlace.file, draggedPlace.read_path).edits;
     const moveBefore = edits?.moveBefore?.bind(edits);
     const moveAfter = edits?.moveAfter?.bind(edits);
-    const before = moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ edit: moveBefore(placeOf(other)), to: { before: other.node_id } }) : null;
-    const under = (parent: NodeData | null | undefined): DropMove | undefined => (movedViews?.moveUnder && parent?.path && movedViews.movableUnder.includes(parent.type) ? { edit: movedViews.moveUnder(dragged, placeOf(parent)), to: { under: parent.node_id } } : undefined);
+    const before = moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ edit: moveBefore(places.placeOf(other)), to: { before: other.node_id } }) : null;
+    const under = (parent: NodeData | null | undefined): DropMove | undefined => (movedViews?.moveUnder && parent?.path && movedViews.movableUnder.includes(parent.type) ? { edit: movedViews.moveUnder(draggedPlace, places.placeOf(parent)), to: { under: parent.node_id } } : undefined);
     const next = around.next?.type === node.type ? around.next : null;
-    const afterIt = moveAfter && before ? { edit: moveAfter(placeOf(node)), to: { after: node.node_id } } : undefined;
+    const afterIt = moveAfter && before ? { edit: moveAfter(places.placeOf(node)), to: { after: node.node_id } } : undefined;
     const last = before ? under(around.parent) ?? afterIt : undefined;
     return {
       before: before?.(node),
@@ -207,7 +209,7 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
     ...(views.client(editing.api, node.file_named_by_tools, node.path).edits.moveBefore ? {
       draggable: true,
       onDragStart: (event: DragEvent) => {
-        draggedNow = { ...placeOf(node), type: node.type, node_id: node.node_id };
+        draggedNow = { file: node.file_named_by_tools, read_path: node.path, type: node.type, node_id: node.node_id };
         event.dataTransfer.setData(DRAGGED, JSON.stringify(draggedNow));
       },
       onDragEnd: dragEnded,
@@ -244,9 +246,10 @@ function areaDropping(children: NodeData[], editing: NodeEditing, show: (drop: N
   const moveFor = (dragged: Dragged | null): DropMove | null => {
     const first = dragged ? children.find((each) => each.type === dragged.type) : undefined;
     const movedViews = dragged && first && first.node_id !== dragged.node_id ? editing.views.ofType(dragged.type) : null;
-    const edits = dragged && movedViews?.client(editing.api, dragged.file, dragged.read_path).edits;
+    const now = dragged && editing.sending.places.named(dragged);
+    const edits = now && movedViews?.client(editing.api, now.file, now.read_path).edits;
     const moveBefore = edits ? edits.moveBefore?.bind(edits) : undefined;
-    return moveBefore && first ? { edit: moveBefore(placeOf(first)), to: { before: first.node_id } } : null;
+    return moveBefore && first ? { edit: moveBefore(editing.sending.places.placeOf(first)), to: { before: first.node_id } } : null;
   };
   return {
     onDragOver: (event: DragEvent) => {

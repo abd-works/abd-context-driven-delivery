@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { NodeKind, NodePlace } from '@cdd/cdd-node-kinds';
+import type { NodeKind } from '@cdd/cdd-node-kinds';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import type { PracticeNodeViewProps } from '@cdd/harness/graph/node-view';
 
@@ -40,8 +40,4 @@ export class NodeGraphViews {
     if (!this.of(node)) return null;
     return this.#byType.get(node.type)?.baseView ?? null;
   }
-}
-
-export function placeOf(node: NodeData): NodePlace {
-  return { file: node.file_named_by_tools, read_path: node.path };
 }

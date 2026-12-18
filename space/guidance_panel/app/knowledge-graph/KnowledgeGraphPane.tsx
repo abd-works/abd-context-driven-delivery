@@ -89,6 +89,9 @@ function sentAndShown(filter: { current: ExplorerFilter }, nodes: ChosenNodes): 
       void nodes.readAgain();
       return answer;
     },
+    get places() {
+      return filter.current.places;
+    },
   };
 }
 

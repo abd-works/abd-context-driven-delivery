@@ -26,6 +26,9 @@ export interface EditSending<Shown> {
   // when given, says said(answer) beside Saved, when given, and the view reads again; when send fails, takes the
   // drawing back and throws the failure.
   sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>, said?: AnswerSaid<T>): Promise<T>;
+  // Where the graph names each node the page edits now, as the answers to its edits gave it: one record for the page,
+  // so every pane that sends through it names a node's next edit at the path the last answer gave, whichever pane made it.
+  readonly places: NodePlaces;
 }
 
 // The same drawing, for an edit that draws nothing, such as one made where no tree shows, or one whose answer is the
@@ -70,6 +73,7 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
   #notes: string[] = [];
   // The edits sent so far, one after another, when they are sent in order: the next is sent once this settles.
   #sending: Promise<unknown> = Promise.resolve();
+  readonly places = new NodePlaces();
 
   // shown is told what to show and what the pane says of the edits, each time either changes; carried says what a read
   // keeps of the drawings on it, and order when each edit is sent.
@@ -106,8 +110,12 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
     if (started.number < this.#readShown) return this.abandoned(started);
     this.#readsOut.delete(started.number);
     this.#readShown = started.number;
+    // A read holding every edit names every node where the graph does, so the places the answers gave are let go; while
+    // an edit is drawn on it, one unanswered or answered after the read started, they stay.
+    const holdsEveryEdit = this.#drawn.every((each) => each.answeredAt !== null && each.answeredAt <= started.answersBefore);
     this.#read = this.carried(this.#answeredSince(read, started), this.#drawnOnRead());
     this.#letGo();
+    if (holdsEveryEdit) this.places.readAgain();
     this.#show();
   }
 
@@ -226,6 +234,11 @@ export class NodePlaces {
   // The page's own paths of the nodes it added, each named by the place its add made.
   #madeAt = new Set<string>();
 
+  // A node of the graph as a tree or a pane shows it, as its tools name it now (named).
+  placeOf(node: { file_named_by_tools: string; path: string }): NamedNode {
+    return this.named({ file: node.file_named_by_tools, read_path: node.path });
+  }
+
   // node as its tools name it now; NodeNotAdded when its add was refused.
   named(node: NamedNode): NamedNode {
     const now = this.#now.get(node.read_path);
@@ -247,9 +260,9 @@ export class NodePlaces {
 
   // The tree read again: it shows every node where the graph names it, so no place a rename or a move gave is kept any
   // more. A node added keeps the place its add made at the page's own path, and an add refused stays refused, since no
-  // node read has the page's own path it was shown at, and a Retry of the add's move still names it by that path. A
-  // page calls it once a read lands with no edit of its still saving, which would name its node by a place the read
-  // does not hold.
+  // node read has the page's own path it was shown at, and a Retry of the add's move still names it by that path. The
+  // page's sending calls it once a read lands holding every edit (DrawnEdits.read), since an edit still drawn over the
+  // read would name its node by a place the read does not hold.
   readAgain(): void {
     for (const [path, now] of this.#now) if (now && !this.#madeAt.has(path)) this.#now.delete(path);
   }
@@ -266,11 +279,12 @@ export class NodePlaces {
   }
 
   // The node shown at path as the graph answered an edit made on it, (EditAnsweredData.changed of the first edit): named
-  // there from now on, with every node under it. Answers where it was and where it is now, or null when it kept its path.
-  answered(node: NamedNode, answer: BatchAnsweredData): { from: string; to: string } | null {
-    const changed = answer.edits[0]?.changed[0]?.entry.node;
+  // there from now on, with every node under it. Answers where it was and where it is now, or null when it kept its path
+  // or nothing answered.
+  answered(path: string, answer: BatchAnsweredData | null): { from: string; to: string } | null {
+    const changed = answer?.edits[0]?.changed?.[0]?.entry.node;
     if (!changed) return null;
-    return this.movedTo(node.read_path, { file: changed.file_named_by_tools, read_path: changed.path });
+    return this.movedTo(path, { file: changed.file_named_by_tools, read_path: changed.path });
   }
 
   // The node shown at path moved to to: named there from now on, with every node under it.
@@ -284,7 +298,7 @@ export class NodePlaces {
 
   // The node the add shown at path made, as the answer's made names it; none when the answer made none.
   made(path: string, answer: BatchAnsweredData): NamedNode | null {
-    const made = answer.edits[0]?.made[0]?.entry.node;
+    const made = answer.edits[0]?.made?.[0]?.entry.node;
     if (!made) return null;
     const node = { file: made.file_named_by_tools, read_path: made.path };
     this.#now.set(path, node);

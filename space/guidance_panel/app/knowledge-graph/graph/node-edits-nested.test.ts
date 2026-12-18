@@ -8,7 +8,6 @@ import { ExplorerTrees } from '../../shared/graph/explorer-trees';
 import { moved, removed, renamed } from './node-edits';
 import type { NodeEditing } from './node-graph-view';
 import { NodeGraphViews } from './node-graph-views';
-import { placeOf } from './node-graph-views';
 
 // Card f997629e01a8: the Knowledge Graph names each edit by the path the graph gave the node, as the Story UI does
 // (story-map-client.spec.tsx, an epic nested two deep). The fixture is the epic Pick Books nested two deep, under Sell
@@ -85,12 +84,20 @@ describe('an epic nested two deep, renamed in the Knowledge Graph, the graph ans
     });
   });
 
+  describe('with the story under it still drawn as it was read', () => {
+    it('should draw the story where it was read, the page\'s sending naming it under the epic\'s new path', async () => {
+      const { editing, story } = await renamedEpic();
+      expect([story('add-book-to-cart').path, editing.sending.places.placeOf(story('add-book-to-cart')).read_path]).toEqual(['sell-books/fill-cart/pick-books/add-book-to-cart', 'sell-books/fill-cart/choose-books/add-book-to-cart']);
+    });
+  });
+
   describe('with a story under it then moved after the other', () => {
     it('should name both stories at their whole paths under the epic\'s new one', async () => {
       const { editing, posted, story } = await renamedEpic();
       const dragged = story('add-book-to-cart');
-      const edits = editing.views.of(dragged)!.client(editing.api, dragged.file_named_by_tools, dragged.path).edits;
-      await moved(editing, dragged, edits.moveAfter!(placeOf(story('gift-a-book'))), { after: story('gift-a-book').node_id });
+      const now = editing.sending.places.placeOf(dragged);
+      const edits = editing.views.of(dragged)!.client(editing.api, now.file, now.read_path).edits;
+      await moved(editing, { ...dragged, read_path: dragged.path }, edits.moveAfter!(editing.sending.places.placeOf(story('gift-a-book'))), { after: story('gift-a-book').node_id });
       expect(posted.at(-1)!.arguments).toEqual({ file: FILE, read_path: 'sell-books/fill-cart/choose-books/add-book-to-cart', other: { file: FILE, read_path: 'sell-books/fill-cart/choose-books/gift-a-book' } });
     });
   });
