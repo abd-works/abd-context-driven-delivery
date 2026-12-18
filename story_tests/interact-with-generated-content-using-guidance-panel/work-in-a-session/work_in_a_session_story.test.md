@@ -370,7 +370,7 @@ Intended (the person, 2026-12-10, "they now are rendering according to that sess
 | Content Viewer | the files of checkout-flow's worktree |
 | Knowledge Graph app | the graph of checkout-flow's worktree |
 | Story UI | the story map in checkout-flow's worktree |
-| Story Explorer | the stories and scenarios in checkout-flow's worktree |
+| Node Editor | the node chosen last, read from the graph of checkout-flow's worktree |
 
 #### Scenario: Every pane follows the session the Person switches to
 
@@ -382,4 +382,4 @@ Intended (the person, 2026-12-10, "they now are rendering according to that sess
 
 *Given* checkout-flow is the active session  
 *When* the Person turns Active session only off in the guidance panel  
-*Then* the File Explorer, the Content Viewer, the Knowledge Graph app, the Story UI and the Story Explorer show the main checkout *C:\dev\shop*
+*Then* the File Explorer, the Content Viewer, the Knowledge Graph app, the Story UI and the Node Editor show the main checkout *C:\dev\shop*

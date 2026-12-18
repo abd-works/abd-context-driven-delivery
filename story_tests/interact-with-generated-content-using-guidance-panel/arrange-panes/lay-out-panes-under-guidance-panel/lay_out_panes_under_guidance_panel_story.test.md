@@ -15,7 +15,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 - [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage): the one page the CDD UIs open in, the guidance panel's pane across the top and every other UI a pane below it.
 - [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel): the pane across the top that holds the session, the guidance selection, the panes' switches, the chat, the apps and the version.
-- [pane](../../../../harness/panes/.context/panes-model.md#pane): one UI under the panel, drawn from its own folder of the one master app: the board, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app or the Story Explorer.
+- [pane](../../../../harness/panes/.context/panes-model.md#pane): one UI under the panel, drawn from its own folder of the one master app: the Story UI, the Knowledge Graph app, the File Explorer, the Content Viewer or the Node Editor.
 - [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout): the project's panes, which are on, their order and shares of the row, which are stacked, which is the parent and which follow it.
 - [session](../../../../space/session/.context/session-model.md#session): the work the page shows; its version moves at every change to what the panes show, the one notice every pane follows.
 
@@ -44,12 +44,12 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 | pane layout | example | panes on, left to right, with their share of the row | panes off | stacked | parent | following the parent |
 | --- | --- | --- | --- | --- | --- | --- |
-| pane layout | three panes on | board 0.4, Story UI 0.3, Knowledge Graph app 0.3 | File Explorer, Content Viewer, Story Explorer | none | none | none |
-| pane layout | every pane off | none | board, Story UI, Knowledge Graph app, File Explorer, Content Viewer, Story Explorer | none | none | none |
-| pane layout | Story UI off | board 0.4, Knowledge Graph app 0.3 | Story UI, File Explorer, Content Viewer, Story Explorer | none | none | none |
-| pane layout | board and graph halves | board 0.5, Knowledge Graph app 0.5 | Story UI, File Explorer, Content Viewer, Story Explorer | none | none | none |
-| pane layout | explorer and viewer side by side | board 0.6, File Explorer 0.2, Content Viewer 0.2 | Story UI, Knowledge Graph app, Story Explorer | none | none | none |
-| pane layout | viewer stacked on explorer | board 0.6, File Explorer with Content Viewer 0.4 | Story UI, Knowledge Graph app, Story Explorer | Content Viewer below File Explorer | none | none |
+| pane layout | three panes on | Story UI 0.3, Knowledge Graph app 0.4, File Explorer 0.3 | Content Viewer, Node Editor | none | none | none |
+| pane layout | every pane off | none | Story UI, Knowledge Graph app, File Explorer, Content Viewer, Node Editor | none | none | none |
+| pane layout | Story UI off | Knowledge Graph app 0.4, File Explorer 0.3 | Story UI, Content Viewer, Node Editor | none | none | none |
+| pane layout | graph and explorer halves | Knowledge Graph app 0.5, File Explorer 0.5 | Story UI, Content Viewer, Node Editor | none | none | none |
+| pane layout | explorer and viewer side by side | Knowledge Graph app 0.6, File Explorer 0.2, Content Viewer 0.2 | Story UI, Node Editor | none | none | none |
+| pane layout | viewer stacked on explorer | Knowledge Graph app 0.6, File Explorer with Content Viewer 0.4 | Story UI, Node Editor | Content Viewer below File Explorer | none | none |
 
 ### Behaviors
 

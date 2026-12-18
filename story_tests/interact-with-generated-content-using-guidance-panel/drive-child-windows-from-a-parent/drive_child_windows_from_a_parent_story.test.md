@@ -87,12 +87,12 @@ The person names one pane as the parent; the panes that follow it show what is s
 | --- | --- | --- | --- |
 | the Knowledge Graph app | the Content Viewer | the class GuidancePanel | `space/guidance_panel/.context/guidance-panel-model.md` at the heading GuidancePanel |
 | the File Explorer | the Content Viewer | the file `.context/story-map.md` | `.context/story-map.md` from its title, Story Map — Context-Driven Delivery Framework |
-| the Story Explorer | the mockup | the scenario Turn a pane on from the panel | the guidance page as that scenario starts: the Story UI and the Knowledge Graph app on, the File Explorer, the Content Viewer and the Node Editor off |
-| the Story UI | the mockup | the story Toggle Formats | the guidance panel with its format filter, the screen that shows Toggle Formats |
-| the Story Explorer | the Content Viewer | the step "the session's selection holds the story Toggle Formats" | `space/session/.context/session-model.md` at the heading Session, the class the step names |
+| the Knowledge Graph app | the Node Editor | the scenario Turn a pane on from the panel | the scenario Turn a pane on from the panel, to edit as the Stories practice edits it |
+| the File Explorer | the Node Editor | the story Toggle Formats | the story Toggle Formats, to edit as the Stories practice edits it |
+| the Knowledge Graph app | the Content Viewer | the step "the session's selection holds the story Toggle Formats" | `space/session/.context/session-model.md` at the heading Session, the class the step names |
 | the Knowledge Graph app | the Story UI | the story Toggle Formats | the epic Filter All UIs By Format at Toggle Formats, beside Keep Chosen Formats Across Actions |
 | the Knowledge Graph app | the File Explorer | the story Toggle Formats | `.context/story-map.md` marked at line 1785, the file that holds Toggle Formats |
-| the Knowledge Graph app | the Story Explorer | the story Toggle Stages | Toggle Stages under the epic Filter All UIs By Stage And Fidelity |
+| the File Explorer | the Knowledge Graph app | the story Toggle Stages | Toggle Stages, marked, under the epic Filter All UIs By Stage And Fidelity |
 | the File Explorer | the Knowledge Graph app | the file `.context/story-map.md` | the epics `.context/story-map.md` holds, marked, under the Story Map opened to them |
 
 
