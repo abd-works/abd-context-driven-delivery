@@ -128,7 +128,7 @@ export class WindowSync {
     const asks = new ReadInTurn(ask, FOLLOW_EVERY_MILLISECONDS, followedAgainAfter, this.page);
     this.asks = asks;
     void asks.asked();
-    const leave = () => void (this.id && this.windows.leave(this.id));
+    const leave = () => void this.left();
     window.addEventListener('pagehide', leave);
     return () => {
       window.removeEventListener('pagehide', leave);
@@ -136,6 +136,18 @@ export class WindowSync {
       if (this.asks === asks) this.asks = null;
       leave();
     };
+  }
+
+  // Leaves the other windows, as a pane turned off or a page closed does. A leave the hub does not answer, as while the
+  // cdd server restarts, is told to nobody: the window is going, and the hub closes a window that stops asking by
+  // itself (WINDOW_CLOSED_AFTER_SECONDS), where a server started again holds no window at all.
+  private async left(): Promise<void> {
+    if (!this.id) return;
+    try {
+      await this.windows.leave(this.id);
+    } catch {
+      return;
+    }
   }
 
   // A person selected nodes or files in this window.

@@ -204,6 +204,31 @@ describe('a window joining its project', () => {
       await vi.advanceTimersByTimeAsync(untilFailed(3));
       expect(hub.joins()).toBe(3);
     });
+
+    // Card 17d7688e8ff0: a pane turned off, or a page closed, while the server did not answer left its leave's failure
+    // unhandled on the page. The hub closes a window that stops asking by itself (WINDOW_CLOSED_AFTER_SECONDS).
+    describe('and is stopped', () => {
+      let unhandled: unknown[];
+      const heard = (reason: unknown) => void unhandled.push(reason);
+
+      beforeEach(async () => {
+        unhandled = [];
+        process.on('unhandledRejection', heard);
+        leave();
+        leave = () => {};
+        // Node tells an unhandled rejection once the tasks queued with it have run: a real timer's turn later.
+        vi.useRealTimers();
+        await new Promise((settled) => setTimeout(settled, 0));
+      });
+
+      afterEach(() => {
+        process.off('unhandledRejection', heard);
+      });
+
+      it('should leave no failure of its leave unhandled on the page, and say nothing of it', () => {
+        expect([hub.calls.at(-1)?.path, unhandled, failures]).toEqual(['/windows/leave', [], []]);
+      });
+    });
   });
 
   describe('that the cdd server restarts after the window joined', () => {
