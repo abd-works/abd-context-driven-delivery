@@ -15,11 +15,13 @@ import type { MissedEdits } from './missed-edits';
 // the session.
 export type NodeChanged = { practice: string; path: string; path_after: string | null };
 
-// The reads of the session's graph a tree makes: its roots for the files listed, kept to a filter, one node's branch for
-// the same files and filter, null when the graph no longer holds that node, and how many violations each node counts.
+// The reads of the session's graph a tree makes: its roots for the files listed, kept to a filter, with the nodes page,
+// the page reading them, shows open, each with the entries below it; one node's branch for the same files and filter,
+// null when the graph no longer holds that node, which the page it is opened on (openedOn) shows open from then on; and
+// how many violations each node counts.
 export interface TreeReads {
-  graphTrees(paths: string[], filter: Record<string, unknown>): Promise<unknown>;
-  graphBranch(nodeId: string, paths: string[], filter: Record<string, unknown>): Promise<ExplorerEntryData | null>;
+  graphTrees(paths: string[], filter: Record<string, unknown>, page?: string): Promise<unknown>;
+  graphBranch(nodeId: string, paths: string[], filter: Record<string, unknown>, openedOn?: string): Promise<ExplorerEntryData | null>;
   graphViolationTotals(nodeIds: string[]): Promise<Record<string, number> | null>;
 }
 
@@ -35,9 +37,10 @@ export type TreeReadProgress = { isReading: boolean; log: string[] };
 // How often a whole read under way asks the cdd server what it is doing, in milliseconds.
 const PROGRESS_EVERY = 400;
 
-// What a whole read said of the session's graph besides its trees: why it was read whole again, and how many of the
-// files listed it has not read yet.
-export type TreeReadSaid = { trees: ExplorerEntryData[]; rebuiltBecause: string; filesWaiting: number };
+// What a whole read said of the session's graph besides its trees: why it was read whole again, how many of the files
+// listed it has not read yet, the page it was read for, none for no page, and the id of each node that page shows open,
+// null when the session did not say, as a cdd server older than the page does not.
+export type TreeReadSaid = { trees: ExplorerEntryData[]; rebuiltBecause: string; filesWaiting: number; page: string; openNodeIds: string[] | null };
 
 // What a failed read is told to: the page's failures, shown on the guidance panel's error icon and sent to the chat.
 export type TreeFailed = (reason: string, doing: string) => void;
@@ -47,6 +50,8 @@ export type TreeFailed = (reason: string, doing: string) => void;
 // and that the last read out landed.
 export interface TreeReadingHeld {
   wanted(): TreeReadWith | null;
+  // The page a whole read is made for, which the session answers the open nodes of: the first pane shown that names one.
+  page(): string;
   hasPanes(): boolean;
   isShown(): boolean;
   failed: TreeFailed;
@@ -65,15 +70,16 @@ export interface TreeTaken {
 // The trees session.graph_trees answered, or none for no answer; an answer that names no trees throws, saying what it
 // answered, so a broken answer is told and never shown as an empty graph.
 // What a whole read says once the tree it was out for was let go: no trees, since it holds none.
-const NOTHING_HELD: TreeReadSaid = Object.freeze({ trees: [], rebuiltBecause: '', filesWaiting: 0 });
+const NOTHING_HELD: TreeReadSaid = Object.freeze({ trees: [], rebuiltBecause: '', filesWaiting: 0, page: '', openNodeIds: null });
 
-export function treesAnswered(answer: unknown): TreeReadSaid {
-  if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '', filesWaiting: 0 };
-  const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown; files_waiting?: unknown };
+export function treesAnswered(answer: unknown, page = ''): TreeReadSaid {
+  if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '', filesWaiting: 0, page, openNodeIds: null };
+  const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown; files_waiting?: unknown; open_node_ids?: unknown };
   if (!Array.isArray(answered.trees)) throw new Error(`session.graph_trees answered no trees: ${JSON.stringify(answer)}`);
   const rebuiltBecause = typeof answered.rebuilt_because === 'string' ? answered.rebuilt_because : '';
   const filesWaiting = Array.isArray(answered.files_waiting) ? answered.files_waiting.length : 0;
-  return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause, filesWaiting };
+  const openNodeIds = page && Array.isArray(answered.open_node_ids) ? (answered.open_node_ids as string[]) : null;
+  return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause, filesWaiting, page, openNodeIds };
 }
 
 // The reads of one tree and when each is made. A want the trees held already answer, read for the same files and the
@@ -241,7 +247,7 @@ export class TreeReading {
     this.#out += 1;
     const started = this.drawn.reading();
     try {
-      const said = await (own.#reading ?? Promise.resolve({ trees: own.trees.entries, rebuiltBecause: '', filesWaiting: 0 }));
+      const said = await (own.#reading ?? Promise.resolve({ ...NOTHING_HELD, trees: own.trees.entries }));
       const wanted = this.held.wanted();
       if (own.#shown === null || !taken.isStill() || wanted === null || !isSharedWith(wanted, own.#shown)) return await this.readWanted();
       this.#shown = own.#shown;
@@ -342,24 +348,28 @@ export class TreeReading {
     return { ...wanted, filter: { ...wanted.filter, types: [...chosen, ...heldTypes.filter((type) => !chosen.includes(type))] } };
   }
 
-  // Reads the trees whole for readWith, with every branch the trees held, while isStill says the panes still want that
-  // read; answers what the read said, or null when they wanted another read by the time it answered, which is then
-  // made. readWith null reads nothing and shows no trees. A whole read asked once the edits seen through then had come
-  // lets go of them, and of the entries stale since. A read out when the tree was let go is dropped, saying no trees.
+  // Reads the trees whole for readWith, for the page the panes show them on, with every branch the trees held that the
+  // answer did not open already, while isStill says the panes still want that read; answers what the read said, or null
+  // when they wanted another read by the time it answered, which is then made. readWith null reads nothing and shows no
+  // trees. A whole read asked once the edits seen through then had come lets go of them, and of the entries stale since.
+  // A read out when the tree was let go is dropped, saying no trees.
   async read(readWith: TreeReadWith | null, isStill: () => boolean): Promise<TreeReadSaid | null> {
     const started = this.drawn.reading();
     const asked = this.missed.seen;
     const answers = this.#answers;
     const lettings = this.#lettings;
+    const page = this.held.page();
     try {
       const reads = this.reads();
-      const said = treesAnswered(readWith ? await reads.graphTrees(readWith.paths, readWith.filter) : null);
-      const branches = readWith ? await Promise.all(this.trees.branchesHeld.map((nodeId) => reads.graphBranch(nodeId, readWith.paths, readWith.filter))) : [];
+      const said = treesAnswered(readWith ? await reads.graphTrees(readWith.paths, readWith.filter, page || undefined) : null, page);
+      const answered = new ExplorerTrees(said.trees);
+      const leftOut = this.trees.branchesHeld.filter((nodeId) => !isOpenedIn(answered, nodeId));
+      const branches = readWith ? await Promise.all(leftOut.map((nodeId) => reads.graphBranch(nodeId, readWith.paths, readWith.filter))) : [];
       if (lettings !== this.#lettings) return NOTHING_HELD;
       if (!isStill()) return null;
       this.#shown = readWith;
       this.#answersShown = answers;
-      this.drawn.read(branches.reduce((read, branch) => (branch ? read.withBranch(branch) : read), new ExplorerTrees(said.trees)), started);
+      this.drawn.read(branches.reduce((read, branch) => (branch ? read.withBranch(branch) : read), answered), started);
       this.missed.heldThrough(asked);
       for (const [nodeId, seen] of this.#stale) if (seen <= asked) this.#stale.delete(nodeId);
       return said;
@@ -400,14 +410,14 @@ export class TreeReading {
     return `${keyOf(wanted)}\n${this.#answers}`;
   }
 
-  // The entries a closed entry left out, read with what the trees were read with, put in its place. An answer is
-  // dropped when it started before the trees shown now were read (DrawnEdits.readInto), or when the trees were read
-  // with another filter or files since.
-  async openBranch(nodeId: string): Promise<void> {
+  // The entries a closed entry left out, read with what the trees were read with, put in its place; openedOn, the page
+  // the person opened it on, shows it open from then on. An answer is dropped when it started before the trees shown
+  // now were read (DrawnEdits.readInto), or when the trees were read with another filter or files since.
+  async openBranch(nodeId: string, openedOn?: string): Promise<void> {
     const started = this.drawn.reading();
     try {
       const current = this.#shown;
-      const branch = current && (await this.reads().graphBranch(nodeId, current.paths, current.filter));
+      const branch = current && (await this.reads().graphBranch(nodeId, current.paths, current.filter, openedOn));
       if (branch && current === this.#shown) this.drawn.readInto((trees) => trees.withBranch(branch), started);
     } catch (cause) {
       this.held.failed(reasonOf(cause), `Opening ${nodeId} in ${this.pane}`);
@@ -526,6 +536,12 @@ export function entriesToReadAgain(trees: ExplorerTrees, changed: NodeChanged[],
     }
   }
   return [...found];
+}
+
+// Whether trees answered the entry of nodeId with every entry below it, as a page's open node comes with a whole read.
+function isOpenedIn(trees: ExplorerTrees, nodeId: string): boolean {
+  const opened = trees.entryOf(nodeId);
+  return opened !== null && opened.children.length > 0 && opened.children_left_out === 0;
 }
 
 // The entry the trees show nodeId under, placed there; null for a root or an entry the trees do not show.

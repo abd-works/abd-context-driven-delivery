@@ -81,8 +81,9 @@ describe('the edits a tree of nodes missed while hidden (MissedEdits)', () => {
       reads.out.shift()?.();
       await readOut;
       await settled();
-      // The read's own reads of the branches held, then the entry the missed edit changed, read again once it lands.
-      expect(reads.asked).toEqual(['graph_branch id:sell-books', 'graph_branch id:sell-books/fill-cart', 'graph_branch id:sell-books/fill-cart']);
+      // No branch held is read with the read, since its answer holds each whole; then the entry the missed edit changed,
+      // read again once it lands.
+      expect(reads.asked).toEqual(['graph_branch id:sell-books/fill-cart']);
     });
 
     it('should drop on a read the edits it missed before that read asked, since the read holds them', async () => {

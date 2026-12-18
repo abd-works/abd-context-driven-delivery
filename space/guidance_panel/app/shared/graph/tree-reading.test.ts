@@ -35,6 +35,46 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
     });
   });
 
+  describe('read for a page', () => {
+    it('should read the trees for the page of the first pane shown that names one, and say the nodes it shows open', async () => {
+      const reads = new FakeReads();
+      reads.openNodeIds = ['id:sell-books'];
+      let shown = ExplorerTrees.NONE;
+      const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, () => undefined, 'the tree');
+      const readWith = { filter: {}, paths: ['story-map.md'] };
+      tree.joinedBy({ wanted: () => readWith, isShown: () => false, page: 'file-explorer', readsWhole: async (reading) => void (await reading) });
+      tree.joinedBy({ wanted: () => readWith, page: 'knowledge-graph', readsWhole: async (reading) => void (await reading) });
+      const said = await tree.readWanted();
+      expect([reads.asked, said.page, said.openNodeIds]).toEqual([['graph_trees for knowledge-graph'], 'knowledge-graph', ['id:sell-books']]);
+    });
+
+    it('should say no open nodes when the session did not say them, as a cdd server older than the page does not', async () => {
+      const reads = new FakeReads();
+      let shown = ExplorerTrees.NONE;
+      const tree = new NodeTree(new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees)), () => shown, () => reads, () => undefined, 'the tree');
+      const readWith = { filter: {}, paths: ['story-map.md'] };
+      tree.joinedBy({ wanted: () => readWith, page: 'knowledge-graph', readsWhole: async (reading) => void (await reading) });
+      expect((await tree.readWanted()).openNodeIds).toBeNull();
+    });
+
+    it('should read a branch opened on a page for that page', async () => {
+      const reads = new FakeReads({ 'id:sell-books/check-out': entry('sell-books/check-out', [entry('sell-books/check-out/pay')]) });
+      const { tree } = await treeRead(reads);
+      await tree.openBranch('id:sell-books/check-out', 'knowledge-graph');
+      expect(reads.asked).toEqual(['graph_branch id:sell-books/check-out on knowledge-graph']);
+    });
+
+    it('should read again no branch held that the whole read answered open', async () => {
+      const reads = new FakeReads({ 'id:sell-books/check-out': entry('sell-books/check-out', [entry('sell-books/check-out/pay')]) });
+      const { tree } = await treeRead(reads);
+      await tree.openBranch('id:sell-books/check-out');
+      reads.trees = [entry('', [entry('sell-books', [entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-book')]), entry('sell-books/check-out', [entry('sell-books/check-out/pay')])])])];
+      reads.asked.length = 0;
+      await tree.read({ filter: { types: ['Story'] }, paths: ['story-map.md'] }, () => true);
+      expect(reads.asked).toEqual(['graph_trees']);
+    });
+  });
+
   describe('a branch opened', () => {
     it('should read the branch once, when first opened, and put it in its place', async () => {
       const reads = new FakeReads({ 'id:sell-books/check-out': entry('sell-books/check-out', [entry('sell-books/check-out/pay')]) });
@@ -49,7 +89,8 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       await tree.openBranch('id:sell-books/check-out');
       reads.asked.length = 0;
       await tree.read({ filter: {}, paths: ['story-map.md'] }, () => true);
-      expect([reads.asked, shown().nodeOf('id:sell-books/check-out/pay')?.name]).toEqual([['graph_trees', 'graph_branch id:sell-books', 'graph_branch id:sell-books/fill-cart', 'graph_branch id:sell-books/check-out'], 'pay']);
+      // sell-books and fill-cart came with their entries in the answer, so only check-out, left out there, is read again.
+      expect([reads.asked, shown().nodeOf('id:sell-books/check-out/pay')?.name]).toEqual([['graph_trees', 'graph_branch id:sell-books/check-out'], 'pay']);
     });
   });
 
@@ -141,7 +182,7 @@ describe('the reading of a tree of nodes (TreeReading)', () => {
       await tree.readWanted();
       want.current = { ...STORIES, filter: { ...STORIES.filter, types: ['Scenario'] } };
       await tree.readWanted();
-      expect(graphTrees.mock.calls[1]).toEqual([['story-map.md'], { stages: ['scenarios'], types: ['Scenario', 'Story'] }]);
+      expect(graphTrees.mock.calls[1]).toEqual([['story-map.md'], { stages: ['scenarios'], types: ['Scenario', 'Story'] }, undefined]);
     });
 
     it('should read again once the read out lands, for a want changed while it was out that the trees do not hold', async () => {

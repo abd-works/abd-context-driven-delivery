@@ -205,6 +205,11 @@ export class ExplorerTrees {
   nodeOf(nodeId: string): NodeData | null {
     return found(this.entries, nodeId)?.node ?? null;
   }
+
+  // The entry of nodeId, with the entries below it as the trees hold them; none for a node the trees do not hold.
+  entryOf(nodeId: string): ExplorerEntryData | null {
+    return found(this.entries, nodeId);
+  }
 }
 
 // The node types the server keeps only as the way to the nodes below them, never by a filter's types: a practice's root

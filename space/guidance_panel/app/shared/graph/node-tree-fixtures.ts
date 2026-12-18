@@ -24,15 +24,18 @@ export const ROOTS = [entry('', [entry('sell-books', [entry('sell-books/fill-car
 // Error: the read fails), counting each call.
 export class FakeReads implements TreeReads {
   readonly asked: string[] = [];
+  // The trees a whole read answers, and the nodes it says the page read for shows open, none said when null.
+  trees: ExplorerEntryData[] = ROOTS;
+  openNodeIds: string[] | null = null;
   constructor(public branches: Record<string, ExplorerEntryData | null | Error> = {}) {}
 
-  async graphTrees(): Promise<unknown> {
-    this.asked.push('graph_trees');
-    return { trees: ROOTS };
+  async graphTrees(_paths?: string[], _filter?: Record<string, unknown>, page?: string): Promise<unknown> {
+    this.asked.push(page ? `graph_trees for ${page}` : 'graph_trees');
+    return this.openNodeIds === null ? { trees: this.trees } : { trees: this.trees, open_node_ids: this.openNodeIds };
   }
 
-  async graphBranch(nodeId: string): Promise<ExplorerEntryData | null> {
-    this.asked.push(`graph_branch ${nodeId}`);
+  async graphBranch(nodeId: string, _paths?: string[], _filter?: Record<string, unknown>, openedOn?: string): Promise<ExplorerEntryData | null> {
+    this.asked.push(openedOn ? `graph_branch ${nodeId} on ${openedOn}` : `graph_branch ${nodeId}`);
     const answer = this.branches[nodeId];
     if (answer instanceof Error) throw answer;
     return answer === undefined ? null : answer;

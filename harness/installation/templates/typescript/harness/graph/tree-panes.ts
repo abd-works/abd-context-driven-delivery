@@ -10,9 +10,11 @@ import { isSharedWith, joinedWant, type NodeChanged, type TreeFailed, type TreeR
 // none; whether it is shown now, always when it never says; what it counts on the trees, such as the rules the guidance
 // panel counts; what it does with a whole read of the trees the base makes, such as saying the pane reads until it lands;
 // what it shows of the trees and of the edits sent through them, each time either changes, for a tree the page holds;
-// and where its failures are told, when not where the tree's are.
+// where its failures are told, when not where the tree's are; and the page it is a pane of, such as knowledge-graph,
+// which the session keeps the open nodes of.
 export interface TreePane {
   wanted(): TreeReadWith | null;
+  page?: string;
   isShown?(): boolean;
   counted?(): string;
   readsWhole(reading: Promise<TreeReadSaid>): Promise<void>;
@@ -182,6 +184,11 @@ export class TreePanes<Changed extends NodeChanged> {
 
   isShown(): boolean {
     return this.shown().length > 0;
+  }
+
+  // The page a whole read is made for: that of the first pane shown that names one, none while none does.
+  page(): string {
+    return this.shown().find((pane) => pane.page)?.page ?? '';
   }
 
   // Whether any pane shows the tree from now on, shown or not.

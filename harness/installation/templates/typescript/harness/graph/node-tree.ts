@@ -49,6 +49,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     this.#panes = new TreePanes<Changed>(this);
     const held = {
       wanted: () => this.#panes.wanted(),
+      page: () => this.#panes.page(),
       hasPanes: () => this.#panes.hasPanes(),
       isShown: () => this.#panes.isShown(),
       failed: (reason: string, doing: string) => this.#panes.failed(reason, doing, this.fail),
@@ -270,9 +271,10 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     this.wantChecked();
   }
 
-  // The entries a closed entry left out, read and put in its place (TreeReading.openBranch).
-  openBranch(nodeId: string): Promise<void> {
-    return this.#reading.openBranch(nodeId);
+  // The entries a closed entry left out, read and put in its place, shown open on openedOn from then on
+  // (TreeReading.openBranch).
+  openBranch(nodeId: string, openedOn?: string): Promise<void> {
+    return this.#reading.openBranch(nodeId, openedOn);
   }
 
   // Reads again the entries that show the nodes an edit changed while a pane shows the tree; hidden, keeps the edit to
