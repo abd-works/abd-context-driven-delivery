@@ -62,9 +62,9 @@ SESSION_PARAMETER = (
 # The pattern overlays a call may name beside its guidance, as a command's overlays= word names them (``for_call``).
 OVERLAYS_PARAMETER = (
     "The pattern overlays to work with, comma separated, such as cdd_architecture, as a command's overlays= word "
-    "names them: they are chosen on the session first, and their rules are part of these instructions. An overlays= in "
-    "guidance comes first; with neither, the session keeps the overlays its ticket chose. A name that is no pattern of "
-    "the project is refused."
+    "names them: they are chosen on the session first, and their rules are part of these instructions. With none named, "
+    "or a value with no name in it, the session keeps the overlays its ticket chose. An overlays= typed in guidance "
+    "that names other overlays than this is refused, naming both, and so is a name that is no pattern of the project."
 )
 # The formats a call may name beside its guidance, as a command's format= word names them (``for_call``).
 FORMAT_PARAMETER = (
@@ -108,8 +108,10 @@ class GuidanceCommand:
     session_file: str = ""
     """The session.json the command is for; empty when it names none, so the call works in its chat's session."""
     overlays: tuple[str, ...] | None = None
-    """The patterns the command runs with; none when it names none, so the session keeps the overlays it has. A word
-    with nothing after it names no overlay, and clears them."""
+    """The patterns the command runs with; none when it names none, so the session keeps the overlays its ticket chose.
+    A word or an argument with no name in it, such as ``overlays=`` or ``" "``, names none too: an agent that sends an
+    empty value means nothing by it, and clearing the ticket's choice on it would drop the person's architecture without
+    a sign. The overlays are cleared on the ticket, where the person chose them."""
     formats: tuple[str, ...] = ()
     """The formats the command writes its fidelities in, each fidelity in those it writes."""
 
@@ -134,7 +136,7 @@ class GuidanceCommand:
             written,
             " ".join(rest) if len(rest) < len(words) else written,
             named[_SESSION_WORD] or "",
-            None if overlays is None else _names_in(overlays),
+            _overlays_in(overlays),
             _names_in(named[_FORMAT_WORD] or ""),
         )
 
@@ -155,15 +157,17 @@ class GuidanceCommand:
     def from_call(cls, arguments: Mapping[str, Any], read: Sequence[str]) -> GuidanceCommand:
         """The command a call sends: its guidance read as ``from_guidance`` reads it, with the words the call sends as
         arguments of their own among those the action reads (read): ``session``, ``overlays`` and ``format``, each taken
-        only where the guidance names none, since a word typed in the command comes first."""
+        only where the guidance names none, since a word typed in the command comes first. Overlays typed in the
+        guidance and sent as an argument must be the same: two that differ are refused, naming both (*OverlaysDisagree*),
+        since taking either would drop the other without a sign."""
         typed = cls.from_guidance(arguments.get("guidance"))
         sent = {name: arguments.get(name) for name in read}
-        overlays, formats = sent.get("overlays"), sent.get("format")
+        formats = sent.get("format")
         return cls(
             typed.written,
             typed.guidance,
             typed.session_file or _session_file_in(sent.get("session")),
-            typed.overlays if typed.overlays is not None or overlays is None else _names_in(overlays),
+            _overlays_agreed(typed.overlays, _overlays_in(sent.get("overlays"))),
             typed.formats or (_names_in(formats) if formats is not None else ()),
         )
 
@@ -172,6 +176,20 @@ def _names_in(sent: str | Sequence[str]) -> tuple[str, ...]:
     """The names a command word or a call argument holds: comma separated in text, or each entry of a list."""
     parts = sent.split(",") if isinstance(sent, str) else [part for entry in sent for part in str(entry).split(",")]
     return tuple(part.strip() for part in parts if part.strip())
+
+
+def _overlays_in(sent: str | Sequence[str] | None) -> tuple[str, ...] | None:
+    """The overlays a command word or a call argument names; none when it is not sent or holds no name, such as an empty
+    or blank value, so the session keeps the overlays its ticket chose."""
+    names = _names_in(sent) if sent is not None else ()
+    return names or None
+
+
+def _overlays_agreed(typed: tuple[str, ...] | None, sent: tuple[str, ...] | None) -> tuple[str, ...] | None:
+    """The overlays a call names, typed in its guidance or sent as an argument; refused when both name them and differ."""
+    if typed is not None and sent is not None and set(typed) != set(sent):
+        raise OverlaysDisagree(typed, sent)
+    return typed if typed is not None else sent
 
 
 def _each_once(named: list[tuple[str, ...]]) -> tuple[str, ...] | None:
@@ -212,6 +230,20 @@ class UnknownGuidance(ValueError):
         super().__init__(f"no practice or fidelity has the slug {word!r}; the slugs are {', '.join(slugs)}")
         self.word = word
         self.slugs = tuple(slugs)
+
+
+class OverlaysDisagree(ValueError):
+    """A call whose guidance types an ``overlays=`` word naming other overlays than its ``overlays`` argument, as an agent
+    that copies a typed command into both and edits one sends it. Neither is taken, since taking one drops the other
+    without a sign; the message names both, so the caller sends the overlays once."""
+
+    def __init__(self, typed: Sequence[str], sent: Sequence[str]) -> None:
+        super().__init__(
+            f"the guidance types overlays={','.join(typed)} but the overlays argument names {','.join(sent)}; "
+            "name the overlays once, in the overlays argument, or make the two the same"
+        )
+        self.typed = tuple(typed)
+        self.sent = tuple(sent)
 
 
 class GuidanceMappingUnreadable(ValueError):

@@ -57,7 +57,7 @@ Story map: [Deliver Work With Overlays](../../../.context/story-map.md#e-deliver
 | Source | Note |
 |--------|------|
 | User, 2026-11-14 | "select pattern overlay(s) for session" |
-| `harness/guidance_actions/guidance_actions.py` | `GuidanceCommand.overlays`: no word keeps the session's overlays; an empty word clears them |
+| `harness/guidance_actions/guidance_actions.py` | `GuidanceCommand.overlays`: no word, or a word with no name after it, keeps the session's overlays |
 | `harness/guidance_actions/guidance_actions.py:238` | an action run with the word chooses those overlays on the session first |
 
 #### Scenario: Choose the overlays a command names
@@ -77,13 +77,13 @@ Observed.
 *When* Claude Code generates stories-acceptance-tests with no overlays word
 *Then* checkout-flow's session still overlays lern_domain_driven
 
-#### Scenario: Clear the overlays with an empty overlays word
+#### Scenario: Keep the session's overlays when the overlays word is empty
 
 Observed.
 
 *Given* checkout-flow's session overlays ++lern_domain_driven++
 *When* Claude Code generates stories-acceptance-tests with overlays=
-*Then* checkout-flow's session overlays none
+*Then* checkout-flow's session still overlays lern_domain_driven
 
 #### Scenario: Choose a guidance overlay beside a stack pattern
 
@@ -161,7 +161,7 @@ Observed for every fidelity today.
 | Source | Note |
 |--------|------|
 | User, 2026-11-14 | "generate with overlay rules" |
-| `cdd_guidance/actions/generate/generate.py:28` | Generate adds `brief.overlay_rules()` to its instructions |
+| `harness/guidance_actions/guidance_actions.py` `rules_to_follow` | every action that hands the agent its rules adds `brief.overlay_rules()` to them, Generate and the actions built on it among them |
 | `harness/guidance_actions/guidance_actions.py:465` | each overlay's rules open with `## Pattern overlay: {name}` and hold its shared rules |
 
 #### Scenario: Add each chosen overlay's shared rules when generating
@@ -212,11 +212,25 @@ Intended. Evidence still missing: `SessionBrief.overlay_rules` adds every chosen
 *Then* the call is refused, naming the patterns the project works with  
   *And* checkout-flow's session still overlays none
 
-#### Scenario: Hold satisfy's agent to the overlays the ticket chose
+#### Scenario: Hold each action's agent to the overlays the ticket chose
 
 *Given* checkout-flow's session overlays cdd_architecture, chosen on its ticket  
-*When* the Agent satisfies stories-acceptance-tests with no overlays word  
+*When* the Agent satisfies, iterates, sketches, grills or diagnoses stories-acceptance-tests with no overlays word  
 *Then* the instructions hold a Pattern overlay: cdd_architecture section with its shared rules
+
+#### Scenario: Keep the ticket's overlays when the overlays value holds no name
+
+*Given* checkout-flow's session overlays cdd_architecture, chosen on its ticket  
+*When* the Agent generates stories-acceptance-tests sending an overlays value that is empty or only spaces, as an argument or typed as overlays=  
+*Then* the instructions hold a Pattern overlay: cdd_architecture section with its shared rules  
+  *And* checkout-flow's session still overlays cdd_architecture
+
+#### Scenario: Refuse a typed overlays word the overlays argument contradicts
+
+*Given* checkout-flow's session overlays none  
+*When* the Agent generates stories-acceptance-tests typed with overlays=lern_domain_driven, sending overlays cdd_architecture as an argument  
+*Then* the call is refused, naming lern_domain_driven and cdd_architecture  
+  *And* checkout-flow's session still overlays none
 
 ## Story: Validate With Overlay Rules
 

@@ -10,6 +10,19 @@
 
 from __future__ import annotations
 
+from expects import contain, equal, expect, raise_error
+
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns CDD ships
+from cdd_guidance.actions.diagnose.diagnose import Diagnose
+from cdd_guidance.actions.generate.generate import Generate
+from cdd_guidance.actions.grill_context.grill_context import GrillContext
+from cdd_guidance.actions.iterate.iterate import Iterate
+from cdd_guidance.actions.satisfy.satisfy import Satisfy
+from cdd_guidance.actions.sketch.sketch import Sketch
+from harness.agent_tools.tool_call import ToolCall
+from harness.guidance_actions.guidance_actions import OverlaysDisagree
+from harness.guidance_actions.spec_support.action_calls import ARCHITECTURE, FIDELITIES, answered, overlays_of, project_with_session
+from space.session.session import NotAPatternError
 from story_test import and_, given, scenario, story, then, when
 
 
@@ -30,12 +43,12 @@ with story("Select Pattern Overlays For Session"):
             pass
         with then("checkout-flow's session still overlays lern_domain_driven"):
             pass
-    with scenario("Clear the overlays with an empty overlays word"):
+    with scenario("Keep the session's overlays when the overlays word is empty"):
         with given("checkout-flow's session overlays lern_domain_driven"):
             pass
         with when("Claude Code generates stories-acceptance-tests with overlays="):
             pass
-        with then("checkout-flow's session overlays none"):
+        with then("checkout-flow's session still overlays lern_domain_driven"):
             pass
     with scenario("Choose a guidance overlay beside a stack pattern"):
         with given("checkout-flow's session overlays none"):
@@ -118,38 +131,65 @@ with story("Generate With Overlay Rules"):
             pass
     with scenario("Hold the agent to the overlays a command sends beside its guidance list"):
         with given("checkout-flow's session overlays none"):
-            raise NotImplementedError
+            self.project, _, self.session_file = project_with_session()
         with when("the Agent generates the guidance list stories-acceptance-tests and clean-engineering-code, sending the session and overlays cdd_architecture as arguments of their own"):
-            raise NotImplementedError
+            self.answer = answered(self.project, Generate, Generate.generate, {"guidance": FIDELITIES, "session": self.session_file, "overlays": "cdd_architecture"})
         with then("the instructions hold a Pattern overlay: cdd_architecture section with its shared rules"):
-            raise NotImplementedError
+            expect(self.answer).to(contain(ARCHITECTURE))
         with and_("checkout-flow's session overlays cdd_architecture"):
-            raise NotImplementedError
+            expect(overlays_of(self.project)).to(equal(["cdd_architecture"]))
     with scenario("Read the command's words in each guidance the agent lists"):
         with given("checkout-flow's session overlays none"):
-            raise NotImplementedError
+            self.project, _, self.session_file = project_with_session()
         with when("the Agent generates a guidance list whose entries are stories-acceptance-tests and clean-engineering-code, each followed by overlays=cdd_architecture and the session word"):
-            raise NotImplementedError
+            self.guidance = [f"{name} overlays=cdd_architecture session={self.session_file}" for name in FIDELITIES]
+            self.answer = answered(self.project, Generate, Generate.generate, {"guidance": self.guidance})
         with then("generate works on stories-acceptance-tests and clean-engineering-code"):
-            raise NotImplementedError
+            generate = Generate().for_call(ToolCall({"guidance": self.guidance}, self.project))
+            expect([item.slug for item in generate.listed()]).to(equal(["stories", "clean-engineering"]))
         with and_("the instructions hold a Pattern overlay: cdd_architecture section with its shared rules"):
-            raise NotImplementedError
+            expect(self.answer).to(contain(ARCHITECTURE))
     with scenario("Refuse an overlay no pattern of the project has"):
         with given("checkout-flow's session overlays none"):
-            raise NotImplementedError
+            self.project, _, self.session_file = project_with_session()
         with when("the Agent generates stories-acceptance-tests sending overlays cdd_architectur"):
-            raise NotImplementedError
+            self.call = ToolCall({"guidance": FIDELITIES, "session": self.session_file, "overlays": "cdd_architectur"}, self.project)
         with then("the call is refused, naming the patterns the project works with"):
-            raise NotImplementedError
+            expect(lambda: Generate().for_call(self.call)).to(raise_error(NotAPatternError, contain("the patterns are", "cdd_architecture")))
         with and_("checkout-flow's session still overlays none"):
-            raise NotImplementedError
-    with scenario("Hold satisfy's agent to the overlays the ticket chose"):
+            expect(overlays_of(self.project)).to(equal([]))
+    with scenario("Hold each action's agent to the overlays the ticket chose"):
         with given("checkout-flow's session overlays cdd_architecture, chosen on its ticket"):
-            raise NotImplementedError
-        with when("the Agent satisfies stories-acceptance-tests with no overlays word"):
-            raise NotImplementedError
+            self.project, session, self.session_file = project_with_session()
+            session.choose_overlays(["cdd_architecture"])
+        with when("the Agent satisfies, iterates, sketches, grills or diagnoses stories-acceptance-tests with no overlays word"):
+            arguments = {"guidance": FIDELITIES, "session": self.session_file}
+            self.answers = [answered(self.project, action, recipe, arguments) for action, recipe in ((Satisfy, Satisfy.satisfy), (Iterate, Iterate.iterate), (Sketch, Sketch.sketch), (GrillContext, GrillContext.grill))]
+            self.answers.append(str(Diagnose().tools["diagnose"].answer(ToolCall(arguments, self.project))))
         with then("the instructions hold a Pattern overlay: cdd_architecture section with its shared rules"):
-            raise NotImplementedError
+            expect([ARCHITECTURE in answer for answer in self.answers]).to(equal([True] * 5))
+    with scenario("Keep the ticket's overlays when the overlays value holds no name"):
+        with given("checkout-flow's session overlays cdd_architecture, chosen on its ticket"):
+            self.project, session, self.session_file = project_with_session()
+            session.choose_overlays(["cdd_architecture"])
+        with when("the Agent generates stories-acceptance-tests sending an overlays value that is empty or only spaces, as an argument or typed as overlays="):
+            sent = [{"guidance": FIDELITIES, "session": self.session_file, "overlays": value} for value in ("", "  , ")]
+            sent.append({"guidance": f"{' '.join(FIDELITIES)} session={self.session_file} overlays="})
+            self.answers = [answered(self.project, Generate, Generate.generate, arguments) for arguments in sent]
+        with then("the instructions hold a Pattern overlay: cdd_architecture section with its shared rules"):
+            expect([ARCHITECTURE in answer for answer in self.answers]).to(equal([True] * 3))
+        with and_("checkout-flow's session still overlays cdd_architecture"):
+            expect(overlays_of(self.project)).to(equal(["cdd_architecture"]))
+    with scenario("Refuse a typed overlays word the overlays argument contradicts"):
+        with given("checkout-flow's session overlays none"):
+            self.project, _, self.session_file = project_with_session()
+        with when("the Agent generates stories-acceptance-tests typed with overlays=lern_domain_driven, sending overlays cdd_architecture as an argument"):
+            guidance = f"{' '.join(FIDELITIES)} session={self.session_file} overlays=lern_domain_driven"
+            self.call = ToolCall({"guidance": guidance, "overlays": "cdd_architecture"}, self.project)
+        with then("the call is refused, naming lern_domain_driven and cdd_architecture"):
+            expect(lambda: Generate().for_call(self.call)).to(raise_error(OverlaysDisagree, contain("lern_domain_driven", "cdd_architecture")))
+        with and_("checkout-flow's session still overlays none"):
+            expect(overlays_of(self.project)).to(equal([]))
 
 with story("Validate With Overlay Rules"):
     with scenario("Judge the work against the overlays it was generated with"):

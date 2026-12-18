@@ -817,10 +817,10 @@ with description("the guidance command a board sends"):
         expect(self.command.formats).to(equal(("drawio", "markdown")))
 
     with context("that names no overlay after its word"):
-        with it("should hold no overlays, which clears the session's"):
+        with it("should name none, so the session keeps the overlays its ticket chose"):
             from harness.guidance_actions.guidance_actions import GuidanceCommand
 
-            expect(GuidanceCommand.from_guidance("stories overlays=").overlays).to(equal(()))
+            expect(GuidanceCommand.from_guidance("stories overlays=").overlays).to(equal(None))
 
     with context("that names none of the words"):
         with it("should leave the session's overlays as they are"):
