@@ -92,6 +92,18 @@ def _fidelity_format_kept(said: dict) -> FidelityFormat | None:
     return FidelityFormat(practice, fidelity, format_named_now(format))
 
 
+# The edits that move a node out of the file that held it into another, with what was made on it (issue 289).
+_MOVES_OUT_OF_FILE = frozenset({"move_to", "move_member_to", "move_scenarios_to", "move_story_tests", "move_shown_to"})
+
+
+def _changes_of(file: str, changes: list[NodeChange]) -> list[NodeChange]:
+    """Each of changes made on a node of file: the file its tools named it by, or one that wrote the node's own lines
+    in another format as it was made (``NodeChange.held_in``); every one of them when none names file, as for a file
+    that imports the node. One batch wrote member_lines.py's two members as gone from class_move.py (issue 289)."""
+    named = [change for change in changes if change.file == file or file in change.held_in.values()]
+    return named or changes
+
+
 def _taken_line(key: str, at: int) -> str:
     """The line of the log that keeps a change at, which the fidelity's format key names took while it waited."""
     practice, fidelity, format = key.split("/")
@@ -650,17 +662,19 @@ class ChangeLog:
 
     def _lines_kept(self, edit: EditInLog, only: str = "") -> None:
         """Keep the lines edit changed in each text file it has written, or in only: one that waits has them kept as it is
-        written. Nothing of an edit taken back, whose changes left the log."""
+        written, named by the changes of it made on a node of that file (``_changes_of``). Nothing of an edit taken
+        back, whose changes left the log. An edit that moves a node out of a file lets go there each earlier edit whose
+        lines it took out (``LinesOfEdits.wrote``)."""
         made_for = {write.at for write in edit.writes if write.at}
         changes = [*edit.changes, *(change for change in (self._changes or []) if change.position in made_for)]
         if not changes and edit.undoes is None:
             return
-        lines = []
+        lines, moves = [], any(change.operation in _MOVES_OUT_OF_FILE for change in changes)
         for file, writes in edit.files:
             written = Format.from_extension(Path(file).suffix)
             if (file == only if only else file not in edit.waits) and (written.is_code or written == "markdown"):
-                said = "; ".join(change.said for change in changes)
-                lines.append(self._lines_of_edits.wrote(edit.id, file, said, edit.branch, writes[0].before, writes[-1].after))
+                said = "; ".join(change.said for change in _changes_of(file, changes))
+                lines.append(self._lines_of_edits.wrote(edit.id, file, said, edit.branch, writes[0].before, writes[-1].after, moves))
         lines = [line for line in lines if line is not None]
         self._spent += sum(map(len, lines))
         self._written_lines(lines)

@@ -126,16 +126,21 @@ class LinesOfEdits:
     def __init__(self) -> None:
         self._by_file: dict[str, list[LinesOfEdit]] = {}
 
-    def wrote(self, edit: str, file: str, said: str, branch: str, before: str | None, after: str | None) -> str | None:
+    def wrote(self, edit: str, file: str, said: str, branch: str, before: str | None, after: str | None, moves: bool = False) -> str | None:
         """Keep what edit, made for the changes said names, changed in file, from before to after; an edit it undid there
         leaves with it, as once a class is renamed back. One that before was without already was taken out by somebody's
         save, not by this edit, so it stays to be told (``taken_out``). None when it changed no line and undid no edit, as one that makes
         an empty file taken away before does. A file it made is nobody's old
-        copy, and one that names no change, as one that takes another back, is kept none of."""
+        copy, and one that names no change, as one that takes another back, is kept none of. An edit that moves nodes
+        out of file (moves), as ``ooad-class.move_to`` does, lets go each earlier one whose lines it took out there too:
+        those lines are in the file it moved them to, so a save of file without what is left of them loses nothing of
+        it (issue 289)."""
         held = [each for each in self._by_file.get(file, ()) if each.is_kept]
         was, now = TextLines(before or ""), TextLines(after) if after is not None else None
         made = LinesOfEdit.between(edit, file, said, branch, was, now)
         undone = [each.edit for each in held if now is not None and each.is_undone_in(now) and not (before is not None and each.is_undone_in(was))]
+        if moves and now is not None:
+            undone += [each.edit for each in held if each.edit not in undone and not each.new.isdisjoint(was.lines - now.lines)]
         if made.is_empty and not undone:
             return None
         over = [each.edit for each in held if now is not None and each.edit not in undone and not each.over and each.is_in(was) and not each.is_in(now)]

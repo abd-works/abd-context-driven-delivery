@@ -5,6 +5,7 @@ from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import projects_closed
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject
 from harness.graph.waiting_shop_spec_support import CALLER, CARD, FILES, TASK, TASK_GO, Shop, held_open
 
 _RENAMED, _MEMBER = "change 1 (rename on work/job, name='Task')", "change 2 (rename_member on work/task, member='work/task/run', name='go')"
@@ -143,3 +144,43 @@ with description("files node tools edited, saved again from an editor") as self:
         with it("should tell the chat as the next server opens the graph, and nothing as the one after does"):
             expect((len(self.next.told), self.after_it.told)).to(equal((1, [])))
             expect(self.next.told[0]).to(contain(_RENAMED, _MEMBER))
+
+# Issue 289: after one graph.batch added MemberPlace beside ClassMove in class_move.py, gave it members, and gave
+# MemberLines two members in member_lines.py, then ooad-class.move_to took MemberPlace to member_place.py and the file
+# left was saved without the lines the move left, the chat was told every change of the batch was gone from class_move.py.
+_TWO_FILES = {**FILES, "work/clock.py": "class Clock:\n    def tick(self) -> None:\n        pass\n", CARD: FILES[CARD] + "\n## Clock\n\n------\n----\n+ tick(): None\n"}
+_JOB = "work/job.py"
+
+
+def _batch(shop: Shop, *edits: tuple[str, dict]) -> None:
+    shop.called("graph.batch", edits=[{"tool": tool, "arguments": arguments} for tool, arguments in edits])
+
+
+with description("a file one batch of node tools edited, with another file, saved again from an editor") as self:
+    with after.all:
+        projects_closed()
+
+    with context("with the text it had before the batch"):
+        with before.all:
+            self.shop = Shop(EditedProject(_TWO_FILES))
+            self.shop.callers
+            _batch(self.shop, ("ooad-class.new_member", {"file": _JOB, "read_path": "work/job", "declaration": "stop(): None"}),
+                   ("ooad-class.new_member", {"file": "work/clock.py", "read_path": "work/clock", "declaration": "wind(): None"}))
+            _saved(self.shop, _TWO_FILES, _JOB)
+
+        with it("should name only the change of the batch made on a node of that file"):
+            expect(len(self.shop.told)).to(equal(1))
+            expect(self.shop.told[0]).to(contain("stop(): None"))
+            expect(self.shop.told[0]).not_to(contain("wind(): None"))
+
+    with context("after a class the batch added there was moved to a file of its own by its tool"):
+        with before.all:
+            self.shop = Shop(EditedProject(_TWO_FILES))
+            self.shop.callers
+            _batch(self.shop, ("ooad-class.new_class_after", {"file": _JOB, "read_path": "work/job", "name": "Step", "description": "One step of a job."}),
+                   ("ooad-class.new_member", {"file": _JOB, "read_path": "work/step", "declaration": "halt(): None"}))
+            self.shop.called("ooad-class.move_to", file=_JOB, read_path="work/step", to="work/step.py")
+            _saved(self.shop, {_JOB: FILES[_JOB] + "\n\nX = 1\n"}, _JOB)
+
+        with it("should tell nothing, since the tool took the class out"):
+            expect(self.shop.told).to(be_empty)

@@ -155,3 +155,21 @@ with description("a file somebody saves after tools edited it") as self:
                 for line in lines:
                     read.take(json.loads(line))
                 expect([each.said for each in read.taken_out("map.md", _MAP, "main")]).to(equal(self.map.taken_out_by(_MAP)))
+
+
+_MOVE = '"""Moves."""\n\nfrom typing import Any\n\n\nclass ClassMove:\n    def made(self) -> Any:\n        return None\n'
+_ADDED = _MOVE.replace("from typing import Any\n", "from typing import Any\n\nfrom shop.lines import MemberLines\n") + '\n\nclass MemberPlace:\n    def after(self, code: MemberLines) -> None:\n        return None\n'
+
+
+# Issue 289: a batch added MemberPlace and its import to class_move.py; ooad-class.move_to took the class to a file of its
+# own and left the import; a save without the import was told as every change of the batch gone from class_move.py.
+with description("a file a tool's later edit took the lines of an earlier edit out of, then saved as it was before both"):
+    with before.all:
+        self.edits = LinesOfEdits()
+        moved = _ADDED.split("\n\nclass MemberPlace")[0] + "\n"
+        self.edits.wrote("batch", "class_move.py", "batch", "main", _MOVE, _ADDED)
+        self.edits.wrote("move", "class_move.py", "move", "main", _ADDED, moved, moves=True)
+        self.taken_out = [each.said for each in self.edits.taken_out("class_move.py", _MOVE, "main")]
+
+    with it("should tell nothing, since the move took the class and what was made on it to another file"):
+        expect(self.taken_out).to(be_empty)

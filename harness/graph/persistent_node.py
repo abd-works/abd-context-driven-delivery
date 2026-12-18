@@ -2091,10 +2091,13 @@ class PersistentNode(ModelNode):
         (``_drawn_in``), since it has nothing of the node to draw, as a story map's drawings hold no step; whether a
         drawing is left to draw it. Passed before the node is looked for again, a step renamed in a batch that then
         removed a step before it was looked for at the number the removal took from it, and every drawing was told as
-        failing on the scenarios file and kept the change waiting (issue 288)."""
+        failing on the scenarios file and kept the change waiting (issue 288). Only where the node's kind draws nothing of
+        the edit there too (*EditWrite* ``NOTHING``), as a story map's drawings draw no step: a drawing beside no file of
+        the node in hand may still draw it, as one beside a module's model document draws the class the module adds,
+        though the module is written in its module-context.md; it is drawn once the node is looked for."""
         log, left = self.persisted_on.changes, False
         for format in self._other_formats(drawings=True):
-            if self._drawn_in(format) is not None:
+            if self._drawn_in(format) is not None or self.writes_edit_in(format, change.operation) is not EditWrite.NOTHING:
                 left = True
                 continue
             self._passed_in([each for each in self.fidelity_formats_on(format) if not log.holds(each, change.position)], change.position)
