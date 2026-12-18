@@ -76,38 +76,35 @@ space.session:
             session.close: {type: cddMcpTool, publishedBy: McpInstallation}
             /close-session: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/close-session.md}
 
-      testedBy:                               # required of every CDD tool: its stories' tests, and only those.
-                                              # A Mamba spec beside the class is welcome and never required.
+      testedBy:                               # required of every CDD tool: a shared story, a domain story, and an e2e
+                                              # story when an app shows it. Each is a sub-type of the story, in code only.
         Switch Session:
-          type: story                         # the Stories node; its tests sit in its folder, mirroring the story map
+          type: cddSharedStory                # states each scenario once; names no route, no tool, no selector
+          is: stories.story
+          states: -> stories story "Switch Session"
           path: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session/
+          exists: false
           scenarios:
             Work on the ticket from a chat in its worktree:
-              type: scenario
-              invokes: -> space.session.Sessions.current   # as the test's comment names it; the step bodies are still empty
-          storyTests:
+              type: cddSharedScenario
+              is: stories.scenario
+              states: -> stories scenario "Work on the ticket from a chat in its worktree"
+          executedBy:
             switch_session_story.test.py:
-              type: cddStoryTest              # Python, one for the story, no tiers: runs the agentic operations directly.
-                                              # This is the tool's unit test: fast, on the domain class, no server
-              exists: true
-              runs: -> space.session.Sessions.current    # named in a comment only: every step body is `pass` today
-            switch-session.story.shared.ts:
-              type: cddSharedStoryTest        # states each scenario once: Given, When, Then; names no route and no tool
+              type: cddDomainStory            # Python, the tool's unit test: the operations called directly on the class
+              exists: true                    # every step body is `pass` today; Sessions.current is named in a comment only
+              stubs: []                       # stubs nothing, so no heavy story is required
+              scenarios:
+                Work on the ticket from a chat in its worktree:
+                  type: cddTierScenario
+                  invokes: -> space.session.Sessions.current
+            switch-session.story.ui.spec.ts:
+              type: cddE2eStory               # Playwright, real server, nothing faked
               exists: false
-              states: -> Switch Session
-              executedBy:
-                switch-session.story.ui.test.tsx:
-                  type: cddPageStoryTest      # page tier, unit: the shared story on the generated view and client, the api faked
-                  exists: false
-                  draws: -> SessionViewGenerated
-                switch-session.story.server_heavy_spec.ts:
-                  type: cddServerStoryTest    # server tier, heavy: the shared story on the generated routes and adapter, a real cdd server
-                  exists: false
-                  calls: -> sessionRoutes
-                switch-session.story.ui.spec.ts:
-                  type: cddBrowserStoryTest   # browser tier, e2e: the shared story in the opened app, Playwright
-                  exists: false
-                  opens: -> panel.apps.guidance_panel
+              opens: -> panel.apps.guidance_panel
+            # no cddHeavyStory: the domain story stubs nothing
+            # no cddClientStory and no cddServerStory: Session's generated client, view, routes and adapter have
+            # no hand-written sub-type
 
       generates:                              # every node below: isGenerated: true, generatedFrom: space.session.Session
         Session:                              # the TypeScript class of the same name

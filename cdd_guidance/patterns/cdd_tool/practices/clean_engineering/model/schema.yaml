@@ -232,7 +232,7 @@ cddDomainClass:
   - baseClass: cddSharedBase [0..*]    # from class: narrowed, its base class must be this type
   - operations: cddAgenticOperation | cddAgenticInstructions [1..*]    # the operations written on it
   - dataFields: cddDataField [0..*]    # the fields it shows to other languages
-  - testedBy: story [1..*]    # the stories whose scenarios invoke its operations; their tests are the tool's required tests (stories overlay)
+  - testedBy: cddSharedStory [1..*]    # the shared stories whose scenarios invoke its operations, each run by its tier stories (stories overlay)
   - generates: cddGeneratedViewState | cddGeneratedView | cddGeneratedClient | cddGeneratedModel | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedAdapter [0..*]    # generation: what the installer writes from this
   where:
     - it holds the state, every rule and every decision of one domain object

@@ -1,76 +1,104 @@
 # CDD tool overlay on stories. DRAFT for the person's review (card d897d6120891): no pattern class registers it,
-# so no graph applies it. Extend only. It reads with the overlay on clean_engineering beside it, whose types it names.
+# so no graph applies it. Extend only. It reads with the overlay on clean_engineering beside it, whose types it names,
+# and it has the shape of the LERN overlay on stories (share, domain, server, playwright), with a Python domain tier.
 #
-# What a CDD tool must have as tests: its stories' tests, and only those. A Mamba spec beside a class is welcome
-# and never required. The Python story test is the tool's unit test: it runs the agentic operations on the domain
-# class, with no tiers. Tiers are for the TypeScript only: one shared story test states each scenario once, and
-# three tier tests execute it, on the generated view, on the generated routes, and in the opened app.
+# A story is extended by its tests, never holds them: the shared story and each tier story is a sub-type of the
+# story (is: stories.story), and each of their scenarios is a sub-type of the scenario of the same name on the
+# base story (is: stories.scenario). They are test code, so they exist in the code format only and are never
+# written in the scenarios markdown. Each sits in its story's folder, story_tests/<epic>/<sub-epic>/, and the
+# folder alone joins it to its story (graph-identity).
+#
+# What a CDD tool must have: a shared story, a domain story, and an e2e story when an app shows the tool.
+# A heavy story only when the domain story stubs something. A client or a server story only when the generated
+# client, view, routes or adapter is extended by a hand-written sub-type. A Mamba spec beside a class is welcome
+# and never required.
 #
 # Written as the clean_engineering overlay is: a relationship ends with its cardinality, a comment after an
 # attribute says what it means, and an attribute the base type already carries is narrowed under its own name.
-# Every test file sits in its story's folder, story_tests/<epic>/<sub-epic>/, and the folder alone joins it to
-# its story (graph-identity): no path comment and no lookup table.
 
-story:
-  # from Stories: the base story, with what the overlay adds to it
-  - storyTest: cddStoryTest [1]    # the Python story test of the story
-  - sharedStoryTest: cddSharedStoryTest [0..1]    # the TypeScript statement of the story's scenarios
-  where:
-    - storyTest is required of every story one of whose scenarios invokes an operation of a cddDomainClass
-    - sharedStoryTest is required when a cddDomainClass its scenarios invoke has a languageAdapter, so an app shows it;
-      a story of a class no other language reads has none
-
-scenario:
-  # from Stories: the base scenario, with what the overlay narrows on it
-  - invokes: cddAgenticOperation | cddDataField [0..*]    # from scenario: narrowed, what its steps call on a CDD tool
-  where:
-    - a scenario's steps name the operations and data fields; the story names none itself
-
-cddStoryTest:
-  # recognised by: a file named {story}_story.test.py in the story's folder
-  - path: "story_tests/{epic}/{sub-epic}/{story}_story.test.py"    # the file that holds it: a constraint, not a node
-  - tier: "unit"    # the tier scripts/test.ps1 runs it in
-  - tests: story [1]    # the story whose scenarios it runs
-  - runs: cddAgenticOperation [1..*]    # the operations its steps call, directly on the domain class
-  where:
-    - one describe named by the story, one example for each scenario, each step written as the scenario writes it
-    - it calls the domain class in Python, with no cdd server, no MCP call and no browser
-    - it is the tool's unit test; no second Python file splits the story by domain and server
-
-cddSharedStoryTest:
-  # recognised by: a file named {story}.story.shared.ts in the story's folder
-  - path: "story_tests/{epic}/{sub-epic}/{story}.story.shared.ts"    # the file that holds it: a constraint, not a node
-  - states: story [1]    # the story whose scenarios it writes, each once
-  - executedBy: cddPageStoryTest | cddServerStoryTest | cddBrowserStoryTest [3]    # the tier tests that run it
+cddSharedStory:
+  # recognised by: a file named {story}.story.shared.* in the story's folder
+  - fidelity: acceptance_tests
+  - is: stories.story    # a sub-type of the story, not a part of it
+  - states: stories.story [1]    # the story whose scenarios it writes, each once
+  - scenarios: cddSharedScenario [1..*]    # from story: narrowed
+  - executedBy: cddDomainStory | cddHeavyStory | cddClientStory | cddServerStory | cddE2eStory [1..*]    # the tier stories that run it
   where:
     - it writes each scenario's Given, When and Then once, against a driver each tier supplies
     - it names no route, no tool and no selector; those belong to the tier that executes it
-    - executedBy holds exactly one of each tier
 
-cddPageStoryTest:
-  # recognised by: a file named {story}.story.ui.test.tsx in the story's folder
-  - path: "story_tests/{epic}/{sub-epic}/{story}.story.ui.test.tsx"    # the file that holds it: a constraint, not a node
-  - tier: "unit"    # run by the vitest of the app that draws the view
-  - executes: cddSharedStoryTest [1]    # the shared story it runs
-  - draws: cddGeneratedView | cddHandWrittenView [1..*]    # the views it draws
+cddSharedScenario:
+  - fidelity: acceptance_tests
+  - is: stories.scenario    # a sub-type of the scenario of the same name on the base story
+  - states: stories.scenario [1]    # the scenario it writes as code
+
+cddDomainStory:
+  # recognised by: a file named {story}_story.test.py in the story's folder
+  - fidelity: acceptance_tests
+  - is: stories.story
+  - language: "python"
+  - tier: "unit"    # the tier scripts/test.ps1 runs it in
+  - executes: cddSharedStory [1]    # the shared story it runs
+  - scenarios: cddTierScenario [1..*]    # from story: narrowed
+  - stubs: [string]    # what it replaces with a fake, such as git or the file system; empty when it stubs nothing
+  - provenBy: cddHeavyStory [0..1]    # the heavy story that runs the same scenarios with nothing stubbed
   where:
-    - it draws the view on the generated client with the api faked, so no server runs
+    - it runs the agentic operations directly on the cddDomainClass, with no cdd server, no MCP call and no browser
+    - it is the tool's unit test, and stubs only what makes an example slower than the unit budget
+    - provenBy is required when stubs is not empty: a heavy story that fails names the domain story that passed
+      on a stub, so the stub is corrected and the unit test then fails for the same reason
 
-cddServerStoryTest:
-  # recognised by: a file named {story}.story.server_heavy_spec.ts in the story's folder (name not yet agreed: no
-  # such file exists today)
-  - path: "story_tests/{epic}/{sub-epic}/{story}.story.server_heavy_spec.ts"    # the file that holds it: a constraint, not a node
+cddHeavyStory:
+  # recognised by: a file named {story}_story.heavy_test.py in the story's folder (name not yet agreed)
+  - fidelity: acceptance_tests
+  - is: stories.story
   - tier: "heavy"
-  - executes: cddSharedStoryTest [1]    # the shared story it runs
-  - calls: cddGeneratedRoutes [1..*]    # the routes it calls
+  - executes: cddSharedStory [1]    # the shared story it runs
+  - scenarios: cddTierScenario [1..*]    # from story: narrowed
+  - proves: cddDomainStory [1]    # the domain story whose stubs it replaces with the real thing
+  - calls: cddMcpTool [1..*]    # the tools it calls on a real cdd server
   where:
-    - it calls the generated routes, which run the generated adapter against a real cdd server on a throwaway project
+    - it goes MCP tool to Python on a real cdd server, a real repository and the real file system, on a throwaway project
+    - every heavy story has its domain story; a heavy story with none has nothing to trace a failure back to
 
-cddBrowserStoryTest:
-  # recognised by: a file named {story}.story.ui.spec.ts in the story's folder
-  - path: "story_tests/{epic}/{sub-epic}/{story}.story.ui.spec.ts"    # the file that holds it: a constraint, not a node
-  - tier: "e2e"    # Playwright
-  - executes: cddSharedStoryTest [1]    # the shared story it runs
-  - opens: cddApp [1]    # the app it opens in a browser
+cddClientStory:
+  # recognised by: a file named {story}.story.ui.test.tsx in the story's folder
+  - fidelity: acceptance_tests
+  - is: stories.story
+  - tier: "unit"    # run by the vitest of the app that draws the view
+  - executes: cddSharedStory [1]    # the shared story it runs
+  - scenarios: cddTierScenario [1..*]    # from story: narrowed
+  - tests: cddHandWrittenClient | cddHandWrittenView [1..*]    # the hand-written sub-types it runs
   where:
-    - it drives the opened app as a person would, on a real cdd server and a throwaway project
+    - written only when a generated client or view is extended by a hand-written sub-type; what is generated
+      as it stands is tested once, with the generator, and needs no story of its own
+    - it runs in the browser's language with the api faked, so no server runs
+
+cddServerStory:
+  # recognised by: a file named {story}.story.server_heavy_spec.ts in the story's folder (name not yet agreed)
+  - fidelity: acceptance_tests
+  - is: stories.story
+  - tier: "heavy"
+  - executes: cddSharedStory [1]    # the shared story it runs
+  - scenarios: cddTierScenario [1..*]    # from story: narrowed
+  - tests: class [1..*]    # the hand-written sub-types of the generated routes or adapter it runs
+  where:
+    - written only when the generated routes or adapter is extended by a hand-written sub-type
+    - the clean_engineering overlay names no hand-written server sub-type yet; it needs one for this to point at
+
+cddE2eStory:
+  # recognised by: a file named {story}.story.ui.spec.ts in the story's folder
+  - fidelity: acceptance_tests
+  - is: stories.story
+  - tier: "e2e"    # Playwright
+  - executes: cddSharedStory [1]    # the shared story it runs
+  - scenarios: cddTierScenario [1..*]    # from story: narrowed
+  - opens: cddApp [1]    # the app it opens in a real browser
+  where:
+    - it drives the opened app as a person would, on a real cdd server and a throwaway project, nothing faked
+
+cddTierScenario:
+  - fidelity: acceptance_tests
+  - is: stories.scenario    # a sub-type of the scenario of the same name on the base story
+  - executes: cddSharedScenario [1]    # the shared scenario it runs
+  - invokes: cddAgenticOperation | cddDataField | cddMcpTool [0..*]    # from scenario: narrowed, what its steps call on a CDD tool

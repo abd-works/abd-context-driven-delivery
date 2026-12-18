@@ -24,18 +24,16 @@ space.session  (cddDomainModule)  space/session/
    │     ├─ publishes  session.close  (cddMcpTool)
    │     └─ publishes  /close-session  (cddCommand)
    │
-   ├─ testedBy                                   required: story tests only (a Mamba spec is optional)
-   │  └─ Switch Session  (story)  story_tests/…/work-in-a-session/switch-session/
-   │     ├─ scenario  Work on the ticket from a chat in its worktree
-   │     │  └─ invokes  → Sessions.current   (named in a comment; the step bodies are empty today)
-   │     ├─ switch_session_story.test.py  (cddStoryTest)  Python, no tiers; the tool's unit test       exists
-   │     └─ switch-session.story.shared.ts  (cddSharedStoryTest)  states each scenario once            not written
-   │        ├─ executedBy  switch-session.story.ui.test.tsx  (cddPageStoryTest)  unit
-   │        │  └─ draws  → SessionViewGenerated, api faked                                             not written
-   │        ├─ executedBy  switch-session.story.server_heavy_spec.ts  (cddServerStoryTest)  heavy
-   │        │  └─ calls  → sessionRoutes, on a real cdd server                                         not written
-   │        └─ executedBy  switch-session.story.ui.spec.ts  (cddBrowserStoryTest)  e2e
-   │           └─ opens  → panel.apps.guidance_panel                                                   not written
+   ├─ testedBy                                   each a sub-type of the story, in code only
+   │  └─ Switch Session  (cddSharedStory)  is a stories.story; states each scenario once                not written
+   │     ├─ scenario  Work on the ticket from a chat in its worktree  (cddSharedScenario, is a stories.scenario)
+   │     ├─ executedBy  switch_session_story.test.py  (cddDomainStory)  Python, unit, stubs nothing     exists
+   │     │  └─ scenario  …in its worktree  (cddTierScenario)
+   │     │     └─ invokes  → Sessions.current   (named in a comment; the step bodies are empty today)
+   │     ├─ executedBy  switch-session.story.ui.spec.ts  (cddE2eStory)  Playwright, real                not written
+   │     │  └─ opens  → panel.apps.guidance_panel
+   │     ├─ no cddHeavyStory: the domain story stubs nothing
+   │     └─ no cddClientStory, no cddServerStory: nothing generated for Session is extended by hand
    │
    └─ generates
       └─ Session  (cddGeneratedModel)  mirrors → space.session.Session
