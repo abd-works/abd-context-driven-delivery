@@ -1,159 +1,165 @@
 {
-  "rendered_at": "2026-12-11T21:55:17Z",
+  "rendered_at": "2026-12-16T19:56:54Z",
   "sources": {
-    "C:/dev/abd-context-driven-delivery/harness/.context/ux/ux.json": {
-      "sha256": "1a10b12c0410c26972c98cac87de1be3f38535a999339c955c2907cd407a39df",
-      "modified": "2026-12-11T21:55:01Z"
+    "C:/dev/abd-cdd-graph-fixes/harness/.context/ux/ux.json": {
+      "sha256": "00dc9e6d6b958c8811572dc94f1ab4852d3e16decda602cb1758503f31f8f35c",
+      "modified": "2026-12-16T19:56:45Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md": {
-      "sha256": "8fb2da3195220260fd625dae010d95dda208bd2d715f97d950fc1368c2615735",
-      "modified": "2026-12-10T19:10:39Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md": {
+      "sha256": "2cf18a1375d6985113340de81cba92e8f0471f303695d81a5bd906a2b5cf52ba",
+      "modified": "2026-12-16T00:27:49Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md": {
-      "sha256": "1516729c13c31c50c2d32fe6ae11e02bb1dddca1d32cb2c04e0fb9037390ad9b",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md": {
+      "sha256": "fd8247e10fa17347a13dcab62ff48b34fb2385cc686ec077b2529f42ba06a429",
+      "modified": "2026-12-16T10:19:59Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md": {
-      "sha256": "ba748d60732fd1a60e68d463b462f2156cf080b678529111603e078adb0b77f7",
-      "modified": "2026-12-08T03:35:56Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show_every_ui_as_a_pane_story.test.md": {
+      "sha256": "8569df13ba2674b51fe563a3f6f61490212b284ac62929015f0c5f1ef3c10347",
+      "modified": "2026-12-16T00:27:49Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show_every_ui_as_a_pane_story.test.md": {
-      "sha256": "50f8e0eeb227fb71eae470d4e8762e84b763c98e699b884c9edce6e3084ad3b4",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md": {
+      "sha256": "fefa2de5e547613d4aa625f333cd24ee3a0d1e3719a890e7ecc9502f996fa02c",
+      "modified": "2026-12-16T00:27:49Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md": {
-      "sha256": "6a86cdf8ee4def34210db655cbdd70401825cdff74c4b1980152de7964f179e1",
-      "modified": "2026-12-11T07:17:14Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md": {
+      "sha256": "9db28ea7109919e3cb45d455fb1de832f526dffe36b21aa21c27090850bd5237",
+      "modified": "2026-12-16T00:27:49Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md": {
-      "sha256": "c8c57fe737f2a9a545c05a95e5ac5030f02c7b58e73372a124cfe202a4cd2f87",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md": {
+      "sha256": "b505a7a6556405fcc4fc50ee3af4c652c63e0195004304ff1f067b8918d30e53",
+      "modified": "2026-12-16T06:17:17Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/filter_all_uis_by_format_story.test.md": {
-      "sha256": "73f2da0aa06bb7d74ec6c4816f6736443f14bbd4ca28280b1116953c914bd89a",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/filter_all_uis_by_stage_and_fidelity_story.test.md": {
+      "sha256": "07ae763308e7033e60a1ee523f0107c2c566478260c356b06f305d6b8f906e96",
+      "modified": "2026-12-16T00:27:49Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/toggle_formats_story.test.md": {
-      "sha256": "f009a552c9b8f17966ba1c999ad69ecea39893ff9598a75eb2039a0ec9a0b9b6",
-      "modified": "2026-12-08T03:35:56Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept_review_in_right_panel_story.test.md": {
+      "sha256": "a9c24b1ae3e380bce7dfebdad697f21f59ae43c23fe9f484cd51924459b6e820",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/show-only-chosen-practices-and-patterns-in-every-open-ui/show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md": {},
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md": {
-      "sha256": "b7181b349141395191d1f667cf1256b28bd9af03e0dd93964a9140a4ee4d5276",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/answer_decision_in_right_panel_story.test.md": {
+      "sha256": "1e709965e61d26552299b7ce3660b05f43e8c5fde5ef00dd778f68e29cfae2cd",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md": {
-      "sha256": "cb043172246a7fef33dfe19e3ead067d80121635a3d557d98801d5a95a123a8f",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/keep_right_panel_up_to_date_story.test.md": {
+      "sha256": "eb747e90e2286fe25747748966fbb988728392eea51c00b418bec4045307ad83",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/open-violations-window/open_violations_window_story.test.md": {
-      "sha256": "a5271756280c0d4e62c2c6c39e614c2d132cf604cad1c4a6d9a880523fae52c6",
-      "modified": "2026-12-08T03:35:56Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/list_queued_cards_by_robot_in_right_panel_story.test.md": {
+      "sha256": "c27740997f91032a4bc5ae2647bee18de1d8beafc701b5f4ef7d4f663ddc42a5",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/toggle_rules_and_violations_story.test.md": {
-      "sha256": "9358bb074309861d35646c8df62c0d463cb9a355322e3c25e85e791315b0a7d6",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/open_reports_in_one_right_panel_story.test.md": {
+      "sha256": "525c4d41454dbf1d8eac487db58435978b36bd6efac24f46ae87ec9c6d06df14",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/filter_all_uis_by_stage_and_fidelity_story.test.md": {
-      "sha256": "f34210a1136977fc18f2950b6a14ec22cc407335e1e75e8915310d14acb07e13",
-      "modified": "2026-12-10T19:32:28Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/queue_sent_comment_as_card_story.test.md": {
+      "sha256": "9a2e34a62dfbd866364b7af2f373ee1aa6054737b656be969c4d363cca467484",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md": {},
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md": {
-      "sha256": "e09fd68a4d715a1297d782f6aab56c3b6830546cf8d8bb46469b00c5a5dc2b86",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/resolve_comment_to_its_node_story.test.md": {
+      "sha256": "1af9f038a1c87813ae95d7288c8a2159bb6835b93062e270db6b3e406cc7c9e2",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd/reconnect_and_restart_cdd_story.test.md": {
-      "sha256": "517b303559cda441d750fe4c04150c23feae7cc0efb0378cbe3bab916eb24799",
-      "modified": "2026-12-10T19:04:15Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/triage_comment_card_to_robot_story.test.md": {
+      "sha256": "2fef8093e785a8d20f7cb71800ab8ef1fd0fc5bbb3d30f6961bba8de877e1aec",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/update-cdd/update_cdd_story.test.md": {
-      "sha256": "837483402c0ca1a75f1b8d70ad1e7c0bd530163ef981ba8487168b6b1a1371eb",
-      "modified": "2026-12-10T18:49:05Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/draw_node_status_through_common_view_methods_story.test.md": {
+      "sha256": "c8ae30b4d7f432e52790c0fee352d01f23f6857304ca649e59b32f8565d9f016",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md": {
-      "sha256": "9c542f43b3bac66d45b0df1284000567776d9701ad4eca1b485a19dd0e1cc02a",
-      "modified": "2026-12-11T06:25:30Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover/list_queued_cards_of_node_on_hover_story.test.md": {
+      "sha256": "f1989456ceff9b77aa5692151835e68959ef3555ecaa32820d3c7b84de572ec8",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/define-common-healing-instructions/define_common_healing_instructions_story.test.md": {
-      "sha256": "ca62cabba2387801dc6f5d81c11dd965ce2f8987b6ba8a3a2d2ac1679af3dcca",
-      "modified": "2026-12-10T18:47:30Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel/open_queued_cards_of_node_in_right_panel_story.test.md": {
+      "sha256": "ece360f3dca96e3444e50ba20812aeba88effcc58742817efe56a78f3755f5a0",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/define-error-specific-healing-instructions/define_error_specific_healing_instructions_story.test.md": {
-      "sha256": "4c8cbdd81bbc721b0e22d1ec257bfeb82b1c6ea624289ca84de8b16e192b4c3e",
-      "modified": "2026-12-10T19:02:43Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/see_queue_stage_counts_on_node_story.test.md": {
+      "sha256": "c31a41dd54da009b848b6a81b3b193da3226ea7a5be270717804bd54d21ba8cd",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/display-error-in-every-ui/display_error_in_every_ui_story.test.md": {
-      "sha256": "3ab70b3ccf187561d2158a40e4f75619e921acc6a3d7191e40393c28a88fa401",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd/reconnect_and_restart_cdd_story.test.md": {
+      "sha256": "e1dc81ef1197373325ed1695e7b267897c90d00436fbf809e5e55c94ae1e79af",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/fix-error-automatically-in-chat/fix_error_automatically_in_chat_story.test.md": {
-      "sha256": "78a525f1f74f587d4f3053fce220919fe56fbca2400bd009b8b43c99d105ecaf",
-      "modified": "2026-12-10T20:21:11Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/update-cdd/update_cdd_story.test.md": {
+      "sha256": "cacbe0b05eeaa66e94b81800ee265bc08a1a48ce956afe01b2870929a0e7445b",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/heal-errors-with-healing-instructions/heal_errors_with_healing_instructions_story.test.md": {
-      "sha256": "89bd5944be23dd388689172a48a78d7fbe23dbcae7a933540a626969f0094373",
-      "modified": "2026-12-10T19:02:43Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md": {
+      "sha256": "6602e0003c29a7ab94ccc33262ffe3254c7cd9e4f1cc38e609fe2e7ddddc1401",
+      "modified": "2026-12-16T02:26:48Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/list-every-error-from-error-icon/list_every_error_from_error_icon_story.test.md": {
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/define-common-healing-instructions/define_common_healing_instructions_story.test.md": {
+      "sha256": "f64db89a31b30823accaae84a8dba8d6d2b867090ed5c33c4ff682f1e93a6fcd",
+      "modified": "2026-12-15T20:41:23Z"
+    },
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/define-error-specific-healing-instructions/define_error_specific_healing_instructions_story.test.md": {
+      "sha256": "4d4fa1a89dee2e90e7d5339dd138eb6af12197a0d377925354a786dee0fc3f67",
+      "modified": "2026-12-15T20:41:23Z"
+    },
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/display-error-in-every-ui/display_error_in_every_ui_story.test.md": {
+      "sha256": "f156a2f4defd1a7dad6b785ebc18bc00d10e009b1d3dbc24ec1d9a9458956130",
+      "modified": "2026-12-16T00:27:49Z"
+    },
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/fix-error-automatically-in-chat/fix_error_automatically_in_chat_story.test.md": {
+      "sha256": "a79512f5587cbcde41c6d06c6a1e6c941f61132e772148dee06a04ccf9be6444",
+      "modified": "2026-12-15T20:41:23Z"
+    },
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/heal-errors-with-healing-instructions/heal_errors_with_healing_instructions_story.test.md": {
+      "sha256": "afa15d05139d208b4887a0171dd281c7030516338d0fe2451608d8b66e92c70e",
+      "modified": "2026-12-15T20:41:23Z"
+    },
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/list-every-error-from-error-icon/list_every_error_from_error_icon_story.test.md": {
       "sha256": "5df8ee91939342158d6ace763533b6bebef80c36502f632976d7b0bbc1b7dff6",
-      "modified": "2026-12-11T11:04:00Z"
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send_error_to_chat_to_fix_story.test.md": {
-      "sha256": "939aa9c232aecb301f51711354b7cedc1d5c1f0da6ed4c4227e18c3582647421",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send_error_to_chat_to_fix_story.test.md": {
+      "sha256": "e1806cebc88a65831a940e2cd963cf94f41db47a33bff56bed2b89e6bd0d2822",
+      "modified": "2026-12-16T02:51:55Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/sync_session_branch_with_git_story.test.md": {
-      "sha256": "67b5f4ebcf090b8db358ef57be02b203978e43edfd08a51a4451e39cec7208b2",
-      "modified": "2026-12-10T19:31:37Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/sync_session_branch_with_git_story.test.md": {
+      "sha256": "5fb27c67a8fc211ac27333024101cde69484b8ff2026636efa7a68485f06cd95",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md": {
-      "sha256": "046591958866e3b9afea20d2cbc900c58f19c38e2bf9117844cdbbeced8d310f",
-      "modified": "2026-12-10T22:12:23Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md": {
+      "sha256": "59767b07f3cad2a7b9105d43af8a0e7b6b874521a479c5505d0e8275c27730a1",
+      "modified": "2026-12-16T00:27:49Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose_and_hand_off_session_story.test.md": {
-      "sha256": "f4847234f37f0b1f651273940730a4070ee477ac91fa8c71d9dc74ce8cdc184b",
-      "modified": "2026-12-11T10:33:06Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md": {
+      "sha256": "8fc8127f09bcc9f46c2171b040c11999ca7ddac4db856f4e4ab3f4347cb4220a",
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md": {
-      "sha256": "849ecb417779532f36ddd68c2e8fb0a363ee4b97fb97d8e2ff1a6d11cc8b1b6c",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-knowledge-graph-using-ui-components/decouple-uis/refactor-kanban-board-to-web-domain-access/refactor_kanban_board_to_web_domain_access_story.test.md": {
+      "sha256": "0926ef5135c8a19bb524999573146c951320ce9c9c4db74693980c04f2a3218b",
+      "modified": "2026-12-16T00:27:49Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-knowledge-graph-using-ui-components/decouple-uis/refactor-kanban-board-to-web-domain-access/refactor_kanban_board_to_web_domain_access_story.test.md": {
-      "sha256": "abe2a459522472ef5d48e56480174f58cb4ad6bc091151f3e010c6de8fe85cf8",
-      "modified": "2026-12-08T03:35:56Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit_nodes_in_practice_windows_story.test.md": {
+      "sha256": "4f54adcd6581d5e29006436bd4708a551876c25bf3870f039e9449f7001c0324",
+      "modified": "2026-12-16T06:27:21Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit_nodes_in_practice_windows_story.test.md": {
-      "sha256": "056d4c350750f23d4cd7320b3bcd9e32f4ccd185737106f257ac58bfef7fc657",
-      "modified": "2026-12-10T18:57:39Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/explore_content_with_practice_explorer_story.test.md": {
+      "sha256": "2a99af057b60f91e59a52e9e3b92838c6f0ada1c53260adf1972dfefe5c7fca4",
+      "modified": "2026-12-16T00:27:49Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/explore_content_with_practice_explorer_story.test.md": {
-      "sha256": "0c6b83232192d7ef96e59b28a88e788acedd9631d8fd3147ad707d030ffda142",
-      "modified": "2026-12-11T10:35:39Z"
-    },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/link-to-other-nodes-in-open-practice-explorer/link_to_other_nodes_in_open_practice_explorer_story.test.md": {
-      "sha256": "f1f45324eb9b2b3fa105f5d71619eeb1860dc1a29a2fc64897f7ccf3a077b59b",
-      "modified": "2026-12-11T11:04:00Z"
-    },
-    "C:/dev/abd-context-driven-delivery/story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md": {
-      "sha256": "cd531d527e1316cfb9a04bdfad8ae0d93b6807d96a4ae17ef1532af7ae7a4d4c",
-      "modified": "2026-12-11T11:04:00Z"
-    },
-    "C:/dev/abd-context-driven-delivery/story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open_failure_from_its_icon_story.test.md": {
+    "C:/dev/abd-cdd-graph-fixes/story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open_failure_from_its_icon_story.test.md": {
       "sha256": "0e391af18c10baa332c9afae55fe5e13da183e90db30c58b7add7435db246ea9",
-      "modified": "2026-12-11T11:04:00Z"
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show_failure_icon_in_status_row_story.test.md": {
+    "C:/dev/abd-cdd-graph-fixes/story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show_failure_icon_in_status_row_story.test.md": {
       "sha256": "64237349865b0d906b342e650dba8c0cc4ae0fc7f6634e0f6017f7d48eb6130e",
-      "modified": "2026-12-11T11:04:00Z"
+      "modified": "2026-12-15T20:41:23Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/read-files-in-content-viewer/open-links-in-place-in-content-viewer/open_links_in_place_in_content_viewer_story.test.md": {
-      "sha256": "8895b8b3d60a81c215f01fe853259bf50657c775d92b6246f8e64bd8349cb9ae",
-      "modified": "2026-12-11T10:35:43Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/read-files-in-content-viewer/open-links-in-place-in-content-viewer/open_links_in_place_in_content_viewer_story.test.md": {
+      "sha256": "5372818b4962d64e97207742e4832532a933213995b40fb6e0813a1cabb667f5",
+      "modified": "2026-12-16T00:27:49Z"
     },
-    "C:/dev/abd-context-driven-delivery/story_tests/read-files-in-content-viewer/show-callouts-beside-content/show_callouts_beside_content_story.test.md": {
-      "sha256": "edc9a4aa54b07316a8d67bf8e2a9afcd1b1aaff0983c5da7132952d66dab9dc2",
-      "modified": "2026-12-11T11:04:00Z"
+    "C:/dev/abd-cdd-graph-fixes/story_tests/read-files-in-content-viewer/show-callouts-beside-content/show_callouts_beside_content_story.test.md": {
+      "sha256": "246317d3ce75ec1d3bfeee2c10a1303f39bde45321fdf04a3b30f4318ccd46a9",
+      "modified": "2026-12-16T00:27:49Z"
     }
   }
 }

@@ -50,6 +50,9 @@ class CheckoutWorktrees:
         self._worktrees_folder: Path | None = None
         # When the branches were last listed, the answer they were listed for, and their names.
         self._branch_listing: tuple[float, int | None, list[str]] = (0.0, None, [])
+        # How many times a worktree or branch was made or removed here (*forget*), so what was found from an earlier
+        # listing, such as a session's own worktree, is found again after one.
+        self.generation = 0
 
     def of_branch_named(self, name: str) -> Path | None:
         """The linked worktree of the branch called exactly name, as git lists them now; none when no linked worktree
@@ -85,6 +88,7 @@ class CheckoutWorktrees:
         """List again at the next ask: a worktree or branch was just made or removed here."""
         self._listing = _NOT_LISTED
         self._branch_listing = (0.0, None, [])
+        self.generation += 1
 
     def in_checkout(self, checkout: Path, path: Path | str) -> Path:
         """path, resolved, moved into checkout when it lies in another checkout of this repository, its main clone or

@@ -117,109 +117,95 @@ The CDD Kanban shows every ticket in the repository. Story files are under `move
 
 A ticket's session is opened, made active, moved and closed from the board. Its scenarios are in the files of its three sub-epics; its shared steps and tier specs stay in `steer-ticket-sessions/`. Grouped into three sub-epics on 2026-11-24, as it had grown to fifteen stories with Delete Ticket Branch.
 
-#### (E) [Show Tickets On Board](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/show-tickets-on-board/show_tickets_on_board_story.test.md)
+#### (E) [Display Ticket Board](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/show_tickets_on_board_story.test.md)
 
 The board opens on a project and shows every ticket and backlog item in the column its work puts it in. Grouped on 2026-11-24 from See Work On Session Board.
 
-##### (S) Person --> [Open Board](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/show-tickets-on-board/show_tickets_on_board_story.test.md#story-open-board)
+##### (S) Person --> [Open Board](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/show_tickets_on_board_story.test.md#story-open-board)
 
 Observed: `board-page.ts` `start()` reads the board when the page opens.
 
-##### (S) Board App --> [Display Board](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/show-tickets-on-board/show_tickets_on_board_story.test.md#story-display-board)
+##### (S) Board App --> [Display Board](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/show_tickets_on_board_story.test.md#story-display-board)
 
 Observed: Backlog, Discovery, Specification, Implementation, Hardening and Complete, with In progress and Done inside each stage; a ticket moved into Hardening was walked by hand on 2026-11-24 (Move a ticket into Hardening, its screens in `walks/hardening/`), not yet in a browser story test; the board refreshes after each cdd tool call, and a toast announces a ticket's move or review. The scenarios about the cdd server's health and the board's own install moved to Display Board Server Health and Update Board And CDD on 2026-11-24.
 
-##### (S) Board App --> [Display Ticket Card](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/show-tickets-on-board/show_tickets_on_board_story.test.md#story-display-ticket-card)
+##### (S:technical) Board App --> Check Ticket Branches Once Per Board Build
+
+Intended (`.sessions/_backlog/show-board-quickly.md` cause 1): `TicketCheckout._found_branch` → `Branch.exists` → `Refs.has` runs one `git show-ref` per check, about 70 ms each and about 7 per `board.show` (`space/kanban/ticket_checkout.py`, `space/repo/repo.py`); one board build checks each branch once.
+
+##### (S:technical) Board App --> Cache Practice Guidance By File And Change Time
+
+Intended (`.sessions/_backlog/show-board-quickly.md` cause 2): practice guidance markdown is read and parsed again for every session (`harness/guidance/guidance.py`, `harness/markdown/markdown.py`); it is cached by file and modification time.
+
+##### (S:technical) Board App --> Read Session File Once Per Board Build
+
+Intended (`.sessions/_backlog/show-board-quickly.md` cause 3): `session.json` is read thousands of times over a few `board.show` calls (`harness/installation/json_file.py`); one board build reads each session file once.
+
+##### (S) Board App --> [Display Ticket Card](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/show_tickets_on_board_story.test.md#story-display-ticket-card)
 
 Observed: `ticket-card-view.tsx` draws the title, age and one block per enabled practice; the active ticket has a thick orange outline.
 
-##### (S) Board App --> [Place Ticket In Column](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/show-tickets-on-board/show_tickets_on_board_story.test.md#story-place-ticket-in-column)
+##### (S) Board App --> [Place Ticket In Column](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/display-ticket-board/show_tickets_on_board_story.test.md#story-place-ticket-in-column)
 
 Observed: a ticket shows in the stage of its latest move or, before any move, in the earliest stage its session shows work in; work in a later or an earlier stage moves it there, and a person's move holds until the next work (`see-work-on-session-board.story.shared.py`). Split from Display Ticket Card on 2026-11-24.
 
-#### (E) [Open Ticket Sessions](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md)
+#### (E) [Manage Backlog](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/open_ticket_sessions_story.test.md)
 
 A person opens a ticket's session, chooses where its work goes, and reaches the ticket's chat. Grouped on 2026-11-24 from Steer Ticket Sessions.
 
-##### (S) Board App --> [Display Backlog Items As Tickets](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/display-backlog-items-as-tickets/display_backlog_items_as_tickets_story.test.md#story-display-backlog-items-as-tickets)
+##### (S) Board App --> [Display Backlog Item](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/display-backlog-item/display_backlog_items_as_tickets_story.test.md#story-display-backlog-item)
 
 Observed: the Backlog column shows the title of each file in `.sessions/_backlog/`.
 
-##### (S) Person --> [Add Backlog Item](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/add-backlog-item/add_backlog_item_story.test.md#story-add-backlog-item)
+##### (S) Person --> [Add Backlog Item](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/add-backlog-item/add_backlog_item_story.test.md#story-add-backlog-item)
 
 Observed: the + on the Backlog heading writes a title and text to one markdown file in `.sessions/_backlog/`, and refuses a title another idea's file has or one that gives its file no name.
 
-##### (S) Person --> [Open Ticket Session](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-open-ticket-session)
+##### (S) Person --> [Start Backlog Item](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/open_ticket_sessions_story.test.md#story-start-backlog-item)
 
 Observed: `Ticket.new` calls `Session.new`; a person can open the ticket on a folder of the repository.
 
-##### (S) Person --> [Start Backlog Item](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/start-backlog-item/start_backlog_item_story.test.md#story-start-backlog-item)
+##### (S) Agent --> [Work Out Session Areas From Graph](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/work-out-session-areas-from-graph/work_out_session_areas_from_graph_story.test.md#story-work-out-session-areas-from-graph)
 
-Observed: the → on a backlog card starts it as a ticket in Discovery, in the folder the Person chooses, with its idea file kept with the new ticket (`BacklogItem.start`); a ticket moved back to the Backlog comes back with its work, and an idea whose name a ticket already has is refused. Split from Add Backlog Item on 2026-11-24.
+Requested (2026-12-14, the person: "whenever session starts it must set these values and confirm with the user! read the KG of the repo to determine before assuming"; CDR 0007 in harness/graph): opening a session, the agent finds in the repository's knowledge graph the nodes the ticket names and its branch changed, sets them as the primary area of change, works out from the graph's links the areas impacted (the nodes that link to it) and the areas depended on (the nodes it links to), shows the three areas to the person and generates nothing before they confirm or correct them; new work goes under the nodes of the primary area, in the models already there, and a node reached later is added to an area (`session.set_up_areas`, `session.work_out_areas`, `session.add_to_area`). Replaces Choose Session And Practice Roots (requested 2026-11-16), whose roots were folders.
 
-##### (S) Person --> Choose Where A Backlog Item Works
-
-Observed (checked 2026-11-10): starting a backlog item opens Where <item> works, a folder browser that starts at the whole repository with Up and one button per folder; Use <folder> starts the item's session with that folder as its workpath (`root-choice-client.ts` `start`, `root-choice-view.tsx`).
-
-##### (S) Board App --> [Find Ticket Branch And Worktree](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/find-ticket-branch-and-worktree/find_ticket_branch_and_worktree_story.test.md#story-find-ticket-branch-and-worktree)
+##### (S) Board App --> [Find Ticket Branch And Worktree](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/find-ticket-branch-and-worktree/find_ticket_branch_and_worktree_story.test.md#story-find-ticket-branch-and-worktree)
 
 Observed: activating a ticket finds the branch and worktree its work is on when its session records none or a wrong one, says which branches could be its own rather than guess, leaves a branch named as another ticket to that ticket, and refuses to open onto a folder that is not its checkout (`Ticket.activate`; `space/repo/worktree.py`). Split from Activate Ticket on 2026-11-24.
 
-##### (S) Person --> [Choose Ticket Workpath And Areas](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-areas)
+##### (S) Person --> [Choose Ticket Workpath And Areas](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-areas)
 
 Observed (checked 2026-11-10, as Choose Ticket Workpath And Roots): a person browses to the folder a ticket's work goes in (the areas dialog; `root-choice-view.tsx`, `steer-ticket-sessions.story.shared.py`). Split from Open Ticket Session on 2026-11-24.
 
 Requested (2026-12-14, the person: "session now has a filter property remove all roots", "3 paths - treated as editable over time by session"; CDR 0007 in harness/graph): the dialog shows the ticket's workpath and the three areas its session narrows the repository's graph to, primary area of change first, then areas impacted and areas depended on, each node by its name and path; the person asks the ticket's chat to work them out from the graph (Set up with the chat, `session.set_up_areas`), and adds or takes out a node as the work goes on (`session.add_to_area`, `session.remove_from_area`). Where each practice writes is no longer chosen per ticket: the repository's `.context/config.json` names it.
 
-##### (S) Board App --> [Refuse Unusable Ticket Title](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-refuse-unusable-ticket-title)
+##### (S) Board App --> [Refuse Unusable Ticket Title](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/open_ticket_sessions_story.test.md#story-refuse-unusable-ticket-title)
 
 Observed (exploratory-testing defects gizmo-04, 05, 06): a new ticket's title that gives no name, whose name a ticket already has, or whose name is longer than 64 characters is refused, naming the title or the limit, and nothing is written for it. Split from Open Ticket Session on 2026-11-24.
 
-##### (S) Board App --> [Open Ticket Chat On Session Open](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-open-ticket-chat-on-session-open)
+##### (S) Board App --> [Open Ticket Chat On Session Open](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/open_ticket_sessions_story.test.md#story-open-ticket-chat-on-session-open)
 
 Observed (checked 2026-11-10): a press on a card points the board at the ticket's own chat (`ticket-client.tsx:184-188`), and the card's chat button opens the worktree, making it first if needed, then a new Claude chat on it through Python's `chats.open` (`Chats.open`, `harness/chat/chat.py`) (`ticket-client.tsx:196-205`, `chat-client.tsx:72-80`, `claude-link.ts`). It opens a new chat rather than the one the ticket ran in, and Activate opens none. Was: Intended (`.sessions/_backlog/suggest-the-next-step.md` "open associated chat on session open / manually"): opening a ticket's session opens the Claude Code chat it ran in. Observed today: a press on a ticket switches to its chat by hand (`chats.open`).
 
-#### (E) [Move Ticket](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/move-ticket/activate_and_move_ticket_sessions_story.test.md)
+##### (S) Person --> Nest Backlog Items
 
-A person makes a ticket's session the active one, in its own branch and worktree, and moves the ticket from stage to stage. Grouped on 2026-11-24 from Steer Ticket Sessions.
+#### (E) Manage The Tickets On The Board
 
-##### (S) Person --> [Reorder Tickets In Column](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/move-ticket/reorder-tickets-in-column/reorder_tickets_in_column_story.test.md#story-reorder-tickets-in-column)
+##### (S) Person --> [Move Ticket](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-the-tickets-on-the-board/move-ticket/move_ticket_story.test.md#story-move-ticket)
+
+Observed: the arrows or a drag move a ticket one column on (`Ticket.move_next`) or back (`Ticket.move_previous`); out of Implementation it closes into Complete, and back out of Discovery it goes to the Backlog with its work.
+
+##### (S) Person --> [Reorder Tickets In Column](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-the-tickets-on-the-board/reorder-tickets-in-column/reorder_tickets_in_column_story.test.md#story-reorder-tickets-in-column)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`): a ticket dragged up or down within its column keeps that place. Built today (checked 2026-11-11): a drag moves a ticket between columns only; the Backlog lists its items by file name (`board.py:328`) and no column keeps a place a person chose.
 
 Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
 
-##### (S) Person --> [Move Ticket](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/move-ticket/move-ticket/move_ticket_story.test.md#story-move-ticket)
+##### (S) Person --> [Archive Ticket](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-the-tickets-on-the-board/maintain_tickets_story.test.md#story-archive-ticket)
 
-Observed: the arrows or a drag move a ticket one column on (`Ticket.move_next`) or back (`Ticket.move_previous`); out of Implementation it closes into Complete, and back out of Discovery it goes to the Backlog with its work.
+Observed as the `ticket.archive` tool (`Ticket.archive`). Intended (`.sessions/session-board/ticket-enhancements.md`): Archive on a card.
 
-#### (E) [Close And Hand Off Ticket Sessions](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md)
-
-A person closes a ticket's session without losing its work, deletes its branch, and hands the work on. Grouped on 2026-11-24 from Steer Ticket Sessions.
-
-##### (S) Person --> [Close Active Session](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-close-active-session)
-
-Observed: Close asks what to do with the work, then `Ticket.close` moves the folder to `.sessions/_complete/`, so the ticket shows in Complete.
-
-##### (S) Board App --> [Protect Work When Closing Session](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-protect-work-when-closing-session)
-
-Observed (exploratory-testing defects gizmo-14, 15, 17 and questions gizmo-11, 12): closing offers to commit a branch open in its worktree, warns that deleting a worktree without a commit loses its work, leaves what the repository's own folder holds uncommitted out of the close, keeps the ticket open when its branch does not merge into main or a program holds its worktree open, and refuses to close main. Split from Close Active Session on 2026-11-24.
-
-##### (S) Person --> [Delete Ticket Branch](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-delete-ticket-branch)
-
-Observed (requested 2026-11-09: deleting a branch only deletes the branch, and merging is its own choice): closing a ticket can delete its branch, here and on origin, without merging it into main; the worktree that has the branch goes with it, and a branch checked out nowhere is offered for deletion with no commit or push of main (`steer-ticket-sessions.story.shared.py`; `delete_ticket_branch_story.test.py`). Put on the story map on 2026-11-24, where its scenarios already were.
-
-##### (S) Person --> [Clear Done Worktrees](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-clear-done-worktrees)
-
-Built (2026-11-24, the person: clear away what was cleared by hand that day): `/clear-worktrees` calls `repo.clear_worktrees` (`Repo.clear_worktrees`, *WorktreeClearing* in `space/repo/worktree_clearing.py`), which removes each worktree whose work is all on main and holds nothing uncommitted, its branch kept; deletes each folder beside the main clone named as its worktrees are that git no longer lists, keeping a repository of its own; and deletes git's record of each worktree whose folder is gone, clearing read-only flags and taking the folder over when Windows refuses (*FolderDeletion*). It keeps the main clone, the worktree the call works in, every worktree whose branch has commits not on main, even when its session is closed, and every worktree holding work not committed, and answers each folder removed and kept with why. Test: `space/repo/worktree_clearing_heavy_spec.py`.
-
-##### (S) Board App --> [Display Latest Handoff](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-display-latest-handoff)
-
-Observed: `Ticket.latest_handoff`.
-
-### (E) Maintain Tickets
-
-#### (S) Person --> [Edit Ticket Text](../story_tests/move-work-forward/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-edit-ticket-text)
+##### (S) Person --> [Edit Ticket Text](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-the-tickets-on-the-board/maintain_tickets_story.test.md#story-edit-ticket-text)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`; `harness/.context/ux/ticket-ui.drawio` "edit text in markdown file"): a double click on a card's text edits it; a session ticket's text is a markdown file in its session folder that the session's instructions refer to, so the board and the agent read the same text; the agent's half, naming the file in the system prompt, is a scenario of Add Active Ticket To System Prompt. Built today (checked 2026-11-11): starting a backlog item moves its markdown file, text and all, into the ticket's session folder (`BacklogItem.start`, `backlog_item.py:121-128`), and a backlog card shows the file's text (`backlog-item-view.tsx:62`). Missing: a ticket's card does not show its file's text, no card edits text, and the agent's context (`Ticket.agent_context`, `ticket.py:217-226`) does not name the file.
 
@@ -227,11 +213,7 @@ Built (2026-11-12): on the board, driven by its screen story in `story_tests/mov
 
 Requested (2026-11-23); Built (2026-11-23): the link under a backlog item's text opens its file in the Files app, as a ticket's text file opens there, through main's session, since an item has no session until it starts (`BacklogItemClient.openInFiles`); it no longer opens the file in the app the computer opens markdown with, and `backlog-item.open_file` is gone.
 
-#### (S) Person --> [Archive Ticket](../story_tests/move-work-forward/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-archive-ticket)
-
-Observed as the `ticket.archive` tool (`Ticket.archive`). Intended (`.sessions/session-board/ticket-enhancements.md`): Archive on a card.
-
-#### (S) Person --> [Delete Ticket](../story_tests/move-work-forward/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-delete-ticket)
+##### (S) Person --> [Delete Ticket](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-the-tickets-on-the-board/maintain_tickets_story.test.md#story-delete-ticket)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`): Delete on a card removes the ticket and its session folder. Built today (checked 2026-11-11): no delete operation on `Ticket` or `BacklogItem` (`ticket.py`, `backlog_item.py`); Archive is the nearest (`Ticket.archive`, `ticket.py:352`).
 
@@ -239,19 +221,67 @@ Built (2026-11-12): on the board, driven by its screen story in `story_tests/mov
 
 Requested (2026-11-23, after the person deleted share-read-only-projects-in-the-board-tools-spec from `.sessions/_backlog/` by hand); Built (2026-11-23): a selected Backlog card, or a selected child row inside its parent's card, offers Delete, which after one confirmation removes the item's markdown file, or its whole folder for a parent with its children or a ticket moved back, and redraws the Backlog without it; a child's file goes alone and its parent stays (`BacklogItem.delete`, `IdeaPlace.remove`, `backlog-item-view.tsx` `DeleteItemView`). Driven by the same three tiers.
 
-#### (S) Person --> [Comment On Ticket](../story_tests/move-work-forward/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-comment-on-ticket)
+##### (S) Person --> [Comment On Ticket](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-the-tickets-on-the-board/maintain_tickets_story.test.md#story-comment-on-ticket)
 
 Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a ticket's card, as on a violation in its report, offers Add comment, which sends the person's comment to the chat with the ticket and its context: its name, title, stage, text and session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`).
 
-#### (S) Person --> [Tag Ticket Session](../story_tests/move-work-forward/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-tag-ticket-session)
+##### (S) Person --> [Tag Ticket Session](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-the-tickets-on-the-board/maintain_tickets_story.test.md#story-tag-ticket-session)
 
 Intended (`.sessions/_backlog/maintain-tickets-on-board.md` "tagging sessions"): a person adds tags to a ticket's session, and the card shows them. Built today (checked 2026-11-11): none; `session.json` holds no tags (`sessions.py:276`).
 
 Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
 
-#### (S:system) Session --> [Keep Every Change To Session Record](../story_tests/move-work-forward/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-keep-every-change-to-session-record)
+#### (E) Invoke Practice Tools From A Ticket
 
-Requested (2026-11-22, "one lock for every session.json update, so two chats or processes changing one session's record at once each keep their change"); Built (2026-11-22): every change to a ticket's `session.json` holds the file from its read to its write (`SessionRecord.update`, `JsonFile.held`), so a tag, a root, a format or a test tier two chats save at the same moment are both kept. A holder that is killed blocks nobody, and a `session.json` left half written is refused by name and left for a person to repair (`space/session/session_record_processes_heavy_spec.py`).
+##### (S) Board App --> [Display Fidelity Progress](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket/guide_work_through_practices_on_board_story.test.md#story-display-fidelity-progress)
+
+Observed: each fidelity on a tile shows Generate and Validate as ○ to do, … in progress or ✓ done; a fidelity whose latest validate passes is done.
+
+##### (S) Person --> [Open Practice Tile](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket/guide_work_through_practices_on_board_story.test.md#story-open-practice-tile)
+
+Observed: a tile opens after a short hover, closes on leaving, and a press keeps it open.
+
+##### (S) Person --> [Send Next Fidelity Action](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket/guide_work_through_practices_on_board_story.test.md#story-send-next-fidelity-action)
+
+Observed: Run next names the step that runs next and steps through generate and validate for each practice in order (`Ticket.next_fidelity`, `Ticket.next_action`), holding on fix violations until they are fixed.
+
+##### (S) Person --> [Send Action To Stage Practices](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket/guide_work_through_practices_on_board_story.test.md#story-send-action-to-stage-practices)
+
+Observed: the stage head sends one action for every enabled practice in a stage.
+
+##### (S) Person --> [Mark Ticket Done In Stage](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket/guide_work_through_practices_on_board_story.test.md#story-mark-ticket-done-in-stage)
+
+Observed: the arrow takes an In progress ticket to Done without crossing a column, written as a `done <stage>` session log line, and back as `in-progress <stage>`.
+
+##### (S) Person --> [Open Help](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket/guide_work_through_practices_on_board_story.test.md#story-open-help)
+
+Observed: `Board.help`; the ? on a tile or practice name opens the overview, guidance and rules in a side panel, with a link to the Forge page.
+
+##### (S) Person --> [Choose Practices Within A Ticket](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket/guide_work_through_practices_on_board_story.test.md#story-choose-practices-within-a-ticket)
+
+#### (E) [Close Ticket And Hand Off Session](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-ticket-and-hand-off-session/close_and_hand_off_ticket_sessions_story.test.md)
+
+A person closes a ticket's session without losing its work, deletes its branch, and hands the work on. Grouped on 2026-11-24 from Steer Ticket Sessions.
+
+##### (S) Person --> [Close Active Session](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-ticket-and-hand-off-session/close_and_hand_off_ticket_sessions_story.test.md#story-close-active-session)
+
+Observed: Close asks what to do with the work, then `Ticket.close` moves the folder to `.sessions/_complete/`, so the ticket shows in Complete.
+
+##### (S) Board App --> [Protect Work When Closing Session](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-ticket-and-hand-off-session/close_and_hand_off_ticket_sessions_story.test.md#story-protect-work-when-closing-session)
+
+Observed (exploratory-testing defects gizmo-14, 15, 17 and questions gizmo-11, 12): closing offers to commit a branch open in its worktree, warns that deleting a worktree without a commit loses its work, leaves what the repository's own folder holds uncommitted out of the close, keeps the ticket open when its branch does not merge into main or a program holds its worktree open, and refuses to close main. Split from Close Active Session on 2026-11-24.
+
+##### (S) Person --> [Delete Ticket Branch](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-ticket-and-hand-off-session/close_and_hand_off_ticket_sessions_story.test.md#story-delete-ticket-branch)
+
+Observed (requested 2026-11-09: deleting a branch only deletes the branch, and merging is its own choice): closing a ticket can delete its branch, here and on origin, without merging it into main; the worktree that has the branch goes with it, and a branch checked out nowhere is offered for deletion with no commit or push of main (`steer-ticket-sessions.story.shared.py`; `delete_ticket_branch_story.test.py`). Put on the story map on 2026-11-24, where its scenarios already were.
+
+##### (S) Person --> [Clear Done Worktrees](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-ticket-and-hand-off-session/close_and_hand_off_ticket_sessions_story.test.md#story-clear-done-worktrees)
+
+Built (2026-11-24, the person: clear away what was cleared by hand that day): `/clear-worktrees` calls `repo.clear_worktrees` (`Repo.clear_worktrees`, *WorktreeClearing* in `space/repo/worktree_clearing.py`), which removes each worktree whose work is all on main and holds nothing uncommitted, its branch kept; deletes each folder beside the main clone named as its worktrees are that git no longer lists, keeping a repository of its own; and deletes git's record of each worktree whose folder is gone, clearing read-only flags and taking the folder over when Windows refuses (*FolderDeletion*). It keeps the main clone, the worktree the call works in, every worktree whose branch has commits not on main, even when its session is closed, and every worktree holding work not committed, and answers each folder removed and kept with why. Test: `space/repo/worktree_clearing_heavy_spec.py`.
+
+##### (S) Board App --> [Display Latest Handoff](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-ticket-and-hand-off-session/close_and_hand_off_ticket_sessions_story.test.md#story-display-latest-handoff)
+
+Observed: `Ticket.latest_handoff`.
 
 ### (E) Organize Ticket Hierarchy
 
@@ -301,153 +331,61 @@ Built (2026-11-12): on the board, driven by its screen story in `story_tests/mov
 
 Intended (`.sessions/session-board/ticket-enhancements.md`): a child ticket's branch and session nest under its parent's, so the hierarchy holds in git and in `.sessions/` as on the board. Set aside in the Maybe Later increment (the person, 2026-11-11: complicated, not now).
 
-### (E) Guide Work Through Practices On Board
+### (E) Customize Board Workflow
 
-#### (S) Board App --> [Display Fidelity Progress](../story_tests/move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-display-fidelity-progress)
+A team defines its own workflow, then the board draws, moves and tracks tickets by that workflow instead of the fixed Discovery, Specification and Implementation stages (`harness/guidance/stages.py` `ApproachStages`).
 
-Observed: each fidelity on a tile shows Generate and Validate as ○ to do, … in progress or ✓ done; a fidelity whose latest validate passes is done.
+#### (S) --> Divide Board Into Swimlanes
 
-#### (S) Person --> [Open Practice Tile](../story_tests/move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-open-practice-tile)
+#### (E) Define Board Workflow
 
-Observed: a tile opens after a short hover, closes on leaving, and a press keeps it open.
+##### (S) Person --> Customize Workflow Stages
 
-#### (S) Person --> [Send Next Fidelity Action](../story_tests/move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-send-next-fidelity-action)
+Intended (`.sessions/_backlog/customize-board-workflow.md` "customize workflow, add process, assign practices fidelity, HIL column"): a person adds a stage, chooses the practices and fidelities it holds, and adds a column where a person must act before work moves on.
 
-Observed: Run next names the step that runs next and steps through generate and validate for each practice in order (`Ticket.next_fidelity`, `Ticket.next_action`), holding on fix violations until they are fixed.
+##### (S) Person --> Write Column Policies
 
-#### (S) Person --> [Send Action To Stage Practices](../story_tests/move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-send-action-to-stage-practices)
+Intended (`.sessions/_backlog/customize-board-workflow.md` "write policies"): a person writes the policy a column holds work to, such as what must be true before a ticket leaves it.
 
-Observed: the stage head sends one action for every enabled practice in a stage.
+##### (S) Person --> Collapse Column Policies
 
-#### (S) Person --> [Mark Ticket Done In Stage](../story_tests/move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-mark-ticket-done-in-stage)
+Intended (`.sessions/_backlog/customize-board-workflow.md` "collapse / expand policies for columns"): a column's policies collapse to its heading and expand again.
 
-Observed: the arrow takes an In progress ticket to Done without crossing a column, written as a `done <stage>` session log line, and back as `in-progress <stage>`.
+##### (S) Person --> Configure Todo List
 
-#### (S) Person --> [Open Help](../story_tests/move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-open-help)
+Intended (`.sessions/_backlog/customize-board-workflow.md` "configurable todo list"): a person sets the list of steps a ticket works through.
 
-Observed: `Board.help`; the ? on a tile or practice name opens the overview, guidance and rules in a side panel, with a link to the Forge page.
+#### (E) Run Tickets Through Customized Workflow
 
-#### (S) Agent --> [Work Out Session Areas From Graph](../story_tests/move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-work-out-session-areas-from-graph)
+##### (S) Board App --> Display Board From Customized Workflow
 
-Requested (2026-12-14, the person: "whenever session starts it must set these values and confirm with the user! read the KG of the repo to determine before assuming"; CDR 0007 in harness/graph): opening a session, the agent finds in the repository's knowledge graph the nodes the ticket names and its branch changed, sets them as the primary area of change, works out from the graph's links the areas impacted (the nodes that link to it) and the areas depended on (the nodes it links to), shows the three areas to the person and generates nothing before they confirm or correct them; new work goes under the nodes of the primary area, in the models already there, and a node reached later is added to an area (`session.set_up_areas`, `session.work_out_areas`, `session.add_to_area`). Replaces Choose Session And Practice Roots (requested 2026-11-16), whose roots were folders.
+Requested (2026-11-10): the board draws one column per stage of the ticket's workflow, in the workflow's order, with its human review columns and each column's policies, in place of the fixed stages.
 
-#### (S) Person --> Choose Ticket Practices
+##### (S) Board App --> Display Work Type Flows On Board
+
+Intended (`.sessions/_backlog/customize-board-workflow.md` "work type based flows; multi flow shows up on board"): each work type has its own flow, and the board shows several flows at once.
+
+##### (S) Person --> Move Ticket Along Customized Workflow
+
+Requested (2026-11-10): moving a ticket to the next or previous stage follows the workflow's own stage order, and a ticket cannot be moved to a stage its workflow does not have.
+
+##### (S) Person --> Approve Ticket Out Of Human Review Column
+
+Requested (2026-11-10), from the human review column in Customize Workflow Stages: a ticket in a human review column waits there until a person approves it, and only then moves to the next stage.
+
+##### (S) Board App --> Track Ticket Status Through Workflow
+
+Requested (2026-11-10): the board records the stage each ticket is in, when it entered and left each stage, which todo list steps are done and which column policies it meets, and shows that status on the ticket card and in its details. Built today (checked 2026-11-10): the session log records timestamped move, done and in-progress lines per stage (`StageMarks`, `ticket.py:447-479`), and the card shows its column, done or in progress, and its age. Missing: when it left each stage, todo steps, and policies met.
+
+##### (S) Board App --> Show Stage Practices From Customized Workflow
+
+Requested (2026-11-10): the practice tiles and next fidelity action for a ticket come from the practices and fidelities its workflow assigns to the ticket's current stage.
 
 ### (E) Work Tickets In Swim Lanes
 
 A swim lane is a named band across the Discovery, Specification and Implementation columns, never across Backlog or Complete, so a team can run several streams of work side by side, each saying in its name what it is for. A lane is meant to become the equivalent of a git branch: tickets in it work on the lane's branch, merge back into it as they finish, and the lane is hardened and merged as a whole. Requested (2026-12-01).
 
-#### (E) Customize Board Workflow
-
-A team defines its own workflow, then the board draws, moves and tracks tickets by that workflow instead of the fixed Discovery, Specification and Implementation stages (`harness/guidance/stages.py` `ApproachStages`).
-
-##### (E) Define Board Workflow
-
-###### (S) Person --> Customize Workflow Stages
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "customize workflow, add process, assign practices fidelity, HIL column"): a person adds a stage, chooses the practices and fidelities it holds, and adds a column where a person must act before work moves on.
-
-###### (S) Person --> Write Column Policies
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "write policies"): a person writes the policy a column holds work to, such as what must be true before a ticket leaves it.
-
-###### (S) Person --> Collapse Column Policies
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "collapse / expand policies for columns"): a column's policies collapse to its heading and expand again.
-
-###### (S) Person --> Configure Todo List
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "configurable todo list"): a person sets the list of steps a ticket works through.
-
-##### (E) Run Tickets Through Customized Workflow
-
-###### (S) Board App --> Display Board From Customized Workflow
-
-Requested (2026-11-10): the board draws one column per stage of the ticket's workflow, in the workflow's order, with its human review columns and each column's policies, in place of the fixed stages.
-
-###### (S) Board App --> Display Work Type Flows On Board
-
-Intended (`.sessions/_backlog/customize-board-workflow.md` "work type based flows; multi flow shows up on board"): each work type has its own flow, and the board shows several flows at once.
-
-###### (S) Person --> Move Ticket Along Customized Workflow
-
-Requested (2026-11-10): moving a ticket to the next or previous stage follows the workflow's own stage order, and a ticket cannot be moved to a stage its workflow does not have.
-
-###### (S) Person --> Approve Ticket Out Of Human Review Column
-
-Requested (2026-11-10), from the human review column in Customize Workflow Stages: a ticket in a human review column waits there until a person approves it, and only then moves to the next stage.
-
-###### (S) Board App --> Track Ticket Status Through Workflow
-
-Requested (2026-11-10): the board records the stage each ticket is in, when it entered and left each stage, which todo list steps are done and which column policies it meets, and shows that status on the ticket card and in its details. Built today (checked 2026-11-10): the session log records timestamped move, done and in-progress lines per stage (`StageMarks`, `ticket.py:447-479`), and the card shows its column, done or in progress, and its age. Missing: when it left each stage, todo steps, and policies met.
-
-###### (S) Board App --> Show Stage Practices From Customized Workflow
-
-Requested (2026-11-10): the practice tiles and next fidelity action for a ticket come from the practices and fidelities its workflow assigns to the ticket's current stage.
-
-#### (E) Arrange Swim Lanes
-
-##### (S) Person --> Add Swim Lane
-
-Requested (2026-12-01): the + after the Discovery column's name adds a lane, and the person names it by what the lane is for; the name is saved with the board in `.sessions/_board.json`.
-
-##### (S) Person --> Remove Swim Lane
-
-Requested (2026-12-01): the − after the Discovery column's name removes a lane.
-
-##### (S) Board App --> Display Swim Lanes
-
-Requested (2026-12-01): each lane is a band across the Discovery, Specification and Implementation columns with its name at its start; Backlog and Complete stay single columns the full height of the board.
-
-##### (S) Agent --> Add And Remove Swim Lanes Through Board Tools
-
-Requested (2026-12-01): an agent adds and removes lanes through the board's agent tools, the same verbs as the board (`addLane`, `removeLane` in TypeScript), as the `cdd-architecture` pattern asks.
-
-##### (S) Person --> Move Ticket Into Swim Lane
-
-Requested (2026-12-01): a ticket is placed in a lane, and moves along the stages inside its lane.
-
-#### (E) Deliver Swim Lane Work On Its Branch
-
-##### (S) Board App --> Create Lane Branch With Lane
-
-Requested (2026-12-01): adding a lane creates its git branch.
-
-##### (S) Board App --> Open Ticket Session On Lane Branch
-
-Requested (2026-12-01): a ticket added to a lane gets its session and worktree on a branch from the lane's branch.
-
-##### (S) Board App --> Merge Ticket Into Lane Branch When It Leaves Lane
-
-Requested (2026-12-01): when a ticket leaves the lane with its implementation done, its session merges into the lane's branch only, never main, and closes.
-
-##### (S) Board App --> Record Lane Work In Lane File
-
-Requested (2026-12-01): the lane records what each merged ticket did in a `lane.md` under `.sessions/`.
-
-##### (S) Board App --> Create Ready For Hardening Child Ticket
-
-Requested (2026-12-01): a ticket that leaves the lane leaves behind a "ready for hardening" child ticket.
-
-##### (S) Person --> Harden Lane By Moving Parent To Hardening
-
-Requested (2026-12-01): moving the parent to Hardening merges the lane's branch and runs the hardening fidelity of every practice active on the ticket.
-
-### (E) Show Board Quickly
-
-Intended (`.sessions/_backlog/show-board-quickly.md`): `board.show` takes about 1.6 s per call (profiled), which makes `space/kanban/kanban_tools_spec.py` take about 200 s for 198 examples and slows the chat bar and the board. Goal: `kanban_tools_spec` under 60 s and a faster chat bar. The change is in shared modules, so reinstall after it.
-
-#### (S:technical) Board App --> Check Ticket Branches Once Per Board Build
-
-Intended (`.sessions/_backlog/show-board-quickly.md` cause 1): `TicketCheckout._found_branch` → `Branch.exists` → `Refs.has` runs one `git show-ref` per check, about 70 ms each and about 7 per `board.show` (`space/kanban/ticket_checkout.py`, `space/repo/repo.py`); one board build checks each branch once.
-
-#### (S:technical) Board App --> Cache Practice Guidance By File And Change Time
-
-Intended (`.sessions/_backlog/show-board-quickly.md` cause 2): practice guidance markdown is read and parsed again for every session (`harness/guidance/guidance.py`, `harness/markdown/markdown.py`); it is cached by file and modification time.
-
-#### (S:technical) Board App --> Read Session File Once Per Board Build
-
-Intended (`.sessions/_backlog/show-board-quickly.md` cause 3): `session.json` is read thousands of times over a few `board.show` calls (`harness/installation/json_file.py`); one board build reads each session file once.
+#### (S) Board App --> Deliver Swim Lane Work On Its Branch
 
 ### (E) Work Fidelity Outputs On Board
 
@@ -1781,7 +1719,7 @@ Replaces Create New Session; their scenarios move here, with the panel's details
 
 ### (S) Person --> [Choose Session Workpath And Areas](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-choose-session-workpath-and-areas)
 
-Requested (2026-12-10, design canvas comment, "specifying the session root and session practice roots ... move scenarios and UI to here"; changed on 2026-12-14 by the person: "session now has a filter property remove all roots", CDR 0007 in harness/graph): the guidance panel chooses the folder the open session works in, its workpath, and the three areas its session narrows the knowledge graph to, primary area of change first, then areas impacted and areas depended on, as the CDD Kanban's areas dialog does today (`space/kanban/app/src/kanban/ticket/root-choice-view.tsx`, `areas-view.tsx`), and opens that dialog when a session is created, or switched to, with its areas not set. Where each practice writes is no session's choice: the repository's `.context/config.json` names it. Brings into the panel [Choose Ticket Workpath And Areas](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-areas), [Work Out Session Areas From Graph](../story_tests/move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-work-out-session-areas-from-graph) and Choose Session Folders From Chat Bar.
+Requested (2026-12-10, design canvas comment, "specifying the session root and session practice roots ... move scenarios and UI to here"; changed on 2026-12-14 by the person: "session now has a filter property remove all roots", CDR 0007 in harness/graph): the guidance panel chooses the folder the open session works in, its workpath, and the three areas its session narrows the knowledge graph to, primary area of change first, then areas impacted and areas depended on, as the CDD Kanban's areas dialog does today (`space/kanban/app/src/kanban/ticket/root-choice-view.tsx`, `areas-view.tsx`), and opens that dialog when a session is created, or switched to, with its areas not set. Where each practice writes is no session's choice: the repository's `.context/config.json` names it. Brings into the panel [Choose Ticket Workpath And Areas](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-areas), [Work Out Session Areas From Graph](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/work-out-session-areas-from-graph/work_out_session_areas_from_graph_story.test.md#story-work-out-session-areas-from-graph) and Choose Session Folders From Chat Bar.
 
 ### (S) Person --> Select Session Branch And Worktree
 
@@ -1797,7 +1735,7 @@ Replaces [Switch Session](../story_tests/interact-with-generated-content-using-g
 
 ### (S) Person --> Hand Off Session
 
-Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/close-ticket-and-hand-off-session/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
 ### (S) Person --> [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-restrict-actions-to-active-session)
 
@@ -1875,7 +1813,7 @@ Requested (2026-12-07, "toggle practices ... but patterns need to be included"):
 
 The patterns sit at the right of the panes' buttons in the guidance panel, with Add folder, which turns on the pattern kept in a folder the person picks (the person, 2026-12-15, over the Knowledge Graph app's own Pattern Overlay list: "these don't make sense, they are part of the panel now"). The session keeps the choice (`ticket.choose_overlays`), so every pane and the chat bar follow it.
 
-Replaces [Choose Session Practices](../story_tests/move-work-forward/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md#story-toggle-practices-and-patterns), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+Replaces [Choose Session Practices](../story_tests/move-work-forward/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/invoke-practice-tools-from-a-ticket/guide_work_through_practices_on_board_story.test.md#story-choose-practices-within-a-ticket), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md#story-toggle-practices-and-patterns), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
 ### (S) Person --> Show Only Chosen Practices And Patterns In Every Open UI
 

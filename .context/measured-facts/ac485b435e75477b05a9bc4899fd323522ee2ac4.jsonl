@@ -1,0 +1,1 @@
+{"node": "harness/mcp/server-watch/repository-memory", "type": "memory", "figure": 1810.16796875, "unit": "MB", "commit": "ac485b435e75477b05a9bc4899fd323522ee2ac4", "target_limit": 500, "raised_by": null, "product": "cdd-knowledge-graph", "dataset": "one-repository-of-250-mb"}

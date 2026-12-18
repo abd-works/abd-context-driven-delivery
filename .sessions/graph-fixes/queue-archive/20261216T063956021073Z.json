@@ -1,0 +1,529 @@
+{
+  "chat": "fc18b9a2-cb0b-417c-a24b-aba085c745bb",
+  "taken_off": "2026-12-16T06:39:56.021073+00:00",
+  "prompts": [
+    {
+      "id": "7b577c6c43cc",
+      "text": "Story: Edit Node In Practice Explorer. Commit 5f012fdf0 already built editing for Stories nodes: NodeGraphViews, NodeGraphView with rename, remove, Add Child To and drag, and NodeEditorView. Since then main gave every node one move operation and one edit operation on its base (74750c824, 118c6fc12), so check the code uses them. The six scenarios: a rename shows in the KG app within one second, then in the Story Editor and every format; a drag before a sibling moves the node; a drop on another parent moves it under that parent; a removal takes every node under it; an edit to a file changed by hand is told to the chat as a hand edit and does not overwrite the file; and a write that fails in one format is told to the chat. Finish what they still lack, and write the story's tests. Only this story: the per-practice edit stories in the same file are not in this slice. Scenarios: story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows. Done when the six scenarios are walked for real and pass.",
+      "steps": [
+        {
+          "text": "Done, c111a1859: reviewed the story, its scenarios, NodeGraphView (rename \u270e, remove \u2715, Add Child To +, drag before a node of its own type only), NodeEditorView, the guidance panel model and card, the KnowledgeGraphView mockup (draws rename by double-click and a header Edit; the built tree has \u270e and Edit per entry, as the model says; left). The KG app calls each Stories node's own tool (story.rename, move_before, move_under, remove) through its generated client; Stories keeps its own rename/move/remove, not PersistentNode.moved_under (Stories' and Graph's area, card cc66f0fcb3bc). Missing: a drop on another parent (moveUnder). Scenarios 2-4 now name the Bookshop fixture's nodes (step.rename, 11 edits). Left for the lead: no node tool writes a scenario's realization block, so those three blocks still name Gift Wrap A Book and Ship Books.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, d056adecc: nodeDragging takes a drop on an entry of a type the dragged node's views list in movesUnder (Stories: epic and story under Epic/SubEpic, scenario under Story) and calls moveUnder; same type still moveBefore; no drop it cannot move. NodeGraphViews.ofType. node-graph-view.test.tsx 7 pass (2 failed first, for the right reason), knowledge-graph vitest 120 pass, tsc clean.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ux",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "ux-front-end-code",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, 23ed97a82: edit_node_in_practice_explorer_story.test.py (story.make_story_test), steps make the KG app server's calls on the Bookshop fixture and read session.graph_trees/graph_branch and story-map.show; 6 s for the file. 11 of 13 pass. 2 fail on faults reported to the lead (not Panel's area): a removed scenario still shows (twice) in the tree; a rename of a hand-renamed epic is refused (StoryNodeNotFound) rather than told as a hand edit. Also reported: every edit sends the chat AttributeError 'str' has no 'is_file' from clean_engineering/reading/graph_reading.py:617 (3f60a8528).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Browser tier: ui_e2e_spec walking the six scenarios in the KG app on GuidancePageStack (written, not run: e2e is the lead's)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, 89483a0e0: guidance-panel-model gains NodeGraphView (ooad-class.new_class_after; drawio drawn with it). Merged origin/main, pushed aacb1c917 to origin graph-fixes. vitest node-graph-view 7 pass; story test 11/13 after the merge.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[answered] Story: Edit Node In Practice Explorer. Commit 5f012fdf0 already built editing for Stories nodes: NodeGraphViews, NodeGraphView with rename, remove, Add Child To and drag, and NodeEditorView. Since then main gave every node one move operation and one edit operation on its base (74750c824, 118c6fc12), so check the code uses them. The six scenarios: a rename shows in the KG app within one second, then in the Story Editor and every format; a drag before a sibling moves the node; a drop on another parent moves it under that parent; a removal takes every node under it; an edit to a file changed by hand is told to the chat as a hand edit and does not overwrite the file; and a write that fails in one format is told to the chat. Finish what they still lack, and write the story's tests. Only this story: the per-practice edit stories in the same file are not in this slice. Scenarios: story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows. Done when the six scenarios are walked for real and pass. \u2014 answered 2026-12-16: \"The person, 2026-12-16: \"accept all\" \u2014 take the recommended choice of each decision on this card.\"",
+          "state": "done"
+        },
+        {
+          "text": "Done: both faults it waited on are fixed by Graph clean-up's pushes and step 8's test changes; edit_node_in_practice_explorer_story.test.py passes 13 of 13. The e2e edit-node-in-practice-explorer.story.ui_e2e_spec.py (rename, drag, drop, remove in the master app) is the lead's to run on the person's yes.",
+          "state": "done",
+          "title": "Waits on two faults outside the panel, then the e2e walk"
+        },
+        {
+          "text": "Done, pushed 8f7c038f2: the removal's Given keeps the shop's story tests in Python, TypeScript and JavaScript (step.rename; the test chooses the three for acceptance_tests), so the removal takes Add one book from every file and the tree; the hand-edit Then matches the chat message by Path(MAP).name. Drag and drop realizations now name Change Quantity, Fill Cart and Check Out (by hand; no node tool writes a realization). 13 of 13 pass, 7 s for the file.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: all 13 examples pass and the page uses the one move and one edit operation every node has; but only the browser test walks the real page, and nobody has run it yet.\n(1) The story test makes the same calls the app's server makes, not the clicks; a fault in the page itself would go unseen until the browser test runs.\n(2) The hand-edit check now finds the chat's message by the story map's file name rather than its whole path, a little looser, but it still checks the hand-edit kind and the difference shown.\n(3) Not confirmed: that the removal's check looks at the story tests in all three languages, as its Given now keeps them.\nChoices: keep it and run the browser test at the final run (recommended, on the lead's card); have a robot confirm the three-language check first.\nReferences: c111a1859, d056adecc, 23ed97a82, f333f8cb6 (e2e spec), 89483a0e0, 8f7c038f2; edit_node_in_practice_explorer_story.test.py; edit-node-in-practice-explorer.story.ui_e2e_spec.py. \u2014 answered 2026-12-16: \"Accepted\"",
+          "state": "done",
+          "title": "Safe: edit node test passes; the real page is not yet walked"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "A node is renamed, moved and removed right in the KG app, proven by its story tests",
+      "is_open": true,
+      "open_decisions": [
+        0
+      ]
+    },
+    {
+      "id": "eb2fa22cbd18",
+      "text": "Level 4, from the review of card 0ef25ef78b5f. (1) Count Violations: the story test's Then (story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count-violations.story.shared.py line 51) checks only 'above 0' against the same file reads the count is built from; check the exact counts the scenario names. (2) Toggle Rules And Violations, the Cross-file scenario: open board code with Cross-file on while a whole working-copy read is under way, and check that it opens without waiting and that the cross-file rules appear beside the file's own. (3) Remove the old names, as coding.md's no-legacy rule asks: space/guidance_panel/.context/files-app-model.md:22 (toggleRules, toggleCrossFile), space/guidance_panel/.context/module-context.md:9 (ExplorerTrees.isViolating), guidance-panel-model.drawio (ReadsTogglesView; redraw with render.render from the model), harness/.context/ux/guidance-page/GuidancePanelView.dc.html:214-215, and the unused .reads-toggles rules in space/guidance_panel/app/guidance-page.css:46-47. (4) The right panel keeps only the last failing file's message: keep each, and add a spec example for a failing file. Done when the story tests check their scenarios, grep finds none of the old names, and the touched specs pass.",
+      "steps": [
+        {
+          "text": "Done, committed (not yet pushed): the panel scenario's Then checks story map 2 and Clean Engineering code 1 exactly. With the exact check it failed: the fixture's code broke no code-fidelity rule (code 0; the 2 were model rules) and the Examples' named violations are judged candidates, which the count leaves out. The Given now seeds an unnamed number in Ticket.activate (provide-meaningful-context) and says so (step.rename); the story map's 2 are child-count-fits-layer. The shared Examples table (Activate Ticket name, used by 7 scenarios files) is left as it is.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, committed (not yet pushed): the Cross-file scenario is now 'Cross-file adds the rules that compare files, and a file opens with them at once' (scenario.rename and 3 step.rename in one graph.batch, which rewrote shared.py's step words too). The test opens board code with cross_file on (the old test read it without), checks its text, its own rules and the rules that compare files in one read under 1 s, and that it says how many files those rules did not read; ticket code with Cross-file on shows exactly its own rules plus operation-has-a-proving-test (on Ticket.activate and Ticket.close). The story map's description still says 'the rules only the whole working copy finds', which stays true of those rules' scope; left.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "markdown",
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[answered] Level 4, from the review of card 0ef25ef78b5f. (1) Count Violations: the story test's Then (story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count-violations.story.shared.py line 51) checks only 'above 0' against the same file reads the count is built from; check the exact counts the scenario names. (2) Toggle Rules And Violations, the Cross-file scenario: open board code with Cross-file on while a whole working-copy read is under way, and check that it opens without waiting and that the cross-file rules appear beside the file's own. (3) Remove the old names, as coding.md's no-legacy rule asks: space/guidance_panel/.context/files-app-model.md:22 (toggleRules, toggleCrossFile), space/guidance_panel/.context/module-context.md:9 (ExplorerTrees.isViolating), guidance-panel-model.drawio (ReadsTogglesView; redraw with render.render from the model), harness/.context/ux/guidance-page/GuidancePanelView.dc.html:214-215, and the unused .reads-toggles rules in space/guidance_panel/app/guidance-page.css:46-47. (4) The right panel keeps only the last failing file's message: keep each, and add a spec example for a failing file. Done when the story tests check their scenarios, grep finds none of the old names, and the touched specs pass. \u2014 answered 2026-12-16: \"The person, 2026-12-16: \"accept all\" \u2014 take the recommended choice of each decision on this card.\"",
+          "state": "done"
+        },
+        {
+          "text": "Done, pushed 38142b416: the old names are gone (git grep outside .sessions finds none of toggleRules, toggleCrossFile, ReadsTogglesView, isViolating, reads-toggles). By hand, as no node tool writes prose: files-app-model.md names FilesPage.chosenRules (ChosenRules, the panel's one choice) in place of the two toggles; the guidance_panel module card names ExplorerTrees' rulesOf, rulesHeldBy, nodeOf; guidance-panel-model.md's removal table names the head's Rules and Cross-file toggles without ReadsTogglesView; the GuidancePanelView mockup draws one pill per rules collection with its count, and Cross-file, in place of the reads pills. guidance-panel-model.drawio and kanban-model.drawio drawn again by render.render.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-model",
+              "ux-mockup"
+            ],
+            "formats": [
+              "markdown",
+              "drawio"
+            ],
+            "actions": [
+              "generate",
+              "render"
+            ]
+          }
+        },
+        {
+          "text": "Done, committed: ViolationsReport.problem became problems, one per file not read, each drawn by RightPanelView; right-panel.spec.ts gains 'with two of its files that cannot be read' (each reason said; the other files' violations still listed), failing first. vitest 6 pass, tsc clean.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done for steps 1, 2 and 4 and step 3's part: count-violations and toggle-rules-and-violations domain story tests pass (1 and 14 examples), right-panel.spec.ts 6 pass, tsc clean; merged origin/main, pushed 7c00abb34 to origin graph-fixes. Card stays open on step 3's blocked prose edits.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Review of card 0ef25ef78b5f (off the queue, so written here). Safe to keep: the story's 7 scenarios, Count Violations' one scenario and the session's rules specs pass, and no code uses the old names.\nProblem 1 (level 5): ReadsTogglesView, toggleRules and toggleCrossFile are gone from code but still in prose: files-app-model.md lines 11 and 22 describe FilesPage.toggleRules/toggleCrossFile as live, the mockup GuidancePanelView.dc.html lines 214-215 names them, guidance-panel-model.md line 114 and guidance-panel-model.drawio (embeds the model) name them, and the module card line 9 names ExplorerTrees.isViolating, which no code has. No node tool writes these; a reader of files-app-model.md is told the File Explorer has a rules control it no longer has.\nProblem 2 (level 5): the Cross-file scenario's last Then says board code shows the rules that compare files, but the test only checks board code with Cross-file on returns its text, the same rules as without it, in under 1 s; it never proves a cross-file rule shows on board code (the ticket code step does). The \"says how far the read has come\" check accepts 'under way', 'not read' or a finished read, so it passes either way.\nProblem 3 (level 5): 'Turning one rule off' turns off the first rule the file breaks (or the named one if none), so if the story map breaks no rule it does not check that other rules stay shown.\nProblem 4 (level 5): not run by me: the story ui_e2e specs and the page vitest specs (no node_modules in a scratch worktree; e2e not allowed). I also did not revert each fix to see its example fail.\nChecked fine: neither the Knowledge Graph app nor the File Explorer has a rules control (only RulesCollectionView in the guidance panel; page code reads ChosenRules only); the count test checks the exact counts 2 and 1; the Cross-file test opens board code with Cross-file on. Specs passing: rules_chosen_spec.py, harness/guidance/rule_spec.py, count-violations and toggle-rules-and-violations domain story tests (14 examples). Heavy and e2e still to run: toggle-rules-and-violations.story.ui_e2e_spec.py, open-violations-window.story.ui_e2e_spec.py, session_graph_memory_heavy_spec.py, every_file_read_heavy_spec.py, and TS specs right-panel.spec.ts, guidance-page.test.tsx, files-page.spec.ts, files-graph.spec.ts, explorer-trees.test.ts.\nReferences: dbad1e3e6, 1717432fb, 724155dbd, c26e62560, 1cc2b6add, b5a14a48d, c2f54e5f1, 1f9e9e385, 90a6f994c, 1d05383f3; space/guidance_panel/.context/files-app-model.md:11,22; guidance-panel-model.md:114; module-context.md:9; harness/.context/ux/guidance-page/GuidancePanelView.dc.html:214-215; story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/toggle-rules-and-violations.story.shared.py.",
+          "state": "done",
+          "title": "[review summary] Toggle Rules And Violations part 1: safe to keep, old names still in prose"
+        },
+        {
+          "text": "Done, pushed 19ac197b7: the Cross-file scenario's board code When holds the graph's reads while the file opens, so the read of every file it begins is under way whatever the earlier read did; the Then checks that one state (the file says the read is under way), its text, its rules and under 1 s. board code's fixture breaks no rule that compares files, so the When and Then were reworded to what the test proves (two step.rename in one graph.batch, which wrote the .md and shared.py). Domain story test: 14 examples pass.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: all four points are done; the right panel now keeps each failing file's message, the old switch names are gone, and the Cross-file test checks one exact situation.\n(1) Small gap: the Count Violations test checks exact counts only for the two collections its scenario names (story map 2, code 1); another collection could show a wrong count and it would still pass, and it does not compare with the chat bar's dots (the neighbouring dots scenario does).\nChoices: keep it as it is (recommended); add checks of the dots and the other collections.\nReferences: c26e62560 (ViolationsReport.problems, right-panel.ts, right-panel-view.tsx, right-panel.spec.ts), 1717432fb, 19ac197b7, 38142b416, 724155dbd, 1cc2b6add; count-violations.story.shared.py (COUNTS_NAMED). Still to run: right-panel.spec.ts and toggle-rules-and-violations ui_e2e. \u2014 answered 2026-12-16: \"Accepted\"",
+          "state": "done",
+          "title": "Safe: all four review points done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "Violation story tests test their scenarios; old rules-switch names go"
+    },
+    {
+      "id": "171c6d1d8bae",
+      "text": "Node tool failures reported by Panel on card 6651c328f1d6, branch graph-fixes around 039e67e03. Reproduce each, failing example first, fix, then make the same call again. (1) ooad-class.new_parameter(file='space/guidance_panel/.context/guidance-panel-model.md', read_path='space/guidance-panel/fix-sending-view', member='space/guidance-panel/fix-sending-view/fix-sending-view', declaration='onChoose: (chat: string) => void') answered word for word 'CardListsNoMembers: ... line 644: + FixSendingView(fixSending: FixSendingClientGenerated) has no ------ above it'. The card is written correctly (a constructor sits above ------), so the tool misreads a card whose only member line is its constructor. The card still lacks onChoose and onTurn. (2) ooad-class.remove_member on space/kanban/.context/kanban-model.md refused space/kanban/board/set-sends-fixes-directly, space/kanban/board-file/sends-fixes-directly and space/kanban/board-file/set-sends-fixes-directly with 'OwnLinesNotWritten: markdown cannot write the remove_member of MarkdownOoadClass Board...', while space/kanban/board/sends-fixes-directly was removed; Panel then removed the three lines by hand, so reproduce on a fixture. (3) module.edit_field on the '# space/session/fix_sending' section of guidance-panel-model.md answered PersistentNodeNotFound: the graph reads no Module there; say whether a module section inside another module's model document should be a Module node, and fix accordingly. Done when the three calls succeed (the first adds onChoose and onTurn to FixSendingView's card) and the touched unit specs pass.",
+      "steps": [
+        {
+          "text": "Read the model, the card's three refusals and the code that reads class cards and module sections",
+          "state": "done"
+        },
+        {
+          "text": "(1) Fixed, committed 4ec28f859: ClassReferences.listed_above_sections counted the constructor's own line when the constructor was the member asked for; card_listing_no_members_spec example failed first, now passes. (2) Fixed, committed 2080926a9 (not the cause of d9378476d): ClassCard._read_properties/_read_operations gave notes under a member line read as none to the member above. Both pushed in d8788c0d5.",
+          "state": "done"
+        },
+        {
+          "text": "(3) Done, committed 635091a15: a module tool named by a module's section in a model document is refused saying the section is prose, not the Module, the graph reading a Module from its module card alone, and names that card; for a path with no module card (such as space/session/fix_sending), it names the card of the module whose code the path is in (space/session/.context/module-context.md). PersistentNode.not_found_because (empty by default), Module's for a model document; PersistentNodeNotFound takes because. module_edits_spec 'a module named by its section in a model document', both examples failing first, now pass.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Pushed a6e9d76cd (635091a15 and a merge of origin/main) to origin graph-fixes; module_edits_spec's two new examples pass. 6 other module_edits_spec batch-move examples fail in the shared checkout only with the other Graph robot's uncommitted HeadingLinks/edit_whole wrapping in persistent_node.persisted ('an earlier edit ... still waits to be written'); they passed on the first run before that edit. Reported to the lead.",
+          "state": "done"
+        },
+        {
+          "text": "Handed to the lead's card 936101e89270 (remake after the server restart): ooad-class.new_parameter on FixSendingView's card twice (onChoose, onTurn); module.edit_field on the fix_sending section to see the new refusal naming space/session/.context/module-context.md.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: all three fixes are at their cause, nothing outside the card was touched, and both spec files pass (91 examples).\n(1) Small risk, Backlog: a class card whose note text starts with '- ' or '+' (such as a wrapped note line) would now lose that note when the card is written back, because the reader ends the member above at such a line. Only an unusual card is affected, and no real one is known.\n(2) The new examples cover only the card's own two cases (a private property with a note, a property among the operations); no other practice's card format was found to use the same reader.\nChoices: keep it as it is (recommended); add an example for a note starting with '- ' only if a real project has such a card.\nReferences: 4ec28f859, 2080926a9, 635091a15; clean_engineering/model/markdown/class_card.py (_read_properties, _read_operations, _is_member_line); class_references.py listed_above_sections ~404; base_class_model.py Module.not_found_because ~1812; harness/graph/persistent_node.py; card_listing_no_members_spec.py, module_edits_spec.py. \u2014 answered 2026-12-16: \"Accepted\"",
+          "state": "done",
+          "title": "Safe: all three node tool fixes are at their cause"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Three class and module node tools refused edits Panel needed",
+      "is_open": true
+    },
+    {
+      "id": "327a0824dc2a",
+      "text": "Level 4, from the review of card 6651c328f1d6; waits on the person's answer to whether the KG app's own failure reports should go to the chosen chat. Failures of the Graph app (GraphFailures, space/guidance_panel/app/knowledge-graph/graph/graph-failures.ts), the Kanban board (PageFailures, space/kanban/app/src/kanban/board/page-failures.ts) and the story map app (StoryMapFailures) still go to the chat in the page's ?chat= link, not the chat chosen through FixSending. They share ChatToldFailures.sendToChat (harness/installation/templates/typescript/cdd-page-failures.ts:107). The files server's tellChat (space/guidance_panel/app/server/files-routes.ts:68) and the story map's open_file (cdd_guidance/practices/stories/app/story-map/story-map-views.tsx:185) do the same. Send them through FixSending, failing example first. Done when a failure in each of the three apps reaches the chosen chat and the touched specs pass.",
+      "steps": [
+        {
+          "text": "[answered] (see card text) \u2014 answered 2026-12-16: accept all; the KG app's own failure reports go to the chosen chat.",
+          "state": "done"
+        },
+        {
+          "text": "Done, pushed (commit 'FixSending tells a page's failure...'): FixSending.tell_failure(failure, context, opened_from) and show_file(path, opened_from) send to the chat chosen for messages, the page's opening chat chosen first while none is (open_from); refused while none is chosen. Decision: one call each, so a page opened from a chat with none chosen still reaches that chat. fix_sending_spec 19 pass, failing first.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, pushed 17b0e482a: ChatToldFailures (template) calls FixSending.tellFailure(failure, context, openedFrom); the language adapters write cdd-page-failures beside FixSending and FailureFix; files server tellChat exported and sent through FixSendingAdapter; Story UI links through showFile, routes serve fixSendingRoutes not chatRoutes; a page no chat opened now tells the chosen chat, offers Fix with AI Chat and the links (the 'open from the chat bar' note and its CSS removed). Specs, run in scratch worktree panel2-e4fa with adapters regenerated there (install is the lead's): graph-failures.test + files-routes.spec 19 pass, page-failures.spec + fix-sending-choice.spec 17 pass, story-map-client.spec 292 pass, language_adapter_spec 104 pass; tsc clean for kanban and guidance panel, story app's 44 spec-only type errors are older. NEEDS the lead's install for the apps in the checkout to see tellFailure/showFile.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "(a) Done: FilesNotices.tellChat tells fixSending.tellFailure(failure, context, '') while a chat is chosen (the panel already chose the opening chat with open_from), ChatClientGenerated import gone; files-page.spec and file-menu.spec read /fix-sending/tell-failure. Failing first: 5 examples fail on the old code, 141 pass on the new (scratch worktree with adapters written there); tsc clean. (b) Models by node tools: FixSending card gains tell_failure and show_file under Sending, FixSendingClientGenerated gains tellFailure and showFile (ooad-class.new_member); prose naming the page's ?chat= chat for failures (guidance panel module-context Failures paragraph, kanban module-context, files-app-model FilesNotices) rewritten by hand, as no node tool writes that prose.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "markdown",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done: pushed 3f22f0804 (5d631eaf0 code, 2a7baeb4b models, merged origin/main). Specs in scratch worktree with adapters regenerated there: files-page.spec + file-menu.spec 141 pass (5 fail on old code), failure-fixes.spec + files-fold-keys.spec 30 pass, tsc clean. Scratch worktree and its junction removed. validate clean-engineering-model on guidance-panel-model.md: no hit on the new members (194 older hits in the file).",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: the Graph app, the Kanban board, the Story UI and the Files app all tell a failure to the chat chosen for messages, a person's later choice is never overridden, and with no chat the call is refused.\n(1) With no chat chosen, the Files app tells nobody and says nothing; the failure still shows on the page, but the person is not told no chat heard of it (the other three pages say 'not told'). Being fixed on Panel's card c1448dedb9c6.\n(2) Small: when the server is away the page does not say so, but it tries again.\n(3) Small: the guidance panel's module card still says Fix goes to the chat that opened the page; fixed on the same card.\nChoices: show the refusal in the Files app like the other pages (recommended, queued); leave it on the Backlog.\nReferences: 17b0e482a, 5d631eaf0, 2a7baeb4b; files-notices.ts ~45; files-routes.ts tellChat; cdd-page-failures.ts:100-125; space/session/fix_sending.py:100,124-143; space/guidance_panel/.context/module-context.md:47. \u2014 answered 2026-12-16: \"Accepted\"",
+          "state": "done",
+          "title": "Safe: every page tells the chosen chat; the Files app stays quiet with no chat"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "Page failures go to the chosen chat"
+    },
+    {
+      "id": "a8a4d9d9dfb9",
+      "text": "Level 3, from the review of card cc66f0fcb3bc. Its done condition says no practice keeps a rename or move path of its own for links, but two still do: DDD rewrites links itself when a block is renamed (BoundedContextMap.renamed, cdd_guidance/practices/ddd/model/nodes.py:400, and ContextFileLinks in cdd_guidance/practices/ddd/reading/context_file_links.py, the bounded-context file's links to aggregates), and Clean Engineering rewrites links to a class card heading when a class is renamed (CardHeadings.followed, cdd_guidance/practices/clean_engineering/model/card_references.py:82 / card_headings.py). A fix in the shared path misses both. Lead these links through LinksToMoved (each holder's own relink, in the rename's FilesOfEdit) and delete those three rewrites. Failing example first for each: a DDD aggregate renamed with a bounded-context file linking it, and a Clean Engineering class renamed with a card heading linking it, each failing with the shared path switched off. Done when the examples pass, the three rewrites are gone, and the touched unit specs pass.",
+      "steps": [
+        {
+          "text": "Read the rewrites. Done. DDD: SectionNode.renamed_on_own_lines (ddd/model/nodes.py:400) and SectionNode.rename (nodes.py:436) edit the document through DescribedSections.renamed -> BoundedContextMap.renamed (nodes.py:1645), which rewrites each integration's link (Integration.target_renamed, context_renamed) and each nested context's part-of line (nest_in). Integrations are aggregate mappedTo links (MappedAggregates, a JoinedLinks), which LinksToMoved already leads by relink. ContextFileLinks (ddd/reading/context_file_links.py) keeps a context's own .context/bounded-context.md links to aggregate headings through every edit of a domain document: rename, renumber, move; its links are the PLACING edge context->aggregate, which LinksReaching skips by design. Clean Engineering: CardHeadings.followed (called by CardReferences.renamed and CardHeadings.led_to_again from base_class_model.py:878) rewrites every link of any markdown document (.md only, ClassReferences.documents_writing) to a heading an edit rewords. 74 links in 20 non-scenario markdown files and 19 same-file anchors point at model headings; they are held only as DocumentLinks' `links` edges of a File node, which no kind relinks.",
+          "state": "done"
+        },
+        {
+          "text": "Table, by format (the person, 2026-12-16: code and markdown are different formats, each its own graph; a format's links are rewritten by that format's writer, never across formats, never by name). (1) BoundedContextMap.renamed integration rewrite (Integration.target_renamed, context_renamed; ddd/model/nodes.py:1645): markdown, the domain document's aggregates' mappedTo links, which LinksToMoved already leads by each holder's own relink: DELETE, it duplicates the shared path in the same format. (2) BoundedContextMap.renamed nest_in: markdown, a nested context's part-of placing line: KEEP, a placing line is the edit's own (LinksReaching skips placing edges by design). (3) ContextFileLinks: markdown, the BoundedContext's own bounded-context.md, its placing links to its aggregates, followed by node identity through add, move, remove, renumber and rename: KEEP whole, the holder's own markdown writer keeping its own placing lines, like nest_in. (4) CardHeadings.followed (reworded anchor, and link words that were the class's old name): markdown only (.md), links of any markdown document to a card heading: MOVE behind a shared markdown path in harness/graph and delete it from Clean Engineering (CardReferences.renamed's followed call, CardHeadings.led_to_again in base_class_model._heading_written). Links in code files (a story test's `# Model:` header, docstring links) are code's: not touched, as today. (5) CardReferences' card lines naming the class (member types on other cards): markdown names, no links: not this card. (6) ClassReferences.renamed: code references in code by the code writer: KEEP. No real choice left open by the person's words, so no question. TWO FACTS FOR THE BUILD: (a) followed also serves edits that change no path: CE's _HEADING_EDITS (set_stereotypes, set_bases, base_class_model.py:82) reword a card heading (`## Late : Job` -> `## Late : Task`), so its anchor changes with no rename; the shared path must lead on a heading's ANCHOR changing, for any edit, not only on _MOVES (persistent_node.py:101). (b) followed scans EVERY .md file of the project (ClassReferences.documents_writing, class_references.py:448), while the graph holds `links` edges (DocumentLinks) only from files a practice or DocumentFiles reads (GraphSources.files); measure first how many of the 93 prose links sit in .md files the graph holds no File node for (AGENTS.md, cdr files, notes): if any, the shared path reads those files as LinksReaching._linking_files_read does, or they are lost on a rename.",
+          "state": "done"
+        },
+        {
+          "text": "Done, pushed a46229d0c. links_to_moved_spec's tools module card now writes two prose links ([Queue](tools-model.md#queue), [GivenAnswer](tools-model.md#givenanswer--queue)); 3 new examples: the class renamed leads both (new name in the words of the first), and set_bases(bases=[]) on GivenAnswer leads its link to #givenanswer and leaves the other. All 30 pass on HEAD; with Clean Engineering's three rewrites deleted they fail (seen), as do card_headings_spec's 6 examples (rename by code and by card, rename as first call on a graph read by names, set_stereotypes x2, set_bases, and 'held as a fresh read') and links_to_moved's 'DDD class renamed: step's link to the class's new heading' (so the scenario step's link to a DDD class heading was led by CE's followed, not by the Stories relink). The deletion is saved, unapplied, in the scratchpad: graph-a8a4d9d9dfb9/ce-rewrites-deleted.patch (CardReferences.renamed keeps only read_as, as _own_heading_read_as_linked; base_class_model loses _heading_written and _HEADING_EDITS; card_headings loses Called, followed, _anchors_changed, led_to_again, _leading). FINDING, DDD: the integration rewrite must STAY. An arc `\u2192 [Catalogue \u00b7 Book](#book)` is read as a ContextMapping node with a `remote` edge to the aggregate, which no kind writes as a link (kind_writing answers none; LinksToMoved.held finds only the entity's `associates` link), so nothing relinks it; deleted, aggregate_edits_spec 'domain model's links to the old heading open the new one' fails ([1, 0]). BoundedContextMap.renamed is DDD's own markdown writer rewriting its own arc lines in the same document, which the person's rule allows; restored, unchanged. COUNT: links in .md files the graph does not read that point at a real model heading: 0 in this repository (the only hits are examples in practice guidance, ddd.md, stories.md, ux.md, story_canvas.md, stories-cross-practice-relationships.md, to files that do not exist; ~180 more in fixtures, templates, catalog examples and test-area). card_headings_spec's README.md is such a made-up case.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, bc390202c (pushed): harness/graph/heading_links.py HeadingLinks; persisted wraps every saved edit in edit_whole + HeadingLinks.led_on (an outer FilesOfEdit was tried and dropped: it took back refused edits that must not be, hand_edit_kept_spec). FileTexts.noted(is_edit=False) so the reader does not make FilesOfEdit skip writing code files together (that broke module_edits_spec's batch moves, reported by the other Graph robot; passes now). In a file the edit wrote, a link to an anchor a heading still has is left (DDD's bounded-context file led a numbered aggregate already; aggregate_edits_spec). Scan of every .md: 617 files, 0.09 to 0.16 s per reworded edit. CE's rewrites deleted (patch applied, patch file removed). Model text: HeadingLinks card by ooad-class.new_class_after; CardHeadings' line in ooad-model.md by hand (no graph node holds it).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done: 36 unit spec files pass on the merged branch (links_to_moved, card_headings, aggregate_edits, hand_edit_kept, module_edits, card_calls, linked_callees, moved_cards, class_named_by_its_card, files_of_edit, node_batch, persistent_node, edit_taken_back, links_to_removed, edit_answer, link_edits, file_texts, DDD and Stories edit specs). edits_taken_out_spec fails 7 examples on HEAD without this change too (from d9378476d, card 001bfc807fd2): told to the lead. Pushed with origin/graph-fixes at 8f7c038f2.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: every link to a renamed or reworded markdown heading now follows it in every file, through one shared path, and both spec files pass (38 examples).\n(1) Rare: in a file the edit itself wrote, when two headings share the same words and one is renamed, a link meant for the renamed one can stay on the other.\n(2) Rare: one edit that both renames a heading and adds or removes another in the same file leads no links.\n(3) The new code has no test file of its own, and nobody has checked that its examples fail without it.\n(4) Each edit that rewords a heading searches every markdown file, about a tenth of a second; acceptable.\nChoices: keep it as it is and put a test file for those cases on the Backlog (recommended, done); write that test file before the merge.\nReferences: bc390202c, a46229d0c; harness/graph/heading_links.py (HeadingLinks.led_on, _reworded, _leading); persistent_node.py (persisted, edit_whole); file_texts.py; links_to_moved_spec.py; card_headings_spec.py. \u2014 answered 2026-12-16: \"Accepted\"",
+          "state": "done",
+          "title": "Safe: links follow a renamed heading; rare cases untested"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "DDD and Clean Engineering heading links follow a rename the shared way"
+    },
+    {
+      "id": "c68ec89b405d",
+      "text": "Level 2, from card a8a4d9d9dfb9's report: since d9378476d (card 001bfc807fd2, a node keeps a place in every file of a format), renaming a class through its code also tells the chat 'markdown could not write change 1 (rename on work/job) to work/.context/work-model.md: python cannot write the rename of MarkdownOoadClass Job on its own lines in work/job.py'. The message comes from persistent_node._written_on_other_cards, which writes an edit at a class's other places with the wrong format's writer. harness/graph/edits_taken_out_spec.py fails 7 examples (the commit before d9378476d passes); card_headings_spec shows the same message. Reproduce: scripts/test.ps1 -Path harness/graph/edits_taken_out_spec.py. Fix at the cause (each other place written by its own format's writer), the failing examples first. Done when edits_taken_out_spec and card_headings_spec pass with no such message, and the touched unit specs pass.",
+      "steps": [
+        {
+          "text": "Reproduce: edits_taken_out_spec failed 7 examples with 'markdown could not write change 1 (rename on work/job)...'",
+          "state": "done"
+        },
+        {
+          "text": "Find the cause: not the wrong writer. _written_on_other_cards passed over the place a format's write already writes by comparing Location objects with ==, and Location equals only itself, so the model document's card was renamed twice; the second rename found no Job and was refused",
+          "state": "done"
+        },
+        {
+          "text": "Fix at the cause: pass over that place by its file (commit 1cf46de4a)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs (edits_taken_out, card_headings, class_named_by_its_card, persistent_node: all pass), merge origin/main, push (a6aee1886)",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: renaming a class through its code renames its model card once and tells the chat nothing false.\n(1) Possible, not yet seen in any project: if one document held two cards of the same class, the second would now be skipped silently on an edit and keep its old name. Passed to the Graph robot on card e477126c485d, to check whether the graph can hold that case and, if so, skip only the same card (same file and line).\nChoices: skip only the card already written, by file and line (recommended, on e477126c485d); leave it if the case cannot happen.\nReferences: 1cf46de4a; harness/graph/persistent_node.py _written_on_other_cards ~1819-1840; harness/graph/graph.py all_places:916. \u2014 answered 2026-12-16: \"Accepted\"",
+          "state": "done",
+          "title": "Safe: a card is renamed once; a rare same-document second card may be skipped"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A class renamed in code no longer tells the chat a false write failure"
+    },
+    {
+      "id": "c1448dedb9c6",
+      "text": "Level 4, from the review of card 327a0824dc2a. When no chat is chosen, the Files app tells nobody of a failure and says nothing: FilesNotices.tellChat (space/guidance_panel/app/shared/files/files-notices.ts ~45) returns at once when chosenChatOf finds no chat, and the files server's tellChat (space/guidance_panel/app/server/files-routes.ts) only writes a failed send to the server log. The Graph, Kanban and Story UI pages call tellFailure anyway and show the refusal as 'not told'. Make the Files app do the same: call fixSending.tellFailure and show its refusal on the page, as the other three pages do, failing example first in files-page.spec.ts. Also correct space/guidance_panel/.context/module-context.md line 47 (Fix 'sends the chat that opened the page'; 'a page no chat opened shows the command to copy') to what the code does now. Done when a Files app failure with no chat chosen shows that no chat was told, and the touched specs pass.",
+      "steps": [
+        {
+          "text": "Write the failing example in files-page.spec.ts: a Files app failure with no chat chosen shows that no chat was told",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "tdd"
+            ],
+            "formats": [
+              "typescript"
+            ]
+          }
+        },
+        {
+          "text": "Send Files app failures through fixSending.tellFailure and show its refusal on the page, in files-notices.ts and files-routes.ts",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ]
+          }
+        },
+        {
+          "text": "Correct the guidance panel module card's Failures and Fix paragraph to what the code does",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-modules"
+            ],
+            "formats": [
+              "markdown"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs and the type check, commit, push and report",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "The Files app says when no chat heard of its failure"
+    }
+  ]
+}

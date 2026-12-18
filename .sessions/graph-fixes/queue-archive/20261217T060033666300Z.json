@@ -1,0 +1,30 @@
+{
+  "chat": "b9c72539-7d40-45c3-9670-ea70f85ce7d8",
+  "taken_off": "2026-12-17T06:00:33.666300+00:00",
+  "prompts": [
+    {
+      "id": "9540b2e34a14",
+      "text": "Priority 2: every robot of one chat could not record its steps for about an hour, with no way around but waiting.\n\nGroup G01 of .sessions/_backlog/corrections/failures-2026-12-16/triage.md (failures.jsonl, group G01).\n\nError, word for word (server.log line 36384):\nMCP tool item.set_steps failed: PermissionError: [WinError 5] Access is denied: 'C:\\\\Users\\\\jeffa\\\\.claude\\\\cdd-chats\\\\b57d8a77-1faf-4cb8-a368-b471ff745129\\\\prompt-queue.json.51324.32448.tmp' -> 'C:\\\\Users\\\\jeffa\\\\.claude\\\\cdd-chats\\\\b57d8a77-1faf-4cb8-a368-b471ff745129\\\\prompt-queue.json'\nand for chat.json of the same chat (line 34136): PermissionError: [Errno 13] Permission denied: 'C:\\\\Users\\\\jeffa\\\\.claude\\\\cdd-chats\\\\b57d8a77-1faf-4cb8-a368-b471ff745129\\\\chat.json'\n\nCount 122: item.set_steps 33, item-step.done 23, item-step.edit 21, item.done 11, chat.check_in 7, board.overview 5, item.answer 5, bot.new 4, bot.start 3, bot.pause 2 and others; 110 of them in the hour after 01:00. One each on .sessions/main/session.log (queue.show_segment) and a pml story test file (board.show).\nFirst seen 2026-12-15 00:33 UTC, last seen 2026-12-15 13:19 UTC (times are \"at or after\", taken from the last stamped log line).\n\nCause (from the triage): the queue is saved by writing a temporary file and renaming it over prompt-queue.json. On Windows the rename is refused while any other process has the file open without share-delete (the chat bar mod, a robot's read, a virus scanner). chat.json already has a short retry (ChatStateFileHeld, done card b11a00a8e062); the queue file has none, so the call fails and the step change is lost.\n\nOriginal calls its fix must make pass: item.set_steps, item-step.done, item-step.edit, item.done, item.answer, bot.new on chat b57d8a77-1faf-4cb8-a368-b471ff745129. server.log records the tool and the error but not the card ids or step texts, so replay with any open card of a scratch chat while the file is held.\n\nReproduce: on Windows, hold a chat's prompt-queue.json open in another process without share-delete (for example open(path) in a Python process left running), then call item.set_steps on one of that chat's cards.",
+      "steps": [
+        {
+          "text": "Reproduce: hold a scratch chat's prompt-queue.json open in another process and call item.set_steps on one of its cards; see PermissionError WinError 5",
+          "state": "pending"
+        },
+        {
+          "text": "Write the failing story test: a queue write while another process holds the file waits and then saves, as chat.json's ChatStateFileHeld does",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the queue file save so a held file is waited out (and a held file past the wait is refused by name, never lost)",
+          "state": "pending"
+        },
+        {
+          "text": "Replay the original call (item.set_steps on a held queue file) and show it passes; run the touched specs",
+          "state": "pending"
+        }
+      ],
+      "robot": "Latch",
+      "title": "Queue writes fail while another process holds a chat's prompt-queue.json"
+    }
+  ]
+}

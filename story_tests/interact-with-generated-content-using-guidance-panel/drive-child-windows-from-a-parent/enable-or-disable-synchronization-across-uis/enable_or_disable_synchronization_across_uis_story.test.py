@@ -76,7 +76,7 @@ with story("Enable Or Disable Synchronization Across UIs"):
             self.windows.choose_sync(GRAPH, PARENT)
         with and_("the Story Explorer is synchronized with it, as the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the explorer](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-leads-the-explorer) holds"):
             self.windows.choose_sync(STORY_EXPLORER, CHILD)
-        with when("the Person turns the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane)'s sync toggle to Off"):
+        with when("the Person turns the Story Explorer pane's sync toggle to Off"):
             self.windows.choose_sync(STORY_EXPLORER, OFF)
         with then("the Story Explorer's toggle shows Off, keeping what it shows, no longer following the Knowledge Graph app"):
             expect(sync_of(self.windows, STORY_EXPLORER)).to(equal(OFF))
@@ -101,7 +101,7 @@ with story("Enable Or Disable Synchronization Across UIs"):
             self.windows.choose_sync(GRAPH, PARENT)
         with and_("the Story Explorer is not synchronized, as the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [explorer not following](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/explorer-not-following) holds"):
             self.windows.choose_sync(STORY_EXPLORER, OFF)
-        with when("the Person turns the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane)'s sync toggle to Child"):
+        with when("the Person turns the Story Explorer pane's sync toggle to Child"):
             self.windows.choose_sync(STORY_EXPLORER, CHILD)
         with then("the Story Explorer's toggle shows Child, following the Knowledge Graph app"):
             expect(sync_of(self.windows, STORY_EXPLORER)).to(equal(CHILD))

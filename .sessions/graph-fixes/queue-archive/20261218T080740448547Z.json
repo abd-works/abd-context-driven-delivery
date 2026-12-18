@@ -1,0 +1,516 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:07:40.448547+00:00",
+  "prompts": [
+    {
+      "id": "c5d5141bb3df",
+      "text": "Strategy: bug-fix. Level 2 (a common edit shows wrong content). The person, 2026-12-17: \"storyt delete now shows it tests in KG under a sub expir dont do hat\". After a story is removed in the Knowledge Graph, its tests are drawn under its sub-epic. Not reproduced yet. Unverified guess: story.remove leaves the story's test files in the sub-epic's folder (story.remove_story_test is a separate tool), and the Stories reading then hangs what those files declare under the sub-epic by folder. The person was editing under move-work-forward/move-work-forward-on-board/steer-ticket-sessions (Manage Backlog, Display Ticket Board).\nDone: a failing example that removes a story with story tests and reads the sub-epic's entries; the fix; the example passing; commit only your paths and push. Never reload, navigate or page-test the person's browser tab; work in C:/dev/abd-cdd-graph-fixes, branch graph-fixes, session graph-fixes; do not restart the cdd server (report that a restart is needed).\nCode area: cdd_guidance/practices/stories/model (story remove, graph_reading.py, code_story_map.py), harness/graph/explorer.py.",
+      "steps": [
+        {
+          "text": "Start Backlog Item clean-up, reading fix and rename\nDone: f2289f2cf pushed (story_paths_in: a story file one folder too high, or left in another story's folder, joins the story the map holds); four scenarios' code moved into open-ticket-sessions.story.shared.py; leftover folder removed; story.rename Open Ticket Session -> Start Backlog Item made, nothing waiting. The person's rule of 2026-12-18 (remove and move in every format) went to card 6e08a171cf29.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: a story file left one folder too high, or in another story's folder, now joins the story the map holds and no longer draws a second story. The fix is half done, and a card for TestFixes finishes it.\n(1) Moving or editing a scenario whose file sits in a stray folder still places it by the old rule, so the Knowledge Graph can show the scenario under one story while your move or edit acts on another.\n(2) No test covers two stories of the same name in different sub-epics, so a stray file there could join the wrong one of the two without anyone seeing it. This is possible, not seen.\n(3) The new code is hard to read in three places, which makes the next change to it more likely to break it.\n(4) The four new tests pass, but the reviewer did not run them against the code without the fix, so it is not proven that each fails when the fix is taken out.\nChoices: (a) recommended: keep the commit and let TestFixes move every remaining place to the new rule, with the same-name test, because that ends the disagreement; (b) keep it and put the rest on the Backlog, quicker but the disagreement stays; (c) take the commit back, not advised, since it fixes what you saw.\nReferences: f2289f2cf; cdd_guidance/practices/stories/model/story_map_files.py (story_paths_in about 280-304, story_path_in about 275); story_map.py (StoryTestScenarios._same_stories, about 5164); project_story_files.py 150, 183; story_tests_off_the_map.py (_holds_story_not_held); stories_off_the_map_opened_spec.py; callers of story_path_in: scenario_parts.py 37, 52; moved_in_graph.py 251; moved_story_files.py 43; scenarios_file_astray.py 32; claude_design/fixtures.py 116. \u2014 answered 2026-12-18: \"Accepted\"",
+          "state": "done",
+          "title": "Safe to keep: the duplicate story is gone from the Knowledge Graph, but moves and edits still place a stray story file by the old rule"
+        }
+      ],
+      "is_done": true,
+      "robot": "TestFixes",
+      "title": "A removed story takes its tests with it in the Knowledge Graph"
+    },
+    {
+      "id": "23e0d20ab2a5",
+      "text": "Strategy: bug-fix. Level 2. The person, 2026-12-17: \"whjen filtering is it necessdarry toredara the teree from scratch onm KG we dont do it in Story UI.. we just add or remove what we need not redraw the wholr tree\". Today useExplorerFilter (space/guidance_panel/app/knowledge-graph/explorer/explorer-filter.ts, about lines 227-257) reads the trees again from the server whenever the panel's filter, Rules or the files shown change, and replaces the whole tree, so open branches close. Change it to keep the tree it holds and hide or show entries by node type, practice and format in the page, as the Story UI does with the framing page's node types (cdd_guidance/practices/stories/client/story_editor/story-map/story-map-framing.ts); read from the server only what a newly shown type needs and the tree does not hold. Open branches and the scroll place stay. A change of Rules or a finished rule check redraws only the counts, never the tree (the person: \"it dhould not redraw the tree just eh violation clounts\").\nDone: failing page tests first (npx vitest run in space/guidance_panel/app): unchoosing Specification hides scenarios with no session.graph_trees call and open sub-epics stay open; choosing it again shows them; turning Rules on or off makes no tree read. Commit only your paths, push. Never touch the person's browser tab.\nCode area: space/guidance_panel/app/knowledge-graph/explorer.",
+      "steps": [
+        {
+          "text": "Find the one cause behind the three cards and the design that serves them\nCause: every change of the panel (stage, Rules, files, practice, window focus, finished check) makes ExplorerFilter.show read session.graph_trees and put a new ExplorerTrees in place of the one held, its entries closed with no children, so each open entry reads its branch again one level at a time.\nDesign, for 23e0d20ab2a5, e7d15976627e and f2646756f570:\n(1) The page keeps the tree it holds, read with the widest node types it has read.\n(2) A narrower choice of node types or practices hides entries in the page, with no read.\n(3) A wider one, or a change of files or formats, reads the roots and every branch the tree holds with the new filter and puts them in place at once, so nothing closes.\n(4) Rules and a finished rule check read only the counts (new session.graph_violation_totals), never the tree.\n(5) The server is read again only when the change log's position or the guidance version moved (card e7d15976627e).\nOverlays: cdd_architecture, performance.",
+          "state": "done"
+        },
+        {
+          "text": "Write the scenarios the defect breaks\nDone through node tools (changes 3182, 3206-3218, and a step.rename):\n- Show Only Chosen Stages And Fidelities In Every Open UI: 'A stage turned off hides its nodes and leaves the tree open as it was'; 'A stage turned on again shows the nodes the tree already holds'.\n- Count Violations: 'Rules turned on or off reads only the counts of the Knowledge Graph'.\n- Corrected the Then of 'The Knowledge Graph counts again when the Person chooses another stage': it read the trees again; now it reads the counts alone (the person: \"it should not redraw the tree just the violation counts\").",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write the failing page tests (npx vitest in space/guidance_panel/app): unchoosing Specification hides scenarios with no session.graph_trees call and open entries stay open; choosing it again shows them; Rules on or off makes no tree read",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Keep the tree and hide or show entries in the page; read in place only what the tree does not hold; counts read alone",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript",
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched page tests and specs, commit only my paths, push, report",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: turning a stage or practice off now hides its entries without closing what you opened, and Rules reads only the counts; the reviewer found no case where an entry of a stage that is off still shows.\n(1) If you turn Rules on while the tree is being read, the counts answer can be thrown away or skipped, so the counts could stay old until the next change.\n(2) The page decides by itself which entries a stage hides, with its own copy of the rule the server keeps; if the server's rule changes, the page would quietly show or hide the wrong entries.\n(3) Three cases have no test: turning a practice on or off, hiding a stage while a read is running, and opening a branch while a stage is hidden; a later change could break them unseen.\n(4) The page reads more than it shows (every type it has ever asked for), which costs some speed on each read.\n(5) The reviewer saw the Rules count test fail; that was this checkout's generated client being older than the installed one. The lead brought it up to date and the test passes (2 of 2).\nChoices: fix 1 and 3 on TreeFixes' next card (done: card cut; recommended, small and the robot knows the code); and for 2, have the server answer which entries are hidden so the page only draws (recommended as its own card after TreeFixes' current two, since it changes shared graph code), or keep the page's copy and accept the risk.\nReferences: 61a3c4dc1; space/guidance_panel/app/knowledge-graph/explorer/explorer-filter.ts (countAgain, holdsWhatIsChosen, holdsPractices, #readWith, effect near line 354); shared/graph/explorer-trees.ts (keptTo, WAY_TYPES, typeWords, withTotals); knowledge-graph-pane.test.tsx from line 1669; harness/graph/explorer.py (Filter.is_of_chosen_type); space/session/files/session_explorer.py (graph_violation_totals).",
+          "state": "done",
+          "title": "Safe to keep; counts can go stale in one case, and the hide rule is kept twice"
+        }
+      ],
+      "is_done": true,
+      "robot": "TreeFixes",
+      "title": "A filter change keeps the Knowledge Graph's tree and only hides or shows entries"
+    },
+    {
+      "id": "e7d15976627e",
+      "text": "Strategy: bug-fix. Level 2. From card 9b39e3b56078. (1) Remove the re-read of the trees on every window focus (space/guidance_panel/app/knowledge-graph/explorer/graph-load.ts about lines 58-64): read again only when the change log's position or the guidance version moved. (2) Files are read only when the lowest sub-epic, module or aggregate is opened, never ahead; fix the 'files not read yet' count that stalls. (3) After a restart the trees come from the saved graph with one read per practice.\nDone: a failing page or unit example for each, the fix, the examples passing; commit only your paths, push. Never touch the person's browser tab; do not restart the cdd server.\nCode area: space/guidance_panel/app/knowledge-graph/explorer, harness/graph/graph_reads.py, space/session/session_graph.py.",
+      "steps": [
+        {
+          "text": "Cause and design. One cause: what the Knowledge Graph and Content Viewer read is decided by page events and by every practice the graph holds, not by the node opened and the change log. (a) graph_trees and graph_node_ranges read up to ten listed files ahead, and name the rest as waiting, for every practice the session's graph holds, switched off ones included. In the person's session only Stories is on, and BDD, which is off and names no files, makes every listed .py file 'read for trees', so the count of files not read yet never clears once the focus re-read is gone. (b) Every window focus re-reads the trees. (c) After a restart the first read of the trees reads ten listed files ahead before it answers, and a click on a node waits behind those reads. Design: the trees and the node's lines read only the files of the practices switched on that draw a tree from them, never ahead; the node clicked reads its own files on the click; the focus re-read goes, and the change log and guidance version are the only triggers.",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios through node tools under Render Practice Graph In Practice Explorer (a practice switched off reads no file for the trees; coming back to the window reads nothing again; after a restart the trees come from the saved graph) and under the Content Viewer story (a node chosen whose file is not read yet shows its lines)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing examples first: session_graph_spec (switched-off practice reads nothing ahead; graph_node_ranges reads the node's own file; after a restore no listed file read ahead) and page tests (no read on focus; the Content Viewer says it reads the node's file and never shows nothing)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix in graph_reads.py (practices switched on), session_explorer.graph_node_ranges (the node's own files), graph-load.ts (no focus re-read), and the Content Viewer's empty answer",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs and page tests, commit only my paths, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "TreeFixes",
+      "title": "The Knowledge Graph reads its trees again only when the graph changed"
+    },
+    {
+      "id": "094376090ec5",
+      "text": "Strategy: bug-fix. Level 2 (remove fails in common use with no way round). The person, 2026-12-18, pressed remove on a node in the Knowledge Graph in the Claude app's built-in browser and got: \"The built-in browser answered Cancel to this page's question. To answer it, open the page in your default browser.\" The \u2715 asks with window.confirm, which that browser always cancels, so no node can be removed there.\nWhere: space/guidance_panel/app/knowledge-graph/graph/node-graph-view.tsx:40 (window.confirm(`Remove ${node.name}?`)) and space/guidance_panel/app/file-explorer/files-graph-view.tsx:61. Check the Story UI (cdd_guidance/practices/stories/client/story_editor) and the Node Editor for the same call, and for window.prompt and alert.\nChange: ask in the page instead: the \u2715 turns into \"Remove <name>? Yes / No\" beside the entry (one shared view both panes use), Escape or No leaves the node, Yes removes it through EditSending as today. No window.confirm, prompt or alert is left in the guidance page's panes.\nDone: failing page tests first (npx vitest run in space/guidance_panel/app): pressing \u2715 then Yes sends the remove with window.confirm never called; No sends nothing. Then the fix, tests passing; build the Story UI if its client changed; commit only your paths, push. Never touch the person's browser tab.\nCode area: space/guidance_panel/app/knowledge-graph/graph, space/guidance_panel/app/file-explorer, space/guidance_panel/app/shared.",
+      "is_done": true,
+      "robot": "TestFixes",
+      "title": "Removing a node asks in the page, so it works in the built-in browser"
+    },
+    {
+      "id": "60fba6ae794c",
+      "text": "Strategy: bug-fix, cause first. Level 2, first in line: it blocks the person's testing by hand. The person, 2026-12-18: \"deletre buttin doesnt work i get confoirm click yes and the item iks still trgere\". Since 31a629206 the \u2715 asks in the page (shared/node-remove-view.tsx) and Yes calls removed() in space/guidance_panel/app/knowledge-graph/graph/node-edits.ts:97, which sends the node's remove through graph.batch. The person did not say which node or which pane; they had just asked twice for the empty sub-epic move-work-forward/move-work-forward-on-board/steer-ticket-sessions/move-ticket to be deleted (the lead then removed it with epic.remove, which worked), and had the Story UI open too. ~/.cdd/dev/server.log shows no failed remove.\nFind the cause before changing code. Reproduce in a browser tab of your own on http://127.0.0.1:6173/ (never the person's tab): add a throwaway empty sub-epic and a throwaway story with story-map/epic node tools, remove each with \u2715 then Yes in the Knowledge Graph, then in the Story UI, and watch the network call and its answer; remove what you added. Things to rule out: removed() answers null without sending when the node's kind has no remove edit (node-edits.ts:101) though the \u2715 is drawn; the remove succeeds but the next read of the trees or of the story map draws the node again (ShownMaps, a file left in the node's folder drawing it off the map); the Yes is lost to the blur handler; the call waits behind a long graph.refresh and its failure is shown nowhere.\nDone: the cause named with evidence; a failing page or unit example first; the fix; the examples passing (npx vitest run <path> in space/guidance_panel/app, scripts/test.ps1 -Path for Python); commit only your paths, push. A remove that does not happen always says why on the panel's error icon.",
+      "steps": [
+        {
+          "text": "Find the cause: a story drawn from a test file alone cannot be removed\nRoot cause: ProjectStoryFiles._take_stories_only_code_holds (project_story_files.py) added each story a story test held that the map did not, under epics made from the test's folders (_epic_along), so test code made nodes.\n- Failure 1 (this card): maintain-tickets/add-backlog-item.story.ui.spec.ts drew a second Add Backlog Item; story.remove refused (StoryMapEditRefused, opened_story_map.py:176) and withdrawn (change log 4691, 4694).\n- Failure 2 (7d1e324b3c7e interruption): start-backlog-item.story.shared.py drew a sub-epic, same line through _epic_along.\n- Predicted and seen: renames of that story were withdrawn too (change log 4697, 4700).\n- Not this cause: 14d5fb402e9b, 6e08a171cf29 and the file rename of 7d1e324b3c7e (edits not carried to every format).\n- The thin-slice line taken was right: change 3167 removed Keep Every Change To Session Record itself.",
+          "state": "done"
+        },
+        {
+          "text": "Correct the scenarios: a story only its story test holds is not drawn\nDone through step.rename, step.edit_keyword and scenario.rename on render_practice_graph_in_practice_explorer_story.test.md: 'The Stories tree holds a story the map holds from its story test in code alone', But no Restore Ticket; and 'holds no Restore Ticket ... anywhere else'. Step bodies in the .story.shared.py written by hand, then graph.synch.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write the failing examples on a fixture of the stray browser test\nDone: stories_off_the_map_opened_spec.py, fixture ASTRAY (add-book.story.ui.spec.ts in Pay For Books' folder); failed with a second Add Book at sell-books/pay-for-books/add-book before the fix.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix the reading so test code only joins a story the map holds\nDone in f31996b19: _take_stories_only_code_holds adds code stories only when no map holds a story. stories_off_the_map_spec.py removed (it tested the refresh of stories that are no longer drawn); graph_story_map_spec's Gift Wrap expectations changed.\nLeft for card 100e3cb8b7f8: StoriesOffTheMap, StoryTestsOffTheMap and their branches in stories_read_again.py, story_recording.py, graph_reading.files_viewed are now unused; and a test file that joins nothing is not yet told on the panel as a file off the map.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Specs run, commit, push\nPassed: stories_off_the_map_opened_spec, graph_story_map_spec, stories_read_again_spec, story_recording_spec, code_story_map_spec, graph_reading_spec, map_read_alone_spec, maps_as_read_spec, render-practice-graph-in-practice-explorer.story.domain.spec. Pushed f31996b19 to graph-fixes. Issue 291: comment and close once served.",
+          "state": "done"
+        },
+        {
+          "text": "One cause behind five cards: how the parts of the design split\nSuperseded by card 100e3cb8b7f8 (the person: fix it on the base node for every practice).",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "TestFixes",
+      "title": "Remove, then Yes, takes the node away and it stays away"
+    },
+    {
+      "id": "3df325369ff6",
+      "text": "Strategy: bug-fix. Level 2: the lead's behaviour is wrong in every session that uses the queue. The person, 2026-12-18: \"you are getting more bugs that bot can handle ... u sure you root causing these for common fxes may knowck a few out ata time\", then \"isnt that part of the btreak -fix strategy did you lopad the srtategy whn using the queue ... proacrtive use of correct trategy before and during sessions\".\nWhat happened: on 2026-12-17 and 18 the lead of session graph-fixes wrote \"Strategy: bug-fix\" on about ten cards without reading the strategy again, and cut one card for each symptom the person reported. The strategy (cdd_guidance/practices/kanban/strategies/bug-fix.md, Cards) says one card for each cause, and to gather, group into themes and find the root cause once there are two or more defects or a second one in an area just fixed. Five cards turned out to share one cause (story nodes joined from each format on its own) and three another (the Knowledge Graph replaces its whole tree on every change).\nGoal: the queue makes the strategy present when it matters, in code and in the queue's guidance, not in a rule the lead may skip. (1) queue.new_item and bot.new, given a card whose text names a strategy, answer with that strategy's Cards and Rules sections unless this chat read it since its last card was cut; a card naming no strategy is told to name one. (2) When a second bug-fix card is filed for a robot or code area that already holds an open bug-fix card, the answer says so, lists those cards, and tells the lead to group them into themes and find the cause before cutting another. (3) The hand-out and the robot brief give a robot the strategy of its card, and tell it to read its other cards for a shared cause before the first. (4) The message rules given at a chat's start say the same in one line each.\nDone: failing unit examples first for (1) and (2) beside the queue's code, the fix, the examples passing; the guidance changed in its source (cdd_guidance and tools/prompt_queue), never in .claude; commit only your paths, push. Tell the lead what needs a reinstall.\nCode area: tools/prompt_queue, cdd_guidance/practices/kanban (planning.md, strategies), the robot brief's source.",
+      "steps": [
+        {
+          "text": "Read the code, the strategy and the stories\nFound: no code links a card to its strategy. queue.new_item and bot.new answer only ok and ids (prompt_queue.py ~2293, ~2316); queue.hand_out answers each card's id and text only (~2553); queue-planning.strategy takes no chat, so nothing knows what a chat has read. The epic Plan Queue With Strategy (story-map.md ~1440) has five stories and none covers cutting cards with the strategy in hand.\nDesign: a new module tools/prompt_queue/card_strategy.py reads the strategy a card names (a line 'Strategy: <name>'); kanban keeps which strategies a chat read (queue-planning.strategy with chat); the queue answers the Cards and Rules unless read since the chat's last cut; a strategy's '**Before a second card:**' line, which bug-fix has, is said with the open cards of the same robot that name it.",
+          "state": "done"
+        },
+        {
+          "text": "Write the scenarios of the new story Lead --> Cut Cards With Strategy In Hand, through node tools",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing examples for (1) and (2) beside the queue's code, then the fix\nDone: strategy_in_hand_spec.py (21 examples) failed for the right reasons, then passed.\n(1) tools/prompt_queue/card_strategy.py: CardStrategy reads 'Strategy: <name>'; StrategyInHand answers the Cards and Rules unless the chat read it (queue-planning.strategy with chat, kept by kanban's StrategyReadings) since the queue's last_card_cut.\n(2) a strategy's '**Before a second card:**' line (bug-fix has one) is said with the robot's open cards of it.\n(3, Python side) queue.hand_out names each card's strategy, strategy_file and other_cards.\nModel cards through ooad-class node tools; code written by hand before them, since no tool writes a body.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Guidance in its source: queue-instructions.md (message rules, hand-out), the robot brief's source, planning.md, bug-fix.md; the band's hand-out words and its fixture copy\nDone (ab2a413fe): queue-instructions.md gets a 'Keep the strategy in hand' section in Plan on the queue, one line in the chat message rule and the hand-out, and the sections Card's strategy and Robot's other cards, which handOutOf in prompt-queue.ts fills from queue.hand_out's strategy, strategy_file and other_cards; the fixture copy was made again; robot-brief.md line 15 now also covers re-reading and other cards; planning.md section 6 gets four rules; apply_strategy names the Strategy: line. Mod tests: 589 pass, 2 new; plugin validate passed.",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched specs, commit only my paths, push, report",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: the queue now brings a card's strategy back when a card is cut and when it is handed to a robot, its 21 examples pass, and nothing loses work or shows wrong content.\n(1) A lead that cuts cards one call at a time gets the strategy's whole Cards and Rules again on every card unless it reads the strategy between cards, so ten bug-fix cards fill its context with the same text ten times.\n(2) A card whose strategy is misspelled, such as \"bugfix\", is handed to its robot with no strategy and no word that one was not found, so the robot works without it.\n(3) The strategy is taken from the first \"Strategy: x\" anywhere in the card's text, so a sentence in the card that happens to hold those words can be read as the card's strategy.\n(4) The story's scenarios write \"bug fix\" where the real name is \"bug-fix\"; a card written the scenario's way would not match.\n(5) A robot is told of all its other open cards, those waiting on the person included, which is extra reading and no failure.\n(6) One commit also holds another card's change to how the lead's run is recorded, which makes the two hard to tell apart on review; nothing to fix now.\nChoices: fix 1 to 4 on one card for the Queue robot (recommended: each is small and the robot knows the code); or keep as is and put them on the Backlog (nothing is broken today).\nNot run by the reviewer: prompt_queue_spec.py, robot_session_spec.py and the mod's register.test.tsx (the robot reported them passing).\nReferences: 89f2e0f8c, ea2102dc9, 015e11306, ab2a413fe; tools/prompt_queue/card_strategy.py (_STRATEGY_NAMED, CardStrategy, StrategyInHand._second_cards); tools/prompt_queue/prompt_queue.py (Queue._cut, _LAST_CARD_CUT, Queue._strategy_handed, record_lead_run, Item.is_under_way); cdd_guidance/practices/kanban/strategy.py (StrategyReadings); tools/prompt_queue/hooks/queue/prompt-queue.ts (strategyHandedOf); story_tests/queue-prompts-for-later/plan-queue-with-strategy/cut-cards-with-strategy-in-hand/.",
+          "state": "done",
+          "title": "Safe to keep; four small weaknesses go on one fix card for the Queue robot"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "The lead reads its strategy before it cuts cards and again while it works",
+      "is_open": true
+    },
+    {
+      "id": "f5dea62f584c",
+      "text": "Strategy: bug-fix. Level 2. Seen 2026-12-18, session graph-fixes: the lead started a short background reviewer for TestFixes' finished card c5d5141bb3df, and the next hand-out named that reviewer's agent (a2c1b96f5d27c31f5) as TestFixes and told the lead to send it card 23e0d20ab2a5; the real robot was a17baa975296ae9d8.\nGoal: the queue keeps each robot's agent as the one the lead started for it, and a review agent started for a card is recorded as that card's reviewer, never as the robot. Find where the queue learns a robot's agent (the Agent call's result and its description) and why the reviewer's replaced it.\nDone: a failing unit example first, the fix, the example passing; commit only your paths, push.\nCode area: tools/prompt_queue (hooks/queue/prompt-queue.ts and the robots' records).",
+      "steps": [
+        {
+          "text": "Find where the queue learns a robot's agent and why a reviewer replaced it\nFound in prompt-queue.ts robotOfSpawn: a robot agent (strategic-robot or tactical-robot) whose prompt names a card anywhere, as the reviewer's 'Review the commits of card [id]' does, is taken for that card's robot. followRobotMessage does the same for a SendMessage naming a card to an agent the queue does not know.\nCause: the queue's own reviewer words (description 'Reviewer: card {card}', prompt 'Review the commits of card [{card}]') were never read as a reviewer.",
+          "state": "done"
+        },
+        {
+          "text": "Scenario: keep a card's reviewer apart from the card's robot, under Send Queued Prompts To Sub-Agents",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing mod tests in register.test.tsx: a reviewer started, or messaged, for a card is never taken for its robot",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix in prompt-queue.ts: an agent started as a card's reviewer is kept as that card's reviewer and never as a robot",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the mod tests, commit only my paths, push",
+          "state": "done"
+        },
+        {
+          "text": "Third live case: a robot working a card that is not its first open card is handed its first card again\nThe lead saw TestFixes handed 6e08a171cf29 while it built 100e3cb8b7f8. Bot.is_working in prompt_queue.py counts a robot as working only when the card it was handed is its first open card, so a robot that started a later card is treated as free.\nPlan: a scenario under Send Queued Prompts To Sub-Agents, a failing example in prompt_queue_spec beside hand_out, then is_working = the handed card is still one of its cards to do. The mod's stub of hand_out in register.test.tsx changes to match.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "A background reviewer is never taken for the robot whose card it reviews",
+      "is_open": true
+    },
+    {
+      "id": "6166bf84557f",
+      "text": "Strategy: brownfield-current-state\nA refactor of tests already there: keep what they prove. Level 4. The person, 2026-12-18: \"fix Knowledge Graph and the Content Viewer as we are fixcing them in this increment - tests must folow cdd not this weired ass shit\".\nSub-epics, under story_tests/interact-with-knowledge-graph-using-ui-components/: explore-content-with-practice-explorer (8 Python three-file layout files) and decouple-uis (4). Neither has a per-story Python story test today.\nGoal: each story of these sub-epics has one {story}_story.test.py in its own folder, named for the story, holding that story's scenarios with the step code that the .story.shared.py, .story.domain.spec.py and .story.server.spec.py files hold today; helpers several stories share go in an ordinary module beside them. Then the three-file layout files are removed, with every import of them. Make each story test with story.make_story_test and the node tools first; write by hand only step bodies. A step that only a real cdd server can prove is not kept as a Python server file: name it in the report with where it should go. Keep the browser and page story tests (.story.ui.spec.ts, .story.ui.test.tsx) as they are. TreeFixes and TestFixes are changing code these tests call: change no production code, and report a test that fails on today's code by name.\nDone: every scenario the old files ran is run by a per-story file (say the counts before and after); scripts/test.ps1 -Path on the new files passes or fails only on named defects; validate stories-acceptance-tests on the two sub-epics shows no new violations; commit only your paths, push; name heavy and e2e specs without running them.\nCode area: story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/ and decouple-uis/.",
+      "steps": [
+        {
+          "text": "Read the old shared, domain and server files, the scenarios files and the stories; count the scenarios the old files run and run them once for a baseline. Found: 5 stories had Python step code; the old domain tier ran 36 scenarios (Open Several Files 3, Link 12, Render 19, Deploy 1, Refactor Kanban 1), the server tier 3 of the same through a cdd server; baseline failed 1 on today's code (Link: A step in a with-block Python story test invokes the operation its block calls)",
+          "state": "done"
+        },
+        {
+          "text": "Make each story's story test with story.make_story_test and fill its step bodies from the old files; shared helpers in an importable module",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Remove the old three-file layout files and their imports; run the new story tests; validate stories-acceptance-tests on the two sub-epics. Done: 12 files removed, none imported anywhere; new tests run 36 scenarios, 25 pending, 2 fail on named defects; validate: 57 violations in the two sub-epics (code-steps-invoke-code 49 incl. TypeScript page tests, others on the scenarios files), no baseline validate was taken before the move",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only my paths, push, report counts before and after",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "StoryTests",
+      "title": "Knowledge Graph story tests, one per story: explorer and decoupled panes"
+    },
+    {
+      "id": "e98ca1956197",
+      "text": "Strategy: brownfield-current-state\nLevel 1: part of card 9b39e3b56078, the person's highest priority; first in line for TreeFixes, ahead of a13c661c3073 and f04b6f7d2c2b. Research only: change no code.\nThe person, 2026-12-18: \"you must refactor ALL of KG , file exoplorer, content viewer and strory UI it MUST USE THE VIEWS WE SPEND EONS GETTING THIS working IT MSUT BE USED. give me a list of all the eceptions to the CDD rule for these APPs and the panel funcitons ffs th i the thirds time doing this WHY isnt it happekin g\".\nGoal: one list, checked against the code and never from memory, of every place where the Knowledge Graph, the File Explorer, the Content Viewer, the Story UI and the guidance panel's own functions (stages, practices, formats, rules, error icon, comments, session, panes) do not follow cdd_guidance/patterns/cdd_architecture/cdd_architecture.md. Read the whole architecture document first, and the side-by-side already on card df2c3ae5d212. For each app go through these and say yes or no with the file and line: (a) every node drawn through the generated base node view and the practice's generated views; (b) reads through the generated typed client, no tool called by name, no hand-written api; (c) reading children, refreshing, following graph changes, loading words, open and folded state kept by the generated view or Python, not by the page; (d) every edit through the one shared sending, with the path and file the graph gave, none built in the page; (e) no decision or state in TypeScript that Python should answer (filters, counts, what file a node shows from, what is hidden); (f) failures told on the panel's error icon only; (g) story tests in the CDD layout. Count the exceptions for each app and each letter. Also answer the person's why: read the earlier audits and cards (git log --grep for 412b68f95be9, b51c78229dde, the Decouple UIs epic's stories and the stories Refactor ... To Use Practice Model Shaped UI Components) and say, with commits, what each earlier pass moved and what it left, and why the rest was left.\nDone: the list written to .context/cdd-architecture-exceptions.md (a table for each app: exception in plain words, file and line, which rule of the architecture, how big the move is), committed with only your path and pushed; a [human review] step on this card in the review form with the counts, the why, and the slices you propose in order (about an hour each, the cause shared by most exceptions first). Never touch the person's browser tab; do not restart the cdd server.\nCode area (read only): space/guidance_panel/app (knowledge-graph, file-explorer, content-viewer, shared, the panel), cdd_guidance/practices/stories/client/story_editor, harness/installation/templates/typescript, harness/panes.",
+      "steps": [
+        {
+          "text": "Read the architecture and the side-by-side on card df2c3ae5d212: done.\n(1) Read cdd_architecture.md whole (Components, Edges, Reaching the domain, Generated views, Node edits are drawn at once, Modelling an application's views, Files, State stays behind the tool, Shared rules).\n(2) One correction to df2c3ae5d212's side-by-side, certain: the Knowledge Graph's tree does NOT draw its entries on the generated base node view. GraphView.tsx TreeNode (about 127-180) draws NodeNameView and NodeGraphView, whose add, remove, rename and drag are its own (node-edits.ts). NODE_VIEWS.baseViewOf is used only by the File Explorer's graph list (files-graph-view.tsx 36) and the Content Viewer (chosen-nodes-view.tsx 51).\n(3) Files: Knowledge Graph space/guidance_panel/app/knowledge-graph; File Explorer file-explorer + shared/files (files-graph.ts, file-bar.ts, files-page.ts, files-state.ts); Content Viewer content-viewer + shared/files/chosen-nodes.ts + shared/source; Story UI cdd_guidance/practices/stories/client/story_editor/story-map; panel guidance-panel.ts, panel-*.ts, selection-followed.ts, right-panel.ts, shared/sync, node-editor.",
+          "state": "done"
+        },
+        {
+          "text": "Check each app against (a)-(g) in the code: done, 67 exceptions plus 5 gaps in the architecture document.\n- Knowledge Graph 16, File Explorer 9, Content Viewer 12, Story UI 11, guidance panel 19 (10 of them story test folders).\n- By letter: (a) 4, (b) 7, (c) 18, (d) 8, (e) 8, (f) 4, (g) 18.\n- Shared causes: the base node view reads one node and nothing else (no children, no open state, no following, no place), so every page builds those itself; add, rename, remove and move live in the Knowledge Graph's node-edits.ts, not in the base, and three other panes borrow them; Python has no move after the last, so two pages send two moves.\n- The autostash of 01:35-01:47 changed nothing I read: the code area had no uncommitted files.\nReferences: .context/cdd-architecture-exceptions.md (step 4).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "document"
+            ]
+          }
+        },
+        {
+          "text": "Read the earlier passes and say why the rest was left: done.\n(1) Audit 412b68f95be9 (.sessions/graph-fixes/architecture-audit.md): moved generated clients for every practice (4c1b8284a), typed batch edits (fcb9b84c9), node kinds from Python (e8bc8bed4), the sending beside the graph's client (b76ae53de), Story UI cards on the base view (e6a397104, 945f5913d), panel decisions (b6e7d3459, 06b8d983a, 3c5ff6cfe). Its re-check against the pattern called the Story UI's api, progress by address and page layout \"allowed\".\n(2) Refactor File Explorer and Content Viewer To Use Practice Model Shaped UI Components (b417d86a0, 534a4d698, 29386446d): wrapped rows in the base view with isRead true, so reading and open state stayed in the page.\n(3) Refactor KG App To Use Practice Model Shaped UI Components: never worked, no scenarios.\n(4) b51c78229dde (6d32c1090): rename built beside the base in the KG folder.\n(5) 4e5d0d0c7 wrote that open entries belong in the page (the person, 2026-12-16).\nWhy: the architecture says how a node is drawn and saved, and nothing about reading children, following changes, open state or edit paths.",
+          "state": "done"
+        },
+        {
+          "text": "Write .context/cdd-architecture-exceptions.md, commit only that path and push: done in bdbfc6512, pushed to graph-fixes.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "document"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Should the four apps and the panel be moved onto the generated views in the nine slices below, starting by writing the part of the architecture that is missing and then moving every edit into the base?\n\nThe list is done: 67 places where the apps do not follow the CDD architecture, and 5 gaps in the architecture document itself.\n- By app: Knowledge Graph 16, File Explorer 9, Content Viewer 12, Story UI 11, guidance panel 19 (10 of the panel's are story test folders in the old three-file layout).\n- By check: (a) drawn on the generated views 4; (b) reads through the typed client 7; (c) reading, refresh, loading words and open state 18; (d) edits and their paths 8; (e) decisions in TypeScript 8; (f) failures outside the error icon 4; (g) story test layout 18.\n\nWhat goes wrong for you today:\n- The Knowledge Graph's tree does not draw its nodes on the generated base view at all. Card df2c3ae5d212 said it did, and that was wrong. Only the File Explorer and the Content Viewer do.\n- Three panes read the graph's trees, three keep which nodes are open and four refresh on their own clocks, so after an edit or a restart one pane shows a change and another does not.\n- Two pages work out a node's path for an edit themselves, and two send one drop as two moves, so an edit that works in the Story UI fails in the Knowledge Graph and a failed drop is left half done.\n\nWhy this is the third time:\n- The architecture only says how a node is drawn and saved. It never says who reads a node's children, who follows changes, who keeps the open nodes or where an edit's path comes from. Every pass checked what the document asked for and stopped there.\n- The File Explorer's and the Content Viewer's refactor scenarios asked only for \"drawn on its practice's base view\". The rows were wrapped in the base view with nothing read, so the tests passed and the reading stayed in the page.\n- The Knowledge Graph's own refactor story was never worked: it has no scenarios and no commit.\n- The 2026-12-16 audit called the Story UI's own api, progress read by address and layout kept in the page \"allowed\", because the document allowed or did not mention them.\n- On 2026-12-17 the model was written to keep open entries in the page, on your words of 2026-12-16 (\"that belongs there\").\n\nChoices:\n- Recommended: the nine slices in this order, about an hour each, the cause most exceptions share first. (1) Write the architecture's missing part and the scenarios of the Knowledge Graph's two base-view stories. (2) Edits in the base with the graph's path, the Knowledge Graph's tree drawn on the base view (your \"edits first\"). (3) One Python move for a drop after the last node. (4) One tree reading and one store of open nodes in the base. (5) One following of graph changes for every pane. (6) The Story UI on the same reading. (7) Python answers filters, counts and which file a node shows from. (8) Progress through the generated view, and failures only on the icon. (9) Story tests in the CDD layout.\n- Skip slice 1 and start with the code: quicker by an hour, but the next robot again has nothing to check the reading and refresh against, which is what let the last three passes stop early.\n- Keep open and folded state in each page, as allowed on 2026-12-16: smaller, but the three copies stay and disagree after every read.\n\nOne thing to confirm: open state kept by the generated view in the browser, per window (recommended), or kept on the session in Python, so a node opened in one window opens in every window.\n\nReferences: C:\\dev\\abd-cdd-graph-fixes\\.context\\cdd-architecture-exceptions.md (commit bdbfc6512); harness/installation/templates/typescript/harness/graph/node-view.tsx 111 (NodeView); space/guidance_panel/app/knowledge-graph/graph/GraphView.tsx 127-180, node-edits.ts 44-130, node-graph-views.tsx 45, node-graph-view.tsx 150-164; explorer/explorer-filter.ts 72-176; shared/files/files-graph.ts 72-250; shared/files/chosen-nodes.ts 245-317; story-map-views.tsx 115-160, 253; story-map-client.ts 337-415, 556-563; earlier passes .sessions/graph-fixes/architecture-audit.md, b417d86a0, 534a4d698, 6d32c1090, 4e5d0d0c7.",
+          "state": "pending",
+          "title": "Refactor the four apps in these nine slices, the architecture's missing part and edits first?"
+        }
+      ],
+      "is_done": true,
+      "robot": "TreeFixes",
+      "title": "List every exception to the CDD architecture in the four apps and the panel"
+    }
+  ]
+}

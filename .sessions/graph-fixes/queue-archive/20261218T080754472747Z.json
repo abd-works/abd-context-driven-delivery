@@ -1,0 +1,526 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:07:54.472747+00:00",
+  "prompts": [
+    {
+      "id": "0f46b460247a",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests, under stories-hardening, with a Clean Engineering code check. Level 4. Increment 1. On 2026-12-17 the person moved these stories from Increment 2 into Increment 1. No story test names any of them:\n- build-guideline/generate-ui-components/generate-base-ui-components-for-stories-practice (no scenarios file found)\n- build-guideline/generate-ui-components/generate-base-ui-components-for-knowledge-graph-nodes (no scenarios file found)\n- interact-with-knowledge-graph-using-ui-components/decouple-uis/refactor-file-explorer-to-be-independent-and-synchronized\n- .../decouple-uis/refactor-content-viewer-to-be-independent-and-synchronized\n- .../decouple-uis/refactor-kg-app-to-be-independent-and-synchronized\n- .../decouple-uis/refactor-kg-app-to-use-practice-model-shaped-ui-components (partly tested)\n- interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree\n- read-files-in-content-viewer/show-callouts-beside-content/see-stories-and-classes-beside-content\n\nFor a story with no scenarios file, first make its story test with story.make_story_test. Then for each story:\n1. Read its line on the story map, its scenarios, the UX mockup and the live code: the generated node base views, and the independent panes in space/guidance_panel/app and harness/panes.\n2. Write the missing scenarios through the node tools, as the code does today, edge cases included.\n3. Write story tests at the fastest tier.\n\nKG is working on the node base view on b51c78229dde: read its commits first, and do not change that view. A test that fails on today's code stays failing and is named in the report. Done when each scenario has a passing story test or a named failing one.",
+      "steps": [
+        {
+          "text": "Part 1, the four Decouple UIs stories: read their map lines, the mockup, the sync scenarios already written and the panes' code\nNo earlier commit names this card. None of the four has a scenarios file; the sibling stories (File Explorer and Content Viewer use practice node views) do.",
+          "state": "done"
+        },
+        {
+          "text": "Part 1: write each story's scenarios through node tools, as the code does today, edge cases included\nDone through graph.batch (changes 2963-3029): 14 scenarios in four new scenarios files.\n- File Explorer 4: joins as its own window; pressed as a child is marked there alone; pressed as the parent opens in the Content Viewer; opens the file another page's window selected.\n- Content Viewer 4: joins only while its pane shows; a child shows what another page selected; sync Off follows nothing; a selection shown already is not read again.\n- KG app 4: joins only while its pane shows; chosen as a child is marked there alone; another page's selection shows beside it; a file whose nodes do not read marks nothing and says why.\n- KG practice components 2: entry offers its kind's edits; entry drawn on its practice's base view (Intended, not yet drawn).\nSlow: the 46-edit graph.batch took 18.9 s.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Part 1: write page-tier story tests (*.story.ui.test.tsx, the guidance panel app's vitest), one it per step\nStands at (paused by the person, 9838b8344): File Explorer done, 17 steps pass. Content Viewer done, 13 pass and 1 named failing: with the Content Viewer off, the File Explorer as the parent does not mark the node pressed (ChosenNodes.markedIn reads the Content Viewer's nodes). Shared fake hub: decouple-uis/windows-hub.ts.\nLeft: the two Knowledge Graph app stories. Plan: render KnowledgeGraphPane with global fetch routed to the hub. First make the hub follow harness/windows rules (a selection reaches a child only from the parent; since answers windows-changed to a window it does not hold) and keep versions rising across hubs, since graph-page's sync is one per module. The practice-kind story renders NodeGraphView with NODE_VIEWS; its base-view scenario is expected to fail.",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Part 1: validate the touched pane code at Clean Engineering code, commit only my paths, push and report",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Part 2 (next turn): Generate Base UI Components for Stories Practice and for Knowledge Graph Nodes, Walk The Increment Tree, See Stories And Classes Beside Content",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "HardenGraph",
+      "title": "Harden the Knowledge Graph and UI-component stories the person moved into Increment 1"
+    },
+    {
+      "id": "a92b53a7e40f",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests. Guidance: stories-scenarios, then stories-acceptance-tests, with the cdd_architecture overlay. Level 2.\n\nThe person, 2026-12-17: \"assess every story go epic by epic and make sure we have scenarios that support the ux-mockup interactions (and the behavior in the current / legacy apps! ...) ... fix any bugs\".\n\nStories (Increment 1, interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer):\n- Render Practice Graph In Practice Explorer (29 scenarios)\n- Link To Other Nodes In Open Practice Explorer (12)\n\nMockups: KnowledgeGraphView and explorer.\n\nThe Knowledge Graph behaves like the story editor, and shows that it is loading. KG is fixing the slow tree read on 789435d8660d; do not change that code.\n\nFor each story:\n1. List the interactions the mockup draws for it, and what the live app does today.\n2. Compare both with its scenarios. Write the missing scenarios through the node tools, as one graph.batch.\n   - Where the mockup is out of date or wrong, today's app wins.\n   - A mockup interaction the app lacks becomes a scenario with a failing test. Never remove existing behaviour to match the mockup.\n3. Write a story test for each scenario at the fastest tier, then validate.\n4. Fix each defect found in your area, failing test first. Report the others to the lead.\n5. Commit only your own paths, push, and report a table: story, scenarios added, tests, defects.",
+      "steps": [
+        {
+          "text": "Read each story's scenarios, the mockup screens and the live app; list the gaps",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Write the missing scenarios through the node tools, as one graph.batch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write a story test for each scenario at the fastest tier, then validate",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix each defect found in your area, failing test first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only your own paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenGraph",
+      "title": "Explore the Knowledge Graph: scenarios match the mockup and today's app, with story tests"
+    },
+    {
+      "id": "19b346e332f7",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests. Guidance: stories-scenarios, then stories-acceptance-tests, with the cdd_architecture overlay. Level 2.\n\nThe person, 2026-12-17: \"assess every story go epic by epic and make sure we have scenarios that support the ux-mockup interactions (and the behavior in the current / legacy apps! ...) ... fix any bugs\".\n\nStories (Increment 1, interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows):\n- Edit Node In Practice Explorer (19 scenarios)\n- Edit Story Map In Practice Explorer (9, no tests)\n- Add An Allowed Child To A Node (6, no tests)\n- Edit A Node's Allowed Properties (7)\n- Show Node Editor As Pane (5)\n\nEdit Stories Graph In Practice Explorer is on card 57c71256a30a.\n\nMockups: KnowledgeGraphView and NodeStatusView. The Knowledge Graph edits a node as the Story UI does. The double-click rename is KG's work (b51c78229dde): read its commits first.\n\nFor each story:\n1. List the interactions the mockup draws for it, and what the live app does today.\n2. Compare both with its scenarios. Write the missing scenarios through the node tools, as one graph.batch.\n   - Where the mockup is out of date or wrong, today's app wins.\n   - A mockup interaction the app lacks becomes a scenario with a failing test. Never remove existing behaviour to match the mockup.\n3. Write a story test for each scenario at the fastest tier, then validate.\n4. Fix each defect found in your area, failing test first. Report the others to the lead.\n5. Commit only your own paths, push, and report a table: story, scenarios added, tests, defects.",
+      "steps": [
+        {
+          "text": "Read each story's scenarios, the mockup screens and the live app; list the gaps",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Write the missing scenarios through the node tools, as one graph.batch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write a story test for each scenario at the fastest tier, then validate",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix each defect found in your area, failing test first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only your own paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenGraph",
+      "title": "Edit nodes in practice windows: scenarios match the mockup and today's app, with story tests"
+    },
+    {
+      "id": "6391bac0ff1e",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests. Guidance: stories-scenarios, then stories-acceptance-tests, with the cdd_architecture overlay. Level 2.\n\nThe person, 2026-12-17: \"assess every story go epic by epic and make sure we have scenarios that support the ux-mockup interactions (and the behavior in the current / legacy apps! ...) ... fix any bugs\".\n\nStories (Increment 1, read-files-in-content-viewer and decouple-uis):\n- Fold Open Files To Selected Nodes (7 scenarios)\n- View File In Source View (9)\n- Render File As A Page (9)\n- Save Edited File (5, no tests)\n- Refactor Content Viewer To Use Practice Model Shaped UI Components (4)\n\nMockups: ContentViewerView and LinesView.\n\nFor each story:\n1. List the interactions the mockup draws for it, and what the live app does today.\n2. Compare both with its scenarios. Write the missing scenarios through the node tools, as one graph.batch.\n   - Where the mockup is out of date or wrong, today's app wins.\n   - A mockup interaction the app lacks becomes a scenario with a failing test. Never remove existing behaviour to match the mockup.\n3. Write a story test for each scenario at the fastest tier, then validate.\n4. Fix each defect found in your area, failing test first. Report the others to the lead.\n5. Commit only your own paths, push, and report a table: story, scenarios added, tests, defects.",
+      "steps": [
+        {
+          "text": "Read each story's scenarios, the mockup screens and the live app; list the gaps",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Write the missing scenarios through the node tools, as one graph.batch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write a story test for each scenario at the fastest tier, then validate",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix each defect found in your area, failing test first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only your own paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenGraph",
+      "title": "Content Viewer: scenarios match the mockup and today's app, with story tests"
+    },
+    {
+      "id": "53ce66fb4c3b",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests. Guidance: stories-scenarios, then stories-acceptance-tests, with the cdd_architecture overlay. Level 2.\n\nThe person, 2026-12-17: \"assess every story go epic by epic and make sure we have scenarios that support the ux-mockup interactions (and the behavior in the current / legacy apps! ...) ... fix any bugs\".\n\nStories (Increment 1, review-generated-work-in-file-windows and decouple-uis):\n- List Session Files (7 scenarios)\n- Open Diagram In Files App (10)\n- Open File In File Browser (6)\n- Switch File Bar Between Folders And List (3, no tests)\n- List Files The Link Names (5)\n- Open File From Another Page (1, no tests)\n- Refactor File Explorer To Use Practice Model Shaped UI Components (3)\n- From the chat bar: Open Stage Files From Chat Bar (1, no tests) and Open Session Folder From Chat Bar (3, no tests). The chat bar is deferred: test what it does today and leave its code alone.\n\nMockup: FileExplorerView.\n\nFor each story:\n1. List the interactions the mockup draws for it, and what the live app does today.\n2. Compare both with its scenarios. Write the missing scenarios through the node tools, as one graph.batch.\n   - Where the mockup is out of date or wrong, today's app wins.\n   - A mockup interaction the app lacks becomes a scenario with a failing test. Never remove existing behaviour to match the mockup.\n3. Write a story test for each scenario at the fastest tier, then validate.\n4. Fix each defect found in your area, failing test first. Report the others to the lead.\n5. Commit only your own paths, push, and report a table: story, scenarios added, tests, defects.",
+      "steps": [
+        {
+          "text": "Read each story's scenarios, the mockup screens and the live app; list the gaps",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Write the missing scenarios through the node tools, as one graph.batch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write a story test for each scenario at the fastest tier, then validate",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix each defect found in your area, failing test first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only your own paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenGraph",
+      "title": "File Explorer and Files app: scenarios match the mockup and today's app, with story tests"
+    },
+    {
+      "id": "b18214270a45",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests. Guidance: stories-scenarios, then stories-acceptance-tests, with the cdd_architecture overlay. Level 2.\n\nThe person, 2026-12-17: \"assess every story ... (and the behavior in the current / legacy apps!) ... fix any bugs\". These are system stories with no screens, so judge their scenarios against today's code and its specs.\n\nStories (Increment 1):\n- Keep Node Edit In Change Log (18 scenarios)\n- Write Node Edit To Code (22)\n- Write Node Edit To Drawio (9)\n- Add Edit Delete And Move Practice Graph Node (24)\n- Keep Graph Of Each Main Commit In History (4)\n- Record Card Change As Queue Event (2)\n- Record Lead Run Beside Queue Archive (11)\n- Record Robot Run Beside Queue Archive (2)\n- Send A Dev-Lane Chat's Calls To The Dev Lane (7)\n\nAnswers is fixing the code writers on its own cards: test what they do and send each defect you find to the lead for Answers. Do not change the code of harness/graph's writers.\n\nFor each story:\n1. List what the code does today: its public operations and the error cases they raise.\n2. Compare that with the scenarios. Write the missing scenarios through the node tools, as one graph.batch.\n3. Write a story test for each scenario at the fastest tier, then validate.\n4. Fix each defect found outside Answers' code, failing test first.\n5. Commit only your own paths, push, and report a table: story, scenarios added, tests, defects.",
+      "steps": [
+        {
+          "text": "Read each story's scenarios and today's code; list the gaps",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Write the missing scenarios through the node tools, as one graph.batch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write a story test for each scenario at the fastest tier, then validate",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix each defect found outside Answers' code, failing test first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only your own paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenGraph",
+      "title": "Graph edits, change log, history, queue records and lanes: scenarios match today's code, with story tests"
+    },
+    {
+      "id": "dfd4d07e7bd6",
+      "text": "Strategy: bug-fix. Level 2: a failing step leaks a throwaway cdd home into later specs, and two known failures show red in every unit run.\nFrom the review of card 39a59a833c28.\nGoal:\n(1) ExampleHome is closed whatever a step does: through story_fixtures.around_scenario or a try/finally, so CDD_HOME and CLAUDE_CONFIG_DIR are put back.\n(2) The two Thens that disagree with SessionGraph._waited_for_warming wait on the person's choice: mark them pending, naming that choice, until it is made; then reword the scenarios or leave them for the code's owner, as the person says.\n(3) Strengthen 'a view behind another session's warm read' and 'a view after the warm read failed' so each fails if its own code path is removed; 'no saved graph' checks the graph was opened by names; the page's 'force a reload' step does something.\nDone: the file runs with no red; a failing step no longer changes the environment for the next spec.\nCode area: story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/load-graph-and-show-violations-when-a-session-opens/, story_tests/story_fixtures.py, show-load-steps-while-loading.story.ui.test.tsx.",
+      "steps": [
+        {
+          "text": "Failing example: a failing step leaves CDD_HOME changed",
+          "state": "pending"
+        },
+        {
+          "text": "Close ExampleHome whatever a step does",
+          "state": "pending"
+        },
+        {
+          "text": "Mark the two Thens pending on the person's choice; strengthen the weak steps",
+          "state": "pending"
+        },
+        {
+          "text": "Run the story tests, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenGraph",
+      "title": "The Load Graph story test cleans up after a failing step and stops showing red nobody owns"
+    },
+    {
+      "id": "3d698f31d776",
+      "text": "Strategy: bug-fix. Level 2: a rename of a scenario deleted by hand may not be refused, and the edit tests don't go the way the app sends edits.\nFrom the review of card 57c71256a30a (81e10263d, 9881583e1).\nGoal:\n(1) Add a stale-edit example with no graph.refresh: the scenario is removed by hand, then renamed through the tree. If it is refused, keep both examples. If not, it's a defect: leave the example failing or pending, name it for its owner (StoryNode.load, Stories), and make the scenario's Given say which case each covers, through node tools.\n(2) KnowledgeGraphPage.edited sends each edit through graph.batch, as node-edits.ts batchSent does, and reads the answer's refusal. Update both story tests that use the page.\n(3) 'shows 14.99' reads from the tree; fix the And/Then comment; fix the story's domain terms naming stories/client/story_explorer/.\nDone: both story tests pass or fail only on named defects; validate stories-acceptance-tests is clean.\nCode area: story_tests/knowledge_graph_page.py and story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/.",
+      "steps": [
+        {
+          "text": "Stale-edit example with no reload",
+          "state": "pending"
+        },
+        {
+          "text": "Edits through graph.batch in the shared page",
+          "state": "pending"
+        },
+        {
+          "text": "Small step fixes and domain terms",
+          "state": "pending"
+        },
+        {
+          "text": "Run both story tests, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenGraph",
+      "title": "Knowledge Graph edit tests send edits as the app does, and test a stale edit without a reload"
+    },
+    {
+      "id": "885a489dd117",
+      "text": "Strategy: bug-fix. Level 5 (nothing is broken; gaps a review found). From the review of card f84480993466 (942269596, de40f50e2, a2468c13d).\n(1) StoriesReading._story_files (cdd_guidance/practices/stories/model/graph_reading.py 68-69, 452) imports OnFile from harness/guidance/practice_formats.py:78; Stories uses the one in cdd_guidance/practices/stories/model/project_story_files.py:30 (stories.py:14). Import it from project_story_files, in order within the TYPE_CHECKING block, through ooad-class.edit_member or by the tool that wrote it.\n(2) find_the_class_a_step_calls_story.test.py removes its temporary folder only in the last line of the final Then, and read_story_files_in_any_language_story.test.py never removes its project folders: remove them whatever a step does (story_fixtures.around_scenario or try/finally).\n(3) Tighten three checks: the space/archive/ check already implied by the empty list before it; `contain` for Order.cancel in the JavaScript scenario (make it equal); scenario_names(...)[:2] in 'Give the same graph' (compare the whole list).\nDone: both story tests pass with scripts/test.ps1 -Path and leave nothing in the run folder; commit only your paths.\nCode area: story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/, cdd_guidance/practices/stories/model/graph_reading.py.",
+      "steps": [
+        {
+          "text": "Import OnFile from project_story_files in graph_reading.py",
+          "state": "pending"
+        },
+        {
+          "text": "Remove the temporary folders whatever a step does, in both story tests",
+          "state": "pending"
+        },
+        {
+          "text": "Tighten the three loose checks",
+          "state": "pending"
+        },
+        {
+          "text": "Run both story tests, commit only these paths and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenGraph",
+      "title": "Tidy the two story tests of story file reading: one type import, temp folders always removed, three tighter checks"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "chat": "fc18b9a2-cb0b-417c-a24b-aba085c745bb",
+  "taken_off": "2026-12-16T21:40:56.890305+00:00",
+  "prompts": [
+    {
+      "id": "7430b00a4b00",
+      "text": "URGENT FIX, level 1. The person, 2026-12-16: the newly made epic \"Move Work Forward\" was moved to the top of the Stories tree and still sits second to last after two refreshes. Reproduce with the page's call, find the cause, fix it once in the common move code with a failing test first, and push.",
+      "steps": [
+        {
+          "text": "Reproduce: move Move Work Forward before Build Guideline with the call the page sends; note the answer",
+          "state": "pending"
+        },
+        {
+          "text": "Find the cause in the common move code",
+          "state": "pending"
+        },
+        {
+          "text": "Failing test first, then fix once in the common move code",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs; commit only my paths and push as a fast-forward",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-16: \"moving to an order not working either - again this needs to be COMMON KG CODE\". The fault is wider than the new epic: moving any node to another place in its parent's order does not take either. The card widens to every move in the Knowledge Graph tree: before a peer, after a peer, to the top, to the end, and under another parent, for old nodes as well as new ones. Fix it once in the common tree code (the drop handling and the move call it sends) and the shared move_before / move_under node tools, so every practice's tree reorders. The mismatched file part in the node ids (\".\" against \".context\") is the first lead; check whether the drop sends a file or path the server cannot find. Failing tests first: a vitest per drop position, and a spec that moves an old and a new epic. Walk it on the running Graph app with an epic and a bounded context. Push, and tell the lead at once so it can be deployed.",
+          "state": "pending",
+          "title": "Reordering any node fails too: fix it in the common Knowledge Graph code"
+        }
+      ],
+      "is_done": false,
+      "robot": "Moves",
+      "title": "URGENT: moving an epic to the top of the story map does nothing"
+    }
+  ]
+}

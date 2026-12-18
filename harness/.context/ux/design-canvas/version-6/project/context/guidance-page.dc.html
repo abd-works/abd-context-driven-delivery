@@ -134,42 +134,42 @@ Then the guidance panel shows Billing report was not created, with the reason a 
 When the Person creates a session titled {title} in the guidance panel
 Then the guidance panel shows that the session was not created, with the reason {reason}
     But no session folder, file or branch is made</div>
-<div class="cx-story cx-on">Choose Session Root And Practice Roots</div>
-<div class="cx-scenario">Choose the session&#x27;s root</div>
+<div class="cx-story cx-on">Choose Session Workpath And Areas</div>
+<div class="cx-scenario">Choose the session&#x27;s workpath</div>
 <div class="cx-steps">Given the session pet-visits works on the whole repository shop
     And the repository shop has src/billing and src/visits under src
-When the Person browses src for pet-visits&#x27; root in the guidance panel
-Then the roots dialog lists src/billing and src/visits
-When the Person chooses src/visits as pet-visits&#x27; root
-Then the roots dialog shows pet-visits&#x27; root as src/visits
-    And each practice&#x27;s root is its default under src/visits</div>
-<div class="cx-scenario">Choose one practice&#x27;s root and go back to its default</div>
-<div class="cx-steps">Given the session pet-visits works on src/visits
-    And its Stories practice writes under its default root
-When the Person chooses story_tests/visits as Stories&#x27; root in the guidance panel
-Then the roots dialog shows Stories&#x27; root as story_tests/visits, chosen
-    And every other practice stays on its default root
-When the Person puts Stories back on its default root
-Then the roots dialog shows Stories&#x27; root as its default again</div>
-<div class="cx-scenario">Open the roots dialog for a session whose roots are not set</div>
-<div class="cx-steps">Given the repository shop has the session gift-cards, whose root and practice roots are not set
+When the Person browses src for pet-visits&#x27; workpath in the guidance panel
+Then the areas dialog lists src/billing and src/visits
+When the Person chooses src/visits as pet-visits&#x27; workpath
+Then the areas dialog shows pet-visits&#x27; workpath as src/visits
+    And pet-visits&#x27; three areas hold the same nodes as before</div>
+<div class="cx-scenario">Add a node to an area and take it out again</div>
+<div class="cx-steps">Given the session pet-visits holds the story Book Visit, at run-clinic/book-visit, in its areas impacted
+    And the knowledge graph holds the story Send Reminder, at run-clinic/send-reminder
+When the Person adds Send Reminder to pet-visits&#x27; areas impacted in the guidance panel
+Then the areas dialog shows Book Visit, then Send Reminder at run-clinic/send-reminder, under areas impacted
+    And the primary area of change and the areas depended on hold the same nodes as before
+When the Person takes Send Reminder out of the areas impacted
+Then the areas dialog shows only Book Visit under areas impacted</div>
+<div class="cx-scenario">Open the areas dialog for a session whose areas are not set</div>
+<div class="cx-steps">Given the repository shop has the session gift-cards, whose workpath and three areas are not set
 When the Person switches to gift-cards in the guidance panel
-Then the roots dialog opens on gift-cards, its root the whole repository and each practice on its default
-    But no pane shows gift-cards&#x27; files until the Person closes the dialog</div>
-<div class="cx-scenario">Have the session&#x27;s chat propose the roots, then confirm them</div>
+Then the areas dialog opens on gift-cards, its workpath the whole repository and nothing yet in its three areas
+    But no pane shows gift-cards&#x27; files until the Person closes the areas dialog</div>
+<div class="cx-scenario">Have the session&#x27;s chat work out the areas, then confirm them</div>
 <div class="cx-steps">Given the session refund-order names the Refund aggregate
     And its branch changed domain/orders/refund/refund.py and story_tests/manage-orders/refund-order/refund-order.story.shared.py
-When the Person asks the session&#x27;s chat to set up the roots from the guidance panel
-Then the chat shows DDD rooted at domain/orders/refund and Stories at story_tests/manage-orders/refund-order for the Person to confirm
+When the Person asks the session&#x27;s chat to set up the areas from the guidance panel
+Then the chat shows Refund and Refund Order as the primary area of change, with the areas impacted and the areas depended on that the graph&#x27;s links give, for the Person to confirm
 When the Person confirms them
-Then the roots dialog shows those roots, each chosen</div>
-<div class="cx-scenario">Refuse a file or an empty path as the folder a practice writes under</div>
-<div class="cx-steps">Given the session refund-order&#x27;s Stories practice is rooted at story_tests/manage-orders/refund-order
-When the Person chooses the file domain/orders/refund/refund.py as the folder Stories writes under
-Then the roots dialog refuses it, saying domain/orders/refund/refund.py is a file
-When the Person chooses an empty path as Stories&#x27; root
-Then the roots dialog refuses it, saying an empty path names no folder
-    And Stories stays rooted at story_tests/manage-orders/refund-order</div>
+Then the areas dialog shows those nodes in refund-order&#x27;s three areas</div>
+<div class="cx-scenario">Find no node for a file&#x27;s path or an empty name</div>
+<div class="cx-steps">Given the session refund-order holds the story Return Parcel, at ship-orders/return-parcel, in its areas impacted
+When the Person looks for the file domain/orders/refund/refund.py as a node to add to the areas impacted
+Then the areas dialog says No other node has that in its name.
+When the Person leaves the name to look for empty
+Then the areas dialog&#x27;s Find cannot be pressed
+    And the areas impacted still hold only Return Parcel</div>
 <div class="cx-story cx-on">Select Session Branch And Worktree</div>
 <div class="cx-scenario">Name the open session, its branch and its worktree</div>
 <div class="cx-steps">Given the session checkout-flow is open, on its branch checkout-flow in its worktree C:\dev\shop-checkout-flow
@@ -206,35 +206,6 @@ Then within a second, with no press in the guidance panel, it reads billing-repo
 When the Person opens the details of the open session in the guidance panel
 Then harness is listed once, beside the first fidelity
     And every fidelity of Discovery is still listed</div>
-<div class="cx-story cx-on">Switch Session</div>
-<div class="cx-scenario">Work on the ticket from a chat in its worktree</div>
-<div class="cx-steps">Given billing-report is open in its own worktree
-When a chat in that worktree asks which session it works on
-Then the answer is billing-report</div>
-<div class="cx-scenario">Start the ticket&#x27;s new chat on the ticket&#x27;s session</div>
-<div class="cx-steps">Given billing-report is open in its own worktree and no chat works on it
-When the main chat starts a new chat for billing-report in that worktree
-Then the new chat&#x27;s first step is to switch to the session billing-report
-    And its chat bar shows billing-report, not main</div>
-<div class="cx-scenario">Switching a chat in a ticket&#x27;s worktree always opens that ticket&#x27;s session</div>
-<div class="cx-steps">Given billing-report is open in its own worktree
-When a chat in that worktree switches session, naming no session, main, or another ticket
-Then the session it opens is billing-report
-    And when it named another session, it is told that its worktree belongs to billing-report</div>
-<div class="cx-scenario">Refuse to switch a chat to a session nobody has</div>
-<div class="cx-steps">Given the repository has the sessions main and billing-report
-When a chat switches to billng-report
-Then the switch is refused, naming main and billing-report as the sessions there are
-    And no session folder or card is made for billng-report
-    And the chat keeps the session it had open
-When the chat switches to billng-report, asking for a new session
-Then billng-report is made and is the chat&#x27;s open session</div>
-<div class="cx-scenario">Make a session asked for by a name nobody has</div>
-<div class="cx-steps">Given the repository has the sessions main and billing-report
-When a chat switches to pet-visits, asking for a new session (sessions.switch name=pet-visits create=true)
-Then .sessions/pet-visits holds pet-visits&#x27; session.json
-    And the board shows pet-visits as a ticket
-    And pet-visits is the chat&#x27;s open session</div>
 <div class="cx-story cx-on">Hand Off Session</div>
 <div class="cx-scenario">Ask the chat to write a handoff</div>
 <div class="cx-steps">Given the session checkout-flow is open
@@ -264,115 +235,7 @@ Then the Content Viewer shows handoff-20261106T120000.md, its text starting # Ha
 When the Person opens billing-report in the guidance panel
 Then the guidance panel says No handoff yet
     But it offers no handoff to open</div>
-<div class="cx-story cx-on">Restrict Actions To Active Session</div>
-<div class="cx-scenario">Lock tickets that are not the active session</div>
-<div class="cx-steps">Given Active session only is on
-    And checkout-flow is the active ticket
-When the session board draws billing-report&#x27;s card and tiles
-Then billing-report&#x27;s Run next, Run, practice switches, Split, and Handoff are off
-    And billing-report&#x27;s Run next says Activate this session to run its next step
-    And checkout-flow&#x27;s actions stay on</div>
-<div class="cx-scenario">Keep information and moves open on a locked ticket</div>
-<div class="cx-steps">Given Active session only is on
-    And billing-report is not the active ticket
-When the Person opens billing-report&#x27;s files
-Then the Files app opens on billing-report&#x27;s files
-When the Person moves billing-report to Specification
-Then billing-report moves to Specification
-    And Activate stays on for billing-report</div>
-<div class="cx-scenario">Unlock every ticket</div>
-<div class="cx-steps">Given Active session only is on
-When the Person turns Active session only off
-Then billing-report&#x27;s actions are on like the active ticket&#x27;s</div>
-<div class="cx-scenario">Every pane shows the active session while Active session only is on</div>
-<div class="cx-steps">Given checkout-flow is the active session, in its worktree C:\dev\shop-checkout-flow
-    And Active session only is on in the guidance panel
-When the Person opens the {pane}
-Then the {pane} shows {content} of checkout-flow</div>
-<div class="cx-scenario">Every pane follows the session the Person switches to</div>
-<div class="cx-steps">Given Active session only is on, and every pane shows checkout-flow
-When the Person switches to the session billing-report in the guidance panel
-Then within a second every open pane shows billing-report, read from C:\dev\shop-billing-report</div>
-<div class="cx-scenario">Every pane shows the main checkout while Active session only is off</div>
-<div class="cx-steps">Given checkout-flow is the active session
-When the Person turns Active session only off in the guidance panel
-Then the File Explorer, the Content Viewer, the Knowledge Graph app, the Story UI and the Story Explorer show the main checkout C:\dev\shop
-    And the CDD Kanban&#x27;s actions are on for every ticket</div>
 <div class="cx-sub" style="padding-left: 12px">Track And Sync Changes In Git</div>
-<div class="cx-story cx-on">Push Work</div>
-<div class="cx-scenario">Push the session&#x27;s changes with a message</div>
-<div class="cx-steps">Given the session checkout-flow works in checkout-flow&#x27;s worktree
-    And its working tree holds changes to src/checkout/order.py and .context/story-map.md, not committed
-When the Person pushes the session&#x27;s work with the message Place order refuses an empty cart
-Then the branch checkout-flow has a new commit with the message Place order refuses an empty cart, holding order.py and story-map.md
-    And origin&#x27;s checkout-flow holds that commit
-    And the guidance panel shows that commit
-    And the working tree holds nothing uncommitted</div>
-<div class="cx-scenario">Refuse a push with no message</div>
-<div class="cx-steps">Given checkout-flow&#x27;s working tree holds a change to src/checkout/order.py, not committed
-When the Person pushes the session&#x27;s work with an empty message
-Then the guidance panel shows the failure commit message is required
-    But no commit is made or pushed, and order.py stays uncommitted</div>
-<div class="cx-scenario">Refuse a push with nothing changed</div>
-<div class="cx-steps">Given checkout-flow&#x27;s working tree holds no change
-When the Person pushes the session&#x27;s work with the message Place order refuses an empty cart
-Then the guidance panel shows the failure nothing to commit in C:\dev\shop-checkout-flow: its working tree has no changes
-    But the branch checkout-flow stays on the commit it had</div>
-<div class="cx-scenario">Push a worktree part way through merging main</div>
-<div class="cx-steps">Given a merge of main into the branch checkout-flow stopped on a conflict in a.py, which the Person has since resolved
-When the Person pushes the session&#x27;s work with the message Merge main into checkout-flow
-Then the new commit on checkout-flow concludes the merge, with main as its second parent
-    And origin&#x27;s checkout-flow holds the merge</div>
-<div class="cx-scenario">Push the session&#x27;s work when the Person chose</div>
-<div class="cx-steps">Given checkout-flow&#x27;s working tree holds a change to src/checkout/order.py, not committed
-    And the guidance panel&#x27;s push choice is {choice}
-When {moment}
-Then origin&#x27;s checkout-flow holds a commit with order.py</div>
-<div class="cx-scenario">Push nothing on its own while the push choice is manual</div>
-<div class="cx-steps">Given the guidance panel&#x27;s push choice is manually
-    And checkout-flow&#x27;s working tree holds a change to src/checkout/order.py, not committed
-When lens-chat&#x27;s turn on checkout-flow ends
-Then order.py stays uncommitted
-    And origin&#x27;s checkout-flow stays on the commit it had</div>
-<div class="cx-story cx-on">Push Session To Main</div>
-<div class="cx-scenario">Push the session&#x27;s work and merge it to main</div>
-<div class="cx-steps">Given the session checkout-flow works in checkout-flow&#x27;s worktree, holding a change to src/checkout/order.py not committed
-    And the main clone is on main
-When the Person pushes checkout-flow to main from the guidance panel
-Then the guidance panel asks Push checkout-flow and merge it to origin/main?, saying Commits the work, pushes its branch, merges it into the default branch and pushes that. The version is not raised; run /version first for a release.
-When the Person confirms
-Then the branch checkout-flow holds the change to order.py in a new commit, pushed to origin
-    And main on origin holds the change
-    And the main clone is on main again, and checkout-flow&#x27;s worktree on checkout-flow
-    And the version in pyproject.toml is not raised</div>
-<div class="cx-scenario">Cancel the push to main</div>
-<div class="cx-steps">Given the guidance panel asks Push checkout-flow and merge it to origin/main?
-When the Person cancels
-Then the question closes
-    But nothing is committed, pushed or merged</div>
-<div class="cx-scenario">Push main itself</div>
-<div class="cx-steps">Given the session main works in the main clone, holding a change to README.md not committed
-When the Person pushes the session main to main from the guidance panel and confirms
-Then main on origin holds the change to README.md</div>
-<div class="cx-scenario">Merge into the default branch the repository names</div>
-<div class="cx-steps">Given origin&#x27;s HEAD names master as the repository&#x27;s default branch
-    And checkout-flow holds a change to src/checkout/order.py not committed
-When the Person pushes checkout-flow to main from the guidance panel and confirms
-Then master on origin holds the change to order.py</div>
-<div class="cx-scenario">Keep the main clone&#x27;s own changes beside the work</div>
-<div class="cx-steps">Given the main clone holds a change to .sessions/checkout-flow/session.log not committed
-When the Person pushes checkout-flow to main from the guidance panel and confirms
-Then main holds the change to session.log beside checkout-flow&#x27;s work</div>
-<div class="cx-scenario">Catch up with origin when origin has commits the branch lacks</div>
-<div class="cx-steps">Given origin&#x27;s checkout-flow holds a commit Billing totals that checkout-flow&#x27;s worktree lacks
-When the Person pushes checkout-flow to main from the guidance panel and confirms
-Then the branch checkout-flow holds Billing totals and the session&#x27;s work, pushed to origin
-    And main on origin holds both</div>
-<div class="cx-scenario">Refuse a branch that does not merge into main</div>
-<div class="cx-steps">Given checkout-flow and main both changed the same lines of src/checkout/order.py
-When the Person pushes checkout-flow to main from the guidance panel and confirms
-Then the guidance panel shows The push to main failed, with the reason checkout-flow does not merge into main; the merge was undone and nothing changed. Merge main into checkout-flow where checkout-flow is checked out, settle what they disagree on there, and try again. and git&#x27;s own words
-    But main is not changed</div>
 <div class="cx-story cx-on">Pull Latest</div>
 <div class="cx-scenario">Pull origin&#x27;s commits into the session&#x27;s checkout</div>
 <div class="cx-steps">Given the session checkout-flow works in checkout-flow&#x27;s worktree
@@ -495,32 +358,6 @@ Then the failure icon shows &quot;The push of checkout-flow was refused&quot; in
     And the change is committed on the branch, so it no longer shows as changed
     But the branch on origin does not hold it yet</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
-<div class="cx-story cx-on">Toggle Stages</div>
-<div class="cx-scenario">Choose a second stage beside the first</div>
-<div class="cx-steps">Given checkout-flow&#x27;s guidance selection has the stage Discovery chosen
-When the Person chooses the stage Specification too in the guidance panel
-Then the guidance panel shows Discovery and Specification chosen
-    And it shows the fidelities story map, bounded context, scenarios and domain model
-    And scenarios and domain model are tinted, since checkout-flow stands in Discovery</div>
-<div class="cx-scenario">Turn a stage off</div>
-<div class="cx-steps">Given checkout-flow&#x27;s guidance selection has the stages Discovery and Specification chosen
-When the Person turns the stage Discovery off in the guidance panel
-Then the guidance panel shows only Specification chosen
-    And it shows the fidelities scenarios and domain model
-    But not story map or bounded context</div>
-<div class="cx-scenario">Choose a stage beside the one the ticket stands in before any stage was chosen</div>
-<div class="cx-steps">Given checkout-flow&#x27;s guidance selection has no stage chosen yet
-When the Person chooses the stage Specification in the guidance panel
-Then the guidance panel shows Discovery and Specification chosen</div>
-<div class="cx-scenario">Turn the last stage off to show every stage</div>
-<div class="cx-steps">Given checkout-flow&#x27;s guidance selection has only the stage Specification chosen
-When the Person turns the stage Specification off in the guidance panel
-Then the guidance panel shows no stage chosen
-    And it shows the fidelities of every stage: story map, bounded context, scenarios and domain model, and those of Implementation and Hardening</div>
-<div class="cx-scenario">Keep two stage presses made at the same moment</div>
-<div class="cx-steps">Given checkout-flow&#x27;s guidance selection has the stage Discovery chosen
-When the Person chooses the stage Specification in the guidance panel while another chat chooses the stage Implementation on the same session
-Then the guidance panel shows Discovery, Specification and Implementation chosen</div>
 <div class="cx-story cx-on">Toggle Fidelities</div>
 <div class="cx-scenario">Select a fidelity</div>
 <div class="cx-steps">Given checkout-flow&#x27;s guidance selection has the stage Discovery chosen
@@ -546,7 +383,7 @@ Then the guidance panel shows the stages Discovery and Specification chosen
 <div class="cx-scenario">Every open pane shows only the stages and fidelities chosen</div>
 <div class="cx-steps">Given the File Explorer, the Knowledge Graph app, the CDD Kanban, the Story Explorer and the Content Viewer are open under the guidance panel
     And checkout-flow&#x27;s guidance selection has the stages Discovery and Specification chosen
-When the Person selects only the fidelity story map in the guidance panel
+When the Person turns the stage Specification off in the guidance panel
 Then within a second the {pane} shows {what it shows}
     But it shows {what it hides}</div>
 <div class="cx-scenario">A stage turned off leaves every open pane</div>
@@ -554,203 +391,7 @@ Then within a second the {pane} shows {what it shows}
     And checkout-flow&#x27;s guidance selection has the stages Discovery and Specification chosen
 When the Person turns Specification off in the guidance panel
 Then within a second none of the three panes shows a file, node or tile of a Specification fidelity</div>
-<div class="cx-story cx-on">Show Only Chosen Stages And Fidelities In Every Open UI</div>
-<div class="cx-scenario">The node filter starts collapsed behind one Filters toggle</div>
-<div class="cx-steps">Given the Person never opened the Knowledge Graph app&#x27;s filters in this browser
-When the Person opens the Knowledge Graph app
-Then the Knowledge Graph app shows one closed Filters toggle above the practice trees
-    But not the node type, connector and rule lists or the Violations switch, so the trees get the space</div>
-<div class="cx-scenario">Pressing Filters opens the node filter, and the browser remembers it</div>
-<div class="cx-steps">Given the Knowledge Graph app shows its Filters toggle closed
-When the Person presses Filters
-Then the node type, connector and rule lists and the Violations switch show above the trees
-    And the Knowledge Graph app opens with them shown the next time this browser opens it, until the Person presses Filters again</div>
-<div class="cx-scenario">Choosing a node type keeps only those nodes</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Clean Engineering on
-When the Person filters the graph to operations
-Then the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread
-    And the connectors and rules offered narrow to the ones operations carry</div>
-<div class="cx-scenario">Choosing a connector keeps the nodes on that edge</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph filtered to operations
-When the Person filters the graph to the invokes connector
-Then the tree holds Ticket.delete and Board.reread
-    But not Ticket.activate or Ticket.close, which invoke none of the operations listed</div>
-<div class="cx-scenario">None clears a filter list</div>
-<div class="cx-steps">Given the graph is filtered to operations
-When the Person clears the node types with None
-Then the Knowledge Graph app holds every node of the files listed again</div>
-<div class="cx-scenario">Offer the canvas format while UX is on</div>
-<div class="cx-steps">Given the session of ticket checkout-flow has UX on and its Specification stage selected
-When the Files app shows its format chips
-Then the canvas chip ▦ is among them, standing for claude_design, because the UX mockup writes a design canvas</div>
-<div class="cx-scenario">Show a design canvas in its design-canvas folder</div>
-<div class="cx-steps">Given the UX root of the {session} session of {project} holds {canvas}, published at its link in {versions}
-    And the canvas chip ▦ is selected
-When the file bar shows its files in their folders
-Then the design canvas is listed by the title it is published under, {title}, in the design-canvas folder, beside versions.json, not three folders down in its version&#x27;s project folder
-    And pressing it opens the design canvas at {link} in a tab of its own, not the text of canvas.json</div>
-<div class="cx-scenario">List the canvas a session folder or the root holds</div>
-<div class="cx-steps">Given the session&#x27;s root holds a published design canvas the UX mockup does not name, such as one under a finished session&#x27;s folder
-When the Files app lists every file under the session&#x27;s root
-Then the canvas&#x27;s canvas.json is listed with the link it is published at, so it opens as the design canvas there too</div>
-<div class="cx-scenario">A format press made while the list is read again is still made</div>
-<div class="cx-steps">Given the Files app is reading the list again for a selection it was given, as it does as it opens or after a chip is pressed on the chat bar, and says it is filtering by the new selection
-When the Person presses the markdown chip
-Then the session&#x27;s selection has markdown chosen, and the markdown chip shows selected
-    And a second press while the Person&#x27;s own press is still filtering starts no second change</div>
-<div class="cx-scenario">Show each practice as a toggle in its colour</div>
-<div class="cx-steps">Given checkout-flow works on Stories and has DDD turned off
-When the Files app opens
-Then the top of the page shows a Stories toggle filled in Stories&#x27; colour, #6BCB77
-    And a DDD toggle drawn as an outline in DDD&#x27;s colour, #6C5CE7</div>
-<div class="cx-scenario">List only the files of the practices turned on</div>
-<div class="cx-steps">Given the Files app&#x27;s link names stories-story-map and ddd-bounded-context
-    But checkout-flow has DDD turned off
-When the Files app opens
-Then it lists story-map.md
-    But not bounded-context-map.md</div>
-<div class="cx-scenario">Turn a practice on to show its files</div>
-<div class="cx-steps">Given the Files app shows the DDD toggle as an outline
-When the Person turns DDD on
-Then checkout-flow&#x27;s session works on DDD, saved in its session.json
-    And the DDD toggle fills in DDD&#x27;s colour
-    And the Files app lists bounded-context-map.md beside story-map.md
-    And the Files app can Keep Chat Bar Practices In Sync</div>
-<div class="cx-scenario">Turn a practice off to hide its files</div>
-<div class="cx-steps">Given the Files app shows the Stories toggle filled
-When the Person turns Stories off
-Then checkout-flow&#x27;s session no longer works on Stories
-    And the Stories toggle shows as an outline
-    And the Files app no longer lists story-map.md</div>
-<div class="cx-scenario">Turn a practice off before any stage is selected</div>
-<div class="cx-steps">Given the Files app&#x27;s link names stories-story-map and ddd-bounded-context, and no stage was selected for checkout-flow yet
-When the Person turns DDD off
-Then the Files app lists story-map.md
-    But no longer bounded-context-map.md</div>
-<div class="cx-scenario">Show a practice turned on in the Files app on the chat bar</div>
-<div class="cx-steps">Given the Files app was opened from checkout-chat, which has checked in
-When the Person turns DDD on in the Files app
-Then checkout-chat&#x27;s chat bar, waiting on session.guidance_selection_after, shows ddd-bounded-context&#x27;s dot
-    And no refresh message is sent to checkout-chat</div>
-<div class="cx-scenario">Show a practice turned off on the chat bar in the Files app</div>
-<div class="cx-steps">Given the Files app shows the DDD toggle filled
-When the Person turns DDD off on the chat bar
-Then within a second, with no press in the Files app, the DDD toggle shows as an outline
-    And the Files app no longer lists bounded-context-map.md</div>
-<div class="cx-scenario">A practice turned off leaves the Knowledge Graph app</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Stories and Clean Engineering on
-When the Person turns Clean Engineering off
-Then the Knowledge Graph app holds only the Stories tree
-    And the file list, switched back, lists only story-map.md</div>
-<div class="cx-scenario">Every practice turned off leaves the Knowledge Graph app with no tree</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph
-When the Person turns every practice off
-Then the Knowledge Graph app holds no tree, since no practice reads the files listed
-    But shows no failure</div>
-<div class="cx-scenario">The Changed button keeps only the nodes of changed files</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Clean Engineering on
-When the Person narrows the files to those the branch changed
-Then the Clean Engineering tree holds Ticket and its operations
-    But not Board, since board.py is unchanged on the branch</div>
-<div class="cx-scenario">The chat bar&#x27;s selected dots narrow the graph</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Stories and Clean Engineering on
-When the Person selects only the Stories dot on the chat bar
-Then the Knowledge Graph app holds only the Stories tree</div>
-<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Practice And Pattern</div>
-<div class="cx-story cx-on">Toggle Practices And Patterns</div>
-<div class="cx-scenario">The Knowledge Graph app shows the overlays the session chose</div>
-<div class="cx-steps">Given checkout-flow&#x27;s session has the LERN overlay chosen on the chat bar
-When the Person opens the Knowledge Graph app
-Then Ticket in ticket.ts carries LERN&#x27;s Domain tier rules among its rules
-    But Ticket in ticket.py carries none, since LERN applies only to TypeScript</div>
-<div class="cx-scenario">An overlay taken off leaves the Knowledge Graph app</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with LERN applied
-When the Person takes LERN off the session
-Then the LERN rules on Ticket in ticket.ts leave the Knowledge Graph app
-    And the chat bar&#x27;s LERN chip shows off</div>
-<div class="cx-story cx-on">Show Only Chosen Practices And Patterns In Every Open UI</div>
-<div class="cx-scenario">The graph shows only the practices of what it was opened from</div>
-<div class="cx-steps">Given billing-report has Stories and DDD enabled
-    And checkout-flow has Stories, UX and Clean Engineering enabled
-When the Person opens the knowledge graph from ${opened from}
-Then the graph shows the ${practice trees} trees
-    And it shows no tree of a practice not listed</div>
-<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Format</div>
-<div class="cx-story cx-on">Toggle Formats</div>
-<div class="cx-scenario">Keep two format presses made at the same moment</div>
-<div class="cx-steps">Given checkout-flow&#x27;s session works on Stories in Discovery, with the markdown chip chosen and the diagram chip not
-When the Person presses the markdown chip on the chat bar while another chat presses the diagram chip on the same session
-Then checkout-flow&#x27;s format chips show diagram chosen and markdown not
-    And the guidance selection&#x27;s version is raised once for each press</div>
-<div class="cx-scenario">Refuse a format press no chip stands for</div>
-<div class="cx-steps">Given checkout-flow&#x27;s session works on Stories in Discovery, whose chips are diagram and markdown
-When Claude Code presses the format drawio on checkout-flow&#x27;s guidance selection
-Then the press is refused, naming drawio and the chips diagram and markdown
-    But checkout-flow&#x27;s guidance selection and its version are not changed</div>
-<div class="cx-scenario">Turn off a format chip that holds a fidelity&#x27;s only format</div>
-<div class="cx-steps">Given checkout-flow&#x27;s session works on Stories in Discovery, with markdown the only format chosen for the story map
-When the Person presses the markdown chip off on the chat bar
-Then the markdown chip shows not chosen, the story map keeps markdown chosen, and the generate command the play button runs names no markdown
-    And pressing the markdown chip again shows it chosen, and the generate command names markdown again</div>
-<div class="cx-story cx-on">Keep Chosen Formats Across Actions</div>
-<div class="cx-scenario">The picked formats stay picked when the action changes</div>
-<div class="cx-steps">Given checkout-flow is the active ticket
-    And the diagram, markdown and code formats are picked for its fidelity
-When the Person switches the band&#x27;s action from generate to ${action}
-Then the diagram, markdown and code formats stay picked
-    And ${action} writes those formats</div>
-<div class="cx-scenario">Turning a format off applies to every later action</div>
-<div class="cx-steps">Given the diagram, markdown and code formats are picked
-When the Person turns the code format off
-Then generate, render, sketch, iterate and document all write diagram and markdown only</div>
-<div class="cx-story cx-on">Show Only Chosen Formats In Every Open UI</div>
-<div class="cx-scenario">Show only the files of the format chosen in every open pane</div>
-<div class="cx-steps">Given checkout-flow&#x27;s story map is written in markdown, .context/story-map.md, and in drawio, .context/story-map.drawio
-    And the File Explorer and the Knowledge Graph app are open, with the markdown and diagram formats chosen
-When the Person turns the diagram format off in the guidance panel
-Then the File Explorer lists story-map.md
-    But not story-map.drawio
-    And the Knowledge Graph app holds only the nodes read from story-map.md</div>
-<div class="cx-scenario">Turn a format back on to show its files again</div>
-<div class="cx-steps">Given the File Explorer lists story-map.md and not story-map.drawio, with only the markdown format chosen
-When the Person turns the diagram format on in the guidance panel
-Then the File Explorer lists story-map.md and story-map.drawio</div>
-<div class="cx-scenario">Show a format turned off on the chat bar in every open pane</div>
-<div class="cx-steps">Given the File Explorer lists story-map.md and story-map.drawio
-When the Person turns the diagram format off on the chat bar
-Then within a second, with no press in the guidance panel or the File Explorer, the guidance panel shows diagram not chosen
-    And the File Explorer no longer lists story-map.drawio</div>
-<div class="cx-scenario">Open a pane on the formats already chosen</div>
-<div class="cx-steps">Given only the markdown format is chosen for checkout-flow
-    But the File Explorer pane is off
-When the Person turns the File Explorer pane on
-Then the File Explorer lists story-map.md
-    But not story-map.drawio</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Rules And Violations</div>
-<div class="cx-story cx-on">Toggle Rules And Violations</div>
-<div class="cx-scenario">A practice turned off leaves out the callouts into its files</div>
-<div class="cx-steps">Given Delete Ticket&#x27;s Given links the ticket to space/kanban/ticket.py and its Then links the board to the kanban&#x27;s class model, both files of Clean Engineering
-When the Person views the scenarios file with Clean Engineering turned off, so the files listed are the story map and the scenarios
-Then the scenarios file carries no callout, in the rendered view and the source view alike
-When the Person turns Clean Engineering on again, so ticket.py and the class model are listed too
-Then line 7 carries its callout into ticket.py and line 9 its callout into the class model</div>
-<div class="cx-scenario">A callout into a file no practice declares shows whatever is turned off</div>
-<div class="cx-steps">Given a note, notes/reading.md, links to notes/plain.md, and no fidelity declares either
-When the Person views notes/reading.md with every practice turned off, so no file is listed
-Then line 1 carries its callout into notes/plain.md</div>
-<div class="cx-scenario">A link to a heading not there, in a file left out, says nothing</div>
-<div class="cx-steps">Given a markdown file of no practice links to a heading the kanban&#x27;s class model does not have
-When the Person views it with Clean Engineering turned off
-Then the line carries no callout
-    But with the class model listed, the line&#x27;s callout says the model has no heading no-such-heading</div>
-<div class="cx-scenario">A link to a file not there says so whatever is turned off</div>
-<div class="cx-steps">Given a markdown file links to nowhere/gone.md, a file not there
-When the Person views it with every practice turned off, so no file is listed
-Then the line&#x27;s callout says nowhere/gone.md is not there</div>
-<div class="cx-scenario">A read that sends no filter holds every callout</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph of Delete Ticket&#x27;s Python shared story test
-When an agent reads the shared story test, sending no files listed and no node filter
-Then the When&#x27;s line carries delete and the Then&#x27;s line carries CHECKOUT_TICKET</div>
 <div class="cx-story cx-on">Count Violations</div>
 <div class="cx-scenario">Each fidelity dot counts its violations from the live graph</div>
 <div class="cx-steps">Given checkout-flow&#x27;s live graph holds 3 violations
@@ -759,7 +400,7 @@ Then the Stories story map dot shows 2 and the Clean Engineering code dot 1</div
 <div class="cx-scenario">A file read again updates the dots without a validate</div>
 <div class="cx-steps">Given the Stories story map dot shows 2
     But no validate has run since
-When the Files app reads story-map.md again, after Process Ticket Archive name was fixed
+When the Files app reads story-map.md again, after Remove Tickets gained a second story, so it no longer holds a single child
 Then the Stories story map dot shows 1</div>
 <div class="cx-scenario">A session not generated yet shows no counts</div>
 <div class="cx-steps">Given billing-report is the active ticket
@@ -770,20 +411,10 @@ Then billing-report&#x27;s dots show no counts</div>
 <div class="cx-steps">Given checkout-flow&#x27;s live graph holds 3 violations
 When the board shows checkout-flow&#x27;s ${fidelity} tile
 Then the tile shows ${count} violations</div>
-<div class="cx-story cx-on">Open Violations Window</div>
-<div class="cx-scenario">Validate a file a fidelity declares</div>
-<div class="cx-steps">Given the session shows Stories&#x27; story map, which declares .context/story-map.md
-When the Person right-clicks story-map.md and chooses Validate
-Then the session runs the story map&#x27;s graph rules on it (session.check_changed_artifact), saving a report and logging its validate line
-    And the page says which fidelities checked it</div>
-<div class="cx-scenario">Validate a folder</div>
-<div class="cx-steps">Given the folder story_tests/checkout holds scenario files the Stories scenarios fidelity declares
-When the Person validates story_tests/checkout
-Then each fidelity declaring a file in it validates the folder</div>
-<div class="cx-scenario">Say so when nothing declares the file</div>
-<div class="cx-steps">Given no fidelity the session shows declares notes.md
-When the Person validates it
-Then the page says no fidelity the session shows declares notes.md</div>
+<div class="cx-scenario">The guidance panel counts each fidelity&#x27;s violations from the live graph</div>
+<div class="cx-steps">Given checkout-flow&#x27;s live graph holds 2 violations of the Stories story map&#x27;s rules and 1 of the Clean Engineering code&#x27;s, an unnamed number in Ticket.activate, and no validate has run on it
+When the Person opens checkout-flow in the guidance panel
+Then the Stories story map&#x27;s rules show a count of 2 and the Clean Engineering code&#x27;s a count of 1, the same counts as the chat bar&#x27;s dots</div>
 <div class="cx-sub" style="padding-left: 12px">Comment On Any Window</div>
 <div class="cx-story cx-on">Add Comment To Node Or Edge In Any Window</div>
 <div class="cx-scenario">Mark a comment beside the selection&#x27;s first line</div>
@@ -878,6 +509,227 @@ Then the comment sits on lines 4 to 6 of README.md, not sent</div>
 When the Person comments split this by payment on line 120
 Then the comment is kept on the story Add Book To Cart
     And it moves with the story&#x27;s line</div>
+<div class="cx-sub" style="padding-left: 12px">Manage Comments And Reviews</div>
+<div class="cx-sub" style="padding-left: 24px">Queue Comments As Cards</div>
+<div class="cx-story cx-on">Resolve Comment To Its Node</div>
+<div class="cx-scenario">Resolve a comment made on a node in the Knowledge Graph app</div>
+<div class="cx-steps">Given the Knowledge Graph app shows the story Add Book To Cart
+When the Person comments name whose cart it is on that story
+Then the session keeps a node comment on sell-books/fill-cart/add-book-to-cart
+    And its node&#x27;s details are the practice Stories, the level story, the name Add Book To Cart, the fidelity story map and the format knowledge graph</div>
+<div class="cx-scenario">Resolve a comment on lines a practice reads to the node written there</div>
+<div class="cx-steps">Given the Content Viewer shows .context/story-map.md in markdown
+When the Person comments name whose cart it is on lines 40 to 41
+Then the session keeps a node comment on sell-books/fill-cart/add-book-to-cart, not on lines 40 to 41
+    And its node&#x27;s details are the practice Stories, the level story, the name Add Book To Cart, the fidelity story map and the format markdown</div>
+<div class="cx-scenario">Keep a comment on lines of a file no practice reads on its lines</div>
+<div class="cx-steps">Given the Content Viewer shows README.md, which no practice reads
+When the Person comments say how to install on lines 3 to 5
+Then the session keeps a lines comment on README.md:L3-L5
+    But the comment carries no node&#x27;s details</div>
+<div class="cx-scenario">Refuse a comment on a node that is gone</div>
+<div class="cx-steps">Given the Knowledge Graph app shows the story Add Book To Cart
+    But another chat has removed that story from the story map since the app drew it
+When the Person comments name whose cart it is on that story
+Then the pane tells the Person the story Add Book To Cart is no longer on the story map
+    And the session keeps no comment for it</div>
+<div class="cx-story cx-on">Queue Sent Comment As Card</div>
+<div class="cx-scenario">Queue a sent comment as a card while the queue is on</div>
+<div class="cx-steps">Given lens-chat&#x27;s prompt queue is on
+When the Person sends the comment
+Then lens-chat&#x27;s prompt queue holds a new card whose text is name whose cart it is with its node&#x27;s details and the node&#x27;s path id:sell-books/fill-cart/add-book-to-cart
+    And the card is titled by what the comment asks
+    And the comment shows as sent
+    But lens-chat&#x27;s prompt box holds no draft of it</div>
+<div class="cx-scenario">Put a sent comment in the prompt box as a draft while the queue is off</div>
+<div class="cx-steps">Given lens-chat&#x27;s prompt queue is off
+When the Person sends the comment
+Then lens-chat&#x27;s prompt box holds a draft of name whose cart it is with its node&#x27;s details, as it does today
+    And the comment shows as sent
+    But lens-chat&#x27;s prompt queue holds no new card</div>
+<div class="cx-story cx-on">Triage Comment Card To Robot</div>
+<div class="cx-scenario">Give a comment card to the robot whose theme covers its node</div>
+<div class="cx-steps">Given lens-chat is in sub-agent mode
+    And it has the robot Scribe, whose theme is the story map and the scenarios, and the robot Pixel, whose theme is the UX map and its screens
+When the lead triages the comment card
+Then the card is Scribe&#x27;s
+    But Pixel is given nothing</div>
+<div class="cx-scenario">Give a comment card to a new robot when no robot&#x27;s theme covers its node</div>
+<div class="cx-steps">Given lens-chat is in sub-agent mode
+    But its only robot is Pixel, whose theme is the UX map and its screens
+When the lead triages the comment card to a new robot
+Then lens-chat has a new robot, whose theme covers the story map
+    And the card is that new robot&#x27;s</div>
+<div class="cx-scenario">Keep a comment card on the lead when no robot&#x27;s theme covers its node</div>
+<div class="cx-steps">Given lens-chat is in sub-agent mode
+    But its only robot is Pixel, whose theme is the UX map and its screens
+When the lead triages the comment card to itself
+Then the card stays with the lead, to be worked in lens-chat itself
+    But Pixel is given nothing</div>
+<div class="cx-scenario">Leave a comment card on the chat&#x27;s own queue while sub-agent mode is off</div>
+<div class="cx-steps">Given lens-chat is not in sub-agent mode
+When the lead triages the comment card
+Then the card stays on lens-chat&#x27;s own queue, given to no robot</div>
+<div class="cx-sub" style="padding-left: 24px">Show Queued Work On Each Node</div>
+<div class="cx-story cx-on">See Queue Stage Counts On Node</div>
+<div class="cx-scenario">Show how many cards about a node stand in each stage</div>
+<div class="cx-steps">Given lens-chat&#x27;s queue holds {triage} cards about Add Book To Cart given to no robot
+    And {backlog} given to Scribe with no step started
+    And {in progress} given to Scribe with a step under way
+    And {done} marked done
+When the Person looks at Add Book To Cart
+Then its top left corner shows the stage counts {counts}</div>
+<div class="cx-scenario">Show no counts on a node no card is about</div>
+<div class="cx-steps">Given no card on lens-chat&#x27;s queue names Add Book To Cart
+When the Person looks at Add Book To Cart
+Then its top left corner shows no stage counts</div>
+<div class="cx-scenario">Count a card about a node only on that node</div>
+<div class="cx-steps">Given lens-chat&#x27;s queue holds one card about a node about the scenario Add one book, under Add Book To Cart, given to no robot
+When the Person looks at Add Book To Cart and at Add one book
+Then Add one book shows the stage counts (1) (0) (0) (0)
+    But Add Book To Cart shows no stage counts</div>
+<div class="cx-story cx-on">List Queued Cards Of Node On Hover</div>
+<div class="cx-scenario">List the cards about a node in a tooltip</div>
+<div class="cx-steps">Given the Knowledge Graph app shows the story Add Book To Cart with the stage counts (1) (1) (0) (0)
+    And the cards about it are Name whose cart it is, given to no robot, and Show the cart&#x27;s total, given to Scribe
+When the Person asks what the counts stand for, by pointing at them
+Then a tooltip lists the cards Name whose cart it is and Show the cart&#x27;s total, each by its title</div>
+<div class="cx-scenario">List no cards on a node no card is about</div>
+<div class="cx-steps">Given the Knowledge Graph app shows the story Remove Book From Cart
+    But no card on the queue names it
+When the Person points at the story&#x27;s top left corner
+Then no tooltip of cards shows</div>
+<div class="cx-story cx-on">Open Queued Cards Of Node In Right Panel</div>
+<div class="cx-scenario">Open the right panel on the cards about a node</div>
+<div class="cx-steps">Given the Knowledge Graph app shows the story Add Book To Cart with the stage counts (1) (1) (0) (0)
+    And the cards about it are Name whose cart it is, given to no robot, and Show the cart&#x27;s total, given to Scribe
+    But the right panel is closed
+When the Person opens the cards about Add Book To Cart
+Then the right panel opens, listing Show the cart&#x27;s total under Scribe and Name whose cart it is under no robot
+    But it lists no card that is not about Add Book To Cart</div>
+<div class="cx-scenario">Show another node&#x27;s cards in the open right panel</div>
+<div class="cx-steps">Given the right panel lists the cards about the story Add Book To Cart
+    And the Story UI shows the story Remove Book From Cart with the stage counts (0) (1) (0) (0), its one card Ask before removing the last book given to Pixel
+When the Person opens the cards about Remove Book From Cart
+Then the right panel lists Ask before removing the last book under Pixel in place of the cards about Add Book To Cart</div>
+<div class="cx-story cx-on">Draw Node Status Through Common View Methods</div>
+<div class="cx-scenario">Show one node&#x27;s status the same way in every pane</div>
+<div class="cx-steps">Given Add Book To Cart changed since the last commit
+    And it has the stage counts (1) (0) (1) (0)
+When the Person looks at Add Book To Cart in each pane
+Then each pane marks it as changed since the last commit, in the same way
+    And each pane shows the stage counts (1) (0) (1) (0) in its top left corner, in the same way</div>
+<div class="cx-scenario">Show no status on a node that has none</div>
+<div class="cx-steps">Given Add Book To Cart has not changed since the last commit
+    But no card on the queue names it
+When the Person looks at Add Book To Cart in each pane
+Then no pane marks it as changed
+    And no pane shows stage counts on it</div>
+<div class="cx-scenario">Show a node&#x27;s status in a pane opened later</div>
+<div class="cx-steps">Given Add Book To Cart changed since the last commit and has the stage counts (1) (0) (1) (0)
+    But the UX Mockup pane is not open
+When the Person opens the UX Mockup pane on the screen that shows Add Book To Cart
+Then the UX Mockup pane marks Add Book To Cart as changed and shows its stage counts (1) (0) (1) (0), as the other panes do</div>
+<div class="cx-sub" style="padding-left: 24px">Accept Reviews And Decide In Right Panel</div>
+<div class="cx-story cx-on">Open Reports In One Right Panel</div>
+<div class="cx-scenario">Open the violations report in the right panel</div>
+<div class="cx-steps">Given the Stories story map&#x27;s latest violations report holds 6 violations
+    But the right panel is closed
+When the Person opens the story map&#x27;s violations report
+Then the right panel opens at the right of the page, the whole height under the guidance panel, showing that report
+    And the Knowledge Graph app and the Story UI share the width left beside it</div>
+<div class="cx-scenario">Show the error list in the right panel in place of the report</div>
+<div class="cx-steps">Given the right panel shows the story map&#x27;s violations report
+    And the error list holds the error graph.batch still running after 10 seconds from the Story UI
+When the Person opens the error list
+Then the right panel shows the error list in place of the violations report
+    But no second panel opens</div>
+<div class="cx-scenario">Give the right panel&#x27;s width back when it is closed</div>
+<div class="cx-steps">Given the right panel shows the queued cards
+When the Person closes the right panel
+Then the Knowledge Graph app and the Story UI share the whole width of the page again</div>
+<div class="cx-story cx-on">List Queued Cards By Robot In Right Panel</div>
+<div class="cx-scenario">List the queued cards under their robots</div>
+<div class="cx-steps">Given lens-chat is in sub-agent mode
+    And its robot Scribe has the card Name whose cart it is, its step Write the scenarios under way and its step [human review] Do the scenarios read right? waiting on the person
+    And its robot Pixel has the card Ask before removing the last book, no step started
+When the Person opens lens-chat&#x27;s queued cards in the right panel
+Then the right panel lists Name whose cart it is under Scribe, with its two steps and the waiting decision Do the scenarios read right?
+    And it lists Ask before removing the last book under Pixel
+    But it offers no way to add, move, remove or reassign a card, or to change a robot</div>
+<div class="cx-scenario">List the queued cards as one list while sub-agent mode is off</div>
+<div class="cx-steps">Given lens-chat is not in sub-agent mode
+    And its queue holds the cards Name whose cart it is and Show the cart&#x27;s total, in that order
+When the Person opens lens-chat&#x27;s queued cards in the right panel
+Then the right panel lists Name whose cart it is then Show the cart&#x27;s total as one list, under no robot</div>
+<div class="cx-scenario">Say the queue is empty</div>
+<div class="cx-steps">Given lens-chat&#x27;s queue holds no card that is not done
+When the Person opens lens-chat&#x27;s queued cards in the right panel
+Then the right panel says lens-chat has no cards waiting</div>
+<div class="cx-story cx-on">Accept Review In Right Panel</div>
+<div class="cx-scenario">Accept a human review step</div>
+<div class="cx-steps">Given Name whose cart it is waits on its human review step Do the scenarios read right?
+When the Person accepts that review
+Then the step is marked done on the card
+    And the review leaves the waiting decisions in the right panel and in the queue band
+    And Scribe goes on to the card&#x27;s next step</div>
+<div class="cx-scenario">Accept a review summary</div>
+<div class="cx-steps">Given Name whose cart it is is done
+    And it has the review summary The scenarios cover every story, waiting on the person
+When the Person accepts that review summary
+Then it leaves the waiting decisions in the right panel and in the queue band
+    But the card stays done, and no robot is started</div>
+<div class="cx-scenario">Refuse a review already accepted in the queue band</div>
+<div class="cx-steps">Given the right panel shows the human review step Do the scenarios read right? of Name whose cart it is waiting
+    But the Person has since accepted it in the queue band
+When the Person accepts that review in the right panel
+Then the right panel says the review is no longer waiting
+    And it shows the step as done
+    But the step is not marked done a second time</div>
+<div class="cx-story cx-on">Answer Decision In Right Panel</div>
+<div class="cx-scenario">Answer a question waiting on the person</div>
+<div class="cx-steps">Given Name whose cart it is asks the person Is the cart&#x27;s owner the signed-in customer or a guest?
+    And Scribe&#x27;s sub-agent is running
+When the Person answers the signed-in customer; a guest has no cart
+Then the card keeps that answer with today&#x27;s date
+    And the question leaves the waiting decisions in the right panel and in the queue band
+    And Scribe&#x27;s sub-agent is sent the answer</div>
+<div class="cx-scenario">Send a review back for further work</div>
+<div class="cx-steps">Given Name whose cart it is waits on its [human review] step Do the scenarios read right?
+When the Person answers add a scenario for a guest&#x27;s cart
+Then the review leaves the waiting decisions
+    And the queue holds a sent back card for Scribe, holding add a scenario for a guest&#x27;s cart
+    But the review step is not marked done</div>
+<div class="cx-scenario">Send the answer to the lead when the card&#x27;s robot has no sub-agent</div>
+<div class="cx-steps">Given Name whose cart it is asks the person Is the cart&#x27;s owner the signed-in customer or a guest?
+    But Scribe has no sub-agent running
+When the Person answers the signed-in customer; a guest has no cart
+Then the card keeps that answer with today&#x27;s date
+    And lens-chat, the lead, is sent the answer to act on</div>
+<div class="cx-scenario">Refuse an empty answer</div>
+<div class="cx-steps">Given Name whose cart it is asks the person Is the cart&#x27;s owner the signed-in customer or a guest?
+When the Person answers with nothing but spaces
+Then the right panel says an answer needs words
+    And the question stays among the waiting decisions
+    But nothing is sent to Scribe or the lead</div>
+<div class="cx-story cx-on">Keep Right Panel Up To Date</div>
+<div class="cx-scenario">Show a robot&#x27;s step as it starts</div>
+<div class="cx-steps">When Scribe starts the step Write the scenarios of Name whose cart it is
+Then the right panel shows that step under way, without a reload
+    And Add Book To Cart&#x27;s stage counts become (0) (0) (1) (0)</div>
+<div class="cx-scenario">Take off a decision answered in the queue band</div>
+<div class="cx-steps">Given Name whose cart it is waits on its [human review] step Do the scenarios read right?
+When the Person accepts that review in the queue band
+Then the review leaves the right panel&#x27;s waiting decisions, without a reload</div>
+<div class="cx-scenario">Show a new comment card as it is queued</div>
+<div class="cx-steps">When the Person sends the comment show the cart&#x27;s total on Add Book To Cart while lens-chat&#x27;s queue is on
+Then the right panel lists the new card Show the cart&#x27;s total, without a reload
+    And Add Book To Cart&#x27;s stage counts become (1) (1) (0) (0)</div>
+<div class="cx-scenario">Say the cdd server is not answering, and catch up when it is back</div>
+<div class="cx-steps">Given the cdd server has stopped answering
+When the right panel next reads the queue
+Then it says the cdd server is not answering, rather than showing the cards as current
+    And once the server answers again, it shows the queue as it stands then</div>
 <div class="cx-sub" style="padding-left: 12px">Drive Child Windows From A Parent</div>
 <div class="cx-story cx-on">Enable Or Disable Synchronization Across UIs</div>
 <div class="cx-scenario">Stop a pane following the parent</div>
@@ -1093,10 +945,12 @@ When the Person sends {message} from the {window}
 Then checkout-chat&#x27;s prompt holds {message}, for the Person to edit and send
     But checkout-chat has not received it as a command</div>
 <div class="cx-scenario">Turn the switch once for every window</div>
-<div class="cx-steps">Given the guidance panel, the CDD Kanban and the File Explorer are open, with Send directly off
+<div class="cx-steps">Given the guidance panel, the CDD Kanban and the Content Viewer are open, with Send directly off
 When the Person turns Send directly on in the guidance panel
 Then the CDD Kanban&#x27;s Send fixes directly switch shows on
-    And the File Explorer&#x27;s switch shows on</div>
+    And a comment sent from the Content Viewer goes straight to the chat chosen
+When the Person reloads the guidance page
+Then the guidance panel&#x27;s Send directly switch shows on</div>
 <div class="cx-scenario">Hold a message for the prompt until the chat&#x27;s turn ends</div>
 <div class="cx-steps">Given checkout-chat is chosen for messages and is running a turn, with Send directly off
 When the Person runs sketch on the story map from the guidance panel
@@ -1108,24 +962,6 @@ Then the guidance panel says Queued for the prompt of checkout-chat, for you to 
 When the Person runs sketch on the story map from the guidance panel
 Then nothing is sent
     And the guidance panel says Pick the chat to send to in the chat list first.</div>
-<div class="cx-story cx-on">Add File Or Selection To Chat Context</div>
-<div class="cx-scenario">Add a file to the chat&#x27;s context</div>
-<div class="cx-steps">Given the Files app was opened from the chat checkout-chat, which has checked in
-    And it lists order.py
-When the Person adds order.py to the chat&#x27;s context
-Then the checkout-chat queue holds a fill that reads @src/checkout/order.py 
-    And the fill waits in checkout-chat&#x27;s prompt box, to go with the person&#x27;s next prompt</div>
-<div class="cx-scenario">Add selected lines to the chat&#x27;s context</div>
-<div class="cx-steps">Given the Files app was opened from checkout-chat, which has checked in
-    And it shows order.py with lines 12 to 14 selected
-When the Person adds the selection to the chat&#x27;s context
-Then the checkout-chat queue holds a fill that reads:
-    And the fill waits in checkout-chat&#x27;s prompt box, to go with the person&#x27;s next prompt</div>
-<div class="cx-scenario">Say so when the chat is not connected</div>
-<div class="cx-steps">Given the Files app was opened from checkout-chat
-    But checkout-chat has not checked in
-When the Person adds order.py to the chat&#x27;s context
-Then a toast says chat &#x27;checkout-chat&#x27; is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it</div>
 <div class="cx-sub" style="padding-left: 12px">Show And Fix Errors</div>
 <div class="cx-story cx-on">Display Error In Every UI</div>
 <div class="cx-scenario">A failed load shows the server&#x27;s reason, ready to copy for the chat</div>
@@ -1174,7 +1010,7 @@ Then the chat lens-chat is sent the fix command with those causes, to run withou
 <div class="cx-scenario">Show the causes on a page no chat opened</div>
 <div class="cx-steps">Given the Files app is opened by no chat on the files of a session that is not there, so the files did not list
 When the Person asks for the failure to be fixed
-Then the failure band lists the most common causes of session roots that are wrong or missing
+Then the failure band lists the most common causes of a session&#x27;s workpath that is wrong or missing
     And it shows the fix command and says to copy it into a chat, since no chat opened the page
     And nothing is sent</div>
 <div class="cx-scenario">Say why a fix did not reach the chat</div>
@@ -1188,7 +1024,7 @@ When the Person dismisses it
 Then the failure band no longer shows it
     And reading the same file again does not bring it back</div>
 <div class="cx-scenario">Refuse a kind no failure has</div>
-<div class="cx-steps">Given the failure kinds are a file that cannot be shown, a missing link, the Knowledge Graph app, a render, a generate and the session&#x27;s roots
+<div class="cx-steps">Given the failure kinds are a file that cannot be shown, a missing link, the Knowledge Graph app, a render, a generate and the session&#x27;s workpath
 When a failure is described with the kind weather
 Then the failure is refused, naming weather and the kinds there are
     But a failure described with no kind lists no causes, and its fix command still holds the failure and its context</div>
@@ -1283,69 +1119,6 @@ When the Person heals &quot;The move of Ship Order was refused: verb-noun-format
 Then lens-chat is sent that error, its context and the healing instructions of StoryMapEditRefused
     But it is not sent the common healing instructions</div>
 <div class="cx-sub" style="padding-left: 12px">Open UIs And Keep CDD Running</div>
-<div class="cx-story cx-on">Open Any UI</div>
-<div class="cx-scenario">Open a whiteboard&#x27;s board in Claude</div>
-<div class="cx-steps">Given the {session} session of {project} holds {whiteboard}, and the file keeps its board&#x27;s address
-    And the diagram chip ◇ is selected
-When the file bar lists the Stories story map&#x27;s files
-Then the File Explorer lists the file {whiteboard}, as it lists any other file
-When the Person presses story-map.whiteboard
-Then {board} opens in Claude&#x27;s artifact panel
-    But the text of {whiteboard} does not open</div>
-<div class="cx-scenario">A whiteboard not on a board yet</div>
-<div class="cx-steps">Given .context/story-map.whiteboard was never published, so no address is kept for it
-When the file bar lists the Stories story map&#x27;s files
-Then the File Explorer lists story-map.md and story-map.drawio
-    But not story-map.whiteboard, since it has no board to open</div>
-<div class="cx-scenario">Open the board from every session file</div>
-<div class="cx-steps">Given the board&#x27;s address is kept for .context/story-map.whiteboard
-When the Files app lists every file under the session&#x27;s root
-Then the File Explorer lists the file story-map.whiteboard there too
-When the Person presses it
-Then the story map&#x27;s board opens in Claude&#x27;s artifact panel</div>
-<div class="cx-scenario">The story-map row&#x27;s editor widget opens the Story UI editor on the ticket&#x27;s stories</div>
-<div class="cx-steps">Given checkout-flow&#x27;s session names Open Story UI Side Panel From Chat Bar and Open Kanban Side Panel From Chat Bar
-    And its Stories story map row shows .context/story-map.md
-When the Person opens the Story UI editor from the Stories story map row&#x27;s editor widget
-Then the Story UI editor opens on .context/story-map.md
-    And it shows Open Story UI Side Panel From Chat Bar and Open Kanban Side Panel From Chat Bar under Integrate Practice Content Editor Apps In Chat Bar
-    And it shows no other story of the map</div>
-<div class="cx-scenario">The person turns the ticket&#x27;s scope off to see the whole map</div>
-<div class="cx-steps">Given the Story UI editor is open on checkout-flow&#x27;s story map, showing the ticket&#x27;s stories
-When the Person turns Ticket scope off
-Then the Story UI editor shows every story of the map
-    And a session that names no story shows the whole map with no Ticket scope toggle</div>
-<div class="cx-scenario">Only the Stories story-map row carries the editor widget</div>
-<div class="cx-steps">Given checkout-flow&#x27;s card is open on the board
-When the Person looks at the ${practice row} row
-Then the row shows ${editor widget}</div>
-<div class="cx-scenario">A backlog item without a session has no editor widget</div>
-<div class="cx-steps">Given search-orders is in the Backlog
-    But search-orders has no session yet
-When the Person looks at search-orders on the board
-Then search-orders shows no practice rows and no editor widget</div>
-<div class="cx-scenario">The ticket&#x27;s graph widget opens the graph on the ticket&#x27;s practice roots</div>
-<div class="cx-steps">Given checkout-flow&#x27;s practice roots are harness/.context/stories, harness/.context/ux and harness/.context
-    And billing-report, another ticket on the same board, keeps its own story map under its practice roots billing/.context/stories and billing/.context
-When the Person opens the knowledge graph from checkout-flow&#x27;s graph widget
-Then the Graph app opens on checkout-flow&#x27;s practice roots: harness/.context/stories, harness/.context/ux and harness/.context
-    And no folder of billing-report is loaded, so its story map is not on the graph</div>
-<div class="cx-scenario">Another ticket&#x27;s graph widget rescopes the open graph</div>
-<div class="cx-steps">Given the knowledge graph is open on checkout-flow&#x27;s practice roots
-When the Person opens the knowledge graph from billing-report&#x27;s graph widget
-Then the Graph app shows billing-report&#x27;s practice roots: billing/.context/stories and billing/.context
-    And no folder of checkout-flow is loaded, so its story map is not on the graph</div>
-<div class="cx-scenario">The explorer plays the active ticket&#x27;s stories on their design canvas screens</div>
-<div class="cx-steps">Given checkout-flow is the active ticket
-    And its story map shows Screen frames, with Activate Ticket on the CDD Kanban design canvas screen
-When the Person explores checkout-flow&#x27;s stories from its story map
-Then the story explorer opens below the story map on Activate Ticket
-    And its frame shows the CDD Kanban design canvas screen</div>
-<div class="cx-scenario">Another ticket&#x27;s explorer plays that ticket&#x27;s stories</div>
-<div class="cx-steps">Given the story explorer is open on checkout-flow&#x27;s Activate Ticket
-When the Person makes billing-report the active ticket
-Then the story explorer closes
-    And billing-report&#x27;s story map shows in its place</div>
 <div class="cx-story cx-on">Reconnect And Restart CDD</div>
 <div class="cx-scenario">Reconnect and read the session again</div>
 <div class="cx-steps">Given the server health panel says Disconnected
@@ -1456,32 +1229,6 @@ Then the Story UI shows below the guidance panel the story map, with its toolbar
 When the Person turns Active session only on in the guidance panel
 Then the Story UI shows Toggle Formats, in the ticket&#x27;s scope
     But it no longer shows Toggle Stages, outside it</div>
-<div class="cx-story cx-on">Show File Explorer And Content Viewer As Panes</div>
-<div class="cx-scenario">Show the file list and the open files as two panes</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And the File Explorer pane is on
-    And the Content Viewer is on, beside it
-When the Person opens the guidance page
-Then the File Explorer shows the session&#x27;s files and the Knowledge Graph app, and opens no file itself
-    And the Content Viewer shows only the open files, beside it
-    And the File Explorer keeps its title, its scope toggles, the Cross-file read toggle, the theme, the violations panel, the format alignment and the graph&#x27;s node filter
-    But neither pane draws stage, practice or format toggles, a Rules toggle, a Send fixes directly switch, a failure band or a sync bar of its own</div>
-<div class="cx-scenario">Choose several formats while the File Explorer is the parent</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, with the markdown format group chosen
-    And the File Explorer pane is on, and is the parent
-When the Person chooses the code format group in the guidance panel
-Then the panel shows markdown and code both chosen
-    And the File Explorer lists the session&#x27;s markdown files and its code files</div>
-<div class="cx-scenario">Choose one format at a time while another pane is the parent</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, with the markdown format group chosen
-    And the File Explorer pane is on
-    And the Knowledge Graph app is on, and is the parent
-When the Person chooses the code format group in the guidance panel
-Then the panel shows code chosen and markdown no longer chosen
-    And the File Explorer lists the session&#x27;s code files only</div>
 <div class="cx-story cx-on">Show Story Explorer As Pane</div>
 <div class="cx-scenario">Show the canvas&#x27;s story explorer as a pane</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
@@ -1505,21 +1252,6 @@ Then the session&#x27;s selection holds the When and the Then of Add One Book, b
 When the Person selects Add Book To Wish List&#x27;s Add One Book in the Knowledge Graph app
 Then the Story Explorer moves to Add One Book under Add Book To Wish List
     But not to the scenario of the same name under Add Book To Cart</div>
-<div class="cx-story cx-on">Show KG App As Pane</div>
-<div class="cx-scenario">Show the Knowledge Graph app under the panel with the panel&#x27;s practices</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on and UX, DDD and BDD off
-    And the Knowledge Graph app pane is on
-When the Person opens the guidance page
-Then the Knowledge Graph app shows below the guidance panel the practice trees of Stories and Clean Engineering only, the practices the panel has on
-    And it keeps its site navigation, its overlay catalog, its node type and relationship lists and its Fix button
-    But it draws no practice filter, no rules list, no session choice, no failure toasts and no sync bar of its own</div>
-<div class="cx-scenario">Load the graph of the session the panel switches to</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open
-    And the Knowledge Graph app pane is on, showing the graph of graph-fixes
-When the Person switches to the repo&#x27;s main session in the guidance panel
-Then the Knowledge Graph app shows the graph of the main session</div>
 <div class="cx-story cx-on">Show Design Canvas As A Pane</div>
 <div class="cx-scenario">Frame the design canvas under the panel</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
@@ -1539,49 +1271,6 @@ Then version 2 of the design canvas opens in a window of its own
 <div class="cx-story">Refactor Every Window Head Onto The Guidance Panel</div>
 <div class="cx-story">Refactor Error Display And Fixes Into One Errors Package</div>
 <div class="cx-sub" style="padding-left: 24px">Lay Out Panes Under Guidance Panel</div>
-<div class="cx-story cx-on">Show Guidance Panel Across The Top</div>
-<div class="cx-scenario">Open the page with the panel above every pane</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled
-    And the board pane is on
-    And the Story UI is on
-    And the Knowledge Graph app is on
-    And the File Explorer is off
-    And the Content Viewer is off
-    And the Story Explorer is off
-When the Person opens the guidance page
-Then the guidance panel spans the full width of the page, above every pane
-    And the panel shows the selected repo abd-cdd, its open session graph-fixes and its stage Specification
-    And it shows Stories and Clean Engineering enabled and on, and UX, DDD and BDD disabled and dimmed, as the session saved them
-    And it shows the switches of the board, the Story UI and the Knowledge Graph app on, and of the File Explorer, the Content Viewer and the Story Explorer off
-    And the board, the Story UI and the Knowledge Graph app show below the panel
-    But none of them draws its own top bar, with the session picker and filters each app shows when it is opened on its own</div>
-<div class="cx-scenario">Keep the panel when every pane is off</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled
-    And every pane is off
-When the Person opens the guidance page
-Then the guidance panel spans the top of the page with the selected repo abd-cdd, its open session graph-fixes, its stage Specification, Stories and Clean Engineering enabled, and UX, DDD and BDD disabled
-    And it shows the switches of all six panes off
-    And the space below the panel says no pane is on</div>
-<div class="cx-story cx-on">Show Panes Left To Right</div>
-<div class="cx-scenario">Lay out the panes that are on in their order</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And the board pane is on, first
-    And the Story UI is on, second
-    And the Knowledge Graph app is on, third
-When the Person opens the guidance page
-Then the board, the Story UI and the Knowledge Graph app show below the guidance panel from left to right
-    And the board takes 0.4 of the row, the Story UI 0.3 and the Knowledge Graph app 0.3</div>
-<div class="cx-scenario">Share the row among the panes still on</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And the board pane is on, at 0.4 of the row
-    And the Knowledge Graph app is on, at 0.3 of the row
-    And the Story UI is off
-When the Person opens the guidance page
-Then the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3</div>
 <div class="cx-story cx-on">Resize Pane</div>
 <div class="cx-scenario">Widen one pane against its neighbour</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
@@ -1636,42 +1325,6 @@ Then the Content Viewer shows below the File Explorer, the two panes sharing one
 When the Person puts the Content Viewer pane back beside the other panes, stacked on none
 Then the row shows the board at 0.6, then the File Explorer and the Content Viewer at 0.2 each</div>
 <div class="cx-sub" style="padding-left: 24px">Choose Panes To Show</div>
-<div class="cx-story cx-on">Toggle Pane On Or Off</div>
-<div class="cx-scenario">Turn a pane on from the panel</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And the board pane is on
-    And the Story UI is on
-    And the Knowledge Graph app is on
-    And the File Explorer is off
-When the Person turns the File Explorer pane on in the guidance panel
-Then the File Explorer shows at the end of the row, after the Knowledge Graph app, the four panes each taking an equal share of the row
-    And the pane layout keeps the File Explorer on, so it is on when the guidance page opens next time</div>
-<div class="cx-scenario">Turn a pane off from its title</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
-    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And the board pane is on, first
-    And the Story UI is on, second
-    And the Knowledge Graph app is on, third
-When the Person turns the Story UI pane off from its own title
-Then the Story UI leaves the row, and its switch in the guidance panel shows it off
-    And the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion</div>
-<div class="cx-scenario">Show a pane&#x27;s app starting, then running</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd, with that repo&#x27;s session ‘graph-fixes’ open
-    And the Knowledge Graph app pane is off, and its app is not running
-When the Person turns the Knowledge Graph app pane on in the guidance panel
-Then the Knowledge Graph app&#x27;s entry in the pane bar shows a yellow dot, saying its app is starting
-When the Knowledge Graph app finishes starting
-Then the Knowledge Graph app&#x27;s entry shows a green dot, saying its app is running, and its pane shows the graph</div>
-<div class="cx-scenario">Show a pane&#x27;s app that fails to start</div>
-<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd, with that repo&#x27;s session ‘graph-fixes’ open
-    And the Knowledge Graph app pane is off, and its app is not running
-    And the Knowledge Graph app&#x27;s start script names a port another app holds
-When the Person turns the Knowledge Graph app pane on in the guidance panel
-Then the Knowledge Graph app&#x27;s entry in the pane bar shows a yellow dot, saying its app is starting
-When the Knowledge Graph app fails to start
-Then the Knowledge Graph app&#x27;s entry shows a red dot, saying its app did not start
-    And the status row shows the failure icon in red, holding the failure &quot;The Knowledge Graph app did not start&quot;</div>
 <div class="cx-story cx-on">Turn On Practice With Its Pane</div>
 <div class="cx-scenario">Turn on Stories with the Story UI</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
@@ -1725,141 +1378,6 @@ Then the session tells the board, the Story UI and the Knowledge Graph app once 
     And the Story UI and the Knowledge Graph app show the story as Choose Formats To Show</div>
 <div class="cx-epic">Interact With Knowledge Graph Using UI Components</div>
 <div class="cx-sub" style="padding-left: 12px">Explore Content With Practice Explorer</div>
-<div class="cx-story cx-on">Render Practice Graph In Practice Explorer</div>
-<div class="cx-scenario">Each practice tree starts collapsed</div>
-<div class="cx-steps">Given checkout-flow&#x27;s session reads its Stories and Clean Engineering files
-When the Person opens the Knowledge Graph app
-Then the Stories and Clean Engineering practice trees show collapsed</div>
-<div class="cx-scenario">Opening a node shows one level of its children</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with the Clean Engineering tree collapsed
-When the Person opens Ticket
-Then Ticket shows its operations, such as Ticket.activate and Ticket.close, and its dependsOn group, for the Board it depends on
-    But their own children stay hidden until they are opened</div>
-<div class="cx-scenario">Each node shows the mark of its kind</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Ticket opened
-When the Knowledge Graph app draws the Clean Engineering tree
-Then Ticket shows the Graph app&#x27;s class icon, a box with a line under its top, before its name
-    And Ticket.activate and Ticket.close show its operation icon, a pair of angle brackets, before their names
-    But no word naming a node&#x27;s kind, such as class or operation, beside any of them</div>
-<div class="cx-scenario">An operation lists the operations it invokes</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Ticket opened
-When the Person opens Ticket.delete
-Then Ticket.delete shows an invokes group holding Board.reread</div>
-<div class="cx-scenario">An operation lists its metrics, each with its value and its limit</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Ticket opened, in a project whose config has a code_measures section
-When the Person opens Ticket.delete and its metrics group
-Then the metrics group holds the lines of Ticket.delete, 5, with the limit 50
-    And the parameters Ticket.delete takes, 1, with the limit 3</div>
-<div class="cx-scenario">Selecting a related node opens the related node alone, in its own file</div>
-<div class="cx-steps">Given Ticket.delete is selected and ticket.py is open
-When the Person selects Board.reread under Ticket.delete&#x27;s invokes
-Then board.py opens at Board.reread
-    But ticket.py, which holds Ticket.delete, is no longer open</div>
-<div class="cx-scenario">The Knowledge Graph app shows the practice trees the session reads</div>
-<div class="cx-steps">Given the guidance page is open on {project}, whose checkout-flow session reads its Stories and Clean Engineering files
-When the Person opens the Knowledge Graph app
-Then the Knowledge Graph app shows the Stories and Clean Engineering practice trees
-    And they are the graph of {project}, whose class Ticket holds {ticket operations}</div>
-<div class="cx-scenario">The Stories tree holds the project&#x27;s story map</div>
-<div class="cx-steps">Given the project&#x27;s .context holds checkout-flow&#x27;s story map
-    And an old story map is left in harness/.context/stories, from before maps moved to the project&#x27;s .context
-When the Person opens the Knowledge Graph app
-Then the Stories tree holds Delete Ticket, read from .context/story-map.md
-    And holds none of the old story map&#x27;s epics</div>
-<div class="cx-scenario">The Stories tree holds a story listed only by its story test in code</div>
-<div class="cx-steps">Given the session&#x27;s format filter chooses only the code formats, so of checkout-flow&#x27;s Stories files the session reads only Delete Ticket&#x27;s and Restore Ticket&#x27;s story tests
-When the Person opens the Knowledge Graph app
-Then the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket, read from the folders the story test sits in under story_tests
-    And Delete Ticket holds the scenario its story test holds
-    And Restore Ticket, which has a story test but is not on the markdown map yet</div>
-<div class="cx-scenario">A story map listed with a code story test keeps every epic of the map</div>
-<div class="cx-steps">Given checkout-flow&#x27;s story map holds Manage Tickets and Plan Releases, with Plan Releases&#x27; story Cut Release
-    And the session reads the story map with Delete Ticket&#x27;s and Restore Ticket&#x27;s story tests
-When the Person opens the Knowledge Graph app
-Then the Stories tree holds Manage Tickets and Plan Releases, with Cut Release, read from the story map
-    And Delete Ticket is the story map&#x27;s story, holding the scenario its story test holds
-    And Restore Ticket, which only its story test holds, sits under Manage Tickets and Remove Tickets, the folders its story test sits in</div>
-<div class="cx-scenario">A story map listed in markdown and drawio is read once, from its markdown</div>
-<div class="cx-steps">Given the session reads checkout-flow&#x27;s story map in markdown and in drawio
-When the Person opens the Knowledge Graph app
-Then the Stories tree holds each story once, read from the markdown: when one thing is written in several formats, code is read before markdown and markdown before a diagram</div>
-<div class="cx-scenario">The Stories tree holds a story&#x27;s scenarios listed in markdown</div>
-<div class="cx-steps">Given the session&#x27;s format filter chooses only the markdown formats, and the session reads checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
-When the Person opens the Knowledge Graph app
-Then Delete Ticket holds its scenario and its steps from the scenarios file</div>
-<div class="cx-scenario">A story listed only by its story map holds its scenarios</div>
-<div class="cx-steps">Given the session reads only checkout-flow&#x27;s story map, .context/story-map.md
-    But not Delete Ticket&#x27;s scenarios file under story_tests
-When the Person opens the Knowledge Graph app
-Then Delete Ticket holds its scenario and its steps, read from its scenarios file</div>
-<div class="cx-scenario">A story map listed with only markdown chosen holds no scenario only code holds</div>
-<div class="cx-steps">Given the session&#x27;s format filter chooses only the markdown formats, and the session reads checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
-When the Person opens the Knowledge Graph app
-Then Delete Ticket holds the scenario its markdown holds
-    And none of the scenarios only its story tests in code hold</div>
-<div class="cx-scenario">A story map listed with only the diagram chosen holds the map alone</div>
-<div class="cx-steps">Given checkout-flow&#x27;s story map is drawn in drawio beside its markdown
-    And the session&#x27;s format filter chooses only the diagram formats, and the session reads the story map&#x27;s drawio
-When the Person opens the Knowledge Graph app
-Then the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket
-    And holds no scenario</div>
-<div class="cx-scenario">A story map listed with code chosen holds its scenarios and its story tests</div>
-<div class="cx-steps">Given the session&#x27;s format filter chooses the markdown and code formats, and the session reads checkout-flow&#x27;s story map, Delete Ticket&#x27;s scenarios and its story tests in code
-When the Person opens the Knowledge Graph app
-Then Delete Ticket holds the scenario its markdown holds and the scenarios only its story tests in code hold</div>
-<div class="cx-story cx-on">Link To Other Nodes In Open Practice Explorer</div>
-<div class="cx-scenario">Selecting a step opens its scenarios file at the step&#x27;s line</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
-When the Person selects the Given step a ticket on the board
-Then the scenarios file opens at the Given&#x27;s own line</div>
-<div class="cx-scenario">Selecting a scenario in a Python story test spans its whole function</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of Remove Tickets&#x27; shared story test
-When the Person selects the scenario a ticket is deleted
-Then the shared story test opens at lines 7 to 15, its decorator through the last line of its function</div>
-<div class="cx-scenario">Selecting a step in a Python story test spans its whole function</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of Remove Tickets&#x27; shared story test
-When the Person selects the Given step a ticket on the board
-Then the shared story test opens at lines 9 to 11, the Given&#x27;s decorator through its function</div>
-<div class="cx-scenario">Selecting a scenario opens only its own lines, not the examples module its example comes from</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s story test, whose Then observes CHECKOUT_TICKET from the examples module
-When the Person selects the scenario a ticket on the board is deleted
-Then only the story test opens, at lines 7 to 19, its decorator through its Then</div>
-<div class="cx-scenario">Selecting a step whose words its scenario&#x27;s name holds opens only the step&#x27;s function</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s story test, whose scenario a ticket on the board is deleted holds the words of its Given a ticket on the board
-When the Person selects the Given step a ticket on the board
-Then only the story test opens, at lines 9 to 11, the Given&#x27;s decorator through its function</div>
-<div class="cx-scenario">Selecting a story in a Python story test spans its scenarios</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of Remove Tickets&#x27; shared story test
-When the Person selects the story Delete Ticket
-Then the shared story test opens at lines 7 to 22, its first scenario through its last</div>
-<div class="cx-scenario">A step in a Python story test invokes only the code it tests, never the test&#x27;s own functions</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s Python shared story test, whose Given calls its seed ticket_on_board, whose When calls Ticket.delete, and whose Then calls the file&#x27;s own helper ticket_left
-When the Person opens the Given, the When and the Then
-Then the When shows an invokes group holding delete, Ticket&#x27;s operation in Clean Engineering
-    But the Given and the Then show no invokes group, since the seed and the helper are the story test&#x27;s own code</div>
-<div class="cx-scenario">Selecting an operation a step invokes opens just that operation</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s Python shared story test, its When opened to the invokes group holding delete
-When the Person selects delete
-Then ticket.py opens at lines 8 to 9, delete&#x27;s own lines
-    But the shared story test, whose When invokes delete, does not open</div>
-<div class="cx-scenario">Selecting an example a step observes opens its definition</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s Python shared story test, whose Then observes CHECKOUT_TICKET, imported from ticket_story_examples.py
-When the Person selects CHECKOUT_TICKET in the Then&#x27;s observes group
-Then ticket_story_examples.py opens at line 5, where CHECKOUT_TICKET is defined
-    But the shared story test, whose Then observes it, does not open</div>
-<div class="cx-scenario">A story test&#x27;s callouts sit on the step that invokes them</div>
-<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph of Delete Ticket&#x27;s Python shared story test, whose docstring names the class Ticket
-When the Person views the shared story test
-Then the line of the When that calls Ticket.delete carries a callout titled Ticket.delete, the operation it invokes
-    But the Given&#x27;s line, calling only its seed, and the docstring&#x27;s line carry none</div>
-<div class="cx-scenario">A step in a with-block Python story test invokes the operation its block calls</div>
-<div class="cx-steps">Given the Files app shows the Stories tree of Archive Ticket&#x27;s Python story test, whose with when block calls Ticket.delete on an object it holds
-When the Person opens the When
-Then the When shows an invokes group holding delete</div>
-<div class="cx-scenario">A step&#x27;s invokes are not judged while the session reads no Clean Engineering</div>
-<div class="cx-steps">Given checkout-flow works with Clean Engineering off, and Archive Ticket&#x27;s Python story test&#x27;s with when block calls Ticket.delete
-When the Person views the story test with the rules the whole working copy breaks
-Then the When carries no conforms-to-schema finding, since no operation is read for it to invoke</div>
 <div class="cx-story cx-on">Display Node In Practice Explorer From Explorer Selection</div>
 <div class="cx-scenario">A scenario selected in the Knowledge Graph Explorer is displayed in the Story Explorer</div>
 <div class="cx-steps">Given the Knowledge Graph Explorer is the parent and the Story Explorer is synced
@@ -1902,70 +1420,6 @@ When the Person turns the Specification stage off in the guidance panel
 Then the increment view shows Increment 3 and its stories
     But no scenario</div>
 <div class="cx-sub" style="padding-left: 12px">Edit Nodes In Practice Windows</div>
-<div class="cx-story cx-on">Edit Node In Practice Explorer</div>
-<div class="cx-scenario">A node renamed in place is renamed in every pane and format</div>
-<div class="cx-steps">Given the Knowledge Graph Explorer and the Story Editor show the epic Sell Books of a story map the size of this repository&#x27;s
-When the Person renames Sell Books to Sell Books Online on its entry in the Knowledge Graph Explorer
-Then the Knowledge Graph Explorer shows the epic Sell Books Online within one second of the rename
-    And the Story Editor shows Sell Books Online
-    And the story map and its drawing hold Sell Books Online in place of Sell Books once they are written after the answer</div>
-<div class="cx-scenario">A node dragged before a sibling moves there</div>
-<div class="cx-steps">Given the epic Sell Books holds the stories Add Book To Cart then Gift Wrap A Book
-When the Person drags Gift Wrap A Book before Add Book To Cart in the Knowledge Graph Explorer
-Then every pane lists Gift Wrap A Book first under Sell Books
-    And the story map holds Gift Wrap A Book before Add Book To Cart</div>
-<div class="cx-scenario">A node dropped on another parent moves under it</div>
-<div class="cx-steps">Given the epics Sell Books and Ship Books, with Gift Wrap A Book under Sell Books
-When the Person drops Gift Wrap A Book on Ship Books in the Knowledge Graph Explorer
-Then every pane shows Gift Wrap A Book under Ship Books
-    But not under Sell Books</div>
-<div class="cx-scenario">A node removed goes with every node under it</div>
-<div class="cx-steps">Given the story Add Book To Cart holds the scenario Add One Book with its steps
-When the Person removes Add One Book from its entry in the Knowledge Graph Explorer
-Then no pane shows Add One Book or its steps
-    And the scenarios file of Add Book To Cart no longer holds them</div>
-<div class="cx-scenario">An edit to a file changed by hand since it was read goes to the chat as a hand edit</div>
-<div class="cx-steps">Given the story map was changed by hand since the graph kept its text
-When the Person renames the epic Sell Books to Sell Books Online in the Knowledge Graph Explorer
-Then the chat that opened the session is told of the hand edit to the story map, with its difference from the kept text
-    But the story map keeps the hand edit, not overwritten by the rename</div>
-<div class="cx-scenario">A write that fails in one format is told to the chat</div>
-<div class="cx-steps">Given the session keeps the story map active in markdown and drawio
-    But the story map&#x27;s drawio file cannot be written
-When the Person renames the epic Sell Books to Sell Books Online in the Knowledge Graph Explorer
-Then the chat is told the rename, the drawio format, the file and the error
-    And the panes and the story map&#x27;s markdown show Sell Books Online</div>
-<div class="cx-story cx-on">Edit Stories Graph In Practice Explorer</div>
-<div class="cx-scenario">A scenario renamed in the Story Explorer is renamed in its scenarios file</div>
-<div class="cx-steps">Given the Story Explorer shows the story Add Book To Cart with the scenario Add One Book
-When the Person renames Add One Book to Add A Single Book
-Then the Story Explorer shows Add A Single Book under Add Book To Cart
-    And the scenarios file of Add Book To Cart heads the scenario Add A Single Book</div>
-<div class="cx-scenario">A step added to a scenario is written after its last step</div>
-<div class="cx-steps">Given the scenario Add One Book ends with the Then the cart holds one book
-When the Person adds the step And the cart total is the book&#x27;s price to Add One Book
-Then the Story Explorer shows the new step after the cart holds one book
-    And the scenarios file holds it as the scenario&#x27;s last step</div>
-<div class="cx-scenario">A step&#x27;s keyword changed in the Story Explorer is changed in its file</div>
-<div class="cx-steps">Given the scenario Add One Book holds the step And the cart total is the book&#x27;s price
-When the Person changes that step&#x27;s keyword to But
-Then the Story Explorer and the scenarios file show the step as But the cart total is the book&#x27;s price</div>
-<div class="cx-scenario">An example&#x27;s field edited in the Story Explorer is changed in its table</div>
-<div class="cx-steps">Given the story Add Book To Cart has the example one paperback with the price 12.99
-When the Person changes the price of one paperback to 14.99
-Then the Story Explorer shows one paperback at 14.99
-    And the examples table of Add Book To Cart holds 14.99 for it</div>
-<div class="cx-scenario">A keyword of the other kind is refused</div>
-<div class="cx-steps">Given the scenario Add One Book holds the chained line And the cart total is the book&#x27;s price
-When the Person changes that line&#x27;s keyword to When
-Then the Story Explorer says the edit is refused because that line takes And or But, not When
-    But the scenarios file still holds And the cart total is the book&#x27;s price</div>
-<div class="cx-scenario">An edit of a scenario gone since the Story Explorer read it is refused</div>
-<div class="cx-steps">Given the Story Explorer shows the scenario Add One Book
-    But Add One Book was removed from the scenarios file since the Story Explorer read it
-When the Person renames Add One Book to Add A Single Book
-Then the Story Explorer says no scenario is at the path of Add One Book
-    But no scenario Add A Single Book is written</div>
 <div class="cx-story cx-on">Edit Story Map In Practice Explorer</div>
 <div class="cx-scenario">A story card renamed is renamed in the story map and its scenarios file</div>
 <div class="cx-steps">Given the Story Editor shows the story card Add Book To Cart under the epic Sell Books
@@ -2107,9 +1561,6 @@ Then the kind shows read-only
 <div class="cx-story">Refactor Content Viewer To Use Practice Model Shaped UI Components</div>
 <div class="cx-story">Refactor KG App To Use Practice Model Shaped UI Components</div>
 <div class="cx-story">Refactor Kanban Board To Web Domain Access</div>
-<div class="cx-epic">Connect Sessions Across Channels And Apps</div>
-<div class="cx-sub" style="padding-left: 12px">Check Work In Generate</div>
-<div class="cx-story">Load Graph And Show Violations When A Session Opens</div>
 <div class="cx-epic">Read Files In Content Viewer</div>
 <div class="cx-sub" style="padding-left: 12px">Open Links In Place In Content Viewer</div>
 <div class="cx-story cx-on">Open Any Edge In Place</div>
@@ -2158,9 +1609,6 @@ Then the line of Browse Books carries no mark and no label</div>
 When the Person opens {file} in the Content Viewer
 Then the line of {node} carries a node callout labelled {edge} {reached}
     And the callout holds the lines of {reached} as {reached file} holds them now</div>
-<div class="cx-epic">Author Story Maps</div>
-<div class="cx-sub" style="padding-left: 12px">Save And Share Changes</div>
-<div class="cx-story">Read Saved Story Map From Current Graph</div>
 </div>
 </div>
 </x-dc>

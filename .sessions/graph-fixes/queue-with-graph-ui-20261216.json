@@ -1,0 +1,1033 @@
+{
+  "prompts": [
+    {
+      "id": "0b14034d3d3b",
+      "text": "From the review of card b87917ef2e1a, and the person, 2026-12-15: \"when you delete a step you need to remove any edges to that step, regardless of the practice it's in, same for a move and add ... then when you load UX it has an out of date node\", \"it's not about those nodes, it's EVERY NODE\", \"you remove a node, you remove its edges. FULL STOP\" and \"you remove its children, you remove the children's edges. FULL STOP\". Today a removed scenario step leaves the UX interaction that pairs with it still linked to the step's path in the UX map, and its saved \"passing\" from the whole check stays. Done looks like: for every node of every practice, removing it removes its children all the way down and every edge to and from it and each child, wherever the edge is held, in the same edit, with the files holding them written; a move or rename leads the edges of the node and its children to the new paths; the node at the other end of each edge counts as changed since the whole check, so its saved results say \"not checked\" until checked again. Built once in the shared graph edit path every node tool goes through, never per practice or kind. No \"leave the link and report it at the next read\". First find out on main what removes, moves and renames do today to an edge held in another file, across at least three practices, including a node with children whose edges are held elsewhere: failing example first. If it is more than about an hour, split it into one card for edges kept right and one for the other end counting as changed, and tell the lead. Also: when a file changes, mark only the rules that read other files, if that is no bigger. Code: the shared node edit path (harness/graph, persistent node), harness/graph/whole_check.py, files_since_check.py.",
+      "steps": [
+        {
+          "text": "Found on main a89da9ee4: removal handled nowhere in the shared path; rename and move led per practice. Split: moves and renames to card 553fc9c6c837, the other end counting as changed to card 79d402375658; this card keeps removal",
+          "state": "done"
+        },
+        {
+          "text": "Removal through the graph's edges, pushed b27afdbb8 (LinksToRemoved, harness/graph/links_to_removed.py): every edge reaching the node or a node under it from a node the removal leaves is taken out by its holder's own unlink edit, one FilesOfEdit with the removal",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The UX pair, pushed f241c974e (links_to_removed_spec: When removed, one of two Thens, the only Then). PairLinks, links_written_elsewhere and link_fields: replaced in step 5 by the schema-driven path (the person, 2026-12-15)",
+          "state": "done"
+        },
+        {
+          "text": "Pushed 77059b372: DeclaredLinks (harness/graph/declared_links.py) classifies each relationship of each of the five schemas as placing (belongsTo, a child list, or a list of a type that belongs under it), back (a writer's back, or another type's kept relationship leading back; a type's own links to its kind are no back of each other), derived (facts_not_edited 'derived:' on a kind loading the type) or written (today: editable_links or links_written_elsewhere of a kind loading the type). declared_links_spec.py: Stories and BDD green; NOT_YET_COVERED lists UX (screen.domainTerms, storyDemoControl.boundField), DDD (contextMapping.local/remote, entityRoot.identity, domainEvent.producer/payload), Clean Engineering (module.dependsOn, class.baseClass, class.relationships, relationship.target, operation.returnType, operation.invokes, property.hasType, property.invokes: the last three are 'derived' marks keyed operation.X on OoadClass, whose part_types _kinds_loading does not read yet). Background's given: fact_tools entry moved to facts_not_edited 'derived:' (its own Given steps). Step 5 switches WRITTEN from the kinds' maps to the schema",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The schema drives every link (the person, 2026-12-15: 'fix the schema, the schema drives everything; the code and schema and json HAVE TO AGREE'; 'every crud; move, rename etc needs to work like above'; 'EVERY SCHEMA, DON'T BE SPECIFIC TO UX'). Design found by the Graph robot, sized at a day or more, sent to the lead: (1) harness/guidance/schema.py: a 'written:' block under a type, beside 'where:' and 'rules:' (an inline form would be read as target types by SchemaRelationship.targets), each line relationship: field path (interaction whenStep: pair.when, thenSteps: pair.thens; screen/control showsScenarios: scenario_keys, shows: story_keys; screen domainTerms: domain_terms; storyDemoControl boundField: bound_property; increment retires: its bullets) or the name of a writer for a shape no path describes. (2) Writers kept as classes, registered by name with a ClassRegistry, named by the schema: ModelLinks and CellLinks (heading links inside a step's words, an example table's headings; stories/model/term_links.py, story_map.py:1121), ScreenLinks (attribute holds screen objects; ux/model/screen_links.py), PairLinks (whole or none; ux/model/pair_links.py), BDD BlockLinks (bdd/model/block_links.py), DDD BlockLinks and CE DependencyLinks on their cards. (3) Replace every editable_links table and links_written_elsewhere/link_fields with the schema's written entries: DeclaredTools (link/unlink/relink made from it), NodeToolCoverage, node_links.LinkEdit, links_to_removed._kind_writing, DeclaredLinks WRITTEN. BDD (alignsWith, specifies) has no split card, so it moves here with Stories and UX. (4) One base path: edge.source.unlink(edge) and edge.source.relink(edge, new_target) on PersistentNode, the relationship read from the source's schema by edge.kind; removal (LinksToRemoved) uses unlink; 553fc9c6c837 uses relink and deletes LinksFollowed and UX's in-file rewrite. (5) Spec: declared_links_spec over the schemas (unit), plus 'every link a file holds is declared and sits where the schema says' over fixture projects (unit: ShopProject, BoardsProject) and over the real repository (heavy, for the lead). Failing example first for each of domainTerms and boundField removal (a class or property removed leaves the screen's link today; 265 real json/md lines hold domain_terms, 25 bound_property)",
+          "state": "in_progress",
+          "title": "The schema says where every link is written, and one base-node path keeps it",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Make the schema match the files exactly, with one name per link and no mapping (the person, 2026-12-15). Partly done by card 375e81706663: 0c15240e8 gave shows/shows_scenarios one name in the schema, the code and the files. Still to do (checked 2026-12-15 in cdd_guidance/practices/ux/model/schema.yaml): the interaction is whenStep/thenSteps in the schema but pair {when, thens} in the files; storyDemoControl is boundField in the schema but bound_property in the files. Then the spec over all five schemas and the real files: every key a file holds is a name its schema declares.",
+          "state": "pending",
+          "title": "Schema names are the file's names exactly, no mapping"
+        },
+        {
+          "text": "Validated 2026-12-15 in a cloud checkout of graph-fixes at ab58b9f7a (Linux): all 5 unit spec files touched by this card's commits pass. Heavy and e2e specs go to the judge.",
+          "state": "done",
+          "title": "Validate with unit tests"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "A rule never says passing after the file it pairs with changed"
+    },
+    {
+      "id": "300fb6bcbc31",
+      "text": "Left from card baf9af6cecfc (one graph in the cdd server, names first, files read when a node is opened), which is closed at 8b01cf0a1.\n1) Two BDD failures in story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.py, which names-first broke:\n- \"A block edit of a realization ... | removes | context that an edit is withdrawn\": the graph does not place each node of both files as a fresh read of both does.\n- \"A practice that cannot write code yet fails loudly and keeps the change\": its context.move_before call on the realization fails. Its two examples fail; read the error text first.\n2) Delete the worker code nothing calls any more, with a decision record (harness/graph/.context/cdr/0008). Since 4759b6a34, GraphBuild.run always reads in the server. Still in the code: GraphBuild._run_apart, WorkerBuild, HeldAnswer, KeptWorkerProcess, harness/graph/graph_worker.py, IdleWorkers, warm_worker, catch_up, SessionGraph._worker_warmed, open_saved, SeedGraph, ViewsFirst, put-off reads, and their specs. Tell Story tests first: its memory watch and graph_worker_heavy_spec use them.\n3) Views that answer from names alone until they open what they show: ux.render_story_canvas, render.answer_board_comment, the e2e review story tree, a code format's model (practice_formats.py:853). Story tests takes session.area_nodes and a file's cross-file violations.\n4) Validate runs rules only on the files or nodes it names, and says \"checked at hardening\" for the rest. Renaming a common name (an epic, a class) searches the files' text first, then opens only the files that hold it: today an edit opens only its own node's files.\n5) Let go of files not used for a while; the 54 stories only story tests hold; graph.synch says which files it wrote; \"slow-call watch\" becomes \"server watch\" in the comments of graph_practices.py, graph_reads.py and put_off_reads.py.\n6) Openings over 0.5 s, at the bottom: Link Story To Its Acceptance Tests 0.9 s, space/kanban/board.py 0.6 to 0.8 s, load_scope.py up to 0.7 s.",
+      "steps": [
+        {
+          "text": "The first click on a story, scenario or epic answers at once. Pushed, 6411e07b9: graph.source took 4.0 s and 3.5 s on the two stories named, and takes under 0.05 s now; opening a story's branch takes 0.6 to 0.7 s, the read of its scenarios file. The source reads the node's own file alone, and no longer follows every link of the story map. It shows after a restart.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "A small folder costs nearly the same whatever is open already. Pushed, 3f60a8528 and 6835d5ce0: a folder's classes are listed from the text of its files when it is opened; opening space/repo beside harness/graph links 20 files where it linked 272, and takes 3.9 s where it took 16 to 18 s (2.4 s with nothing else open). The graph read folder by folder holds the same links as one read at once: compared on harness/graph, space/repo, harness/process and space/session, 64,000 code links and 30,000 spec links, none different. Examples: call_links_refresh_spec.py, observation_links_refresh_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "A yes-or-no field on ExplorerEntry, beside is_unread, in the answers of graph.explorer_branch and graph.explorer_trees: has_unread_links. True while an unread file could hold the other end of one of the node's links; false on a graph read whole, and for stories, scenarios and steps. Pushed by itself; examples in page_opened_by_names_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "No answer looks complete when it is not. Pushed, 20555c357 and 81caf2f6a: a class's own links are complete without opening the other file; a node says how many unread files name it; a measurement that waits for unread files says it is not measured yet; a module's count of importers follows the files read later; graph.return_nodes opens the files its paths or name ask for and names the rest; session.graph_trees names the files that still wait. With it, 0f8946145: a filter of formats alone keeps only nodes written in one of them, for the graph page. Examples: files_waiting_said_spec.py, formats_chosen_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "BDD's specs are listed from their description lines, the same way as the classes: 1,367 specs and 2,620 descriptions on this repository, after the opening, in the background read, or as BDD is opened; the opening itself reads none. Against a full read of the 1,366 code specs, 1,361 files give the same descriptions; in the other 5 (4 shared script files, 1 spec) a description shows once the file is read. Time and memory, before and after: the trees of a page opened once the specs are listed take 0.5 s and then 0.85 s to make and send, 0.4 MB and then 2.2 MB; about 12 MB more memory; each later call costs the same. Examples: specs_named_in_text_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Pushed, 9daeba10b. After a code file nobody had opened changed on disk, the next opening of the Graph app failed ('Location' object has no attribute 'start_line') and then kept the old names and lines. A file now passes for listed only once the graph holds its names. If one file cannot be listed, the others are, and the chat is told once which file and why; it is tried again at the next call. Also fixed: a graph opened by its names again had lost its class list. Examples for added, changed, moved, renamed and deleted files: page_opened_by_names_spec.py. It shows after a restart.",
+          "state": "done",
+          "title": "Judge: unread code files that changed were listed wrong"
+        },
+        {
+          "text": "Pushed, 0b67b901f: on a graph opened by names, opening an epic or sub-epic shows the stories only story tests hold under it (54 on this repository), reading those story tests alone, where they showed nowhere until something read their files (StoryTestsOffTheMap, StoryFolders.files_of_epic, StoriesReading.files_viewed). Its spec passes 7 of 7.",
+          "state": "done"
+        },
+        {
+          "text": "Validate, 2026-12-15 (Linux): validate_spec 97 of 99. Fixed in e8f495f6b: a check by DDD rules of a code file named no file (Clean Engineering reads it), so private-method-naming and 2 more examples found nothing. Still failing, both from the read-around design (814729b9c, ade2bc88e), waiting on the person: (1) graph true on a session opened by names checks files by names, so the saved-graph fixture with only graph.json reports no hits; (2) a validate of edited paths no longer reads the whole working copy, so a scope-all rule (delete-unused-classes) finds nothing outside the paths, while validate.md still says scope-all rules run over the whole working copy on every validate.",
+          "state": "pending",
+          "title": "Validate with unit tests"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "Graph by names: what is left after card baf9af6cecfc",
+      "is_open": true
+    },
+    {
+      "id": "33c0429ed024",
+      "text": "Reported 2026-12-14 on the old server (19336, before 37b5d1748's restart). 1) Domain design: description.new_context(file=cdd_guidance/practices/ddd/model/factory_edits_spec.py, read_path=the-factories-of-an-aggregate) took about 20 s (still_running twice) before refusing PersistentNodeNotFound, a refusal that needs no write; the same call with read_path=factory-edits-spec/the-factories-of-an-aggregate took about 30 s, still_running three times. graph.return_nodes showed the spec at old lines (describe at 65, file has it at 27), so the time likely went reading the file again. 2) Class tools: four graph.batch calls over 10 s. 3) Graph: graph.batch of 6 at positions 2792-2797 over 10 s; spec.new_description over 10 s at 2739. First time these after the restart; if still over target, profile with py-spy, find the cause, failing budget example first. A refusal must answer before any read again.",
+      "steps": [
+        {
+          "text": "Wrong results, pushed: an edit's answer keeps its folder after a refresh, a renamed scenario is answered at its new path, a batch tells what each Stories edit left out (5e9112e1d); ooad-class.remove_member no longer refuses a member just added to a decorated class (b4f37cd00); a class a person moved down its file no longer loops for ever (abf7a0848); one file that is not UTF-8 no longer stops the repository from loading, and is told once by name (a628d95b7).",
+          "state": "done"
+        },
+        {
+          "text": "graph.batch, pushed: a batch searches each code file once (4ee81fe94); nothing runs beside an edit after a validate (c0104ad8b); an edit no longer looks on disk for every story's files (Stories, a08ee74cf); a drawing lists each story folder once (9096ef46e). In a copy with nothing else running: one story edit 0.6 to 0.8 s, a batch of 5 story edits 1.9 s (13.5 s before). Measured again on main 9f9278bb9, warm server, 2026-12-15 13:12: the card's first fault, description.new_context refused with PersistentNodeNotFound on factory_edits_spec.py, now answers in under 2 s, the chat's own time included (20 s before). Left as near misses, under the session's rule on small overruns: the first edit of a story about 3 s (CodeFile.reach_of over 1,030 steps), one class description edit about 4 s, ooad-class.new_class_after 3.5 s.",
+          "state": "done"
+        },
+        {
+          "text": "graph.load_practice_roots holding up board.show (30 to 68 s): measured again on the server started 12:16 on 2026-12-15, warm, from ~/.cdd/server.log: no board.show and no load_practice_roots over its limit since it started. Not seen on a warm server, so left; the old figures were first reads.",
+          "state": "done"
+        },
+        {
+          "text": "Single calls over 10 s on a warm server, measured again on the server started 12:16 (server.log, every call over its limit since then): no scenario.move_under, ooad-class.remove, ooad-class.rename, graph.source or board.show stall at all; no call of 30 s or more but the first validate after the start (lines_reached.py 90 s, with board.overview 140 s waiting beside it), which is the first read after a restart that card 5596f56e27ef times. Left, as the session's rule on small overruns says: chat.check_in 10 to 17 s (26 times, no Python run, waiting on the lane), server-health.report 16 s, ooad-class.remove_member up to 5.8 s, graph.batch of 5 edits 6.7 s.",
+          "state": "done"
+        },
+        {
+          "text": "What can lose or show wrong content, checked on main 9f9278bb9: none happens. A batch's edit taken back after its held writes were written now keeps the text from before it (b5bb205ea342): FilesNoted keeps what each file held apart from the held writes; example added, pushed d3add5016. A check on another thread (f25cb58a8e04): write_held does nothing off the batch's thread, and the only joining checks are a validate and a session's check of a file the person edited, never a file a batch writes at that moment: Backlog line only. The graph drawing (7d129082d3fd): 105 cells on HEAD and in the working copy, none lost. A renamed class's own file (b7f35ff0483c): class_renamed_spec compares every file, its own included, with a fresh read, and passes. The endless loop (b90131da1fe3): fixed in abf7a0848. kanban_tools_spec, links_followed_spec and class_renamed_spec pass (268 examples, 12 s).",
+          "state": "done"
+        },
+        {
+          "text": "validate.validate of node_filter.py (30 s, in Git._run_process under ChangedUses): measured again on the server started 12:16: not seen since; the only validate over its limit is the first after the start (lines_reached.py, 90 s, then 15 s), a first read card 5596f56e27ef times. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in Git._run_process"
+        },
+        {
+          "text": "board.show (30 s) waited beside a validate.validate that ran Python for 59.5 s. Worked by Graph clean-up with the first validate after a restart: 9c47a8ee7 makes the file calls of a validate fast beside other work. Nothing of its own to fix in board.show.",
+          "state": "done",
+          "title": "Over the limit: the work of validate.validate"
+        },
+        {
+          "text": "Pushed, c0104ad8b: validate of lines_reached.py (30 s), ooad-class.new_class_after (22 s) and graph.batch (14 s), all beside put-off-reads. Cause, sampled on the running server: after each validate of named files the server read every other changed file and ran every rule left, inside itself, for half an hour. A validate now reads nothing more once it has answered; its report says how many changed files it did not check. Works after a restart.",
+          "state": "done",
+          "title": "Over the limit: the work of put-off-reads, reading the files a call put off into the graph"
+        },
+        {
+          "text": "Changing a class member's declaration (ooad-class.edit_member), part 2, worked by Class drawings; pushed, cd84d6043 and 22cbc5aa2. The four recorded batches, repeated on a copy of that project at its commit, warm server: 2 edits 3.5 s before, 2.7 s now; 13 edits 7.8 s, 6.8 to 7.4 s now; 4 new members 4.8 s, 1.3 to 1.7 s now; 5 edits 5.6 s, 4.9 to 5.4 s now. One edit_member takes 1.6 to 4.4 s. Causes fixed: each file's parent folders were built again at each of 25,000 questions; the project was searched for a class by the name of the edited property itself, which could also import a wrong name or refuse a move; a file's format was worked out again for every node. Left: a member given another name has the graph read each model document and file that names the old one (ClassReferences.cards_read, CardCalls), then the edited document again (OoadClass._cards_linked), 2 to 4 s. Examples: load_scope_spec.py, class_facts_spec.py, format_adapter_spec.py.",
+          "state": "done"
+        },
+        {
+          "text": "Fixed by Story tests, c0612a896 (issue 249): ooad-class.new_class_after waited behind a graph.synch that ran Python for 474.7 s, writing every old change of the log into a format chosen that morning. A format chosen later now starts at the end of the log.",
+          "state": "done",
+          "title": "Over the limit: the work of graph.synch"
+        },
+        {
+          "text": "Left alone, as a wait only after a restart: ticket.fidelity_files (10 s) ran no Python itself; it waited for its answer while cdd.restart was swapping the server.",
+          "state": "done",
+          "title": "Over the limit: it waited in McpAddress.send_lane_call"
+        },
+        {
+          "text": "Left alone, as a wait only during a restart: cdd.restart (10.01 s, limit 10 s) ran 0.1 s of Python; it waited for the new server to answer while step.rename ran beside it.",
+          "state": "done",
+          "title": "Over the limit: the work of step.rename"
+        },
+        {
+          "text": "session.check_changed_artifact of one file: on the server started 12:16, with 9096ef46e, 6.2 to 9.8 s (story_folders.py, folder_node.py, class_parts.py), limit 5 s: under 10 s, so a near miss under the session's rule. Left.",
+          "state": "done",
+          "title": "Over the limit: the work of session.check_changed_artifact"
+        },
+        {
+          "text": "validate.validate of explorer.py (10 s) was reading the saved graph of the whole check, 300 MB, for the first time after a restart. Worked by Graph clean-up with the first validate after a restart.",
+          "state": "done",
+          "title": "Over the limit: it waited in SavedGraphFile._copied_to"
+        },
+        {
+          "text": "queue.show_whole 10 s, waiting on a whole save (PutOffSave): not seen on the server started 12:16; 10 s is a small overrun under the session's rule. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in EdgesOfKind.in_order"
+        },
+        {
+          "text": "failure-fix.of 11.7 s, waiting with no Python run: not seen on the server started 12:16; small under the session's rule. Left.",
+          "state": "done",
+          "title": "Over the limit: failure-fix.of waited, with nothing else running"
+        },
+        {
+          "text": "chat.check_in 16.6 s, waiting with no Python run: on the server started 12:16 still 10 to 17 s, 26 times, all waiting on the lane with no Python run (McpAddress.asked, JsonFile reads), none near 30 s. Small under the session's rule, and the lane is the MCP host's code, not the graph's. Left.",
+          "state": "done",
+          "title": "Over the limit: chat.check_in waited, with nothing else running"
+        },
+        {
+          "text": "chat.check_in 12.4 s in JsonFile._read_letting_swaps: one of the waits of step 17. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in JsonFile._read_letting_swaps"
+        },
+        {
+          "text": "chat.check_in 12.4 s in McpAddress.asked: one of the waits of step 17. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in McpAddress.asked"
+        },
+        {
+          "text": "board.overview 11.8 s: on the server started 12:16, 11 to 14 s while the first validate after the start ran (worst 140 s, beside it). A wait behind a first read, which card 5596f56e27ef times; otherwise small. Left.",
+          "state": "done",
+          "title": "Over the limit: board.overview waited, with nothing else running"
+        },
+        {
+          "text": "server-health.report 12 to 16 s in E2eReview.latest: still 16 s on the server started 12:16. Small under the session's rule, and the e2e review is not the graph's code. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in E2eReview.latest"
+        },
+        {
+          "text": "validate.validate 10 s hashing files as a checkout's saved graph is opened (content_hash under CheckoutMove): not seen on the server started 12:16; it opens a saved graph, a first read. Left.",
+          "state": "done",
+          "title": "Over the limit: the work of validate.validate"
+        },
+        {
+          "text": "The Graph app filtered by code on a server whose names are not listed yet showed an empty Clean Engineering tree and said nothing: shown by a failing example in formats_chosen_spec.py (expected shop and store, got none), fixed: explorer_trees lists every name for a filter of formats, as it did for a filter of a name. Pushed, b280786f8. formats_chosen_spec and explorer_trees_spec pass.",
+          "state": "done",
+          "title": "A filter by code shows the modules, or says what is not read"
+        },
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it, then fix it with a failing example first, naming the profile in the commit: session.check_changed_artifact of 1 file (opened_story_map.py) took 10 s and is still running; its limit is 5 s. What slowed it: it waited in whole_path. It passed this limit once since the cdd server started. It ran Python for 2.2 s of 10.0 s. Running beside it: nothing else. Its thread stood in: whole_path (harness/process/whole_path.py:30) < DddReading._code_folder.<locals>.<genexpr> (cdd_guidance/practices/ddd/reading/graph_reading.py:608) < DddReading._code_folder.<locals>.<genexpr> (cdd_guidance/practices/ddd/reading/graph_reading.py:609) < DddReading._code_folder (cdd_guidance/practices/ddd/reading/graph_reading.py:609) < DddReading.read_with (cdd_guidance/practices/ddd/reading/graph_reading.py:626) < GraphReads._read_with (harness/graph/graph_reads.py:2096) < GraphReads._rules_left_run (harness/graph/graph_reads.py:1915) < GraphReads._read_then_ruled (harness/graph/graph_reads.py:1889). Server process 70452. The limit is written in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, at map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/one-written-python-story-test-is-checked/step-3, for dataset cdd-stories-one-python-story-test. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry. When the queue has an open card about slow calls, add this to it; make a card only when there is none, with about slow-calls, so the next cause finds it.",
+          "state": "in_progress",
+          "title": "Over the limit: it waited in whole_path"
+        },
+        {
+          "text": "Validate, 2026-12-15 (Linux): named_files_check_spec 16/16 since 63720f2d1. Real bug fixed: a whole check shares the session graph files waiting, so a read beside a checked file judged it by the session manifest and gave back the old text: a mended file stayed reported as not parsing (FilesWaiting.opened_beside now takes the reading graph). Its other 5 failures were expectations older than the read-around design of 814729b9c/fdac640b7 (a check reads named files and what is around them, leaves the rest until a node is opened or hardening needs it); rewritten to that design. file_lines_spec 36/36 since 93379cdf7. Touched specs pass: files_waiting 31, whole_check 54, graph_reads 74, hand_edit_kept 9.",
+          "state": "done",
+          "title": "Validate with unit tests"
+        },
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it, then fix it with a failing example first, naming the profile in the commit: session.check_changed_artifact of 1 file (graph_manifest.py) took 10 s and is still running; its limit is 5 s. What slowed it: it waited in McpAddress.send_lane_call. It passed this limit once since the cdd server started. It ran Python for 0.0 s of 10.0 s. Running beside it: nothing else. Its thread stood in: McpAddress.send_lane_call (harness/mcp/mcp_address.py:195) < ServerLane._sent (harness/mcp/server_lanes.py:124) < ServerLane.answer (harness/mcp/server_lanes.py:107) < McpHost._answered_by (harness/mcp/mcp_server.py:1006) < McpHost.answer (harness/mcp/mcp_server.py:984) < McpHost.answer_for_chat (harness/mcp/mcp_server.py:960) < _RunningCall._run (harness/mcp/tool_calls.py:175). Garbage collections while it ran: 1, holding every thread for 0.0 s, the longest 0.0 s. Server process 68524. The limit is written in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, at map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/one-written-python-story-test-is-checked/step-3, for dataset cdd-stories-one-python-story-test. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry. When the queue has an open card about slow calls, add this to it; make a card only when there is none, with about slow-calls, so the next cause finds it.",
+          "state": "pending",
+          "title": "Over the limit: it waited in McpAddress.send_lane_call"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "Fix every graph error found so far",
+      "about": "slow-calls"
+    },
+    {
+      "id": "e483c43b84bf",
+      "text": "The person, 2026-12-15: \"you read the overall hierarchy, you read anything open for the lower level nodes, thats all you ever would wait for\", \"kill all these multiple routes we shouldnt have multiple ways to do the same thing it makes no sense\" and \"make sure all dead code is removed!\". Part 1 of 2 (part 2: the apart flag sweep, card after this). Done looks like: the graph core has one way to read: the hierarchy by names, then each node's file when it is opened or edited. Callers on origin/main (Graph clean-up's trace, graph_reads.py): (1) _rebuild from _made_current_held (~1018-1033, 1103-1116) when stale or key/overlays changed, reached by every current/load_json/load_drawing; (3) _rebuild_stale (~1870). Both reopen by names with open_names, as apply_overlays already does. (2) Graph.load_working_copy (graph.py ~3319) -> reads.load/_read_whole (570-584), _whole_held (1564), _hold_saved: deleted, and validate.py:147's advice changed. Delete ViewsFirst (views_first.py and its specs), _read_views_first, _read_rest, _rest_read, _changed_since_read_again, _rest_waited_for*, _taken_beside_views, _waits_for_rest, after_rest and shows_first (session_graph.py 315-320 and 375, ux.py:289, graph.py:3380, ux_spec.py), PracticeReading.read_first and read_first = True in Stories and UX, answers_a_chat() as a build option (answers_a_chat on ToolRequest stays). WholeCheck (4) waits on the person's answer whether a whole check may read every file once. Failing example first, on the real in-process build as views_first_spec's _BuildsInProcess does (stale_graph_spec's _FailingRefresh is too thin): a graph opened by names, marked stale, current() reopens by names and runs no whole read. Leave the apart parameter itself to part 2. Keep out of persistent_node.py, node_links.py, links_to_removed.py, editable_facts.py and moved_in_graph.py (Graph robot). Update CDR 0005, 0007, 0008 and the graph module card. Report every name deleted.",
+      "steps": [
+        {
+          "text": "Trace on main: whole reads start at _rebuild (from _made_current_held, for any graph not opened by names: WholeCheck's open_saved graph, load_working_copy/load_files graphs), _rebuild_stale (refresh of a stale graph, names graph included: it sets opened_by_names False), _whole_held/read_whole (a stale names graph reads whole), load()/_read_whole (load_working_copy; the Graph app calls it only for a chosen folder outside a project; ~50 spec files and rule_fixture use it), made_whole (WholeCheck). A stale names graph's current() ignores stale. ViewsFirst reaches session_graph current_drawing/after_rest/_waited_for_warming, ux.render_story_canvas, graph.load_drawing",
+          "state": "done"
+        },
+        {
+          "text": "Delete ViewsFirst and every name it leaves: done in 7e4c692ca and 997866548 (pushed). Deleted: views_first.py, views_first_spec.py, views_first_heavy_spec.py, GraphReads._taken_beside_views, _rest_waited_for, _rest_waited_for_holding_nothing, _waits_for_rest, _rest_waited_for_unless_shown, _reads_views_first, _read_views_first, _read_rest, _rest_read, _changed_since_read_again, _file_of, _nothing_read_of, reads_some_first, shows_first, after_rest, _read_first_or_waited, the drawn argument of current/load_saved/_made_current, Graph.load_drawing, SessionGraph.current_drawing and after_rest, PracticeReading.read_first (and read_first = True in Stories and UX), BACKGROUND_RUNS.joined's needed argument, Ux._rendered_with_classes, the canvas's classes_read (ProjectStoryCanvas, RenderedStoryCanvas, StoryCanvasSetup, ClaudeDesignStoryMap), CLASSES_STILL_READ, EXPLORER_CLASSES_STILL_READ, _CLASSES_NOTICE and the explorer template's __CLASSES_NOTICE__, changed_in_place's practices argument. Specs run green: graph_reads, graph_current, session_graph, ux, project_story_canvas, thread_waits, opened_story_map, scenarios_moved_under, story_files_moved_in_graph, story_map_edits, links_followed, opened_model",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing example first (stale_graph_spec 'a graph opened by names whose refresh failed', real in-process builds, 6 red for the right reasons: refresh and read_whole read the whole working copy and turned the graph off names; current ignored stale), then GraphReads._opened_again_if_stale: current, refresh and read_whole reopen a stale names graph by names and say why; open_names clears stale. Pushed ee53a5f14. _rebuild/_rebuild_stale/_whole_held remain only for graphs not opened by names (load_working_copy, load_files, the whole check's), which step 4 deletes",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "WholeCheck by names and load_working_copy gone (person: 'why the f would i read every file'). NOT STARTED; trace for the next robot: the whole read is now reached only by graphs not opened by names. (a) WholeCheck (whole_check.py) keeps its own Graph, opened with GraphReads.open_saved (WholeCheck._opened, seeded by CDR 0007's SeedGraph) and made whole by GraphReads.made_whole -> _made_current -> _made_current_held -> _hold_manifest/_rebuild -> _read_whole; callers asking for everything: checked_graph.py:363 (reads.hold_whole), GraphReads.read_held -> WholeCheck.read_saved -> held, render.py:284 (reads.read_whole on the session graph, fine now), GraphReads.checked_at -> made_whole when not answers_a_chat, when _changed_since_held is None, or over FILES_READ_AROUND files. Target: the check reads the hierarchy by names, then the files named plus ChangedUses (what they use and what uses them); a check of the repository checks the files changed since the last check. (b) load_working_copy -> reads.load/_read_whole/_hold_saved/_whole_held: callers are the Graph app's chosen-folder load (harness/graph/app/explorer/graph-load.ts:86 and app.test.tsx), validate.py:147's advice, rule_fixture.py:32, ux every_node_tool_fixture.py:211 and map_edits_fixture.py:206, and about 50 spec files (git grep -l load_working_copy); open_saved is used by about 25 specs and canvas_rule_examples.py:218. Then _rebuild, _rebuild_stale, _read_whole, _manifest_before_read, _hold_manifest, _whole_held, load, _hold_saved, made_whole, open_saved, _open_seeded go, and GraphRebuilt's 'Rebuilding the whole graph' words become 'opening by names again'. Failing example first. This is several hours: worth splitting into (a) and (b)",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Correct the graph model and decisions to one way to read, with the node tools for model files: module-context.md line 2 (load_working_copy reads a whole folder), line 5 (a failed build reads whole: it reopens by names, ee53a5f14), line 6 (the ViewsFirst paragraph, deleted in 7e4c692ca), the WholeCheck paragraph; graph-populate-model.md ~104-137 (load, drawn, _read_views_first, the rest read, the ViewsFirst card) and ~521 (read_first), and graph-populate-model.drawio's boxes; CDR 0005, 0007 (seeded whole check), 0008 (names ViewsFirst and the apart flag). NOT STARTED. module-context.md has another chat's uncommitted 2-line edit; graph-model.drawio has uncommitted edits too",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown",
+              "drawio"
+            ],
+            "actions": [
+              "document"
+            ]
+          }
+        },
+        {
+          "text": "Validated 2026-12-15 in a cloud checkout of graph-fixes at ab58b9f7a (Linux): all 17 unit spec files touched by this card's commits pass. Heavy and e2e specs go to the judge.",
+          "state": "done",
+          "title": "Validate with unit tests"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph clean-up",
+      "title": "One way to read the graph: the hierarchy, then the nodes opened",
+      "is_open": true
+    },
+    {
+      "id": "517d6a0846c2",
+      "text": "Independent check of Graph's finished work on your own copy; change no product code. Start only once every Graph card above has its Validate step done (unit specs green). Cards: 0b14034d3d3b, 300fb6bcbc31, 33c0429ed024, 375e81706663, 79d402375658, b87917ef2e1a. Run the e2e and heavy tiers those cards touched, one file at a time (cdd_guidance/practices/ux/model/claude_design/project_story_canvas_heavy_spec.py; cdd_guidance/practices/ux/model/drawio/drawio_ux_map_heavy_spec.py; cdd_guidance/practices/ux/model/json/real_size_map_edits_heavy_spec.py; cdd_guidance/practices/ux/ux_render_heavy_spec.py; harness/graph/named_files_check_heavy_spec.py; harness/mcp/slow_server_start_heavy_spec.py; harness/process/interpreter_turns_heavy_spec.py; harness/process/outside_job_start_heavy_spec.py), then a sanity pass: the cdd server restarts and answers, the Graph app opens the graph by names, and one edit of each kind the cards changed works through the node tools. Report accept or reject for each card, with the failing name and output for a reject.",
+      "steps": [
+        {
+          "text": "Wait for every Graph card's Validate step",
+          "state": "pending"
+        },
+        {
+          "text": "Run the heavy and e2e specs listed, one file at a time",
+          "state": "pending"
+        },
+        {
+          "text": "Sanity: restart, open the graph, one edit of each kind changed",
+          "state": "pending"
+        },
+        {
+          "text": "Report accept or reject for each card",
+          "state": "pending"
+        }
+      ],
+      "robot": "Judge",
+      "title": "Judge Graph: e2e and sanity after unit validation"
+    },
+    {
+      "id": "09a33e728fe1",
+      "text": "Independent check of Graph clean-up's finished work on your own copy; change no product code. Start only once every Graph clean-up card above has its Validate step done (unit specs green). Cards: 1032736f2259, 23b4b00b0916, 5596f56e27ef, 619ee58a645e, 8f6e2ceaf242, e483c43b84bf. Run the e2e and heavy tiers those cards touched, one file at a time (cdd_guidance/actions/render/render_refresh_heavy_spec.py; cdd_guidance/practices/clean_engineering/model/class_edit_behind_drawing_heavy_spec.py; cdd_guidance/practices/clean_engineering/model/class_edit_budgets_heavy_spec.py; cdd_guidance/practices/clean_engineering/model/code_edit_budgets_heavy_spec.py; cdd_guidance/practices/ddd/model/block_in_code_and_card_heavy_spec.py; cdd_guidance/practices/performance/performance_graph_heavy_spec.py; cdd_guidance/practices/stories/model/map_read_alone_heavy_spec.py; cdd_guidance/practices/stories/model/story_placed_again_heavy_spec.py; cdd_guidance/practices/ux/model/claude_design/canvas_graph_heavy_spec.py; cdd_guidance/practices/ux/model/ux_refresh_budgets_heavy_spec.py; harness/graph/big_graph_save_heavy_spec.py; harness/graph/check_one_file_heavy_spec.py; harness/graph/earlier_reads_heavy_spec.py; harness/graph/explorer_trees_after_restore_heavy_spec.py; harness/graph/few_files_refresh_budgets_heavy_spec.py; harness/graph/graph_build_heavy_spec.py; harness/graph/graph_incremental_heavy_spec.py; harness/graph/graph_load_heavy_spec.py; harness/graph/graph_replay_heavy_spec.py; harness/graph/graph_replay_restart_heavy_spec.py; harness/graph/graph_restart_heavy_spec.py; harness/graph/hand_edit_memory_heavy_spec.py; harness/graph/named_files_check_heavy_spec.py; harness/graph/project_patterns_heavy_spec.py; harness/graph/put_off_save_heavy_spec.py; harness/graph/refresh_beside_edits_heavy_spec.py; harness/graph/rule_reach_heavy_spec.py; harness/graph/rules_batch_cost_heavy_spec.py; harness/graph/settled_heap_heavy_spec.py; harness/graph/story_map_budgets_heavy_spec.py; harness/mcp/restart_cuts_off_calls_heavy_spec.py; space/kanban/kanban_tools_heavy_spec.py; space/session/restart_warms_several_sessions_heavy_spec.py; space/session/session_graph_memory_heavy_spec.py), then a sanity pass: the cdd server restarts and answers, the Graph app opens the graph by names, and one edit of each kind the cards changed works through the node tools. Report accept or reject for each card, with the failing name and output for a reject.",
+      "steps": [
+        {
+          "text": "Wait for every Graph clean-up card's Validate step",
+          "state": "pending"
+        },
+        {
+          "text": "Run the heavy and e2e specs listed, one file at a time",
+          "state": "pending"
+        },
+        {
+          "text": "Sanity: restart, open the graph, one edit of each kind changed",
+          "state": "pending"
+        },
+        {
+          "text": "Report accept or reject for each card",
+          "state": "pending"
+        }
+      ],
+      "robot": "Judge",
+      "title": "Judge Graph clean-up: e2e and sanity after unit validation"
+    },
+    {
+      "id": "49cd1fb9042c",
+      "text": "Independent check of Stories's finished work on your own copy; change no product code. Start only once every Stories card above has its Validate step done (unit specs green). Cards: 51fdc1b35c79, 8f4edbaff87d, 9d08cfbe8d98, c5873405647e, c74e2b8bd3a3, d90f2705d2e3. Run the e2e and heavy tiers those cards touched, one file at a time (none touched: run the e2e story tests of the area the cards changed), then a sanity pass: the cdd server restarts and answers, the Graph app opens the graph by names, and one edit of each kind the cards changed works through the node tools. Report accept or reject for each card, with the failing name and output for a reject.",
+      "steps": [
+        {
+          "text": "Wait for every Stories card's Validate step",
+          "state": "done"
+        },
+        {
+          "text": "Run the heavy and e2e specs listed, one file at a time",
+          "state": "in_progress"
+        },
+        {
+          "text": "Sanity: restart, open the graph, one edit of each kind changed",
+          "state": "pending"
+        },
+        {
+          "text": "Report accept or reject for each card",
+          "state": "pending"
+        }
+      ],
+      "robot": "Judge",
+      "title": "Judge Stories: e2e and sanity after unit validation"
+    },
+    {
+      "id": "566874c70a38",
+      "text": "Independent check of Story tests's finished work on your own copy; change no product code. Start only once every Story tests card above has its Validate step done (unit specs green). Cards: 4cfa9b32546a, d8a4494eed73. Run the e2e and heavy tiers those cards touched, one file at a time (cdd_guidance/practices/stories/model/backgrounds_run_heavy_spec.py; story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep-node-edit-in-change-log.story.server_heavy_spec.py), then a sanity pass: the cdd server restarts and answers, the Graph app opens the graph by names, and one edit of each kind the cards changed works through the node tools. Report accept or reject for each card, with the failing name and output for a reject.",
+      "steps": [
+        {
+          "text": "Wait for every Story tests card's Validate step",
+          "state": "pending"
+        },
+        {
+          "text": "Run the heavy and e2e specs listed, one file at a time",
+          "state": "pending"
+        },
+        {
+          "text": "Sanity: restart, open the graph, one edit of each kind changed",
+          "state": "pending"
+        },
+        {
+          "text": "Report accept or reject for each card",
+          "state": "pending"
+        }
+      ],
+      "robot": "Judge",
+      "title": "Judge Story tests: e2e and sanity after unit validation"
+    },
+    {
+      "id": "52f07a4f9764",
+      "text": "Independent check of Whiteboard's finished work on your own copy; change no product code. Start only once every Whiteboard card above has its Validate step done (unit specs green). Cards: 61dc55ac7e6a. Run the e2e and heavy tiers those cards touched, one file at a time (none touched: run the e2e story tests of the area the cards changed), then a sanity pass: the cdd server restarts and answers, the Graph app opens the graph by names, and one edit of each kind the cards changed works through the node tools. Report accept or reject for each card, with the failing name and output for a reject.",
+      "steps": [
+        {
+          "text": "Wait for every Whiteboard card's Validate step",
+          "state": "done"
+        },
+        {
+          "text": "Run the heavy and e2e specs listed, one file at a time",
+          "state": "in_progress"
+        },
+        {
+          "text": "Sanity: restart, open the graph, one edit of each kind changed",
+          "state": "pending"
+        },
+        {
+          "text": "Report accept or reject for each card",
+          "state": "pending"
+        }
+      ],
+      "robot": "Judge",
+      "title": "Judge Whiteboard: e2e and sanity after unit validation"
+    },
+    {
+      "id": "11adf1e4b698",
+      "text": "The person, 2026-12-16: \"the algorithm is ALWAYS the same: you load a json if it exists; you compare the tree to the files required for the hierarchy; if files are newer reload the hierarchy, if not use the json. A session with named folders / files is now a filter on the repo graph; we don't create session specific graphs anymore.\" No \"graph: true\" option and no name-based fallback: validate always loads the graph. Read design: read the hierarchy files (story map, bounded context map ...) first; defer the ground-level files (stories, classes, tactics); open those when a node is expanded or a hardening check reads across files. See .sessions/graph-fixes/handoff-20261216T0005.md. Finishes card e483c43b84bf.",
+      "steps": [
+        {
+          "text": "GraphReads.open_names restores from the saved graph when usable, reads again the changed hierarchy files, forgets the nodes of other changed files and keeps them out of the manifest; a graph opened by names saves. Done in 11ec3689b (not pushed): graph_reads_spec 83/83 and whole_check_spec 54/54 pass; 13 of 15 touched unit spec files pass, session_spec fails 58 examples from the uncommitted session_spec/session_checkout edits that predate this card (TypeError in sessions().all()), not from this change",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "WholeCheck (harness/graph/whole_check.py) runs on that graph: remove its own graph (_opened), found.jsonl / KeptFindings and starts_from_findings_of; findings stay on nodes, saved in graph.json",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Validate has one route: remove the graph parameter (cdd_guidance/actions/validate/validate.py:62) and the routes in checked_graph.py (_session_saved, _read_named); filter the report by paths",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "One graph per checkout, kept beside the checkout, not in session.work_folder (space/session/session_graph.py _graph_made)",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Specs (validate_spec saved-graph and scope-all examples), validate.md, module cards and CDR 0007 (its 2026-12-15 amendment is reversed) updated",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph clean-up",
+      "title": "One graph per checkout, loaded from its json"
+    },
+    {
+      "id": "f8e72a7139ba",
+      "text": "Every fix the person asked for in the guidance page is on this one card, with one robot. The person, 2026-12-15: \"you need to fix all knowledge graph issues in one card and get it done\", then \"when you get a bunch of fixes I would put them into the same bot and item and fix ALL of them, unit test each THEN retest\". It holds cards 4d39c6bec39c, 0503cde47614, 64a36859def1 and what was left of a82199ee94a0. Make each fix with a test that failed before it, commit it, and go straight to the next. Nobody walks the browser between fixes: one retest of everything comes at the end. The person hears nothing until all of it is in.\n\nWork in this order.\n\n1. CALLOUTS ON A CHOSEN NODE. \"callouts still don't work for the KG, FIX\", reported a fourth time, then \"1 test\". A node shows only its own heading line today, so an epic never has a callout: the sample's Fill Cart and Add Books show one line and no callout, while the same part of the whole file shows two. A chosen node shows its whole part of the file: an epic or sub-epic everything below its heading up to the next heading of its level or higher, a story its line and the text under it, a scenario its steps. Every callout the whole file shows on those lines shows there too, rendered and as source, opens in place and closes. Prove it with a failing app test first, opening each node from the Knowledge Graph into the Content Viewer: an epic, a sub-epic, a story with a link, a story without one, a scenario. Then check it on the sample's page in the browser before going on, because unit tests passed the last three times and the person still saw it broken.\n\n2. THE STAGES FILTER THE KNOWLEDGE GRAPH. \"the stage filter does not [work] ... kill the node filter and make the stage filter work\". GuidanceSelection.node_filter (space/session/practices/guidance_selection.py) narrows by node type alone, and Acceptance tests holds every type of Scenarios, so turning Specification off with Implementation on changes nothing. While Session files is chosen it also names the files of the chosen stages and practices, the list the File Explorer uses, so the formats apply too. No file covered shows no node. An open branch follows the change. Tests: Specification off with Implementation on; Implementation off; Discovery alone shows no scenario and no test; markdown alone shows no node of a code file; Stories off.\n\n3. THE FIDELITY LINE GOES. \"we don't need the node specific filters; they don't do anything stage specific doesn't do\". Its view, styles, tests and the Python made only for it go; the chat bar's dots stay as they were. A fidelity saved earlier narrows nothing. Correct Toggle Fidelities in .context/story-map.md and filter_all_uis_by_stage_and_fidelity_story.test.md, Show Only Chosen Stages And Fidelities In Every Open UI, the mockup GuidancePanelView.dc.html 53-60, guidance-panel-model.md and practices-model.md.\n\n4. WHICH FILES SHOW IS CHOSEN IN THE PANEL. \"belongs in the panel anyway\". All files, Session files and Changes with its count stand beside the formats and leave the File Explorer, with its name and path line. One choice for the page, kept with the session's guidance selection, starting on Session files, followed by both panes within a second. Changes is the story View Changes In Panel (story-map.md 1352): files changed since the last commit; its scenarios are in track_changes_in_git_story.test.md 129-156, and the story map's links to it name an old folder. All files is every file under the session's roots with no other filter. Correct both mockups (GuidancePanelView, FileExplorerView) and the model's table \"What each UI removes\".\n\n5. RULES, CROSS-FILE AND SEND FIXES DIRECTLY MOVE TO THE PANEL, working as they do today. Rules with Cross-file beside it, one choice for the page; Cross-file starts off, and opening a file never waits for it. Send fixes directly goes on the panel's last line as the mockup draws it, reading \"through you\" or \"direct to chat\", still the repository's one setting. The File Explorer keeps no copy (ReadsTogglesView and SendsDirectlyView in file-explorer/files-head-view.tsx). Stories: Toggle Rules And Violations (1408), Send To Chat Directly Or To Prompt First (1590). Single rules, counts and the violations panel stay on 0ef25ef78b5f; the chat picker on 6651c328f1d6.\n\n6. THE KG APP HAS NO FILTERS OF ITS OWN. \"these don't make sense, they are part of the panel now! Same with the node filter\", then \"connectors go! we don't need a connectors filter!\". The Practice list, Pattern Overlay chooser, Node list, Rule list, Violations switch, the Filters toggle and the Connector list all go, with what the browser remembers for them, their views, styles, tests and any Python made only for them, and no old name left. Remove the scenarios that keep them with scenario.remove and from the story test. Violations in the tree follow the panel's Rules switch. The pattern overlay, Add folder included, is chosen in the panel through ticket.overlay_choices and ticket.choose_overlays. Say whether the CDD Kanban and the Story Explorer follow the session's selection.\n\n7. THE CONTENT VIEWER FOLLOWS ITS PARENT: BRING BACK THE SYNCHRONIZE BAR. \"YES! that is how the content pane synchs with either KG or File Browser; you have to set parent and synch on!\", then \"7 bring back\". Commit e298cfbfc removed the Synchronize windows and Driven by bar; bring it back with its window hub, the sync folder, window-following.ts and harness/windows with its tools and specs (git show e298cfbfc), and restore the story, scenario, mockup and model text it changed. The Content Viewer chooses its parent, the KG app or the File Explorer; with Synchronize on, a node or file chosen in that parent opens in it; with it off the Content Viewer stays as it is. Keep what e298cfbfc got right: no pane's folder imports from another's, and coming back to the window keeps the filter (useReread in knowledge-graph/explorer/graph-load.ts). Tests: Synchronize on with the KG as parent opens a chosen node; with the File Explorer as parent opens a chosen file; off leaves the Content Viewer alone. Do this straight after the callouts.\n\n8. EACH PAGE KEEPS ITS OWN SESSION. Sessions.open (space/session/sessions.py 244-255) keeps the opened session under an empty chat for the whole checkout (open_sessions.py 78-104), so two pages swap sessions. Each page names its own session in its calls, or keeps its choice under an id of its own. The check that shows it is repro.py in C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\768526754148\\scratchpad.\n\n9. THE NODE EDITOR IS ITS OWN PANE. \"I would make the node editor a separate panel; it's a great idea but we should be able to get at it from any UI, not just the KG\". Its own folder and its own button among the panes. It edits the node chosen last in any pane, and each pane offers Edit on a node, which turns it on; with none chosen it says to choose one. It keeps boxes only for values that are there or can be added, and Add Child To, with no Remove button. The KG tree keeps its + and ✕. Add the story Show Node Editor As Pane.\n\nOrder: 1, then 7, then 2-6, 8, 9.\n\nDone already: the KG app draws no source of its own; a chosen node opens rendered in the Content Viewer, with Source a press away (8cb54e045, bff004b9b).\n\nBefore each part, read its stories, scenarios, mockup and Clean Engineering model, and correct them in the same commit. harness/graph belongs to graph-fixes: ask the lead when it needs a change.\n\nDone when all nine are committed with passing unit and app tests, and one retest of them all on the sample's page passes.",
+      "steps": [
+        {
+          "text": "Part 1: a chosen node shows its whole part of the file, with every callout the whole file shows there (7ab0947d9)",
+          "state": "done",
+          "title": "Callouts work on a chosen node"
+        },
+        {
+          "text": "Part 2 done: cb283ca79 and 6209b0c06, pushed. session.graph_filter, read by the panel after each change of the selection and sent with the Knowledge Graph's trees; the graph's Filter takes written_in (the person's decision; graph-fixes to review). Story test 13/13, its scenarios file holds its five scenarios. Still to do with part 4: practices-model.md's GuidanceSelection member node_filter becomes graph_filter, through ooad-class.rename_member. Part 3 done (7bd2c6059).",
+          "state": "done",
+          "title": "Stages filter the Knowledge Graph"
+        },
+        {
+          "text": "Parts 4, 5 and 6: files shown (Python done in 7bd2c6059, the panel's buttons left), rules, cross-file and fix sending in the panel only; part 6, the Knowledge Graph's own lists go, is done (9dafa2f75, 1fb6d62ca)",
+          "state": "in_progress",
+          "title": "The choices move to the panel"
+        },
+        {
+          "text": "Parts 8 and 9: each page keeps its own session, and the Node Editor is a pane reached from every pane. Part 7, the sync bar goes, is done (e298cfbfc)",
+          "state": "pending",
+          "title": "Each page its own session, Node Editor its own pane"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15: \"callouts still not working for content viewer when coming from KG\". This is part 1, reported for the third time. Done when each kind of node (epic, sub-epic, story, scenario) chosen in the Knowledge Graph shows in the Content Viewer every callout the whole file shows on the same lines.",
+          "state": "pending",
+          "title": "Callouts still missing in the Content Viewer when coming from the Knowledge Graph"
+        },
+        {
+          "text": "One retest in the browser of all nine parts on the sample's page",
+          "state": "pending",
+          "title": "One retest of all nine parts"
+        },
+        {
+          "text": "[human review] With every fix in and retested: does the guidance page now work the way you want?",
+          "state": "pending",
+          "title": "Your review"
+        },
+        {
+          "text": "Callouts from the KG in the Content Viewer, reported a fourth time. Checked in the browser on the sample's page (localhost:5273): an epic (Fill Cart), a sub-epic (Add Books), a story (Add Book To Cart) and a scenario (Add a book in stock) each show the callouts the whole file shows on the same lines, rendered and as Source, and each opens in place and closes; the same with the File Explorer off. Likely cause of what the person sees: callouts into a practice's files show only while that practice is on (decided scenario \"Show the callouts the file view's filters select\"), so with Stories alone a scenario shows none; the KG's Connector list narrows them too (goes in part 6). Pages app.open starts run main's code, which has no Content Viewer. Asked the lead whether a chosen node should show every callout whatever practices are on.",
+          "state": "pending",
+          "title": "Do next: callouts show in the Content Viewer when a node is opened from the KG"
+        },
+        {
+          "text": "The KG app's Filters toggle and Connector list go (the person: \"you can kill this we dont need connectors any more\"). Done: the four scenarios (Filters toggle, Pressing Filters, Choosing a connector, None clears) taken out by scenario.remove with their story test code (6bf358b52; story test 13 of 13 passes). Left, in space/guidance_panel/app once the lead hands it back: ConnectorFilterView and its \"cdd-knowledge-graph-filters-shown\" storage in knowledge-graph/KnowledgeGraphPane.tsx, shared/filter/connector-filter*.ts and their styles and tests; FileCallouts.filters' nodeFilter (connectorFilter(graph.connectors)), which also narrows callouts; the mockup KnowledgeGraphView.dc.html and guidance-panel-model.md. Ask: \"Choosing a node type keeps only those nodes\" still tests session.graph_filter_choices by node type, though the Node list is gone; remove it and that Python with part 3's node filter?",
+          "state": "pending",
+          "title": "Remove the KG app's Filters toggle and Connector list"
+        },
+        {
+          "text": "Bring back the Synchronize windows bar with its Driven by parent choice (the person: \"you have to set parent and synch on!\"). Done: the Python harness/windows, its spec (18 examples pass), AGENTS.md and panes-model.md (4160b8c16, pushed). Waiting on the lead's install to write the TypeScript client .claude/language-adapters/typescript/harness/windows/windows.ts (installer output; without it Vite breaks the page). Then: git show e298cfbfc and put back the app side reversed (shared/sync/WindowSyncBar.tsx, window-sync.ts and its test, knowledge-graph/explorer/window-following.ts, graph-page.ts's sync, the bar in KnowledgeGraphPane.tsx and file-explorer-pane.tsx with its CSS, server.ts's windowsRoutes, ChosenNodes.selection/chooseHere/follow, FilesPage.sync and followWindows, whose stopFilter line must go, files-graph chooseHere and its two specs). Keep useReread and no cross-pane imports. New on top: the Content Viewer follows the KG or the File Explorer inside the page only while Synchronize is on and the parent is that pane (or any); with it off it stays as it is. Test all three cases, then the browser. The model text e298cfbfc changed is restored but left uncommitted in space/guidance_panel/.context/guidance-panel-model.md and module-context.md, to commit with the app side.",
+          "state": "pending",
+          "title": "Put the Synchronize windows bar back: the Content Viewer follows its chosen parent"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15: \"some of these tasks are fixed so test them first\". Before going on with part 7, get the page at localhost:5273 loading again, then the lead walks the parts already committed in the browser: 1 (callouts from the KG, with Stories alone and with DDD and Clean Engineering on), 2 (the stages filter the KG), 3 (the fidelity line gone), and what of 6 is in (the KG's Practice, Node and Rule lists gone). Each fault found goes back on this card before part 7 continues.",
+          "state": "pending",
+          "title": "Test the parts already fixed before building more"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, over a screenshot of localhost:5273 on this repository, epic Interact With Generated Content Using Guidance Panel › Filter All UIs By Stage And Fidelity chosen in the KG: \"where the F are the callouts\" (story-map.md 1370, the link to Display Stage Strip). Reproduced on this repository's page: no callout on the node's part nor in Whole file, while links into guidance-panel story tests did show. Cause: the page sent its file list as the callout filter, and that list is the session's areas (graph-ui's stories area holds only the guidance-panel stories), so a link into any file outside the areas lost its callout. Fixed in 69465c9f5: session.file takes follows_selection in place of paths and node_filter; FileViewFilter asks FileListing.shows, which decides by stages, practices and formats only. New scenario \"A callout into a file outside the session's areas shows while its practice is on\" (Toggle Rules And Violations) passes; connector and node-type callout scenarios removed with the connectors (Filter Step Callouts By Node Filter renamed Filter Step Callouts By Practice). Page side ready (file-callouts.ts kept in the scratchpad, not in the tree): waits for the lead's install and server restart, then swap in, run the app specs, commit, check in the browser.",
+          "state": "pending",
+          "title": "Callouts missing on the real story map's links in the Content Viewer"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15: \"when adding a specification only the KG refreshed the content viewer stayed the same\". Cause: the page read its open files and chosen nodes again only when the list of files it sends as the filter changed, which a change of the selection need not do. Fix: FileCallouts.readFor is the guidance selection's version, so every change of the selection reads the open file and the nodes chosen again (files-page followFilters → refreshShown → ChosenNodes.readAgain). Failing app test written first and seen red: files-graph.spec \"should read it again when the guidance selection changes, though the files listed stay the same\"; green with the new file-callouts.ts. Ships with step 12's page side after the install; browser check after.",
+          "state": "pending",
+          "title": "Content Viewer stays the same when a stage is turned on"
+        }
+      ],
+      "is_done": false,
+      "robot": "Panel",
+      "title": "Every fix you asked for in the guidance page and its Knowledge Graph",
+      "is_open": true
+    },
+    {
+      "id": "0ef25ef78b5f",
+      "text": "Stories: Toggle Rules And Violations, Count Violations, Open Violations Window. Rule and RulesCollection in harness/guidance/rule.py gain is_on, turn_on and violation_count, and RulesCollectionView in harness/guidance/app shows them in the panel. The KG app's own rules list comes out in the same change; the older Filters scenario in show-only-chosen-stages-and-fidelities-in-every-open-ui still lists rules and a Violations switch there, so correct it.\n\nThe File Explorer's Rules and Cross-file switches go too (the person, 2026-12-15, over a picture of Rules, Cross-file and Send fixes directly: \"also getting replaced by whatever the panel does\"; this replaces the earlier decision that Cross-file stays in the File Explorer). The panel's one choice of rules decides what every pane shows, the Content Viewer's broken rules included. Cross-file reads the whole working copy first and takes far longer, so in the panel it stays a part of the rules the person turns on, and opening a file never waits for it. ReadsTogglesView, toggleRules, toggleCrossFile and the page state they keep go, with no old name left; correct the panel model, the scenarios and the story map where they keep Cross-file in the File Explorer.\n\nCount Violations: the scenarios count from the session's live graph, with no validate run, on the chat bar's fidelity dots and the board's tiles as well as in the panel, and a file read again updates them. Today FidelityProgress.violation_count in space/kanban/ticket.py reads the last validation report, so it cannot be reused as it is: one Python count from the live graph feeds the panel, the dots and the tiles. Clicking the count opens the violations in the violations panel (the person, 2026-12-14): RulesCollectionView.openViolations calls RightPanel.openReport with the practice and fidelity, and the panel opens at the right, the whole height under the guidance panel, as the scenario Open the violations report in the right panel says. It is drawn inside the master app, not framed. Build only the violations report in it: the error list and the queued cards are other stories. The canvas draws it in harness/.context/ux/guidance-page/RightPanelView.dc.html and GuidancePage.dc.html. Start from the report views that exist, the File Explorer's ViolationsPanelView and the board's report panel. The written scenarios of Toggle Rules And Violations cover only callouts, and those of Open Violations Window only the Validate menu, so add the missing ones: turning the rules or one rule off and on, turning Cross-file on, and the count opening the panel.\n\nDone when the three stories' scenarios pass, clicking a count opens that practice and fidelity's violations in the violations panel, and neither the KG app nor the File Explorer has a rules control of its own.",
+      "steps": [
+        {
+          "text": "Follow the cdd_architecture and performance overlays. Add the scenario of the count opening the violations panel, then write the three stories' tests",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "markdown",
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build the rules' on and off state, their counts and RulesCollectionView, and remove the KG app's rules list",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build the violations panel at the right, under the guidance panel, opened by the count on its practice and fidelity",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Walk the scenarios in the running KG app, then commit",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Visual review: the master app open in the browser pane, with the walk report's screen for each scenario step. Are the rules and counts right, and does clicking a count open its violations in the violations panel?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Panel",
+      "title": "The panel turns rules on and off, counts violations and opens them"
+    },
+    {
+      "id": "4a77ae0b0333",
+      "text": "Stories: Toggle Formats, Keep Chosen Formats Across Actions, Show Only Chosen Formats In Every Open UI. FormatGroup.choose exists in space/session/practices/guidance_selection.py, and its view, FormatGroupView, is already shared. Scenarios: filter-all-uis-by-format/filter_all_uis_by_format_story.test.md and filter-all-uis-by-format/toggle-formats/toggle_formats_story.test.md. Toggle Formats: two presses at the same moment are both kept, a format no chip stands for is refused, and a chip holding a fidelity's only format still switches. The story map adds that only the File Explorer takes several formats at once and every other UI takes one; the panel model's FormatGroupView says the same, for when the File Explorer is the parent. Keep Chosen Formats is mostly built (session.json and commands_on) and needs its story tests. Show Only Chosen Formats names the File Explorer, the Knowledge Graph app and the chat bar: a format turned off in the panel or on the chat bar takes its files and nodes out of both panels within a second. The KG app ignores formats today; the File Explorer, a panel of the master app by now, follows them. Done when the three stories' scenarios pass.",
+      "steps": [
+        {
+          "text": "Write the stories' tests first: Toggle Formats, Keep Chosen Formats Across Actions, Show Only Chosen Formats In Every Open UI, and Choose one format at a time while another pane is the parent; note which pass on built code",
+          "state": "in_progress"
+        },
+        {
+          "text": "Keep the parent pane in harness/panes/panes.py (pane.make_parent), and have the panel choose one format at a time while a pane other than the File Explorer is the parent",
+          "state": "pending"
+        },
+        {
+          "text": "Have the Knowledge Graph pane follow the formats chosen in the panel",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs and app tests, commit, and report",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Open the master app and turn the diagram format off in the panel. Do the format choices look and work the way you expect? The robot Browser walks the scenarios in a browser behind this.",
+          "state": "pending",
+          "title": "Do the format choices in the panel look and work the way you expect?"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, with Discovery alone chosen: \"I don't see filtering happening; why are tests showing up in Discovery\" and, over the File Explorer's folders, \"tests show up with no stories\". Do this before the formats. 1) The File Explorer opens on All files, which ignores every choice by the person's own definition of 2026-12-05 (.context/story-map.md 2340): open it on All session files, which does follow the choices. All files stays as a button and keeps its meaning. 2) The KG app's tree ignores stages and fidelities: under Discovery it must show no scenarios, only the node types the chosen stages and fidelities write. Done when, on the sample with Discovery alone, no test file and no scenario shows in either pane as the page opens, turning Stories off takes its files and nodes out, and unit and app tests hold both.",
+          "state": "pending",
+          "title": "The panes follow the chosen stages and fidelities"
+        }
+      ],
+      "is_done": false,
+      "robot": "Panel",
+      "title": "Formats chosen in the panel are kept across actions and followed by the KG app"
+    },
+    {
+      "id": "6651c328f1d6",
+      "text": "Story: Choose Chat For Messages, with the Send fixes directly switch beside it. One chat, chosen in the guidance panel, takes the messages of every UI. FixSending in space/session/fix_sending.py holds only whether fixes are sent directly; the chosen chat is page state in the board today. Add chat and choose_chat to FixSending, kept beside the board's file, and FixSendingView in space/session/app, shown in the guidance panel; start its picker from the board's space/kanban/app/src/kanban/chat/chat-picker-view.tsx.\n\nFixSendingView also shows the Send fixes directly switch, and the File Explorer loses its own (the person, 2026-12-15, over a picture of Rules, Cross-file and Send fixes directly in the File Explorer: \"also getting replaced by whatever the panel does\"; this replaces \"the Send directly switch is another story\"). It stays the repository's one setting: off, a fix or a comment goes into the chosen chat's prompt for the person to edit; on, it is sent. SendsDirectlyView in space/guidance_panel/app/file-explorer/files-head-view.tsx goes, with no old name left, and the story map's line on that switch (.context/story-map.md 1590) and its scenarios say it sits in the panel. The CDD Kanban's header keeps showing the same setting until the Kanban is a pane.\n\nThe six scenarios: a comment sent from the Content Viewer goes to the chosen chat and not the other; the chat that opened the page is chosen until the person chooses another; the CDD Kanban's own picker shows the choice within a second; a chat running a turn is marked (busy); with no chat connected the panel says so; and a chosen chat that stopped checking in is chosen again when it reconnects. Add one for the switch: turned in the panel, it decides for every pane, and shows the same after a reload. So the board and the Content Viewer read the chosen chat from FixSending too, and keep no choice of their own. Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md. Extend send-work-to-chat.story.shared.py and its domain spec there.\n\nDone when the scenarios pass, the KG app's Fix button sends to the chosen chat, and the switch is only in the panel and the Kanban's header.",
+      "steps": [
+        {
+          "text": "Follow the cdd_architecture and performance overlays. Write the story's tests and see them fail for the right reason",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build the chosen chat on FixSending and FixSendingView in the panel",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Walk the scenarios in the running KG app, then commit",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Visual review: the master app open in the browser pane, with the walk report's screen for each scenario step. Does choosing a chat in the panel look right and send your fixes to the right one?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Panel",
+      "title": "The chat that messages go to is chosen once, in the panel"
+    },
+    {
+      "id": "7b577c6c43cc",
+      "text": "Story: Edit Node In Practice Explorer. Commit 5f012fdf0 already built editing for Stories nodes: NodeGraphViews, NodeGraphView with rename, remove, Add Child To and drag, and NodeEditorView. Since then main gave every node one move operation and one edit operation on its base (74750c824, 118c6fc12), so check the code uses them. The six scenarios: a rename shows in the KG app within one second, then in the Story Editor and every format; a drag before a sibling moves the node; a drop on another parent moves it under that parent; a removal takes every node under it; an edit to a file changed by hand is told to the chat as a hand edit and does not overwrite the file; and a write that fails in one format is told to the chat. Finish what they still lack, and write the story's tests. Only this story: the per-practice edit stories in the same file are not in this slice. Scenarios: story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows. Done when the six scenarios are walked for real and pass.",
+      "steps": [
+        {
+          "text": "Follow the cdd_architecture and performance overlays. Walk the story's scenarios in the running KG app and list what is missing",
+          "state": "pending"
+        },
+        {
+          "text": "Write the story's tests",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build what is missing, using the base node's move and edit operations, then commit",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Visual review: the master app open in the browser pane, with the walk report's screen for each scenario step. Can you rename, move and remove a node in the KG app the way you expect?",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] From the graph-fixes chat, 2026-12-15: renaming a story, epic or sub-epic changes the story map but leaves its scenarios file in the folder of the old name, so at the next read the tree no longer shows those scenarios and refuses edits to them with \"no Scenario\". No text is lost. graph-fixes is building the fix: have it merged before this card's rename scenario is walked. Then walk the rename on a story, a sub-epic and a top epic that have scenarios, refresh after each, and check the scenarios still show and can be edited. Two more to check here: 1) after an unnamed example is removed, the others keep their old numbers until the tree is read again, so read it again after the removal and never work out an example's name by counting lines; 2) the first edit after graph.load_practice_roots could drop the other files' scenarios from the open tree on the server live on 2026-12-15, so check it does not on the version this card runs on. Do every node edit on a small markdown-only test project, never on this repository's own story map.",
+          "state": "pending",
+          "title": "Renaming a story must keep its scenarios in the tree"
+        },
+        {
+          "text": "[interruption] From the graph-fixes chat, 2026-12-15: the rename fix is on main at 9e3202160, where the folder with a story's, epic's or sub-epic's scenarios and tests moves in the same edit. A judge is testing it and the running server does not have it yet. A rename can now be refused when a file in that folder was changed outside the session or waits to be written; the refusal names the file. Show the refusal's own words to the person in the KG app, keep the old name in the tree, and walk that case too, on the small test project.",
+          "state": "pending",
+          "title": "A refused rename shows the person why, naming the file"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, with a screen of \"Edit View Book\" in the KG app's node editor: \"same a bit ugly actor just needs a label you an click on and editin place , eg you type, then enter or tab , escape or click somewhere else to cncel; no obv text box requred; gery back with thite test terrible use the design  guildeione plz\". So: each value a person can change, such as the actor, kind and description, shows as plain text beside its label. Clicking it lets the person type in place, with no visible text box. Enter or Tab saves; Escape or a click elsewhere cancels and puts the old value back. No grey fields or grey buttons with white text: use the abd.works design, cdd_guidance/practices/ux/specifications/abd-works (abd-works-brand.css for the colours in both themes, form.html for fields), as the rest of the page does. The lead's additions: take out the controls that only repeat an operation's arguments (Field and Text with Edit field, Other with Move before, Language with Make story test) and the internal details (node id, the source as JSON, type label, read path), because adding, moving and removing sit on the tree (story map, Edit A Node's Allowed Properties); keep the type and a plain link to the file. An empty value shows a faint prompt such as Add an actor. A save that is refused keeps what was typed and shows the reason beside it. Needs an operation that answers a node's current values, such as the actor and description, which the page cannot read today: the lead has asked graph-fixes. The code starts at space/guidance_panel/app/knowledge-graph/graph/node-editor-view.tsx and cdd_guidance/practices/stories/client/stories-node-views.tsx; the fields themselves are drawn by generated views, so change the generator and never the generated files. Correct the canvas screen knowledge-graph-node-editor, the sketch's NodeEditorView and the scenarios with it.",
+          "state": "pending",
+          "title": "A node's values are labels you click to edit in place, in the abd.works design"
+        },
+        {
+          "text": "[interruption] From the graph-fixes chat, 2026-12-15: its card 8f6e2ceaf242 adds one operation that answers, for one node of any practice, Stories first: each property a person can change, its current value, whether that value was read yet, the allowed choices where they are fixed, and the tool that writes it. Save each label through the tool it names, because not every property goes through edit_field: a story's actor and kind have story.change_actor and story.change_kind, and its description has story.edit_description. graph-fixes sends the name and shape before it is built, and the lead passes them on, so the labels can be started against it.",
+          "state": "pending",
+          "title": "The operation that reads a node's current values is being built"
+        },
+        {
+          "text": "[interruption] Moved by the lead from card 640fa174abff on 2026-12-15. The field this waited for is on main in 22e9cdffa (graph-fixes, not yet judged): has_unread_links, beside is_unread on ExplorerEntry, in the answers of graph.explorer_branch and graph.explorer_trees. It is true while a file the graph has not read yet could hold the other end of one of the node's links; false on a graph read whole, and always for stories, scenarios and steps. For now it goes by practice, so nearly every class says true until all code, specs and story files are read. Merge main into graph-ui first, then say it quietly beside a class's links, such as \"other links may exist in files not opened yet\", never as a warning. Two faults graph-fixes is fixing, to check are fixed before walking the scenarios: after a change in another file or an edit through a node tool, a rule can still show its old result on the page; and renaming a top-level epic leaves the old one in the open graph a second time until a restart, so rename none until then.",
+          "state": "pending",
+          "title": "The KG app says when a class's links are not complete yet"
+        },
+        {
+          "text": "[interruption] Found by Panel and the lead on card 640fa174abff, 2026-12-15. 1) A story added with the + has no actor, so the map gets \"(S) --> Gift Books\": let the person give the actor too, or add it in a form the story map's rules accept. 2) Removing a story with the ✕ also took a blank line out of the sample's story map: make it happen again, and if it does, send the lead what reproduces it for graph-fixes, which owns that code. 3) The node editor's Remove button deleted a node and all under it without asking; the lead took it out in 3b9261e2d. Keep it out: the ✕ on the tree entry asks first.",
+          "state": "pending",
+          "title": "Faults found while trying the + and the ✕ on the sample project"
+        },
+        {
+          "text": "[interruption] From the chat graph-fixes, 2026-12-15 (not the person): before this card starts, the lead merges main (63ec67122 or later) into graph-ui; then read .sessions/graph-ui/node-editing-notes-from-graph-fixes.md and build the editor on graph.editable_facts, keeping its rules for now.",
+          "state": "pending",
+          "title": "Build the node editor on graph-fixes' new call for a node's values"
+        }
+      ],
+      "is_done": false,
+      "robot": "Panel",
+      "title": "A node is renamed, moved and removed right in the KG app, proven by its story tests"
+    },
+    {
+      "id": "936101e89270",
+      "text": "The lead's last card, after every other card is reviewed. Decided by the person, 2026-12-15 (\"Wait, then do it once\"): once the rename fix (issue https://github.com/abd-works/abd-context-driven-delivery/issues/256) is pushed, move the dev lane to graph-ui once with `python scripts/install.py --ide Claude --pin-runtime` and restart the cdd server. Then tell Panel to swap in its new file-callouts.ts and run its app specs, and give the person the stories to test.\n\nThen merge main into graph-ui again, reinstall so the generated clients and tools match the source, then run the whole unit tier once. Ask the person before any heavy or e2e spec, naming the specs the cards' reports listed and about how long they take, and run only those, only on their yes (the person's rule of 2026-12-14, main 2933d5dda). On a no, list them as still to run. Fix what a run finds and run again only what broke. Do not merge to main until the person says so. Done when the runs the person agreed to pass and the person has decided on the merge.",
+      "steps": [
+        {
+          "text": "Wait for the rename fix (issue #256) to be committed and pushed by its robot",
+          "state": "done"
+        },
+        {
+          "text": "Move the dev lane to graph-ui with python scripts/install.py --ide Claude --pin-runtime and restart the cdd server",
+          "state": "in_progress"
+        },
+        {
+          "text": "Tell Panel to swap in file-callouts.ts and run its app specs; give the person the stories to test",
+          "state": "pending"
+        },
+        {
+          "text": "Wait until every other card is done and reviewed",
+          "state": "pending"
+        },
+        {
+          "text": "Merge main into graph-ui and reinstall CDD",
+          "state": "pending"
+        },
+        {
+          "text": "Run the whole unit tier once",
+          "state": "pending"
+        },
+        {
+          "text": "Ask the person before running the heavy and e2e specs the reports listed",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Merge graph-ui to main now?",
+          "state": "pending",
+          "title": "Merge graph-ui to main now?"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "title": "The finished graph-ui work passes its full run and is ready to merge to main"
+    }
+  ],
+  "handoffs": [
+    "handoff-20261216T0005.md"
+  ],
+  "is_on": true,
+  "themes": {
+    "Choices": "The choices made in the guidance panel: fidelities and formats, kept in the session",
+    "Browser": "Checking each finished story in a real browser, behind the robots that build",
+    "lead": "Keeping graph-ui on main's latest, checking Panel's work in the running app, and bringing each story to the person to test",
+    "Panel": "The master app: the guidance panel across the top, with the KG app, File Explorer and Content Viewer as its panels",
+    "Speed": "The slow calls behind the File Explorer's lists",
+    "Graph": "The knowledge graph's reading and freshness: harness/graph and the graph-reading code the practices share, node ids and the links a write keeps",
+    "Stories": "The Stories practice's own reading and writing: story map, scenarios files and their drawings",
+    "Story tests": "Speed and memory limits watched while CDD runs, and the story test files a Stories edit writes (harness/metrics, the Performance overlay)",
+    "Graph clean-up": "One way to read the graph: harness/graph's reads (graph_reads.py, whole_check.py), checked_graph and validate's route, the session's graph file",
+    "Judge": "Independent checks of each robot's finished cards: heavy and e2e specs one file at a time, then a sanity pass; changes no product code"
+  },
+  "kinds": {
+    "Browser": "tactical",
+    "Speed": "strategic",
+    "Panel": "strategic"
+  }
+}

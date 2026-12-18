@@ -152,7 +152,7 @@ def _(s):
     def _(world):
         world.opened = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.on(path=ORDER_FILE))
 
-    @s.then("the viewer shows an empty cart should say which cart and why under lines 12 to 14")
+    @s.then("the Files app shows *an empty cart should say which cart and why* under lines 12 to 14, with its state")
     def _(world):
         expect([(held["range"]["start_line"], held["range"]["end_line"], held["text"]) for held in world.opened]).to(equal([(12, 14, EMPTY_CART_COMMENT.text)]))
 

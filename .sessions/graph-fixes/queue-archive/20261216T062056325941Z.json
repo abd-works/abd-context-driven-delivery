@@ -1,0 +1,234 @@
+{
+  "chat": "fc18b9a2-cb0b-417c-a24b-aba085c745bb",
+  "taken_off": "2026-12-16T06:20:56.325941+00:00",
+  "prompts": [
+    {
+      "id": "fc5bca368981",
+      "text": "Part 2 of card 300fb6bcbc31 (graph by names, left from baf9af6cecfc). Delete the worker code nothing calls any more, with a decision record (harness/graph/.context/cdr/0008). Since 4759b6a34, GraphBuild.run always reads in the server. Still in the code: GraphBuild._run_apart, WorkerBuild, HeldAnswer, KeptWorkerProcess, harness/graph/graph_worker.py, IdleWorkers, warm_worker, catch_up, SessionGraph._worker_warmed, open_saved, SeedGraph, ViewsFirst, put-off reads, and their specs. Story tests' memory watch and graph_worker_heavy_spec use them: no Story tests robot runs now, so list in the report what of them was changed or deleted.",
+      "steps": [
+        {
+          "text": "Found what is left of the worker code: the code and specs are already gone (card 1032736f2259: 3eed534e8, ea79934b4, 5c8ceb5c0 with CDR 0008, b30d9ffa8; card b444044961b5: 477d9a08c; card 23b4b00b0916: 30a13eb54 for SeedGraph). No name of the list is left in code: graph_worker_heavy_spec became graph_reopened_spec, the memory heavy spec no longer measures a kept worker, the restart warm spec no longer waits on a worker's warm. PutOffSave stays. Left, text only.",
+          "state": "done"
+        },
+        {
+          "text": "Done by hand, as the lead decided 2026-12-16 (no node tool writes this prose; ooad-class.remove_member on GraphReads in graph-populate-model.md is refused because GraphReads is carded in two model documents, now on the Backlog): graph-model.md's opening calls GraphBuild the build that reads files in the server; module-context.md loses the worker's order, answers, stop and refused-disk sentences (WorkerBuild, HeldAnswer, BuildOrderNotWritten, NO_SPACE_EXIT, ChangedMeanwhile, BuildTask.apart, the idle workers' thread); the GraphReads card loses open_saved, load and hold_whole (open_names not added: no node tool writes it); space/session's card names graph.reads.open_names. Commit 586a519b0.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Committed only my files, merged origin/graph-fixes and origin/main with --no-autostash, pushed to origin graph-fixes (a46229d0c).",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Delete the graph worker code nothing calls any more",
+      "open_decisions": [
+        0
+      ]
+    },
+    {
+      "id": "001bfc807fd2",
+      "text": "Node tool failure reported by Graph clean-up on card b444044961b5, branch graph-fixes at 477d9a08c. Call: ooad-class.remove_member(file=\"harness/graph/.context/graph-model.md\", read_path=\"harness/graph/graph\", member=\"harness/graph/graph/load-working-copy\"). Answer, word for word: \"PersistentNodeNotFound: no OoadClass at 'harness/graph/graph' in harness/graph/.context/graph-model.md, as the knowledge graph reads it; the OoadClass nodes written in harness/graph/.context/graph-model.md are at: harness/graph/current-format, \u2026 harness/graph/graph-explorer, \u2026\" The list has no Graph class, though graph-model.md has a Graph card (around line 30). A class named like its own module (graph in harness/graph) looks unreachable by the node tools. Reproduce, find the cause, failing example first, fix, then make the same call again so the line naming load_working_copy goes from the Graph card. No hand edit of the model.",
+      "steps": [
+        {
+          "text": "Reproduced: ooad-class.remove_member(file=harness/graph/.context/graph-model.md, read_path=harness/graph/graph, member=harness/graph/graph/load-working-copy) answers PersistentNodeNotFound; the graph holds Graph at harness/graph/graph with graph-model.md's members under it.",
+          "state": "done"
+        },
+        {
+          "text": "Cause: Graph is carded in graph-model.md and change-log-persistence-model.md; Node.written_at kept one place per format (the first document read), so the second card was joined but no place of the class. 57 classes in this repository are carded twice.",
+          "state": "done"
+        },
+        {
+          "text": "Decided (the person's 'accept all', recommended choice): a node keeps a place in every file of a format. Done, d9378476d: written_in keeps a second file under 'markdown#2'; Node.all_places and Node.place_in(file); every lookup by file uses them; PersistentNode._written_on_other_cards writes each edit on every card. class_named_by_its_card_spec failing first, then 72 pass; 20 harness/graph place and edit specs and 7 Clean Engineering card specs pass. graph-model.md's Node card gains all_places and place_in by ooad-class.new_member.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "For the lead after the server restart (the server runs the code it started with): make again ooad-class.remove_member(file=harness/graph/.context/graph-model.md, read_path=harness/graph/graph, member=harness/graph/graph/load-working-copy); and graph.batch of ooad-class.new_member on harness/graph/.context/graph-populate-model.md, read_path harness/graph/node, declarations 'all_places: list[tuple[str, Location]] {property}' and 'place_in(file: str): Location | None' (graph-model.md's Node card has them; the old server left the second card alone).",
+          "state": "pending"
+        },
+        {
+          "text": "Refusals naming 'cdd_guidance/practices/source_code' where the graph holds 'practices/source-code': not the same cause (a path that keeps the top folder and underscores, not a second card); not fixed here, one line in the report.",
+          "state": "done",
+          "title": "Refusals name nodes with the top folder the graph leaves off"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Node tools find a class named like its own module"
+    },
+    {
+      "id": "556ebd3823f5",
+      "text": "Level 2, reported by Panel on card 7b577c6c43cc. An epic whose heading the person renamed by hand ('# (E) Sell Books' -> '# (E) Sell Used Books'), then renamed from a view (epic.rename read_path=sell-books name='Sell Books Online'), is refused with 'StoryNodeNotFound: no Epic 'sell-books' on its story map; story_tests/sell-books/fill-cart/add-book-to-cart/add_book_to_cart_story.test.py holds it: name it by ...; at its top the map holds sell-used-books'. The chat should be told the hand edit with its difference (HandEditConflict), as tell-chat-about-failed-write-or-hand-edit's heavy spec expects for a story; the hand edit is kept. A story renamed by hand behaves the same. Reproduce with Panel's story test edit_node_in_practice_explorer_story.test.py, scenario 'An edit to a file changed by hand since it was read goes to the chat as a hand edit'. Failing unit example first at the cause (the hand-edit check must run before the node is looked up by its old path). Done when the example and that scenario pass and the touched unit specs pass.",
+      "steps": [
+        {
+          "text": "Reproduced. Cause: 19e5665f0 (card 33c0429ed024) made every graph.current with files read again a named file changed on disk (GraphReads._named_read_again_if_changed), so the hand edit was read over before StoryNode.load looked for sell-books, and the edit's own hand-edit path never ran.",
+          "state": "done"
+        },
+        {
+          "text": "Fixed, pushed 32eafb385: current no longer reads named files again; StoryNode.load and PersistentNode.load read a changed file again only when no node is at the path named (read_changed_by_hand). Panel's scenario: the edit is now made and the chat told, but with FilesWaiting's message, not the hand edit with its difference. Person, 2026-12-16: yes, tell the chat 'changed by hand' with the difference.",
+          "state": "done"
+        },
+        {
+          "text": "Done, b2c847b5b: a file that waits because it was changed by hand where the edit wrote too is told as '<file> was changed by hand since the graph read it, so it waits to be written with change N (...)', its way out ending 'The hand edit:' and the unified difference from the text the graph read to the file now (FilesWaiting._changed_by_hand, FileWaits.hand_edit). changed_outside_spec's new example failed first. Specs pass: changed_outside, files_waiting, files_waiting_said, change_waiting_for_one_file, hand_edit_kept, changed_by_hand, saved_graph, unsaved_graphs, drawing_changed_by_hand.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Judge's slice_batch_spec fault already fixed by fb550bfaa (card 65b8c08a1d21: PersistentNode.load opens the path once); slice_batch_spec 13 pass. Nothing more to do.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Pushed 4c54e6cb5 (b2c847b5b + merge of origin/main). Panel's hand-edit scenario: the chat now gets kind failure, 'changed by hand' and '+# (E) Sell Used Books' in its context, and the map keeps the hand edit; a copy of the test passes once its Then picks the message by Path(MAP).name. As written it still fails on Windows only: its Then picks messages by MAP ('.context/story-map.md') in the failure, which names the file by its whole Windows path with backslashes (as every write failure does; the drawio Then already matches by name). For Panel (lead): change that filter.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Sound: both fixes do what the cards say and both new examples fail without them. changed_outside_spec and format_chosen_later_spec pass (33 examples). With files_waiting.py, write_failures.py and story_map.py reverted in a scratch copy, 3 examples fail: the hand-edit message example and the two code_left examples. Problems: (1) Level 5: the hand edit is told as a whole unified difference with no size limit, so a big hand edit makes a long chat message. (2) Level 5: only a Scenario names the story tests it left; a removed or renamed epic or story returns none from StoryNode.story_tests_not_chosen, which the commit states. (3) Level 5: the new hand-edit example checks the message and the difference, and the kept hand edit is checked by the older examples beside it, not by this one. References: b2c847b5b; f530bfe74; harness/graph/files_waiting.py; write_failures.py; changed_outside_spec.py; cdd_guidance/practices/stories/model/story_map.py; opened_story_map.py; format_chosen_later_spec.py",
+          "state": "done",
+          "title": "Review of b2c847b5b and f530bfe74: sound, two low-level gaps"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "A story map heading renamed by hand refuses a rename from a view"
+    },
+    {
+      "id": "7dd098a0e589",
+      "text": "Story: Count Violations (part 2 of 3, split from card 0ef25ef78b5f; start once Toggle Rules And Violations is done). Rule and RulesCollection in harness/guidance/rule.py gain violation_count, shown by RulesCollectionView in the panel. The scenarios count from the session's live graph, with no validate run, on the chat bar's fidelity dots and the board's tiles as well as in the panel, and a file read again updates them. Today FidelityProgress.violation_count in space/kanban/ticket.py reads the last validation report, so it cannot be reused as it is: one Python count from the live graph feeds the panel, the dots and the tiles, with no old count left. Done when the story's scenarios pass and the panel, the dots and the tiles show the same count from the live graph.",
+      "steps": [
+        {
+          "text": "Read the story, its scenarios, FidelityProgress and the live count (SessionRulesChosen.violation_count, SessionGraph.violations_held). The review's count faults (candidates, accepted, same message twice, deleted files) are fixed already in violations_held. Decided (the person said 'accept all'; recommended choice): a dot and a tile count the live graph's violations of the fidelity's rules plus the latest report's open judged findings, which no graph holds, so nothing the board shows today is lost.",
+          "state": "done"
+        },
+        {
+          "text": "Done, edcf1e5ac: Count Violations' dot, file-read-again, not-generated and tile scenarios written into the story test by story.write_missing_scenarios, bodies by hand; the file-read-again When names the fixture's own fix (step.rename: Remove Tickets gains a second story). Failed first for the right reason (counts from the report: none).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, edcf1e5ac: FidelityProgress.violation_count = fidelity.rules.violation_count + ReportFile.judged_count (kept in the progress cache as JUDGED_COUNT); the report's own count decides only whether validate passed. kanban_tools_spec: four examples renamed by observation.rename in one graph.batch and now check the report's count, or that the tile counts none of a report's graph hits.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, edcf1e5ac pushed (merge fe73073c1): story map description by story.edit_description; FidelityProgress' violation_count note in kanban-model.md, the scenarios file's evidence line and check-work-in-generate's evidence row by hand (no tool writes notes or evidence prose). Specs: count-violations domain 5, kanban_tools_spec 231, act-on-violations domain, open_validation_report story test, report_within_spec pass. kanban-model.drawio not drawn again.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "Count Violations from the live graph in the panel, dots and tiles"
+    },
+    {
+      "id": "220b5d5898d2",
+      "text": "Story: Open Violations Window (part 3 of 3, split from card 0ef25ef78b5f; start once Count Violations is done). Clicking the count opens the violations in the violations panel (the person, 2026-12-14): RulesCollectionView.openViolations calls RightPanel.openReport with the practice and fidelity, and the panel opens at the right, the whole height under the guidance panel, as the scenario Open the violations report in the right panel says. It is drawn inside the master app, not framed. Build only the violations report in it: the error list and the queued cards are other stories. The canvas draws it in harness/.context/ux/guidance-page/RightPanelView.dc.html and GuidancePage.dc.html. Start from the report views that exist, the File Explorer's ViolationsPanelView and the board's report panel. The written scenarios of Open Violations Window cover only the Validate menu, so add the one for the count opening the panel. Done when the story's scenarios pass and clicking a count opens that practice and fidelity's violations in the violations panel.",
+      "steps": [
+        {
+          "text": "Read: RightPanel and RightPanelView were built on card 0ef25ef78b5f (c2f54e5f1), each failing file's reason kept on eb2fa22cbd18 (right-panel.spec.ts 6 pass); the scenario 'A fidelity's count opens its violations in the right panel' was written there but had no story test.",
+          "state": "done"
+        },
+        {
+          "text": "Done, 73f269c61 pushed (merge a7ce7fda4): the scenario's Given names the fixture's own violations, Manage Tickets and Remove Tickets each a single-child epic (step.rename); open-violations-window.story.shared.py and .domain.spec.py hold its domain story test (2 pass): the count of 2 and the story map's own read list the same two child-count-fits-layer violations with file and line. Decided: the panel's place and the width it gives back stay right-panel.spec.ts's (vitest) and the e2e's, since the domain tier draws no page; the three Validate scenarios stay in open-violations-window.story.ui_e2e_spec.py (e2e, not run). story.make_story_test made an old-style test file with every scenario failing; removed it, as the area's tests are shared.py plus tiers.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "A violation count opens its violations in the right panel"
+    }
+  ]
+}

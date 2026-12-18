@@ -8,11 +8,12 @@ import re
 from datetime import datetime
 from functools import cached_property
 from pathlib import Path
-from typing import Iterator
+from typing import Iterable, Iterator
 
 from harness.evals.traces.commits import CARD, Commits
 from harness.evals.traces.run_record import IDLE_SECONDS, Digest, RunRecord, Score
 from harness.installation.json_file import JsonFile
+from harness.process.lock_file import LockFile
 from harness.process.claude_chat_process import claude_config_folder
 
 QUEUE_TOOL = re.compile(r"(item_|item-step_|prompt-queue_|queue_|bot_)")
@@ -29,15 +30,17 @@ FOLLOW_UP_SECONDS = 600
 ROBOT_RUN_OPENINGS = ("The coordinator sent a message", "You are robot", "Card [")
 # What a user entry holds that is no message starting work: Claude Code's own notes and a compacted chat's summary.
 NOT_A_START = ("<system-reminder>", CONTINUED, INTERRUPTED, "<local-command", "<command-name>/compact")
-# How Claude Code writes an entry line, a user's entry, a tool's answer and a message the person typed, as the lines
-# are read before any is parsed.
+# How Claude Code writes an entry line and a user's entry, as the lines are read before any is parsed: every user
+# entry holds USER_MARK, so a line without it starts no run and is never parsed.
 ENTRY_START = '{"parentUuid"'
 ENTRY_START_BYTES = ENTRY_START.encode()
 USER_MARK = '"type":"user"'
-TOOL_ANSWER_MARK = '"toolUseResult"'
 USER_MARK_BYTES = USER_MARK.encode()
-TOOL_ANSWER_MARK_BYTES = TOOL_ANSWER_MARK.encode()
 HUMAN_MARK = '"kind":"human"'
+# Where a session keeps the mark of each transcript being read for its runs, beside how far each was read, and what
+# ends a mark's name after the transcript's own.
+READING_FOLDER = "transcript-reading"
+READING_SUFFIX = ".lock"
 LEAD_RUN_ORIGINS = ("human", "plugin", "peer", "task-notification", None)
 REVIEW_OPENINGS = re.compile(r"^\s*(Review the commits of card|You are a short-lived reviewer|You are Judge|Judge the)", re.IGNORECASE)
 CHECKOUT = re.compile(r"[\\/]dev[\\/](abd-[^\\/]+)", re.IGNORECASE)
@@ -121,9 +124,16 @@ class Transcript:
 
     def runs(self) -> Iterator[TranscriptRun]:
         """Each run, in order: the entries from a message that starts work until the next one, held one run at a time."""
+        return self._runs_in(self.entries(), 0)
+
+    def runs_from(self, offset: int, number: int) -> list[TranscriptRun]:
+        """The runs written from the byte offset on, where a run starts, the first numbered number."""
+        return list(self._runs_in(self.entries_from(offset), number))
+
+    def _runs_in(self, entries: Iterable[dict], number: int) -> Iterator[TranscriptRun]:
+        """The runs entries hold, split where starts_run says a run starts, the first numbered number."""
         held: list[dict] = []
-        number = 0
-        for entry in self.entries():
+        for entry in entries:
             if held and self.starts_run(entry):
                 yield TranscriptRun(self, number, held)
                 held, number = [], number + 1
@@ -160,7 +170,9 @@ class Transcript:
         return [entry for entry in map(_entry_of, lines) if entry is not None]
 
     def starts_run(self, entry: dict | None) -> bool:
-        """Whether entry is a message that starts a run of this transcript."""
+        """Whether entry is a message that starts a run of this transcript: the one test of where a run starts, for a
+        read of the whole transcript and a read on from where the last one stopped alike, so both number a run the
+        same."""
         if entry is None or entry["type"] != "user" or entry.get("toolUseResult") is not None:
             return False
         message = text_of(entry["message"].get("content")).lstrip()
@@ -172,23 +184,47 @@ class Transcript:
 
 
 class RunStarts:
-    """Where each transcript's runs start, read once and then only from where the last read stopped, so recording a run at the end of every turn reads what that turn wrote, not a lead's whole transcript, which can hold gigabytes. How far each transcript was read, where its runs start and how many started are kept in a file of the session's (kept), never beside Claude Code's transcripts, so a turn's end after a cdd server restart reads on from there too."""
+    """Where each transcript's runs start, read once and then only from where the last read stopped, so recording a run at the end of every turn reads what that turn wrote, not a lead's whole transcript, which can hold gigabytes. How far each transcript was read, where its runs start and how many started are kept in a file of the session's (kept), never beside Claude Code's transcripts, so a turn's end after a cdd server restart reads on from there too. One read of a transcript at a time: a read holds the transcript's reading mark, and a turn's end that finds it held reads nothing, leaving its run to the next turn's end, which reads on from where the last read stopped."""
 
     def __init__(self, kept: Path) -> None:
-        """kept: the file holding how far each transcript was read, such as the session's queue-archive/transcript-reads.json."""
+        """kept: the file holding how far each transcript was read, such as the session's queue-archive/transcript-reads.json;
+        the reading marks are kept in the folder beside it named READING_FOLDER."""
         self._kept = JsonFile(kept)
+        self._reading = kept.parent / READING_FOLDER
+
+    def reading_mark(self, transcript: Transcript) -> LockFile:
+        """The mark a read of transcript holds while it reads, so a second turn's end never starts the same read, as two
+        turn ends would both read a lead's whole transcript on the first read in a session."""
+        return LockFile(self._reading / f"{transcript.path.stem}{READING_SUFFIX}", 0.0)
 
     def last_run(self, transcript: Transcript) -> TranscriptRun | None:
-        """The last run of transcript, numbered as Transcript.runs numbers it; none for a transcript with no entry. A
-        transcript shorter than the kept read, as one Claude Code wrote again, is read from its start."""
-        read = _StartsRead.from_json(self._kept.read().get(str(transcript.path), {}))
-        if transcript.path.stat().st_size < read.offset:
-            read = _StartsRead()
-        read.read_on(transcript)
-        self._keep(transcript, read)
+        """The last run of transcript, numbered as Transcript.runs numbers it; none for a transcript with no entry, or
+        while another read of it is under way."""
+        runs = self.runs_since_recorded(transcript)
+        return runs[-1] if runs else None
+
+    def runs_since_recorded(self, transcript: Transcript) -> list[TranscriptRun]:
+        """The run the last read ended in, read again whole, since its last lines may have been written after that read,
+        then each run started since, numbered as Transcript.runs numbers them. A first read answers only the last run,
+        so the first turn's end in a session never takes in the transcript's whole past. A transcript shorter than the
+        kept read, as one Claude Code wrote again, is read from its start. None for a transcript with no entry, or while
+        another read of it is under way."""
+        mark = self.reading_mark(transcript)
+        if not mark.try_claim():
+            return []
+        try:
+            before = _StartsRead.from_json(self._kept.read().get(str(transcript.path), {}))
+            if transcript.path.stat().st_size < before.offset:
+                before = _StartsRead()
+            read = _StartsRead.from_json(before.as_json())
+            read.read_on(transcript)
+            self._keep(transcript, read)
+        finally:
+            mark.release()
         if read.first_entry is None:
-            return None
-        return TranscriptRun(transcript, read.number_of_last, transcript.entries_from(read.last_start))
+            return []
+        since = before if before.first_entry is not None else read
+        return transcript.runs_from(since.last_start, since.number_of_last)
 
     def _keep(self, transcript: Transcript, read: _StartsRead) -> None:
         """Keep read for transcript, unless another call has kept a read that reached further meanwhile; the
@@ -241,7 +277,7 @@ class _StartsRead:
             return
         if self.first_entry is None:
             self.first_entry = self.last_start = at
-        if USER_MARK_BYTES in line and TOOL_ANSWER_MARK_BYTES not in line and transcript.starts_run(_entry_of(line.decode("utf-8", errors="replace"))):
+        if USER_MARK_BYTES in line and transcript.starts_run(_entry_of(line.decode("utf-8", errors="replace"))):
             self.starts += 1
             self.last_start = at
             self.first_start = at if self.first_start is None else self.first_start

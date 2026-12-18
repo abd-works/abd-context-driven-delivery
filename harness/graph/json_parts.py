@@ -14,6 +14,9 @@ from harness.process.file_swap import FileSwap
 
 # The separators every graph file is written with: no spaces, as ``json.dumps(..., separators=(",", ":"))`` writes it.
 _SEPARATORS = (",", ":")
+# What starts each part written on its own inside an object or array: a line of its own, so a diff of two saves of a
+# graph shows only the records that changed, where a graph written as one line shows the whole file changed.
+_RECORD_START = "\n"
 # How much text the file gathers before it writes to disk.
 _BUFFER_BYTES = 1 << 20
 # How much text a read decodes from its bytes, or takes from its text, at once: a few milliseconds of the interpreter.
@@ -34,7 +37,9 @@ class JsonParts:
     key and item by item, and each part below them is encoded on its own. A graph of hundreds of megabytes is written
     this way because ``json.dumps`` makes its whole text as one string and writing that string makes a second, encoded
     copy, beside the graph and its document already in memory: a build of a big graph so ran out of memory
-    (card 06ab4d2fc3ae). The file holds exactly the text ``json.dumps`` writes with compact separators.
+    (card 06ab4d2fc3ae). The file holds the text ``json.dumps`` writes with compact separators, but that each part written
+    on its own starts a line of its own, so a record of the graph is one line of the file and a diff of two saves shows
+    only the records that changed (the person, 2026-12-16).
 
     A part encodes in microseconds, so the interpreter changes threads between parts as it does between any two lines of
     Python, where ``json.dumps`` of a whole graph is one call into C that holds it for every thread of the process until
@@ -70,6 +75,8 @@ class JsonParts:
             for index, (key, item) in enumerate(value.items()):
                 if index:
                     out.write(",")
+                if not self._opens(item, depth - 1):
+                    out.write(_RECORD_START)
                 # A key is written as json.dumps writes it, whatever its type: the text before the value of {key: 0}.
                 out.write(json.dumps({key: 0}, separators=_SEPARATORS)[1:-2])
                 self._write(item, out, depth - 1)
@@ -79,11 +86,17 @@ class JsonParts:
             for index, item in enumerate(value):
                 if index:
                     out.write(",")
+                if not self._opens(item, depth - 1):
+                    out.write(_RECORD_START)
                 self._write(item, out, depth - 1)
             out.write("]")
         else:
             out.write(json.dumps(value, separators=_SEPARATORS))
             next(self._turns)
+
+    def _opens(self, value: Any, depth: int) -> bool:
+        """Whether value is written as an object or array opened part by part, rather than as one part."""
+        return depth > 0 and isinstance(value, (dict, list, tuple))
 
 
 class JsonPartsRead:

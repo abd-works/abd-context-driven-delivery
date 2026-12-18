@@ -253,6 +253,12 @@ class SavedNode:
         }
 
 
+def _in_saved_order(files: dict[str, str | Path | None]) -> Callable[[Edge[str]], tuple[str, str, str]]:
+    """The order a saved practice lists its edges in: by parent, kind and the file of the child, so a sort that keeps the
+    order of equal keys lists the children a parent holds from one file as it holds them."""
+    return lambda edge: (edge.parent, edge.kind, str(files.get(edge.child) or ""))
+
+
 class SavedPractice:
     """One practice as the saved graph keeps it: the folder its source was read from, the facts about the practice as a
     whole (kept on its root, such as the Clean Engineering model's members), and its nodes, edges, and violations."""
@@ -279,15 +285,20 @@ class SavedPractice:
     def from_practice(cls, practice: PracticeGuidance, files: SavedFiles) -> SavedPractice:
         """The practice as the graph that holds it has it now, only its nodes read from files and the edges files
         keeps, giving way between nodes and edges on a run in the background (``BACKGROUND_RUNS.through``): three
-        sessions' saves made in the server's interpreter at once held board.overview over 2 s after a restart (#217)."""
-        nodes = files.kept_nodes(practice.reading.in_graph)
+        sessions' saves made in the server's interpreter at once held board.overview over 2 s after a restart (#217).
+        Its nodes are listed by id, their violations with them, and its edges by parent, kind and the file of their
+        child, the children a parent holds from one file in the order it holds them, which a restore keeps, as a class's
+        members in the order its file writes them: a refresh reads a file's nodes again at the end, so in the order held
+        they moved on every save, and a diff of two saves, the graph's history, showed them all changed (the person,
+        2026-12-16)."""
+        nodes = sorted(files.kept_nodes(practice.reading.in_graph), key=lambda node: node.node_id)
         edges = files.kept_edges(practice.reading.in_graph.edge_index, nodes)
         return cls.from_fields(
             practice.key,
             practice.reading.in_graph.source_root,
             files.kept_root_facts(practice.reading.in_graph),
             [SavedNode.from_node(node) for node in BACKGROUND_RUNS.through(nodes)],
-            [edge.saved for edge in BACKGROUND_RUNS.through(edges)],
+            sorted((edge.saved for edge in BACKGROUND_RUNS.through(edges)), key=_in_saved_order({node.node_id: node.source.file for node in nodes})),
             [violation for node in nodes for violation in node.violations],
         )
 

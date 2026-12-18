@@ -1,0 +1,125 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:07:55.719725+00:00",
+  "prompts": [
+    {
+      "id": "82cf5bbb4ee1",
+      "text": "Strategy: bug-fix, cause first\nLevel 1: it is the likely cause behind robots ignoring the CDD architecture, the person's highest priority (card 9b39e3b56078), so it explains many failures at once.\nThe person, 2026-12-18: \"figure ut why when we run /actions-generate stories-acceptance-tests clean-engineering-code session=C:/dev/abd-context-driven-delivery/.sessions/graph-fixes/session.json overlays=cdd_architecture ... overlays=cdd_architecture <- the overlays part is gewtting ignored. te evals branc h wortree did some asnalysis please look at that first then fix it - separate bot\". Earlier the same day: \"ill gifure lut why its oit autom injecitng later\".\nRead first, before any code: the evals worktree C:/dev/abd-context-driven-delivery-worktrees/eval-loop-f31afc (branch cdd/eval-loop-f31afc): .context/failure-taxonomy.md (theme 2, lines 16-21: its checks must cover the pattern overlays and the practice overlays), .sessions/_backlog/corrections/ (eval-and-improvement-analysis.md, evals-model.md, evals-review.md, evals/, failures-2026-12-16/), .sessions/eval-loop/session.log and that worktree's uncommitted changes; say in the report what it found about overlays and where. Then reproduce on the smallest case: run the generate action with overlays=cdd_architecture for stories-acceptance-tests and clean-engineering-code in a throwaway session (a unit example, not the live session) and show that the instructions returned hold nothing of cdd_guidance/patterns/cdd_architecture. Follow the argument from the command's text (.claude/skills/actions-generate, the generated command and the MCP tool generate.generate) through harness/guidance_actions to where a ticket's chosen overlays are read (ticket.choose_overlays, ticket.overlay_choices, graph.set_overlays) and name the exact place it is dropped: not parsed, parsed and not passed on, passed and not used, or used only when the ticket chose the overlay. Check the same for validate, satisfy, iterate and document, and for a ticket whose overlays were chosen with no argument given (the person expected the architecture to be put in without asking). Predict one more failure the cause explains and check it.\nGoal: an overlay named in overlays= on any action command, or chosen on the session's ticket, has its pattern's or supplement's rules for each named fidelity in the instructions the action returns; an overlay name that matches none is refused naming the choices, never dropped silently.\nDone: the cause named with evidence; a failing unit example first (scripts/test.ps1 -Path on the spec beside the code); the fix at the cause; examples passing; the scenario for it added through the node tools under the story that covers overlays on an action; commit only your paths, push to graph-fixes as a fast-forward; name heavy specs and the install the fix needs without running them. Do not restart the cdd server; never touch the person's browser tab.\nCode area: harness/guidance_actions, harness/guidance (overlays, patterns, supplements), cdd_guidance/actions (generate and the other actions' sources), space/kanban ticket overlays where they are read.",
+      "steps": [
+        {
+          "text": "Read the evals worktree's analysis of overlays: it holds no analysis of the overlays= argument itself.\n- failure-taxonomy.md lines 16-21: theme 2 (ignored the guidance, the pattern and the rules) must check the pattern and practice overlays.\n- evals/ignored-the-guidance-the-pattern-and-the-rules/README.md lines 69-85, 131-134: no rule of the CDD architecture or Performance was ever counted; case c460f653434d says validate refused cdd_architecture, tdd and performance by name (UnknownGuidance) on e7e7f79dcb12, so nothing ever checked the architecture.\n- failures-2026-12-16/triage.md line 31 (G11): validate.validate refused 'cdd_architecture'.\n- session.log diff: only tool call lines (failure-fix.of polled every 30 s), no analysis.",
+          "state": "done"
+        },
+        {
+          "text": "Cause named and reproduced; sent to the lead.\n(1) Parsed but not passed on: every action offers the agent a session argument but none for overlays or format, so agents split the command into a guidance list plus session, and overlays= is lost (43 of 2,678 action calls since 12-08 carry overlays; the calls after this command read guidance=[...], session=...). An overlays argument sent anyway is dropped silently; a list entry carrying the words is refused as an unknown slug.\n(2) Not chosen: the live session file (main checkout .sessions/graph-fixes/session.json) went to overlays [] at 2026-12-17 23:15, commit 88be19cfb; ticket.overlay_choices says not chosen. The worktree's committed copy still says chosen.\n(3) Predicted and confirmed: satisfy drops the pattern-replaced practice rules but never gives the pattern's own rules.\nWorks today: the one string, and generate or iterate with a ticket-chosen overlay.\nReferences: guidance_actions.py:102-116 (from_guidance), :740 (call_parameters), satisfy.py:30; action_overlays_spec.py 6 of 9 failing.",
+          "state": "done"
+        },
+        {
+          "text": "Four scenarios written under Deliver Work With Overlays \u203a Generate With Overlay Rules through graph.batch (changes 3397-3415).\n- Hold the agent to the overlays a command sends beside its guidance list\n- Read the command's words in each guidance the agent lists\n- Refuse an overlay no pattern of the project has\n- Hold satisfy's agent to the overlays the ticket chose\nChosen because the chat bar's Apply Chosen Overlays To Fidelity Action sits in another chat's uncommitted folder move, and Select Pattern Overlays For Session is no longer on the map.\nReferences: story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md lines 194-219 and its .py outline",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed at the cause, failing example first (action_overlays_spec: 6 of 9 failing before, 9 of 9 after).\n- Every guidance action takes session, overlays and format as arguments of their own (GuidanceAction.call_parameters, read by GuidanceCommand.from_call); Render leaves out format, since its own operation's format is the target.\n- A guidance list is read for the command's words in each entry.\n- An overlay name that is no pattern of the project is refused, naming the patterns there are.\n- rules_to_follow holds the chosen patterns' shared rules, so satisfy, diagnose and a board comment's answer get them as generate does.\n- CDR 0001 records the changed decision. Written by hand: the class was never on the model, and no node tool writes a CDR; graph.synch had nothing waiting.\nSpecs passing (9 files): action_overlays, guidance_actions, project_pattern_rules, generate, satisfy, fidelity_text, render, render_board_comment, validate.\nReferences: eb7980322",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only my paths, push graph-fixes as a fast-forward, report",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: an overlay named on an action command now reaches the instructions the action returns. The reviewer read the code and did not run the spec.\n(1) An empty overlays value can wipe the ticket's choice: if an agent sends overlays with nothing in it, the ticket's chosen overlays are replaced with none, so the person's architecture overlay drops without a sign.\n(2) When the overlay typed in the command and the overlay sent as an argument disagree, the typed one wins and nobody is told.\n(3) The example for a misspelled overlay name passes with or without the fix, so it proves less than it says; no example covers the empty value, Render leaving out format, or the typed word against the argument.\n(4) Generate no longer adds the overlay rules itself; they now come only through the shared rules list, so each action built on Generate should be checked to still get them.\n(5) The names tdd and performance are refused as overlays, as they were before this change.\nChoices: fix the empty value and add the missing examples on Overlays' next card (recommended: it closes the one real way to lose an overlay; queued); or leave it and put the empty case on the Backlog, since it is rare.\nReferences: eb7980322; harness/guidance_actions/guidance_actions.py (GuidanceCommand._from_entries, from_call, _names_in, GuidanceAction.call_parameters, rules_to_follow, take about line 420); cdd_guidance/actions/generate/generate.py; cdd_guidance/actions/render/render.py; space/session/session.py choose_overlays about line 917; harness/guidance_actions/action_overlays_spec.py.",
+          "state": "pending",
+          "title": "Safe to keep; one way left to lose a ticket's overlays, being fixed"
+        }
+      ],
+      "is_done": true,
+      "robot": "Overlays",
+      "title": "The overlays argument of an action command reaches its instructions"
+    },
+    {
+      "id": "78395a4d33cc",
+      "text": "Strategy: bug-fix\nLevel 2: an agent's call can drop the person's chosen architecture overlay without a sign. From the review of card 82cf5bbb4ee1 (eb7980322).\nGoal: (1) An overlays value that is empty or only spaces, as an argument or typed in the guidance, reads as not named, so the ticket's chosen overlays stay (GuidanceCommand._names_in and from_call, and take about line 420 of harness/guidance_actions/guidance_actions.py, which calls Session.choose_overlays). (2) When the overlay typed in the command and the overlays argument disagree, the action refuses naming both, or says in its answer which it used: choose one, say why in the report. (3) Examples in harness/guidance_actions/action_overlays_spec.py: the empty value; Render leaving out format; the typed word against the argument; each action built on Generate still hands the chosen pattern's rules now that Generate no longer adds them itself; and make the misspelled-name example fail with the fix taken out, or say what it proves. Say in the report that you saw each new example fail first.\nDone: failing unit examples first, the fix, scripts/test.ps1 -Path on action_overlays_spec.py and the touched action specs passing; commit only your paths, push; name heavy specs and the install without running them. Do not restart the cdd server.\nCode area: harness/guidance_actions, cdd_guidance/actions (generate, render).",
+      "steps": [
+        {
+          "text": "Scenarios: reconcile 'Clear the overlays with an empty overlays word' with an empty value reading as not named, and add the disagreement scenario under Generate With Overlay Rules, through node tools",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing examples in harness/guidance_actions/action_overlays_spec.py: empty and only-spaces values, Render leaving out format, typed word against the argument, each action built on Generate handing the pattern's rules, the misspelled name; see each fail",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix GuidanceCommand (_names_in, _from_text, from_call) and the disagreement in harness/guidance_actions/guidance_actions.py; run action_overlays_spec and guidance_actions_spec with scripts/test.ps1 -Path",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit --only my paths, plain push, report naming heavy specs and the install",
+          "state": "pending"
+        }
+      ],
+      "robot": "Overlays",
+      "title": "An empty overlays value never wipes the ticket's chosen overlays"
+    }
+  ]
+}

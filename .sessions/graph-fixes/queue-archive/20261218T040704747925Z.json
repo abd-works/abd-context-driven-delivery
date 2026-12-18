@@ -1,0 +1,237 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T04:07:04.747925+00:00",
+  "prompts": [
+    {
+      "id": "14a76208644d",
+      "text": "Strategy: bug-fix. Level 2: the Knowledge Graph app can say \"n files are not read yet\" forever (the person's page shows \"1976 files are not read yet\" on 2026-12-17), and the classes in those files never show in the tree.\nFound by the KG robot on card 83ded453aa64. Cause: harness/graph/graph_reads.py `_opened_at_once` (about line 684) takes \"the first ten listed files not read yet\" without asking whether any practice reads them; open_files then skips every file no practice reads (.txt, images, json), so when ten of those come first every call picks the same ten and a code file behind them is never read.\nRepro (in-process): a folder with .git, 12 files a_note_00..11.txt and z_shop.py holding class Cart. Graph().load_json(folder), then load_json(folder, None, None, read_for_trees([*notes, code])) three times: each time waiting_among gives ['z_shop.py'] and has_read(code) is False.\nFix: in `_opened_at_once`, keep only files some chosen practice reads (practice.reading.may_read) before taking ten; a failing example first.\nHeavy spec that proves it on the real repository: harness/graph/explorer_trees_budget_heavy_spec.py (\"should read every file waiting\"), run only on the person's yes.",
+      "steps": [
+        {
+          "text": "Find the scenario the defect breaks\nNone covered it. Added: Render Practice Graph In Practice Explorer \u203a Files no practice reads never hold back a class's file (story.new_scenario, scenario.new_step), with its story test body in the shared story test.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write the failing example in graph_reads_spec.py\nTwelve notes and z_shop.py: the code was never read and waiting_among gave ['z_shop.py']; the story test failed the same way (no node named Ticket).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix GraphReads._opened_at_once\nIt now takes the first ten of waiting_among, which keeps only files a chosen practice reads.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit only my paths, push\nAll four passed; commit f18ba62a6 pushed to graph-fixes.",
+          "state": "done"
+        },
+        {
+          "text": "Report, with whether the page's count counts files no practice reads\nIt does not: the count comes from waiting_among, which already filters by practice.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "KG",
+      "title": "The Knowledge Graph reads every waiting code file, never stuck behind files no practice reads"
+    },
+    {
+      "id": "ec2dbf200cf8",
+      "text": "From the review of cards 70b79e343542 (115bb6520) and 815c24d2d897 (6db0f76e2). Level 5 by itself, but the person is walking these scenarios by hand now, so it goes before the hardening cards.\n(1) Turn A Pane Off From Its Title: give the panes unequal widths again (Knowledge Graph app 0.4, File Explorer 0.3, expecting 4/7 and 3/7) in toggle-pane-on-or-off.story.ui.test.tsx, so a layout that ignores proportion fails.\n(2) The pane-layout example tables and the pane glossary line of choose_panes_to_show_story.test.md and lay_out_panes_under_guidance_panel_story.test.md: name the panes the page has instead of the board.\n(3) Show Only Chosen Stages And Fidelities In Every Open UI, the Select Parent UI outline (examples 3, 4, 5 and 8) and the Work In A Session table: replace the Story Explorer and \"the mockup\" with panes the page has (harness/panes/panes.py says which).\n(4) panel-fix-sending.test.ts and panel-panes.test.ts: prove the condition the name says, and that the pane then shows as on.\nChange scenarios through the node tools only.",
+      "steps": [
+        {
+          "text": "(1) Turn A Pane Off From Its Title: unequal widths again in toggle-pane-on-or-off.story.ui.test.tsx\n- Done: Story UI 0.3, Knowledge Graph app 0.4, File Explorer 0.3; after the Story UI goes the test expects 0.571 and 0.429 (4/7, 3/7)\n- Seen to fail when the fake layout splits the row evenly (received 0.5, 0.5), then pass again: 28 of 28\nReferences: a4e04356b; story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/",
+          "state": "done"
+        },
+        {
+          "text": "(2) and (3) Scenarios name only panes the page has: done in c307224bc, one graph.batch per file, each answered at once\n- Page panes (harness/panes/panes.py, in the app): Story UI, Knowledge Graph app, File Explorer, Content Viewer, Node Editor\n- Choose Panes To Show and Lay Out Panes Under Guidance Panel: pane layout tables name those panes; \"board and graph\" became \"graph and explorer\", \"graph leads the board\" \"graph leads the explorer\", \"board and graph halves\" \"graph and explorer halves\"; three panes on is Story UI 0.3, Knowledge Graph app 0.4, File Explorer 0.3, as the page test sets it\n- Pane glossary line in both files by hand (the sub-epic has no domain-terms field a node tool writes), then graph.synch\n- Every open pane outline (Toggle Fidelities): Story Explorer taken out of the Given and its example row removed\n- A following pane shows what the parent selected: example 3 Knowledge Graph app to Node Editor, 4 File Explorer to Node Editor, 5 Knowledge Graph app to Content Viewer, 8 File Explorer to Knowledge Graph app (the Node Editor edits the node chosen last, node-editor-pane.tsx)\n- Work In A Session, Active session only: the Story Explorer row and the Then of the next scenario name the Node Editor\n- Left for HardenPanes' card ba42939e9b28: the drive-child file's own pane layout table and Story Explorer scenarios\n- validate stories-scenarios: no hit on a changed line; 164 older hits in these five files stay",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "(4) panel-fix-sending.test.ts and panel-panes.test.ts prove the condition each name says: done in eaaaeaafe\n- panel-panes: the fake layout keeps a turn the way the pane layout does; a File Explorer turned on is sent is_on true, the layout is read again, and it then shows on; a turn answered with nothing is not read again and stays off\n- panel-fix-sending: the fake keeps a chosen chat the way FixSending.open_from does; opened from checkout-chat with none chosen shows checkout-chat chosen; with billing-chat chosen already it keeps showing billing-chat; opened from no chat it only reads and shows none\nReferences: space/guidance_panel/app",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched page tests and story tests, commit --only and push: done\n- vitest: toggle-pane-on-or-off (28), select-parent-ui-to-drive-synchronization (6), panel-panes (4), panel-fix-sending (3) pass\n- scripts/test.ps1: toggle_pane_on_or_off, show_guidance_panel_across_the_top, select_parent_ui_to_drive_synchronization story tests pass (3/3)\n- Pushed a4e04356b, c307224bc, eaaaeaafe",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched page tests (npx vitest run <file> in space/guidance_panel/app) and story tests, commit --only and push",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "Increment 1's pane scenarios name only panes the page has, and their tests prove what they say",
+      "is_open": true
+    },
+    {
+      "id": "cb0cfecb6265",
+      "text": "Strategy: bug-fix. Level 2: the person presses this button often and it opens an app they no longer use. The person, 2026-12-17, with a picture of the button drawn as a list of three lines beside an orange square: \"have this buttn openm graph instaf of legacy file app\". First find which button it is (the chat bar's session row in harness/chat-ui/pane/hooks/chat-bar, chat-bar-view.tsx, session-card-view.tsx and fidelity-files-client.ts name the Files app) and say which to the person. Then make it open the Graph app (app.open 'graph') on the same project and chat, with a failing test first, and check it by pressing it. Done when the button opens the Graph app and nothing on the chat bar opens the legacy Files app from that button.",
+      "steps": [
+        {
+          "text": "Find which chat bar button the picture shows and what it opens today, and tell the person which one",
+          "state": "pending"
+        },
+        {
+          "text": "Write a failing test: pressing that button opens the Graph app on the same project and chat",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Change the button to open the Graph app, and remove the call to the legacy Files app from it",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Press the button on the live chat bar and check the Graph app opens",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead",
+      "title": "The files button opens the Graph app, not the legacy Files app"
+    },
+    {
+      "id": "afc4478a5e81",
+      "text": "Strategy: bug-fix. Level 5 (gaps in proof; the rename fix is right). From the review of card ad77b6c4ca31 (279e2bb10, 45c9842ec).\n(1) The stub's `made()` in assign-stories-to-increments.story.ui.test.tsx (about 96-100) removes a story from every other increment on increment.add_story. Read what the real increment.add_story does in the Stories graph code for a story another increment already delivers. If it removes it there, say so beside the stub with the place in the code. If it does not, that is a defect for a person moving a story on the board: make the stub answer as the server does, leave the step failing, and name it for its owner.\n(2) The stub builds a renamed story's path with its own pathOf: take the path from the same rule the graph uses (or a fixture the Python side wrote), so a difference in punctuation fails.\n(3) The steps share one rendered page and one closed()/afterAll: set up per scenario so one early failure does not fail the later steps.\n(4) 'And the increment Find Books keeps its own name' checks only that the name shows: check what the step says.\n(5) vite.config.ts opens server.fs.allow to the whole repository root: narrow it to the story_tests folder the tests need.\nDone: npx vitest run in story_editor and tsc --noEmit clean, or failing only on a named defect; commit only your paths.\nCode area: story_tests/author-story-maps/build-expand-rearrange-and-plan-story-map/assign-stories-to-increments/, cdd_guidance/practices/stories/client/story_editor/.",
+      "steps": [
+        {
+          "text": "Read what increment.add_story and story.rename really do to a story's increments and path in the Stories graph code\n- Increment.add_story (stories/model/story_map.py, about line 1749) takes the story off every increment that delivered it, then delivers it here: the stub was right, and now names it.\n- Increment.remove_story refuses a story the increment does not deliver (Increment._delivered): the stub now refuses too.\n- Paths come from _slug_of = Name.title_slug (harness/annotations/name.py); increments sit at increments/<slug>.",
+          "state": "done"
+        },
+        {
+          "text": "Make the stub answer as the server does: add_story and the renamed path from the graph's own rule, with the code named beside it\n- Stub's titleSlug follows Name.title_slug; checked against Python on punctuated names (Search Books!, Don't Stop, Cafe Books, A/B test_case).\n- Thens compare with the paths Python gives, written out.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Set the page up per scenario, check what 'keeps its own name' says, narrow server.fs.allow to story_tests\n- beforeAll opens each scenario's page after closing what the one before left; with the old movedBy put back, scenario 2's Given still passes.\n- Keeps its own name: the only edit on Find Books is the add, and the map and the page still call it Find Books.\n- fs.allow: the package folder and story_tests/author-story-maps only.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run vitest and tsc in story_editor, commit only my paths and push\n- npx vitest run: 424 pass; tsc clean. Commit a8d96c09a, pushed.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "StoryUI",
+      "title": "The Assign Stories To Increments page test answers as the real server does"
+    }
+  ]
+}

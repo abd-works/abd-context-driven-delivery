@@ -1,0 +1,244 @@
+<mxfile host="CleanEngineering.diagram.drawio">
+  <diagram name="harness/process" id="page-harness-process">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="3096" math="0" shadow="0">
+      <root>
+        <UserObject label="" id="0" cddSourceFormat="markdown" cddSourceDocument="# harness/process&#10;&#10;*LaunchedProcess* is one process CDD keeps under a name, started through the per-user launcher (*OutsideJobLauncher*) outside every chat's Windows job and stopped only as the process it started, *BackgroundStart* and *PythonInterpreter* say how to start one without a console window, *RunningProcess* asks about and ends one by its id, *ExclusivePort* is the one port a server may hold, *CappedLogFile* keeps a log a server or the session writes under a size, so it cannot fill the disk, *LockFile* is a file the operating system locks for one holder at a time, and *ServerDaemon* is the one model of a long-running server that the hook daemon and the cdd server both are.&#10;&#10;- **Purpose:** Start, name, and stop the processes the framework keeps, the same way on Windows and elsewhere.&#10;- **Seam (terms):** LaunchedProcess, OutsideJobLauncher, OutsideJobStartFailed, PidFileUnreadable, BackgroundStart, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart, ServerPortHeldByAnother&#10;- **Dependencies (one-way):** *(none)*&#10;&#10;## LaunchedProcess&#10;&#10;One process CDD keeps under a name, such as a lane's cdd server, its front door, or a test run (`launcher.py`). It starts through the launcher, and its own pid file names the process it started by its id and start time; a stop ends that process and no other.&#10;&#10;+ LaunchedProcess(name: str, pid_file: Path, launcher: OutsideJobLauncher | None = None)&#10;------&#10;+ name: str&#10;+ running: RunningProcess | None&#10;&#09;// the process it started, while that still runs; raises PidFileUnreadable when its pid file holds something else&#10;+ started_with: ProcessStart | None&#10;&#09;// what it last started its process with, as its pid file keeps it; raises PidFileUnreadable when the file holds something else&#10;----&#10;+ start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess&#10;&#09;// raises OutsideJobStartFailed, saying what failed and how to fix it&#10;+ start_again(previous: ProcessStart): RunningProcess&#10;&#09;// starts it as previous started it, with this process's own environment and the changes previous made to its starter's&#10;+ stop(wait_seconds: float): None&#10;---&lt;&lt;starts through&gt;&gt;--&gt; OutsideJobLauncher&#10;---&lt;&lt;keeps in its pid file&gt;&gt;--&gt; ProcessStart&#10;&#10;## ProcessStart&#10;&#10;What a launched process was started with, kept in its pid file so a restart whose new code does not start can start the process it replaced again (`launcher.py`): the command, the folder it ran in, the log its output went to, and its environment as the changes the start made to the starter's own (*EnvironmentChanges*), never the whole environment.&#10;&#10;------&#10;+ command: list[str]&#10;+ folder: Path&#10;+ &lt;&lt; composition &gt;&gt; environment_changes: EnvironmentChanges&#10;+ log_path: Path&#10;&#10;## EnvironmentChanges&#10;&#10;What a start's environment set or changed on top of the environment of the process that started it, and the names it left out of it: all of a start's environment a pid file keeps (`launcher.py`). The starter's own variables, such as a chat's messaging token and its account and organisation ids, stay out of the file, since it is plain text and outlives the process; a start again takes them from its own environment.&#10;&#10;------&#10;+ variables: dict[str, str]&#10;+ left_out: tuple[str, ...]&#10;----&#10;+ {static} from_environment(environment: Mapping[str, str], inherited: Mapping[str, str]): EnvironmentChanges&#10;+ {static} from_fields(fields: dict): EnvironmentChanges&#10;+ fields(): dict&#10;+ applied_to(inherited: Mapping[str, str]): dict[str, str]&#10;&#10;## ChatEnvironment&#10;&#10;The variables Claude Code gives the one chat it runs, such as its messaging token, its session's id and the ids of the account and organisation it works for, as every name that starts with CLAUDE or ANTHROPIC_ but CLAUDE_CONFIG_DIR, the person's own settings folder (`claude_chat_process.py`). A process CDD starts for every chat, such as the cdd server and its front door, runs without them (`left_out_of`), so it never holds one chat's token or ids, and a Claude Code it starts in turn is not taken for that chat's own.&#10;&#10;------&#10;----&#10;+ is_the_chats(name: str): bool&#10;+ left_out_of(environment: Mapping[str, str]): dict[str, str]&#10;&#10;## OutsideJobLauncher&#10;&#10;The per-user CDD launcher (`launcher.py`). A starter no Windows job holds starts the process itself; a starter inside a job, as every chat is, has a scheduled task Task Scheduler runs outside every job start it from a request file in `~/.cdd-launcher`, and waits up to 10 seconds for the answer. The task and its copy of `outside_job_launcher.py` are made by the installer or the first start.&#10;&#10;+ OutsideJobLauncher(folder: Path, task_name: str, python: str | None = None)&#10;------&#10;+ folder: Path&#10;+ task_name: str&#10;----&#10;+ for_this_user(): OutsideJobLauncher&#10;+ ensure(): None&#10;+ start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess&#10;&#09;// raises OutsideJobStartFailed, saying what failed and how to fix it&#10;+ remove(): None&#10;---&lt;&lt;starts with&gt;&gt;--&gt; BackgroundStart&#10;&#10;## BackgroundStart&#10;&#10;The creation flags and window settings that start a background process with no console window, past the process that started it.&#10;&#10;------&#10;+ creationflags: int&#10;+ startupinfo: subprocess.STARTUPINFO | None&#10;&#10;## RunningProcess&#10;&#10;A process by its id, to ask whether it is still running and which ports it listens on, and to end it, such as the server an address file names.&#10;&#10;+ RunningProcess(pid: int)&#10;------&#10;+ pid: int&#10;+ alive: bool&#10;+ started_at: datetime | None&#10;&#09;// when the process started, as the operating system keeps it; the system gives an ended process's id to a later one, so the id together with this time names one process&#10;+ listening_ports: list[int]&#10;----&#10;+ stop(wait_seconds: float): None&#10;&#09;// never signals an id of 0 or this process's own id, so a blank or stale address file cannot end the process that reads it&#10;---&lt;&lt;raises&gt;&gt;--&gt; ProcessNotStopped&#10;&#10;## ProcessNotStopped : Exception&#10;&#10;A process was asked to stop and is still running.&#10;&#10;+ ProcessNotStopped(pid: int, cause: BaseException | None = None)&#10;------&#10;+ pid: int&#10;+ cause: BaseException | None&#10;----&#10;&#10;## StarterBoundJob&#10;&#10;The processes a starter holds to its own life: each process it takes in, and every process those start, is ended by Windows when the starter ends, however it ends, so no child goes on working in a folder the next starter believes is free. Outside Windows it holds nothing.&#10;&#10;+ StarterBoundJob()&#10;------&#10;----&#10;+ take_in(process: subprocess.Popen): None&#10;---&lt;&lt;raises&gt;&gt;--&gt; JobNotMade&#10;&#10;## JobNotMade : Exception&#10;&#10;Windows refused the job object, or refused to put a process in it.&#10;&#10;+ JobNotMade(step: str, pid: int = 0)&#10;------&#10;+ step: str&#10;+ pid: int&#10;----&#10;&#10;## ExclusivePort&#10;&#10;The one port a long-running server of this computer may listen on, claimed by an exclusive bind: two servers cannot both hold one port, and no lock file can promise that once its holder is killed without cleanup.&#10;&#10;+ ExclusivePort(host: str, port: int)&#10;------&#10;+ host: str&#10;+ port: int&#10;----&#10;+ claim(): socket.socket | None&#10;+ holder(): RunningProcess | None&#10;---&lt;&lt;names its holder as&gt;&gt;--&gt; RunningProcess&#10;&#10;## PythonInterpreter&#10;&#10;One Python on this computer.&#10;&#10;+ PythonInterpreter(executable: str | Path | None = None)&#10;------&#10;+ executable: Path&#10;+ windowless: str&#10;+ console: str&#10;----&#10;&#10;## CappedLogFile&#10;&#10;A log file that, once it reaches its size (4 MB), moves its lines to the previous file beside it (`server.log.1`), replacing an older one, so the next line starts a new file. The session log, the hook server's log, and the cdd server's output each keep one.&#10;&#10;+ CappedLogFile(path: Path, limit_bytes: int = LOG_SIZE_LIMIT_BYTES)&#10;------&#10;+ path: Path&#10;+ limit_bytes: int&#10;+ previous: Path&#10;+ is_full: bool&#10;----&#10;+ roll_when_full(): bool&#10;&#09;// a log another process holds open cannot be moved on Windows, so it rolls at the next write or start that finds it free&#10;+ last_lines(count: int): str&#10;&#10;## LockFile&#10;&#10;A file the operating system locks for the one holder that claimed it, naming that holder's process at its start: the install lock of an IDE folder, the lock beside a JSON file several processes change, the start lock of a server, and the claim on the record of test runs. The operating system gives the lock back when its holder's process ends, however it ends.&#10;&#10;+ LockFile(path: Path, wait_seconds: float)&#10;------&#10;+ path: Path&#10;+ wait_seconds: float&#10;+ is_held: bool&#10;+ holder: int&#10;----&#10;+ held(): Iterator[None]&#10;+ claim(): None&#10;&#09;// waits while another holder has the file, then refuses; one holder may claim again, and the file is free once its first claim is given back&#10;+ try_claim(): bool&#10;&#09;// takes the file at once, or answers False without waiting while another holder has it&#10;+ release(): None&#10;---&lt;&lt;raises&gt;&gt;--&gt; LockFileHeld&#10;&#10;## LockFileHeld : TimeoutError&#10;&#10;Another holder kept a lock file for longer than a claim waits for it.&#10;&#10;+ LockFileHeld(path: Path, holder: int, waited_seconds: float)&#10;------&#10;+ path: Path&#10;+ holder: int&#10;+ waited_seconds: float&#10;----&#10;+ message(): str&#10;&#10;## ServerDaemon&#10;&#10;A server that keeps running past the command that started it, on the one port it may hold, with its output in a capped log file: the hook daemon of a checkout and the one cdd server. One start at a time, through a start lock beside the log.&#10;&#10;+ ServerDaemon(port: ExclusivePort, log: CappedLogFile)          abstract&#10;------&#10;+ port: int&#10;+ &lt;&lt; composition &gt;&gt; log: CappedLogFile&#10;+ &lt;&lt; composition &gt;&gt; process: LaunchedProcess&#10;----&#10;+ running(): RunningServer | None          abstract&#10;+ is_running(): bool&#10;+ ensure(): RunningServer&#10;&#09;// starts the server when none answers and waits until it answers, else raises ServerDidNotStart with the log's last lines&#10;+ stop(): None&#10;&#09;// stops the process that answers, else the one it started; never another program's process holding the port&#10;+ restart(): RunningServer&#10;+ spawn(): RunningProcess&#10;---&lt;&lt;starts through&gt;&gt;--&gt; LaunchedProcess&#10;---&lt;&lt;one start at a time through&gt;&gt;--&gt; LockFile&#10;---&lt;&lt;raises&gt;&gt;--&gt; ServerDidNotStart&#10;---&lt;&lt;raises&gt;&gt;--&gt; ServerPortHeldByAnother&#10;&#10;## RunningServer&#10;&#10;A long-running server that answered when asked: its process, the folder it serves code from, the stamp of the code it loaded, and the projects its chats have worked on.&#10;&#10;+ RunningServer(process: RunningProcess, serves: Path | None = None, code: str = &quot;&quot;, projects: tuple[str, ...] = ())&#10;------&#10;+ &lt;&lt; composition &gt;&gt; process: RunningProcess&#10;+ pid: int&#10;+ serves: Path | None&#10;+ code: str&#10;+ projects: tuple[str, ...]&#10;----&#10;+ is_serving(folder: Path): bool&#10;&#10;## ServerDidNotStart : Exception&#10;&#10;A server was started but did not answer within its wait: why says which server, and what it did meanwhile.&#10;&#10;+ ServerDidNotStart(daemon: ServerDaemon, why: str, log_tail: str)&#10;------&#10;+ daemon: ServerDaemon&#10;----&#10;&#10;## ServedAnswers&#10;&#10;The answers the process gives from one checkout's sessions (`answer_reads.py`): none until *CallSessions* begins one.&#10;&#10;+ ServedAnswers()&#10;------&#10;+ current: int | None&#10;----&#10;+ begin(): None&#10;&#10;## LogTimestamp&#10;&#10;The time a session log line, a hook log entry, or a toast is stamped with: a moment in UTC, to the second, such as `2026-11-07T17:30:05Z`, so every log's lines sort and compare alike.&#10;&#10;+ LogTimestamp(moment: datetime)&#10;------&#10;+ moment: datetime&#10;----&#10;+ now(): LogTimestamp&#10;+ read(text: str): LogTimestamp&#10;"><mxCell />
+        </UserObject><mxCell id="1" parent="0" />
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LaunchedProcess&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ name: str&lt;br/&gt;+ running: RunningProcess | None&lt;br/&gt;+ started_with: ProcessStart | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ LaunchedProcess(name: str, pid_file: Path, launcher: OutsideJobLauncher | None = None)&lt;br/&gt;+ start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess&lt;br/&gt;+ start_again(previous: ProcessStart): RunningProcess&lt;br/&gt;+ stop(wait_seconds: float): None&lt;br/&gt;&lt;/p&gt;" link="process-model.md#launchedprocess" id="harness-process--launchedprocess">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="60" y="2126" width="580" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ProcessStart&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ command: list[str]&lt;br/&gt;+ folder: Path&lt;br/&gt;+ environment_changes: EnvironmentChanges&lt;br/&gt;+ log_path: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="process-model.md#processstart" id="harness-process--processstart">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="720" y="2126" width="260" height="110" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;EnvironmentChanges&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ variables: dict[str, str]&lt;br/&gt;+ left_out: tuple[str, ...]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ from_environment(environment: Mapping[str, str], inherited: Mapping[str, str]): EnvironmentChanges&lt;br/&gt;+ from_fields(fields: dict): EnvironmentChanges&lt;br/&gt;+ fields(): dict&lt;br/&gt;+ applied_to(inherited: Mapping[str, str]): dict[str, str]&lt;br/&gt;&lt;/p&gt;" link="process-model.md#environmentchanges" id="harness-process--environmentchanges">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="60" y="2614" width="580" height="142" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ChatEnvironment&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ is_the_chats(name: str): bool&lt;br/&gt;+ left_out_of(environment: Mapping[str, str]): dict[str, str]&lt;br/&gt;&lt;/p&gt;" link="process-model.md#chatenvironment" id="harness-process--chatenvironment">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="60" y="2816" width="360" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;OutsideJobLauncher&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path&lt;br/&gt;+ task_name: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ OutsideJobLauncher(folder: Path, task_name: str, python: str | None = None)&lt;br/&gt;+ for_this_user(): OutsideJobLauncher&lt;br/&gt;+ ensure(): None&lt;br/&gt;+ start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess&lt;br/&gt;+ remove(): None&lt;br/&gt;&lt;/p&gt;" link="process-model.md#outsidejoblauncher" id="harness-process--outsidejoblauncher">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="60" y="2396" width="580" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;BackgroundStart&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ creationflags: int&lt;br/&gt;+ startupinfo: subprocess.STARTUPINFO | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" link="process-model.md#backgroundstart" id="harness-process--backgroundstart">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="60" y="60" width="460" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;RunningProcess&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ pid: int&lt;br/&gt;+ alive: bool&lt;br/&gt;+ started_at: datetime | None&lt;br/&gt;+ listening_ports: list[int]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ RunningProcess(pid: int)&lt;br/&gt;+ stop(wait_seconds: float): None&lt;br/&gt;&lt;/p&gt;" link="process-model.md#runningprocess" id="harness-process--runningprocess">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="700" y="60" width="200" height="142" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ProcessNotStopped&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ pid: int&lt;br/&gt;+ cause: BaseException | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ProcessNotStopped(pid: int, cause: BaseException | None = None)&lt;br/&gt;&lt;/p&gt;" link="process-model.md#processnotstopped--exception" id="harness-process--processnotstopped">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="940" y="570" width="380" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;StarterBoundJob&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ StarterBoundJob()&lt;br/&gt;+ take_in(process: subprocess.Popen): None&lt;br/&gt;&lt;/p&gt;" link="process-model.md#starterboundjob" id="harness-process--starterboundjob">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="60" y="926" width="260" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;JobNotMade&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ step: str&lt;br/&gt;+ pid: int&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ JobNotMade(step: str, pid: int = 0)&lt;br/&gt;&lt;/p&gt;" link="process-model.md#jobnotmade--exception" id="harness-process--jobnotmade">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="90" y="1146" width="240" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ExclusivePort&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ host: str&lt;br/&gt;+ port: int&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ExclusivePort(host: str, port: int)&lt;br/&gt;+ claim(): socket.socket | None&lt;br/&gt;+ holder(): RunningProcess | None&lt;br/&gt;&lt;/p&gt;" link="process-model.md#exclusiveport" id="harness-process--exclusiveport">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="1020" y="60" width="240" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PythonInterpreter&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ executable: Path&lt;br/&gt;+ windowless: str&lt;br/&gt;+ console: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ PythonInterpreter(executable: str | Path | None = None)&lt;br/&gt;&lt;/p&gt;" link="process-model.md#pythoninterpreter" id="harness-process--pythoninterpreter">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="1360" y="60" width="340" height="110" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;CappedLogFile&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ path: Path&lt;br/&gt;+ limit_bytes: int&lt;br/&gt;+ previous: Path&lt;br/&gt;+ is_full: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ CappedLogFile(path: Path, limit_bytes: int = LOG_SIZE_LIMIT_BYTES)&lt;br/&gt;+ roll_when_full(): bool&lt;br/&gt;+ last_lines(count: int): str&lt;br/&gt;&lt;/p&gt;" link="process-model.md#cappedlogfile" id="harness-process--cappedlogfile">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="520" y="724" width="400" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LockFile&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ path: Path&lt;br/&gt;+ wait_seconds: float&lt;br/&gt;+ is_held: bool&lt;br/&gt;+ holder: int&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ LockFile(path: Path, wait_seconds: float)&lt;br/&gt;+ held(): Iterator[None]&lt;br/&gt;+ claim(): None&lt;br/&gt;+ try_claim(): bool&lt;br/&gt;+ release(): None&lt;br/&gt;&lt;/p&gt;" link="process-model.md#lockfile" id="harness-process--lockfile">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="1240" y="1620" width="260" height="190" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LockFileHeld&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ path: Path&lt;br/&gt;+ holder: int&lt;br/&gt;+ waited_seconds: float&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ LockFileHeld(path: Path, holder: int, waited_seconds: float)&lt;br/&gt;+ message(): str&lt;br/&gt;&lt;/p&gt;" link="process-model.md#lockfileheld--timeouterror" id="harness-process--lockfileheld">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="470" y="1940" width="360" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ServerDaemon&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ port: int&lt;br/&gt;+ log: CappedLogFile&lt;br/&gt;+ process: LaunchedProcess&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ running(): RunningServer | None          abstract&lt;br/&gt;+ is_running(): bool&lt;br/&gt;+ ensure(): RunningServer&lt;br/&gt;+ stop(): None&lt;br/&gt;+ restart(): RunningServer&lt;br/&gt;+ spawn(): RunningProcess&lt;br/&gt;&lt;/p&gt;" link="process-model.md#serverdaemon" id="harness-process--serverdaemon">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="780" y="1300" width="300" height="190" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;RunningServer&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ process: RunningProcess&lt;br/&gt;+ pid: int&lt;br/&gt;+ serves: Path | None&lt;br/&gt;+ code: str&lt;br/&gt;+ projects: tuple[str, ...]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ RunningServer(process: RunningProcess, serves: Path | None = None, code: str = &amp;quot;&amp;quot;, projects: tuple[str, ...] = ())&lt;br/&gt;+ is_serving(folder: Path): bool&lt;br/&gt;&lt;/p&gt;" link="process-model.md#runningserver" id="harness-process--runningserver">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="60" y="1300" width="660" height="158" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ServerDidNotStart&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ daemon: ServerDaemon&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ServerDidNotStart(daemon: ServerDaemon, why: str, log_tail: str)&lt;br/&gt;&lt;/p&gt;" link="process-model.md#serverdidnotstart--exception" id="harness-process--serverdidnotstart">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="660" y="1620" width="420" height="80" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ServedAnswers&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ current: int | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ServedAnswers()&lt;br/&gt;+ begin(): None&lt;br/&gt;&lt;/p&gt;" link="process-model.md#servedanswers" id="harness-process--servedanswers">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="1220" y="1300" width="200" height="94" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LogTimestamp&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ moment: datetime&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ LogTimestamp(moment: datetime)&lt;br/&gt;+ now(): LogTimestamp&lt;br/&gt;+ read(text: str): LogTimestamp&lt;br/&gt;&lt;/p&gt;" link="process-model.md#logtimestamp" id="harness-process--logtimestamp">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/process;" vertex="1" parent="1">
+            <mxGeometry x="1480" y="1300" width="200" height="110" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <mxCell id="14" value="running" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=running;exitX=0.3276;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--launchedprocess" target="harness-process--runningprocess" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="250" y="1480" />
+              <mxPoint x="750" y="1480" />
+              <mxPoint x="750" y="910" />
+              <mxPoint x="830" y="910" />
+              <mxPoint x="830" y="260" />
+              <mxPoint x="800" y="260" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="18" value="started_with «keeps in its pid file»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=started_with;exitX=1.0;exitY=0.3418;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0;entryY=0.4909;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--launchedprocess" target="harness-process--processstart" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="15" value="«starts through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6724;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--launchedprocess" target="harness-process--outsidejoblauncher" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="350" y="2350" />
+              <mxPoint x="450" y="2350" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="19" value="environment_changes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--processstart" target="harness-process--environmentchanges" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="850" y="2580" />
+              <mxPoint x="360" y="2580" />
+              <mxPoint x="360" y="2570" />
+              <mxPoint x="350" y="2570" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="16" value="«starts with»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.3276;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--outsidejoblauncher" target="harness-process--backgroundstart" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="250" y="2280" />
+              <mxPoint x="30" y="2280" />
+              <mxPoint x="30" y="180" />
+              <mxPoint x="190" y="180" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="2" value="«raises»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--runningprocess" target="harness-process--processnotstopped" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="730" y="530" />
+              <mxPoint x="1110" y="530" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="6" value="«raises»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--starterboundjob" target="harness-process--jobnotmade" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="5" value="«names its holder as»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.3333;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.65;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--exclusiveport" target="harness-process--runningprocess" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1100" y="310" />
+              <mxPoint x="760" y="310" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="7" value="«raises»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--lockfile" target="harness-process--lockfileheld" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1370" y="1900" />
+              <mxPoint x="650" y="1900" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8" value="log" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.6667;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--serverdaemon" target="harness-process--cappedlogfile" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="980" y="920" />
+              <mxPoint x="660" y="920" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="17" value="process «starts through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6724;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--serverdaemon" target="harness-process--launchedprocess" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="930" y="1560" />
+              <mxPoint x="440" y="1560" />
+              <mxPoint x="440" y="2080" />
+              <mxPoint x="450" y="2080" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="10" value="«one start at a time through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.7333;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--serverdaemon" target="harness-process--lockfile" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1000" y="1580" />
+              <mxPoint x="1370" y="1580" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="11" value="«raises»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.2667;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--serverdaemon" target="harness-process--serverdidnotstart" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="860" y="1580" />
+              <mxPoint x="800" y="1580" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="12" value="process" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--runningserver" target="harness-process--runningprocess" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="350" y="830" />
+              <mxPoint x="490" y="830" />
+              <mxPoint x="490" y="240" />
+              <mxPoint x="800" y="240" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="13" value="daemon" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=daemon;exitX=0.6667;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-process--serverdidnotstart" target="harness-process--serverdaemon" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="940" y="1510" />
+              <mxPoint x="930" y="1510" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      <mxCell id="harness-installation--installlock" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: harness/installation»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;InstallLock&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="970" y="1940" width="300" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="harness-installation--installalreadyrunning" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: harness/installation»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;InstallAlreadyRunning&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path&lt;br/&gt;+ holder: int&lt;br/&gt;+ waited_seconds: float&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="430" y="2210" width="420" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="harness-installation--jsonfilebusy" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: harness/installation»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;JsonFileBusy&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ file: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="950" y="2210" width="360" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="harness-hooks--hookdaemon" value="&lt;p style=&quot;margin:0px;margin-top:2px;text-align:center;font-size:10px;&quot;&gt;&lt;i&gt;«from: harness/hooks»&lt;/i&gt;&lt;/p&gt;&lt;p style=&quot;margin:0px;text-align:center;&quot;&gt;&lt;b&gt;HookDaemon&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ repo: Path&lt;br/&gt;+ toolsets: RepositoryToolsets&lt;br/&gt;+ address: HookDaemonAddress&lt;br/&gt;+ address_file: HookDaemonAddressFile&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;dashed=1;dashPattern=8 8;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="240" y="1620" width="300" height="142" as="geometry" />
+        </mxCell>
+        </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -14,14 +14,12 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- FileExplorerView: the Files app as the File Explorer pane (harness/files_app/app/files/files-page-view.tsx FilesHeadView, FormatAlignmentView, ViolationsPanelView, and files-graph-view.tsx): its title and where the files are, the scope toggles, Cross-file, the theme, Diagnose, a violations panel when a file's menu opened one, the file bar and folder tree, then the Knowledge Graph app's practice trees behind the node filter's Filters toggle. As a pane it leaves out the stage, practice and format toggles, Rules, Send fixes directly, its failure band and its sync bar -->
+<!-- FileExplorerView: the File Explorer pane, once the Files app (space/guidance_panel/app/file-explorer/: files-head-view.tsx FilesHeadView, format-alignment-view.tsx FormatAlignmentView, violations-view.tsx ViolationsPanelView, and files-graph-view.tsx): its title and where the files are, the theme, Diagnose, a violations panel when a file's menu opened one, the file bar and folder tree, then the Knowledge Graph app's practice trees. As a pane it leaves out the stage, practice and format toggles, which files it lists (All files, Session files, Changes), Rules and Cross-file, Send fixes directly, and its failure band: the guidance panel draws them for every pane -->
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
 <div style="display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; color: #E8E8ED">FILE EXPLORER</span>
 <span style="color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{subject}}</span>
 <span style="flex-grow: 1"></span>
-<span role="group" aria-label="Files listed" style="display: flex; border: 1px solid #2A2A2A; border-radius: 4px; overflow: hidden"><span title="All files" style="{{scopeAll}}">All files</span><span title="All session files" style="{{scopeSession}}">▤</span><span title="This session" style="{{scopeWork}}">Δ<sup>{{workCount}}</sup></span></span>
-<span title="Only the rules that link files and practices" style="{{crossStyle}}">Cross-file</span>
 <span title="Light look" style="color: #9B9BA8; padding: 0 4px">☀</span>
 </div>
 <div style="display: flex; align-items: center; gap: 6px; font-size: 11px">
@@ -33,11 +31,11 @@ body{margin:0}
 </sc-if>
 <div style="display: flex; flex-direction: column; gap: 0; min-width: 0">
 <sc-for list="{{rows}}" as="line" hint-placeholder-count="4">
-<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span aria-label="{{chip.label}}" style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
+<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><sc-if value="{{line.hasStatus}}" hint-placeholder-val="{{false}}"><dc-import name="NodeStatusView" status="{{line.status}}" hint-size="96px,16px"></dc-import></sc-if><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span aria-label="{{chip.label}}" style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
 </sc-for>
 </div>
 <div style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #2A2A2A; padding-top: 4px; font-size: 11px">
-<span style="display: flex; gap: 6px; align-items: center"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; color: #E8E8ED">KNOWLEDGE GRAPH</span><span title="The node filter: node types and connectors" style="color: #9B9BA8">▶ Filters</span></span>
+<span style="display: flex; gap: 6px; align-items: center"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; color: #E8E8ED">KNOWLEDGE GRAPH</span><span title="The connectors the trees show" style="color: #9B9BA8">▶ Filters</span></span>
 <sc-for list="{{trees}}" as="tree" hint-placeholder-count="2"><span style="{{tree.style}}">▸ {{tree.name}}</span></sc-for>
 </div>
 </div>
@@ -46,7 +44,7 @@ body{margin:0}
 // The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
 // colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
 // changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
-const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894", "TDD": "#FFD93D", "Perf": "#FF8C42"}};
 const LINE_LOOK = { '': ('color: ' + BRAND.text + ';'), chg: ('color: ' + BRAND.accentSoft + ';'), bar: ('color: ' + BRAND.text + '; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 ' + BRAND.accentSoft + ';'), sel: ('color: ' + BRAND.light.surface + '; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 ' + BRAND.accentDeep + ';'), new: ('color: ' + BRAND.success + '; background: rgba(34,197,94,0.10);'), gone: ('color: ' + BRAND.muted + '; text-decoration: line-through;'), open: ('color: ' + BRAND.text + '; background: ' + BRAND.raised + '; box-shadow: inset 2px 0 0 ' + BRAND.accent + ';'), menu: ("color: " + BRAND.muted + "; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;"), ro: ('color: ' + BRAND.muted + '; font-style: italic;'), edit: ('color: ' + BRAND.text + '; border: 1px solid ' + BRAND.border + ';'), comment: ('color: ' + BRAND.text + '; background: rgba(245,158,11,0.10);'), refused: ('color: ' + BRAND.error + '; background: rgba(239,68,68,0.10);'), hit: ('color: ' + BRAND.text + '; background: rgba(229,83,26,0.10);'), dim: ('color: ' + BRAND.muted + '; opacity: 0.5;'), warn: ('color: ' + BRAND.warning + '; background: rgba(245,158,11,0.10);'), err: ('color: ' + BRAND.error + '; background: rgba(239,68,68,0.10);') };
 // The mark the Knowledge Graph app draws before a node of each kind (harness/graph/app/labels/kind-mark.tsx), in place of a
 // chip naming the kind in words, so the mockup shows the icons the app shows.
@@ -122,7 +120,7 @@ function plainRow(paneKind, l, colors) {
     chips: (nodeKindOf(l.chips) ? l.chips.slice(1) : l.chips).map(treeChip),
   };
 }
-// A line of the File Explorer as the Files app draws its folder tree (harness/files_app/app/files/files-page-view.tsx,
+// A line of the File Explorer as it draws its folder tree (space/guidance_panel/app/file-explorer/file-list-view.tsx,
 // files.css): a folder is ▾ or ▸ in grey, 📂 or 📁 and its name, mono and a little bold; a file is 🗎 in grey and its
 // name in mono; each level one step in, with a thin line down its left; the open file framed in orange (the app's select blue is not an abd.works colour) on the
 // surface; a changed file or folder orange and bold. Folders, then files, as the session lists them: no chips.
@@ -184,23 +182,21 @@ function fileBarRow(l, colors) {
     chips: l.chips.map(toggle),
   };
 }
+// Each row's node status beside its chevron, drawn by NodeStatusView the same way in every pane: the status the page
+// read from the queue for the row's node path, when the row names one
+const withStatus = (rows, lines) => rows.map((r, i) => Object.assign({}, r, { hasStatus: !!(lines[i] && lines[i].status), status: (lines[i] && lines[i].status) || {} }));
 class Component extends DCLogic {
   renderVals() {
     const lines = this.props.lines || [];
     const kind = this.props.kind || '';
     const colors = BRAND.practices;
     const head = this.props.head || {};
-    const scope = head.scope || 'session';
-    const on = ('padding: 0 6px; color: ' + BRAND.text + '; background: ' + BRAND.raised + ';'), off = ('padding: 0 6px; color: ' + BRAND.muted + ';');
     const violations = head.violations || null;
     return {
       subject: head.subject || 'abd-cdd · graph-fixes',
-      scopeAll: scope === 'everything' ? on : off, scopeSession: scope === 'all' ? on : off, scopeWork: scope === 'session' ? on : off,
-      workCount: head.workCount == null ? 0 : head.workCount,
-      crossStyle: ('border-radius: 4px; padding: 0 6px; border: 1px solid ' + BRAND.border + '; color: ') + (head.crossFile ? (BRAND.text + '; background: ' + BRAND.raised + ';') : (BRAND.muted + ';')),
       diagnose: head.diagnose || 'Diagnose', alignment: head.alignment || '',
       hasViolations: !!violations, violationsTitle: violations ? 'Violations of ' + violations.path : '', violations: violations ? violations.rules : [],
-      rows: lines.map((l, i, all) => l.bar ? fileBarRow(l, colors) : isFileTreeLine('files', l) ? fileTreeRow(l) : plainRow(kind, l, colors)),
+      rows: withStatus(lines.map((l, i, all) => l.bar ? fileBarRow(l, colors) : isFileTreeLine('files', l) ? fileTreeRow(l) : plainRow(kind, l, colors)), lines),
       // the Knowledge Graph app beside the list: a tree per practice the panel has on, in its colour
       trees: (head.practices || ['Stories', 'Clean Engineering']).map(name => ({ name, style: 'padding-left: 4px; border-left: 3px solid ' + (colors[name] || BRAND.muted) + ('; color: ' + BRAND.text + ';') })),
     };

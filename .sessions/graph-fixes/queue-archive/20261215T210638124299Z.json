@@ -1,0 +1,714 @@
+{
+  "chat": "23a782dc-4b59-4765-ac79-937b7136c5e1",
+  "taken_off": "2026-12-15T21:06:38.124299+00:00",
+  "prompts": [
+    {
+      "id": "ff425e327432",
+      "text": "Split from 2463e4ae1aea. Turn an outline back into a plain scenario, in the scenarios file and the story test code. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "After card 934afc5ccc2b's check before a write. Find what already works: scenario.make_plain in the scenarios file, the Python, TypeScript and JavaScript story tests and a fresh read of the graph, each also as the first call of a fresh server. Only read so far, no file changed: Scenario.make_plain (stories/model/story_map.py, near line 2347) refuses an outline with examples left and a scenario that is no outline; the code side is examples_written_in_code, then parent.runs_lacking_put_in_code. One example covers it (every_fact_edits_spec.py, near line 105). An outline written in all three languages to try it on: \"Add some copies\" in fixtures/edited_bookshop.py. A session's graph opens by names only, so an edit that works after a whole read can fail as a first call.",
+          "state": "done"
+        },
+        {
+          "text": "Each fault found shown by a failing example, then fixed; pushed",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: after an outline is made a plain scenario, do the scenarios file, each story test and a fresh read of the graph hold the same scenario, with the code people wrote kept, or is it told what could not be written?",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Scenario back from outline"
+    },
+    {
+      "id": "874de10e2837",
+      "text": "Split from 3612f27dce87. An example table's columns: new, rename, move, remove, in the scenarios file and story test code. Failing spec first; each edit under its time target (5 s, batch 10 s). After the install.",
+      "steps": [
+        {
+          "text": "Find what the column tools write today (new, rename, move, remove), on an outline's table, a story's shared table and a table under a group: in the scenarios file, the Python, TypeScript and JavaScript story tests, and a fresh read of the graph",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "stories-acceptance-tests"
+            ]
+          }
+        },
+        {
+          "text": "Each missing or wrong column edit shown by a failing example, then written: a step's own table left alone, the cells and the steps that name the column kept in step, and what a story test still uses told; pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Independent judge: after each column edit, do the scenarios file, each story test and a fresh read of the graph hold the same table, with the code people wrote kept, or is it told what could not be written?",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Example table column tools"
+    },
+    {
+      "id": "2ddc36cd2d89",
+      "text": "Split from 3612f27dce87. An example's links (demonstrates, retrievedUsing, refersTo) through link/unlink, and a step's domain term linked without retyping the step. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Find how a scenarios file, the story tests and the graph write an example's links (demonstrates, retrievedUsing, refersTo) and a step's linked terms today, and what link, unlink and relink do with each",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ]
+          }
+        },
+        {
+          "text": "Link, unlink and relink an example's class and the example a cell names, and a step's term without retyping the step: each shown by a failing example, then written; pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Independent judge: after each link edit, do the scenarios file and a fresh read of the graph hold the same links, with every other word and link of the row or step as it was?",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Example and step links"
+    },
+    {
+      "id": "9d08cfbe8d98",
+      "text": "Split from 3612f27dce87. move_under for story, scenario, step and example, into an empty parent or the last place, in every format that holds the node. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Every move tool for stories nodes (story, scenario, step, example, epic), shown by failing examples, then written; pushed. step.remove and 49 other edits work in a worktree session (492a0e913); old log entries with whole paths are read right",
+          "state": "done"
+        },
+        {
+          "text": "A rename or a move of an epic, a story or a scenario leads every link to its files along, in every markdown file, the links to its heading too; epic.move_under no longer stops on an examples table with a linked heading (bfe9da036). A map edit looks for no story file on disk (a08ee74cf)",
+          "state": "done"
+        },
+        {
+          "text": "Pushed, 516deef6c, failing examples first. (1) story.change_kind and story.change_actor keep the heading's link to the scenarios file (links.py linked_as_read, used by OutlineLines in map_reading.py); the same loss was found and fixed for a renamed Story, Sub-epic or Scenario heading of a scenarios file (14 Story headings here carry a link; nodes.py heading_written). (2) An Evidence table (239 here, none as a list) and Evidence as lines of text (9) are read as their rows or lines and written back in the same form; the words above a Domain terms list (9 here) are kept, where any edit lost them (story_notes.py NotesListing). Epic and increment headings: no other loss (an epic has no actor or kind; no increment heading carries a link). Looked back: the change logs hold no evidence or domain_terms edit; one change_actor (main change log, position 1904, 2026-12-14) dropped the link of Move Work Forward On Board \u203a Guide Work Through Practices On Board \u203a Work Out Session Areas From Graph (story-map.md line 542): told the lead, not restored. Examples: story_notes_spec.py, outline_node_lines_spec.py, scenario_spans_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "Dead links and slow notes edits, pushed. (1) The two links of .context/review-work-in-board-files-scenario-realization.md to the old move-work-forward-on-session-board folder now go to move-work-forward-on-board, through epic.move_story_tests with the old path (84767c113). Together with 68d57bec4 that leaves no dead markdown link to either old folder outside .sessions and the fixture map. The server's graph held the story map from before the merge, with the epic under its old name, until graph.refresh was called (reported to the lead). (2) A notes, kind or front-matter edit of a story whose story test has no comment line that says \"Story:\" (167 of 269 story tests here) waited in the change log. It now writes that line, with what describes the story, just above the block (section_in_code.py _described; story_test_unnamed_story_spec.py; 22c7cb953)",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: after a node is renamed or moved, do the scenarios file, each story test, the drawings, every link of other files and a fresh read of the graph hold it there, with no code or words lost?",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] Found by Graph on 2026-12-15: graph_reading_spec.py line 367, the story map refresh that renames Pay For Order to Pay For The Order, read no story test. It now passes: 51 of 51 examples, three runs at 22c7cb953, with no change of mine. It most likely passes since Graph's 7e4c692ca, which took read_first off StoriesReading.",
+          "state": "done",
+          "title": "Story map refresh after a rename fails on main"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Move under for stories nodes"
+    },
+    {
+      "id": "c74e2b8bd3a3",
+      "text": "Split from 3612f27dce87. The story map drawio and whiteboard written for a story's kind and actor and an increment's stories (writes_edit_in answers not_yet today). Drawings hold epics, stories and increments only. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Put back the scenarios-file link on the heading of Work Out Session Areas From Graph in .context/story-map.md through the Stories node tools. No branch's history ever held the link (lost at main change log position 1904, a change_actor, before any commit). The relink on a heading edit is ea481c6a0 (_heading_linked), which the served server (6ae9d3361) lacks. The person approved waiting (2026-12-15). Retried story.change_actor(actor=Agent) after the approval: it still wrote nothing. Once the server serves ea481c6a0 or later, make the same call and check line 542 has the link.",
+          "state": "done"
+        },
+        {
+          "text": "Put back the scenarios-file link on the heading of Work Out Session Areas From Graph in .context/story-map.md through the Stories node tools. Found: no branch's history ever held the link on this heading (main, origin/main, graph-ui all show it unlinked); it was lost at main change log position 1904 (change_actor) before it was committed. The relink on a heading edit is ea481c6a0 (_heading_linked, card c5873405647e), which the served server (6ae9d3361) lacks: story.change_actor(actor=Agent) ran and wrote nothing. Waits on the server serving ea481c6a0; then the same call relinks it.",
+          "state": "in_progress"
+        },
+        {
+          "text": "Read the code where writes_edit_in answered not_yet for a story's kind, actor and an increment's stories: already done by the previous robot in 1aa48a5ac (StoryNode.writes_edit_in answers DRAWN_AGAIN for them)",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec, then drawio and whiteboard written for kind, actor and increment stories under 5 s: done in 1aa48a5ac; drawn_edits_spec.py passes again on this branch, 7 examples in 1.2 s, including 'each edit within 5 seconds'",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "About 55 boxes of .context/story-map.drawio had no link: found they were leftover cards of stories no longer on the map (61 unlinked at 1b9979b54); 0b16f11d6 (card c5873405647e) took off 58 of them, and the redraws since kept the rest linked. Now every epic, sub-epic and story box links (1049 links), except Commit Work, a story folded into Push on 2026-12-10: taken off in 052520567, every other cell kept. A render keeps a cell only the drawing holds by design (render-keeps-every-line), so such cards come only from removals made outside story.remove, which takes its cells off. One drawing link differs from its map heading: Change Story Map With AI's heading links a scenarios file that holds no story of that name, so the drawing links the map heading. The whiteboard holds no links.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map"
+            ],
+            "formats": [
+              "drawio"
+            ],
+            "actions": [
+              "render"
+            ]
+          }
+        },
+        {
+          "text": "Commit, merge origin/main, run touched specs, push to origin graph-fixes, report: 052520567 pushed (origin/main already merged); drawn_edits_spec.py passed. Step 1 still waits on the server serving ea481c6a0.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Story map drawings for kind and actor"
+    },
+    {
+      "id": "1d425694db9c",
+      "text": "Split from d0fcc70b5ec0. Relationships (composition, aggregation, association, cardinality) and dependency arrows through link/unlink, on the card, drawio and whiteboard. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Find what each tool does today: the card and the code are written right, but for an arrow given other words to the same class; the draw.io drawing and the whiteboard kept an arrow's old kind and words, and kept an arrow whose relationship is gone",
+          "state": "done"
+        },
+        {
+          "text": "Count: 218 compositions, 171 associations, 12 aggregations, 699 dependency arrows on 59 cards; of the 624 arrows of this repository's 42 class drawings 24 join classes no longer related, 15 say old words, 9 are of the wrong kind",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples in class_parts_drawn_spec and class_facts_spec, then the fix in the two drawing writers and class_parts.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Touched specs and DDD's pass (24 files), one edit of each kind answers in 0.3 to 0.9 s, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Judge's three faults of 2026-12-15, all fixed and pushed. 1) A relationship of a property its code shows by a getter: the card took it, then the code refused it and the edit held back the file. Now the card alone keeps it, named by card or code; with no card it is refused before anything is written (0ca934a9c; examples in class_facts_spec). 2) Arrows lost on drawing again: fixed by the robot before the restart (ff5302922, 591d1379e, 193115d1a, 0d7502a3f). All 42 class drawings drawn again in memory: no arrow lost that a card still says, the four named by the judge among them; the only arrows taken off are ones the cards no longer say. 3) Session's six operations below a dependency are read (bd46b5a93; FidelityGuidance's card set right in 295696507).",
+          "state": "done",
+          "title": "Judge: arrows lost when drawn again, and silent blocked code"
+        },
+        {
+          "text": "Independent judge, second look: after each relationship and dependency edit, a getter's included, do the card, the code, the class drawing and the whiteboard agree with a fresh read, and does drawing a class drawing again keep every arrow its card still says?",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class drawings",
+      "title": "Class relationship links"
+    },
+    {
+      "id": "c82c74dccd13",
+      "text": "Split from d0fcc70b5ec0. Concepts, the responsibility bullets that group members: new, rename, move a member into one, remove, on the card, drawio and whiteboard. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Find what each concept tool does today and count: 44 concepts on 19 class cards here, 43 named as a responsibility bullet, and no production code writes concept comments, so an edit on most real cards failed in code, left the old name in the bullet, or could not be written",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples in class_facts_spec and class_parts_drawn_spec, then the fix in class_parts.py, concepts.py and base_class_model.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Touched specs and DDD's pass (21 files), edits answer in 0.2 to 1.7 s, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Judge's three faults of 2026-12-15. 2) Fixed before the restart (ac3fca29b): a first concept taken off leaves its members where they stood. 3) No longer happens (fixed with 12fe173cf, members read below an arrow under an operation and below its rules): the judge's example, Credentials' requirements and set-new-password, moves each member with its calls and its note, once; every one of the 37 classes of test-area/pml-web's domain model given a concept of every second member keeps each note line the same number of times, and 36 leave the graph as a fresh read. Left, rare: Line, the one card with operations above its `----`, holds the members of a concept in another order until the next read; Cart, whose operations carry a description after a dash, refuses new_concept by name and changes nothing. 1) Not reproduced: new_concept written by card or by code, in Python (a decorated operation under a comment, a getter, properties its constructor sets) and TypeScript, is read back as the graph holds it. Needs the judge's call that shows it.",
+          "state": "done",
+          "title": "Judge: concepts in code, their place, and copied notes"
+        },
+        {
+          "text": "Independent judge, second look: after each concept edit, do the card, the code, the drawings and a fresh read agree, with every note and call kept once in place? For fault 1 (a concept comment written where the code's reader does not find it), give the call and the file that show it, since it could not be made to happen.",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class drawings",
+      "title": "Class concepts tools"
+    },
+    {
+      "id": "41df9d427edb",
+      "text": "Split from d0fcc70b5ec0. Invariants on an operation or property: new, change, remove, on the card, drawio and whiteboard. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Find what each invariant tool does today on the card, the code, the draw.io drawing and the whiteboard, and count how many operations with invariants on their card are declared by code",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples for what is missing and used, then the fix",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs and DDD's of the same edits, time one edit of each kind, commit and push",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Judge's verdict 2026-12-15: passes on class cards, fails on the DDD domain model. domain-class.new_invariant, edit_invariant, remove_invariant and link on Credentials fail with \"AttributeError: 'NoneType' object has no attribute 'formats'\" and change no file. Cause: span_is_card in cdd_guidance/practices/ddd/model/building_blocks.py asks a class that has no practice yet. By the code, all 50 classes of that model.",
+          "state": "done",
+          "title": "Judge: invariants and links fail on every DDD class"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class drawings",
+      "title": "Invariant tools"
+    },
+    {
+      "id": "b87917ef2e1a",
+      "text": "The person, 2026-12-15: \"once we have read a graph the violations, measurements etc and there calculatrins should be cached and loaded! if a file is changed then updaste the cche. if this isnt how it works leave it for now unless thats a simple change and add to backl,og\", and \"make sure i get a review notificatin / dedcions noitif\". Today a full check is saved as the whole graph (284 MB, of which the violations are 11 MB) and nothing loads it after a restart until another full check. Graph robot, after the page opens by names and a story opens fast: look for a few minutes whether keeping the violations by file, with each file's content hash, is a small change on WholeCheck.tell_names and the saving. If it is, build it, failing example first. If it is not, say why in a few lines and it stays on the Backlog (small-optimizations-for-later.md, last heading). Say the same of the measurements. The lead then tells the person with a notification, whichever way it went.",
+      "steps": [
+        {
+          "text": "Look whether it is a small change, for violations and for measurements, and tell the lead",
+          "state": "done"
+        },
+        {
+          "text": "Build it if it is small, failing example first; otherwise leave it on the Backlog with the reason",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Do violations already found show as soon as you open the graph page after a restart? If it was not built: is it right to leave it on the Backlog, for the reason given? The lead fills in the result here and sends you a notification.",
+          "state": "pending"
+        },
+        {
+          "text": "The judge's three faults at 7b16f601a. 1. A finding of a rule that reads other files shows as not checked once such a file changes: today a new spec calling HeldForAnswer.drop leaves operation-has-a-proving-test on it, and a deleted spec leaves an operation passing. 2. After a node tool's edit the edited class shows its rules as not checked, as after a change by hand. 3. The 142 checked files that say not checked after a restart (124 story tests, 10 of Clean Engineering, 8 of BDD) keep what was found. Small: the server log says when found.jsonl is cut short, and it is written soon after a whole check. Failing examples first; pushed.",
+          "state": "done",
+          "title": "Found violations are never shown as current when they are not",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Done in 953a911a4 (pushed): a file the whole check read that the graph opened by names does not list counts as changed only when its content differs, and as gone only when it is gone from disk (FilesSinceCheck._changed). Examples in files_since_check_spec.py, passing on graph-fixes at cf35850e1.",
+          "state": "done",
+          "title": "Judge: unchanged files count as changed"
+        },
+        {
+          "text": "Done in e0b9f6342 (pushed). 1) After a class tool's edit, the next view of the class reads its file again, so its measures count what the edit added (GraphReads.written_by_edit, _read_written_again). 2) A rule of a node shows as not checked once a file holding a node linked to it changed since the whole check, marked by what the node links with rather than by a list of rule names (WholeCheck._linked_files). Examples in files_since_check_spec.py, passing at cf35850e1.",
+          "state": "done",
+          "title": "Judge: old measurements and passing rules after an edit"
+        },
+        {
+          "text": "Done in b72cfd5e2, then reworked by efe878f85 (pushed): a validate adds what it found to found.jsonl as it ends (WholeCheck._keep_checked, then KeptFindings.add, which writes only the files it checked), so a killed server keeps its findings. Example \"what a validate of named files found, after the server was killed\" in whole_check_spec.py. Also fixed in cf35850e1: the first check, which writes found.jsonl, logged \"cannot be read whole\" because the file was not there yet. Example in kept_findings_spec.py. All three specs pass.",
+          "state": "done",
+          "title": "Judge: a whole check is kept only at a clean stop"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Violations already found show at once when the graph opens, also after a restart"
+    },
+    {
+      "id": "1a9077e4d971",
+      "text": "Split from card 300fb6bcbc31. All fail on main without anybody's uncommitted work. For the five of part 2, see in git when each began to fail before changing anything there; if another robot's change did it, tell the lead, who passes it on.\n1) Two failures in story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.py, which the graph opened by names broke: \"A block edit of a realization ... | removes | context that an edit is withdrawn\" (the graph does not place each node of both files as a fresh read of both does), and \"A practice that cannot write code yet fails loudly and keeps the change\" (its context.move_before call on the realization fails; read the error text first).\n2) Five under story_tests/interact-with-generated-content-using-guidance-panel/: three in filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns (the rules of LERN's Domain tier are missing on Ticket in ticket.ts), and two in filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui (the connectors offered for operations lack invokedBy, and returns).\nThe Graph robot is changing cdd_guidance/practices/clean_engineering/reading/graph_reading.py, harness/graph/graph.py, graph_reads.py, practice_reading.py and BDD's graph_reading.py at the same time: keep changes there small, and push them.",
+      "steps": [
+        {
+          "text": "Run the seven failing examples and read why each fails. Found: the two of write-node-edit-to-code pass again since other pushes; two others failed there since 51c7a4834 (a renamed story moves its folder). Toggle overlays fails since 3d4f9391b, the connectors since 1935bd539.",
+          "state": "done"
+        },
+        {
+          "text": "Fix write-node-edit-to-code at its cause; a screen renamed on a graph opened by names left its view under LERN with the old name, fixed too; pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Fix the five of the guidance panel: after an overlay was chosen a page listed no class of any file; the connectors offered are those of the files read; pushed, e113c6109 and 2820f71a8. Run again on main at e9780482a after the restart: all five files pass (18 examples, 4.3 s)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "Seven story examples that fail on main pass again"
+    },
+    {
+      "id": "1032736f2259",
+      "text": "Split from card 300fb6bcbc31, its part 2 and its interruption. Since 4759b6a34 GraphBuild.run always reads in the server. Search every name for callers before deleting it, the specs and story tests included.\nDelete: harness/graph/graph_worker.py, idle_worker.py, and views_first.py where no caller is left; in graph_build.py _run_apart, WorkerBuild, HeldAnswer; KeptWorkerProcess in harness/agent_tools/worker_process.py; GraphReads.warm_worker, catch_up, read_landed, _landed_kept; SessionGraph._worker_warmed; PracticeReading's warm hook; the `put_off` answer in files_app/app/files/file-menu.ts if nothing sends it; changes_kept in practice_reading.py and graph.py, which no practice uses since 9e3202160 (check); their specs; with a decision record, harness/graph/.context/cdr/0008.\nKeep: the render worker and WorkerProcess, open_saved and SeedGraph (WholeCheck._opened in harness/graph/whole_check.py calls them), the saved graph file and its manifest, PutOffSave with once_written, PutOffReads unless Story tests gets a replacement, the rules batches, and what WholeCheck uses. Keep the examples of idle_worker_spec.py (10 fail on main) whose behaviour is still in use.\nAlso named outside harness/graph: watched_work.py (written_targets, stop_worker), server_watch.py (the sentence \"The graph's worker processes stand outside it.\"), harness/mcp/.context/module-context.md line 18, mcp-model.md line 327, build.stop_worker() in class_edit_behind_drawing_heavy_spec and class_edit_budgets_heavy_spec, space/session/session_graph.py, space/session/spec_support/kept_workers.py, whole_check.py, unsaved_graphs.py, graph_practices.py, graph_synch.py (apart=answers_a_chat()), board_tools_examples.py, call_outcomes.py, find_and_fix_performance_misses_story.test.py, the hold_work_to_performance_targets story files, performance_graph_heavy_spec.py. Push the server_watch.py and watched_work.py lines in a commit of their own and tell Story tests (a10626c3b18706af8), which also keeps harness/graph/seed_graph.py and GraphReads.open_saved, _open_seeded, _starts_from and _seed_differences. The Graph robot edits graph_reads.py and graph.py at the same time: push small commits.",
+      "steps": [
+        {
+          "text": "Reviewed before the first change: harness/graph and harness/mcp module-context.md, graph-populate-model.md, cdr 0001, 0003 and 0005, and every story that names the worker. They still describe a worker process: module-context.md lines 2 to 6 and 81, cdr 0001 and 0003 (cdr/0008 replaces both). Pushed, 31ca1a1ea: PracticeReading.changes_kept and Graph._changes_kept are gone. Stays: the put_off answer in file-menu.ts, since ChangedArtifact.put_off (space/session/validation/changed_artifact.py) still sends it; it has nothing to do with PutOffReads.",
+          "state": "done"
+        },
+        {
+          "text": "Pushed, b6e774e43: the reads after a start that do nothing on a graph opened by names are gone (GraphReads.warm_worker, catch_up, read_landed and helpers; CheckoutCommits, landed_at, written_last_first; warms_caches_with; BuildTask.warms and GraphBuild.warming; RULES_OF_READ_FILES_NOT_YET_RUN; SessionGraph._worker_warmed, _caught_up, _open_in_a_live_chat, _WORKER_WARMS), with their examples and catch_up_after_restart_heavy_spec. Kept run_rules_batch_not_yet_run and the \"read\" kind of RulesBatchNotYetRun, which RulesLeft uses. Left: three lines of the GraphReads card (graph-model.md 123-125, read_landed, _landed_files, _landed_kept): ooad-class.remove_member refuses them (\"MemberNotOnClass: GraphReads holds no property or operation at 'read_landed'\") once the code is gone; reported to the lead. Lesson for steps 3 and 4: remove a member that the card names with the tool first.",
+          "state": "done"
+        },
+        {
+          "text": "The reads put off until after an answer are gone, as the person answered (step 6): pushed 3eed534e8 and 9f9278bb9 (PutOffReads, read_later, save_caught_up, _saved_by_worker, tell_no_space, SaveTurns, DDD's _settled, their specs and heavy specs). Kept PutOffSave with once_written",
+          "state": "done"
+        },
+        {
+          "text": "The worker itself: pushed ea79934b4, 5b4d50e8f, f674124a5, a5ec8c3cf (watched_work and server_watch), 4ce1636fc (memory stories), 5c8ceb5c0 (cdr/0008). Then the apart flag that chose the worker, which selected nothing (454595f61, about 75 files, 29 unit spec files pass); ViewsFirst off graph-populate-model through ooad-class.remove (6c38f0e0d); module card (8492b9d8c); the two kept-worker heavy specs (b30d9ffa8); comments (f8d0ce94b). Left for the lead: the GraphReads card of graph-populate-model.md still lists apart and members gone long ago, and ooad-class.remove_member finds no GraphReads class in that file",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, on whether a call should read every changed file first or keep the put-off reads: \"what worker code works are killed! you read nodes you need until you need them (eg cross file violations done during hardening)\". So: the worker processes are gone; remove what served them, the put-off reads included. A call reads only the nodes it needs, when it needs them; cross-file violations are checked at hardening.",
+          "state": "done",
+          "title": "Remove put-off reads too: read nodes only when needed"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "The graph's worker code that nothing calls is gone"
+    },
+    {
+      "id": "8f6e2ceaf242",
+      "text": "Asked by the graph-ui chat on 2026-12-15 for its card 7b577c6c43cc, Edit Node In Practice Explorer; the person asked there that a node's values show as plain labels they click and edit in place. The page can save a field but nothing tells it what stands there now, so it shows empty boxes. Checked by the lead: graph.return_nodes gives a story's lines, links and rules but not its actor, kind or description, and no other call was found; look once more before building.\n\nFor one selected node, answer each property a person can change, with: its name; its current value; whether it was read, so that an empty value is told apart from one not read yet; the choices where they are fixed, such as a story's kind; and the tool that writes it, because some are written by edit_field and some by a tool of their own (story.change_actor, story.change_kind, edit_description).\n\nBuild it once, on the base persistent node, for every practice, from what each kind already declares (editable_fields, and its own edit tools), never a list of fields kept beside it, so a field added to a kind shows on the page by itself. It also prepares the Backlog item that moves common graph logic out of the practices. Stories first: epic, story, scenario, step, example, increment. Say which other practices' kinds answer fully and which do not.\n\nReads only the files the node itself needs. Under one second on a story just opened, on a warm server. Failing example first. Prefer more fields on an existing answer if it stays as fast for callers that do not need them; else a call of its own. Use words the solution already has for its names. Tell the lead the name and the shape of the answer as soon as they are settled, before the rest is built, so graph-ui can start against it.\n\nBehind the fixes for lost work and slow calls.",
+      "steps": [
+        {
+          "text": "Look for an answer that already gives a node's values, then settle the name and shape and tell the lead: none gives them; graph.editable_facts(node_id)",
+          "state": "done"
+        },
+        {
+          "text": "Failing example, then the Stories kinds: epic, story, scenario, step, example and increment answer fully, and each value given back to its tool is taken",
+          "state": "done"
+        },
+        {
+          "text": "The other practices' kinds, from what each declares: UX, modules, packages, classes, bounded contexts, aggregates, domain classes and BDD specs answer; a class's operations, properties and parameters do not, since their class's tools write them",
+          "state": "done"
+        },
+        {
+          "text": "Time it on a story just opened: under one second (0.02 to 0.54 s the first time, 0.01 s again, on this repository)",
+          "state": "done"
+        },
+        {
+          "text": "Push, and report what each kind answers",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Judge 1, 2026-12-15: (1) change_kind or change_actor drops a story heading's link to its scenarios file; (2) graph.editable_facts answers an Evidence table as empty, and saving that deletes it. Both are fixed by 516deef6c, already on main and graph-fixes. The judge's server ran 6ae9d3361 (~/.cdd/dev/runtime.json, pinned), from before that fix; on that server graph.editable_facts still answers evidence [] for Remove Older Versions When Keeping A Release. New examples through the tools pass at HEAD (editable_facts_spec.py, 32bc8d666): the Evidence table is answered by its rows, and the link stays after kind and actor are changed and changed back. Stories already harmed, none restored, waiting on the lead: Work Out Session Areas From Graph (story-map.md line 542, link lost at main change log position 1904), and List Files The Link Names in the graph-ui worktree (its story-map.md line 2306, link lost at graph-ui change log position 81, actor File Explorer). No change log holds an Evidence edit. Re-judge on a server repinned past 516deef6c.",
+          "state": "done",
+          "title": "Changing a story's kind, actor or evidence deletes text"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "The graph page can read a node's current values to edit them in place"
+    },
+    {
+      "id": "d016e32f384c",
+      "text": "Reported by the graph-ui chat on 2026-12-15, checked by the lead. The dev lane's server (port 47801, process 45232) still runs 659072877 from 2026-12-14 14:53, while ~/.cdd/dev/runtime.json has named a2de3baad of branch guided-guidance-builder since 08:40 on 2026-12-15. The Files app then fails in a worktree session: \"ToolNotEnrolled: ticket.files_under_workpath is not a tool the cdd server publishes\". ServedCheckout.pin (harness/mcp/mcp_daemon.py) writes the pin before it restarts the server, and ServersBehind.ensure (harness/mcp/servers_behind.py) asks only whether a server is alive, never whether it runs the code the lane names. So a restart that does not finish leaves the old server answering and nobody is told.\n\nFind why the restart at 08:40 did not finish, as far as the logs tell. Done looks like: a lane whose server runs other code than its runtime.json names is noticed at the next start or install, says so in plain words, and moves to the named code by the ordinary restart, which lets calls in hand finish; a restart that does not finish says so to whoever asked for it and in the server's log; a server on the named code, or one serving the checkout from disk, is left alone. Never restart a busy server over and over: one try for each pin, then tell. Failing example first.\n\nDo not touch either running lane. Their owners restart them.",
+      "steps": [
+        {
+          "text": "Find why the dev lane's restart at 08:40 did not finish: found, no restart was ever asked for. The worktree the lane last served was gone, so the stable server withdrew the dev lane's runtime.json at a routed call (server.log line 4181) and left its server running. The plain install of guided-guidance-builder (08:37:53 to 08:40:29) then took the lane as not installed, pinned a2de3baad (CddHome.install), and called ServedCheckout.ensure, which leaves any live server alone; it reported success.",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples, red on the old code: a lane whose server runs other code than its runtime.json names is restarted once; a failed restart is told and logged; a server on the named code or on a checkout from disk is left alone (servers_behind_spec, mcp_daemon_spec, connect_spec, server_lanes_spec)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Code and the module's context: NamedCode, ServersBehind.ensure and restart, ServedCheckout.ensure, LaneCallFailed, connect.py --start; touched unit specs pass",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Tried for real on a CDD home and port of its own: the call in hand finished, the lane moved once, a commit that does not start was tried once and told. Committed and pushed to main. Still to run: server_on_other_code_heavy_spec.py.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "CDD server",
+      "title": "A server that still runs old code is noticed and replaced"
+    },
+    {
+      "id": "9f3196f3e70f",
+      "text": "Independent check of finished cards, running as sub-agent a4bb9a7a8801ed992; never hand it out a second time. Moving scenarios (df3d04e70) has passed, and so have the links on story steps (4f3174bda). Now: links in the other practices (card 2ddc36cd2d89), and outlines with their example tables (2fd4a6c6b, cards ff425e327432 and 874de10e2837). The lead marks each card done on a pass and sends each fault to the robot that owns it.",
+      "steps": [
+        {
+          "text": "Moving scenarios between stories",
+          "state": "done"
+        },
+        {
+          "text": "Links on story steps",
+          "state": "done"
+        },
+        {
+          "text": "Links in the other practices (card 2ddc36cd2d89): PASS. Probed on the Bookshop: step.link of a class on a step that links an example, step.relink class on a step linking an example, example.rename linked from a step of another story; each changed only that link, and the graph equalled a fresh read. step_terms_spec, step_bare_link_spec, link_to_shared_path_spec pass. Note only: a step's link to an example (observes, 47 steps in 4 files here) has no link/unlink tool; outside the card.",
+          "state": "done"
+        },
+        {
+          "text": "Outlines and example tables (cards ff425e327432 and 874de10e2837): PASS both. made_plain_spec, example_columns_spec, table_under_no_heading_spec: 35 examples pass. Probed with steps naming columns as ${copies}, as 21 of this repository's 87 outlines do: make_plain tells each line and each story test's code; rename_column renames the column in the table, the steps and all three story tests; remove_column of a column a step uses is refused, nothing written; graph equals a fresh read each time, every edit under 0.35 s.",
+          "state": "done"
+        },
+        {
+          "text": "Class drawings (cards 1d425694db9c and c82c74dccd13): PASS both. A desk module with a card, its code (once in Python, once in TypeScript), class drawing and whiteboard, edited in turn: new, edit and remove a relationship on a getter property, change a composition to an aggregation, link, relink and unlink a dependency, new, rename, move a member into and remove a concept. After every edit the card, code, drawing and whiteboard agreed and the graph equalled a fresh read; drawing the class drawing again kept every arrow; each edit took 0.12-0.27 s. Concept fault 1 not reproduced in either language. 115 examples of the six touched spec files pass.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 2",
+      "title": "Check links, outlines and moved scenarios"
+    },
+    {
+      "id": "970f54187054",
+      "text": "Independent check of finished work, running as sub-agent a6dcaff4c40e67128; never hand it out a second time. The fix for the person's two failure messages (c0612a896) has passed. Now: edits that remove steps in a worktree session (492a0e913), and a server left running old code (1b989a81f, card d016e32f384c). The lead marks each card done on a pass and sends each fault to the robot that owns it.",
+      "steps": [
+        {
+          "text": "The two TypeScript failure messages",
+          "state": "done"
+        },
+        {
+          "text": "Edits that remove steps in a worktree session",
+          "state": "done"
+        },
+        {
+          "text": "A server left running old code (card d016e32f384c)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 3",
+      "title": "Check the failure fixes, worktree edits and server restart"
+    },
+    {
+      "id": "9b79a4ee8ab6",
+      "text": "Level 2, broken in common use: the board fails to open after a report or graph format change. Seen by Story tests on 2026-12-15, error word for word: \"SavedGraphOutdated ... clean-engineering-modules-20261214T202408.json is in shape 12, not 13\", raised in space/kanban/report.py, _checked_graph. A validation report's saved graph in an older shape should be read again or shown as needing a fresh check, never stop the board. Failing example first beside report.py's spec.",
+      "steps": [
+        {
+          "text": "Reproduce: the only SavedGraphOutdated in ~/.cdd/server.log is fidelity-progress.accept_violation (Ticket.accept_violation -> ReportFile.accept -> _listed_as -> _graph_hits -> _checked_graph), on .sessions/performance-overlay's clean-engineering-modules-20261214T202408.json in shape 12. ReportFile.report() and named_files() already catch it; _listed_as (accept and reopen) does not, and no spec covers an out-of-date saved graph at all",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first in kanban_tools_spec, then the fix in report.py: done in 65e0a4a36 (out of date report, accept works, a graph hit is refused); reopen example added in 4cb4d6627, passes",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit only my paths, push: kanban_tools_spec 231 examples pass (6.6 s); pushed 4cb4d6627 to origin graph-fixes",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "Board opens after a saved graph's format changes"
+    },
+    {
+      "id": "001b9bb77fdc",
+      "text": "Node tool failure, found by Graph clean-up on 2026-12-15 (main at b6e774e43 or later, session main). After a member's code is deleted, ooad-class.remove_member refuses to take it off the class card, so stale lines stay with no tool able to remove them. Call: ooad-class.remove_member(file=\"harness/graph/.context/graph-model.md\", read_path=\"harness/graph/graph-reads\", member=\"read_landed\"). Answer word for word: \"MemberNotOnClass: GraphReads holds no property or operation at 'read_landed'\". Stale lines: graph-model.md lines 123 to 125 (read_landed, _landed_files, _landed_kept) and graph-model.drawio. Done: remove_member takes off a member that is on the card but no longer in code, on the card, drawio and whiteboard; then use it to remove these three.",
+      "steps": [
+        {
+          "text": "Read the class model and the remove_member code path: remove_member already takes off a member that is on the card but not in code (member_edit_held_spec, context 'that takes off a member the code no longer declares'). The refusal came from a member no graph node holds; the card's lines had already been removed by hand in 5c8ceb5c0, leaving only the drawing.",
+          "state": "done"
+        },
+        {
+          "text": "No code change: the drawing was redrawn instead of changing remove_member (render.render, clean-engineering-model, drawio).",
+          "state": "done"
+        },
+        {
+          "text": "Commit only graph-model.drawio and push: 026a16b2e on graph-fixes.",
+          "state": "done"
+        },
+        {
+          "text": "graph-model.drawio drawn again from graph-model.md: read_landed, _landed_files and _landed_kept are gone from the GraphReads cell; the same render also brought ModelNode (set_property) and two edge labels up to the card, and kept every cell only the drawing held.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: the class drawing now matches its card, and the three deleted members are gone from it.\n- Small, for whoever reads the drawing: the redraw also fixed older drift beyond those three members. One class gained a member its card already listed, and two arrow labels now read as the card says. All of it matches the card.\n- Small, for whoever compares versions of the file: the drawing now carries a copy of its card, and a few arrows moved to the end of the file unchanged. Nothing was lost, but the difference between versions is larger than the fix.\n- Known gap, for the next person to edit a class: the tool that removes a member still cannot take one off a drawing when only the drawing holds it. Redrawing from the card fixes such a case, as here.\nChoices: keep it as is (recommended; one file, every box and arrow kept). Or add a card so removing a member also redraws the drawing; worth it only if this happens again.\nReferences: commit 026a16b2e; harness/graph/.context/graph-model.drawio (GraphReads cell near line 22, ModelNode cells 57-59); harness/graph/.context/graph-model.md (set_property line 283, \"calls node on\" line 500); ooad-class.remove_member. \u2014 answered 2026-12-15: \"Accepted\"",
+          "state": "done",
+          "title": "Safe: the GraphReads drawing matches its card again"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Remove a member that is only on the card"
+    },
+    {
+      "id": "55bc327f03e1",
+      "text": "Found by Graph clean-up on card 1032736f2259, 2026-12-15. ooad-class.remove_member(file=harness/graph/.context/graph-populate-model.md, read_path=harness/graph/graph-reads, member=reads_some_first) first answered still_running after 10 s, then refused: \"PersistentNodeNotFound: no OoadClass at 'harness/graph/graph-reads' in harness/graph/.context/graph-populate-model.md\". The file has a heading `## GraphReads (graph_reads.py)` at line 82, but the classes the tool lists there leave GraphReads out. Seen on the dev lane before its repin to 026a16b2e: try it again on the current server first. If it still fails, find why the card's reading misses that class, fix it with a failing example first, and keep each call under its time target. Then, with the tools alone, take off the GraphReads card's members deleted from the code: the `apart` parameter on its operations, reads_some_first, shows_first, after_rest, _read_views_first, _read_rest. Draw the drawing again from the card if it still shows them. Done: the card and its drawing list only what graph_reads.py holds, every change made through the node tools.",
+      "steps": [
+        {
+          "text": "[answered] Found by Graph clean-up on card 1032736f2259, 2026-12-15. ooad-class.remove_member(file=harness/graph/.context/graph-populate-model.md, read_path=harness/graph/graph-reads, member=reads_some_first) first answered still_running after 10 s, then refused: \"PersistentNodeNotFound: no OoadClass at 'harness/graph/graph-reads' in harness/graph/.context/graph-populate-model.md\". The file has a heading `## GraphReads (graph_reads.py)` at line 82, but the classes the tool lists there leave GraphReads out. Seen on the dev lane before its repin to 026a16b2e: try it again on the current server first. If it still fails, find why the card's reading misses that class, fix it with a failing example first, and keep each call under its time target. Then, with the tools alone, take off the GraphReads card's members deleted from the code: the `apart` parameter on its operations, reads_some_first, shows_first, after_rest, _read_views_first, _read_rest. Draw the drawing again from the card if it still shows them. Done: the card and its drawing list only what graph_reads.py holds, every change made through the node tools. \u2014 answered 2026-12-15: \"appored\"",
+          "state": "done"
+        },
+        {
+          "text": "Try ooad-class.remove_member on GraphReads again on the current server, and note the answer and its time",
+          "state": "pending"
+        },
+        {
+          "text": "If it still refuses, find why the card's reading misses the GraphReads heading; failing example first, then the fix",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Take the deleted members off the GraphReads card with the node tools: apart, reads_some_first, shows_first, after_rest, _read_views_first, _read_rest",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ]
+          }
+        },
+        {
+          "text": "Draw graph-populate-model.drawio again from the card if it still shows them, and check the diff",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "drawio"
+            ],
+            "actions": [
+              "render"
+            ]
+          }
+        },
+        {
+          "text": "Push to graph-fixes and report what the judge should check",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Class tools find GraphReads on the graph populate card, and its stale members come off"
+    }
+  ]
+}

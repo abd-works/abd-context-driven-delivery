@@ -1,0 +1,100 @@
+{
+  "chat": "fc18b9a2-cb0b-417c-a24b-aba085c745bb",
+  "taken_off": "2026-12-16T00:29:49.048363+00:00",
+  "prompts": [
+    {
+      "id": "e483c43b84bf",
+      "text": "The person, 2026-12-15: \"you read the overall hierarchy, you read anything open for the lower level nodes, thats all you ever would wait for\", \"kill all these multiple routes we shouldnt have multiple ways to do the same thing it makes no sense\" and \"make sure all dead code is removed!\". Part 1 of 2 (part 2: the apart flag sweep, card after this). Done looks like: the graph core has one way to read: the hierarchy by names, then each node's file when it is opened or edited. Callers on origin/main (Graph clean-up's trace, graph_reads.py): (1) _rebuild from _made_current_held (~1018-1033, 1103-1116) when stale or key/overlays changed, reached by every current/load_json/load_drawing; (3) _rebuild_stale (~1870). Both reopen by names with open_names, as apply_overlays already does. (2) Graph.load_working_copy (graph.py ~3319) -> reads.load/_read_whole (570-584), _whole_held (1564), _hold_saved: deleted, and validate.py:147's advice changed. Delete ViewsFirst (views_first.py and its specs), _read_views_first, _read_rest, _rest_read, _changed_since_read_again, _rest_waited_for*, _taken_beside_views, _waits_for_rest, after_rest and shows_first (session_graph.py 315-320 and 375, ux.py:289, graph.py:3380, ux_spec.py), PracticeReading.read_first and read_first = True in Stories and UX, answers_a_chat() as a build option (answers_a_chat on ToolRequest stays). WholeCheck (4) waits on the person's answer whether a whole check may read every file once. Failing example first, on the real in-process build as views_first_spec's _BuildsInProcess does (stale_graph_spec's _FailingRefresh is too thin): a graph opened by names, marked stale, current() reopens by names and runs no whole read. Leave the apart parameter itself to part 2. Keep out of persistent_node.py, node_links.py, links_to_removed.py, editable_facts.py and moved_in_graph.py (Graph robot). Update CDR 0005, 0007, 0008 and the graph module card. Report every name deleted.",
+      "steps": [
+        {
+          "text": "Trace on main: whole reads start at _rebuild (from _made_current_held, for any graph not opened by names: WholeCheck's open_saved graph, load_working_copy/load_files graphs), _rebuild_stale (refresh of a stale graph, names graph included: it sets opened_by_names False), _whole_held/read_whole (a stale names graph reads whole), load()/_read_whole (load_working_copy; the Graph app calls it only for a chosen folder outside a project; ~50 spec files and rule_fixture use it), made_whole (WholeCheck). A stale names graph's current() ignores stale. ViewsFirst reaches session_graph current_drawing/after_rest/_waited_for_warming, ux.render_story_canvas, graph.load_drawing",
+          "state": "done"
+        },
+        {
+          "text": "Delete ViewsFirst and every name it leaves: done in 7e4c692ca and 997866548 (pushed). Deleted: views_first.py, views_first_spec.py, views_first_heavy_spec.py, GraphReads._taken_beside_views, _rest_waited_for, _rest_waited_for_holding_nothing, _waits_for_rest, _rest_waited_for_unless_shown, _reads_views_first, _read_views_first, _read_rest, _rest_read, _changed_since_read_again, _file_of, _nothing_read_of, reads_some_first, shows_first, after_rest, _read_first_or_waited, the drawn argument of current/load_saved/_made_current, Graph.load_drawing, SessionGraph.current_drawing and after_rest, PracticeReading.read_first (and read_first = True in Stories and UX), BACKGROUND_RUNS.joined's needed argument, Ux._rendered_with_classes, the canvas's classes_read (ProjectStoryCanvas, RenderedStoryCanvas, StoryCanvasSetup, ClaudeDesignStoryMap), CLASSES_STILL_READ, EXPLORER_CLASSES_STILL_READ, _CLASSES_NOTICE and the explorer template's __CLASSES_NOTICE__, changed_in_place's practices argument. Specs run green: graph_reads, graph_current, session_graph, ux, project_story_canvas, thread_waits, opened_story_map, scenarios_moved_under, story_files_moved_in_graph, story_map_edits, links_followed, opened_model",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing example first (stale_graph_spec 'a graph opened by names whose refresh failed', real in-process builds, 6 red for the right reasons: refresh and read_whole read the whole working copy and turned the graph off names; current ignored stale), then GraphReads._opened_again_if_stale: current, refresh and read_whole reopen a stale names graph by names and say why; open_names clears stale. Pushed ee53a5f14. _rebuild/_rebuild_stale/_whole_held remain only for graphs not opened by names (load_working_copy, load_files, the whole check's), which step 4 deletes",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Moved to card 11adf1e4b698 (One graph per checkout, loaded from its json), 2026-12-15: WholeCheck on the one graph is its step 2, load_working_copy gone is its step 3, with this step's whole trace.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Moved to card 11adf1e4b698 step 5, 2026-12-15: the graph model, module card and CDR 0005, 0007 and 0008 corrections, with this step's list of lines.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown",
+              "drawio"
+            ],
+            "actions": [
+              "document"
+            ]
+          }
+        },
+        {
+          "text": "Validated 2026-12-15 in a cloud checkout of graph-fixes at ab58b9f7a (Linux): all 17 unit spec files touched by this card's commits pass. Heavy and e2e specs go to the judge.",
+          "state": "done",
+          "title": "Validate with unit tests"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "One way to read the graph: the hierarchy, then the nodes opened",
+      "is_open": true
+    }
+  ]
+}

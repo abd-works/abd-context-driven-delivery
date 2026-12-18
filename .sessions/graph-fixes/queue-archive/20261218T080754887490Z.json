@@ -1,0 +1,530 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:07:54.887490+00:00",
+  "prompts": [
+    {
+      "id": "f5f5eae1b305",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests, under stories-hardening, with a Clean Engineering code check. Level 4. Increment 1. On 2026-12-17 the person moved these stories from Increment 2 into Increment 1 (\"they should be in the increment we are redoing\"). Each has scenarios in its sub-epic's scenarios file, but no story test names it:\n- interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent\n- .../work-in-a-session/select-session-branch-and-worktree\n- .../work-in-a-session/choose-session-workpath-and-areas\n- .../filter-all-uis-by-stage-and-fidelity/toggle-fidelities\n- .../comment-on-any-window/keep-a-node-comment-when-its-lines-move\n- .../comment-on-any-window/comment-on-lines-of-a-plain-file\n- .../send-work-to-chat/send-to-chat-directly-or-to-prompt-first (only partly tested)\n- .../arrange-panes/choose-panes-to-show/notify-panes-of-change\n\nToggle Fidelities: the person said on 2026-12-17 that there are no fidelity switches; the stages decide which fidelities count. Rewrite its scenarios through the node tools so that they say this, and do not test a fidelity switch.\n\nFor each story:\n1. Read its scenarios, the UX mockup (harness/.context/ux/design-canvas/version-6) and the live code.\n2. Write the scenarios that are missing through the node tools, edge and error cases included.\n3. Write story tests at the fastest tier that proves each one: page tier for what the panes draw, and the Python domain tier for what the session decides.\n\nA test that fails on today's code is a defect: it stays failing and is named in the report. Done when each scenario has a passing story test or a named failing one.",
+      "steps": [
+        {
+          "text": "Read the scenarios, the mockup and the code of this turn's three stories\n(1) Toggle Fidelities: the code has no fidelity switch (GuidanceSelection.toggle takes stage, practice, format, master, files, rules, rule, cross_file; a part 'fidelity' is refused with UnknownSelectionPart); the mockup's GuidancePanelView draws none; the practices model says a stage and a practice together name the fidelities.\n(2) Notify Panes Of Change: a filter press moves the Session's guidance version once, and every pane's waiting read (session.guidance_selection_after) answers it; a parent's selection reaches a child through the windows hub (harness/windows Windows.publish and since), not through the Session as the scenario says.\n(3) Sync All Panes With Parent: modelled (PaneLayout.sync_all, Pane.sync in harness/panes/.context/panes-model.md) but not built: harness/panes/panes.py has no sync_all, and sync today is each pane's own Parent, Child and Off toggle on the windows hub.\nOverlays: cdd_architecture, performance.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-hardening"
+            ]
+          }
+        },
+        {
+          "text": "Rewrite Toggle Fidelities so the stages decide, and write the missing scenarios of the three stories through node tools\nPaused 2026-12-17 by the person. Where it stands:\n(1) Done, d56890600: four new Toggle Fidelities scenarios (no fidelity switch; choosing a stage adds its fidelities to every action; turning a practice off takes them out; a fidelity chosen on its own is refused).\n(2) Blocked: scenario.remove of the four old fidelity-switch scenarios fails with LinkNotHeld (the UX interaction 'Select a fidelity' in harness/.context/ux/ux.json); its own card. Do not call it again until that is fixed.\n(3) Left in the scenarios file for Panel's card ec2dbf200cf8: the outline 'Every open pane shows only the stages and fidelities chosen' and 'A stage turned off leaves every open pane' belong to Show Only Chosen Stages And Fidelities In Every Open UI.\n(4) Not started: Notify Panes Of Change, Sync All Panes With Parent, and the story map description of Toggle Fidelities (it still says the story leaves the map).\n(5) Uncommitted and unfinished: story_tests/.../filter-all-uis-by-stage-and-fidelity/toggle-fidelities/toggle_fidelities_story.test.py, made by story.make_story_test, every step still raising NotImplementedError.",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write the three stories' story tests at the fastest tier",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the Clean Engineering code validate on the code the three stories touch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Left for the next turn: Select Session Branch And Worktree, Choose Session Workpath And Areas, Keep A Node Comment When Its Lines Move, Comment On Lines Of A Plain File, Send To Chat Directly Or To Prompt First, Choose Chat For Messages",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-hardening"
+            ]
+          }
+        }
+      ],
+      "is_done": false,
+      "robot": "HardenPanes",
+      "title": "Harden the guidance panel stories the person moved into Increment 1"
+    },
+    {
+      "id": "ef529fda5ccd",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests. Guidance: stories-scenarios, then stories-acceptance-tests, with the cdd_architecture overlay. Level 2.\n\nThe person, 2026-12-17: \"assess every story go epic by epic and make sure we have scenarios that support the ux-mockup interactions (and the behavior in the current / legacy apps! dont murder shit because of UX its not near pixel perfect! and has missing stuff some even wrong out of date) ... fix any bugs\".\n\nStories (Increment 1):\n- interact-with-generated-content-using-guidance-panel/arrange-panes: Show Guidance Panel Across The Top (2 scenarios), Show File Explorer And Content Viewer As Panes (14), Show KG App As Pane (2)\n- Open Any UI (11)\n- Switch Session (5)\n- Restrict Actions To Active Session (6)\n\nMockups, under harness/.context/ux/design-canvas/version-6/project/screens: GuidancePage, GuidancePanelView, PaneView.\n\nFor each story:\n1. List the interactions the mockup draws for it, and what the live app does today (space/guidance_panel/app, harness/panes/app).\n2. Compare both with its scenarios. Write the missing scenarios through the node tools, as one graph.batch.\n   - Where the mockup is out of date or wrong, today's app wins.\n   - A mockup interaction the app lacks becomes a scenario with a failing test. Never remove existing behaviour to match the mockup.\n3. Write a story test for each scenario at the fastest tier that proves it, then validate stories-scenarios and stories-acceptance-tests.\n4. Fix each defect a test finds in your area, failing test first. Report the others to the lead.\n5. Commit only your own paths, push, and report a table: story, scenarios added, tests, defects found and fixed.",
+      "steps": [
+        {
+          "text": "Read each story's scenarios, the mockup screens and the live app; list the gaps",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Write the missing scenarios through the node tools, as one graph.batch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write a story test for each scenario at the fastest tier, then validate",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix each defect found in your area, failing test first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only your own paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenPanes",
+      "title": "Arrange panes and open UIs: scenarios match the mockup and today's app, with story tests"
+    },
+    {
+      "id": "a2af1f5193d2",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests. Guidance: stories-scenarios, then stories-acceptance-tests, with the cdd_architecture overlay. Level 2.\n\nThe person, 2026-12-17: \"assess every story go epic by epic and make sure we have scenarios that support the ux-mockup interactions (and the behavior in the current / legacy apps! dont murder shit because of UX its not near pixel perfect! and has missing stuff some even wrong out of date) ... fix any bugs\".\n\nStories (Increment 1, interact-with-generated-content-using-guidance-panel):\n- Toggle Formats (4 scenarios)\n- Keep Chosen Formats Across Actions (2)\n- Show Only Chosen Formats In Every Open UI (4)\n- Toggle Practices And Patterns (5)\n- Show Only Chosen Practices And Patterns In Every Open UI (1)\n- Toggle Rules And Violations (9)\n- Open Violations Window (8)\n- Count Violations (8)\n- Show Only Chosen Stages And Fidelities In Every Open UI (21)\n\nRules that hold:\n- There are no fidelity switches. The stages decide which fidelities count.\n- Each practice chip shows one violations count (the lead's card 1b25acf4f1a8). Do not draw rule chips for each fidelity.\n\nMockups: GuidancePanelView and RightPanelView.\n\nFor each story:\n1. List the interactions the mockup draws for it, and what the live app does today.\n2. Compare both with its scenarios. Write the missing scenarios through the node tools, as one graph.batch.\n   - Where the mockup is out of date or wrong, today's app wins.\n   - A mockup interaction the app lacks becomes a scenario with a failing test. Never remove existing behaviour to match the mockup.\n3. Write a story test for each scenario at the fastest tier, then validate.\n4. Fix each defect found in your area, failing test first. Report the others to the lead.\n5. Commit only your own paths, push, and report a table: story, scenarios added, tests, defects.",
+      "steps": [
+        {
+          "text": "Read each story's scenarios, the mockup screens and the live app; list the gaps",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Write the missing scenarios through the node tools, as one graph.batch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write a story test for each scenario at the fastest tier, then validate",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix each defect found in your area, failing test first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only your own paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenPanes",
+      "title": "Filters by format, practice, rules and stage: scenarios match the mockup and today's app, with story tests"
+    },
+    {
+      "id": "af4fcda12e63",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests. Guidance: stories-scenarios, then stories-acceptance-tests, with the cdd_architecture overlay. Level 2.\n\nThe person, 2026-12-17: \"assess every story go epic by epic and make sure we have scenarios that support the ux-mockup interactions (and the behavior in the current / legacy apps! dont murder shit because of UX ...) ... fix any bugs\".\n\nStories (Increment 1, interact-with-generated-content-using-guidance-panel/comment-on-any-window and work-in-a-session):\n- Add Comment To Node Or Edge In Any Window (6 scenarios)\n- Edit And Delete Comment On Node Or Edge (5)\n- Send Comments To Chat As Draft (5)\n- Mark Comment Processed (5)\n- Show Changed File After Comment (1, no tests)\n- Clear Processed Comments (1)\n- Show AI Changes As Diff (4, no tests)\n- Add File Or Selection To Chat Context (3, no tests)\n- Add File Or Folder To Area (6)\n\nMockups: RightPanelView, ContentViewerView and FileExplorerView. The live code is in space/session/comments and space/guidance_panel/app.\n\nFor each story:\n1. List the interactions the mockup draws for it, and what the live app does today.\n2. Compare both with its scenarios. Write the missing scenarios through the node tools, as one graph.batch.\n   - Where the mockup is out of date or wrong, today's app wins.\n   - A mockup interaction the app lacks becomes a scenario with a failing test. Never remove existing behaviour to match the mockup.\n3. Write a story test for each scenario at the fastest tier, then validate.\n4. Fix each defect found in your area, failing test first. Report the others to the lead.\n5. Commit only your own paths, push, and report a table: story, scenarios added, tests, defects.",
+      "steps": [
+        {
+          "text": "Read each story's scenarios, the mockup screens and the live app; list the gaps",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Write the missing scenarios through the node tools, as one graph.batch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write a story test for each scenario at the fastest tier, then validate",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix each defect found in your area, failing test first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only your own paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenPanes",
+      "title": "Comments, chat context and areas: scenarios match the mockup and today's app, with story tests"
+    },
+    {
+      "id": "73d76e673fd3",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests. Guidance: stories-scenarios, then stories-acceptance-tests, with the cdd_architecture overlay. Level 2.\n\nThe person, 2026-12-17: \"assess every story go epic by epic and make sure we have scenarios that support the ux-mockup interactions (and the behavior in the current / legacy apps! ...) ... fix any bugs\". Errors show on the panel's error icon only.\n\nStories (Increment 1, show-and-fix-errors):\n- Display Error In Every UI (1 scenario)\n- List Every Error From Error Icon (6)\n- Send Error To Chat To Fix (7)\n\nMockups: FailureDashboardView and GuidancePanelView. KG last changed the error icon in 8284d7fef. The chat bar's own icon belongs to card 7dfbc0e6db23 and the deferred chat bar, so leave its code alone.\n\nFor each story:\n1. List the interactions the mockup draws for it, and what the live app does today.\n2. Compare both with its scenarios. Write the missing scenarios through the node tools, as one graph.batch.\n   - Where the mockup is out of date or wrong, today's app wins.\n   - A mockup interaction the app lacks becomes a scenario with a failing test. Never remove existing behaviour to match the mockup.\n3. Write a story test for each scenario at the fastest tier, then validate.\n4. Fix each defect found in your area, failing test first. Report the others to the lead.\n5. Commit only your own paths, push, and report a table: story, scenarios added, tests, defects.",
+      "steps": [
+        {
+          "text": "Read each story's scenarios, the mockup screens and the live app; list the gaps",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Write the missing scenarios through the node tools, as one graph.batch",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write a story test for each scenario at the fastest tier, then validate",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix each defect found in your area, failing test first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only your own paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenPanes",
+      "title": "Errors in every window: scenarios match the mockup and today's app, with story tests"
+    },
+    {
+      "id": "1e303b46ecbe",
+      "text": "Strategy: bug-fix. Level 2: a moved story's scenarios name examples their file no longer defines, and three steps test less than they say. From the review of 37375ab0e5a2.\n(1) Bring the examples table, the background line (checkout-flow stands in Discovery, with Stories and DDD on) and the In steps note into toggle-stages/toggle_stages_story.test.md through node tools (story.new_example / story.edit_description / graph.batch), keeping the sub-epic file's copy while Toggle Fidelities still uses it.\n(2) Make 'Keep two stage presses made at the same moment' really race: a second session presses while the first holds the selection file, so a fix that drops one press fails.\n(3) Make 'tinted' and 'no pane shows a callout' test what they say, or reword the steps to what can be tested and say why.\n(4) Run toggle_stages_story.test.py once Python is back and correct the violation counts it reports.\nDone: the story's file is whole on its own, every step tests what it says, the Python story test and the page test pass, stories-scenarios validate is clean.\nCode area: story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/.\nReferences: 8d5860b70; toggle_stages_story.test.py 93-96, 140-175; filter_all_uis_by_stage_and_fidelity_story.test.md 22-31.",
+      "steps": [
+        {
+          "text": "Bring the examples table and background line into the story's own file",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Make the two-presses step race, and the tint and callout steps test what they say",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the Python and page story tests; correct the violation counts",
+          "state": "pending"
+        },
+        {
+          "text": "Validate the story's scenarios",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "First run of toggle_stages_story.test.py (2026-12-17, HardenPanes, at 3a55833d6): 4 of 16 examples fail. (1) 'Choose a second stage beside the first' And '++scenarios++ and ++domain model++ are tinted, since checkout-flow stands in Discovery': the KeyError/stage check on ticket.show(checkout-flow)['stage'] (line 97) fails. (2) a Then expects the Stories chip count 2, got 3. (3) a Then expects the story map's rules offered and not the scenarios' ([True, False]), got [True, True]: the stage turned off still offers its fidelity's rules. (4) a Then expects only Specification chosen, got ['Specification', 'Implementation']: a scenario reads the selection before its own press, or the press toggles beside a stage another step chose. Check each against the scenario first: (3) and (4) may be production defects in GuidanceSelection (space/session, not HardenPanes's area), (1) and (2) may be the test's seed. Run: powershell -NoProfile -File scripts/test.ps1 -Path story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/toggle_stages_story.test.py",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        }
+      ],
+      "is_done": false,
+      "robot": "HardenPanes",
+      "title": "Close the review gaps in Toggle Stages"
+    },
+    {
+      "id": "7d1a573b7116",
+      "text": "Strategy: bug-fix. Level 2: a test written on the fake git can lose a branch's change without a sign, and the guidance panel's app tests are red on purpose, which hides real failures.\nFrom the review of card 25a7ad9fffa1 (commits 3a55833d6, b88f99bf4).\nGoal:\n(1) MockOrigin.merge_copy takes origin's copy of a file only when the branch has not changed it since its fork (branches.forks). It refuses with MergeRefusedError when both changed it, and checks branches.conflicts too, so a refused catch-up can be tested.\n(2) The fake needs_push says yes only when the branch is ahead of origin, as git does.\n(3) The page tests in push-work and push-session-to-main mark their RepoView steps as todo, naming RepoView (Panel's to build), so the app's test run stays green. Reword the steps that check less than they say: 'holding order.py and story-map.md', 'origin holds that commit', 'nothing uncommitted', 'order.py stays uncommitted'.\nDone: one example each for (1) and (2) in the fake git's spec; every spec that uses MockGit still passes; the app's vitest run has no red from these files.\nCode area: space/repo/mock_repo.py, story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/.",
+      "steps": [
+        {
+          "text": "Failing examples for the fork-aware catch-up and needs_push",
+          "state": "pending"
+        },
+        {
+          "text": "Fix MockOrigin.merge_copy and needs_push",
+          "state": "pending"
+        },
+        {
+          "text": "Mark the page steps todo and reword the ones that claim too much",
+          "state": "pending"
+        },
+        {
+          "text": "Run the MockGit specs and both story tests, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenPanes",
+      "title": "The fake git catches up with origin the way git does, and the git page tests stop hiding real failures"
+    },
+    {
+      "id": "ba42939e9b28",
+      "text": "Strategy: brownfield-current-state, under stories-hardening. Level 2: a passing step proves nothing, and scenarios name windows the hub refuses.\nFrom the review of card 95f88dd9c243 (d0090513e).\nGoal:\n(1) The step 'the session's selection holds Toggle Formats, and the Knowledge Graph app shows it' checks what the Knowledge Graph app's selection holds, or is reworded to what the hub keeps.\n(2) Through node tools, reword or remove the examples naming the Story Explorer to mockup, Story UI and mockup; the Story UI lines of the Intended scenario; the pane layout table; and Sync All Panes With Parent, so they name only the five window kinds the hub knows (harness/windows/windows.py WINDOW_KINDS).\n(3) Build or check the session and pane layout Givens, or reword them to what the test sets up.\nDone: every step fails when its behaviour is removed; no scenario names a window the hub refuses; validate stories-scenarios on the file shows no new violations.\nCode area: story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/.",
+      "steps": [
+        {
+          "text": "Reword the scenarios through node tools",
+          "state": "pending"
+        },
+        {
+          "text": "Make the always-true step check the selection",
+          "state": "pending"
+        },
+        {
+          "text": "Build or reword the session and layout Givens",
+          "state": "pending"
+        },
+        {
+          "text": "Run both story tests and the page test, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "HardenPanes",
+      "title": "Window-sync scenarios name only the windows that sync, and every step can fail"
+    },
+    {
+      "id": "fa8091112251",
+      "text": "Strategy: bug-fix. Level 5 (gaps in proof; the list-order fix itself is right). From the review of card 7dfbc0e6db23 (39c611552 and the uncommitted story tests).\n(1) notYetDrawn (failure-icon-page.tsx, about line 31) passes on any throw: before each notYetDrawn step, check outside it that the dashboard is open and the row exists, as open-failure-from-its-icon.story.ui.test.tsx line 53 does. Steps: 57, 61, 87, 91, 218, 223, and the Send steps 188, 228, 232, 236, 241.\n(2) NO_PULSE (open-failure 178, 194; show-failure-icon 109, 125) and NO_PANE_OF_FAILURE (show-failure-icon 42, 80, 117) guess the names `is-pulsing` and `pane`: read the page source and the failure's data for the real names, or say in the step's reason that the page has none yet.\n(3) Steps that check less than they say: line 49 ('on the right', 'most recent on top' with one row); line 95 ('does not offer Send' passes whatever happens); line 277 reads the CSS file, not the drawn row; line 185's Given 'the chat did not take the prompt' is never set up. Make each test what it says, or reword the step through the node tools.\n(4) FailuresPaneView draws the files' problem line above the newest page failure: say in the scenario (node tools) and in guidance-panel-model.md which is meant, with a test.\n(5) Split Then steps that hold two checks (145-146, 168-169).\nDone: every step fails when its behaviour is removed; npx vitest run on both page tests and scripts/test.ps1 on both Python story tests pass or fail only on named defects. Commit the tests once the other chat's move of story_tests/move-work-forward is committed; until then leave them uncommitted and say so.\nCode area: story_tests/move-work-forward/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/, space/guidance_panel/app/failures-pane-view.tsx.",
+      "robot": "HardenPanes",
+      "title": "The failure icon tests fail when the behaviour they name is missing"
+    }
+  ]
+}

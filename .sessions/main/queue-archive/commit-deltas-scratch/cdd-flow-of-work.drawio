@@ -1,0 +1,422 @@
+<mxfile host="65bd71144e">
+    <diagram id="cdd-flow-of-work" name="Flow of Work">
+        <mxGraphModel dx="5150" dy="4018" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="2100" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="title" value="Context Driven Delivery — Flow of Work" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=22;fontColor=#1a1a1a;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="16" width="720" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="subtitle" value="One thin slice of the journey moves left to right. Discovery maps stay and grow. Clickable and behavioral prototypes can feed or trail that slice." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#555555;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="50" width="1200" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="col-context" value="External Context" style="swimlane;html=1;startSize=44;fillColor=#f4f7fb;strokeColor=#6c8ebf;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#f8fafc;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="-470" y="86" width="480" height="304" as="geometry"/>
+                </mxCell>
+                <mxCell id="ctx-lead" value="Collect every source that describes the problem, the current conditions, and the intended solution." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;whiteSpace=wrap;" parent="col-context" vertex="1">
+                    <mxGeometry x="15" y="49" width="470" height="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="ctx-business" value="&lt;b&gt;Business Model&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;How value is created and captured&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-context" vertex="1">
+                    <mxGeometry x="12" y="84" width="212" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="ctx-traction" value="&lt;b&gt;User Traction&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Who uses it, and what they already do&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-context" vertex="1">
+                    <mxGeometry x="240" y="84" width="212" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="ctx-benchmarks" value="&lt;b&gt;Operating Benchmarks&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Constraints the solution has to meet&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-context" vertex="1">
+                    <mxGeometry x="15" y="154" width="212" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="ctx-note" value="Extract documentation. Interview experts. Parse code, instrument systems, and index the material so AI can consume it." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=11;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="col-context" vertex="1">
+                    <mxGeometry x="12" y="244" width="456" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="6" value="&lt;b&gt;Outcomes and Initiatives&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Who uses it, and what they already do&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-context" vertex="1">
+                    <mxGeometry x="240" y="154" width="212" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="col-discovery" value="1  ·  Discovery" style="swimlane;html=1;startSize=44;fillColor=#f8f4fa;strokeColor=#9673a6;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#fbf8fc;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="56" y="90" width="530" height="300" as="geometry"/>
+                </mxCell>
+                <mxCell id="disc-lead" value="Outcome, experience, and architecture — lower fidelity, so systemic errors surface before the slice." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;whiteSpace=wrap;" parent="col-discovery" vertex="1">
+                    <mxGeometry x="14" y="49" width="506" height="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="disc-story" value="&lt;b&gt;Story Map&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Actors, journeys, and the interactions that deliver the outcome&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-discovery" vertex="1">
+                    <mxGeometry x="14" y="83" width="242" height="57" as="geometry"/>
+                </mxCell>
+                <mxCell id="disc-ux" value="&lt;b&gt;UX Site Map &amp;amp; Information Architecture&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;How people move through and act on the solution&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-discovery" vertex="1">
+                    <mxGeometry x="14" y="151" width="242" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="disc-slice" value="&lt;b&gt;Thin slice&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;One small slice of the journey, taken through the columns to the right&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a1a1a;strokeColor=#1a1a1a;fontColor=#ffffff;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-discovery" vertex="1">
+                    <mxGeometry x="14" y="230" width="242" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="disc-proto" value="&lt;b&gt;★  Generate clickable prototype&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#4a2c82&quot;&gt;Any time — can feed or trail the slice&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7c4dff;dashed=1;dashPattern=6 4;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-discovery" vertex="1">
+                    <mxGeometry x="274" y="230" width="242" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="disc-bc" value="&lt;b&gt;Bounded Context Map&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Domain boundaries and how they connect&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-discovery" vertex="1">
+                    <mxGeometry x="274" y="82" width="242" height="58" as="geometry"/>
+                </mxCell>
+                <mxCell id="disc-stack" value="&lt;b&gt;Tech Stack&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Target modules, contracts, and technology&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-discovery" vertex="1">
+                    <mxGeometry x="274" y="150" width="242" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="col-spec" value="2  ·  Business Logic" style="swimlane;html=1;startSize=44;fillColor=#fffdf6;strokeColor=#d6b656;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#fffef9;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="650" y="90" width="750" height="300" as="geometry"/>
+                </mxCell>
+                <mxCell id="spec-2a" value="2a  Specification" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=12;fontColor=#8a6d1d;" parent="col-spec" vertex="1">
+                    <mxGeometry x="14" y="52" width="332" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="spec-scenarios" value="&lt;b&gt;Story Specs across functional surface&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Example-driven scenarios in the language of the domain&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-spec" vertex="1">
+                    <mxGeometry x="14" y="78" width="332" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="spec-api" value="&lt;b&gt;Domain model API covers all scenarios&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Operations the scenarios call, before infrastructure&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-spec" vertex="1">
+                    <mxGeometry x="14" y="152" width="332" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="spec-refine" value="&lt;b&gt;★  Refine clickable prototype&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#4a2c82&quot;&gt;Walk the slice against the scenarios&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7c4dff;dashed=1;dashPattern=6 4;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-spec" vertex="1">
+                    <mxGeometry x="14" y="230" width="332" height="56" as="geometry"/>
+                </mxCell>
+                <mxCell id="spec-2b" value="2b  Implementation" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=12;fontColor=#8a6d1d;" parent="col-spec" vertex="1">
+                    <mxGeometry x="380" y="52" width="332" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="spec-tests" value="&lt;b&gt;Scenario tests call the domain API&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Functional surface, executable, still free of the tech stack&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-spec" vertex="1">
+                    <mxGeometry x="406" y="78" width="332" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="spec-code" value="&lt;b&gt;Domain code implements the scenario tests&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Business logic that makes every scenario pass&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-spec" vertex="1">
+                    <mxGeometry x="406" y="152" width="332" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="spec-behavior" value="&lt;b&gt;★  Generate behavioral prototype&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#4a2c82&quot;&gt;A prototype that passes the scenario tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7c4dff;dashed=1;dashPattern=6 4;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-spec" vertex="1">
+                    <mxGeometry x="406" y="230" width="332" height="56" as="geometry"/>
+                </mxCell>
+                <mxCell id="3" value="" style="triangle;whiteSpace=wrap;html=1;" parent="col-spec" vertex="1">
+                    <mxGeometry x="365" y="80" width="20" height="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="col-solution" value="3  ·  Working Solution" style="swimlane;html=1;startSize=44;fillColor=#f4faf4;strokeColor=#82b366;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#f8fcf8;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="1451" y="90" width="700" height="310" as="geometry"/>
+                </mxCell>
+                <mxCell id="sol-lead" value="Build the slice on the target stack. Tests, interface, and solution stay in one language." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;whiteSpace=wrap;" parent="col-solution" vertex="1">
+                    <mxGeometry x="14" y="50" width="332" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="sol-3a" value="3a  Specification" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=12;fontColor=#3d6b32;" parent="col-solution" vertex="1">
+                    <mxGeometry x="14" y="92" width="332" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="sol-domain" value="&lt;b&gt;Extend the domain with tech-stack components&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Persistence, delivery, and integration behind the domain API&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-solution" vertex="1">
+                    <mxGeometry x="12" y="114" width="332" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="sol-stories" value="&lt;b&gt;Extend stories with server, Playwright, and service scenarios&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;User, system, and module interfaces on the running stack&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-solution" vertex="1">
+                    <mxGeometry x="358" y="114" width="332" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="sol-3b" value="3b  Implementation" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=12;fontColor=#3d6b32;" parent="col-solution" vertex="1">
+                    <mxGeometry x="370" y="86" width="332" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="sol-note" value="AI oversees deterministic tools. The same input stays inside safety and quality guardrails. Every technical and functional error improves the delivery system." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=11;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="col-solution" vertex="1">
+                    <mxGeometry x="12" y="200" width="678" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="2" value="&lt;b&gt;★  Generate Working Solution&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#4a2c82&quot;&gt;Real working solution that passes all tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7c4dff;dashed=1;dashPattern=6 4;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-solution" vertex="1">
+                    <mxGeometry x="12" y="250" width="678" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="9" value="" style="triangle;whiteSpace=wrap;html=1;" parent="col-solution" vertex="1">
+                    <mxGeometry x="720" y="50" width="20" height="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="col-validate" value="Validate" style="swimlane;html=1;startSize=44;fillColor=#fff8f2;strokeColor=#d79b00;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#fffbf7;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="2211" y="90" width="710" height="310" as="geometry"/>
+                </mxCell>
+                <mxCell id="val-lead" value="Confirm the slice before the next one. Feed what you learn back into context." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;whiteSpace=wrap;" parent="col-validate" vertex="1">
+                    <mxGeometry x="14" y="54" width="506" height="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="val-impact" value="&lt;b&gt;Impact&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Intended value and observed behavior line up&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-validate" vertex="1">
+                    <mxGeometry x="14" y="82" width="222" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="val-econ" value="&lt;b&gt;Economics&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Revenue, growth, savings, or profit match the investment&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="col-validate" vertex="1">
+                    <mxGeometry x="250" y="82" width="222" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="val-note" value="Inject the feedback into context so the next slice starts from compounded learning." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#1a1a1a;fontSize=11;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="col-validate" vertex="1">
+                    <mxGeometry x="14" y="190" width="526" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-title" value="Behind the approach" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=18;fontColor=#1a1a1a;" parent="1" vertex="1">
+                    <mxGeometry x="-90" y="440" width="420" height="32" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-lead" value="A person and AI generate the domain first. Deterministic templates carry that same slice onto the target stack. Validation improves the generators and the templates." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#555555;" parent="1" vertex="1">
+                    <mxGeometry x="-90" y="470" width="1400" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-gen" value="&lt;b&gt;Guided AI / Human Generation&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Sketch, grill, and align. Stories, domain, and UX become specifications a person can still read.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;verticalAlign=top;spacingTop=10;arcSize=8;" parent="1" vertex="1">
+                    <mxGeometry x="-90" y="508" width="260" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-domain" value="&lt;b&gt;Domain Code and Tests&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Scenario tests call the domain API. Domain code makes those tests pass, before any tech stack.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;verticalAlign=top;spacingTop=10;arcSize=8;" parent="1" vertex="1">
+                    <mxGeometry x="248" y="508" width="260" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-templates" value="&lt;b&gt;Tech Stack Transformer Templates&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Rules, templates, and transformers aimed at the target stack. The same input produces the same scaffold.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;align=left;spacingLeft=12;spacingRight=8;verticalAlign=top;spacingTop=10;arcSize=8;" parent="1" vertex="1">
+                    <mxGeometry x="586" y="508" width="260" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-scaffold" value="&lt;b&gt;Working Code Scaffold&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Server, Playwright, and service tests, plus the modules behind the domain API, laid onto the stack.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;verticalAlign=top;spacingTop=10;arcSize=8;" parent="1" vertex="1">
+                    <mxGeometry x="924" y="508" width="260" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-check" value="&lt;b&gt;Guided AI / Human Geberate &amp;amp; Validate&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Run the tests. Eval technical and functional errors.&amp;nbsp;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;verticalAlign=top;spacingTop=10;arcSize=8;" parent="1" vertex="1">
+                    <mxGeometry x="1262" y="508" width="260" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-solution" value="&lt;b&gt;Working Solution&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;The thin slice, running on the target stack, with what was learned folded back into context.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;verticalAlign=top;spacingTop=10;arcSize=8;" parent="1" vertex="1">
+                    <mxGeometry x="1600" y="508" width="260" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-a1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#666666;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="mech-gen" target="mech-domain" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-a2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#666666;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="mech-domain" target="mech-templates" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-a3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#666666;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="mech-templates" target="mech-scaffold" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-a4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#666666;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="mech-scaffold" target="mech-check" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-a5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#666666;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="mech-check" target="mech-solution" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="mech-loop" value="Errors improve instructions, generators and the templates" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;dashPattern=8 4;strokeColor=#d79b00;strokeWidth=2;fontSize=12;fontColor=#8a5a00;exitX=0.5;exitY=1;entryX=0.25;entryY=1;" parent="1" source="mech-check" target="mech-gen" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1392" y="700"/>
+                            <mxPoint x="-25" y="700"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="arch-title" value="Practices" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=18;fontColor=#1a1a1a;" parent="1" vertex="1">
+                    <mxGeometry x="70" y="720" width="280" height="32" as="geometry"/>
+                </mxCell>
+                <mxCell id="arch-lead" value="Each practice has the same shape. Markdown holds the guidance a person and AI follow. The knowledge graph holds the model, and validators, builders, and transformers work from that graph." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#555555;" parent="1" vertex="1">
+                    <mxGeometry x="74" y="760" width="1500" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="arch-frame" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fafafa;strokeColor=#dddddd;arcSize=4;" parent="1" vertex="1">
+                    <mxGeometry x="430" y="800" width="1260" height="450" as="geometry"/>
+                </mxCell>
+                <mxCell id="arch-frame-label" value="Architecture of a practice" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=13;fontColor=#666666;" parent="1" vertex="1">
+                    <mxGeometry x="446" y="808" width="280" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="prac-stories" value="&lt;b&gt;Stories&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Actors and the interactions that deliver the solution&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="70" y="856" width="280" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="prac-ddd" value="&lt;b&gt;Domain-driven design&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Business concepts and the boundaries that protect them&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="70" y="932" width="280" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="prac-ce" value="&lt;b&gt;Clean engineering&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Modules, contracts, and code that can be generated and checked&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="70" y="1008" width="280" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="prac-bdd" value="&lt;b&gt;Behavior-driven development&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Behavior tests written in the language of the domain&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="70" y="1084" width="280" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="prac-ux" value="&lt;b&gt;User experience&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;How people move through and act on the solution&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="70" y="1160" width="280" height="64" as="geometry"/>
+                </mxCell>
+                <mxCell id="md-box" value="Markdown" style="swimlane;html=1;startSize=36;fillColor=#fffdf6;strokeColor=#d6b656;fontStyle=1;fontSize=14;fontColor=#1a1a1a;rounded=1;arcSize=6;swimlaneFillColor=#fffef9;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="470" y="850" width="300" height="380" as="geometry"/>
+                </mxCell>
+                <mxCell id="md-guidance" value="&lt;b&gt;Guidance&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;How to think and sketch at each fidelity&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="md-box" vertex="1">
+                    <mxGeometry x="16" y="52" width="268" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="md-rules" value="&lt;b&gt;Rules&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Checks applied when an artifact changes&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="md-box" vertex="1">
+                    <mxGeometry x="16" y="134" width="268" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="md-templates" value="&lt;b&gt;Templates&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;The shape of the next artifact&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="md-box" vertex="1">
+                    <mxGeometry x="16" y="216" width="268" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="md-schema" value="&lt;b&gt;Schema&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;The model the practice is made of&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="md-box" vertex="1">
+                    <mxGeometry x="16" y="298" width="268" height="70" as="geometry"/>
+                </mxCell>
+                <mxCell id="kg-box" value="&lt;b&gt;Code based Knowledge Graph&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px;font-weight:normal;color:#333333&quot;&gt;The practice models and the relationships between them. read out of the code.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=16;align=left;spacingLeft=16;spacingRight=12;verticalAlign=middle;arcSize=6;" parent="1" vertex="1">
+                    <mxGeometry x="810" y="850" width="340" height="380" as="geometry"/>
+                </mxCell>
+                <mxCell id="kg-validators" value="&lt;b&gt;Validators&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Check the rules against the graph&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="1370" y="840" width="300" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="kg-builders" value="&lt;b&gt;Builders&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Produce the practice artifacts&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="1370" y="920" width="300" height="112" as="geometry"/>
+                </mxCell>
+                <mxCell id="kg-transformers" value="&lt;b&gt;Transformers&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Carry the model to the next fidelity and the tech stack&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="1370" y="1048" width="300" height="112" as="geometry"/>
+                </mxCell>
+                <mxCell id="arch-to-md" value="same shape" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#9673a6;strokeWidth=2;fontSize=11;fontColor=#666666;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="prac-ce" target="md-box" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="kg-to-val" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#6c8ebf;strokeWidth=2;entryX=0;entryY=0.5;" parent="1" source="kg-box" target="kg-validators" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1190" y="870"/>
+                            <mxPoint x="1190" y="870"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="kg-to-build" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#6c8ebf;strokeWidth=2;entryX=0;entryY=0.5;" parent="1" source="kg-box" target="kg-builders" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1200" y="976"/>
+                            <mxPoint x="1200" y="976"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="kg-to-xform" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#6c8ebf;strokeWidth=2;entryX=0;entryY=0.5;" parent="1" source="kg-box" target="kg-transformers" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1220" y="1104"/>
+                            <mxPoint x="1220" y="1104"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="expose-title" value="Exposed as" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=18;fontColor=#1a1a1a;" parent="1" vertex="1">
+                    <mxGeometry x="74" y="1250" width="280" height="32" as="geometry"/>
+                </mxCell>
+                <mxCell id="expose-lead" value="Cross-cutting. Install writes these from the same marks, and they are how a practice reaches the agent." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#555555;" parent="1" vertex="1">
+                    <mxGeometry x="74" y="1280" width="900" height="22" as="geometry"/>
+                </mxCell>
+                <mxCell id="expose-skill" value="&lt;b&gt;Skills&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;The practice the agent follows&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=14;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="74" y="1318" width="300" height="88" as="geometry"/>
+                </mxCell>
+                <mxCell id="expose-mcp" value="&lt;b&gt;MCP&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Tools the host can call&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=14;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="398" y="1318" width="300" height="88" as="geometry"/>
+                </mxCell>
+                <mxCell id="expose-hooks" value="&lt;b&gt;Hooks&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Editor events that run the practice&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1a1a1a;fontSize=14;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="722" y="1318" width="300" height="88" as="geometry"/>
+                </mxCell>
+                <mxCell id="expose-tools" value="&lt;b&gt;Agent tools&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Operations that run&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=14;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="1046" y="1318" width="300" height="88" as="geometry"/>
+                </mxCell>
+                <mxCell id="expose-instructions" value="&lt;b&gt;Agent instructions&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Operations that only instruct&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=14;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="1370" y="1318" width="300" height="88" as="geometry"/>
+                </mxCell>
+                <mxCell id="4" value="" style="triangle;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="610" y="140" width="20" height="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="val-feas" value="&lt;b&gt;Feasibility&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Cost, risk, and operations meet expectation&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="2691" y="170" width="222" height="62" as="geometry"/>
+                </mxCell>
+                <mxCell id="7" value="" style="triangle;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="1421" y="138" width="20" height="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="8" value="" style="triangle;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="20" y="120" width="20" height="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="68" value="Text" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" parent="1" vertex="1">
+                    <mxGeometry x="1245" y="-235" width="50" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-title" value="Feature Workflow" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontStyle=1;fontSize=22;fontColor=#1a1a1a;" parent="1" vertex="1">
+                    <mxGeometry x="-470" y="1680" width="900" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-subtitle" value="One new feature moves left to right through our skills and Claude Design. Skills and tools for each step are listed under ⚙." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#555555;" parent="1" vertex="1">
+                    <mxGeometry x="-470" y="1714" width="1400" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-col-ctx" value="1  ·  Context" style="swimlane;html=1;startSize=44;fillColor=#f4f7fb;strokeColor=#6c8ebf;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#f8fafc;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="-470" y="1754" width="600" height="496" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-ctx-lead" value="Ground the feature in what stakeholders said and what already exists." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;whiteSpace=wrap;" parent="wf-col-ctx" vertex="1">
+                    <mxGeometry x="14" y="49" width="572" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-ctx-1" value="&lt;b&gt;Interview stakeholders and transcribe&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Record each conversation and file the transcript as context&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ granola_context · granola_write_note_context · context-setup convert&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-ctx" vertex="1">
+                    <mxGeometry x="12" y="82" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-ctx-2" value="&lt;b&gt;Review and comment on existing artifacts&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Story map, domain model, and screens already in place&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ Miro comments · read_graph&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-ctx" vertex="1">
+                    <mxGeometry x="12" y="166" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-ctx-3" value="&lt;b&gt;Walk the existing screens in the sandbox&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Open the sandbox and navigate the app to see what is there&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ context-setup scout_app · capture_from_live_app&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-ctx" vertex="1">
+                    <mxGeometry x="12" y="250" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-ctx-note" value="Partition and index the material so every later step works from verbatim source.&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ partition · context-index embed&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1a1a1a;fontSize=11;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="wf-col-ctx" vertex="1">
+                    <mxGeometry x="12" y="416" width="576" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-arrow-ctx" value="" style="triangle;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="155" y="1810" width="20" height="430" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-col-dsc" value="2  ·  Define" style="swimlane;html=1;startSize=44;fillColor=#f8f4fa;strokeColor=#9673a6;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#fbf8fc;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="190" y="1754" width="600" height="496" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-dsc-lead" value="Stories, DDD, and UX at discovery fidelity, then carried to spec." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;whiteSpace=wrap;" parent="wf-col-dsc" vertex="1">
+                    <mxGeometry x="14" y="45" width="572" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-dsc-1" value="&lt;b&gt;Stories → story map and scenarios&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Actors, journeys, and example-driven scenarios&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ sketch · stories-story-map · stories-scenarios&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-dsc" vertex="1">
+                    <mxGeometry x="12" y="82" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-dsc-2" value="&lt;b&gt;DDD → bounded context and domain model&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Where language changes, and the concepts inside&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ sketch · ddd-bounded-context · ddd-model&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-dsc" vertex="1">
+                    <mxGeometry x="12" y="166" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-dsc-3" value="&lt;b&gt;UX in Claude Design&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;If it cannot run inside the sketch, leave UX out and design it after&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ Claude Design · ux-mockup&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-dsc" vertex="1">
+                    <mxGeometry x="12" y="250" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-dsc-5" value="&lt;b&gt;Discovery to spec&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Lift the sketch to specification fidelity&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;render&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-dsc" vertex="1">
+                    <mxGeometry x="10" y="336" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-dsc-note" value="Review, refine, and adjust all artifacts." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1a1a1a;fontSize=11;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="wf-col-dsc" vertex="1">
+                    <mxGeometry x="10" y="416" width="576" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-arrow-dsc" value="" style="triangle;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="813" y="1810" width="20" height="420" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-col-pro" value="3  ·  Prototype" style="swimlane;html=1;startSize=44;fillColor=#faf6ff;strokeColor=#7c4dff;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#fcfaff;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="850" y="1754" width="600" height="496" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-pro-lead" value="A thin slice that behaves: business logic and client only." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;whiteSpace=wrap;" parent="wf-col-pro" vertex="1">
+                    <mxGeometry x="14" y="49" width="572" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-pro-1" value="&lt;b&gt;Business logic layer&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Domain code the screens call&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ ddd-tactics · clean-engineering-code&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7c4dff;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-pro" vertex="1">
+                    <mxGeometry x="12" y="82" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-pro-2" value="&lt;b&gt;Client-side layer&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;The domain client and the views that paint it&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ lern-domain-driven · ux-front-end-code&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#7c4dff;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-pro" vertex="1">
+                    <mxGeometry x="12" y="166" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-pro-3" value="&lt;b&gt;★  Stubbed server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#4a2c82&quot;&gt;Hard-coded map of routes to the next page, no persistence&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7c4dff;dashed=1;dashPattern=6 4;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-pro" vertex="1">
+                    <mxGeometry x="12" y="250" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-pro-note" value="Review, refine, and adjust all artifacts. Complete the spec level when done.&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ validate · satisfy&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7c4dff;fontColor=#1a1a1a;fontSize=11;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="wf-col-pro" vertex="1">
+                    <mxGeometry x="10" y="416" width="576" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-arrow-pro" value="" style="triangle;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="1470" y="1820" width="20" height="450" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-col-spc" value="4  ·  Specification" style="swimlane;html=1;startSize=44;fillColor=#fffdf6;strokeColor=#d6b656;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#fffef9;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="1510" y="1754" width="600" height="496" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-spc-lead" value="Lock the slice into executable specs before the real stack." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;whiteSpace=wrap;" parent="wf-col-spc" vertex="1">
+                    <mxGeometry x="14" y="49" width="572" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-spc-1" value="&lt;b&gt;Spec tests&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Scenarios as tests in the language of the domain&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ stories-acceptance-tests · bdd-behavior&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-spc" vertex="1">
+                    <mxGeometry x="12" y="82" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-spc-2" value="&lt;b&gt;Domain code for the client&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Business logic that makes the spec tests pass&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ ddd-tactics · clean-engineering-code&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-spc" vertex="1">
+                    <mxGeometry x="12" y="166" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-spc-3" value="&lt;b&gt;Complete domain model diagrams (tactics)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Aggregates, entities, and operations drawn out&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ clean-engineering-model · render → drawio&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-spc" vertex="1">
+                    <mxGeometry x="12" y="250" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-spc-4" value="&lt;b&gt;★  Wire stories into a clickable mockup&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#4a2c82&quot;&gt;Like the UX mockup, but running on the prototype&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ ux-mockup · Claude Design&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7c4dff;dashed=1;dashPattern=6 4;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-spc" vertex="1">
+                    <mxGeometry x="12" y="334" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-arrow-spc" value="" style="triangle;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="2130" y="1874" width="20" height="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-col-imp" value="5  ·  Implement" style="swimlane;html=1;startSize=44;fillColor=#f4faf4;strokeColor=#82b366;fontStyle=1;fontSize=16;fontColor=#1a1a1a;rounded=1;arcSize=4;swimlaneFillColor=#f8fcf8;collapsible=0;" parent="1" vertex="1">
+                    <mxGeometry x="2170" y="1754" width="600" height="496" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-imp-lead" value="Build it on the LERN stack and prove it end to end." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;whiteSpace=wrap;" parent="wf-col-imp" vertex="1">
+                    <mxGeometry x="14" y="49" width="572" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-imp-1" value="&lt;b&gt;Acceptance tests&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Specs first, then the production code behind them&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ stories-acceptance-tests · implementation agent&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-imp" vertex="1">
+                    <mxGeometry x="12" y="82" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-imp-2" value="&lt;b&gt;Domain tactics&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Aggregates and invariants in production code&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ ddd-tactics&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-imp" vertex="1">
+                    <mxGeometry x="12" y="166" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-imp-3" value="&lt;b&gt;Inject Architecture&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;lowdb, Express, React, and Node behind the domain API&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ lern-domain-driven&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-imp" vertex="1">
+                    <mxGeometry x="12" y="250" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-imp-4" value="&lt;b&gt;End-to-end tests in Playwright&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#555555&quot;&gt;Run the existing suite and add new specs&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ bdd-realization · Playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="wf-col-imp" vertex="1">
+                    <mxGeometry x="12" y="334" width="576" height="72" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-imp-note" value="Working feature: passes acceptance and end-to-end tests. Feed what you learn back into context." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1a1a1a;fontSize=11;align=left;spacingLeft=10;spacingRight=8;arcSize=10;" parent="wf-col-imp" vertex="1">
+                    <mxGeometry x="10" y="436" width="576" height="52" as="geometry"/>
+                </mxCell>
+                <mxCell id="wf-loop" value="Feedback from each feature returns to context" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;dashPattern=8 4;strokeColor=#d79b00;strokeWidth=2;fontSize=12;fontColor=#8a5a00;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" parent="1" source="wf-col-imp" target="wf-col-ctx" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="2470" y="2380"/>
+                            <mxPoint x="-170" y="2380"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="wf-dsc-4" value="&lt;b&gt;★  Option: iterate with Miro&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px;color:#4a2c82&quot;&gt;Stories and DDD worked on the board in short cycles&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#7c4dff&quot;&gt;⚙ iterate · Miro canvas&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7c4dff;dashed=1;dashPattern=6 4;fontColor=#1a1a1a;fontSize=13;align=left;spacingLeft=12;spacingRight=8;arcSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="200" y="2270" width="576" height="72" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

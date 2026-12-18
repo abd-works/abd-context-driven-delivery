@@ -1,0 +1,65 @@
+{"card": "300fb6bcbc31", "cause": ["Final result not checked"], "by": ["agent"], "why": "Reported built and pushed before anything checked it; the judge found a fault."}
+{"card": "d8a4494eed73", "cause": ["Edge and error cases not tried", "Final result not checked"], "by": ["agent"], "why": "Steps marked done while a code-losing case and a crashing call were never tried."}
+{"card": "1d425694db9c", "cause": ["Edge and error cases not tried"], "by": ["agent"], "why": "A relationship edit on a property written another way was never tried."}
+{"card": "41df9d427edb", "cause": ["Change not carried to every place that holds it"], "by": ["agent"], "why": "Checked on class cards only; the sibling practice sharing the tools was not run."}
+{"card": "9d08cfbe8d98", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "Moves updated heading links but left links in other files dead."}
+{"card": "8f6e2ceaf242", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "Story edits dropped the link held in the heading, so other files lost it."}
+{"card": "c82c74dccd13", "cause": ["Edge and error cases not tried", "Final result not checked"], "by": ["agent"], "why": "Done claimed before real-card cases were run and the written comment read back."}
+{"card": "33c0429ed024", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Node tools re-read files and waited behind refreshes where a part was enough."}
+{"card": "5596f56e27ef", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "First check read far more than needed and took minutes."}
+{"card": "c5873405647e", "cause": ["Ask narrowed or reinterpreted"], "by": ["agent"], "why": "The person meant removing stale stories but the card aimed at render code."}
+{"card": "1032736f2259", "cause": ["Final result not checked"], "by": ["agent"], "why": "A deletion was pushed without running the touched specs and broke the checkout."}
+{"card": "7f9846c66401", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "Edits waited on git run inside the server process."}
+{"card": "baf9af6cecfc", "cause": ["Whole read where a part would do", "Final result not checked"], "by": ["tool", "agent"], "why": "Validate read the whole repository, and a commit broke examples that were not run."}
+{"card": "23b4b00b0916", "cause": ["Whole read where a part would do"], "by": ["tool"], "why": "A whole check read every file through an extra route."}
+{"card": "11adf1e4b698", "cause": ["Work shared without coordination"], "by": ["agent"], "why": "The hand-out text did not match the card's real state across robots."}
+{"card": "e483c43b84bf", "cause": ["Existing context not read first"], "by": ["agent"], "why": "Several read routes were built although the person wanted one way to do it."}
+{"card": "936101e89270", "cause": ["Change not carried to every place that holds it"], "by": ["agent"], "why": "A commit changed the drawing and lost arrows held in the other format."}
+{"card": "0b14034d3d3b", "cause": ["Ask narrowed or reinterpreted", "Change not carried to every place that holds it"], "by": ["agent", "tool"], "why": "Edge removal was handled per kind when the person meant every node."}
+{"card": "553fc9c6c837", "cause": ["Ask narrowed or reinterpreted"], "by": ["agent"], "why": "Link handling was scoped to one practice when the person meant every schema."}
+{"card": "f8e72a7139ba", "cause": ["Final result not checked"], "by": ["agent"], "why": "Fixes were claimed without walking the page, so callouts stayed broken."}
+{"card": "5fada6e47cdf", "cause": ["Existing context not read first"], "by": ["agent"], "why": "Asked a question whose answer was already obvious from context."}
+{"card": "79d402375658", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "The node at the other end of a changed link kept its saved passing result."}
+{"card": "7b577c6c43cc", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "A story rename changed the map but not the folder of its scenarios file."}
+{"card": "0ef25ef78b5f", "cause": ["Tests do not prove the claim", "Final result not checked"], "by": ["agent"], "why": "Tests passed without checking the panel's count or the switch's outcome."}
+{"card": "b444044961b5", "cause": ["Tests do not prove the claim", "Change not carried to every place that holds it"], "by": ["agent"], "why": "Moved specs no longer test their claim and old names remained in documents."}
+{"card": "4a77ae0b0333", "cause": ["Tests do not prove the claim", "Final result not checked"], "by": ["agent"], "why": "Then steps passed without testing outcomes and the filtering was never seen working."}
+{"card": "001bfc807fd2", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "A class carded in two documents could be reached in only one place."}
+{"card": "7ea70c23e3e6", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "An unusable saved graph was dropped without saying why."}
+{"card": "6651c328f1d6", "cause": ["Change not carried to every place that holds it"], "by": ["agent"], "why": "The chat choice reached the panel but not the other callers."}
+{"card": "eb2fa22cbd18", "cause": ["Tests do not prove the claim", "Change not carried to every place that holds it"], "by": ["agent"], "why": "A story test checked only above zero, and old names stayed in prose."}
+{"card": "327a0824dc2a", "cause": ["Guidance wrong or contradictory"], "by": ["tool"], "why": "The tool's schema and its code disagree on an argument."}
+{"card": "556ebd3823f5", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A fix for one card made reads overwrite hand edits, a case never tried."}
+{"card": "adc1cbb9b211", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "A removed scenario remained in another language's story tests, so it showed twice."}
+{"card": "c2f90c46fb4e", "cause": ["Final result not checked"], "by": ["agent"], "why": "Reported done though the commit was never pushed."}
+{"card": "a8a4d9d9dfb9", "cause": ["Existing context not read first"], "by": ["agent"], "why": "An earlier card's done condition and the person's format rule were not carried into the work."}
+{"card": "fc5bca368981", "cause": ["Work shared without coordination"], "by": ["agent"], "why": "A card queued work that other cards had already removed."}
+{"card": "e4fa5732a4e2", "cause": ["Tests do not prove the claim"], "by": ["agent"], "why": "A failing test was flipped to pass with no scenario behind it."}
+{"card": "e18e6bae477d", "cause": ["Whole read where a part would do", "Guidance wrong or contradictory"], "by": ["tool", "agent"], "why": "The after-edit check walked every test file, and the robot hand-edited when a tool was missing."}
+{"card": "171c6d1d8bae", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "Node tools misread a valid card line and refused valid edits."}
+{"card": "375e81706663", "cause": ["Ask narrowed or reinterpreted"], "by": ["agent"], "why": "'Match exactly' was read too literally and for fewer practices than meant."}
+{"card": "619ee58a645e", "cause": ["Change not carried to every place that holds it"], "by": ["agent"], "why": "Comments and specs still described a deleted design."}
+{"card": "61dc55ac7e6a", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "A background redraw dropped the source document kept in another format."}
+{"card": "4d39c6bec39c", "cause": ["Final result not checked"], "by": ["agent"], "why": "A filter was built and reported done though it did not work when used."}
+{"card": "640fa174abff", "cause": ["Final result not checked"], "by": ["agent"], "why": "Review found faults and an unmet scenario in work reported done."}
+{"card": "49667684de69", "cause": ["Final result not checked"], "by": ["agent"], "why": "Callouts were missing in the Content Viewer when the person looked."}
+{"card": "70848082ebf7", "cause": ["Told in words the person cannot use"], "by": ["guidance"], "why": "The accept message did not name the story the person was to test."}
+{"card": "28a04f89afc4", "cause": ["Final result not checked", "Tests do not prove the claim"], "by": ["agent"], "why": "Only unit tests ran; the browser showed no route for the press."}
+{"card": "d48cb4796eae", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "A story edit dropped a map link and removed names stayed in many files."}
+{"card": "185c729ad062", "cause": ["Final result not checked"], "by": ["agent"], "why": "Callouts were reported working but the person saw none."}
+{"card": "0f57db52f228", "cause": ["Ask narrowed or reinterpreted"], "by": ["agent"], "why": "A comment about outlines was turned into separate scenarios."}
+{"card": "25468c3b2ef3", "cause": ["Edge and error cases not tried"], "by": ["tool"], "why": "A tool raised after writing, so retries left a duplicate."}
+{"card": "f7de029bd871", "cause": ["Final result not checked", "Edge and error cases not tried"], "by": ["agent", "tool"], "why": "Review sent the work back and node tools raised an error on a case not tried."}
+{"card": "b6f1b5339488", "cause": ["Final result not checked"], "by": ["agent"], "why": "The person removed the card as an issue; the record is thin, so most likely work not checked."}
+{"card": "3ba17210fba2", "cause": ["Existing context not read first"], "by": ["agent"], "why": "Existing chat UI and the person's comments were not used."}
+{"card": "141b25edce7e", "cause": ["Existing context not read first"], "by": ["agent"], "why": "Scenarios were written without looking at the existing app."}
+{"card": "80c572657cdc", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The mockup did not start from the running app."}
+{"card": "a9bb288dec97", "cause": ["Existing context not read first"], "by": ["agent"], "why": "Failure scenes were drawn without the current chat UI."}
+{"card": "4ab2553a79fc", "cause": ["One bad part fails the whole", "Whole read where a part would do"], "by": ["tool"], "why": "A graph build failure stopped the render and node tools, and a render hung."}
+{"card": "49f94b25d9f3", "cause": ["Change not carried to every place that holds it"], "by": ["tool"], "why": "A description edit was written to the wrong file and lost on the next read."}
+{"card": "730fb0ab200c", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The mockup invented displays instead of copying the current app."}
+{"card": "828a84dc0555", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The pane was drawn without the canvas's existing explorer."}
+{"card": "d9042445a2e6", "cause": ["Ask narrowed or reinterpreted"], "by": ["agent"], "why": "Not all of the person's comments were taken into the work."}
+{"card": "a64cdba5bf5b", "cause": ["Existing context not read first"], "by": ["agent"], "why": "Scenarios were not taken from the board's existing start-ticket flow."}
+{"card": "4249e9da5ee9", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The existing brand design system was ignored."}
+{"card": "07d7be0ffb42", "cause": ["Existing context not read first"], "by": ["agent"], "why": "The existing start-ticket flow on the board was not read first."}

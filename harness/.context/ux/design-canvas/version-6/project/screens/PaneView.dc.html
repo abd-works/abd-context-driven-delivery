@@ -59,7 +59,7 @@ body{margin:0}
 // The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
 // colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
 // changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
-const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894", "TDD": "#FFD93D", "Perf": "#FF8C42"}};
 const L = (text, depth, mark, chips) => ({ text, depth: depth || 0, mark: mark || '', chips: chips || [] });
 // what a pane shows when the page hands it none, as an artboard on its own
 // The repo's own stories, as .context/story-map.md holds them, that a Story Explorer with nothing picked plays: the story
@@ -81,7 +81,15 @@ class Component extends DCLogic {
     const openRoot = s.session === null ? 'abd-cdd · main, the repository root' : (s.session || 'graph-fixes') + ' · the open session';
     const shows = (p, follows) => !!((p.view && (p.view.rows || p.view.columns || p.view.epics || p.view.lines || p.view.regions || p.view.error)) || (p.lines && p.lines.length) || (p.parent ? s.selection : follows ? s.followerShows : p.kept || ''));
     const follows = p.synced && parent && !p.parent;
-    const v = p.view || {};
+    // NodeView: each node the pane draws, a row, a story or a control, that names its path gets the status the page read
+    // from the queue for that path (NodeStatus), so NodeStatusView draws it the same way in every pane
+    const nodeStatus = s.nodeStatus || {};
+    // the node the Person looks at is selected wherever it is drawn
+    const looked = item => (item && typeof item === 'object' && item.path && item.path === s.lookedAt && !item.mark ? Object.assign({}, item, { mark: 'sel', sel: true }) : item);
+    const withNode = item => looked(item && typeof item === 'object' && item.path && nodeStatus[item.path] ? Object.assign({}, item, { status: nodeStatus[item.path] }) : item);
+    const v0 = p.view || {};
+    const v = Object.assign({}, v0, v0.epics ? { epics: v0.epics.map(e => Object.assign({}, e, { stories: (e.stories || []).map(withNode) })) } : {},
+      v0.regions ? { regions: v0.regions.map(r => Object.assign({}, r, { items: (r.items || []).map(withNode) })) } : {});
     const kind = v.kind || (p.kind === 'board' ? 'board' : p.kind === 'story-ui' ? 'map' : p.kind === 'content' ? 'content' : p.kind === 'mockup' && v.regions ? 'mockup' : 'rows');
     return {
         title: p.title,
@@ -118,12 +126,12 @@ class Component extends DCLogic {
         // the File Explorer's head: where the files are, and the Knowledge Graph app's trees of the practices the panel has on
         fileHead: Object.assign({ subject: 'abd-cdd · ' + (s.session === null ? 'main' : s.session || 'graph-fixes'),
             practices: Object.keys(s.practices || {}).filter(n => s.practices[n] && (!s.practiceOn || s.practiceOn[n] !== false)) }, v.head || {}),
-        lines: (p.view && p.view.rows ? p.view.rows.map(r => Object.assign(L(r.text, r.depth, r.mark, r.chips), { practice: r.practice, bar: r.bar, note: r.note, published: r.published, missing: r.missing })) : p.lines || [p.parent ? s.selection : follows ? s.followerShows : p.kept || ''].filter(Boolean).map(text => L(text, 0, p.parent ? 'sel' : ''))).concat(shows(p, follows) ? [] : p.kind === 'explorer' ? OWN_STORIES.map(r => L(r[0], r[1], r[2] || ''))
+        lines: ((p.view && p.view.rows ? p.view.rows.map(r => Object.assign(L(r.text, r.depth, r.mark, r.chips), { practice: r.practice, bar: r.bar, note: r.note, published: r.published, missing: r.missing, path: r.path })) : p.lines || [p.parent ? s.selection : follows ? s.followerShows : p.kept || ''].filter(Boolean).map(text => L(text, 0, p.parent ? 'sel' : ''))).concat(shows(p, follows) ? [] : p.kind === 'explorer' ? OWN_STORIES.map(r => L(r[0], r[1], r[2] || ''))
           // the Mockup pane draws a design canvas, never the session's tree: with no canvas framed it shows only its note
           : p.kind === 'mockup' ? []
           // the Knowledge Graph app with nothing picked: the open session's graph, a practice tree for each practice the panel has on
           : [L('▾ ' + openRoot, 0, 'sel')].concat(p.kind === 'kg' ? Object.keys(s.practices || {}).filter(n => s.practices[n] && (!s.practiceOn || s.practiceOn[n] !== false))
-            .map(n => Object.assign(L('▸ ' + n, 1), { practice: n })) : [])),
+            .map(n => Object.assign(L('▸ ' + n, 1), { practice: n })) : []))).map(withNode),
         // the live screen the Story Explorer plays beside its hierarchy: the guidance page with the panes the session has on
         graphHead: v.head || {},
         explorerScreen: { title: v.screen || 'Guidance page', panes: (s.panes || []).filter(o => o.on && o.kind !== 'explorer').map(o => o.title).slice(0, 3) },

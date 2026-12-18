@@ -73,12 +73,12 @@ section: body
 - *Open Board*
 - *Display Board*
 - *Arrange Board And Details*
-- *Display Backlog Items As Tickets*
+- *Display Backlog Item*
 - *Display Ticket Card*
 - *Display Ticket Details*
 - *Set Stage WIP Limit*
 - *Arrange Side Panel*
-- *Open Ticket Session*
+- *Start Backlog Item*
 - *Close Active Session*
 - *Move Ticket*
 - *Display Latest Handoff*
@@ -207,7 +207,6 @@ section: body
 - *Display Report Errors In Code Fences*
 - *Refactor Knowledge Graph App To Web Domain Access*
 - *Attach Violations To Latest Graph*
-- *Choose Where A Backlog Item Works*
 - *Work Out Session Areas From Graph*
 - *List Ticket Context Files*
 - *Open Session Files From Details*
@@ -320,17 +319,6 @@ section: body
 - *Join A Step Without A Screen To The Next Step* (built in the design canvas explorer only, not in the Story UI)
 - *Show A Screenshot When No Screen Runs* (built in the design canvas explorer only, not in the Story UI)
 - *Keep Each Screen's Own Stylesheets* (built in the design canvas explorer only, not in the Story UI)
-- *Add Swim Lane*
-- *Remove Swim Lane*
-- *Display Swim Lanes*
-- *Add And Remove Swim Lanes Through Board Tools*
-- *Move Ticket Into Swim Lane*
-- *Create Lane Branch With Lane*
-- *Open Ticket Session On Lane Branch*
-- *Merge Ticket Into Lane Branch When It Leaves Lane*
-- *Record Lane Work In Lane File*
-- *Create Ready For Hardening Child Ticket*
-- *Harden Lane By Moving Parent To Hardening*
 - *Customize Workflow Stages*
 - *Write Column Policies*
 - *Collapse Column Policies*
@@ -383,7 +371,6 @@ section: body
 - *Protect Work When Closing Session*
 - *Delete Ticket Branch*
 - *Clear Done Worktrees*
-- *Start Backlog Item*
 - *Comment On Ticket*
 - *Nest Child Branch And Session*
 - *Run Chosen Formats*
@@ -717,7 +704,6 @@ section: body
 - *Edit Clean Engineering Graph*
 - *Edit BDD Graph*
 - *Fill Scaffold Nodes With AI*
-- *Keep Every Change To Session Record*
 - *Generate Documents From Nodes*
 - *Generate Typescript Components From Nodes*
 - *Generate Code From Nodes*

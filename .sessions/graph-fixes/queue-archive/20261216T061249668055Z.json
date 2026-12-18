@@ -1,0 +1,76 @@
+{
+  "chat": "fc18b9a2-cb0b-417c-a24b-aba085c745bb",
+  "taken_off": "2026-12-16T06:12:49.668055+00:00",
+  "prompts": [
+    {
+      "id": "5fada6e47cdf",
+      "text": "Part 6 of card 0b14034d3d3b step 5 (d). A spec over the fixture projects of the five practices (the bookshop fixtures beside each practice's model) that every edge a read of their files makes between two nodes is a relationship its schema declares and keeps one of the four ways (DeclaredLinks: placing, back, derived, written), so a link a file writes that no schema declares is found by a spec rather than left behind by a removal. Read the fixtures once for the file (before.all).",
+      "steps": [
+        {
+          "text": "Done, e101c6ae1: DeclaredLinks.unkept_edges and harness/graph/edges_declared_spec.py (Stories Bookshop read by all five practices, UX shop beside Clean Engineering's Bookshop, read once in before.all, 1.3 s). An edge between two practice nodes must be declared on its parent's type (or its anchor in the extended practice), lead to a type the relationship names, and be kept one of the four ways; an owns edge must match a child list of the parent's type.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done, e101c6ae1: Stories schema declares Given/When observes, Then invokes (marked derived on the Step kind), Background steps, scenario shownOn a control; CE schema class namedBy step and class/package belongsTo a package; DDD schema aggregate participants and bounded context mappedTo as relationships (written as nested types before, never read), context mapping belongsTo its bounded context. Stories, DDD, UX, BDD examples pass.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[answered] Part 6 of card 0b14034d3d3b step 5 (d). A spec over the fixture projects of the five practices (the bookshop fixtures beside each practice's model) that every edge a read of their files makes between two nodes is a relationship its schema declares and keeps one of the four ways (DeclaredLinks: placing, back, derived, written), so a link a file writes that no schema declares is found by a spec rather than left behind by a removal. Read the fixtures once for the file (before.all). \u2014 answered 2026-12-16: \"what else would it use YES\"",
+          "state": "done"
+        },
+        {
+          "text": "WAITING on the lead's choice; the CE example is pending (_it) in edges_declared_spec. Clean Engineering's reading names relationships otherwise than its schema: hasParameter vs parameters, returns vs returnType (DDD's read writes returnType), properties vs participants; class composition/aggregation/association/relative edges vs relationship nodes; Class demonstrates Example and Property retrievedUsing Example recorded back under the forward names (stories graph_reading.py 1098, 1103); Operation invokes a DDD class (a constructor call); Package dependsOn Package and Parameter hasType class undeclared. Recommended: rename the reading's edges to the schema's names in one pass (no two names), drop the two reversed edges, declare package dependsOn and parameter hasType as derived. Touches base_class_model.py and folder_node.py, which hold the lead's uncommitted edits.",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done for steps 1-2: touched specs pass (edges_declared, declared_links, node_tool_coverage, schema_conformance, declared_tools, schema_rules, links_to_removed, links_to_moved, format_trip, graph_bookshop, DDD nodes/links/blocks/context/reading/round trip, Stories graph_reading/term_links/relinked_steps/realization_links). Merged origin/main, pushed 295aa530a.",
+          "state": "done"
+        }
+      ],
+      "robot": "Graph",
+      "title": "Every link a file holds is one its schema declares"
+    }
+  ]
+}

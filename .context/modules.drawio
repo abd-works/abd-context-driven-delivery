@@ -1,4 +1,4 @@
-<mxfile host="CleanEngineering.diagram.drawio">
+<mxfile cddDrawn="523307715067bcc2b6f69ba1192cd07f" host="CleanEngineering.diagram.drawio">
   <diagram name="Modules Context" id="modules-context">
     <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1200" math="0" shadow="0">
       <root>
@@ -10,10 +10,30 @@
         <mxCell id="subtitle" value="Independent modules with one-way dependencies. Arrows point toward the depended-on module (build before). Path nesting = containment; shared base terms live on the parent." style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=2;" parent="1" vertex="1">
           <mxGeometry x="40" y="55" width="1520" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="harness" value="&lt;b style=&quot;font-size: 14px;&quot;&gt;harness&lt;/b&gt;&lt;br&gt;&lt;i&gt;Give practices, actions, and tools one framework for publishing classes to agents and IDE...&lt;/i&gt;&lt;hr&gt;• the annotations `@agent_toolset&lt;br&gt;• @agent_tool&lt;br&gt;• @agent_instructions&lt;br&gt;• @markdown&lt;br&gt;• @mcp&lt;br&gt;• @skill&lt;br&gt;• ..." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a6e;strokeColor=#0e2547;fontColor=#ffffff;fontSize=12;align=left;verticalAlign=top;spacingLeft=10;spacingTop=10;strokeWidth=3;" vertex="1" parent="1">
-          <mxGeometry x="40" y="100" width="280" height="184" as="geometry" />
+        <mxCell id="nest-harness" value="&lt;b style=&quot;font-size: 14px;&quot;&gt;harness&lt;/b&gt;&lt;br&gt;&lt;i&gt;nested modules&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a6e;strokeColor=#0e2547;fontColor=#ffffff;fontSize=12;align=left;verticalAlign=top;spacingLeft=10;spacingTop=10;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="40" y="100" width="312" height="272" as="geometry" />
         </mxCell>
-        <mxCell id="cdd-guidance" value="&lt;b style=&quot;font-size: 14px;&quot;&gt;cdd_guidance&lt;/b&gt;&lt;br&gt;&lt;i&gt;Hold the practices, actions, and patterns an agent follows to deliver work, as classes pl...&lt;/i&gt;&lt;hr&gt;• each practice&amp;#x27;s and fidelity&amp;#x27;s instructions&lt;br&gt;• published under its slug (`stories&lt;br&gt;• clean-engineering-model`)&lt;br&gt;• each action&amp;#x27;s MCP operations (`generate.generate&lt;br&gt;• validate.validate&lt;br&gt;• ...)&lt;br&gt;• ..." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a6e;strokeColor=#0e2547;fontColor=#ffffff;fontSize=12;align=left;verticalAlign=top;spacingLeft=10;spacingTop=10;strokeWidth=3;" vertex="1" parent="1">
+        <UserObject label="&lt;b style=&quot;font-size: 14px;&quot;&gt;harness/graph&lt;/b&gt;&lt;br&gt;&lt;i&gt;Turn a working copy into a graph of its practices that rules can check and a person can e...&lt;/i&gt;&lt;hr&gt;• Graph&lt;br&gt;• LongPathsSetting (`LONG_PATHS`)&lt;br&gt;• LongPathsSwitchedOff&lt;br&gt;• GraphExplorer&lt;br&gt;• Filter&lt;br&gt;• FilterRequest&lt;br&gt;• ..." link="../harness/graph/.context/module-context.md" id="harness-graph">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#000000;fontSize=12;align=left;verticalAlign=top;spacingLeft=10;spacingTop=10;strokeWidth=2;" vertex="1" parent="nest-harness">
+            <mxGeometry x="16" y="76" width="280" height="184" as="geometry" />
+          </mxCell>
+        </UserObject>
+      <UserObject label="&lt;b style=&quot;font-size: 14px;&quot;&gt;harness&lt;/b&gt;&lt;br&gt;&lt;i&gt;Give `cdd_guidance/`, `space/` and `tools/` one framework to build on, which can change a...&lt;/i&gt;&lt;hr&gt;• each module&amp;#x27;s own seam&lt;br&gt;• named in its card." link="../harness/.context/module-context.md" id="harness">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a6e;strokeColor=#0e2547;fontColor=#ffffff;fontSize=12;align=left;verticalAlign=top;spacingLeft=10;spacingTop=10;strokeWidth=3;" vertex="1" parent="1">
+            <mxGeometry x="40" y="100" width="344" height="316" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;b style=&quot;font-size: 14px;&quot;&gt;harness/evals&lt;/b&gt;&lt;br&gt;&lt;i&gt;Tell how well the build process works (the AI building and testing CDD): record every run...&lt;/i&gt;" link="../harness/evals/.context/module-context.md" id="harness-evals">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#000000;fontSize=12;align=left;verticalAlign=top;spacingLeft=10;spacingTop=10;strokeWidth=2;" vertex="1" parent="harness">
+            <mxGeometry x="16" y="116" width="312" height="188" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;b style=&quot;font-size: 14px;&quot;&gt;harness/evals/traces&lt;/b&gt;&lt;br&gt;&lt;i&gt;What happened on each card: one run record for each run of a robot, a review or the lead,...&lt;/i&gt;" link="../harness/evals/traces/.context/module-context.md" id="harness-evals-traces">
+          <mxCell style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#000000;fontSize=12;align=left;verticalAlign=top;spacingLeft=10;spacingTop=10;strokeWidth=2;" vertex="1" parent="harness-evals">
+            <mxGeometry x="16" y="76" width="280" height="100" as="geometry" />
+          </mxCell>
+        </UserObject>
+      <mxCell id="cdd-guidance" value="&lt;b style=&quot;font-size: 14px;&quot;&gt;cdd_guidance&lt;/b&gt;&lt;br&gt;&lt;i&gt;Hold the practices, actions, and patterns an agent follows to deliver work, as classes pl...&lt;/i&gt;&lt;hr&gt;• each practice&amp;#x27;s and fidelity&amp;#x27;s instructions&lt;br&gt;• published under its slug (`stories&lt;br&gt;• clean-engineering-model`)&lt;br&gt;• each action&amp;#x27;s MCP operations (`generate.generate&lt;br&gt;• validate.validate&lt;br&gt;• ...)&lt;br&gt;• ..." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1a3a6e;strokeColor=#0e2547;fontColor=#ffffff;fontSize=12;align=left;verticalAlign=top;spacingLeft=10;spacingTop=10;strokeWidth=3;" vertex="1" parent="1">
           <mxGeometry x="40" y="316" width="280" height="184" as="geometry" />
         </mxCell>
       </root>

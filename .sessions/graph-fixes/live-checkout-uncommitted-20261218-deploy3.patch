@@ -1,0 +1,245 @@
+diff --git a/harness/panes/panes.py b/harness/panes/panes.py
+index 1d999ad62..143dfc01b 100644
+--- a/harness/panes/panes.py
++++ b/harness/panes/panes.py
+@@ -22,7 +22,7 @@ FILE_EXPLORER = "file-explorer"
+ # (space/guidance_panel/app), its title, and whether the master app has that UI yet.
+ _PANES = (
+     ("kanban", "CDD Kanban", False),
+-    ("story-ui", "Story UI", False),
++    ("story-ui", "Story UI", True),
+     ("knowledge-graph", "Knowledge Graph", True),
+     (FILE_EXPLORER, "File Explorer", True),
+     ("content-viewer", "Content Viewer", True),
+diff --git a/harness/panes/panes_spec.py b/harness/panes/panes_spec.py
+index 16b739d9f..20cad8b2d 100644
+--- a/harness/panes/panes_spec.py
++++ b/harness/panes/panes_spec.py
+@@ -16,7 +16,9 @@ from space.session.spec_support.throwaway_project import ExampleHome
+ 
+ KNOWLEDGE_GRAPH = "knowledge-graph"
+ # The panes whose UI the master app has, which are on until somebody turns one off.
+-IN_APP = [KNOWLEDGE_GRAPH, "file-explorer", "content-viewer", "node-editor"]
++IN_APP = ["story-ui", KNOWLEDGE_GRAPH, "file-explorer", "content-viewer", "node-editor"]
++# The panes on once the Knowledge Graph is turned off.
++IN_APP_BUT_GRAPH = [kind for kind in IN_APP if kind != KNOWLEDGE_GRAPH]
+ 
+ 
+ def shown_on(project: Path) -> list[str]:
+@@ -59,10 +61,10 @@ with description("the panes of a guidance page") as self:
+             expect(shown_on(self.repo)).to(equal(IN_APP))
+ 
+         with it("should share the row equally among the panes on"):
+-            expect(widths_on(self.repo)).to(equal({kind: 0.25 for kind in IN_APP}))
++            expect(widths_on(self.repo)).to(equal({kind: 0.2 for kind in IN_APP}))
+ 
+         with it("should give each pane off no share of the row"):
+-            expect({kind: width for kind, width in widths_of(self.repo).items() if kind not in IN_APP}).to(equal({"kanban": 0.0, "story-ui": 0.0, "story-explorer": 0.0}))
++            expect({kind: width for kind, width in widths_of(self.repo).items() if kind not in IN_APP}).to(equal({"kanban": 0.0, "story-explorer": 0.0}))
+ 
+     with context("with the Knowledge Graph kept at 0.4 of the row and the File Explorer at 0.3, the two panes on"):
+         with before.each:
+@@ -83,12 +85,12 @@ with description("the panes of a guidance page") as self:
+             expect(self.turned.is_on).to(be_false)
+ 
+         with it("should keep it off for the next page opened"):
+-            expect(shown_on(self.repo)).to(equal(IN_APP[1:]))
++            expect(shown_on(self.repo)).to(equal(IN_APP_BUT_GRAPH))
+ 
+         with it("should keep it off in another worktree of the repository"):
+             worktree = Path(SPEC_FOLDERS.made()).resolve() / "graph-fixes"
+             self.git.add_worktree("graph-fixes", worktree)
+-            expect(shown_on(worktree)).to(equal(IN_APP[1:]))
++            expect(shown_on(worktree)).to(equal(IN_APP_BUT_GRAPH))
+             shutil.rmtree(worktree.parent, ignore_errors=True)
+ 
+         with it("should leave another repository's panes as they were"):
+diff --git a/space/guidance_panel/app/guidance-page.css b/space/guidance_panel/app/guidance-page.css
+index 264f0ff36..e4018158d 100644
+--- a/space/guidance_panel/app/guidance-page.css
++++ b/space/guidance_panel/app/guidance-page.css
+@@ -143,3 +143,11 @@
+    its line with its marker just after it, and the comment box opens under the row. */
+ .tree-row > .commentable { display: inline-flex; flex-wrap: wrap; align-items: center; min-width: 0; padding-right: 14px; }
+ .tree-row > .commentable > .comment-place { flex-basis: 100%; }
++
++/* The Story UI pane frames the Story UI editor page, filling the pane. */
++.story-ui-pane {
++  display: block;
++  width: 100%;
++  height: 100%;
++  border: 0;
++}
+diff --git a/space/guidance_panel/app/guidance-page.tsx b/space/guidance_panel/app/guidance-page.tsx
+index f09e34717..66b57e63c 100644
+--- a/space/guidance_panel/app/guidance-page.tsx
++++ b/space/guidance_panel/app/guidance-page.tsx
+@@ -12,6 +12,7 @@ import { failures, panel } from './page';
+ import { NodeEditorPane } from './node-editor/node-editor-pane';
+ import { look } from './page-look';
+ import { PaneErrorBoundary } from './pane-error-boundary';
++import { StoryUiPane } from './story-ui/story-ui-pane';
+ import { RightPanel } from './right-panel';
+ import { RightPanelView } from './right-panel-view';
+ import { useSessionFiles } from './session-files';
+@@ -74,6 +75,7 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
+     </PaneErrorBoundary>
+   );
+   return {
++    'story-ui': bounded('Story UI', <StoryUiPane />),
+     'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} graphCounted={graphCounted} files={files} openViolations={openViolations} />),
+     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} />),
+     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} />),
+diff --git a/space/guidance_panel/app/server.ts b/space/guidance_panel/app/server.ts
+index 5881de557..6e0922a1c 100644
+--- a/space/guidance_panel/app/server.ts
++++ b/space/guidance_panel/app/server.ts
+@@ -48,6 +48,8 @@ import { BUILD_HEADER, CUT_OFF_HEADER } from './answer-headers';
+ import { keepConnectionsOpen } from './server/keep-alive';
+ import { isFromThisMachine } from './server/this-machine';
+ import { DRAWIO_PORT } from './shared/files/files-paths';
++import { storyMapBuild, storyMapRoutes as storyUiRoutes } from '../../../cdd_guidance/practices/stories/client/story_editor/story-map-routes';
++import { STORY_MAP_PAGE } from '../../../cdd_guidance/practices/stories/client/story_editor/story-map-page';
+ 
+ const here = path.dirname(fileURLToPath(import.meta.url));
+ const python = process.env.PYTHON || 'python';
+@@ -132,6 +134,10 @@ const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scen
+ const practiceNodeRoutes = [...screenRoutes, ...regionRoutes, ...controlRoutes, ...interactionRoutes, ...transitionRoutes, ...contentTypeRoutes, ...navComponentRoutes, ...uxContextRoutes, ...boundedContextRoutes, ...aggregateRoutes, ...domainClassRoutes, ...domainEventRoutes, ...moduleRoutes, ...packageRoutes, ...ooadClassRoutes, ...specRoutes, ...descriptionRoutes, ...contextRoutes, ...observationRoutes];
+ const panelRoutes = [...paneLayoutRoutes, ...paneRoutes, ...sessionsRoutes.filter((route) => SESSIONS_ROUTES.includes(route.path))];
+ const routes = [...graphRoutes, ...storiesRoutes, ...practiceNodeRoutes, ...windowsRoutes, ...cddProgressRoutes, ...panelRoutes, ...filesRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
++// The Story UI pane is the Story UI editor's own page, framed under the panel and served here, so its calls reach this
++// server: every route it calls that the page's own routes do not already answer, such as the formats chosen for a fidelity.
++const pageRoutes = new Set(routes.map((route) => route.path));
++routes.push(...storyUiRoutes.filter((route) => !pageRoutes.has(route.path)));
+ for (const route of routes) {
+   app.post(`${API_ROOT}${route.path}`, (request, response) => {
+     answer(route, request, response).catch((failure) => unanswered(route.path, failure));
+@@ -142,6 +148,11 @@ const explorerUi = process.env.EXPLORER_UI_URL || `http://localhost:${ports.app[
+ const port = Number(process.env.PORT || ports.web[0]);
+ serveFiles(app, { projects, drawio: new DrawioViewer(repository, python, process.env.DRAWIO_PORT ? Number(process.env.DRAWIO_PORT) : DRAWIO_PORT), opener: explorerUi, pageFiles: new PageFiles(express.static) });
+ 
++app.use(STORY_MAP_PAGE, express.static(storyMapBuild));
++app.get(`${STORY_MAP_PAGE}/*`, (_request, response) => {
++  response.sendFile(path.join(storyMapBuild, 'index.html'));
++});
++
+ app.get('/', (_request, response) => {
+   response.redirect(302, explorerUi);
+ });
+diff --git a/space/guidance_panel/app/server/served-by-web.ts b/space/guidance_panel/app/server/served-by-web.ts
+index 39c6fc804..80948c5fe 100644
+--- a/space/guidance_panel/app/server/served-by-web.ts
++++ b/space/guidance_panel/app/server/served-by-web.ts
+@@ -1,6 +1,7 @@
++import { STORY_MAP_PAGE } from '../../../../cdd_guidance/practices/stories/client/story_editor/story-map-page'
+ import { API_ROOT, PAGE_FILES, STORY_DEMO_ROOT } from '../shared/files/files-paths'
+ 
+ // What the page's Vite server passes on to the web server on port: the calls the page makes, and the files an HTML page
+-// shown in the Content Viewer names, which its frame asks of the page's own address.
++// shown in the Content Viewer names, which its frame asks of the page's own address, and the Story UI pane's page.
+ export const servedByWeb = (port: number): Record<string, string> =>
+-  Object.fromEntries([API_ROOT, PAGE_FILES, STORY_DEMO_ROOT].map(root => [root, `http://localhost:${port}`]))
++  Object.fromEntries([API_ROOT, PAGE_FILES, STORY_DEMO_ROOT, STORY_MAP_PAGE].map(root => [root, `http://localhost:${port}`]))
+diff --git a/space/guidance_panel/app/tsconfig.json b/space/guidance_panel/app/tsconfig.json
+index 579558fde..81266160a 100644
+--- a/space/guidance_panel/app/tsconfig.json
++++ b/space/guidance_panel/app/tsconfig.json
+@@ -52,6 +52,7 @@
+     "*.ts",
+     "*.tsx",
+     "knowledge-graph",
++    "story-ui",
+     "file-explorer",
+     "content-viewer",
+     "shared",
+diff --git a/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md b/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md
+index b28d03fed..be0a143d0 100644
+--- a/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md
++++ b/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md
+@@ -100,7 +100,7 @@ Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-
+   *And* the File Explorer was turned off in the main checkout's page after the second page read the panes  
+ *When* the Person turns the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) off in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) of the graph-fixes page  
+ *Then* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) holds both the File Explorer and the Knowledge Graph app off  
+-  *And* the guidance page of the main checkout and that of graph-fixes each open with only the Content Viewer and the Node Editor on
++  *And* the guidance page of the main checkout and that of graph-fixes each open with only the Story UI, the Content Viewer and the Node Editor on
+ 
+ #### Scenario: Leave a pane as it was when CDD does not turn it on
+ 
+diff --git a/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle_pane_on_or_off_story.test.py b/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle_pane_on_or_off_story.test.py
+index 14aac476b..e88eb6690 100644
+--- a/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle_pane_on_or_off_story.test.py
++++ b/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/toggle_pane_on_or_off_story.test.py
+@@ -26,11 +26,11 @@ with story("Toggle Pane On Or Off"):
+         with given("the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd in its main checkout, with every [pane](../../../../harness/panes/.context/panes-model.md#pane) whose UI the page has on"):
+             self.page = GuidancePageProject()
+             # GuidancePanel.readPanes -> PaneLayout.show, on the main checkout
+-            expect([pane["title"] for pane in self.page.ask(self.page.repository, "pane-layout.show")["panes"] if pane["is_on"]]).to(equal(["Knowledge Graph", "File Explorer", "Content Viewer", "Node Editor"]))
++            expect([pane["title"] for pane in self.page.ask(self.page.repository, "pane-layout.show")["panes"] if pane["is_on"]]).to(equal(["Story UI", "Knowledge Graph", "File Explorer", "Content Viewer", "Node Editor"]))
+         with and_("a second [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) is open on the worktree of that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes), showing the same [panes](../../../../harness/panes/.context/panes-model.md#pane) on"):
+             # The second page read the panes before the File Explorer was turned off, and still draws it on
+             self.drawn_on_second = [pane["title"] for pane in self.page.ask(self.page.worktree, "pane-layout.show")["panes"] if pane["is_on"]]
+-            expect(self.drawn_on_second).to(equal(["Knowledge Graph", "File Explorer", "Content Viewer", "Node Editor"]))
++            expect(self.drawn_on_second).to(equal(["Story UI", "Knowledge Graph", "File Explorer", "Content Viewer", "Node Editor"]))
+         with and_("the File Explorer was turned off in the main checkout's page after the second page read the panes"):
+             self.page.ask(self.page.repository, "pane.turn_on", {"pane": "file-explorer", "is_on": False})
+         with when("the Person turns the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) off in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) of the graph-fixes page"):
+@@ -39,5 +39,5 @@ with story("Toggle Pane On Or Off"):
+         with then("the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) holds both the File Explorer and the Knowledge Graph app off"):
+             off = [pane["title"] for pane in self.page.ask(self.page.repository, "pane-layout.show")["panes"] if pane["is_in_app"] and not pane["is_on"]]
+             expect(off).to(equal(["Knowledge Graph", "File Explorer"]))
+-        with and_("the guidance page of the main checkout and that of graph-fixes each open with only the Content Viewer and the Node Editor on"):
+-            expect([[pane["title"] for pane in self.page.ask(self.page.repository, "pane-layout.show")["panes"] if pane["is_on"]], [pane["title"] for pane in self.page.ask(self.page.worktree, "pane-layout.show")["panes"] if pane["is_on"]]]).to(equal([["Content Viewer", "Node Editor"], ["Content Viewer", "Node Editor"]]))
++        with and_("the guidance page of the main checkout and that of graph-fixes each open with only the Story UI, the Content Viewer and the Node Editor on"):
++            expect([[pane["title"] for pane in self.page.ask(self.page.repository, "pane-layout.show")["panes"] if pane["is_on"]], [pane["title"] for pane in self.page.ask(self.page.worktree, "pane-layout.show")["panes"] if pane["is_on"]]]).to(equal([["Story UI", "Content Viewer", "Node Editor"], ["Story UI", "Content Viewer", "Node Editor"]]))
+diff --git a/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md b/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md
+index 0d4a3244f..d9b608e9b 100644
+--- a/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md
++++ b/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md
+@@ -119,8 +119,8 @@ Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-
+   *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on  
+   *But* nobody has turned a [pane](../../../../harness/panes/.context/panes-model.md#pane) on or off on that repo's [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)  
+ *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)  
+-*Then* the Knowledge Graph app, the File Explorer, the Content Viewer and the Node Editor show below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) from left to right  
+-  *And* the CDD Kanban, the Story UI and the Story Explorer, whose UIs the page does not have yet, are off
++*Then* the Story UI, the Knowledge Graph app, the File Explorer, the Content Viewer and the Node Editor show below the guidance panel from left to right  
++  *And* the CDD Kanban and the Story Explorer, whose UIs the page does not have yet, are off
+ 
+ #### Scenario: Keep each pane in its own place in the row whenever it was turned on
+ 
+@@ -131,7 +131,7 @@ Test: `story_tests/interact-with-generated-content-using-guidance-panel/arrange-
+   *And* the File Explorer is off  
+   *And* the Node Editor is off  
+ *When* the Person turns the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)  
+-*Then* the row shows, from left to right, the Knowledge Graph app, the File Explorer and the Content Viewer
++*Then* the row shows, from left to right, the Story UI, the Knowledge Graph app, the File Explorer and the Content Viewer
+ 
+ #### Scenario: Show no pane while the panes cannot be read
+ 
+diff --git a/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/show_panes_left_to_right_story.test.py b/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/show_panes_left_to_right_story.test.py
+index 97d082efa..20bf4956c 100644
+--- a/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/show_panes_left_to_right_story.test.py
++++ b/story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/show_panes_left_to_right_story.test.py
+@@ -32,10 +32,10 @@ with story("Show Panes Left To Right"):
+         with when("the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)"):
+             # GuidancePanel.readPanes -> PaneLayout.show
+             self.shown = self.page.ask(self.page_on, "pane-layout.show")["panes"]
+-        with then("the Knowledge Graph app, the File Explorer, the Content Viewer and the Node Editor show below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) from left to right"):
+-            expect([pane["title"] for pane in self.shown if pane["is_on"]]).to(equal(["Knowledge Graph", "File Explorer", "Content Viewer", "Node Editor"]))
+-        with and_("the CDD Kanban, the Story UI and the Story Explorer, whose UIs the page does not have yet, are off"):
+-            expect([(pane["title"], pane["is_in_app"]) for pane in self.shown if not pane["is_on"]]).to(equal([("CDD Kanban", False), ("Story UI", False), ("Story Explorer", False)]))
++        with then("the Story UI, the Knowledge Graph app, the File Explorer, the Content Viewer and the Node Editor show below the guidance panel from left to right"):
++            expect([pane["title"] for pane in self.shown if pane["is_on"]]).to(equal(["Story UI", "Knowledge Graph", "File Explorer", "Content Viewer", "Node Editor"]))
++        with and_("the CDD Kanban and the Story Explorer, whose UIs the page does not have yet, are off"):
++            expect([(pane["title"], pane["is_in_app"]) for pane in self.shown if not pane["is_on"]]).to(equal([("CDD Kanban", False), ("Story Explorer", False)]))
+     with scenario("Keep each pane in its own place in the row whenever it was turned on"):
+         with given("the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd"):
+             self.page = GuidancePageProject()
+@@ -54,6 +54,6 @@ with story("Show Panes Left To Right"):
+         with when("the Person turns the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)"):
+             # GuidancePanel.turnPaneOn -> Pane.turn_on
+             self.page.ask(self.page_on, "pane.turn_on", {"pane": "file-explorer", "is_on": True})
+-        with then("the row shows, from left to right, the Knowledge Graph app, the File Explorer and the Content Viewer"):
++        with then("the row shows, from left to right, the Story UI, the Knowledge Graph app, the File Explorer and the Content Viewer"):
+             self.shown = self.page.ask(self.page_on, "pane-layout.show")["panes"]
+-            expect([pane["title"] for pane in self.shown if pane["is_on"]]).to(equal(["Knowledge Graph", "File Explorer", "Content Viewer"]))
++            expect([pane["title"] for pane in self.shown if pane["is_on"]]).to(equal(["Story UI", "Knowledge Graph", "File Explorer", "Content Viewer"]))

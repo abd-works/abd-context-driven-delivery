@@ -4794,8 +4794,8 @@
       "text": "Strategy: bug-fix. Level 5 polish, folded into one card. From the reviews of cards 8bf183ebac58 (252aade9b) and a67b18188403 (d047fedd4, d5e7f459c, d635e1fec). Code area: space/session/practices/app/files-shown-view.tsx, guidance-selection-view.tsx, guidance-page.css; GraphView.tsx ViolationTotal; space/session/files/session_explorer.py _violation_totals. (1) Each file filter chip at least about 24 pixels, symbols hidden from screen readers; split the test that checks two things. (2) Cross-file gets its own class and its border back. (3) The violation badge carries hidden words (\"3 violations\", \"1 violation\"). (4) Count each violation once by who found it; time _violation_totals on a large session and keep a tree read in target. Failing first. Done when guidance-page.test, graph-view-violations.test and explorer_tree_spec pass; list any heavy spec touched.",
       "steps": [
         {
-          "text": "Failing examples first: a stylesheet guard (no pane styles a violation count with its own rule; one shared .violation-count from brand tokens), the tree badge's hidden words and singular, chip size and hidden symbols, Cross-file its own class, one count per violation",
-          "state": "in_progress",
+          "text": "Failing examples first: done, 18 failed first (guidance-page.test 12 incl. the stylesheet guard, graph-view-violations.test 4, files-graph.spec 1, session_graph_spec 1)",
+          "state": "done",
           "direction": {
             "practices": [
               "ux"
@@ -4812,8 +4812,8 @@
           }
         },
         {
-          "text": "One shared violation count look: .violation-count in the shared stylesheet from --error, --text-xs, weight 600, no fill; used by the tree, the practice chips, the rules and the right panel; each pane's own copy deleted",
-          "state": "pending",
+          "text": "One shared look: ViolationCount (harness/guidance/app/violation-count.tsx) on the tree, the File Explorer graph list, practice chips, rules; the right panel's number wears .violation-count; one rule pair in guidance-page.css from --error, --text-xs, 600, no fill; .tree-violation-total and the .has-violations copies deleted",
+          "state": "done",
           "direction": {
             "practices": [
               "ux"
@@ -4830,8 +4830,8 @@
           }
         },
         {
-          "text": "Chips about 24 px with symbols hidden from screen readers; Cross-file its own class and border; badge hidden words; count each violation once by who found it (no timing: the person, leave speed for now)",
-          "state": "pending",
+          "text": "Chips min 24 px with marks aria-hidden; Cross-file its own class, border and pressed look; hidden words '1 violation' / 'N violations'; SessionExplorer._violation_totals counts a violation once by practice, rule and place (no timing: the person said leave speed for now)",
+          "state": "done",
           "direction": {
             "practices": [
               "ux",
@@ -4851,12 +4851,12 @@
           }
         },
         {
-          "text": "Run guidance-page.test, graph-view-violations.test, explorer_tree_spec and the touched specs; commit --only my paths and push",
-          "state": "pending"
+          "text": "Specs pass: guidance-page.test, graph-view-violations.test, files-graph.spec (165), session_graph_spec (81), explorer_tree_spec (32), tsc clean; committed ef0c04d78 and pushed",
+          "state": "done"
         },
         {
           "text": "Walk every pane on the running Graph app (http://127.0.0.1:6173) and check each count reads the same",
-          "state": "pending"
+          "state": "in_progress"
         }
       ],
       "is_done": false,
@@ -5393,30 +5393,83 @@
       "text": "Strategy: bug-fix. Level 2: Render refuses drawings nobody changed, so renders are blocked in common use. From the review of card e2a3eca59432 (4a68e8a9a, 91e16a049, cbe55fd50). Code area: cdd_guidance/actions/render/render.py _refuse_over_hand_edit (~430); harness/graph/drawn_again.py DrawnAgain.claimed (~469) and line 224; drawings_last_drawn.py:59; drawn_file.py:28; render_stamps.py changed_by_hand (~606), changed_past_its_layout (~707), _MARKED; drawn_mark.py _PageComment.holds; drawings_in_git.py _DRAWINGS; write_failures.py _carries_a_mark. (1) Before Render refuses a drawing with no mark, take it as the tool's when it equals what the model draws now (the same test DrawnAgain.claimed makes for node edits), so an old untouched drawing renders without replace=true; render_spec example first. (2) Finish ignoring capitals: the suffix checks at drawings_last_drawn.py:59, drawn_file.py:28 and drawn_again.py:224, and one shared list of drawing, board and page suffixes instead of three; a MAP.DRAWIO example rendered twice untouched. (3) When git cannot answer in time, Render does not read an unstamped drawing as changed by hand: it goes on and logs that it could not tell. (4) Only pages a tool drew (carrying the mark or in a page format) are listed and stamped, not every committed .html file. (5) Split render_spec's two-outcome example; write_failures reads the file through RenderStamps.as_it_is. Failing first. Done when render_spec, render_stamps_spec, render_stamps_file_spec, drawn_mark_spec, drawn_again_spec and write_failures_spec pass; list drawings_in_git_heavy_spec.",
       "steps": [
         {
-          "text": "Render takes an old drawing equal to the model as the tool's, failing example first",
-          "state": "pending"
+          "text": "Render takes an old unmarked drawing equal to the model as the tool's; slow git goes on and logs; two-outcome example split. Done in 24d355a62: RenderedFile.written_text, DrawnMark.draws_as (also used by DrawnAgain.claimed, which missed Windows line ends), RenderStamps.cannot_tell. render_spec and drawn_again_spec failed first, pass.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
         },
         {
-          "text": "Capitals ignored in every suffix check; one suffix list",
-          "state": "pending"
+          "text": "Capitals ignored in every suffix check (drawings_last_drawn.py:59, drawn_file.py:28, drawn_again.py:224); one shared list of drawing, board and page suffixes; a MAP.DRAWIO rendered twice untouched",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
         },
         {
-          "text": "Slow git: Render goes on and logs",
-          "state": "pending"
+          "text": "Only pages a tool drew (carrying the mark or in a page format) are listed and stamped, not every committed .html",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
         },
         {
-          "text": "Only tool-drawn pages listed and stamped",
-          "state": "pending"
+          "text": "write_failures reads the file through RenderStamps.as_it_is",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
         },
         {
-          "text": "Split the two-outcome example; one file read",
-          "state": "pending"
-        },
-        {
-          "text": "Run the specs, commit, push, report",
-          "state": "pending"
+          "text": "Run render_spec, render_stamps_spec, render_stamps_file_spec, drawn_mark_spec, drawn_again_spec, write_failures_spec; commit --only, push; list drawings_in_git_heavy_spec",
+          "state": "done"
         }
       ],
+      "is_done": true,
       "robot": "Reader",
       "title": "Render stops refusing untouched drawings"
     }

@@ -1,0 +1,30 @@
+{
+  "chat": "b9c72539-7d40-45c3-9670-ea70f85ce7d8",
+  "taken_off": "2026-12-17T06:00:34.052606+00:00",
+  "prompts": [
+    {
+      "id": "b3efafe9c7b7",
+      "text": "Priority 2: graph.synch fails on it at every synch, so edits of those story tests stay waiting in the change log.\n\nThe RunNotFound part of group G14 of .sessions/_backlog/corrections/failures-2026-12-16/triage.md (failures.jsonl, group G14, errors RunNotFound and LookupError). The other part of G14 (EditWaitsInChangeLog) is card 16bdb756ecda's and is not this card.\n\nErrors, word for word (first 300 characters as logged):\nline 48034: RunNotFound: no scenario of story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/write_node_edit_to_markdown_story.test.py is called 'Each practice writes a fact of its node on the node's heading in its markdown file | DDD | m...\nline 48123: RunNotFound: no scenario of story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.py is called 'Each practice writes its node's edit on the node's own lines in its code file | DDD | aggregate Orde...\nline 48141: LookupError: story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/write_node_edit_to_markdown_story.test.md holds the removal of map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/each-prac...\n\nCount 12 (RunNotFound 11, LookupError 1), from graph.synch 4 and 8 with no tool named.\nFirst seen 2026-12-15 05:47 UTC, last seen 2026-12-15 05:58 UTC.\n\nCause (from the triage): a change to an outline example's run, named 'scenario | example | ...', is looked for by a run name the story test does not use.\n\nOriginal call its fix must make pass: graph.synch (no arguments) on the graph-fixes session after an outline example of write_node_edit_to_markdown_story.test.md is renamed or removed.\n\nReproduce: rename an example of the outline in write_node_edit_to_markdown_story.test.md with its node tool, then call graph.synch.",
+      "steps": [
+        {
+          "text": "Reproduce: rename an outline example of write_node_edit_to_markdown_story.test.md, call graph.synch, see RunNotFound",
+          "state": "pending"
+        },
+        {
+          "text": "Write the failing story test: an outline example's run is found by its path identity, not a run name built from the scenario and example text",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the run lookup for outline examples",
+          "state": "pending"
+        },
+        {
+          "text": "Replay graph.synch after the same rename and show it passes; run the touched specs",
+          "state": "pending"
+        }
+      ],
+      "robot": "Weave",
+      "title": "graph.synch cannot find an outline example's run in its story test"
+    }
+  ]
+}

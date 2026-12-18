@@ -1,0 +1,228 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:07:56.852390+00:00",
+  "prompts": [
+    {
+      "id": "f2646756f570",
+      "text": "Strategy: bug-fix. Level 2. The person, 2026-12-17: with Rules on, check only files newer than the saved graph, and redraw only the counts. Built in a66172c9c: turning Rules on starts one background read of every file and its rules (SessionGraph.count_rules_over_every_file) and raises the guidance version when done. Still to prove and fix: (1) after that check the saved graph (graph.json) holds the violations and which files were judged, and a restarted server shows the counts at once from it; (2) with Rules already on at a restart, only files changed since the save are checked, in the background; (3) the Knowledge Graph tree's own counts update without a tree read (with the filter card).\nDone: unit examples on a small fixture for (1) and (2) (space/session/session_graph_spec.py, harness/graph), fixes, examples passing; name any heavy spec touched without running it. Commit only your paths, push.\nCode area: space/session/session_graph.py, space/session/practices/rules_chosen.py, harness/graph/whole_check.py, every_file_read.py, saved_graph.py.",
+      "steps": [
+        {
+          "text": "Find the cause on a small fixture\nReproduced with two code files, Clean Engineering alone, Rules counted:\n(1) the check's results are never written: the save is put off until the file is read or the process exits, and a graph let go of drops it, so a restart opens an older graph.json with no violations and reads every file again.\n(2) with Rules on at a restart nothing starts the check, so a file changed since the save shows none of its violations until Rules is turned off and on.\nWith a save made by hand, the restore already shows the counts at once and checks only the changed file (found 1 of 2).\n(3) the page already reads only the counts when the guidance version moves (61a3c4dc1, countAgain).\nReferences: harness/graph/put_off_save.py; space/session/session_graph.py count_rules_over_every_file, _warmed",
+          "state": "done"
+        },
+        {
+          "text": "Write the scenarios under Count Violations\n- The counts checked once show at once after a restart\n- With Rules on at a restart, only the files changed since the save are checked",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write the failing examples\n- the story test steps in count-violations.story.shared.py\n- unit examples in session_graph_spec.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix\n(1) the graph is saved once the check of every file ends\n(2) a session whose Rules are on starts the check in the background once its graph is made current",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit only my paths, push, report",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep, with one fix queued: the commit does what it says, and both points the robot named hold (a saved graph no check ran on starts nothing; the graph is written only after the check ends). The reviewer read the commit and ran nothing.\n\nProblems:\n- If writing the graph fails after a check (the file is busy, or the graph is let go of mid-write), the background work stops without a word. The pages are never told to read the counts, so you see zeros until something else changes, and nothing is logged.\n- The one example for the new write only checks that the saved file exists. That file may exist already, so the example may pass even with the new line taken out.\n- A check that ended early is saved as if it were whole. This is safe, since the next start reads the files not yet judged, but the code does not say so.\n- If the session is forgotten in the short moment between warming and starting the check, a new graph is built and checked with no save behind it. Rare.\n- Small code points: one operation both saves and announces; it is handed two values where one gives the other; files_found is public only for a spec.\n\nChoices:\n1. Log a failed save to the session's error log and announce the counts whether or not the save worked, with an example where the save fails; and make the saved-check example read the violations back from the file (recommended: keeps your counts showing and makes a failure visible; queued for TreeFixes).\n2. Also hand the check the graph it warmed from, closing the rare race (on the same card, small).\n3. Leave as is: the counts would stay missing after a failed save.\n\nReferences: commit 5f4c689c4. space/session/session_graph.py (count_rules_over_every_file, _counts_told_after about line 402, _counts_kept_current about 412, _warmed about 445); harness/graph/whole_check.py (saved_check_held); harness/graph/every_file_read.py (files_found); harness/graph/put_off_save.py (wait_until_saved, drop); space/session/session_graph_spec.py about 544-610; harness/graph/whole_check_spec.py about 595.",
+          "state": "pending",
+          "title": "Keep: rule counts survive a restart; one real risk, a failed save can leave the counts unshown"
+        }
+      ],
+      "is_done": true,
+      "robot": "TreeFixes",
+      "title": "Rule counts after a restart come from the saved graph, with only changed files checked"
+    },
+    {
+      "id": "5c5f30da9cce",
+      "text": "Strategy: bug-fix. Level 5 (nothing seen broken by the person; gaps the review of card 23e0d20ab2a5 found in 61a3c4dc1, one cause: the filter's read and count paths cross untested).\nGoal:\n(1) A Rules change, or a finished rule check, that arrives while the trees are being read still ends with the counts of the tree then held: countAgain's answer is not thrown away without another count, and a change during a load is not skipped (explorer-filter.ts countAgain and the effect near line 354).\n(2) Page tests for: a practice turned off and on in the pane (holdsPractices); a stage turned off while a read is in flight; a branch opened while a stage is hidden, then the stage shown again.\n(3) A unit test of ExplorerTrees.keptTo and withTotals in shared/graph, since explorer-filter.test.ts gained none.\nNot on this card: moving the hide rule (keptTo, WAY_TYPES, typeWords) into Python; that waits on the person's choice in the review summary of 23e0d20ab2a5.\nDone: failing tests first for (1), the fix, all passing with npx vitest run <paths> in space/guidance_panel/app; commit only your paths, push. Never touch the person's browser tab; do not restart the cdd server.\nCode area: space/guidance_panel/app/knowledge-graph/explorer, space/guidance_panel/app/shared/graph.",
+      "steps": [
+        {
+          "text": "Find the cause\nThe read of the trees and the read of the counts are not ordered against each other:\n(1) countAgain drops its answer when a read of the trees landed meanwhile, and counts nothing again, so the tree keeps the counts that read was asked with.\n(2) the effect in useExplorerFilter skips a change of what is counted while the graph loads, so nothing counts after the load.\nReferences: space/guidance_panel/app/knowledge-graph/explorer/explorer-filter.ts countAgain, useExplorerFilter",
+          "state": "done"
+        },
+        {
+          "text": "Write the failing page tests for (1)\n- Rules turned on while the trees are read for another filter\n- Rules turned on while the graph loads",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix: counts owed after a read\nA change of what is counted while a read of the trees is out is counted again once that read lands; countAgain counts again when the trees it counted were replaced",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Write the tests of (2) and (3)\n- page: a practice turned off and on; a stage turned off while a read is out; a branch opened while a stage is hidden, then the stage shown\n- unit: ExplorerTrees.keptTo and withTotals in shared/graph",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched vitest files, commit only my paths, push as a fast-forward, report",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Keep the work: it fixes the two cases it names, cannot loop, and cannot leave the read counter raised after an error; two narrow gaps and thin tests remain.\n- The owed count is forgotten when the trees are still empty: a person who turns Rules on during the very first load can see counts that stay missing until they change something else.\n- A count read that fails is not tried again: the person is told of the failure, but the tree keeps the old counts.\n- Two count reads can answer out of order: the person may see counts for an earlier state of Rules.\n- A missing answer from the server is now drawn as zero for every node: the person reads \"no violations\" when nothing was counted, with no warning.\n- The page tests check only that a count appears, not that the counts were read again, so they may pass with the fix taken out; the new count-again paths have no unit test.\nChoices:\n1. Recommended: keep the commit and fix the gaps in one small card for TreeFixes (clear the debt only after counts are drawn or failed; a missing answer keeps the old counts and is reported; a later read wins; tests that count the reads). Least cost, and the sound part stays.\n2. Move the counting rule into the session in Python: only if you want the page to hold none of it; a bigger change for little gain.\nReferences: commit 245e54869; space/guidance_panel/app/knowledge-graph/explorer/explorer-filter.ts (show, countAgain, owesCounts); knowledge-graph-pane.test.tsx near line 1721 (heldReads, epicTotal); explorer/explorer-filter.test.ts.",
+          "state": "pending",
+          "title": "Keep it, but the counts can still stay old in two narrow cases"
+        }
+      ],
+      "is_done": true,
+      "robot": "TreeFixes",
+      "title": "Rule counts never stay old after a read, and the untested filter cases get tests"
+    },
+    {
+      "id": "a13c661c3073",
+      "text": "Strategy: bug-fix\nLevel 2: after a check of the rules, a failed write of the graph leaves the person seeing zero counts with nothing logged. From the review of card f2646756f570 (5f4c689c4).\nGoal: (1) SessionGraph._counts_told_after (space/session/session_graph.py about line 402): when reads.saving.wait_until_saved raises, the failure is written to the session's error log, naming the file, and guidance.changed() still runs, so the pages read the counts; catch only the failures a write raises, never Exception. (2) The saved-check example in space/session/session_graph_spec.py (about 544-610) reads the saved graph back and finds the violations in it, so it fails with the new save line taken out; say in the report that you saw it fail that way. (3) _counts_kept_current checks the graph the warm read opened, not self.graph read again, so a session forgotten in between starts no check on a new graph. (4) One comment line saying a check that ended early is saved and the next start reads the files not yet judged.\nDone: failing unit examples first (the save raises and the version still rises; the read-back), the fix, examples passing with scripts/test.ps1 -Path on session_graph_spec.py and whole_check_spec.py; commit only your paths, push; name heavy specs without running them. Do not restart the cdd server.\nCode area: space/session/session_graph.py, space/session/session_graph_spec.py, harness/graph/put_off_save.py.",
+      "steps": [
+        {
+          "text": "Read _counts_told_after, _counts_kept_current, PutOffSave.wait_until_saved and the spec's saved-check examples",
+          "state": "pending"
+        },
+        {
+          "text": "Write the failing examples: save raises and counts still told; saved file read back holds the violations",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix the save failure, the graph handed to the check, and the comment",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit only your paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "TreeFixes",
+      "title": "A failed save after a rule check still shows the counts and is logged"
+    },
+    {
+      "id": "f04b6f7d2c2b",
+      "text": "Strategy: bug-fix\nLevel 2: the Knowledge Graph can show old counts, or zero for every node, with nothing said. From the review of card 5c5f30da9cce (245e54869).\nGoal: (1) ExplorerFilter.countAgain clears countsOwed only once counts were drawn or the read failed, never on the early return for empty trees, so Rules turned on during the first load is counted when the trees land. (2) A missing answer of graph_violation_totals keeps the counts drawn and is reported on the panel's error icon, never drawn as zero for every node. (3) Of two count reads out at once, the one started later wins (check whether drawn.readInto's started guards this; say what you found). (4) Tests: unit tests of countAgain in explorer-filter.test.ts for counts owed while a read is out, trees replaced during the count, and empty trees; the page tests count the calls of graph_violation_totals after the last read lands and fail with owesCounts taken out (say in the report that you saw each fail). (5) The page test's graph_trees answer carries practice as the server sends it: check against session.graph_trees and say so.\nDone: failing tests first, the fix, npx vitest run on knowledge-graph/ and shared/graph/ in space/guidance_panel/app passing; commit only your paths, push. Never touch the person's browser tab; do not restart the cdd server.\nCode area: space/guidance_panel/app/knowledge-graph/explorer (explorer-filter.ts, explorer-filter.test.ts), knowledge-graph-pane.test.tsx.",
+      "steps": [
+        {
+          "text": "Read countAgain, show and drawn.readInto; say whether a later read already wins",
+          "state": "pending"
+        },
+        {
+          "text": "Write the failing unit tests of countAgain and the stronger page tests",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the owed flag, the missing answer and the read order",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched vitest files, commit only your paths, push and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "TreeFixes",
+      "title": "Counts never stay old or wrongly zero after a count read"
+    }
+  ]
+}

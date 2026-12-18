@@ -1,0 +1,30 @@
+{
+  "chat": "b9c72539-7d40-45c3-9670-ea70f85ce7d8",
+  "taken_off": "2026-12-17T06:00:33.802432+00:00",
+  "prompts": [
+    {
+      "id": "1ca06eae2565",
+      "text": "Priority 2: calls of up to 105 seconds were told to nobody, so the slow-calls card and the mcp-fail-loud rule never saw them.\n\nGroup G06 of .sessions/_backlog/corrections/failures-2026-12-16/triage.md (failures.jsonl, group G06).\n\nError, word for word:\nERROR:harness.metrics.watch:could not tell anybody of a limit passed: spec.new_description of graph-catch-up-spec: 105.391 s and still running, past its limit of 1 s ...\nthen: harness.chat.chat.ChatNotConnectedError: chat '' is not connected: it has never checked in\n(raised from cdd_guidance/practices/performance/breaks_told.py:49 and :78)\n\nCount 22: chat.check_in 6, session.check_changed_artifact 4, graph.batch 2, failure-fix.of 2, spec.new_description (105 s), context.rename, description.new_context, ooad-class.new_class_after, graph.refresh and others.\nFirst seen 2026-12-15 00:33 UTC, last seen 2026-12-15 16:51 UTC.\n\nCause (from the triage): a call whose chat the server could not name (a robot, a page, or a call after a restart) is watched like any other; when it passes its limit, breaks_told.tell is handed an empty chat id and raises, so the notice goes nowhere.\n\nOriginal calls its fix must make pass (as logged; server.log records the tool and its node, not every argument): session.check_changed_artifact of code_read.py (50.088 s, line 34704); spec.new_description of graph-catch-up-spec (105.391 s); context.rename of story-map-edits-spec/a-story-map-edited-through-its-tools/... (line 34294).\n\nReproduce: make a call with no chat id (no X-CDD chat header) that runs past its limit, for example a graph.batch of several edits from a page, and watch server.log for ChatNotConnectedError: chat ''.",
+      "steps": [
+        {
+          "text": "Reproduce: a call with no chat id that passes its limit; see ChatNotConnectedError chat '' in server.log",
+          "state": "pending"
+        },
+        {
+          "text": "Write the failing story test: a slow call whose chat is not known is still told, to the chat that owns the slow-calls card or the server's own record, never dropped",
+          "state": "pending"
+        },
+        {
+          "text": "Fix breaks_told so an empty chat id is never sent to and the notice reaches someone",
+          "state": "pending"
+        },
+        {
+          "text": "Replay the original call shape (a page's graph.batch past its limit) and show the notice arrives; run the touched specs",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pace",
+      "title": "Slow-call notices sent to chat '' reach nobody"
+    }
+  ]
+}

@@ -1,0 +1,276 @@
+{
+  "chat": "fc18b9a2-cb0b-417c-a24b-aba085c745bb",
+  "taken_off": "2026-12-16T08:05:15.548117+00:00",
+  "prompts": [
+    {
+      "id": "49cd1fb9042c",
+      "text": "Independent check of Stories's finished work; fix the code directly for every failure. Start only once every Stories card above has its Validate step done (unit specs green). Cards: 51fdc1b35c79, 8f4edbaff87d, 9d08cfbe8d98, c5873405647e, c74e2b8bd3a3, d90f2705d2e3. Run the e2e and heavy tiers those cards touched, one file at a time (none touched: run the e2e story tests of the area the cards changed), then a sanity pass: the cdd server restarts and answers, the Graph app opens the graph by names, and one edit of each kind the cards changed works through the node tools. For each failure: find its cause, fix the product code or the out-of-date spec at that cause in C:\\dev\\abd-cdd-graph-fixes (node tools first for what they write), run that file again until it passes, commit with git commit --only and push. Report each card accepted, or fixed with the commit, or what still fails and why.",
+      "steps": [
+        {
+          "text": "Wait for every Stories card's Validate step",
+          "state": "done"
+        },
+        {
+          "text": "Ran one file at a time: edit-and-validate-stories-nodes server_heavy PASS; story_map_drawing_rendered_back heavy PASS; story_placed_again heavy PASS; story_map_edits_through_graph heavy FAIL (spec stale vs ea481c6a0: rename now links the story to its scenarios file); switch-format-on-and-synch-it ui_e2e FAIL 4 (badge red with no count, tooltip without how to clear the hand edit)",
+          "state": "done"
+        },
+        {
+          "text": "Fixed: 62211e5c0 spec follows ea481c6a0, passes. 20471e9c0 + 33eb61a59: Graph.format_state counts changes a waiting file holds (FilesWaiting.changes_in), FileWaits.node_gone says to put the node back; cause was 8821c7a75dd6 (files changed outside joined with the edit), not the Stories cards. story_map_edits_spec 2 new examples (failed first), e2e passes 19/19, code_written_together_spec follows b2c847b5b wording. Pushed c314741c3",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Sanity pass skipped here: on the lead's final card after the reinstall (lead's word)",
+          "state": "done"
+        },
+        {
+          "text": "Report: all six Stories cards accepted; two faults fixed (one stale spec, one Graph-area regression)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge",
+      "title": "Judge Stories: e2e and sanity after unit validation"
+    },
+    {
+      "id": "566874c70a38",
+      "text": "Independent check of Story tests's finished work; fix the code directly for every failure. Start only once every Story tests card above has its Validate step done (unit specs green). Cards: 4cfa9b32546a, d8a4494eed73. Run the e2e and heavy tiers those cards touched, one file at a time (cdd_guidance/practices/stories/model/backgrounds_run_heavy_spec.py; story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep-node-edit-in-change-log.story.server_heavy_spec.py), then a sanity pass: the cdd server restarts and answers, the Graph app opens the graph by names, and one edit of each kind the cards changed works through the node tools. For each failure: find its cause, fix the product code or the out-of-date spec at that cause in C:\\dev\\abd-cdd-graph-fixes (node tools first for what they write), run that file again until it passes, commit with git commit --only and push. Report each card accepted, or fixed with the commit, or what still fails and why.",
+      "steps": [
+        {
+          "text": "Wait for every Story tests card's Validate step",
+          "state": "done"
+        },
+        {
+          "text": "Ran: backgrounds_run_heavy_spec PASS 4/4; keep-node-edit-in-change-log server_heavy FAIL 24/57, all from the spec being out of date with the graph (aggregate paths under bounded context, screen rename's relinks logged, entity's identity logged, graph opened by names, hand edits in other lines now joined at once)",
+          "state": "done"
+        },
+        {
+          "text": "Fixed the spec and GeneratedStories (b4f91ebb2 pushed): 55/57 pass. Left: 20-edit batch 3.29 s of 3 s and 50-edit batch 6.94 s of 5 s, both under 50% over, Backlog per the person. Rare case for the Backlog: a hand edit made between two edits of one graph.batch is taken as a conflict, since the second edit joins against the text the graph read, not the first edit's",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Sanity pass skipped here: on the lead's final card after the reinstall (lead's word)",
+          "state": "done"
+        },
+        {
+          "text": "Report: both Story tests cards accepted; the spec was out of date, no code fault",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge",
+      "title": "Judge Story tests: e2e and sanity after unit validation"
+    },
+    {
+      "id": "52f07a4f9764",
+      "text": "Independent check of Whiteboard's finished work; fix the code directly for every failure. Start only once every Whiteboard card above has its Validate step done (unit specs green). Cards: 61dc55ac7e6a. Run the e2e and heavy tiers those cards touched, one file at a time (none touched: run the e2e story tests of the area the cards changed), then a sanity pass: the cdd server restarts and answers, the Graph app opens the graph by names, and one edit of each kind the cards changed works through the node tools. For each failure: find its cause, fix the product code or the out-of-date spec at that cause in C:\\dev\\abd-cdd-graph-fixes (node tools first for what they write), run that file again until it passes, commit with git commit --only and push. Report each card accepted, or fixed with the commit, or what still fails and why.",
+      "steps": [
+        {
+          "text": "Wait for every Whiteboard card's Validate step",
+          "state": "done"
+        },
+        {
+          "text": "Ran one at a time: render_record_board_heavy_spec PASS 7/7, stories_render_saves_heavy_spec PASS 16/16, story_map_drawing_rendered_back_heavy_spec PASS 5/5 (on the Stories card). No e2e covers the whiteboard area",
+          "state": "done"
+        },
+        {
+          "text": "Nothing to fix",
+          "state": "done"
+        },
+        {
+          "text": "Sanity pass skipped here: on the lead's final card after the reinstall (lead's word)",
+          "state": "done"
+        },
+        {
+          "text": "Report: card 61dc55ac7e6a accepted",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge",
+      "title": "Judge Whiteboard: e2e and sanity after unit validation"
+    },
+    {
+      "id": "e477126c485d",
+      "text": "Level 4, from the review of card 001bfc807fd2 (d9378476d). (1) A node whose own file is markdown and that is written in a second markdown file loses the second place: Node.written_at (harness/graph/graph.py ~862) stores it under the plain key 'markdown', places drops it, and all_places reads only keys with '#', so all_places, place_in and other_places never see it; the edit is not written on the second card, and a node tool naming the class by that card is refused. Give the second markdown file 'markdown#2' when the node's own file is already markdown. (2) FilesOfChange._files_of (harness/graph/files_of_change.py:77) takes node.places, so a drawing does not wait on the second card's file; use all_places. Failing example first: a class with no code, carded in two model documents, renamed and given a member, both cards changed. Then remake ooad-class.remove_member(file='harness/graph/.context/graph-model.md', read_path='harness/graph/graph', member='harness/graph/graph/load-working-copy') if the server has the fix, else leave it on the lead's card. Done when the example passes, the touched unit specs pass, and the two old reviewers' cases (graph-populate-model.md GraphReads card) are checked.",
+      "steps": [
+        {
+          "text": "Read the graph model and the code of Node.written_at, not_written_in, places, all_places and FilesOfChange._files_of",
+          "state": "done"
+        },
+        {
+          "text": "Failing example first, in class_named_by_its_card_spec.py: 'a member only the two cards of its class declare' (as Graph's load_working_copy is), held on its first card and not on its second; failed on the old code. The card's own example, a class no code declares carded in two documents, is a different case: the graph reads it as two nodes at one path, never joined, so written_at is never called (3 places in this repository: Nodes, Edges in harness/graph, Constraint in space/guidance_panel); named in the report, not built.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix (fddf2f9dc): a second file of the node's own format is that format's second (markdown#2); not_written_in moves no second into the own format's name; all_places lists a place a saved graph kept under that name; FilesOfChange._files_of reads all_places. The lead's question: the graph holds at most one place per file (written_at moves a place given again by its file), so _written_on_other_cards' file match is safe.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Specs pass: class_named_by_its_card, edits_taken_out, card_headings, saved_graph, document_links, change_log, graph_synch. GraphReads checked on a copy of harness/graph's files: held at graph_reads.py, graph-model.md and graph-populate-model.md. Pushed fddf2f9dc with merge f25c63623.",
+          "state": "done"
+        },
+        {
+          "text": "Remake tried: ooad-class.remove_member(graph-model.md, harness/graph/graph, load-working-copy) is still refused by the running server (PersistentNodeNotFound, Graph not among graph-model.md's classes), so the server does not serve d9378476d / fddf2f9dc yet; left on the lead's card 936101e89270 for after the restart.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A class carded in two model documents with no code keeps both cards"
+    },
+    {
+      "id": "1773026f777c",
+      "text": "Level 4, from card e477126c485d. ooad-class.rename_member and edit_member on a member that a code class's model card declares but its code does not are refused with 'MemberNotOnClass: Parcel holds no property or operation at tools/post/parcel/send'; the refusal comes from the code write in member_edits.py (written_in_code, then _held_as). remove_member works. The code has nothing to rename, so leave the code alone and write the card(s) only. Reproduce: tools/post/parcel.py holding `class Parcel: weight: int`, tools/post/.context/post-model.md holding `## Parcel ... + send(): None`, then ooad-class.rename_member(file=post-model.md, read_path=tools/post/parcel, member=tools/post/parcel/send, name=post). Failing example first. Done when rename and edit of a card-only member write every card that declares it, leave the code unchanged, and the touched unit specs pass.",
+      "steps": [
+        {
+          "text": "Read the class member edits code: the refusal is in MemberEdits.written_in_code via _held_as, reached because writes_edit_in writes every member edit in code; remove worked only because span_holds_edit holds a member no longer written",
+          "state": "done"
+        },
+        {
+          "text": "Failing example first in class_named_by_its_card_spec: rename_member and edit_member of a member only the two cards declare, code active (reproduced MemberNotOnClass)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "MemberEdits._declared_by_no_name: remove, rename and edit of a member the code neither declares nor assigns by its old or new name write nothing in code; member_edit_held_spec's 'renames a member the code declares by neither name' changed from a told failure to the card renamed, no failure",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "13 touched unit spec files pass; committed daab16b73, merged origin/main, pushed 2b95075a3",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Renaming a member only a class's card declares leaves the code alone"
+    },
+    {
+      "id": "fbf782fa8400",
+      "text": "Level 2, from the Judge's heavy run. block_in_code_and_card_heavy_spec: 5 or more examples fail on expect(shop.drift()).to(be_empty): the DDD graph drifts from the files after a root change and after a member is added. domain_edits_heavy_spec fails 2 of 51: new_repository on catalogue/book raises NodeNotAddable because the aggregate already holds catalogue/book/book-repository; linking order-placed consumers to catalogue/book writes text that differs from the expected. Decide for each whether the code or the spec is out of date, fix the code directly in cdd_guidance/practices/ddd, run each file again until it passes; commit --only and push. Done when both heavy files pass.",
+      "steps": [
+        {
+          "text": "Run both heavy files: block_in_code_and_card fails 7 of 9, every drift only the baskets' code (basket.py, never opened) and edge order; with no edit at all the drift is the same, so the spec, not the code, is out of date with the graph opened by names",
+          "state": "done"
+        },
+        {
+          "text": "Drift: spec out of date. The bookshop now reads all three files before the edit, and edges compare as a set (their order is read order). All 9 pass; no code change",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "domain_edits: spec out of date since 121fcb2d7 put a hand-written BookRepository in the shared bookshop. new_repository now runs on the bookshop without it (one repository per aggregate is right); consumes events is written after the aggregate's last card, the repository. 51 of 51 pass",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Run both heavy files again until they pass: both pass",
+          "state": "done"
+        },
+        {
+          "text": "Commit --only, merge origin/main, push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "DDD",
+      "title": "The DDD graph stays in step after a root change or a new member"
+    }
+  ]
+}

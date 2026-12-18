@@ -143,7 +143,7 @@ def _(s):
     def _(world):
         world.panel.choose_chat(chat=BILLING_CHAT)
 
-    @s.then("within a second, with no press on the CDD Kanban, its chat picker shows billing-chat")
+    @s.then("within a second, with no press on the second page, its guidance panel's chat picker shows *billing-chat*")
     def _(world):
         # The second page's FixSending, loaded before the choice, answers the first page's choice on its next show: it
         # keeps no copy of the repository's fix-sending file.

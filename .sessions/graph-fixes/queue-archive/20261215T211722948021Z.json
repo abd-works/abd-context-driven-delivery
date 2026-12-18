@@ -1,0 +1,182 @@
+{
+  "chat": "23a782dc-4b59-4765-ac79-937b7136c5e1",
+  "taken_off": "2026-12-15T21:17:22.948021+00:00",
+  "prompts": [
+    {
+      "id": "d8a4494eed73",
+      "text": "Split from 3612f27dce87. Make a story test file for a story with none, and remove one; write an outline, a step keyword and an example value to the story test code. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "An edit of an outline's steps is written in all the scenarios a story test has for its examples, or in none, so graph.synch never takes a person's next steps out; a call wrapped over lines is read as one step, in Python and TypeScript. Failing example first, on a fresh server and on a read graph.",
+          "state": "done",
+          "title": "Outline steps are written in every scenario or none",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "step.remove names each line of a person's code it takes out of those scenarios, in Python, TypeScript and JavaScript, also for a chained And and for a comment above a step.",
+          "state": "done",
+          "title": "step.remove names the code it takes",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "An And or But step that is removed leaves the TypeScript and JavaScript story test, and the Python one at the first call; nothing is called written that is not.",
+          "state": "done",
+          "title": "A removed And or But step leaves the story test",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Pushed, 8164edddc: a story, scenario, outline, example or step renamed is written in its browser story test (*.story.ui.spec.ts), in a loop over the examples too. What puts a step or an example in there stays the person's, and waits and is told. A Background edit of the story is told in the answer (givens_not_run), with the line the test is set up on. Examples: typescript/browser_story_test_edits_spec.py.",
+          "state": "done",
+          "title": "Renames reach browser story tests",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Pushed, 8164edddc: a step nobody has written in a TypeScript or JavaScript story test is throw new Error(\"not implemented\"), also from scenario.new_step, step.new_continuation and scenario.new_example. The import is the project's own story-test library, written as the nearest story test writes it, else by the path to it. make_story_test where a person's file stands that writes no story is refused by name. Examples: typescript/story_test_made_spec.py.",
+          "state": "done",
+          "title": "New TypeScript and JavaScript steps fail until written",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Judge fault (Judge 1, 026a16b2e): adding an example to an outline whose browser story test runs the examples in a loop (10 such files in this repository, none with another story test beside it) leaves TypeScript waiting with \"typescript cannot write one Scenario's own lines yet\". The answer says nothing about what the person should write (no code_left, unlike a new step or a new scenario, which are told and hold nothing back), and every later TypeScript edit of that test is held back: a scenario.rename made after it never reaches the browser test, even after graph.synch. Reproduce with browser_story_test_edits_spec.py's fixtures: boards_project(LOOPED_BESIDE_PLAIN); scenario.new_example on open-by-kind with cells {kind: list}; then scenario.rename open-a-board to \"Open one board\"; graph.synch: the test still says \"Open a board\", and failure_of(\"typescript\") still holds change 1. Expected: the new example is told in code_left as something the person writes in the loop's rows, and it holds no later edit back. Everything else passed: across the scenarios file and the Python, TypeScript and browser story tests, edits as a read graph and as a fresh server's first call give the same files, and a fresh whole read agrees.",
+          "state": "done",
+          "title": "A new example blocks a looped browser story test"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "Story test file tools",
+      "is_open": true
+    },
+    {
+      "id": "300fb6bcbc31",
+      "text": "Left from card baf9af6cecfc (one graph in the cdd server, names first, files read when a node is opened), closed at 8b01cf0a1. Its other parts are done or went to their own cards: the failing story examples (1a9077e4d971, done), the worker code (1032736f2259, done), the views and validates (5596f56e27ef). What is left is Judge 1's fault, its last step: on a graph opened by names, 9 stories a whole read places under their epic never show after every epic and sub-epic is opened. They come from 7 story test files that name the story another way: 5 browser story tests with test.describe(...) (maintain-tickets, validate-fidelity-outputs, generate-fidelity-outputs, close-and-hand-off-ticket-sessions, fold-map-nodes) and 2 shared tier files with @shared_stories.scenario(\"Story\", ...) (choose-session-practices-and-overlays-in-chat-bar, guide-work-through-practices). story_names_in in cdd_guidance/practices/stories/model/story_tests_off_the_map.py finds no story name in them. Failing example first. Done: those 9 show at the place and id a whole read gives, still reading no scenarios .md file.",
+      "steps": [
+        {
+          "text": "Failing example first: stories_off_the_map_opened_spec.py gains a browser story test (test.describe) and a shared tier file (@shared_stories.scenario) under fill-cart; on HEAD the names read placed neither (whole read placed them at check-out/check-out-cart and keep-cart/save-cart, restore-cart)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: story_names_in reads a story test's story names through reader.story_file(...).stories, as a whole read does, in place of the story test syntax alone; on this repository the 12 files of the 7 named story tests went from no names to their stories (all 169 story tests read in 1.2 s, each kept by its stamp)",
+          "state": "done"
+        },
+        {
+          "text": "Spec passes 9 of 9; committed d230191a7 and pushed to origin graph-fixes",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Graph by names: what is left after card baf9af6cecfc",
+      "is_open": true
+    },
+    {
+      "id": "9487894479c4",
+      "text": "From the reviewer of card d8a4494eed73 (92a899943), 2026-12-15. Small fixes in the Stories story-test writing (cdd_guidance/practices/stories/model): 1) A browser story test whose outline loop gets a new example answers examples_written True though no row was written (screen_spec_spans.py line 121); say it is not written, keeping the line that tells the person what to add, so nobody reads it as updated. 2) Scenario.browser_loops_lacking (story_map.py about line 3317) treats every browser story test as one that runs the outline in a loop; check that it really does before saying so. 3) Examples missing from browser_story_test_edits_spec.py: the same edit in a JavaScript browser test, and a story whose looped test is written in two formats, so it is not named twice. Failing examples first; each edit under 5 s. Done: those examples pass and the answer says plainly what was and was not written.",
+      "steps": [
+        {
+          "text": "Failing examples: not called written, a browser test that holds the outline without a loop, JavaScript, two formats",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Fix the answer and browser_loops_lacking",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, push, mark done and name what the judge should check",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "A looped browser story test is never called written when its new example was not written",
+      "is_open": true
+    }
+  ]
+}

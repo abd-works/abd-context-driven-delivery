@@ -1,0 +1,1027 @@
+{
+ "rules_in_violation_data": {
+  "and-chaining": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "avoid-vague-parameter-names": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "branch-on-mechanical-uniqueness": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "but-marks-missing-state": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "check-use-the-graph-cannot-see": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "child-count-fits-layer": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "code-steps-invoke-code": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "colours-from-the-theme": {
+   "home": "ux",
+   "kind": "practice",
+   "also_named_in": [
+    "ux"
+   ]
+  },
+  "conforms-to-schema": {
+   "home": "(not found)",
+   "kind": "unknown",
+   "also_named_in": []
+  },
+  "connect-disconnected-classes": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "declared-exception-raised-by-a-test": {
+   "home": "tdd",
+   "kind": "practice overlay",
+   "also_named_in": [
+    "tdd"
+   ]
+  },
+  "deep-module": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "delete-unused-classes": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "delete-unused-operations": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "depend-toward-stability": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "describe-is-plain-english": {
+   "home": "bdd",
+   "kind": "practice",
+   "also_named_in": [
+    "bdd"
+   ]
+  },
+  "do-not-invent-parallel-object-models": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "domain-operations-call-no-repository": {
+   "home": "ddd",
+   "kind": "practice",
+   "also_named_in": [
+    "ddd"
+   ]
+  },
+  "domain-terms-link-to-model": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "eliminate-duplication": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "errors-out-of-existence": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "every-class-carries-ddd-stereotype": {
+   "home": "ddd",
+   "kind": "practice",
+   "also_named_in": [
+    "ddd"
+   ]
+  },
+  "every-scenario-in-scope-reaches-a-screen": {
+   "home": "ux",
+   "kind": "practice",
+   "also_named_in": [
+    "ux"
+   ]
+  },
+  "exactly-one-root": {
+   "home": "ddd",
+   "kind": "practice",
+   "also_named_in": [
+    "ddd"
+   ]
+  },
+  "example-role-names": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "examples-trace-domain-model": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "flaccid-data-object-no-behavior": {
+   "home": "ddd",
+   "kind": "practice",
+   "also_named_in": [
+    "ddd"
+   ]
+  },
+  "framework-syntax": {
+   "home": "bdd",
+   "kind": "practice",
+   "also_named_in": [
+    "bdd"
+   ]
+  },
+  "gather-members-by-concept": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "given-names-complex-state-root-first": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "gwt-steps-trace-to-domain-operations": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "hide-inner-details": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "hold-state-on-the-object-not-in-parameters": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "increase-reuse-per-story": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "interaction-carries-a-whole-pair": {
+   "home": "ux",
+   "kind": "practice",
+   "also_named_in": [
+    "ux"
+   ]
+  },
+  "interaction-names-are-unique": {
+   "home": "ux",
+   "kind": "practice",
+   "also_named_in": [
+    "ux"
+   ]
+  },
+  "keep-class-methods-sharing-data": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "keep-classes-single-responsibility": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "keep-functions-readable": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "keep-module-files-maintainable": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "keep-operations-single-responsibility": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "keep-operations-small-focused": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "layer-isolation": {
+   "home": "bdd",
+   "kind": "practice",
+   "also_named_in": [
+    "bdd"
+   ]
+  },
+  "limit-average-class-complexity": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-class-complexity": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-class-coupling": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-class-methods": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-class-response": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-comments": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-copied-code-blocks": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-function-lines": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-module-file-lines": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-operation-parameters": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "limit-paths-through-a-function": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "low-coupling": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "make-module-only-operations-private": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "merge-one-class-packages": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "named-seam-and-constraint": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "never-swallow-exceptions": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "no-orphaned-objects": {
+   "home": "ddd",
+   "kind": "practice",
+   "also_named_in": [
+    "ddd"
+   ]
+  },
+  "observable-behavior": {
+   "home": "bdd",
+   "kind": "practice",
+   "also_named_in": [
+    "bdd"
+   ]
+  },
+  "one-assertion-per-test": {
+   "home": "bdd",
+   "kind": "practice",
+   "also_named_in": [
+    "bdd"
+   ]
+  },
+  "one-repository-per-root": {
+   "home": "ddd",
+   "kind": "practice",
+   "also_named_in": [
+    "ddd"
+   ]
+  },
+  "one-way-deps": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "operation-has-a-proving-test": {
+   "home": "tdd",
+   "kind": "practice overlay",
+   "also_named_in": [
+    "tdd"
+   ]
+  },
+  "outline-holds-examples-of-the-same-steps": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "person-stories-show-the-person-acting": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "positions-hold-no-data": {
+   "home": "ux",
+   "kind": "practice",
+   "also_named_in": [
+    "ux"
+   ]
+  },
+  "prefer-class-operations": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "prefer-instance-operations": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "provide-meaningful-context": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "put-logic-on-the-owning-resource": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "refuse-unreadable-input": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "right-size-story-nodes": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "scenarios-differ-in-when-or-outcome": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "scenarios-name-a-story-on-the-map": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "scenarios-shape": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "screen-files-from-production": {
+   "home": "ux",
+   "kind": "practice",
+   "also_named_in": [
+    "ux"
+   ]
+  },
+  "screen-is-a-prototype": {
+   "home": "ux",
+   "kind": "practice",
+   "also_named_in": [
+    "ux"
+   ]
+  },
+  "seam-names-current-code": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "shape-classes-around-resources": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "shared-describe-subject": {
+   "home": "bdd",
+   "kind": "practice",
+   "also_named_in": [
+    "bdd"
+   ]
+  },
+  "simplify-control-flow": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "source-parses": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "state-change-returns-record-or-named-failure": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "state-not-when": {
+   "home": "bdd",
+   "kind": "practice",
+   "also_named_in": [
+    "bdd"
+   ]
+  },
+  "step-says-more-than-an-example-name": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "steps-reach-a-screen-through-pairs": {
+   "home": "ux",
+   "kind": "practice",
+   "also_named_in": [
+    "ux"
+   ]
+  },
+  "story-name-captures-system-mechanic": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "story-scenarios-at-most-seven": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "story-test-writes-its-scenarios-steps": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "stubbed-boundary-has-heavy-coverage": {
+   "home": "tdd",
+   "kind": "practice overlay",
+   "also_named_in": [
+    "tdd"
+   ]
+  },
+  "then-observes-an-example": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "unit-tier-fakes-every-boundary": {
+   "home": "tdd",
+   "kind": "practice overlay",
+   "also_named_in": [
+    "tdd"
+   ]
+  },
+  "use-consistent-naming": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "use-exceptions-properly": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "use-explicit-dependencies": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "use-intention-revealing-names": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "use-typed-signatures": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  },
+  "verb-noun-format": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "when-holds-the-operation": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "when-names-intent-not-interface-gesture": {
+   "home": "stories",
+   "kind": "practice",
+   "also_named_in": [
+    "stories"
+   ]
+  },
+  "write-members-under-the-divider": {
+   "home": "clean_engineering",
+   "kind": "practice",
+   "also_named_in": [
+    "clean_engineering"
+   ]
+  }
+ },
+ "declared_by_pattern_and_overlays": {
+  "cdd_claude_mod": [
+   "actions-are-plain-functions",
+   "agent-context-comes-from-the-client",
+   "atoms-hold-json",
+   "atoms-stay-in-their-file",
+   "boot-only-in-register",
+   "client-mirrors-python-domain",
+   "client-only-displays",
+   "client-shapes-for-display",
+   "consistent-view-naming",
+   "contract-comes-from-the-adapter",
+   "declare-every-atom",
+   "domain-folder-in-the-mod",
+   "domain-lives-in-python",
+   "every-action-reaches-the-agent-the-same-way",
+   "fail-loud-on-mcp",
+   "hooks-pass-through",
+   "identical-signatures-across-languages",
+   "key-every-listed-button",
+   "mcp-call-follows-the-shared-rules",
+   "mcp-calls-only-on-the-client",
+   "mirror-only-what-the-mod-uses",
+   "no-state-in-module-variables",
+   "one-line-from-client-to-domain",
+   "pane-lives-beside-its-domain",
+   "preserve-arg-names-across-layers",
+   "property-casing-transform",
+   "prove-it-on-the-real-surface",
+   "refresh-on-engine-events",
+   "same-verb-across-layers",
+   "size-a-client-exactly",
+   "size-to-the-pane",
+   "spec-the-tool-boundary",
+   "state-lives-behind-the-tool",
+   "surface-module-for-region-press",
+   "test-the-mod-through-the-engine",
+   "tool-matches-the-object",
+   "tool-stays-thin",
+   "views-render-only"
+  ],
+  "mern_domain_driven": [
+   "consistent-view-naming",
+   "cross-layer-method-naming",
+   "delegate-routes-to-domain-server",
+   "ensure-type-safe-routes",
+   "implement-domain-entities-correctly",
+   "implement-full-interfaces",
+   "include-all-external-dependencies",
+   "maintain-layer-purity",
+   "organize-by-domain-module",
+   "preserve-arg-names-across-layers",
+   "property-casing-transform",
+   "scaffold-test-scripts",
+   "share-domain-logic",
+   "standard-mutation-response",
+   "test-story-driven",
+   "use-thorough-e2e-tests",
+   "use-ubiquitous-language",
+   "use-valid-package-names"
+  ],
+  "cdd_architecture": [
+   "act-on-a-throwaway-project",
+   "actions-name-each-fidelity-s-node-tools",
+   "adapter-is-generated",
+   "annotate-toolsets-that-return-data",
+   "annotate-what-typescript-reads",
+   "calls-finish-in-ten-minutes",
+   "canonical-practice-markdown",
+   "client-beside-the-model",
+   "compose-like-normal-code",
+   "do-not-duplicate-content",
+   "domain-folder-layout",
+   "domain-lives-in-python",
+   "edits-go-through-operations",
+   "edits-live-on-the-base-node",
+   "every-declared-format-has-an-adapter",
+   "every-model-change-is-a-node-edit",
+   "examples-and-fixtures",
+   "fail-loud-on-mcp",
+   "favour-defaults",
+   "fidelity-header-matches-schema",
+   "fidelity-rule-slug",
+   "file-text-kept-once",
+   "first-rule-slug",
+   "format-returns-what-went-in",
+   "format-says-what-it-leaves-out",
+   "format-vs-scaffold-templates",
+   "hand-edit-of-a-model-file-is-refused",
+   "join-nodes-by-identity",
+   "minimal-python-module",
+   "model-comes-from-the-reading",
+   "model-wraps-the-graph",
+   "moved-functions-leave-the-old-views",
+   "node-edits-drawn-at-once",
+   "node-tools-cover-the-schema",
+   "one-class-per-object",
+   "one-line-to-the-domain",
+   "outputs-relative-to-the-session",
+   "practice-guidance-class-module",
+   "practice-has-its-document",
+   "read-files-through-the-file-manager",
+   "reference-extension-example",
+   "render-draws-from-the-graph",
+   "render-keeps-every-line",
+   "render-through-practice-formats",
+   "report-progress-on-long-calls",
+   "same-verb-across-layers",
+   "scaffold-vs-patch",
+   "schema-matches-reading",
+   "shared-rule-slug",
+   "state-lives-behind-the-tool",
+   "test-the-adapter-against-real-cdd",
+   "tool-matches-the-object",
+   "tool-stays-thin",
+   "ui-model-leaves-out-generated-plumbing",
+   "ui-model-shows-the-composition",
+   "ui-model-shows-three-layers",
+   "underscore-folder-imports",
+   "view-state-lives-in-the-domain",
+   "views-are-a-starting-point",
+   "views-are-kept-source",
+   "views-mirror-the-domain",
+   "views-read-the-session-graph",
+   "views-share-the-client-state",
+   "writes-go-through-render-or-node-lines"
+  ],
+  "lern_domain_driven": [
+   "ask-cross-aggregate-sync",
+   "client-subtypes-domain-hosts-browser-logic",
+   "compose-steps-from-the-owner",
+   "consistent-view-naming",
+   "cross-layer-method-naming",
+   "domain-core-file-matches-folder-slug",
+   "domain-tier-only-for-domain-logic",
+   "e2e-runs-the-whole-stack",
+   "ensure-type-safe-routes",
+   "implement-domain-entities-correctly",
+   "implement-full-interfaces",
+   "include-all-external-dependencies",
+   "maintain-layer-purity",
+   "no-expect-in-given",
+   "no-new-fixtures-for-the-canvas",
+   "node-decides-next-page",
+   "node-repository-parses-on-read",
+   "node-tier-uses-node-suffix",
+   "one-home-for-web-paths",
+   "one-json-store-per-aggregate",
+   "one-repository-per-aggregate",
+   "outline-entries-loop-over-examples",
+   "playwright-tests-browser-interaction",
+   "posted-body-parsed-in-node",
+   "preserve-arg-names-across-layers",
+   "property-casing-transform",
+   "rebuild-with-the-stories",
+   "reduce-story-overlap",
+   "repository-owns-aggregate-lifecycle",
+   "reset-every-repository",
+   "router-asks-the-node",
+   "runtime-before-fixtures",
+   "same-signature-across-languages",
+   "scaffold-test-scripts",
+   "screens-live-in-their-domain",
+   "server-tier-calls-the-real-thing",
+   "share-domain-logic",
+   "shared-behavior-stays-tier-free",
+   "signed-in-from-the-examples",
+   "standard-mutation-response",
+   "throw-http-exceptions",
+   "tier-bound-repository-accessor",
+   "tier-runs-shared-behavior",
+   "use-ubiquitous-language",
+   "use-valid-package-names",
+   "views-render-only",
+   "when-names-what-it-enters"
+  ],
+  "oss_portal_domain_driven": [
+   "aggregate-folder-holds-every-tier",
+   "ask-cross-aggregate-sync",
+   "attachments-in-cloud-storage",
+   "bff-decides-next-page",
+   "browser-calls-only-the-bff",
+   "build-once-promote-digest",
+   "cache-holds-nothing-authoritative",
+   "content-from-system-config",
+   "expand-and-contract-migrations",
+   "gov-bm-blocked-at-four-layers",
+   "idempotent-subscribers",
+   "integrate-through-application-integration",
+   "journey-test-per-release",
+   "label-every-resource",
+   "least-data-in-responses",
+   "maintain-layer-purity",
+   "no-cross-service-tables",
+   "no-expect-in-given",
+   "no-personal-data-in-logs",
+   "one-database-per-service",
+   "one-proxy-per-service",
+   "outline-entries-loop-over-examples",
+   "publish-events-from-the-owning-service",
+   "reduce-story-overlap",
+   "register-every-service",
+   "reporting-reads-bigquery",
+   "repository-owns-aggregate-lifecycle",
+   "revision-rollback-safe",
+   "sanitised-errors-only",
+   "scaffold-test-scripts",
+   "screens-live-in-their-domain",
+   "secrets-from-secret-manager",
+   "service-is-the-bounded-context",
+   "service-tier-runs-a-real-database",
+   "staff-roles-from-entra-claims",
+   "standard-policy-chain",
+   "tier-classes-extend-the-domain",
+   "tokens-stay-on-the-server",
+   "version-breaking-changes",
+   "views-render-only"
+  ],
+  "tdd": [
+   "act-follows-the-realization",
+   "aggregate-tested-through-its-root",
+   "big-load-in-heavy",
+   "budget-never-raised",
+   "class-demonstrated-by-a-test",
+   "declared-exception-raised-by-a-test",
+   "defects-fixed-by-a-robot-per-code-area",
+   "defects-reported-as-found",
+   "domain-service-tested-with-fakes-at-boundary",
+   "e2e-file-within-60-seconds",
+   "e2e-run-within-the-day",
+   "e2e-tier-drives-browser-or-agent",
+   "every-branch-taken-by-a-test",
+   "every-defect-triaged",
+   "every-heavy-and-e2e-file-timed-alone",
+   "every-over-budget-file-root-caused",
+   "every-run-reviewed",
+   "every-slow-heavy-or-e2e-file-root-caused",
+   "every-story-judged-against-the-last-release",
+   "every-story-run-at-e2e",
+   "every-theme-has-a-robot-report",
+   "every-unit-file-timed-alone",
+   "expensive-fixture-built-once",
+   "fix-every-failure-you-meet",
+   "flow-chosen-before-code",
+   "hardening-ends-with-heavy-and-e2e-within-budget",
+   "hardening-ends-with-the-tier-within-budget",
+   "heavy-example-has-a-stubbed-twin",
+   "heavy-file-within-30-seconds",
+   "heavy-load-sized-to-its-assertion",
+   "heavy-run-within-the-hour",
+   "heavy-spec-edits-its-own-files",
+   "heavy-spec-owns-its-resources",
+   "heavy-tier-holds-a-real-resource",
+   "invariant-guarded-by-a-test",
+   "invariant-has-a-failing-case",
+   "measure-before-speeding",
+   "missed-change-adds-a-test-first",
+   "module-tiers-recorded",
+   "no-network-in-unit-test",
+   "no-skipped-or-empty-test",
+   "no-wait-in-unit-test",
+   "noise-is-fixed-in-the-harness",
+   "one-commit-per-defect-fix",
+   "one-file-fixed-at-a-time",
+   "one-robot-per-theme",
+   "one-server-per-file",
+   "operation-has-a-proving-test",
+   "person-accepts-the-baseline",
+   "real-wait-set-short-by-the-spec",
+   "regression-after-exploratory-testing",
+   "release-follows-a-green-e2e",
+   "repository-tested-on-a-real-store",
+   "scope-is-what-the-release-changed",
+   "slow-example-moves-not-the-file",
+   "slow-test-fixed-in-slow-code",
+   "slow-test-split-by-tier",
+   "spec-cheap-to-import",
+   "specs-run-in-parallel",
+   "story-tested-at-each-recorded-tier",
+   "stubbed-boundary-has-heavy-coverage",
+   "suffix-names-the-tier",
+   "test-helper-caches-what-it-was-given",
+   "test-structure-through-node-tools",
+   "themes-confirmed-by-the-person",
+   "unit-example-within-100-ms",
+   "unit-file-within-2-seconds",
+   "unit-tier-fakes-every-boundary",
+   "unit-tier-within-25-seconds",
+   "value-object-tested-by-equality"
+  ],
+  "performance": [
+   "budget-raised-only-by-person",
+   "every-combination-measured",
+   "latest-measurement-meets-target",
+   "measure-says-what-it-times",
+   "measurement-is-current",
+   "optimisation-cites-profile",
+   "profile-a-throwaway-copy",
+   "target-has-budget-test",
+   "target-names-its-dataset",
+   "target-only-where-risk-is-real",
+   "targets-watched-while-running"
+  ]
+ }
+}

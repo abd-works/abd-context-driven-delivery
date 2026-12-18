@@ -1,0 +1,175 @@
+{
+  "chat": "fc18b9a2-cb0b-417c-a24b-aba085c745bb",
+  "taken_off": "2026-12-16T06:13:33.669467+00:00",
+  "prompts": [
+    {
+      "id": "0ef25ef78b5f",
+      "text": "Story: Toggle Rules And Violations (part 1 of 3; Count Violations and Open Violations Window are cards of their own after it). Rule and RulesCollection in harness/guidance/rule.py gain is_on and turn_on, and RulesCollectionView in harness/guidance/app shows them in the panel. The KG app's own rules list comes out in the same change; the older Filters scenario in show-only-chosen-stages-and-fidelities-in-every-open-ui still lists rules and a Violations switch there, so correct it.\n\nThe File Explorer's Rules and Cross-file switches go too (the person, 2026-12-15, over a picture of Rules, Cross-file and Send fixes directly: \"also getting replaced by whatever the panel does\"; this replaces the earlier decision that Cross-file stays in the File Explorer). The panel's one choice of rules decides what every pane shows, the Content Viewer's broken rules included. Cross-file reads the whole working copy first and takes far longer, so in the panel it stays a part of the rules the person turns on, and opening a file never waits for it. ReadsTogglesView, toggleRules, toggleCrossFile and the page state they keep go, with no old name left; correct the panel model, the scenarios and the story map where they keep Cross-file in the File Explorer.\n\nThe written scenarios of Toggle Rules And Violations cover only callouts, so add the missing ones: turning the rules or one rule off and on, and turning Cross-file on.\n\nDone when the story's scenarios pass and neither the KG app nor the File Explorer has a rules control of its own.",
+      "steps": [
+        {
+          "text": "Scenarios written by the Stories node tools, committed 1d05383f3: Toggle Rules And Violations gains 3 (a fidelity's rules off and on, one rule off and on, Cross-file on without a file waiting); Count Violations gains the panel's count from the live graph; Open Violations Window gains the count opening the right panel and closing it; the Filters scenario of Show Only Chosen Stages And Fidelities loses its And on rules and connectors offered. The toggle story's shared.py holds the 3 new scenarios' steps as NotImplementedError; Count Violations and Open Violations Window have no Python story test file yet.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Python done, committed 90a6f994c (rule_spec 36, rules_chosen_spec 15 new, session_file_spec, guidance_selection_spec pass): RulesCollection.key (stories/story_map; practice key alone for shared rules), is_on, turn_on, violation_count, rules; Rule.key, is_on, turn_on; both ask RulesChosen (protocol in harness/guidance/rule.py) found at practice.session.rules_chosen = space/session/practices/rules_chosen.py SessionRulesChosen, kept in session.json guidance rules_on, rules_off, cross_file (SelectionFields), each change raising the selection version. Count = live graph violations of the collection's rules, a rule off alone left out, from SessionGraph.made (never makes a graph; 0 until the graph has read the practice). GuidanceSelection.rules (selected practices' shared rules, then covered fidelities') and is_cross_file are data fields; toggle_guidance parts rules (name = collection key), rule (name = rule key), cross_file. SessionFile.violations leaves out rules that are off when the read follows the selection (FileViewFilter.shows_violation). LEFT for this step: implement the 3 NotImplementedError scenarios of toggle-rules-and-violations.story.shared.py on these operations (session_of(world).toggle_guidance(part='rules', name='stories/story_map') then session.file(path, rules=True, follows_selection=True).violations), and a Python story test for the panel count scenario. Not wired, by choice: injection and validate still use every rule (a collection off by default would stop injection); say so to the lead.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Panel done, committed c2f54e5f1 (generated types already held rules and is_cross_file, no reinstall needed): RulesCollectionView and RuleView in harness/guidance/app/rules-collection-view.tsx (alias @guidance-app), drawn by GuidanceSelectionView beside the formats with Cross-file after them; each switch is toggle_guidance rules / rule / cross_file. ChosenRules (shared/files/chosen-rules.ts) over the selection: files read with rules while any collection is on, cross_file while Cross-file is on; KG tree and File Explorer graph list show only the rules on (FilesGraph.rulesShownOf, passed to KnowledgeGraphPane as rulesShownOf). ReadsTogglesView, FilesPage.toggleRules, toggleCrossFile, the page's reads state, ExplorerTrees.isViolating and hasCandidate removed. App specs: guidance-page.test 51, files-page, files-graph, knowledge-graph-pane, explorer-trees, file-callouts, file-menu, file-bar, right-panel: 420 pass; tsc clean.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ux"
+            ],
+            "fidelities": [
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done: the count is live (1f9e9e385) and the right panel opens it (c2f54e5f1). Decided: the dots and tiles, and the review's count faults, are Count Violations' work, so they moved to card 7dd098a0e589 (the card was split in three after this step was written). Toggle story test: its Cross-file Then failed once f270a4cea made Cross-file begin a read of every file ('10 of 10 files read' had no 'not read'); the Then now says the file opens without waiting for that read and says how far it has come (step.rename), and the test accepts it: dbad1e3e6. toggle-rules-and-violations domain 14 pass, count-violations domain 1 pass.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ux",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "ux-front-end-code",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript",
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Docs done and pushed b5a14a48d: story map (Toggle Rules And Violations, Count Violations, Open Violations Window descriptions, by story.edit_description), guidance-panel-model.md (RulesCollectionView, RightPanel by ooad-class.edit_description; the removal table by hand), module card, guidance-model.md (Rule, RulesCollection), toggle_guidance docstring. Merged origin/main and origin/graph-fixes (already in), pushed to origin graph-fixes.",
+          "state": "done"
+        },
+        {
+          "text": "Moved to card 7dd098a0e589 (Count Violations): dots and tiles from the live count, with the kanban_tools_spec question. Decided there: count the live graph's violations plus the latest report's judged findings (keeps what the board shows today, nothing removed without the person's word).",
+          "state": "done",
+          "title": "Board and chat bar count from the live graph: what happens to judged findings",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[review summary] Not ready to accept: the switches, the removal of the old controls and the right panel work, but the panel's violation count is wrong in common cases. (1) It counts candidates (places a judge still has to read) and accepted violations, which the board and dots leave out: on the largest real report it would show about 831 instead of 389. (2) Two violations of one rule in one file with the same message count as one; 512 of 5,848 real violations differ only by line. (3) A fixed or deleted file keeps its count until the session graph reads it again, and a session working in a folder of its own counts the same violation twice. (4) Two story test checks pass without testing their scenario: the count checks only \"above 0\", and the Cross-file one never opens a file while a whole read is under way. (5) Old names left in the files-app model, the module card, the drawing, the mockup and unused CSS. (6) The right panel and the count it opens can disagree, and only the last failing file's message is kept. Fix cards for Panel: the count (level 1), then the tests and old names (level 4). References: 1f9e9e385, c2f54e5f1, b5a14a48d; space/session/session_graph.py 57-75, 95-99, 498-509; space/session/files/session_file.py 507; space/kanban/report.py 311. \u2014 answered 2026-12-16: \"Accepted\"",
+          "state": "done",
+          "title": "Not ready: the panel's violation count is wrong"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "The panel turns rules on and off, counts violations and opens them"
+    },
+    {
+      "id": "adc1cbb9b211",
+      "text": "Level 1 (shows wrong content without saying so), reported by Panel on card 7b577c6c43cc. After scenario.remove of a scenario, the Knowledge Graph tree (session.graph_trees / session.graph_branch) still shows the scenario and its steps, now twice, though the scenarios file and its Python story test no longer hold them; before the remove it shows once. Reproduce: powershell -NoProfile -File scripts/test.ps1 -Path story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/edit_node_in_practice_explorer_story.test.py, scenario 'A node removed goes with every node under it', Then 'no pane shows Add one book or its steps': expected [] got ['Add one book', 'when the Customer adds Tiny Tales', 'then the Cart total is 5']. Fixture edited_bookshop.py; call scenario.remove file=story_tests/sell-books/fill-cart/fill_cart_story.test.md read_path=sell-books/fill-cart/add-book-to-cart/add-one-book, made as a view calls it (McpHost.answer_for_chat, from_a_view=True). Failing unit example first at the cause (likely the remove's refresh of the story test file adding the scenario back from the second format, or the tree cache not dropping it). Panel's story test is the end-to-end proof; do not edit it. Done when the example and that scenario pass and the touched unit specs pass.",
+      "steps": [
+        {
+          "text": "Reproduce: found the cause. Panel's page chooses only the story map's formats, so acceptance_tests keeps its default, Python alone; the Bookshop also holds TypeScript and JavaScript story tests of Add Book To Cart. scenario.remove (and scenario.rename alike) writes only the chosen formats (Scenario.formats_active, story_map.py:1074), by design, so the .ts and .js story tests still hold Add one book. Before the edit the markdown scenario node held them as its other places (one entry); once it is gone each code file's scenario is its own node at the same path, so the tree draws it twice. The tree is true to the files; the edit left two story tests stale, and since c0612a896 a format chosen later starts at the end of the change log, so they never catch up. Same for a rename: the tree shows the old name twice beside the new.",
+          "state": "done"
+        },
+        {
+          "text": "[answered] Person, 2026-12-16: 'No. For a removed or renamed scenario, update the tests according to the languages chosen and by the pattern overlay; the AI can run generate on multiple languages multiple times if needed.' So the edit writes only the chosen languages, and its answer says plainly which story test files in other languages still hold the node and were left as they are.",
+          "state": "done"
+        },
+        {
+          "text": "Failing example written: format_chosen_later_spec 'A Bookshop whose story tests are chosen in Python alone, though TypeScript and JavaScript ones hold its scenarios too' (removed: Python and scenarios file lose it, .ts/.js keep it; removed and renamed: the answer names the .ts and .js story tests). Its spec nodes by spec.new_description, description.new_context, context.new_observation. Failed with code_left empty.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed, committed f530bfe74: scenario.remove and scenario.rename (StoryNode.rename/remove, Scenario.story_tests_not_chosen, OpenedStoryMap.story_tests_not_chosen and tests_not_chosen_told) answer code_left naming each story test in a language not chosen that still holds the scenario, e.g. '...add_book_to_cart_story.test.ts still holds the scenario Add one book: typescript is not chosen for this session's story tests, so the removal left it as it is; choose typescript for them and generate them to bring it in line'. Specs pass: format_chosen_later 16, story_map_edits 489 (with code_taken, scenario_code_taken, opened_story_map, first_rename_keeps_places, changed_by_hand, made_plain). Panel's scenario 'A node removed goes with every node under it' still fails as written, by the decision: its page chooses only the story map's formats, so acceptance tests are Python alone and the .ts/.js still hold the scenario. A copy whose page also chose typescript and javascript for acceptance_tests passed (removed from all three, tree shows none). Panel's Given needs that choice, or a Then reading code_left: for Panel (lead).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Committed f530bfe74, merged origin/main (6d3ca84f9), pushed to origin graph-fixes.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "A removed scenario stays in the Knowledge Graph tree, twice"
+    }
+  ]
+}

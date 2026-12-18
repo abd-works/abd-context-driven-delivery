@@ -21,12 +21,16 @@ class SessionCheckout:
     records about it (``branch``, ``worktree``, ``chat``): its own branch, named as the session, else recorded, else the
     one other branch that belongs to it (*BranchOwners*); the linked worktree that branch is open in; the session's one project,
     which is that worktree when it has one, else the checkout whose sessions hold it; and the chat a person assigned to
-    it. Made once with its session, and asked again each time, since git and the record change."""
+    it. Made once with its session. Its own worktree, once found, is kept while its folder is there, its record names
+    the same branch and worktree, and no worktree or branch was made or removed here, since every edit names its files
+    from it; the rest is asked again each time, since git and the record change."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
         # Its branch, found once for each answer that asks: every part of one answer works on the same Branch.
         self._branch = HeldForAnswer[Branch]()
+        # Its own worktree once found, with what it was found under (*_worktree_found_under*).
+        self._worktree_kept: tuple[tuple[int, bool, str, str], Repo] | None = None
 
     @property
     def _main_clone(self) -> Repo:
@@ -124,9 +128,32 @@ class SessionCheckout:
         A closed session keeps the worktree its close left, since deleting it is a step the person may leave unticked,
         and its log and handoffs are there; it finds that worktree from git's listing of worktrees alone, by the folder or
         the branch its record names, and never asks git for its branch: a board read places every session, most of them closed, and
-        looking for each closed one's branch, long removed, held its overview for a third of its time (#208)."""
+        looking for each closed one's branch, long removed, held its overview for a third of its time (#208).
+
+        Once found it is kept, and found again only after a worktree or branch is made or removed here, its record names
+        another branch or worktree, or its folder is gone: every file another call writes begins an answer, and each
+        edit of a batch names its files from here, so finding it for each answer read git's files and every session's
+        record many times in each edit (card 7f9846c66401). None is never kept, so a worktree the desktop app makes for
+        the session a moment before its chat's first call is found by that call."""
         if not self._has_own_branch:
             return None
+        found_under = self._worktree_found_under
+        kept = self._worktree_kept
+        if kept is not None and kept[0] == found_under and kept[1].root.is_dir():
+            return kept[1]
+        worktree = self._found_worktree()
+        self._worktree_kept = (found_under, worktree) if worktree is not None else None
+        return worktree
+
+    @property
+    def _worktree_found_under(self) -> tuple[int, bool, str, str]:
+        """What the session's own worktree is found from, beside git's listing: the times a worktree or branch was made
+        or removed here, whether the session is closed, and the worktree and branch its record names."""
+        fields = self._session.record.fields
+        generation = self._session.sessions.worktrees.generation
+        return generation, self._session.is_closed, str(fields.worktree or "").strip(), str(fields.branch or "")
+
+    def _found_worktree(self) -> Repo | None:
         recorded = str(self._session.record.fields.worktree or "").strip()
         sessions = self._session.sessions
         if self._session.is_closed:

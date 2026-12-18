@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from expects import equal, expect
@@ -27,11 +28,17 @@ def last_run(self):
     return RunStarts(self.reads).last_run(self.examples.transcripts.of_robot(CHAT, AGENT))
 
 
-def blanked_so_far(path: Path) -> None:
-    """Write spaces over every line of the transcript so far, keeping its length, so a reader that starts over from the
-    beginning finds none of the runs those lines held."""
-    lines = path.read_bytes().split(b"\n")
-    path.write_bytes(b"\n".join(b" " * len(line) for line in lines))
+def runs_since_recorded(self):
+    """The robot's runs since the last recording, read as a cdd server reads them at a turn's end."""
+    return RunStarts(self.reads).runs_since_recorded(self.examples.transcripts.of_robot(CHAT, AGENT))
+
+
+def blanked_before_last_run(path: Path, reads: Path) -> None:
+    """Write spaces over every line before the last run the kept read found, keeping their length, so a reader that
+    starts over from the beginning finds none of the runs those lines held."""
+    last_start = json.loads(reads.read_text(encoding="utf-8"))[str(path)]["last_start"]
+    kept = path.read_bytes()
+    path.write_bytes(b"\n".join(b" " * len(line) for line in kept[:last_start].split(b"\n")) + kept[last_start:])
 
 
 with describe("a run read from a transcript"):
@@ -67,15 +74,35 @@ with describe("a run read from a transcript"):
                 self.robot.said("The coordinator sent a message: go on", origin="").answered("Gone on.")
                 expect((last_run(self).run_id, last_run(self).digest.final_report)).to(equal((f"{CHAT[:8]}-{AGENT[:8]}-1", "Gone on.")))
 
+        with describe("read for its runs before its last answer was written, then written to again"):
+            with before.each:
+                self.robot.called("Read", {"file_path": "pause.py"})
+                runs_since_recorded(self)
+                self.robot.answered("Done.").said("The coordinator sent a message: go on", origin="").answered("Gone on.")
+
+            with it("reads the run it last read again whole, then the run started since"):
+                expect([(run.run_id, run.digest.final_report) for run in runs_since_recorded(self)]).to(equal([
+                    (f"{CHAT[:8]}-{AGENT[:8]}-0", "Done."), (f"{CHAT[:8]}-{AGENT[:8]}-1", "Gone on.")]))
+            with it("answers only its last run as its last"):
+                expect(last_run(self).run_id).to(equal(f"{CHAT[:8]}-{AGENT[:8]}-1"))
+
+        with describe("while another recording reads it"):
+            with it("reads none of its runs, leaving them to the next read"):
+                self.robot.answered("Done.")
+                reading = RunStarts(self.reads).reading_mark(self.examples.transcripts.of_robot(CHAT, AGENT))
+                with reading.held():
+                    skipped = runs_since_recorded(self)
+                expect((skipped, [run.run_id for run in runs_since_recorded(self)])).to(equal(([], [f"{CHAT[:8]}-{AGENT[:8]}-0"])))
+
         with describe("read for its last run, then read again after a cdd server restart"):
             with before.each:
-                self.robot.answered("Done.")
+                self.robot.answered("Done.").said("The coordinator sent a message: again", origin="").answered("Again.")
                 last_run(self)
-                blanked_so_far(self.examples.transcripts.of_robot(CHAT, AGENT).path)
+                blanked_before_last_run(self.examples.transcripts.of_robot(CHAT, AGENT).path, self.reads)
                 self.robot.said("The coordinator sent a message: go on", origin="").answered("Gone on.")
 
             with it("reads on from where the session's kept reads say it stopped, numbering the new run after the others"):
-                expect(last_run(self).run_id).to(equal(f"{CHAT[:8]}-{AGENT[:8]}-1"))
+                expect(last_run(self).run_id).to(equal(f"{CHAT[:8]}-{AGENT[:8]}-2"))
             with it("keeps how far it read in the session's folder, never beside Claude Code's transcript"):
                 last_run(self)
                 kept_beside_transcript = [path.name for path in self.examples.transcripts.of_robot(CHAT, AGENT).path.parent.iterdir()]
@@ -118,6 +145,15 @@ with describe("a run read from a transcript"):
                 lead_transcript = self.examples.transcripts.of_lead(CHAT)
                 reads = Path(SPEC_FOLDERS.made()) / "transcript-reads.json"
                 expect(RunStarts(reads).last_run(lead_transcript).why_stopped("lead", "", "")).to(equal(("turn_ended", "transcript")))
+
+        with describe("whose person's message names a tool answer it does not carry"):
+            with it("numbers each run as a read of the whole transcript numbers it"):
+                lead = self.examples.lead().said("What is the pause button?").answered("A button.")
+                lead.said("Add the pause button", names_tool_answer=True).called("Read", {"file_path": "pause.py"}).answered("Added.")
+                lead_transcript = self.examples.transcripts.of_lead(CHAT)
+                reads = Path(SPEC_FOLDERS.made()) / "transcript-reads.json"
+                whole_read = [run.run_id for run in lead_transcript.runs()]
+                expect((RunStarts(reads).last_run(lead_transcript).run_id, whole_read[-1], len(whole_read))).to(equal((f"{CHAT[:8]}-lead-1", f"{CHAT[:8]}-lead-1", 2)))
 
         with describe("that Claude Code noted something between the person's messages"):
             with it("keeps the note in the person's run"):

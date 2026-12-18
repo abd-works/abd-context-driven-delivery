@@ -1,0 +1,73 @@
+"""A graph that has read its files holds each node as a graph restored from its save holds it: a plain node with its
+facts, never the object its parser built, so a repository read for the first time holds no more than one opened from its
+save (card 94ec19ac1b39: read fresh by names, then every file opened, this repository held 2,121 MB; restored from its
+save, 536 MB)."""
+
+import shutil
+from pathlib import Path
+
+from expects import equal, expect
+
+from mamba import after, before, context, description, it
+
+from harness.graph.graph import Graph, Node
+from harness.graph.saved_graph import SavedGraph
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+_CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
+_TILL = "import { Cart } from './cart';\n\nexport class Till {\n  charge(cart: Cart): number { return cart.total(); }\n}\n"
+_ORDER = (
+    "class Order:\n"
+    "    def __init__(self, lines: list[str]) -> None:\n"
+    "        self.lines = lines\n\n"
+    "    def total(self, a, b, c, d, e, f) -> int:\n"
+    "        return len(self.lines)\n"
+)
+
+
+def _held(graph: Graph) -> dict[str, tuple]:
+    """Each Clean Engineering node by its id: its class, the fields it holds, and its facts."""
+    nodes = graph.practices.named("clean_engineering").reading.in_graph.nodes()
+    return {node.node_id: (type(node), sorted(vars(node)), node.facts) for node in nodes}
+
+
+def _violations(graph: Graph) -> list[tuple]:
+    nodes = graph.practices.named("clean_engineering").reading.in_graph.nodes()
+    return sorted((violation.rule, violation.node_id, violation.line, violation.message) for node in nodes for violation in node.rules.violations)
+
+
+with description("a graph that has read its files"):
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        (self.root / "src" / "till.ts").write_text(_TILL, encoding="utf-8")
+        (self.root / "src" / "order.py").write_text(_ORDER, encoding="utf-8")
+        self.read = Graph()
+        self.read.load_files(str(self.root), ["clean_engineering"], ["src"])
+        self.restored = Graph()
+        self.restored.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(self.read).text))
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("compared with the same graph restored from its save"):
+        with it("should hold every node as a plain node, as the restore holds it"):
+            expect({type(node) for node in self.read.practices.named("clean_engineering").reading.in_graph.nodes()}).to(equal({Node}))
+
+        with it("should hold the same fields and facts on each node"):
+            expect(_held(self.read)).to(equal(_held(self.restored)))
+
+        with it("should hold the same violations"):
+            expect(_violations(self.read)).to(equal(_violations(self.restored)))
+
+    with context("that reads one of them again"):
+        with before.all:
+            (self.root / "src" / "cart.ts").write_text(_CART.replace("total()", "sum()"), encoding="utf-8")
+            self.read.refresh([str(self.root / "src" / "cart.ts")])
+
+        with it("should hold the nodes it read again as plain nodes"):
+            names = {node.name: type(node) for node in self.read.practices.named("clean_engineering").reading.in_graph.nodes("Operation")}
+            expect(names.get("sum")).to(equal(Node))

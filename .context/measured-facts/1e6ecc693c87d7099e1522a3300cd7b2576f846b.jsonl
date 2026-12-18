@@ -1,0 +1,1 @@
+{"node": "clean_engineering/code/change-a-method-body-by-hand/editor/first-after-a-start", "type": "speed", "figure": 0.3676371999899857, "unit": "s", "commit": "1e6ecc693c87d7099e1522a3300cd7b2576f846b", "target_limit": 0.3, "raised_by": null, "product": "cdd-knowledge-graph", "dataset": "cdd-harness-graph-slice"}

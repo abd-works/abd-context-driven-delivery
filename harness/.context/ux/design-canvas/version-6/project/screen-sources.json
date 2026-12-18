@@ -1,6 +1,6 @@
 {
   "fixtures/canvas-fixtures.js": {
-    "from": ".",
+    "from": ".context",
     "kind": "fixtures"
   },
   "screens/BoardView.dc.html": {
@@ -43,8 +43,20 @@
     "from": "harness/.context/ux/guidance-page/LinesView.dc.html",
     "kind": "copy"
   },
+  "screens/NodeStatusView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/NodeStatusView.dc.html",
+    "kind": "copy"
+  },
   "screens/PaneView.dc.html": {
     "from": "harness/.context/ux/guidance-page/PaneView.dc.html",
+    "kind": "copy"
+  },
+  "screens/QueuedCardsView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/QueuedCardsView.dc.html",
+    "kind": "copy"
+  },
+  "screens/RightPanelView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/RightPanelView.dc.html",
     "kind": "copy"
   },
   "screens/StoryExplorerView.dc.html": {

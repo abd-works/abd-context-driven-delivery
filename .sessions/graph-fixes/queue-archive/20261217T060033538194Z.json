@@ -1,0 +1,30 @@
+{
+  "chat": "b9c72539-7d40-45c3-9670-ea70f85ce7d8",
+  "taken_off": "2026-12-17T06:00:33.538194+00:00",
+  "prompts": [
+    {
+      "id": "c460f653434d",
+      "text": "Failure, 2026-12-16, seen in ~/.cdd/server.log (lines 117868 and 117904), server pinned to runtime-e7e7f79dcb12 (main e7e7f79dcb12; main is now 0e510904c with no change to this). A chat called validate.validate with guidance 'cdd_architecture' and it failed, word for word:\n\nMCP tool validate.validate failed: LaneCallFailed: validate.validate failed on the dev lane: UnknownGuidance: no practice or fidelity has the slug 'cdd_architecture'; the slugs are stories, stories-story-map, stories-scenarios, stories-acceptance-tests, stories-hardening, ddd, ddd-bounded-context, ddd-model, ddd-tactics, ux, ux-ia, ux-mockup, ux-front-end-code, clean-engineering, clean-engineering-modules, clean-engineering-model, clean-engineering-code, bdd, bdd-behavior, bdd-realization, bdd-development, bdd-hardening\n\nReproduce: call validate.validate with guidance cdd_architecture (and, to see the same gap, tdd or performance) on any changed file.\n\nWhy it matters: the slugs validate takes are the five practices and their fidelities only. No pattern (cdd_architecture, lern, mern) and no supplement (tdd, performance) can be asked for by name, so an agent or a close check cannot run the pattern's rules on a change. This is evidence for failure theme 2, \"Ignored the guidance, the pattern and the rules it was given\" (.context/failure-taxonomy.md), whose checks must cover pattern overlays and practice overlays.\n\nFirst find out, before changing code: do a ticket's chosen overlays (ticket.choose_overlays) already run the pattern's and supplements' rules inside validate of a practice, so the gap is only the slug; or do those rules never run at close at all. Then decide with the person whether validate takes pattern and supplement slugs, or names how to reach them in its refusal.",
+      "steps": [
+        {
+          "text": "Find whether chosen overlays already run the pattern's and supplements' rules in validate, with the smallest example",
+          "state": "pending"
+        },
+        {
+          "text": "Write the failing story test for validating a change against a pattern or supplement",
+          "state": "pending"
+        },
+        {
+          "text": "Fix so the rules of the CDD architecture, TDD and Performance can be run at close",
+          "state": "pending"
+        },
+        {
+          "text": "Report to the person what ran before and what runs now",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rules",
+      "title": "Validate refuses the CDD architecture pattern and practice overlays by slug"
+    }
+  ]
+}

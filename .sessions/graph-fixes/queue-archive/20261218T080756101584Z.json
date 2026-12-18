@@ -1,0 +1,232 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:07:56.101584+00:00",
+  "prompts": [
+    {
+      "id": "1d340414a487",
+      "text": "Strategy: brownfield-current-state\nA refactor of guidance already there. Level 4. The person, 2026-12-18: \"tiers are for the tyoe sript ... server side wrapper ts id a wraper of mcp-> python domain there is no need for mjulktipoel pythin layers!\"; \"we aren ot using LERN\"; \"er are sing CDD architecture\"; \"tests must folow cdd not this weired ass shit\".\nFound by the lead: cdd_guidance/practices/stories/stories.md lines 285-291 list three Python files for each sub-epic and epic ({slug}.story.shared.py, .story.domain.spec.py, .story.server.spec.py), line 341's Produce line names the three with {lang}, and line 365's globs name them; cdd_guidance/practices/tdd/tdd.md lines 76-77 and 189 (story-tested-at-each-recorded-tier) call them the domain tier and the server tier and ask for a Python server tier test. Those file names are the LERN pattern's TypeScript table (cdd_guidance/patterns/lern_domain_driven/lern_domain_driven.md 405-422), which this repository does not use. The CDD architecture's Testing section (cdd_guidance/patterns/cdd_architecture/cdd_architecture.md line 442) says the Python domain keeps its own Mamba specs, each {object}.{operation} keeps its tool spec, and only an application's tests that call {Object}Adapter run against the real cdd server.\nGoal: in stories.md and tdd.md, a Python story test is one {story}_story.test.py in the story's folder (story_tests/<epic>/<sub-epic>/<story>/), its steps calling the Python domain, with shared helpers in an ordinary module beside it; no Python shared, domain or server tier file is asked for, produced or matched. Say where a check that needs the real server goes (the TypeScript adapter's test, or a heavy spec), as the CDD architecture says. Leave the TypeScript and JavaScript outputs as they are and say in the report what they should become, for the person to decide. Do not remove the Stories model code that reads the Python three-file layout (SharedStoryFile, shared_story_moved.py): other sub-epics still hold those files until the next increment; name that code in the report.\nDone: both documents changed, each rule with its reason in plain English by the writing guidelines; the specs that check the guidance pass (scripts/test.ps1 -Path on the touched practice specs, such as format_adapter_spec and the practices' rule example specs); commit only your paths, push; say that a reinstall is needed without doing it.\nCode area: cdd_guidance/practices/stories/stories.md, cdd_guidance/practices/tdd/tdd.md, their templates and rule examples.",
+      "steps": [
+        {
+          "text": "Read both documents, the CDD architecture Testing section and what reads these outputs in code.\n- Found: the fidelity's declared outputs decide which files the session lists and the graph reads (DeclaredOutputs.includes, practice_session_output), and 99 Python shared, domain and server tier files are still in this repository.\n- Decided: keep those three Python lines declared, last and commented as read only until moved, so the 99 files stay in the graph; the Produce line, the template, the rules glob and TDD ask for and match none.\n- Helpers: examples and seeds go in {module}/{concept}_examples.py beside the code (as space/kanban/changed_artifact_examples.py), already declared.\nReferences: harness/guidance/declared_outputs.py; space/session/practices/practice_session_output.py; cdd_architecture.md Testing.",
+          "state": "done"
+        },
+        {
+          "text": "Rewrite the Python outputs, the Produce line, the globs and the TDD tier rules.\n- stories.md: Python outputs list the story test first, then examples and step library; the three tier files stay last, commented read only until moved.\n- Produce line: one {story_snake}_story.test.py per story calling the Python domain; helpers in {module}/{concept}_examples.py; real-server checks in the tool's heavy spec or the TypeScript adapter's test.\n- Rules glob matches TypeScript and JavaScript tier files only.\n- Python template: FILE 2 and 3 gone, examples renumbered.\n- tdd.md: unit row, the record's server file, Unit and Server setup, suffix-names-the-tier, story-tested-at-each-recorded-tier, Flow A and B.\n- harness/guidance/fidelity_outputs_spec.py follows the new order.",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched guidance specs, commit only my paths, push, report",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: the Stories and TDD guidance now ask for one Python story test per story, and nothing in them contradicts itself or the CDD architecture.\n(1) The three old Python file patterns are still in the list of files the practice produces, marked as read only by a comment alone. A later robot or the Generate action that walks that list could still write one of the old files for a new story.\n(2) The 99 old Python files no longer get the Stories rules when someone edits them, so they get no guidance until they are moved.\n(3) The rule about file names in kebab case gives a TypeScript file as its example without saying it is TypeScript only, so a reader could take it for a Python pattern.\nChoices: (a) recommended: keep the commit, and fix (1) and (3) on StoryTests' next small card, because both are a few lines; the old patterns go when the last of the 99 files is moved, since removing them now would drop those files' scenarios from the graph with no sign. (b) Remove the three patterns now: not recommended, for that reason.\nReferences: 60cc7662f; cdd_guidance/practices/stories/stories.md lines 104, 282-320 (comment at 289), 374; cdd_guidance/practices/tdd/tdd.md lines 60-77, 181-189; cdd_guidance/practices/stories/templates/py/acceptance_tests.py lines 7-27; harness/guidance/fidelity_outputs_spec.py lines 37-55 (not weakened); harness/guidance/declared_outputs.py.",
+          "state": "pending",
+          "title": "Safe to keep: guidance asks for one Python story test per story; one small gap, \"read only\" is said only in a comment"
+        }
+      ],
+      "is_done": true,
+      "robot": "StoryTests",
+      "title": "Guidance says one Python story test per story"
+    },
+    {
+      "id": "acb241b91d98",
+      "text": "Strategy: brownfield-current-state\nA refactor of tests already there: keep what they prove. Level 4. The person, 2026-12-18: \"fix Knowledge Graph and the Content Viewer as we are fixcing them in this increment - tests must folow cdd not this weired ass shit\".\nSub-epics, under story_tests/interact-with-knowledge-graph-using-ui-components/: mark-failing-nodes-in-every-window (3 Python three-file layout files) and review-violations-in-a-violations-window (6, beside 3 per-story _story.test.py files in which every step is only pass).\nGoal: each story of these sub-epics has one {story}_story.test.py in its own folder, named for the story, holding that story's scenarios with the step code that the .story.shared.py, .story.domain.spec.py and .story.server.spec.py files hold today; the three empty outlines get that code instead of pass; helpers several stories share go in an ordinary module beside them. Then the three-file layout files are removed, with every import of them. Use story.make_story_test and the node tools first; write by hand only step bodies. A step that only a real cdd server can prove is not kept as a Python server file: name it in the report with where it should go. Keep the browser and page story tests as they are. Change no production code, and report a test that fails on today's code by name.\nDone: every scenario the old files ran is run by a per-story file (counts before and after); no _story.test.py of these sub-epics is all pass; scripts/test.ps1 -Path on the new files passes or fails only on named defects; validate stories-acceptance-tests shows no new violations; commit only your paths, push; name heavy and e2e specs without running them.\nCode area: story_tests/interact-with-knowledge-graph-using-ui-components/mark-failing-nodes-in-every-window/ and review-violations-in-a-violations-window/.",
+      "steps": [
+        {
+          "text": "Read the old shared, domain and server files, the three empty story tests, the scenarios files and the stories; count the scenarios the old files run and run them once for a baseline",
+          "state": "done"
+        },
+        {
+          "text": "Make each story's story test with story.make_story_test (or fill the empty one) and fill its step bodies from the old files; shared setup in an importable module",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Remove the old three-file layout files and their imports; run the new story tests (5/5 files pass, 39 examples, 11 pending); validate stories-acceptance-tests: 9 code-steps-invoke-code, all on pending scenarios or the browser-only Open Violation In Source",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only my paths, push, report counts before and after",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: every one of the 18 scenarios the old files ran still runs with the same step code, and no production code changed.\n(1) Four Fix Report Violations steps say one message filled the chat, but the test sends that message itself, so that count can never fail; only the prompt's words are really checked. Anyone trusting it believes the board's send is proven when it is not.\n(2) Seven checks that went through the real cdd tools (accept a violation, take it back, comment and send, open the latest report, show every fidelity's violations, and the graph tree reads) are gone with the old server files, and no heavy spec replaces them. If one of those tools stops reaching the domain, no test says so.\n(3) One step of See Rules Under Node calls the tree read and keeps an answer nothing reads, so it looks like a check and is not.\n(4) Two browser story tests, the architecture exceptions list and one other shared file still name the removed files, which sends a reader to files that are gone.\n(5) Two pending scenarios are only partly covered by the tests their reasons name: violations of a folder, and the list of candidate and passing rules.\nChoices: keep the commit and fix 1, 3, 4 and 5 on one follow-up card for StoryTests, with the seven tool checks as a heavy spec on a card of their own (recommended: small, and keeps what is proven); or send it back to be fixed before anything else (slower, same result); or revert (not recommended: nothing proven was lost but the seven tool checks).\nReferences: 1cb005566; fix_report_violations_story.test.py 66-112; see_rules_under_node_story.test.py 87; act-on-violations-in-the-violations-window.story.ui.spec.ts 5; read-violations-in-the-violations-window.story.ui.spec.ts 5; .context/cdd-architecture-exceptions.md 57; file-menu.spec.ts 327; knowledge-graph-pane.test.tsx 939, 1441; report_prompts_spec.py 80.",
+          "state": "pending",
+          "title": "Safe to keep: all 18 old scenarios still run; four small gaps go on a follow-up card"
+        }
+      ],
+      "is_done": true,
+      "robot": "StoryTests",
+      "title": "Knowledge Graph story tests, one per story: failing nodes and violations window"
+    },
+    {
+      "id": "3cdd95e037ef",
+      "text": "Strategy: brownfield-current-state\nA refactor of tests already there: keep what they prove. Level 4. The person, 2026-12-18: \"fix Knowledge Graph and the Content Viewer as we are fixcing them in this increment - tests must folow cdd not this weired ass shit\".\nSub-epics, under story_tests/read-files-in-content-viewer/: fold-and-mark-code-in-source-view, open-links-in-place-in-content-viewer, read-files-in-source-view and show-callouts-beside-content, each with 3 Python three-file layout files and no per-story Python story test.\nGoal: each story of these sub-epics has one {story}_story.test.py in its own folder, named for the story, holding that story's scenarios with the step code that the .story.shared.py, .story.domain.spec.py and .story.server.spec.py files hold today; helpers several stories share go in an ordinary module beside them. Then the three-file layout files are removed, with every import of them. Use story.make_story_test and the node tools first; write by hand only step bodies. A step that only a real cdd server can prove is not kept as a Python server file: name it in the report with where it should go. Keep the browser and page story tests as they are. Change no production code, and report a test that fails on today's code by name.\nDone: every scenario the old files ran is run by a per-story file (counts before and after); scripts/test.ps1 -Path on the new files passes or fails only on named defects; validate stories-acceptance-tests on the four sub-epics shows no new violations; commit only your paths, push; name heavy and e2e specs without running them.\nCode area: story_tests/read-files-in-content-viewer/.",
+      "steps": [
+        {
+          "text": "Read the four sub-epics' old shared, domain and server files and their scenarios files; run the old specs once and validate stories-acceptance-tests on the four sub-epics for a baseline",
+          "state": "in_progress"
+        },
+        {
+          "text": "Make each story's story test with story.make_story_test and fill its step bodies from the old files; shared helpers in an importable module",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Remove the old three-file layout files and their imports; run the new story tests; validate again and compare with the baseline",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only my paths, push, report counts before and after",
+          "state": "pending"
+        }
+      ],
+      "robot": "StoryTests",
+      "title": "Content Viewer story tests, one per story"
+    },
+    {
+      "id": "216a6012157a",
+      "text": "Strategy: bug-fix\nLevel 5 (nothing is broken; a gap the review of card 1d340414a487 found in 60cc7662f).\nGoal: (1) The three Python patterns kept for reading (.story.shared.py, .story.domain.spec.py, .story.server.spec.py) are marked read only where the declared outputs are read (harness/guidance/declared_outputs.py and what Stories declares in stories.md about line 282-320), so Generate, story.make_story_test and a render never choose one as a file to write; today only a comment at stories.md line 289 says so. Find first, from the code, whether anything walks that list to choose a file to write; if nothing can, say so with the evidence and add only an example that proves it. (2) The rule kebab-case-paths (stories.md about line 104) says its create-customer.story.shared.ts example is TypeScript and JavaScript only.\nDone: a failing unit example first for (1) in harness/guidance/fidelity_outputs_spec.py or the spec beside the code that chooses the file, the fix, the examples passing with scripts/test.ps1 -Path on the touched specs; commit only your paths, push; name heavy specs without running them.\nCode area: harness/guidance (declared outputs), cdd_guidance/practices/stories/stories.md.",
+      "steps": [
+        {
+          "text": "Read how declared outputs choose a file to write",
+          "state": "pending"
+        },
+        {
+          "text": "Write a failing example: a read-only pattern is never written",
+          "state": "pending"
+        },
+        {
+          "text": "Mark the three Python patterns read only",
+          "state": "pending"
+        },
+        {
+          "text": "Say the kebab-case example is TypeScript only",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched specs, commit, push, report",
+          "state": "pending"
+        }
+      ],
+      "robot": "StoryTests",
+      "title": "Old Python story file patterns can only be read, never written"
+    },
+    {
+      "id": "21791335ed5a",
+      "text": "Strategy: bug-fix\nLevel 5 (nothing is broken; gaps the review of card acb241b91d98 found in 1cb005566).\nGoal: (1) The four Then steps of fix_report_violations_story.test.py (lines 66-112) that send Chat.send(\"fill\", ...) themselves and then count one fill either check what production sends, or are reworded through step.rename to say they check the prompt's words, with the count taken out. (2) Remove the unread self.trees call in see_rules_under_node_story.test.py line 87. (3) Correct the header comment at line 5 of act-on-violations-in-the-violations-window.story.ui.spec.ts and read-violations-in-the-violations-window.story.ui.spec.ts, the row g1-g3 at .context/cdd-architecture-exceptions.md line 57, and the path the validate-fidelity-outputs .story.shared.py names, so none names a removed file. (4) Make the two partly covered pending reasons true or say what is missing: violations of a folder (file-menu.spec.ts 327 checks only the path posted) and the candidate and passing rule list (knowledge-graph-pane.test.tsx 939, 1441). (5) Remove imports the five new story tests do not use.\nDone: scripts/test.ps1 -Path on the five story tests passing; say for (1) that you saw the step fail with its behaviour taken out, or that it is reworded; commit only your paths, push; name heavy and e2e specs without running them.\nCode area: story_tests/interact-with-knowledge-graph-using-ui-components/mark-failing-nodes-in-every-window/ and review-violations-in-a-violations-window/, .context/cdd-architecture-exceptions.md.",
+      "steps": [
+        {
+          "text": "Read the review summary on card acb241b91d98 and the five story tests",
+          "state": "pending"
+        },
+        {
+          "text": "Fix or reword the four Fix Report Violations steps through step.rename",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Remove the unread tree call and unused imports; correct the stale file names",
+          "state": "pending"
+        },
+        {
+          "text": "Make the two pending reasons true",
+          "state": "pending"
+        },
+        {
+          "text": "Run the five story tests, commit only your paths, push",
+          "state": "pending"
+        }
+      ],
+      "robot": "StoryTests",
+      "title": "Violations story tests check what their steps say"
+    },
+    {
+      "id": "1804629058f6",
+      "text": "Strategy: bug-fix\nLevel 5 (a gap in proof: nothing is broken today). From the review of card acb241b91d98 (1cb005566): the removed .story.server.spec.py files ran seven scenarios through the real cdd tools, and no test does now.\nGoal: one heavy spec beside the tools' code, on a throwaway project, that calls each tool for real and checks it reaches the domain: fidelity-progress.accept_violation and fidelity-progress.reopen_violation; file-comments.add_about and file-comments.send; fidelity-progress.report and ticket.violations; session.graph_trees and session.graph_branch with a node filter. Find first whether a heavy spec already covers any of them (every_node_tool_heavy_spec.py, mcp_host_heavy_spec.py) and add only what is missing; say what you found. As the CDD architecture's Testing section says, this is a tool spec, not a story tier.\nDone: the heavy spec written and named in the report with how long it should take; do NOT run it (heavy specs run only on the person's yes); commit only your paths, push.\nCode area: space/kanban (fidelity progress, report), space/session/comments, space/session (graph reads) and their heavy specs.",
+      "steps": [
+        {
+          "text": "Find which of the seven tool checks a heavy spec already makes",
+          "state": "pending"
+        },
+        {
+          "text": "Write the missing checks in one heavy spec on a throwaway project",
+          "state": "pending"
+        },
+        {
+          "text": "Commit only your paths, push, and name the spec as still to run",
+          "state": "pending"
+        }
+      ],
+      "robot": "StoryTests",
+      "title": "Heavy spec for the seven violation tool checks the old server files made"
+    }
+  ]
+}

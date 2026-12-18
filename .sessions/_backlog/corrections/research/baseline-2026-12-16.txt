@@ -1,0 +1,13 @@
+runs: 3491 (Counter({'lead': 2263, 'robot': 1105, 'review': 123})), from 2026-11-17 to 2026-12-16
+robot cards: 1145; runs per card median 1, 90th percentile 4, most 41; more than one run 41.2%
+rework after done (all robot cards): 158 of 536 = 29.5%; e.g. ['006b885bb9ac', 'bab4be63da38', 'd18804959547', '300fb6bcbc31', 'b87917ef2e1a']
+rework after done (cards whose runs name only that card): 3 of 119 = 2.5%; e.g. ['24442dc53aa9', 'd664058b2008', '1d01cf80a60d']
+why robot runs stopped: [('stopped_not_done', 422), ('unknown', 313), ('done', 311), ('waiting_on_decision', 27), ('ran_out', 24), ('interrupted', 8)]
+working seconds per card: median 1096, 90th percentile 7286; waiting median 0, 90th percentile 1034
+output tokens per card: median 135522; context at its fullest per run: median 274325, 90th percentile 366219
+robot runs with a summary after the context filled: 17.2%
+tool errors per robot run: median 1, 90th percentile 6
+cards with a correction (interruption labelled a correction, or filed by the lead): 332 of 2100 = 15.8%
+reviews: 178 runs over 148 cards; robot cards reviewed 11.6%
+scores: Counter({('interruption_filed', '1'): 332, ('interrupted', 'correction'): 29, ('answered', '1'): 24, ('interrupted', 'not_correction'): 7, ('reopened', '1'): 2})
+robot runs with commits: 835; commits touching specs 74.8%

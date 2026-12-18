@@ -1,0 +1,308 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T03:58:47.153664+00:00",
+  "prompts": [
+    {
+      "id": "f84480993466",
+      "text": "Strategy: brownfield-current-state, lock the boundaries with tests, under stories-hardening. Increment 1. Stories map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read-story-files-in-any-language and .../link-practice-trees-across-practices/find-the-class-a-step-calls are thinly tested. Read their scenarios and the readers (cdd_guidance/practices/stories/model, harness/graph). Write missing scenarios through node tools (a Python, a TypeScript and a markdown story file; a step whose call names no class), then Python domain-tier story tests. Done when each scenario has a passing story test or a named failing one.",
+      "steps": [
+        {
+          "text": "Read the two stories, their scenarios and the readers\nFound: an earlier robot on this card already wrote and pushed both stories' work (de40f50e2, a2468c13d).",
+          "state": "done"
+        },
+        {
+          "text": "Write the missing scenarios through node tools\nDone earlier in de40f50e2: Find The Class A Step Calls gained 'Link a step to the class its seed's return hint names' and 'Link nothing for a call no import of the story test leads to' (a step whose call names no class); one scenario corrected to the code. Read Story Files In Any Language already holds the outline over Python, TypeScript, JavaScript and markdown, and the page-tier scenario.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Python domain-tier story tests for every scenario, run and passing\nRun again 2026-12-17 on graph-fixes: 2/2 files pass, 19 examples (Find The Class A Step Calls 8 scenarios, Read Story Files In Any Language 4 scenarios, the outline over all four formats).\nReferences: find_the_class_a_step_calls_story.test.py, read_story_files_in_any_language_story.test.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Validate the readers the stories touch at Clean Engineering code and fix violations in the Graph area\nFound 40 violations in 4 files; all but one are structure that was already there (StoriesReading has 76 methods, total complexity 338 and 51 classes it depends on; 18 functions over 10 paths).\n- Fixed: use-typed-signatures on StoriesReading._story_files, through ooad-class.edit_member (942269596, pushed).\n- Left as is: splitting StoriesReading and StoryLinks changes no behaviour and is far more than this card; named in the report.\n- Left to Stories: three unnamed lru_cache sizes (64) in story_calls.py, outside the Graph area.\nReferences: cdd_guidance/practices/stories/model/graph_reading.py:452",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Report the passing tests and any named failing one",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: every scenario of the two stories has a story test that checks what its steps say, and the one scenario that was reworded now matches the code and the rule that nodes join through links only. The reviewer read the commits and ran no test.\nThree small risks, none urgent:\n(1) A type name is taken from the second of two places that define it, so a later change to one definition would leave this method described by the other, for whoever maintains the code.\n(2) When a check fails part-way, the test leaves its temporary folders behind, which fills the temporary folder of whoever runs the tests.\n(3) Three checks are looser than they could be, so an extra, wrong result would still pass.\nChoices: keep all three commits and tidy these on HardenGraph's next card (recommended: nothing is broken); or redo the type's import first (cleaner, not needed).\nReferences: 942269596, de40f50e2, a2468c13d; StoriesReading._story_files in cdd_guidance/practices/stories/model/graph_reading.py 68-69, 452; OnFile in project_story_files.py 30 and harness/guidance/practice_formats.py 78; find_the_class_a_step_calls_story.test.py; read_story_files_in_any_language_story.test.py. \u2014 answered 2026-12-17: \"Accepted\"",
+          "state": "done",
+          "title": "Safe to keep: story file reading and step-to-class links are tested; three small tidy-ups"
+        }
+      ],
+      "is_done": true,
+      "robot": "HardenGraph",
+      "title": "Harden Read Story Files In Any Language and Find The Class A Step Calls"
+    },
+    {
+      "id": "09de17709a21",
+      "text": "Strategy: bug-fix. Level 2: a class doc comment or an import is written back damaged, and nothing says so. From the review of 3558b4728417 (431626c7a):\n\n(a) class_stereotypes.paragraphs_joined joins the lines inside a ``` fence, and a Returns:/Args: line at the margin, onto the line above. Track whether a line is inside a fence, and leave those lines alone.\n\n(b) The wrap in doc_lines.doc_comment_lines can start a continuation line with \" - \", \"1. \", \"#\", \"|\" or \"Module:\". On the next read that line is taken as a new list item or heading. Do not break a line before a list marker.\n\n(c) doc_comment_lines wraps indented code-example lines. Leave lines that start with whitespace unwrapped, and set expand_tabs=False.\n\n(d) python_imports._joined never wraps a joined import that grows past 120 columns, and it moves each comment of a multi-line import onto the closing line. Wrap the import in parentheses when it is too long, and keep each comment beside its name. Change the python_imports_spec example that asserts today's behaviour.\n\n(e) python_types.names_run subtracts every name set anywhere in the class, so a local variable hides an import another method needs. Subtract only the names the removed parameters held.\n\n(f) base_imports._module_imported_elsewhere: hasattr(typing, name) is true for names typing only imports, such as ABCMeta, defaultdict, re and sys. Check typing.__all__ instead.\n\n(g) Add rows to the outline \"A Python class edit writes the imports its code needs to load\u2026\" in write_node_edit_to_code_story.test.md, through node tools: an import under `if TYPE_CHECKING`, a relative import, a doc comment with a code block or a list, and a join that goes past 120 columns.\n\nWrite the failing examples first, beside class_stereotypes_spec, doc_lines, python_imports_spec, python_types and base_imports. Then fix them.",
+      "steps": [
+        {
+          "text": "Write the outline rows through node tools: four rows (TYPE_CHECKING import, relative import, a list and a code block in a doc comment, a join past 120 columns) through graph.batch of scenario.new_example (2934-2937); bodies by hand",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ]
+          }
+        },
+        {
+          "text": "Write failing examples beside each writer's spec: class_stereotypes_spec (fence, Returns:), doc_lines_spec (list marker, set-in line), python_imports_spec (comment kept, wrap past 120), python_types_spec (local name, TYPE_CHECKING), base_imports_spec (typing.__all__)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Fix paragraphs_joined, doc_comment_lines, _joined, names_run and _module_imported_elsewhere; an annotation-only name goes under if TYPE_CHECKING: (interruption 1). PythonTypes.keeps_type_checks on its card through graph.batch (2938). 9c4d8b8f3",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs and the story test: 14 files green (write_node_edit_to_code 132, add_edit_delete_and_move 133, class_facts, code_class_edits and the writers' specs)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ]
+          }
+        },
+        {
+          "text": "[answered] Strategy: bug-fix. Level 2: a class doc comment or an import is written back damaged, and nothing says so. From the review of 3558b4728417 (431626c7a):\n\n(a) class_stereotypes.paragraphs_joined joins the lines inside a ``` fence, and a Returns:/Args: line at the margin, onto the line above. Track whether a line is inside a fence, and leave those lines alone.\n\n(b) The wrap in doc_lines.doc_comment_lines can start a continuation line with \" - \", \"1. \", \"#\", \"|\" or \"Module:\". On the next read that line is taken as a new list item or heading. Do not break a line before a list marker.\n\n(c) doc_comment_lines wraps indented code-example lines. Leave lines that start with whitespace unwrapped, and set expand_tabs=False.\n\n(d) python_imports._joined never wraps a joined import that grows past 120 columns, and it moves each comment of a multi-line import onto the closing line. Wrap the import in parentheses when it is too long, and keep each comment beside its name. Change the python_imports_spec example that asserts today's behaviour.\n\n(e) python_types.names_run subtracts every name set anywhere in the class, so a local variable hides an import another method needs. Subtract only the names the removed parameters held.\n\n(f) base_imports._module_imported_elsewhere: hasattr(typing, name) is true for names typing only imports, such as ABCMeta, defaultdict, re and sys. Check typing.__all__ instead.\n\n(g) Add rows to the outline \"A Python class edit writes the imports its code needs to load\u2026\" in write_node_edit_to_code_story.test.md, through node tools: an import under `if TYPE_CHECKING`, a relative import, a doc comment with a code block or a list, and a join that goes past 120 columns.\n\nWrite the failing examples first, beside class_stereotypes_spec, doc_lines, python_imports_spec, python_types and base_imports. Then fix them. \u2014 answered 2026-12-17: \"accept\"",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] From HardenGraph (fe5b2c722518):\n(1) ooad-class.new_member(file='space/session/.context/session-model.md', read_path='space/session/checkout-graph', declaration='dropped_once(): GraphRebuilt | None') wrote `from harness.graph.graph_rebuilt import GraphRebuilt` as a block of its own after the other imports. The name is used only in annotations, so it belongs in the TYPE_CHECKING block. DONE in 9c4d8b8f3 (story example-5).\n(2) The same call wrote the method at the end of the class, while the model card put its line at the top of the card, not under its concept group. ooad-class.group_member then moved the card's line but not the code. NOT DONE: proposed as a card of its own.\nFrom HardenPanes (1181c0453fdf):\n(3) story.make_story_test, for a Python story test, copied the scenarios file's front matter into toggle_pane_on_or_off_story.test.py as comment lines under '# Actor: Person' ('# ^ ---', '# ^ fidelity: [specification]', ...). NOT DONE: written on purpose by story_notes_lines (card on keeping front matter through code), 12 story tests hold it; needs the person's choice.\nWrite a failing example for each, then fix it.",
+          "state": "in_progress",
+          "title": "Three more code and story test writer defects the hardening robots met"
+        }
+      ],
+      "is_done": true,
+      "robot": "Answers",
+      "title": "The Python code writer keeps code blocks, lists, comments and long imports intact",
+      "is_open": true
+    },
+    {
+      "id": "dd89d47d9438",
+      "text": "Strategy: bug-fix. Level 2: the person, 2026-12-17, walking Increment 1: \"The Story UI isnt enabled though so you need to fix that button on the panel -- do it here not in a bot\".\nThe Story UI switch is disabled because panes.py marks story-ui as not in the master app, and guidance-page.tsx draws no story-ui pane. The guidance page's server already mounts every route the Story UI calls (storyMapRoutes).\nGoal: the guidance page draws the Story UI's workspace (StoryMapWorkspaceView, cdd_guidance/practices/stories/client/story_editor) as the story-ui pane; panes.py marks it in the app; the switch turns it on.\nDone: the page tests pass, the pane shows the story map in the browser, the person checks it.",
+      "steps": [
+        {
+          "text": "Draw the Story UI workspace as the story-ui pane",
+          "state": "done"
+        },
+        {
+          "text": "Mark story-ui in the master app (panes.py) and update its spec",
+          "state": "done"
+        },
+        {
+          "text": "Run the page tests and the panes spec",
+          "state": "done"
+        },
+        {
+          "text": "[answered] Strategy: bug-fix. Level 2: the person, 2026-12-17, walking Increment 1: \"The Story UI isnt enabled though so you need to fix that button on the panel -- do it here not in a bot\".\nThe Story UI switch is disabled because panes.py marks story-ui as not in the master app, and guidance-page.tsx draws no story-ui pane. The guidance page's server already mounts every route the Story UI calls (storyMapRoutes).\nGoal: the guidance page draws the Story UI's workspace (StoryMapWorkspaceView, cdd_guidance/practices/stories/client/story_editor) as the story-ui pane; panes.py marks it in the app; the switch turns it on.\nDone: the page tests pass, the pane shows the story map in the browser, the person checks it. \u2014 answered 2026-12-17: \"accet\"",
+          "state": "done"
+        },
+        {
+          "text": "See it in the browser, commit and push",
+          "state": "in_progress"
+        },
+        {
+          "text": "The Story UI switch on the guidance panel now works: press it and the Story UI opens as a pane under the panel, showing the story map, beside the other panes. Please press it on your page and say whether it is right.\n\nOne gap, not part of this fix: inside the pane the Story UI still shows its own format toggles (markdown, drawio, claude_artifact) and its ticket scope switch. The story Show Story UI As Pane says the pane should not show those, since the panel above already has them. That story is not in Increment 1.\n\nChoices:\n1. Keep it as is for now, and queue Show Story UI As Pane as its own card (recommended).\n2. Hide those toggles in the pane now.\n\nReferences: harness/panes/panes.py (story-ui now in the app), space/guidance_panel/app/story-ui/story-ui-pane.tsx, server.ts serves /story-map and the Story UI's routes. Not committed yet; the live checkout serves it uncommitted on top of e1e197011.",
+          "state": "pending",
+          "title": "Check the Story UI pane on the guidance page"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-17, with a screenshot of the Parent toggle in a pane header: \"srory UI needs this as well so thaey can sync along with sync logic - pull in that stroy if nitinm icnrment\". The Story UI pane gets the window sync toggle (Parent, Child, Off) in its header like the Knowledge Graph and File Explorer, joins the windows hub, sends the story or scenario chosen in it as the selection when it is the parent, and opens at the parent's selection when it is a child. Move Show Story UI As Pane from Increment 2 into Increment 1 and give it the scenarios for this.",
+          "state": "pending",
+          "title": "Give the Story UI pane the Parent, Child and Off toggle so it syncs with the other panes"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-17, walking Choose Panes To Show scenario 6 (Tell every pane when a filter changes): \"works for knowledge graph but not story UI; also story UI doesnt show scnarios until i clicked onteh stoy in kG likelyt a smnall bug; as all scenarios shgowd after that\".\n(1) Turning Specification off and on in the guidance panel changes the Knowledge Graph and the File Explorer, but not the Story UI pane.\n(2) The Story UI pane shows no scenarios under a story until that story is selected in the Knowledge Graph; after that, every scenario shows.",
+          "state": "pending",
+          "title": "The Story UI pane ignores the stage filter, and shows no scenarios until the story is read"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead",
+      "title": "The Story UI switch on the guidance panel turns on a Story UI pane"
+    },
+    {
+      "id": "5133940082ce",
+      "text": "Strategy: bug-fix. Level 2: a class drawing silently draws some model cards with no link to their code, and which cards changes from render to render.\nFound by Answers on card 3dbc066fa10c (commit 4e7d03a58): rendering space/guidance_panel/.context/guidance-panel-model.drawio from guidance-panel-model.md left RightPanel and GraphChangesFollowed unlinked (before: PageApi, GuidancePanel and RightPanel). The graph holds only their code node, with nothing at their card's line. The set seems to follow the code files read again since the model was read (Panel edited right-panel.ts and graph-changes.ts recently); a fresh RuleFixture does not reproduce it.\nWhere: the graph's places (Node.places, WRITTEN_IN_FACT in harness/graph/graph.py) and the Clean Engineering card join (GraphClassModel._document_drawn, CARD_READ_FACT).\nDone: a failing example that reads the model, then reads a code file again, and finds the card's place lost; the fix; the drawing rendered again with every card linked.",
+      "steps": [
+        {
+          "text": "[answered] Strategy: bug-fix. Level 2: a class drawing silently draws some model cards with no link to their code, and which cards changes from render to render.\nFound by Answers on card 3dbc066fa10c (commit 4e7d03a58): rendering space/guidance_panel/.context/guidance-panel-model.drawio from guidance-panel-model.md left RightPanel and GraphChangesFollowed unlinked (before: PageApi, GuidancePanel and RightPanel). The graph holds only their code node, with nothing at their card's line. The set seems to follow the code files read again since the model was read (Panel edited right-panel.ts and graph-changes.ts recently); a fresh RuleFixture does not reproduce it.\nWhere: the graph's places (Node.places, WRITTEN_IN_FACT in harness/graph/graph.py) and the Clean Engineering card join (GraphClassModel._document_drawn, CARD_READ_FACT).\nDone: a failing example that reads the model, then reads a code file again, and finds the card's place lost; the fix; the drawing rendered again with every card linked. \u2014 answered 2026-12-17: \"accept\"",
+          "state": "done"
+        },
+        {
+          "text": "Reproduce: read a model, read one of its code files again, check the card's place. NOT REPRODUCED off the server after about 75 min. Tried: load_files then code refresh (doc joined again, 9 joins); node-tool edits named by code and by card that shift later cards; hand edits of doc and code in every order; the real guidance_panel folder with right-panel.ts and graph-changes.ts read again; a saved graph opened by names (load_json) with doc or code changed and opened in each order, then the render's refresh of the doc. Only a graph opened by names, whose doc changed by hand and is not read again, draws stale lines, and the render's own refresh of the doc mends that. Live evidence at 00:45Z: ooad-class.show listed RightPanel and GraphChangesFollowed among the nodes written in guidance-panel-model.md, but not PageApi or GuidancePanel; after render.render's refresh at 00:50Z every card linked.",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Write the failing example",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the place kept for the card",
+          "state": "pending"
+        },
+        {
+          "text": "Render guidance-panel-model.drawio again and check every card is linked: 70 cards, none unlinked (before: RightPanel, GraphChangesFollowed). b50d5d486. The render's 63 migrate entries (cells only the drawing held) are left undecided, as the last render left them.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "drawio"
+            ],
+            "actions": [
+              "render"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs, commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Readers fixed in dd8924c16. Each has a failing example first: the render's drawing in drawn_from_graph_spec ([False] became [True]), and the graph view's trees and branch in session_graph_spec ([False, False] became [True, True]). PracticeFormats.graph_drawn now refreshes and draws inside graph.reads.taken(). session.graph_trees and graph_branch first make the graph current, outside the reads, because that can wait for the warm read, which needs them; then they read inside graph.reads.taken(). A call now waits for at most the step of every-file-read under way: 25 small code files took about 0.17 s on a fixture. It also waits for any other holder of the reads, such as a links-owed build or the warm restore, as every node tool already does. Readers still outside the reads: session.graph_fix_prompt (Graph.fix_prompt), session.graph_node_ranges (NodeSpans.collect), session.graph_members (no current and no reads), session.graph_filter_choices, session_filter.matching (practices.opened), Graph.return_nodes. NOT PROVEN to cause this card's unlinked cards: step 1 stays open.",
+          "state": "done",
+          "title": "Each reader that answers from the live graph reads inside the graph's reads"
+        },
+        {
+          "text": "[interruption] Done in 602a5af8e. session.graph_node_ranges and session.graph_fix_prompt now make the graph current outside the reads, then read inside graph.reads.taken() (NodeSpans.collect and Graph.fix_prompt). The failing example came first in session_graph_spec (\"asked for the lines of a node and the prompt of its Fix buttons\"): it went from [False, False] to [True, True]. session_graph_spec (90 examples) and kanban_tools_spec are green. The other readers are left alone, as asked. Step 1 stays open until the drawing is seen again once dd8924c16 is served.",
+          "state": "done",
+          "title": "The Content Viewer's node ranges and the fix prompt read inside the graph's reads"
+        }
+      ],
+      "is_done": true,
+      "robot": "Answers",
+      "title": "A class drawing links every model card to its code, after code files are read again"
+    },
+    {
+      "id": "e969c8dd9a52",
+      "text": "Strategy: bug-fix. Level 2: tonight's commits were each tested on their own specs only, and one whole run of the unit tier on 2026-12-18 (HEAD 467283ce7, with other chats' uncommitted files in the checkout) shows 1088 of 1104 files passing. The run's whole output: C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\223852527320\\scratchpad\\unit-tier-20261218.log (copy what you need; it may be cleared).\n\nFailing files, with what the log shows:\n1. cdd_guidance/practices/ddd/model/event_edits_spec.py: expects \"import aggregate_root, entity, value_object\\nfrom shared.blocks import domain_event\\n\"; the code now has one joined line \"from shared.blocks import aggregate_root, domain_event, entity, value_object\". Likely 9c4d8b8f3 or ced6c2436 (PythonImports).\n2. cdd_guidance/practices/clean_engineering/model/two_classes_of_one_name_spec.py: a rename's \"left\" lines differ for ('a Python module imported whole', 'w', \u2026).\n3. cdd_guidance/practices/stories/model/map_read_alone_spec.py: a SubEpic node \"only held\" (story_tests/fulfil-order/handle-returns).\n4. story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/load-graph-and-show-violations-when-a-session-opens/\u2026story.test.py: [False] to equal [True], and no \"Waiting for the session's graph read begun as it opened: Reading classes\". Likely 3dc08b7a4, dd8924c16 or 602a5af8e (reads taken).\n5. story_tests/\u2026/filter-all-uis-by-stage-and-fidelity/toggle-stages/toggle_stages_story.test.py: 4 examples (3 to equal 2; [True, True] to equal [True, False]; ['Specification', 'Implementation'] to equal ['Specification']; a ticket.show). Likely 42733fd4b, dd9ae05db (Panel) or ba5c5f883.\n6. story_tests/\u2026/edit-node-in-practice-explorer/edit_node_in_practice_explorer_story.test.py: 14 examples raise NotImplementedError (steps written and not yet made to run; find who wrote them), and 2 over the 100 ms budget.\n7. story_tests/queue-prompts-for-later/record-runs-on-cards/record-lead-run-beside-queue-archive/\u2026story.test.py: the 'lead' run is missing from the runs read.\n8. harness/evals/traces/run_log_spec.py.\n9. Two whole batches: story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window .. story_tests/move-work-forward/move-work-forward-from-chat-bar, and the one after it up to move-work-forward-on-board (another chat has an uncommitted move of move-work-forward-from-chat-bar under move-work-forward/).\n10. Over the 100 ms budget only (the machine was busy; run each alone before believing it): keep_graph_of_each_main_commit_in_history_story.test.py, space/session/session_spec.py, harness/mcp/mcp_host_projects_spec.py, ddd/model/service_edits_spec.py, stories/model/stories_off_the_map_opened_spec.py, actions/generate/generate_spec.py.\n\nFor each: run the file alone with scripts/test.ps1 -Path in a scratch worktree at HEAD (git worktree add --detach; never stash or reset in the shared checkout), so other chats' uncommitted files are out of it. If it passes there, it belongs to the uncommitted work: name the files and leave it. If it fails there, find the commit that broke it (it passed on origin/main or at 4d07d8c0c?), and fix it when the commit is one of tonight's on this branch, with the fix under the rule that broke it, never by changing the expectation unless the behaviour was changed on purpose (then say whose decision). Hand the rest to its owner by name. Do not run the whole tier again; the lead runs it once at the end.",
+      "steps": [
+        {
+          "text": "Sort the 16 failing files at HEAD 467283ce7 in a scratch worktree: 7 fail at HEAD, 2 pass at HEAD (another chat's uncommitted run_log and record_lead_run work), 5 over budget only, 2 folder batches from the uncommitted story_tests move",
+          "state": "done"
+        },
+        {
+          "text": "Find the commit that broke each file failing at HEAD: two_classes_of_one_name 6cd37fc58, map_read_alone e9fd3ff3d, event_edits 431626c7a (on purpose), toggle_stages written on 8d5860b70 and never run, load_graph written failing first (c607847da), edit_node has 14 bodies still NotImplementedError",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix at the cause: MemberOverrides._bases_read reads the bases' imports; Epic.recorded_id places an epic a story test holds in that test's folder; event_edits expects the joined import; toggle_stages Thens read their own When's answer and the ticket's column",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "stories"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs and their callers' specs (28 files), commit 464c32271 --only, push, remove the scratch worktree",
+          "state": "done"
+        },
+        {
+          "text": "[answered] Strategy: bug-fix. Level 2: tonight's commits were each tested on their own specs only, and one whole run of the unit tier on 2026-12-18 (HEAD 467283ce7, with other chats' uncommitted files in the checkout) shows 1088 of 1104 files passing. The run's whole output: C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\223852527320\\scratchpad\\unit-tier-20261218.log (copy what you need; it may be cleared).\n\nFailing files, with what the log shows:\n1. cdd_guidance/practices/ddd/model/event_edits_spec.py: expects \"import aggregate_root, entity, value_object\\nfrom shared.blocks import domain_event\\n\"; the code now has one joined line \"from shared.blocks import aggregate_root, domain_event, entity, value_object\". Likely 9c4d8b8f3 or ced6c2436 (PythonImports).\n2. cdd_guidance/practices/clean_engineering/model/two_classes_of_one_name_spec.py: a rename's \"left\" lines differ for ('a Python module imported whole', 'w', \u2026).\n3. cdd_guidance/practices/stories/model/map_read_alone_spec.py: a SubEpic node \"only held\" (story_tests/fulfil-order/handle-returns).\n4. story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/load-graph-and-show-violations-when-a-session-opens/\u2026story.test.py: [False] to equal [True], and no \"Waiting for the session's graph read begun as it opened: Reading classes\". Likely 3dc08b7a4, dd8924c16 or 602a5af8e (reads taken).\n5. story_tests/\u2026/filter-all-uis-by-stage-and-fidelity/toggle-stages/toggle_stages_story.test.py: 4 examples (3 to equal 2; [True, True] to equal [True, False]; ['Specification', 'Implementation'] to equal ['Specification']; a ticket.show). Likely 42733fd4b, dd9ae05db (Panel) or ba5c5f883.\n6. story_tests/\u2026/edit-node-in-practice-explorer/edit_node_in_practice_explorer_story.test.py: 14 examples raise NotImplementedError (steps written and not yet made to run; find who wrote them), and 2 over the 100 ms budget.\n7. story_tests/queue-prompts-for-later/record-runs-on-cards/record-lead-run-beside-queue-archive/\u2026story.test.py: the 'lead' run is missing from the runs read.\n8. harness/evals/traces/run_log_spec.py.\n9. Two whole batches: story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window .. story_tests/move-work-forward/move-work-forward-from-chat-bar, and the one after it up to move-work-forward-on-board (another chat has an uncommitted move of move-work-forward-from-chat-bar under move-work-forward/).\n10. Over the 100 ms budget only (the machine was busy; run each alone before believing it): keep_graph_of_each_main_commit_in_history_story.test.py, space/session/session_spec.py, harness/mcp/mcp_host_projects_spec.py, ddd/model/service_edits_spec.py, stories/model/stories_off_the_map_opened_spec.py, actions/generate/generate_spec.py.\n\nFor each: run the file alone with scripts/test.ps1 -Path in a scratch worktree at HEAD (git worktree add --detach; never stash or reset in the shared checkout), so other chats' uncommitted files are out of it. If it passes there, it belongs to the uncommitted work: name the files and leave it. If it fails there, find the commit that broke it (it passed on origin/main or at 4d07d8c0c?), and fix it when the commit is one of tonight's on this branch, with the fix under the rule that broke it, never by changing the expectation unless the behaviour was changed on purpose (then say whose decision). Hand the rest to its owner by name. Do not run the whole tier again; the lead runs it once at the end. \u2014 answered 2026-12-17: \"accept\"",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Answers",
+      "title": "The unit tier passes again on graph-fixes: each of its 16 failing files traced to its commit and fixed or handed to its owner"
+    }
+  ]
+}

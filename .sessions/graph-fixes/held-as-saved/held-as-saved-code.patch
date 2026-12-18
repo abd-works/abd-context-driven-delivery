@@ -1,0 +1,126 @@
+diff --git a/harness/graph/graph.py b/harness/graph/graph.py
+index 440786a26..43ab1be9a 100644
+--- a/harness/graph/graph.py
++++ b/harness/graph/graph.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import json
+ import os
+ import re
+ import threading
+@@ -371,6 +372,19 @@ _NEVER_CHANGED_IN_PLACE = frozenset({str, int, float, bool, type(None)})
+ 
+ 
+ 
++def _as_saved(value: Any) -> Any:
++    """value as a graph restored from its save holds it, as JSON reads back what it wrote: each tuple a list and each key
++    of an object text, every other value as it is. A value with nothing to change is answered itself, so a node's facts
++    are copied only where the save would change them."""
++    if isinstance(value, dict):
++        held = {key if isinstance(key, str) else json.dumps(key): _as_saved(item) for key, item in value.items()}
++        return value if all(isinstance(key, str) and held[key] is item for key, item in value.items()) else held
++    if isinstance(value, (list, tuple)):
++        held = [_as_saved(item) for item in value]
++        return value if type(value) is list and all(made is item for made, item in zip(held, value)) else held
++    return value
++
++
+ def _format_of_place(name: str) -> str:
+     """The format a key of a node's written-in fact names: ``markdown`` for ``markdown`` and for ``markdown#2``, its
+     second file of that format (``Node.written_at``)."""
+@@ -770,6 +784,22 @@ class Node:
+             self.rules.restore(violation)
+         self.rules_were_run()
+ 
++    def as_saved(self, source_root: str) -> Node:
++        """A plain node standing for this one as a graph restored from its save holds it (``PracticeRestore._take``):
++        its practice, id, name and type, its lines in its file under source_root, its stage, every fact it records as
++        its own, and what its rules found, run or not as they were here. Nothing the parsed object holds beside its
++        facts comes with it."""
++        source = self.source
++        plain = Node(self.practice, NodeIdentity(type=self.type, node_id=self.node_id, name=self.name), None if source is None else Source.from_root(source_root, Location(source.file, source.start_line, source.end_line)))
++        plain.stage = self.stage
++        plain.data = _as_saved(self.facts)
++        if self._rules_ran:
++            plain.rules_found(self.violations)
++            return plain
++        for violation in self.violations:
++            plain.rules.restore(violation)
++        return plain
++
+     @property
+     def has_rules_made(self) -> bool:
+         """Whether this node's rules were made, without which no violation is on it."""
+@@ -2469,6 +2499,27 @@ class PracticeRestore:
+         part.graph.build.changed()
+         part.graph.paths.held()
+ 
++    def parsed(self) -> list[Node]:
++        """Each node the practice holds as the object a read parsed rather than as a restore holds it: every node but
++        its root whose class is not the plain *Node*."""
++        root = self._part.root if self._part.is_open else None
++        return [node for node in self._part.nodes() if type(node) is not Node and node is not root]
++
++    def held_as_saved(self, parsed: list[Node]) -> dict[int, Node]:
++        """Hold each of parsed, nodes of this practice whose every edge the caller took out, as a restore holds it
++        (``Node.as_saved``) in its place; answer each plain node by the ``id`` of the node it stands for, so the caller
++        records their edges again between them."""
++        part = self._part
++        part.drop(parsed)
++        made: dict[int, Node] = {}
++        for node in parsed:
++            plain = node.as_saved(part.source_root)
++            part.hold(plain, counted=False)
++            made[id(node)] = plain
++        part.graph.build.changed()
++        part.graph.paths.held()
++        return made
++
+     def _ends_of(self, edges: set[tuple[str, str, str]]) -> set[int]:
+         """The ``id`` of each node the graph holds at either end of edges, each named by its kind and its ends' ids, so
+         the edges are found by their nodes: asking each of the graph's 390,000 edges whether changes named it took a
+diff --git a/harness/graph/graph_build.py b/harness/graph/graph_build.py
+index 7168aaabc..34e2ad7b9 100644
+--- a/harness/graph/graph_build.py
++++ b/harness/graph/graph_build.py
+@@ -383,7 +383,8 @@ class GraphBuild:
+         if read is not None:
+             self.links_owed.owe([practice.key for practice in read.owed], files)
+         opened = self.graph.practices.opened.values()
+-        self.graph.practices.rebuild_trees(None if reach is None else [practice for practice in opened if reach.changes(practice)])
++        replaced = self.graph.practices.held_as_saved()
++        self.graph.practices.rebuild_trees(None if reach is None else list({*replaced, *(practice for practice in opened if reach.changes(practice))}))
+ 
+     def _read_names(self) -> None:
+         """Read into each open practice the names its first read holds (``PracticeReading.read_names``), each practice
+diff --git a/harness/graph/graph_practices.py b/harness/graph/graph_practices.py
+index a2af5e035..fa8790166 100644
+--- a/harness/graph/graph_practices.py
++++ b/harness/graph/graph_practices.py
+@@ -213,6 +213,24 @@ class GraphPractices:
+         self._graph.overlays = list(saved.overlays)
+         self.hold(saved)
+ 
++    def held_as_saved(self) -> list[PracticeGuidance]:
++        """Hold every node a read parsed as a graph restored from its save holds it (``PracticeRestore.held_as_saved``),
++        with every edge it had recorded again between the nodes in its place, in the order each practice recorded them;
++        answer the practices whose nodes were replaced, whose trees are placed again. A node keeps only its facts once
++        its read has recorded them, so a repository read for the first time holds no more than one opened from its save:
++        read fresh by names, then every file opened, this repository held 2,121 MB as the parsers' objects, and 536 MB
++        restored from its save (card 94ec19ac1b39)."""
++        parsed = {practice: nodes for practice in self.opened.values() if (nodes := practice.reading.in_graph.restore.parsed())}
++        if not parsed:
++            return []
++        every = [node for nodes in parsed.values() for node in nodes]
++        edges = [(edge.type, edge.parent, edge.child, dict(edge.facts) or None) for practice in self.opened.values() for edge in practice.reading.in_graph.edge_index.drop_touching(every)]
++        made: dict[int, Node] = {}
++        for practice, nodes in parsed.items():
++            made.update(practice.reading.in_graph.restore.held_as_saved(nodes))
++        self._graph.edges.record_all([(kind, made.get(id(parent), parent), made.get(id(child), child), facts) for kind, parent, child, facts in edges])
++        return list(parsed)
++
+     def hold(self, saved: SavedGraph) -> None:
+         """Hold exactly the practices saved keeps, of those the graph holds, each on the source root it was saved with,
+         under the folder of the graph's scope: their nodes, then the edges between them, which may cross practices, and

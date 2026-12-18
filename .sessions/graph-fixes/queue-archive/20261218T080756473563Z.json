@@ -1,0 +1,411 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:07:56.473563+00:00",
+  "prompts": [
+    {
+      "id": "6e08a171cf29",
+      "text": "Strategy: bug-fix. Level 2: a scenario edit leaves a failure in the chat bar for every change until each is discarded by hand.\nSeen 2026-12-17, session graph-fixes, base 0c8721828, in one graph.batch: scenario.move_under of \"Start the board's server again after an install stops it\" from move-work-forward/move-work-forward-on-board/check-cdd-server-health-on-board/display-board-server-health to interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd, then scenario.rename and step.rename on it there, then epic.remove of the sub-epic.\nErrors, word for word: \"typescript could not write change 3138 (move_under on .../start-the-board-s-server-again-after-an-install-stops-it) to story_tests/move-work-forward/move-work-forward-on-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md: IndexError: list index out of range\"; the same IndexError for change 3141 (rename on .../reconnect-and-restart-cdd/start-the-board-s-server-again-after-an-install-stops-it/step-3) and 3144 (rename on that scenario) to reconnect_and_restart_cdd_story.test.md.\nTwo faults: (1) the TypeScript format tries to write a rename of a scenario whose story has no TypeScript test, and fails with IndexError instead of having nothing to write; (2) a write whose file was removed fails with IndexError instead of naming the missing file. Also: a scenario moved to a story of another sub-epic leaves its test.describe block behind (changes 3135, 3136) and must be moved by hand; decide whether the writer can move it.\nWorked around with graph.discard format=typescript at 3138, 3141, 3142, 3143, 3144.\nDone: a failing unit example for each fault, the fix, the examples passing.\nCode area: the stories acceptance_tests TypeScript format writer under cdd_guidance/practices/stories and harness/graph.",
+      "steps": [
+        {
+          "text": "story.remove takes the story out of every active format\nFailing example first (small fixture: cdd_guidance/practices/stories/model/fixtures/edited_bookshop.py Shop, or story_map_edits_spec's StoryMapProject), then the fix.\nFound by TestFixes, 2026-12-18:\n(1) Story.code_edit_written (story_map.py ~4189) answers True for 'remove' and writes nothing: 'a removal leaves the story's story tests for the person to keep or delete'.\n(2) OpenedStoryMap.save_removed (opened_story_map.py ~1443) leaves the story's scenarios file ('theirs to keep or delete').\n(3) Fix: take each scenario out of the scenarios file and every story test as Scenario.remove does (_removed_with_code: refuse a person's code outside steps unless with_code, naming it), then the story's own block and the files of its own folder that hold nothing else. Update both docstrings, the story model card and the Edit Node In Practice Explorer removal scenario through node tools.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "[answered] Strategy: bug-fix. Level 2: a scenario edit leaves a failure in the chat bar for every change until each is discarded by hand.\nSeen 2026-12-17, session graph-fixes, base 0c8721828, in one graph.batch: scenario.move_under of \"Start the board's server again after an install stops it\" from move-work-forward/move-work-forward-on-board/check-cdd-server-health-on-board/display-board-server-health to interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/reconnect-and-restart-cdd, then scenario.rename and step.rename on it there, then epic.remove of the sub-epic.\nErrors, word for word: \"typescript could not write change 3138 (move_under on .../start-the-board-s-server-again-after-an-install-stops-it) to story_tests/move-work-forward/move-work-forward-on-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md: IndexError: list index out of range\"; the same IndexError for change 3141 (rename on .../reconnect-and-restart-cdd/start-the-board-s-server-again-after-an-install-stops-it/step-3) and 3144 (rename on that scenario) to reconnect_and_restart_cdd_story.test.md.\nTwo faults: (1) the TypeScript format tries to write a rename of a scenario whose story has no TypeScript test, and fails with IndexError instead of having nothing to write; (2) a write whose file was removed fails with IndexError instead of naming the missing file. Also: a scenario moved to a story of another sub-epic leaves its test.describe block behind (changes 3135, 3136) and must be moved by hand; decide whether the writer can move it.\nWorked around with graph.discard format=typescript at 3138, 3141, 3142, 3143, 3144.\nDone: a failing unit example for each fault, the fix, the examples passing.\nCode area: the stories acceptance_tests TypeScript format writer under cdd_guidance/practices/stories and harness/graph. \u2014 answered 2026-12-18: \"accet\"",
+          "state": "done"
+        },
+        {
+          "text": "A scenario moved to a story of another sub-epic takes its browser story test code with it\nDone in 5e9a987c8, pushed:\n(1) Scenario 'A scenario moved to a story of another sub-epic takes its browser story test code with it' under Incorporate Node Edit Into Every Format, through node tools; its story test example passes.\n(2) ScreenSpecFile.scenario_taken_out and scenario_put_in (and header); OpenedStoryMap._moved_to_other_sub_epic takes a browser story test as it took a shared story file; _browser_test_of makes the new story's browser test in its own folder from the old file's header (imports, constants, hooks), relative imports led there, when the story has none.\n(3) Example: typescript/browser_scenario_moved_spec.py, 9 of 9, on the shared fixture fixtures/browser_tickets.py.\nNot done, by the person's ruling on the Python layout: the tier files' replay lists of a shared story file.\nFound, same on HEAD before this change: browser_story_moved_spec 'whose move waited in TypeScript, ... then synched' fails 3 of 10 (the synch writes nothing). Story test: 'A line a move cannot make right is left to fix' fails as before (card 100e3cb8b7f8 step 7).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ]
+          }
+        },
+        {
+          "text": "story.rename also renames the story's own story test files: not this card's work, it is card 7d1e324b3c7e (patch kept at .sessions/graph-fixes/story-rename-renames-files.patch); closed here so this card can end.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "The card's two IndexError faults in the TypeScript writer\nNot reproduced on today's code; no fix made, by the brief's rule for what was never seen to fail.\nTried 2026-12-18 on the shared fixture fixtures/browser_tickets.py, the person's batch in one graph.batch (scenario.move_under to a story of another sub-epic, scenario.rename there, epic.remove of the old sub-epic):\n- all three edits made, nothing failed in TypeScript; the test is in the new story's browser test under its new name.\n- With the story files in a folder the map does not lead to, as at base 0c8721828^ (story_tests/move-work-forward-on-board/... while the map named move-work-forward/move-work-forward-on-board/...), the move is now refused naming the folder and the fix (epic.move_story_tests), not an IndexError.\nLikely cause then: the refused cross-sub-epic move (fixed in 5e9a987c8) and the story files astray from the map's folders (refused by name since).\nAlso fixed on the way: a synch replaying a story's move to another sub-epic after the browser test was read again wrote nothing and answered written (0c3410b04).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        },
+        {
+          "text": "Reword the File Explorer refactor story's 'And the pane says Not saved with the graph's words of why' to the guidance panel's error icon\nSince fc4b52bfc an edit not saved shows on the panel's error icon. step.rename through node tools, then the refactor-file-explorer story.ui.test.tsx step tests the icon; run npx vitest on it in space/guidance_panel/app. Then run touched specs, commit only my paths, push, report.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "markdown",
+              "typescript"
+            ]
+          }
+        },
+        {
+          "text": "[review summary] The move of a scenario's browser test code works for the case its example covers (one scenario, no hooks, one folder depth), and is safe to keep; two places join by a name instead of a path, and the edge cases have no examples. The reviewer read the two commits and ran nothing.\nProblems:\n- A story's old describe is found by its name alone, in every browser story test of the folder. For anyone with two stories of one name in a folder, or a story renamed and moved together, the wrong story's test code is moved.\n- When the new story's describe is not found by its scenarios' lines, a new describe of that name is added at the end of the file. If one of that name is already there and not yet read, the file holds two, and the next read joins the wrong one.\n- The new file copies everything above the first describe of the old file, hooks included. A hook only the old story needs (opening a page, signing in) then runs for the new story, whose tests start from the wrong state.\n- Relative imports are proven for one depth only; imports the old file no longer uses stay, which fails a lint check.\n- Taking the only test out of a describe leaves an empty describe; a person's comment above a test that is about the whole group goes with it; a brace inside a string may cut the block wrong (not checked).\n- Nothing checks that the old file's remaining tests survive, or a second move into the same new file.\n- All of it is in Stories' own classes, so card 100e3cb8b7f8 must move it to the base node.\nChoices:\n1. Recommended: fix the two name joins now, by the story's whole old path, with examples for two same-named describes, an only-test describe, a nested describe and a deeper folder, and make the fix where 100e3cb8b7f8 step 6 moves this code, so it is made once. It is the only problem that can put code under the wrong story.\n2. Keep as it is and put the gaps on the backlog: the case that happened works, the risk stays for folders of different depth and tests with hooks.\nReferences: cdd_guidance/practices/stories/model/opened_story_map.py (_described_in_folder about line 1222, _moved_to_other_sub_epic about 1317, _browser_test_of); screen_spec_file.py (header about 152, scenario_taken_out, scenario_put_in, _scenario_held about 322-352); fixtures/browser_tickets.py; commits 5e9a987c8, 0c3410b04.",
+          "state": "pending",
+          "title": "Keep it, but two joins go by a name and can put test code under the wrong story"
+        }
+      ],
+      "is_done": true,
+      "robot": "TestFixes",
+      "title": "TypeScript writer fails with IndexError on a scenario with no TypeScript test"
+    },
+    {
+      "id": "14d5fb402e9b",
+      "text": "Strategy: bug-fix. Level 2. The person, 2026-12-18: \"make sure deleteing a stroy in mardown or in code or what not a auto delete in oter format ... tests need to make the exact sdame changes in same order\". Split from card 6e08a171cf29, step 1.\nToday story.remove keeps the story's tests: Story.code_edit_written (cdd_guidance/practices/stories/model/story_map.py about 4189) answers True for remove and writes nothing in code, and save_removed (opened_story_map.py about 1443) leaves the scenarios file.\nGoal: story.remove takes each scenario out as Scenario.remove does, in change-log order, in every active format: the scenarios file, the Python story tests and the TypeScript story tests. A person's code outside steps is refused unless with_code, naming it. Then the story's own block goes, and the files of its own folder that hold nothing else. Change the docstrings, the story model card and the removal scenario through node tools.\nDone: a failing unit example first, the fix, the example passing with scripts/test.ps1 -Path; commit only your paths, push; name heavy specs touched without running them.\nCode area: cdd_guidance/practices/stories/model (story_map.py, opened_story_map.py).",
+      "robot": "TestFixes",
+      "title": "Removing a story takes its tests out of every format"
+    },
+    {
+      "id": "7d1e324b3c7e",
+      "text": "Strategy: bug-fix. Level 2. Split from card 6e08a171cf29, step 3. story.rename moves the story's folder but not the files in it. Live case: story_tests/move-work-forward/move-work-forward-on-board/steer-ticket-sessions/manage-backlog/start-backlog-item/ still holds open_ticket_session_story.test.py after Open Ticket Session was renamed Start Backlog Item.\nGoal: story.rename renames each of the story's own files in every active format (scenarios markdown, Python story test, shared and server files, TypeScript browser and page tests) and what names them inside (describe names, imports), in change-log order.\nAlso on this card, small: reword the stale step 'And the pane says Not saved with the graph's words of why' of Refactor File Explorer To Use Practice Model Shaped UI Components through step.rename to the panel's error icon (since fc4b52bfc an edit not saved shows there), and test that in its story.ui.test.tsx.\nDone: a failing unit example first for the rename, the fix, examples passing; the page test passes with npx vitest run in space/guidance_panel/app; commit only your paths, push.\nCode area: cdd_guidance/practices/stories/model; story_tests/interact-with-knowledge-graph-using-ui-components/decouple-uis/refactor-file-explorer-to-use-practice-model-shaped-ui-components/.",
+      "steps": [
+        {
+          "text": "[interruption] The person, 2026-12-18, on manage-backlog/start-backlog-item, shown as \"Sub-epic Start Backlog Item, in .../start-backlog-item/start-backlog-item.story.shared.py\": \"whjy is a py showing makes no sense the markdoiwn has changes tests have yet to catch up we shopuld not show anything here\". Rule: the markdown decides what the Knowledge Graph draws; a Python or TypeScript test file whose story or sub-epic the story map and scenarios files do not hold draws no sub-epic and no story of its own, it only waits to join. After graph.refresh of the folder the graph held Start Backlog Item as one story with its tests joined (epic.show of steer-ticket-sessions), so find what drew the sub-epic before the refresh: a test file renamed or moved while the graph was not refreshed, or the off-the-map drawing (story_tests_off_the_map.py). Failing unit example first.",
+          "state": "pending",
+          "title": "A story's test code never draws a node the scenarios markdown does not hold"
+        }
+      ],
+      "is_done": false,
+      "robot": "TestFixes",
+      "title": "Renaming a story renames its own test files"
+    },
+    {
+      "id": "1bb12cc0960d",
+      "text": "Strategy: bug-fix. Level 2: the Knowledge Graph can show a scenario under one story while a move or edit acts on another. From the review of card c5d5141bb3df (f2289f2cf).\nGoal:\n(1) Move every remaining caller of story_path_in to the rule story_paths_in gives (the first path the map holds), or make one function of the two with no old name left: scenario_parts.py 37 and 52, moved_in_graph.py 251, moved_story_files.py 43, project_story_files.py 183, scenarios_file_astray.py 32, claude_design/fixtures.py 116.\n(2) Add an example with two stories of the same name in different sub-epics and a stray file: it joins the story of its own folders, never the other. If the 'sub-epic above' step can pick the wrong one, fix it.\n(3) Show that each of the four new examples in stories_off_the_map_opened_spec.py fails with the fix taken out (say how in the report).\n(4) Make story_paths_in readable: name the steps the rsplit arithmetic and the count of '/' stand for; keep file naming in one place (_STORY_FILE_KIND is a second); write _same_stories as a plain loop.\nDone: failing examples first, the fix, scripts/test.ps1 -Path on the touched specs passing; commit only your paths, push.\nCode area: cdd_guidance/practices/stories/model (story_map_files.py, story_map.py, project_story_files.py, story_tests_off_the_map.py).",
+      "robot": "TestFixes",
+      "title": "Every join places a stray story file by the same rule"
+    },
+    {
+      "id": "24385f7b2b2c",
+      "text": "Strategy: bug-fix. Level 2. From debug report .sessions/graph-fixes/debug/debug-20261218T120000.md and issue https://github.com/abd-works/abd-context-driven-delivery/issues/290.\nShownMaps.shown_for (cdd_guidance/practices/stories/model/shown_maps.py:81-108) raises StoryMapCatchingUp by design when other calls hold the graph past WAITED_AT_MOST_SECONDS. The Story UI sends it to the chat bar as a failure: \"Calling /story-map/open-in-session with {} from the Story UI. The edit was not saved\", though the call is a read. The dev lane's server.log holds it 9 times.\nGoal: on its poll the Story UI treats StoryMapCatchingUp as a state: it keeps the map it shows, says the map is catching up, reads again, and tells no chat and no error icon. The words 'The edit was not saved' are said only of a call that is an edit.\nDone: a failing page test first in cdd_guidance/practices/stories/client/story_editor, the fix, the test passing; commit only your paths, push; then comment the commit on issue 290 and close it.\nCode area: cdd_guidance/practices/stories/client/story_editor (its story map api and failure reporting).",
+      "steps": [
+        {
+          "text": "Read the CDD architecture and how the Story UI's story map api reports a failed read (story_editor client, failure reporting)",
+          "state": "pending"
+        },
+        {
+          "text": "Scenario through node tools: the Story UI keeps its map and says it is catching up when the read answers StoryMapCatchingUp",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing page test in story_editor: a catching-up read tells no chat and no error icon, and reads again",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix: catching up is a state on the poll; 'The edit was not saved' only for a call that is an edit",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only own paths, push, comment the commit on issue 290 and close it",
+          "state": "pending"
+        }
+      ],
+      "robot": "TestFixes",
+      "title": "The Story UI says its map is catching up, and reports no failure for it",
+      "is_open": true
+    },
+    {
+      "id": "8a748db2973e",
+      "text": "Strategy: bug-fix. Level 2: it blocks the person's testing by hand. The person, 2026-12-18, with a screenshot of story Split Ticket Into Child Tickets chosen in the Knowledge Graph and the Content Viewer showing only its story-map line and description: \"when you click on a node that is condiered the leaf of the hierarch (as supposed to the details of an element in theiherarchy you shoulds show its file not the hiereacthy file eg clcik astroy conetn viewer shows stroy from story dile not a single line of a stgory map\".\nGoal: a node that is the leaf of its hierarchy file and has a file of its own opens that file in the Content Viewer: a story opens its scenarios file (the story's scenarios_files, at the story's heading), not .context/story-map.md. An epic or sub-epic, which has no file of its own, still shows its lines of the story map. Apply the same rule to the other practices where a leaf of a map has its own file (a module's card, a class's file) and say in the report which you found. Decide it in Python (what file a node is shown from), never in the page.\nRead first: the scenarios of Fold Open Files To Selected Nodes and Render File As A Page, the mockup ContentViewerView, and how the Content Viewer picks a chosen node's file today (space/guidance_panel/app/content-viewer, shared/files/chosen-nodes.ts, the node's source and file in the graph).\nDone: a scenario for it through the node tools; a failing unit or page test first; the fix; the tests passing (scripts/test.ps1 -Path, npx vitest run <path> in space/guidance_panel/app); commit only your paths, push. Never touch the person's browser tab.",
+      "robot": "TestFixes",
+      "title": "Choosing a story shows its own scenarios file, not its line on the story map"
+    },
+    {
+      "id": "100e3cb8b7f8",
+      "text": "Strategy: bug-fix, cause first, with a design the person gave; first in line for TestFixes, ahead of the story-only cards. Level 2: it is the cause behind cards 60fba6ae794c, 14d5fb402e9b, 7d1e324b3c7e, 1bb12cc0960d and 6e08a171cf29.\nThe person, 2026-12-18, correcting the lead's story-only cause: \"ALL NODES this needs to be fixed in an agnostic way to stories! iall practice graphs do this! you need to take the capture the events we have on the nodes and replay them on the other format ; but ai needs to watch for and fix erros for isntance we know code will crash after you have nmoved a bunch of stroy tests, or in code a bunch of classes; eg a synch agentic instruction that works with tree.incopoerateCHanges (change Log))\".\nGoal, for every practice and never in Stories' own code: (1) each edit of a node is one event in the change log, as it is today; each other chosen format of that node takes the same events in the same order through one operation on the base tree or node (the person's name for it: incorporate changes, given the change log), so remove, rename and move reach markdown, drawing and code alike, and a format with nothing to write for an event writes nothing and says so, never an IndexError. (2) A format's file never draws a node its events did not make: a file that joins no node is told on the panel's error icon. (3) What a replay cannot make right by itself, such as test code that no longer runs after story tests were moved, or imports after classes were moved, is listed as what is left to fix, and a synch instruction (an agent instruction beside graph.synch) has the agent read that list, fix each, run the touched specs and report.\nRead first and say what exists before any code: the change log and its replay in harness/graph (graph.synch, graph.discard, the per-format writers, the replay spec), ModelNode's base edits, and where Stories does this in its own code today (story_map.py code_edit_written, opened_story_map.py, 82b0b9dad). Then write the design in five lines on this card with item.add_step and send it to the lead for the person before building: what moves to the base, what each practice keeps, what the synch instruction does. Follow the bug-fix strategy's Cards steps: reproduce two failures to where they start, one in Stories and one in another practice (a class moved in Clean Engineering), and predict one more.\nDone: the design accepted; failing unit examples first on the base, with one Stories case and one Clean Engineering case; the fix; examples passing with scripts/test.ps1 -Path; the story-only cards listed as ended or with what is left; commit only your paths, push; name heavy specs without running them.\nCode area: harness/graph (change log, replay, base node edits), cdd_guidance/practices/*/model for what moves out, the synch instruction's source.",
+      "steps": [
+        {
+          "text": "Read what the change log, its replay and graph.synch do today, and where Stories does its own (done, findings kept in the design step)",
+          "state": "done"
+        },
+        {
+          "text": "Reproduce one Stories failure and one Clean Engineering failure; predict one more (done: cross-sub-epic scenario move refused by OpenedStoryMap._moved_where_named; move_to leaves a patch string and the class drawing, both silent)",
+          "state": "done"
+        },
+        {
+          "text": "Design accepted by the person, 2026-12-18: \"YES\".\n(1) Base: one operation, PersistentNode.incorporate(change), and the graph's incorporate_changes(change log), which persist and graph.synch both call; every edit becomes the node's own lines written over (rename, field), taken out (remove), put in (add), or taken out and put in where the new parent's path places it (move), a file made or removed when it holds nothing else. writes_edit_in's per-practice overrides and NOT_YET go.\n(2) Each format's node class (markdown heading, each language's code block, drawing cell) answers only those four line edits, and says when it holds no place of the node: the change is passed and the answer says \"nothing to write in <format>\", never an IndexError, never a silent pass where it does hold the node.\n(3) Practices keep only their type-safe edits and refusals and their format classes' line writing; Stories' code_edit_written switch, story_blocks_moved, _moved_where_named, story_taken_out_of_code, StoriesOffTheMap and StoryTestsOffTheMap go.\n(4) A file or block that joins no node draws none; a line a replay cannot make right (a string naming the old place, test code that no longer runs, a block left behind) is a LeftToFix in the change log, a FailedWrite as OldNameLeft is, told on the panel's error icon.\n(5) A synch instruction beside graph.synch: call it, fix each LeftToFix, graph.synch that file, run the touched specs, report.",
+          "state": "done"
+        },
+        {
+          "text": "Done. Story Incorporate Node Edit Into Every Format under Record Graph Changes, six scenarios through node tools (066060ec8, steps reworded through step.rename). Failing story test incorporate_node_edit_into_every_format_story.test.py (fee6ded03), 6 of 10 examples failing for the right reasons: the cross-sub-epic move refused by _moved_where_named in Python (StoryTestLeft), the shop drawing still showing Ledger with no desk drawing, and the patch(\"shop.ledger.Ledger.record\") line told nowhere. The block-joins-no-story example comes with step 7, the agent's synch as an agent spec with step 8.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The one replay operation on the base: done in 8a4be6613, pushed.\n(1) PersistentNode.lines_written_in is now incorporate(format, change), in the base and every practice (BDD, Clean Engineering, Stories, UX), no old name left.\n(2) EditWrite.NOT_YET is gone: an edit no kind says how to write is written over the node's own lines through each format's node class (_renders_in): a format with no place of the node has nothing to write and passes; one that holds it writes it or refuses naming why.\n(3) New EditWrite.MOVED: a move (move_under, move_to) in a drawing is taken out of the drawing that showed the node, as a removal is, and put in the drawing beside its new file, drawn there for the first time when none is there (PersistentNode._drawn_moved, _drawn_put_in; keeps_drawn_before now keeps every move). Clean Engineering's class move_to reaches the drawings.\n(4) Stories: a scenario moved to a story of another sub-epic is taken out of its shared story file and put in that story's (SharedScenarioMoved.taken_out, put_in; OpenedStoryMap._moved_to_other_sub_epic), no longer refused. A browser story test across sub-epics is still refused: step 6.\nStory test: 9 of 10 pass; the patch line left to fix is step 7.\nPre-existing, same on HEAD: 7 examples of shared_story_file_edits_spec.py ('the story's rename passed') fail.\nNot yet: Graph.incorporate_changes as one entry for persist and graph.synch (both already reach incorporate through write_in); the answer saying 'nothing to write in <format>'.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Stories' own routing taken out: code_edit_written switch, story_blocks_moved, _moved_where_named, story_taken_out_of_code, StoriesOffTheMap, StoryTestsOffTheMap and their branches\nDecided by the lead, 2026-12-18: the browser story test's cross-sub-epic scenario move goes to the format's node class in this pass. ScreenSpecFile.scenario_taken_out, scenario_put_in and header (5e9a987c8) are the format-side pieces; only OpenedStoryMap._moved_to_other_sub_epic, _browser_test_of and _described_in_folder (0c3410b04) are routing to move. Example to keep green: typescript/browser_scenario_moved_spec.py and browser_story_moved_spec.py.",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Left to fix kept in the change log as a FailedWrite kind and told on the panel's error icon; a file or block that joins no node told there",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The synch instruction beside graph.synch; run the touched specs, commit only my paths, push, report with the story-only cards ended or what is left",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] All the bugs of this cause are fixed here together, by the CDD architecture's rules (the person, 2026-12-18). Failures: 60fba6ae794c, 14d5fb402e9b, 7d1e324b3c7e, 1bb12cc0960d, 6e08a171cf29 steps 2-4, change 993 of 997752a83274.",
+          "state": "pending",
+          "title": "All the bugs of this cause are fixed here together, by the CDD architecture's rules"
+        },
+        {
+          "text": "[interruption] Nest Backlog Items still drawn under Maintain Tickets: done in 3acb14aa2 (SAVED_SHAPE_VERSION 16), waiting on a server restart",
+          "state": "done"
+        }
+      ],
+      "is_done": false,
+      "robot": "TestFixes",
+      "title": "Every practice's node edit is replayed from the change log onto each other format, and an agent fixes what the replay breaks"
+    },
+    {
+      "id": "9bdde3e076d1",
+      "text": "Strategy: bug-fix, cause first. Level 2: after a restart the person loses sight of failures nobody has looked at. The person, 2026-12-18: \"on reboot errors not Xed aout not sent to chat we shgould stil;l get ewrror icon\". Goal: a failure the guidance panel's error icon listed, that the person has neither dismissed with its X nor sent to a chat, is listed again on the icon after the cdd server or the Graph app restarts and after the page is opened again; one dismissed or sent stays gone. Find first where the icon's failures are kept today (the page's memory, the server's memory, ~/.cdd server-health or a file) and which restart loses them: say it with evidence before changing code. Keep the state in Python behind the tool (state-lives-behind-the-tool, view-state-lives-in-the-domain), never in the page. Read the scenarios of List Every Error From Error Icon and Display Error In Every UI, and add the missing scenario through the node tools. Done: the cause named; a failing unit example first (scripts/test.ps1 -Path) and a page test if the page changes (npx vitest run <path> in space/guidance_panel/app); the fix; examples passing; commit only your paths, push. Never touch the person's browser tab; do not restart the cdd server. Code area: space/guidance_panel/app (failures pane and icon), harness/diagnostics or wherever the failures are kept.",
+      "robot": "TestFixes",
+      "title": "Failures not dismissed and not sent to chat still show on the error icon after a restart"
+    },
+    {
+      "id": "24d27808cefb",
+      "text": "Strategy: bug-fix\nLevel 2: it blocks the person's testing by hand. The person, 2026-12-18, pasted this failure with no other words: \"StoryNodeNotFound: there is no epic named show-board-quickly on this story map; at its top the map holds work-in-session, move-work-forward, build-guideline, register-and-install-toolsets, draw-practice-models-on-claude-whiteboard, review-end-to-end-screens, customize-board, queue-prompts-for-later, deliver-work-with-context-guidance, interact-with-generated-content-using-guidance-panel, interact-with-knowledge-graph-using-ui-components, map-work-into-knowledge-graph, review-generated-work-in-file-windows, connect-sessions-across-channels-and-apps, read-files-in-content-viewer, author-story-maps, explore-stories-in-story-ui, build-design-canvas-screens\".\nKnown: Show Board Quickly is a nested epic, .context/story-map.md line 434 (### (E) Show Board Quickly, under ## (E) Move Work Forward On Board at line 112), so its path has its parents before it; the call named it by its last part alone, as a top epic. The same short path was refused earlier the same day: .sessions/graph-fixes/session.err lines 22406 and 22423, \"file-comments.add_on_node NoNodeAtPathError: no node of stories is at show-board-quickly, so the comment was not kept\" (2026-12-18T06:16:38Z and 06:16:51Z). So one cause is likely: the Knowledge Graph tree or the Story UI gives this node the path show-board-quickly without its parents, for a comment and for an edit alike. Check that this cause explains both failures before fixing; find which page and which call sent it (the cdd server's log and session.err name the tool), and whether other nested epics get a short path too (count them on the real map).\nGoal: every node the Knowledge Graph and the Story UI show carries its whole path from the graph, so a comment, an edit, a move or a delete of a nested epic reaches it. Join by the path the graph gives, never by name.\nDone: the cause named with evidence; a failing unit or page test first on the smallest fixture that has an epic nested two deep; the fix; tests passing (scripts/test.ps1 -Path, npx vitest run <path> in the app that draws the page); commit only your paths, push. Never touch the person's browser tab; do not restart the cdd server.\nCode area: cdd_guidance/practices/stories/model (the tree and path of nested epics), space/guidance_panel/app/knowledge-graph, cdd_guidance/practices/stories/client/story_editor.",
+      "steps": [
+        {
+          "text": "Find the cause: the short path was made by the page, not by the graph; the exact clicks are not reproduced.\n(1) The graph held no node at show-board-quickly: file-comments.add_on_node looks the path up in the session's graph (SessionGraph.node_at) and was refused, so the page's entry carried a path the graph never gave.\n(2) The server gives nested epics their whole path in every answer tried on a map three deep (probe on the Shop fixture, and the live session.graph_trees / graph_branch: move-work-forward/move-work-forward-on-board/steer-ticket-sessions): first read, branch, rename (EditAnswered.changed), move beside a sibling, move under another epic, and the restructure the person made on 2026-12-17 (0c8721828).\n(3) The only page code that builds a path is ExplorerTrees.withMoved (repathed: the holder's path, empty under the Story Map, so a node drawn beside a top epic gets its last part alone) and besidePlace in node-graph-view.tsx. The page keeps that built path whenever the move's answer names no changed node (node-edits.ts moved, nowOf).\n(4) Proven defect on that path: a move that changes a node's level answers changed: [] (epic.move_under of the top epic Move Work Forward On Board under Move Work Forward). The node's id changes with its type (stories:Epic:.:X becomes stories:SubEpic:.context:X), and GraphBatch._made looks the changed node up by the old id PersistentNode.as_answered still answers (node_batch.py ~337-340), finds none, and answers nothing. The page keeps the old id, the old type and the path it built; a stale type lets a drop beside top epics, drawn at a path with no parents.\n(5) Real map at HEAD: 104 epics two deep, 62 three or more deep.\nSession 06:11:54-06:12:41Z: epic.rename x3 and epic.move_before from a page just before the 06:16 comment; the log keeps no arguments.\nReferences: node_batch.py _made; persistent_node.py as_answered 2028-2041; explorer-trees.ts withMoved/repathed 89-109, 243-250; node-edits.ts moved 118-133; session.err 22406, 22423.",
+          "state": "done"
+        },
+        {
+          "text": "Scenario: find the one under Edit Node In Practice Explorer (or Keep Node Edit In Change Log) that says a moved node is answered where the graph holds it now; add 'A node moved to another level is answered at the path and id the graph gives it' through scenario node tools if none covers it",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing tests first: (1) harness/graph/edit_answer_spec.py, 'a node a view's batch renamed' description: a context 'a top epic moved under another epic' (map: Work In Session > Select Repo; Move Work Forward; Move Work Forward On Board > Steer Ticket Sessions, Show Board Quickly) expecting changed = [(move-work-forward/move-work-forward-on-board, SubEpic id)]; today []. (2) page test in space/guidance_panel/app/knowledge-graph/graph (node-graph-view.test.tsx): a move whose answer names no changed node does not leave the entry at a path the page built (Show Board Quickly dropped beside a top epic must not be drawn at show-board-quickly once answered)",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix where it starts: GraphBatch._made finds the changed node by the path the edit answers (read_path / path_after, join by path, never by the stale id), so every move answers changed; page: moved() never keeps a repathed path past the answer (take the answer's entry; with none, read the new parent's branch again). Run edit_answer_spec.py, node_batch specs touched, and npx vitest run of the knowledge-graph tests touched",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit only my paths, push; report what card df2c3ae5d212 takes over (one place for a node's path: the graph's answer, no repathed/besidePlace in the page)",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "TestFixes",
+      "title": "A nested epic is asked for by its last name alone and not found"
+    },
+    {
+      "id": "11d58739f95e",
+      "text": "Strategy: bug-fix\nLevel 2: test code can be moved under the wrong story without a sign. From the review of card 6e08a171cf29 (5e9a987c8, 0c3410b04). Do it in the same pass as card 100e3cb8b7f8 step 6, where this code moves to the format's node class, so the fix is made once.\nGoal: (1) OpenedStoryMap._described_in_folder finds a story's old describe by the story's whole old path (the folder's path and the describe's place in it), never by Name(story.name).kebab alone. (2) ScreenSpecFile.scenario_put_in never adds a second describe of a name the file already holds: it joins the one there by its path, or refuses naming the file. (3) The header copied into a new browser story test holds imports and constants only; hooks (beforeEach, afterEach, beforeAll) are copied only when the moved block uses what they set up, else left out and named in what is left to fix. (4) Taking the only test out of a describe removes the empty describe; a comment separated from the test by a blank line stays. (5) Imports the old file no longer uses are listed as left to fix, not silently kept.\nDone: failing unit examples first on fixtures/browser_tickets.py: two describes of one name in one folder; the destination file already holding the story's describe; an only-test describe; a scenario written as a nested describe; a folder one level deeper; a second move into the same new file; the old file's remaining test still there. Then the fix; browser_scenario_moved_spec.py and browser_story_moved_spec.py passing with scripts/test.ps1 -Path; commit only your paths, push; name heavy specs without running them.\nCode area: cdd_guidance/practices/stories/model (opened_story_map.py, screen_spec_file.py), or the base node once 100e3cb8b7f8 moves it.",
+      "steps": [
+        {
+          "text": "Write the failing examples for the name joins",
+          "state": "pending"
+        },
+        {
+          "text": "Join the old describe and the destination describe by path",
+          "state": "pending"
+        },
+        {
+          "text": "Header, empty describe and comment cases with examples",
+          "state": "pending"
+        },
+        {
+          "text": "Run the two browser move specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "TestFixes",
+      "title": "A moved story's or scenario's browser test code is joined by path, never by name"
+    }
+  ]
+}

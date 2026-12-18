@@ -303,6 +303,20 @@ with description("a saved graph"):
         with it("should answer its violations by practice"):
             expect(len(SavedGraph.from_text(self.text).violations(["clean_engineering"]))).to(equal(len(_violations(self.graph))))
 
+    # The person, 2026-12-16: the graph's history is kept as the delta git shows between two saves, so a save after a
+    # refresh lists its records where the save before listed them; a refresh drops a file's nodes and reads them again at
+    # the end, which showed every record of the file as removed and added again.
+    with context("saved again after one of its files is read again unchanged"):
+        with before.all:
+            refreshed = Graph()
+            refreshed.load_files(str(self.root), ["clean_engineering"], ["src"])
+            self.before_refresh = SavedGraph.from_graph(refreshed).written_at(self.root / "before.json").read_text(encoding="utf-8")
+            refreshed.refresh(["src/cart.ts"])
+            self.after_refresh = SavedGraph.from_graph(refreshed).written_at(self.root / "after.json").read_text(encoding="utf-8")
+
+        with it("should list its records in the order it listed them before"):
+            expect(self.after_refresh.splitlines()).to(equal(self.before_refresh.splitlines()))
+
     with context("saved with the manifest of what it was made from"):
         with before.all:
             files = [self.root / "src" / "cart.ts", self.root / "src" / "till.ts"]

@@ -1,0 +1,89 @@
+{
+  "chat": "5d0a76f1-d9f9-4def-abf0-a94850db0fdb",
+  "taken_off": "2026-12-18T08:07:55.305204+00:00",
+  "prompts": [
+    {
+      "id": "997752a83274",
+      "text": "Deferred by the person, 2026-12-16: \"Board --> fix later eg around session, ticket etc one domain. And chat bar all together\". Replan as one pass over the session and ticket domain, the chat bar with it, before any more work. Strategy: refactor. Level 4 (audit 412b68f95be9).\n\nDone so far: TicketClient holds its generated TicketClientGenerated instead of extending it (653ad296d).\n\nLeft: (1) BoardClient composes BoardClientGenerated (board-client.tsx:21); its base change waits in the change log as change 993, because the TypeScript writer cannot yet write a class's own lines, which also leaves 4 Then examples of write_node_edit_to_code's story test failing. (2) The backlog item and fidelity progress clients compose theirs (backlog-item-client.tsx:15, fidelity-progress-client.ts:10); the hand BoardApi (board-api.ts:14-100) and the panel's page-api.ts become one shared page api, which the Story UI's StoryMapApi also waits on. (3) The chat bar's ~30 tool calls by name (hooks/shared/cdd-tool.ts:72-96 and its callers) become the generated typed functions; only the bootstrap install path stays in TypeScript. (4) Decisions made in TypeScript move into Python: run next (ticket-next-step.ts:20-33), ticket wording (ticket-face.ts:8-35), losesWork twice (activation-client.ts:27, chat-bar/session-dialogs-client.ts:118) into Ticket.close_choices; covered stages, chat name and unseen failures (guidance-client.ts:106-112, chat-name.ts:22-28, server-health-client.ts:199-218) answered by Python. Board layout and selection (board-store.ts, localStorage) is page view state and stays in the page.",
+      "steps": [
+        {
+          "text": "[answered] Strategy: refactor. Level 4 (audit 412b68f95be9). Four subclasses of generated clients (board-client.tsx:21, ticket-client.tsx:24, backlog-item-client.tsx:15, fidelity-progress-client.ts:10); hand BoardApi (board-api.ts:14-100) beside the panel's page-api.ts: one shared page api; decisions in TS: ticket-next-step.ts:20-33 run next, ticket-face.ts:8-35 wording, losesWork twice (activation-client.ts:27 and chat-bar/session-dialogs-client.ts:118) into Ticket.close_choices; board layout and selection in board-store.ts/localStorage. Chat bar: ~30 callTool string names (hooks/shared/cdd-tool.ts:72-96 and its callers) into generated typed functions; covered stages, chat name, unseen failures (guidance-client.ts:106-112, chat-name.ts:22-28, server-health-client.ts:199-218) answered by Python; keep only the bootstrap install path in TS. \u2014 answered 2026-12-16: \"ddnmt we chang ts\"",
+          "state": "done"
+        },
+        {
+          "text": "[answered] Deferred by the person, 2026-12-16: \"Board --> fix later eg around session, ticket etc one domain. And chat bar all together\". Replan as one pass over the session and ticket domain, the chat bar with it, before any more work. Strategy: refactor. Level 4 (audit 412b68f95be9).\n\nDone so far: TicketClient holds its generated TicketClientGenerated instead of extending it (653ad296d).\n\nLeft: (1) BoardClient composes BoardClientGenerated (board-client.tsx:21); its base change waits in the change log as change 993, because the TypeScript writer cannot yet write a class's own lines, which also leaves 4 Then examples of write_node_edit_to_code's story test failing. (2) The backlog item and fidelity progress clients compose theirs (backlog-item-client.tsx:15, fidelity-progress-client.ts:10); the hand BoardApi (board-api.ts:14-100) and the panel's page-api.ts become one shared page api, which the Story UI's StoryMapApi also waits on. (3) The chat bar's ~30 tool calls by name (hooks/shared/cdd-tool.ts:72-96 and its callers) become the generated typed functions; only the bootstrap install path stays in TypeScript. (4) Decisions made in TypeScript move into Python: run next (ticket-next-step.ts:20-33), ticket wording (ticket-face.ts:8-35), losesWork twice (activation-client.ts:27, chat-bar/session-dialogs-client.ts:118) into Ticket.close_choices; covered stages, chat name and unseen failures (guidance-client.ts:106-112, chat-name.ts:22-28, server-health-client.ts:199-218) answered by Python. Board layout and selection (board-store.ts, localStorage) is page view state and stays in the page. \u2014 answered 2026-12-17: \"accept\"",
+          "state": "done"
+        },
+        {
+          "text": "Part 1, Ticket and Board clients. TicketClient done in 653ad296d: holds readonly client: TicketClientGenerated (base cleared with ooad-class.set_bases), page actions call this.client, views read ticket.client.*; tsc clean, kanban vitests 351 pass, 8 fail that are not from this change (chat-client.spec 5: Python's chat message states and ChatNotConnectedError text; tile-client.spec 3: format whiteboard now claude_artifact, Run off with no chat). BoardClient left extending BoardClientGenerated: ooad-class.set_bases(file='space/kanban/app/src/kanban/board/board-client.tsx', read_path='space/kanban/app/kanban/board/board-client', bases=[]) is change 993 waiting in the change log, 'typescript cannot write one TypeScriptClass's own lines yet'; redo it once the tool writes it, then compose BoardClient the same way. Decided: keep the page class names, so no rename runs through 40 files",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Part 2, backlog item and fidelity progress clients compose their generated clients; BoardApi and the panel's page-api.ts become one shared page api",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Part 3, the chat bar's ~30 tool calls by name (hooks/shared/cdd-tool.ts and callers) become the generated typed functions; only the bootstrap install path stays in TS",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Part 4, decisions moved into Python, modelled with node tools first (ooad-class.new_member on space/kanban/.context/kanban-model.md; check the code after for a stub over a mixed-in base member): Ticket run-next action, label and hint, face wording, loses_work on Ticket.close_choices (activation-client.ts and session-dialogs-client.ts), board layout and selection out of board-store/localStorage; chat bar's covered stages, chat name and unseen failures answered by Python",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model",
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched vitests, tsc and specs for each part; commit --only and push graph-fixes after each part",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-16: \"Board --> fix later eg around session, ticket etc one domain. And chat bar all together\". Stop work on this card now; the ticket half already done (653ad296d) stays. Later, plan it again as one refactor of one domain (session, ticket, backlog item and the board around them), with the chat bar's calls and decisions done together in the same pass, not piece by piece. Board's bug cards adee78d3af14 and 2626b30f46f0 go on.",
+          "state": "pending",
+          "title": "The person: defer the Board refactor; later as one domain, chat bar all together"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-18: \"add thie othgers as not e to the next icnrmente where we fix boad\". Note for the increment that fixes the board: the Python story tests outside the Knowledge Graph and the Content Viewer still follow the three-file layout (.story.shared.py, .story.domain.spec.py, .story.server.spec.py) that the CDD architecture does not ask for, and 51 per-story _story.test.py files are outlines whose every step is only pass. Make each one {story}_story.test.py per story, as bot StoryTests does for the Knowledge Graph and the Content Viewer in this increment, then remove the three-file layout files and the Stories model code that reads them (SharedStoryFile, shared_story_moved.py). Where (three-file layout files / per-story tests / empty outlines), counted 2026-12-18: move-work-forward/move-work-forward-on-board 43 / 40 / 40 (the person: its markdown and tests are out of step, leave it until then); move-work-forward/move-work-forward-from-chat-bar 8 / 3 / 1; interact-with-generated-content-using-guidance-panel: comment-on-any-window 3 / 0, filter-all-uis-by-practice-and-pattern 5 / 0, filter-all-uis-by-rules-and-violations 6 / 0, filter-all-uis-by-stage-and-fidelity 3 / 3 / 0, open-uis-and-keep-cdd-running 2 / 0, send-work-to-chat 2 / 0, work-in-a-session 2 / 3 / 2, arrange-panes 0 / 7 / 2; map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations 3 / 1 / 0; deliver-work-with-context-guidance: deliver-work-with-overlays 0 / 3 / 1, produce-formal-artifacts 0 / 4 / 1, turn-source-material-into-context 0 / 1 / 1.",
+          "state": "pending",
+          "title": "Next increment: the other Python story tests become one per story"
+        }
+      ],
+      "is_done": false,
+      "robot": "Board",
+      "title": "Deferred: board, ticket and chat bar reach the domain through generated clients, as one domain pass",
+      "open_decisions": [
+        0
+      ]
+    }
+  ]
+}

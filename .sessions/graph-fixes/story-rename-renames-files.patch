@@ -1,0 +1,76 @@
+diff --git a/cdd_guidance/practices/stories/model/opened_story_map.py b/cdd_guidance/practices/stories/model/opened_story_map.py
+index ad2a3776c..3d4e8ccb9 100644
+--- a/cdd_guidance/practices/stories/model/opened_story_map.py
++++ b/cdd_guidance/practices/stories/model/opened_story_map.py
+@@ -676,6 +676,10 @@ class OpenedStoryMap(OpenedSections):
+         # The links to them first, so a read of the moved files again finds each link leading to a file there.
+         if old_path != new_path:
+             self._links_led(FilesMoved((story_tests / old_path).resolve(), (story_tests / new_path).resolve()))
++        # A scenarios file the rename named anew (*StoryFolderMoved* ``_named_now``) is led to by name.
++        for file, there in moved:
++            if file.name != there.name and file.suffix.lower() in (".md", ".markdown"):
++                self._links_led(FilesMoved(file.resolve(), there.resolve()))
+         if not moved:
+             return None
+         in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten, placed_anew=placed_anew)
+diff --git a/cdd_guidance/practices/stories/model/story_folder_moved.py b/cdd_guidance/practices/stories/model/story_folder_moved.py
+index 5a2423b81..b3b2322ba 100644
+--- a/cdd_guidance/practices/stories/model/story_folder_moved.py
++++ b/cdd_guidance/practices/stories/model/story_folder_moved.py
+@@ -18,6 +18,10 @@ from harness.markdown.relative_links import relative_links_moved
+ 
+ 
+ _MARKDOWN_SUFFIXES = (".md", ".markdown")
++# The kinds of story file named for its folder whose name a rename of the folder changes: scenarios files and story
++# tests, ``{snake}_story.test.{ext}``, and browser and page story tests, ``{kebab}.story.ui.spec.ts`` and ``.story.ui.test.tsx``.
++_SNAKE_KINDS = ("_story.test.",)
++_KEBAB_KINDS = (".story.ui.spec.", ".story.ui.test.")
+ 
+ 
+ class StoryFileInTheWay(FileExistsError):
+@@ -112,8 +116,21 @@ class StoryFolderMoved:
+         self._refused_over(pairs, {file: self._text_moved(file, there) for file, there in pairs})
+ 
+     def _pairs(self) -> list[tuple[Path, Path]]:
+-        """Each file under the old folder, with its place under the new one."""
+-        return [(file, self._new / file.relative_to(self._old)) for file in self._files()]
++        """Each file under the old folder, with its place under the new one (``_named_now``)."""
++        return [(file, self._new / self._named_now(file.relative_to(self._old))) for file in self._files()]
++
++    def _named_now(self, relative: Path) -> Path:
++        """relative, a file's place under the old folder, as the new folder holds it: a scenarios file or a story test
++        of the folder itself named for it, such as ``fill_cart_story.test.md`` or ``fill-cart.story.ui.spec.ts``, takes
++        the folder's new name in the same form, so a rename leaves no file named for the old one. A shared story file
++        and the tier files that replay it keep their names, since each loads the other by its name."""
++        old, new = self._old.name, self._new.name
++        if old == new or len(relative.parts) != 1:
++            return relative
++        for old_form, new_form, kinds in ((old.replace("-", "_"), new.replace("-", "_"), _SNAKE_KINDS), (old, new, _KEBAB_KINDS)):
++            if any(relative.name.startswith(f"{old_form}{kind}") for kind in kinds):
++                return relative.with_name(f"{new_form}{relative.name[len(old_form):]}")
++        return relative
+ 
+     def _refused_over(self, pairs: list[tuple[Path, Path]], texts: dict[Path, bytes]) -> None:
+         for file, there in pairs:
+diff --git a/cdd_guidance/practices/stories/model/story_folder_moved_spec.py b/cdd_guidance/practices/stories/model/story_folder_moved_spec.py
+index 6ab40b9af..2c4a29974 100644
+--- a/cdd_guidance/practices/stories/model/story_folder_moved_spec.py
++++ b/cdd_guidance/practices/stories/model/story_folder_moved_spec.py
+@@ -75,3 +75,17 @@ with description("story files moved to the folder an epic's new path names"):
+         with it("should import each module by a path reaching it from the new folder, one the move took beside it as it was"):
+             expect((self.story_tests / "shop/basket/fill-cart/fill_cart_story.test.ts").read_text(encoding="utf-8")).to(equal(self.test.replace(
+                 '"../../story-test"', '"../../../story-test"').replace('"../pay/pay-steps"', '"../../../sell/pay/pay-steps"')))
++
++    # Card 6e08a171cf29: a rename left open_ticket_session_story.test.py in the folder start-backlog-item.
++    with context("renamed, its own files named for it"):
++        with before.each:
++            for file in ("fill_cart_story.test.py", "fill-cart.story.ui.spec.ts", "fill-cart.story.shared.py", "fill-cart.story.domain.spec.py", "deeper/fill_cart_story.test.md"):
++                (self.story_tests / "sell/fill-cart" / file).parent.mkdir(parents=True, exist_ok=True)
++                (self.story_tests / "sell/fill-cart" / file).write_text("held\n", encoding="utf-8")
++            self.pairs = StoryFolderMoved(self.story_tests, "sell/fill-cart", "sell/fill-basket", FileTexts()).moved()
++
++        with it("should give each scenarios file and story test named for the folder its new name, the shared story file and the tier files that load it by name kept as they were"):
++            expect(sorted(new.relative_to(self.story_tests / "sell/fill-basket").as_posix() for _old, new in self.pairs)).to(equal([
++                "deeper/fill_cart_story.test.md", "fill-basket.story.ui.spec.ts", "fill-cart.story.domain.spec.py", "fill-cart.story.shared.py",
++                "fill_basket_story.test.md", "fill_basket_story.test.py", "notes.md",
++            ]))

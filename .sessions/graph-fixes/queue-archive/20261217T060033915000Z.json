@@ -1,0 +1,30 @@
+{
+  "chat": "b9c72539-7d40-45c3-9670-ea70f85ce7d8",
+  "taken_off": "2026-12-17T06:00:33.915000+00:00",
+  "prompts": [
+    {
+      "id": "05915dba64d5",
+      "text": "Priority 2 if confirmed: opening the session is the first step of every chat, and the refusal's own suggestion, create, would make a second session of the same name in the wrong checkout. Cause not confirmed yet: confirm first.\n\nGroup G17 of .sessions/_backlog/corrections/failures-2026-12-16/triage.md (failures.jsonl, group G17).\n\nError, word for word (server.log line 53583):\nMCP tool sessions.switch failed: LaneCallFailed: sessions.switch failed on the dev lane: UnknownSessionError: no session is called graph-fixes; the sessions there are: main. Switch to one of them, or pass create to make a session called graph-fixes\nand once: session.guidance_selection_after SessionNotFoundError: no session at '.sessions/main/session.json': name the session.json of the session to work on\n\nCount 8: sessions.switch 7 (graph-fixes 6, graph-ui 1), session.guidance_selection_after 1.\nFirst seen 2026-12-15 19:01 UTC, last seen 2026-12-16 00:09 UTC.\n\nSuspected cause: the graph-fixes session lives in the worktree C:\\dev\\abd-cdd-graph-fixes, but the call was answered by the dev lane for a project whose .sessions holds only main, so the chat's project was taken as another checkout. Note every failing call was answered \"on the dev lane\".\n\nOriginal calls its fix must make pass: sessions.switch(name=\"graph-fixes\") and sessions.switch(name=\"graph-ui\"), each from a chat opened in its worktree (C:\\dev\\abd-cdd-graph-fixes, C:\\dev\\abd-cdd-graph-ui).\n\nReproduce: from a chat opened in C:\\dev\\abd-cdd-graph-fixes, with the dev lane serving, call sessions.switch(name=\"graph-fixes\") and check which project and lane the server names.",
+      "steps": [
+        {
+          "text": "Reproduce: sessions.switch(name=\"graph-fixes\") from a chat in the worktree, on the dev lane; record which project and lane answered",
+          "state": "pending"
+        },
+        {
+          "text": "Write the failing story test: a chat in a worktree switches to that worktree's session on whichever lane answers",
+          "state": "pending"
+        },
+        {
+          "text": "Fix how the lane names the calling chat's project (and stop suggesting create when the session exists in another checkout)",
+          "state": "pending"
+        },
+        {
+          "text": "Replay the original sessions.switch calls and show they pass; run the touched specs",
+          "state": "pending"
+        }
+      ],
+      "robot": "Compass",
+      "title": "sessions.switch does not find a worktree's session"
+    }
+  ]
+}

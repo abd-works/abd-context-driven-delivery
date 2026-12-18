@@ -58,7 +58,7 @@ with story("Select Parent UI To Drive Synchronization"):
         with and_("that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on"):
             # The windows hub keeps no session: the panes follow each other whatever session is open.
             self.session = "graph-fixes"
-        with and_("the File Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) is on"):
+        with and_("the File Explorer pane is on"):
             self.windows.join(FILE_EXPLORER, "file-explorer", "File Explorer")
         with and_("the Content Viewer is on"):
             self.windows.join(CONTENT_VIEWER, "content-viewer", "Content Viewer")

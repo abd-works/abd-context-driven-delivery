@@ -1,0 +1,49 @@
+{
+  "chat": "fc18b9a2-cb0b-417c-a24b-aba085c745bb",
+  "taken_off": "2026-12-17T02:57:01.456925+00:00",
+  "prompts": [
+    {
+      "id": "08061f53cafd",
+      "text": "Strategy: bug-fix. Level 5 made Level 4 here because it is cheap and closes the card's own question. From the review of d43554867841 (8dc8c22c1, 6c51b9f6a): StoryMapClient.takeOn (cdd_guidance/practices/stories/app/story-map/story-map-client.ts ~259-261) returns early when the read equals the map shown, without drawnEdits.abandoned(started), so its read number stays in DrawnEdits' reads out; after a format edit (chooseFormat 329, writeFormat 335, DRAWS_NOTHING, no fresh read) that edit stays counted as held until a different map lands, and an idle page gathers about 1,800 numbers an hour (DrawnEdits.#letGo's Math.min spread throws past ~100,000). Fix: let the read go on that early return, and build the minimum in a loop. Scenario Then (edit_nodes_in_practice_windows_story.test.md ~430) narrowed or made true for format edits through the node tools; a failing example first (an identical read starts, a format edit answers, editsHeld ends 0) that fails without the fix; replace or tighten the three story-map-client-reads tests so each fails without what it claims. Optional: an example for openBranch's finally in explorer-filter.ts. Story UI vitests and tsc.",
+      "steps": [
+        {
+          "text": "Scenario Then made true for format edits, through the node tools",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ]
+          }
+        },
+        {
+          "text": "Failing example: identical read then a format edit leaves nothing held; tighten story-map-client-reads tests",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ]
+          }
+        },
+        {
+          "text": "Fix takeOn's early return and #letGo's minimum; Story UI vitests and tsc; commit --only and push",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        }
+      ],
+      "title": "Story UI lets go of a read that finds the map unchanged"
+    }
+  ]
+}

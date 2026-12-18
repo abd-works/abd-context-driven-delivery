@@ -8,7 +8,7 @@ import json
 import weakref
 from typing import TYPE_CHECKING
 
-from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedFiles, SavedNode
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedFiles, SavedNode, _in_saved_order
 from harness.installation.data_class import data_of
 
 if TYPE_CHECKING:
@@ -104,14 +104,16 @@ class NodeTexts:
                     self._written.pop(id(answering), None)
 
     def _practice_parts(self, practice: PracticeGuidance, files: SavedFiles) -> Iterator[str]:
-        """The parts of the text of what practice keeps of files (*SavedPractice*)."""
+        """The parts of the text of what practice keeps of files (*SavedPractice*), its nodes and edges in the order
+        ``SavedPractice.from_practice`` lists them, so the text is the one a save of those files writes."""
         in_graph = practice.reading.in_graph
-        nodes = files.kept_nodes(in_graph)
+        nodes = sorted(files.kept_nodes(in_graph), key=lambda node: node.node_id)
         written = [self._written_of(node) for node in nodes]
+        edges = sorted((edge.saved for edge in files.kept_edges(in_graph.edge_index, nodes)), key=_in_saved_order({node.node_id: node.source.file for node in nodes}))
         yield f'{{"source_root":{_encoded(in_graph.source_root)},"root_facts":{_encoded(files.kept_root_facts(in_graph))},"nodes":['
         yield from _with_commas(text for _node, text, _violations in written)
         yield '],"edges":['
-        yield from _with_commas(_encoded(edge.saved.record) for edge in files.kept_edges(in_graph.edge_index, nodes))
+        yield from _with_commas(_encoded(edge.record) for edge in edges)
         yield '],"violations":['
         yield from _with_commas(violation for _node, _text, violations in written for violation in violations)
         yield "]}"

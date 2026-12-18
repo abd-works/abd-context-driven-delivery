@@ -1,4 +1,4 @@
-"""A JSON document written to a file a part at a time (*JsonParts*), as the server writes the graph it built: the file holds what json.dumps wrote, and no write holds the whole text (card
+"""A JSON document written to a file a part at a time (*JsonParts*), as the server writes the graph it built: the file reads back as the document, a record to a line, and no write holds the whole text (card
 06ab4d2fc3ae: a build ran out of memory making a 204 MB graph's text as one string)."""
 
 import json
@@ -91,8 +91,14 @@ with description("a JSON document written a part at a time"):
             self.document = _graph_document(200)
             self.file = JsonParts(self.document, 4).written_at(self.folder / "answers" / "graph.json")
 
-        with it("should hold exactly the text json.dumps writes"):
-            expect(self.file.read_bytes()).to(equal(json.dumps(self.document, separators=_SEPARATORS).encode("utf-8")))
+        with it("should read back as the document it was written from"):
+            expect(json.loads(self.file.read_text(encoding="utf-8"))).to(equal(json.loads(json.dumps(self.document))))
+
+        # The person, 2026-12-16: a graph saved as one line shows in a diff as the whole file changed; written a record to a
+        # line, a diff of two saves shows only the records that changed, so the graph's history is kept as its deltas.
+        with it("should write each record on a line of its own"):
+            records = [json.dumps(node, separators=_SEPARATORS) for node in self.document["practices"]["stories"]["nodes"]]
+            expect([record for record in records if not any(line.startswith(record) for line in self.file.read_text(encoding="utf-8").splitlines())]).to(equal([]))
 
     with context("written to a stream"):
         with before.each:
@@ -121,8 +127,8 @@ with description("a JSON document written a part at a time"):
             self.file.write_text('{"version":0}', encoding="utf-8")
             JsonParts(self.document, 4).swapped_in_at(self.file)
 
-        with it("should hold exactly the text json.dumps writes"):
-            expect(self.file.read_bytes()).to(equal(json.dumps(self.document, separators=_SEPARATORS).encode("utf-8")))
+        with it("should read back as the document it was written from"):
+            expect(json.loads(self.file.read_text(encoding="utf-8"))).to(equal(json.loads(json.dumps(self.document))))
 
         with it("should leave no staged file beside it"):
             expect(sorted(path.name for path in self.folder.iterdir())).to(equal(["graph.json"]))

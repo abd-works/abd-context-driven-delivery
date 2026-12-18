@@ -24,6 +24,7 @@ from expects import be, be_a, contain, end_with, equal, expect, have_len, raise_
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_reads import GraphReads
+from harness.process.answer_reads import ANSWER_READS
 from harness.installation.context_config import ContextConfig
 from harness.graph.render_stamps import RenderedBy
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -548,6 +549,37 @@ with description("a session"):
 
             with it("should keep its work in the ticket's folder in its worktree's .sessions"):
                 expect(self.home.sessions(self.called).current().work_folder).to(equal(self.worktree / ".sessions" / "alpha"))
+
+            # Each edit of a batch names its files from the session's checkout, and every file another call writes
+            # begins an answer, so a worktree found again for each answer asked git and read every session's record
+            # many times in each edit (card 7f9846c66401). The worktree is found once and kept.
+            with context("whose worktree its edits ask for while other calls write"):
+                with before.each:
+                    session = self.home.sessions(self.called).current()
+                    session.checkout.own_worktree
+                    self.git_asked = []
+                    asked = {name: getattr(MockGitFacts, name) for name in ("has_ref", "branch_names", "worktrees", "head_branch")}
+                    self.patched = [
+                        patch.object(MockGitFacts, name, lambda facts, *named, name=name: self.git_asked.append(name) or asked[name](facts, *named))
+                        for name in asked
+                    ]
+                    for patched in self.patched:
+                        patched.start()
+                    self.found = []
+                    for _edit in range(6):
+                        session.sessions.answers.begin()
+                        ANSWER_READS.begin()
+                        self.found.append(session.checkout.own_worktree.root.resolve())
+
+                with after.each:
+                    for patched in self.patched:
+                        patched.stop()
+
+                with it("should find its worktree for each edit"):
+                    expect(self.found).to(equal([self.worktree] * 6))
+
+                with it("should ask git nothing for it"):
+                    expect(self.git_asked).to(equal([]))
 
             with context("that works"):
                 with before.each:
