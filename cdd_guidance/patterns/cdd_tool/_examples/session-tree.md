@@ -23,17 +23,21 @@ SessionClientGenerated  (cddGeneratedClient)
 │                 ├─ mirrors ──► space.session.Session  (the Python class)
 │                 └─ fields ───► title
 ├─ dependsOn ──► SessionEdits  (cddGeneratedEdits)
-│                 └─ names ──► session.choose_workpath  (cddMcpTool)
+│                 ├─ names ───► session.choose_workpath  (cddMcpTool)
+│                 └─ usedBy ──► SessionClientGenerated
 └─ postsTo ────► sessionRoutes  (cddGeneratedRoutes)
                   └─ runs ──► SessionAdapter  (cddGeneratedAdapter)
                                ├─ baseClass ──► Session  (cddGeneratedModel)
                                ├─ through ────► CddConnection
-                               └─ calls ──────► session.show, session.choose_workpath  (cddMcpTool)
+                               └─ calls ──────► session.show, session.choose_workpath,
+                                                session.mark_loop, session.close  (cddMcpTool)
 
 session.show             (cddMcpTool)  publishedFrom ──► Session.show
 session.choose_workpath  (cddMcpTool)  publishedFrom ──► Session.choose_workpath
 session.mark_loop        (cddMcpTool)  publishedFrom ──► SessionLogTools.mark_loop
+session.close            (cddMcpTool)  publishedFrom ──► Session.close
 /mark-loop               (cddCommand)  publishedFrom ──► SessionLogTools.mark_loop
+/close-session           (cddCommand)  publishedFrom ──► Session.close
 
 space.session  (cddDomainModule)  space/session/
 └─ domainClasses ──► Session  (cddDomainClass)  toolset "session"
@@ -44,22 +48,35 @@ space.session  (cddDomainModule)  space/session/
     │                  └─ publishes ──► session.show          returns ──► Session
     │               ► choose_workpath  (cddAgenticOperation)  @mcp @agent_tool @noSessionLog
     │                  └─ publishes ──► session.choose_workpath   returns ──► Session
-    │               ► close            (listed, no entry of its own)
+    │               ► close            (cddAgenticOperation)  @mcp @command @agent_tool
+    │                  └─ publishes ──► session.close, /close-session
     ├─ dataFields ──► title  (cddDataField)  @property @data_field
     └─ generates ───► useSession, SessionViewGenerated, SessionClientGenerated, Session,
                       SessionEdits, sessionRoutes, SessionAdapter
                       (each of the seven carries generatedFrom ──► space.session.Session, isGenerated: true)
 
 cddInstaller
-├─ McpInstallation      publishes ──► session.show, session.choose_workpath, session.mark_loop
-├─ CommandInstallation  publishes ──► /mark-loop
+├─ McpInstallation      publishes ──► session.show, session.choose_workpath, session.mark_loop, session.close
+├─ CommandInstallation  publishes ──► /mark-loop, /close-session
 ├─ TypeScriptToolset    generates ──► SessionClientGenerated, Session, SessionEdits, sessionRoutes, SessionAdapter
 └─ TypeScriptViews      generates ──► useSession, SessionViewGenerated
 ```
 
-## Gaps the tree shows in the example
+## The hand-written types, from `story-card.yaml`
 
-- `close` is listed under the domain class's operations but has no operation entry of its own.
-- `session.mark_loop` has no `calledBy`, though the adapter would call it like the other two tools.
-- `SessionEdits` has nothing saying who sends through it; only the client's `dependsOn` reaches it.
-- The hand-written client and view are empty for Session, so `baseClass: cddGeneratedClient` and `wraps: cddGeneratedView` are shown by no example.
+Session has no hand-written client or view, so these come from the Stories practice's web package as the code is today.
+
+```
+StoryCard  (cddHandWrittenView)  cdd_guidance/practices/stories/web/story_ui/story-card-view.tsx
+├─ wraps ───► StoriesNodeViewGenerated  (cddGeneratedView)
+├─ shows ───► StoryMapClient
+└─ usedBy ──► story-hierarchy, which the Story UI app draws
+
+StoryMapClient  (cddHandWrittenClient)  cdd_guidance/practices/stories/web/story-map-client.ts
+├─ baseClass ──► RootShownWhole  (cddBaseComponent)      DIFFERS from the schema
+├─ dependsOn ──► StoryMapClientGenerated  (cddGeneratedClient), which it makes and holds
+│                 └─ baseClass ──► StoryMap  (cddGeneratedModel)
+└─ usedBy ─────► story_ui  (panel/apps/story_ui)
+```
+
+The schema says a hand-written client has `baseClass: cddGeneratedClient`. The one hand-written client in the code extends the base component `RootShownWhole` and holds the generated client instead.

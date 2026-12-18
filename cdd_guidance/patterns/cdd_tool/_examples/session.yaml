@@ -7,8 +7,8 @@
 #   adds    - what the CDD tool overlay adds to that node. An attribute the overlay only narrows, such as baseClass,
 #             is written once, under refines, with the value the overlay requires.
 # An id is the names from the root module down to the node, joined by dots, as Clean Engineering writes it.
-# Session has 12 data fields and over 40 operations; the example follows one field (title) and three operations
-# (show, choose_workpath, mark_loop), and says so where a list is cut short.
+# Session has 12 data fields and over 40 operations; the example follows one field (title) and four operations
+# (show, choose_workpath, close, mark_loop), and says so where a list is cut short.
 #
 # The app's part is the pattern, not today's code: the guidance panel does not yet draw SessionViewGenerated
 # (Backlog: "Check guidance panel app against CDD tool pattern").
@@ -131,6 +131,7 @@ cddGeneratedEdits:
     generatedFrom: space.session.Session
     isGenerated: true
     names: [session.choose_workpath]
+    usedBy: [SessionClientGenerated]        # SessionClientGenerated.edits
 
 cddGeneratedRoutes:                         # a constant, CddRoute[]: no refines, Clean Engineering keeps no constant
   adds:
@@ -152,7 +153,7 @@ cddGeneratedAdapter:
     path: "{install}/language-adapters/typescript/space/session/session.ts"
     generatedFrom: space.session.Session
     isGenerated: true
-    calls: [session.show, session.choose_workpath]
+    calls: [session.show, session.choose_workpath, session.mark_loop, session.close]
     through: CddConnection
 
 # ---- base components, the same for every domain class
@@ -196,6 +197,10 @@ cddMcpTool:
     calledBy: [SessionAdapter, SessionEdits]
   - name: session.mark_loop
     publishedFrom: space.session.SessionLogTools.mark_loop
+    calledBy: [SessionAdapter]
+  - name: session.close
+    publishedFrom: space.session.Session.close
+    calledBy: [SessionAdapter]
 
 # ---- the Python, written by hand
 
@@ -270,6 +275,16 @@ cddAgenticOperation:
     adds:
       annotations: ["@mcp", "@command", "@agent_tool"]
       publishes: [session.mark_loop, /mark-loop]
+  - refines:
+      operation:
+        id: space.session.Session.close
+        name: close
+        belongsTo: space.session.Session
+        parameters: ["call: ToolCall"]
+        returnType: None
+    adds:
+      annotations: ["@mcp", "@command", "@agent_tool"]
+      publishes: [session.close, /close-session]
 
 cddDataField:
   refines:
@@ -285,15 +300,18 @@ cddDataField:
 
 cddInstaller:
   - name: McpInstallation
-    publishes: [session.show, session.choose_workpath, session.mark_loop]
+    publishes: [session.show, session.choose_workpath, session.mark_loop, session.close]
   - name: CommandInstallation
-    publishes: [/mark-loop]
+    publishes: [/mark-loop, /close-session]
   - name: TypeScriptToolset
     generates: [SessionClientGenerated, Session, SessionEdits, sessionRoutes, SessionAdapter]
   - name: TypeScriptViews
     generates: [useSession, SessionViewGenerated]
 
 cddCommand:
-  name: mark-loop
-  path: .claude/commands/space/session/mark-loop.md
-  publishedFrom: space.session.SessionLogTools.mark_loop
+  - name: mark-loop
+    path: .claude/commands/space/session/mark-loop.md
+    publishedFrom: space.session.SessionLogTools.mark_loop
+  - name: close-session
+    path: .claude/commands/space/session/close-session.md
+    publishedFrom: space.session.Session.close
