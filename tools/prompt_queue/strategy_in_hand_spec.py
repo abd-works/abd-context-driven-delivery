@@ -5,6 +5,7 @@ it in hand, having read it with queue-planning.strategy or been given it with an
 since the strategy's file last changed, and queue.hand_out names each card's strategy, or the strategy it names that is
 not found, and its robot's other cards to work. The queue's file and the chat's record of what it read are kept in
 memory."""
+import json
 import os
 import shutil
 import time
@@ -109,11 +110,25 @@ with describe(Queue):
             expect(strategy_said(self.answer)).to(contain(BUG_FIX, str(self.bug_fix.file)))
 
     with context("that the chat started again after it was given a strategy"):
-        with it("answers the strategy's Cards and Rules again"):
+        with before.each:
             self.queue.new_item(BUG_FIX_CARD, title="Keep open entries open")
             self.queue.chat_started()
-            answer = self.queue.new_item(SECOND_BUG_FIX_CARD, title="Read files only when changed")
-            expect(strategy_said(answer)).to(contain(self.bug_fix.part("Rules")))
+            self.answer = self.queue.new_item(SECOND_BUG_FIX_CARD, title="Read files only when changed")
+
+        with it("answers the strategy's Cards again, whole"):
+            expect(strategy_said(self.answer)).to(contain(self.bug_fix.part("Cards")))
+
+        with it("answers the strategy's Rules again, whole"):
+            expect(strategy_said(self.answer)).to(contain(self.bug_fix.part("Rules")))
+
+    with context("that the queue's file was kept before a chat's strategies were kept in hand, with the time its last card was cut"):
+        with before.each:
+            self.file = Path(SPEC_FOLDERS.made()) / "old-prompt-queue.json"
+            InMemoryJsonFile.put_text(self.file, json.dumps({"prompts": [], "last_card_cut": "2026-12-17T10:00:00+00:00"}))
+            Queue("chat-strategy", self.file).new_item(BUG_FIX_CARD, title="Keep open entries open")
+
+        with it("leaves that time out of the file when it next saves the queue"):
+            expect(json.loads(InMemoryJsonFile.text_of(self.file))).not_to(have_key("last_card_cut"))
 
     with context("that the lead cuts a card naming no strategy"):
         with before.each:
