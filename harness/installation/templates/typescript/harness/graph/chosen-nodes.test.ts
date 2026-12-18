@@ -136,3 +136,36 @@ describe('A node pressed in a tree', () => {
     expect(pressedOf(node, rules, 'verb-noun-format').rule).toBe('verb-noun-format');
   });
 });
+
+// Card b4ff53a63098, step 7 (c): which nodes each pane marks was changed by the guidance page reaching into the store;
+// the base names each change (press, markIn) and answers what a pane marks (pressedIn).
+describe('The nodes pressed in a pane', () => {
+  const node = (nodeId: string, path: string) => ({ nodeId, name: nodeId, rules: [], node: { path } as never });
+
+  it('should hold the node pressed alone in place of those pressed before', () => {
+    const chosen = new ChosenNodes(pageOf([]), NO_API, new SessionReads());
+    chosen.press('files', node('Cart', 'shop/cart'));
+    chosen.press('files', node('Order', 'shop/order'));
+    expect(chosen.pressedIn('files')).toEqual([{ nodeId: 'Order', nodePath: 'shop/order' }]);
+  });
+
+  it('should hold a node pressed also after those pressed before, once', () => {
+    const chosen = new ChosenNodes(pageOf([]), NO_API, new SessionReads());
+    chosen.press('files', node('Cart', 'shop/cart'));
+    chosen.press('files', node('Order', 'shop/order'), true);
+    chosen.press('files', node('Cart', 'shop/cart'), true);
+    expect(chosen.pressedIn('files').map((place) => place.nodeId)).toEqual(['Order', 'Cart']);
+  });
+
+  it('should keep each pane its own', () => {
+    const chosen = new ChosenNodes(pageOf([]), NO_API, new SessionReads());
+    chosen.press('files', node('Cart', 'shop/cart'));
+    expect(chosen.pressedIn('graph')).toEqual([]);
+  });
+
+  it('should mark the nodes another window selected, with no path', () => {
+    const chosen = new ChosenNodes(pageOf([]), NO_API, new SessionReads());
+    chosen.markIn('graph', ['Cart', 'Order']);
+    expect(chosen.pressedIn('graph')).toEqual([{ nodeId: 'Cart', nodePath: '' }, { nodeId: 'Order', nodePath: '' }]);
+  });
+});

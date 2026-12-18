@@ -197,6 +197,26 @@ export class ChosenNodes<File> {
     await Promise.all(nodeIds.map((nodeId) => this.#read(nodeId)));
   }
 
+  // The nodes pressed in the pane that joins the project's windows as pane, in the order pressed, which it marks while it
+  // drives no Content Viewer.
+  pressedIn(pane: string): PressedPlace[] {
+    return this.page.store.state.pressed[pane] ?? [];
+  }
+
+  // A node pressed in pane, alone or, with also, after those pressed there before, each once: what the pane marks now.
+  press(pane: string, pressed: PressedNode, also = false): PressedPlace[] {
+    const before = also ? this.pressedIn(pane).filter((place) => place.nodeId !== pressed.nodeId) : [];
+    const places = [...before, { nodeId: pressed.nodeId, nodePath: pressed.node?.path ?? '' }];
+    this.page.store.change(({ pressed: inPanes }) => ({ pressed: { ...inPanes, [pane]: places } }));
+    return places;
+  }
+
+  // The nodes nodeIds another pane of the page selected, marked in pane, which follows it and chooses none, so it says
+  // nothing back; their paths are not known.
+  markIn(pane: string, nodeIds: string[]): void {
+    this.page.store.change(({ pressed }) => ({ pressed: { ...pressed, [pane]: nodeIds.map((nodeId) => ({ nodeId, nodePath: '' })) } }));
+  }
+
   // The node pressed becomes the one the Node Editor edits. A pane that handed over no more than its id leaves the node
   // to be read from the graph.
   chooseToEdit({ nodeId, name, node }: PressedNode): void {
