@@ -1,0 +1,68 @@
+# CDD tool overlay on UX. DRAFT for the person's review (card d897d6120891): no pattern class registers it, so no
+# graph applies it. Extend only. It reads with the overlays on clean_engineering and stories beside it, whose types
+# it names.
+#
+# The base UX schema already points from a screen into code in two places, and lets anything pass: a region's view
+# is any path, and a control's bound_property is any class's property. In a CDD tool those ends are fixed: a region
+# is drawn by a generated view (or a hand-written view that wraps one), a control shows a data field of the tool's
+# domain class, and an interaction invokes one agentic operation of it. This overlay narrows those attributes under
+# their own names, so a screen that goes around the generated view, shows a value the page worked out, or carries
+# out a When in the page shows as a node of the wrong type.
+#
+# Written as the other two overlays are: a relationship ends with its cardinality, a comment after an attribute says
+# what it means, and an attribute the base type already carries is narrowed under its own name ("from ...").
+# Rules come on card 4b30b07f07d0.
+
+cddAppScreen:
+  # recognised by: a screen of a UX map that an app of panel/apps/ draws
+  - fidelity: front_end_code
+  - is: ux.screen    # the base screen; it carries that type's rules too
+  - drawnBy: cddAppPage [1]    # the app's page that places this screen's views; an app shown as a pane is drawn by its own page
+  - regions: cddViewRegion [1..*]    # from screen: narrowed, every region is drawn by a view of a CDD tool
+  - shows: cddToolStory [1..*]    # from screen: narrowed, the stories it shows are stories a CDD tool carries out
+  where:
+    - it is one unique combination of generated or hand-written views, as the base screen is one combination of views
+    - nothing on it is drawn by the app's page itself except where its views sit
+
+cddViewRegion:
+  # recognised by: a region whose view is a cddGeneratedView or a cddHandWrittenView
+  - fidelity: front_end_code
+  - is: ux.region    # the base region
+  - belongsTo: cddAppScreen [1]    # from region: narrowed
+  - view: cddGeneratedView | cddHandWrittenView [1]    # from region: narrowed from any path to the view that draws it
+  - controls: cddFieldControl | cddOperationControl [0..*]    # from region: narrowed
+  where:
+    - one region shows one domain object, the one its view's client reads
+    - a hand-written view is named only when one wraps the generated view; otherwise the generated view is
+
+cddFieldControl:
+  # recognised by: a control that shows a value and sets off nothing
+  - fidelity: front_end_code
+  - is: ux.control    # the base control
+  - belongsTo: cddViewRegion [1]    # from control: narrowed
+  - bound_property: cddDataField [1]    # from control: narrowed from any class's property to a data field of the tool's domain class
+  - drawnBy: cddBaseComponent [1]    # the base component the view composes for it, such as ReadOnlyField
+  where:
+    - the data field belongs to the domain class the region's view was generated from
+    - it shows the field as the client read it; the page works nothing out
+
+cddOperationControl:
+  # recognised by: a control that sets off an interaction
+  - fidelity: front_end_code
+  - is: ux.control    # the base control
+  - belongsTo: cddViewRegion [1]    # from control: narrowed
+  - interactions: cddOperationInteraction [1..*]    # from control: narrowed
+  - drawnBy: cddBaseComponent [1]    # the base component the view composes for it, such as OperationForm
+  where:
+    - it offers one agentic operation of the domain class the region's view was generated from
+
+cddOperationInteraction:
+  # recognised by: an interaction of a cddOperationControl
+  - fidelity: front_end_code
+  - is: ux.interaction    # the base interaction, with its When and Thens
+  - belongsTo: cddOperationControl [1]    # from interaction: narrowed
+  - invokes: cddAgenticOperation [1]    # the one operation that carries out its When; the Thens are what that operation answers, drawn
+  where:
+    - its When is carried out by one agentic operation, reached through the generated client; the page decides nothing
+    - each Then shows a data field the operation's answer holds
+    - the scenario its pair comes from is a scenario of a cddToolStory the screen shows

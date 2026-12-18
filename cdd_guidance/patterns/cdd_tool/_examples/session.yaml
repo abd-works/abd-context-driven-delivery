@@ -82,7 +82,7 @@ space.session:
         Session:                              # the TypeScript class of the same name
           type: cddGeneratedModel
           is: class
-          generatedBy: TypeScriptToolset
+          isGenerated: true
           path: "{install}/language-adapters/typescript/space/session/session.ts"
           dataType: SessionData
           mirrors: -> space.session.Session
@@ -92,26 +92,26 @@ space.session:
             SessionAdapter:
               type: cddGeneratedAdapter
               is: class
-              generatedBy: TypeScriptToolset
+              isGenerated: true
               calls: [-> session.show, -> session.choose_workpath, -> session.mark_loop, -> session.close]
               through:
                 CddConnection: {type: cddBaseComponent, is: class, installedAs: "@cdd/cdd-connection"}
               runBy:
                 sessionRoutes:
                   type: cddGeneratedRoutes    # a constant, CddRoute[]
-                  generatedBy: TypeScriptToolset
+                  isGenerated: true
                   servedBy: -> panel.apps.guidance_panel.answer
 
             SessionClientGenerated:
               type: cddGeneratedClient
               is: class
-              generatedBy: TypeScriptToolset
+              isGenerated: true
               postsTo: -> sessionRoutes
               dependsOn:
                 SessionEdits:
                   type: cddGeneratedEdits
                   is: class
-                  generatedBy: TypeScriptToolset
+                  isGenerated: true
                   names: [-> session.choose_workpath]
               extendedBy: {}                  # cddHandWrittenClient: none for a session
 
@@ -119,13 +119,13 @@ space.session:
                 useSession:
                   type: cddGeneratedViewState
                   is: operation
-                  generatedBy: TypeScriptViews
+                  isGenerated: true
                   path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
               shownBy:
                 SessionViewGenerated:
                   type: cddGeneratedView
                   is: operation
-                  generatedBy: TypeScriptViews
+                  isGenerated: true
                   path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
                   uses: -> useSession
                   composes:
@@ -201,3 +201,46 @@ stories:
             opens: -> panel.apps.guidance_panel
         clientStory: none                     # [0..1]; no generated client or view of Session is extended by hand
         serverStory: none                     # [0..1]; no generated routes or adapter of Session is extended by hand
+
+      Choose Session Workpath And Areas:      # the story the screen below shows; its tests sit in the sub-epic's
+        type: cddToolStory                    # three-file layout today (work-in-a-session.story.*), not in a folder of its own
+        is: stories.story
+        shownOn: -> ux "Session Areas"
+        scenarios:
+          Choose the session's workpath:
+            is: stories.scenario
+            when: "the Person chooses src/visits as pet-visits' workpath"
+            then: "the areas dialog shows pet-visits' workpath as src/visits"
+
+# The screen is in the UX practice, on the UX map. The overlay narrows what the base UX types already point at: the
+# region's view to the generated view, the control's bound_property to a data field, and the interaction to one
+# agentic operation. No UX map file holds this screen today; it is the pattern filled in, as the app's part is.
+ux:
+  Guidance Panel:                             # map
+    Session Areas:                            # screen
+      type: cddAppScreen
+      is: ux.screen
+      drawnBy: -> panel.apps.guidance_panel.GuidancePage
+      shows: [-> stories "Choose Session Workpath And Areas"]
+      regions:
+        Session:
+          type: cddViewRegion
+          is: ux.region
+          view: -> space.session.Session / SessionViewGenerated
+          controls:
+            Title:
+              type: cddFieldControl
+              is: ux.control
+              bound_property: -> space.session.Session.title
+              drawnBy: -> ReadOnlyField
+            Choose workpath:
+              type: cddOperationControl
+              is: ux.control
+              drawnBy: -> OperationForm
+              interactions:
+                Choose the workpath:
+                  type: cddOperationInteraction
+                  is: ux.interaction
+                  when: -> stories "Choose the session's workpath" / When "the Person chooses src/visits as pet-visits' workpath"
+                  thens: [-> stories "Choose the session's workpath" / Then "the areas dialog shows pet-visits' workpath as src/visits"]
+                  invokes: -> space.session.Session.choose_workpath

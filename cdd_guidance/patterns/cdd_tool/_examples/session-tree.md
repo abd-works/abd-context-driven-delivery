@@ -77,7 +77,34 @@ Stories practice
          │  └─ opens  → panel.apps.guidance_panel
          ├─ clientStory [0..1]  none: nothing generated for Session is extended by hand
          └─ serverStory [0..1]  none: nothing generated for Session is extended by hand
+      └─ Choose Session Workpath And Areas  (cddToolStory)  is a stories.story
+         ├─ shownOn  → screen "Session Areas"
+         └─ scenario  Choose the session's workpath
+            ├─ When  the Person chooses src/visits as pet-visits' workpath
+            └─ Then  the areas dialog shows pet-visits' workpath as src/visits
 ```
+
+The screen is in the UX practice, on the UX map. The overlay narrows what the base UX types already point at: the region's view to the generated view, the control's `bound_property` to a data field, and the interaction to one agentic operation. No UX map file holds this screen today; it is the pattern filled in.
+
+```
+UX practice
+└─ Guidance Panel  (map)
+   └─ Session Areas  (cddAppScreen)  is a ux.screen
+      ├─ drawnBy  → panel.apps.guidance_panel.GuidancePage
+      ├─ shows  → story "Choose Session Workpath And Areas"
+      └─ region  Session  (cddViewRegion)  is a ux.region
+         ├─ view  → SessionViewGenerated
+         ├─ control  Title  (cddFieldControl)  is a ux.control
+         │  ├─ bound_property  → Session.title  (cddDataField)
+         │  └─ drawnBy  → ReadOnlyField
+         └─ control  Choose workpath  (cddOperationControl)  is a ux.control
+            ├─ drawnBy  → OperationForm
+            └─ interaction  Choose the workpath  (cddOperationInteraction)  is a ux.interaction
+               ├─ when   → When "the Person chooses src/visits as pet-visits' workpath"
+               ├─ thens  → Then "the areas dialog shows pet-visits' workpath as src/visits"
+               └─ invokes  → Session.choose_workpath  (cddAgenticOperation)
+```
+
 
 ## What the hierarchy needs from the schema
 
