@@ -1,65 +1,46 @@
-# The two hand-written types of the CDD tool schema, filled in from code that exists today: the Stories practice's
-# web package. Session has neither, so session.yaml leaves them empty; this example shows only them and what they
-# reach. Entries are written as in session.yaml: refines is the Clean Engineering node, adds is the overlay.
-#
-# Read from the code on 2026-12-18. One entry differs from the schema, and says so where it does.
+# The two hand-written types of the CDD tool schema, from code that exists today, as one hierarchy written the way
+# session.yaml is: the root is the practice module, and each node sits under the node it extends, wraps or holds.
+# Only the branch that reaches the hand-written client and view is followed. Read from the code on 2026-12-18.
 
-cddHandWrittenView:
-  refines:
-    operation:                              # a function
-      id: cdd_guidance.practices.stories.web.story_ui.StoryCard
-      name: StoryCard
-      parameters: [props: StoryCardProps]
-      returnType: ReactNode
-      invokes: [StoriesNodeViewGenerated, useChosen, useOnMap]
-  adds:
-    path: cdd_guidance/practices/stories/web/story_ui/story-card-view.tsx
-    isGenerated: false
-    wraps: StoriesNodeViewGenerated         # <StoriesNodeViewGenerated node={...} kind="story">{(edited) => ...}</...>
-    shows: StoryMapClient
-    usedBy: [story-hierarchy]               # cdd_guidance/practices/stories/web/story_ui/story-hierarchy.tsx, which the Story UI app draws
+cdd_guidance.practices.stories:
+  type: cddDomainModule
+  is: module
+  path: cdd_guidance/practices/stories/
+  domainClasses:
 
-cddGeneratedView:
-  refines:
-    operation:
-      id: cdd_guidance.practices.stories.web.generated.StoriesNodeViewGenerated
-      name: StoriesNodeViewGenerated
-      parameters: [props: PracticeNodeViewProps]
-      returnType: ReactNode
-  adds:
-    path: cdd_guidance/practices/stories/web/generated/stories-node-view.tsx
-    isGenerated: true
+    StoryMap:
+      type: cddDomainClass
+      is: class
+      toolset: story-map
+      generates:
+        StoryMap:
+          type: cddGeneratedModel
+          is: class
+          path: cdd_guidance/practices/stories/web/generated/model/story-map.ts
+          extendedBy:
+            StoryMapClientGenerated:
+              type: cddGeneratedClient
+              is: class
+              heldBy:                         # DIFFERS from the schema, which says extendedBy (baseClass: cddGeneratedClient)
+                StoryMapClient:
+                  type: cddHandWrittenClient
+                  is: class
+                  isGenerated: false
+                  path: cdd_guidance/practices/stories/web/story-map-client.ts
+                  baseClass:
+                    RootShownWhole: {type: cddBaseComponent, is: class, installedAs: "@cdd/harness/graph/root-shown-whole"}
+                  usedBy: -> story_ui         # panel/apps/story_ui
 
-cddHandWrittenClient:
-  refines:
-    class:
-      id: cdd_guidance.practices.stories.web.StoryMapClient
-      name: StoryMapClient
-      belongsTo: cdd_guidance.practices.stories.web
-      baseClass: RootShownWhole             # DIFFERS from the schema, which asks for baseClass: cddGeneratedClient.
-                                            # Today it extends the base component RootShownWhole<StoryMapData, StoryMapClientGenerated>
-                                            # and makes the generated client itself (clientOf, unread): it holds one, it is not one.
-      dependsOn: [StoryMapClientGenerated, SessionClientGenerated, EpicEdits, IncrementEdits]
-  adds:
-    path: cdd_guidance/practices/stories/web/story-map-client.ts
-    isGenerated: false
-    usedBy: [story_ui]                      # panel/apps/story_ui
-
-cddGeneratedClient:
-  refines:
-    class:
-      id: cdd_guidance.practices.stories.web.generated.model.StoryMapClientGenerated
-      name: StoryMapClientGenerated
-      baseClass: StoryMap                   # the generated model
-  adds:
-    path: cdd_guidance/practices/stories/web/generated/model/story-map.ts
-    isGenerated: true
-
-cddBaseComponent:
-  refines:
-    class:
-      id: harness.installation.templates.typescript.harness.graph.RootShownWhole
-      name: RootShownWhole
-  adds:
-    path: harness/installation/templates/typescript/harness/graph/root-shown-whole.ts
-    installedAs: "@cdd/harness/graph/root-shown-whole"
+  generates:                                  # generated once for the practice, for every node type of it
+    StoriesNodeViewGenerated:
+      type: cddGeneratedView
+      is: operation
+      path: cdd_guidance/practices/stories/web/generated/stories-node-view.tsx
+      wrappedBy:
+        StoryCard:
+          type: cddHandWrittenView
+          is: operation
+          isGenerated: false
+          path: cdd_guidance/practices/stories/web/story_ui/story-card-view.tsx
+          shows: -> StoryMapClient
+          drawnBy: -> story_ui                # through story-hierarchy.tsx
