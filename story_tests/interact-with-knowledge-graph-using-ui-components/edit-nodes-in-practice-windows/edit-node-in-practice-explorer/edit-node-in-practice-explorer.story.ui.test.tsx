@@ -12,11 +12,11 @@
  * Story: Edit Node In Practice Explorer (.context/story-map.md, Edit Nodes In Practice Windows).
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
-import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits'
+import { DrawnEdits, type PageSending, type Saving } from '@cdd/harness/graph/drawn-edits'
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph'
 import { SavingView } from '@cdd/harness/graph/node-edits-views'
 
@@ -265,10 +265,10 @@ class FollowedSession {
 function FollowingKnowledgeGraph({ session }: { session: SessionClientGenerated }) {
   const status = useLoadStatus()
   const source = useMemo(() => ({ session, paths: [STORY_MAP] }), [session])
-  const filter = useExplorerFilter(status, '{}', source)
+  // Every practice and no pattern on, as the guidance panel answers them; the base reads the trees once they are known.
+  const filter = useExplorerFilter(status, '{}', source, undefined as unknown as PageSending<ExplorerTrees>, '', [], '')
   const changes = useMemo(() => new GraphChangesFollowed(() => session, () => undefined), [session])
   useGraphChangesFollowed(changes, filter)
-  useEffect(() => void filter.showAgain(), [])
   return (
     <section aria-label="Knowledge Graph Explorer">
       <GraphView trees={filter.trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={(nodeId) => filter.openBranch(nodeId)} editing={{ views: NODE_VIEWS, api: new StoryMapServer(), sending: filter }} />

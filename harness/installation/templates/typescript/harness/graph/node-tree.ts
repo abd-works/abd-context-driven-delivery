@@ -23,8 +23,9 @@ export interface TreeReads {
 
 // What the trees shown were read with, which a branch opened later is read with too, and what else the session's answer
 // depends on (answeredFor), such as the areas and patterns it lays over its graph: never sent, but a change of it reads
-// the trees again.
-export type TreeReadWith = { filter: Record<string, unknown>; paths: string[]; answeredFor?: string };
+// the trees again; and the practices the trees are to hold (practices): never sent either, but a practice turned on that
+// the trees neither hold nor were read for reads them again, while one turned off, or on again, is kept to in the page.
+export type TreeReadWith = { filter: Record<string, unknown>; paths: string[]; answeredFor?: string; practices?: string[] };
 
 // Whether a whole read of the trees is out, and each step the cdd server reported for it, newest last.
 export type TreeReadProgress = { isReading: boolean; log: string[] };
@@ -85,6 +86,10 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // nothing, and keeps each edit of the graph it missed to read the entries it changed once it shows again.
   #isShown: () => boolean = () => true;
   #wasShown = true;
+  // What the pane counts on the trees, as it says (countedBy), and as it was at the last check: a change of it alone
+  // reads the counts again, never the trees.
+  #counted: (() => string) | null = null;
+  #lastCounted = '';
   // The edits of the graph the pane missed while hidden, each numbered as it came (#editsSeen), and the number of the last
   // that could not say which nodes changed (0: none): a whole read lets go only those that came before it asked the
   // session, since it holds none of those after (sixth judge of card 17d7688e8ff0, fault 2). Each names its node by the
@@ -144,26 +149,49 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     this.#wasShown = isShown();
   }
 
+  // The pane says what it counts on the trees, such as the rules the guidance panel counts, as it has it at each call; a
+  // pane that never says counts nothing that changes. Said again, as a pane drawn again says it, it keeps what was
+  // counted at the last check.
+  countedBy(counted: () => string): void {
+    if (this.#counted === null) this.#lastCounted = counted();
+    this.#counted = counted;
+  }
+
   // The pane follows each whole read's progress: while one is out, the cdd server's newest step is asked for every so
   // often and shown with the steps before it; shown once more, as read no longer, when the last read lands.
   progressFrom(api: CddApi, shown: (reading: TreeReadProgress) => void, every = PROGRESS_EVERY): void {
     this.#progress = { api, shown, every };
   }
 
-  // What the pane wants, or whether it is shown, may have changed: a hidden pane reads nothing; a shown one reads the
-  // trees whole for a want they were not read for and do not hold, and, shown again, reads again only the entries the
-  // edits it missed changed. A want changed while a read is out is read by that read (readWanted).
+  // What the pane wants, what it counts, or whether it is shown, may have changed: a hidden pane reads nothing; a shown one
+  // reads nothing while it has wanted nothing yet, reads the trees whole for a want they were not read for and do not
+  // hold, and, shown again, reads again only the entries the edits it missed changed. A change of what it counts alone
+  // reads the counts again, once the reads out land, or once the first read lands. A want changed while a read is out is
+  // read by that read (readWanted).
   wantChecked(): void {
     const isShown = this.#isShown();
     const isShownAgain = isShown && !this.#wasShown;
     this.#wasShown = isShown;
+    const isCountChanged = this.#isCountChanged();
     if (isShownAgain && this.#out > 0) this.#shownAgainOwed = true;
+    if (isCountChanged && (!this.#hasRead || this.#out > 0 || !isShown)) this.owesCounts();
     if (!isShown || this.#out > 0) return;
     if (isShownAgain && this.drawn.hasDroppedPlaces) return void this.readWhole();
-    const key = keyOf(this.#wanted());
+    const wanted = this.#wanted();
+    if (wanted === null && !this.#hasRead) return;
+    const key = keyOf(wanted);
     if (key !== this.#readKey && !(this.#readKey !== null && this.holdsWanted)) return void this.readWhole();
     this.#readKey = key;
     if (isShownAgain) void this.#readMissed();
+    if (this.#hasRead && (isCountChanged || (isShownAgain && this.#countsOwed))) void this.countAgain();
+  }
+
+  // Whether what the pane counts changed since the last check.
+  #isCountChanged(): boolean {
+    const counted = this.#counted?.() ?? '';
+    const isChanged = counted !== this.#lastCounted;
+    this.#lastCounted = counted;
+    return isChanged;
   }
 
   // The entries the edits missed while hidden changed, read again, each once.
@@ -244,11 +272,14 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   }
 
   // Whether the trees held already have every node of what the pane wants now: read for the same files and with the
-  // same filter but for the node types, which held every type or each of the types wanted.
+  // same filter but for the node types, which held every type or each of the types wanted, and holding, or read for,
+  // each practice wanted.
   get holdsWanted(): boolean {
     const held = this.#shown;
     const wanted = this.#wanted();
     if (!held || !wanted || held.answeredFor !== wanted.answeredFor || held.paths.join('\n') !== wanted.paths.join('\n') || !isSameBesideTypes(held.filter, wanted.filter)) return false;
+    const turnedOn = (wanted.practices ?? []).filter((practice) => !(held.practices ?? []).includes(practice));
+    if (!this.holdsPractices(turnedOn)) return false;
     const heldTypes = typesOf(held.filter);
     const wantedTypes = typesOf(wanted.filter);
     return heldTypes.length === 0 || (wantedTypes.length > 0 && wantedTypes.every((type) => heldTypes.includes(type)));
@@ -597,7 +628,7 @@ function sortedKeys(filter: Record<string, unknown>): [string, unknown][] {
 
 // A want as one text, so a want asked again with the same filter and files is the same want.
 function keyOf(wanted: TreeReadWith | null): string {
-  return wanted ? `${JSON.stringify(wanted.filter)}\n${wanted.paths.join('\n')}\n${wanted.answeredFor ?? ''}` : 'null';
+  return wanted ? `${JSON.stringify(wanted.filter)}\n${wanted.paths.join('\n')}\n${wanted.answeredFor ?? ''}\n${(wanted.practices ?? []).join(',')}` : 'null';
 }
 
 function reasonOf(cause: unknown): string {

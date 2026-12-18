@@ -268,6 +268,72 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
       await settled();
       expect(reads.asked.filter((asked) => asked === 'graph_trees')).toEqual(['graph_trees', 'graph_trees']);
     });
+
+    // Card 17d7688e8ff0, sixth judge's fault 3: the Knowledge Graph's own deciding moves into the base, so the base's
+    // check reads the counts, waits for the pane's first want and reads a practice turned on that the trees lack.
+    it('should read nothing while the pane wants nothing yet, such as before the guidance panel answered', async () => {
+      const reads = new FakeReads();
+      const { tree, whole } = treeWanting(reads, { current: null });
+      tree.wantChecked();
+      await settled();
+      expect([reads.asked, whole.count, tree.hasRead]).toEqual([[], 0, false]);
+    });
+
+    it('should read again only the counts for a change of what the pane counts, never the trees', async () => {
+      const reads = new FakeReads();
+      const counted = { current: 'rules a' };
+      const { tree } = treeWanting(reads, { current: STORIES });
+      tree.countedBy(() => counted.current);
+      tree.wantChecked();
+      await settled();
+      counted.current = 'rules b';
+      tree.wantChecked();
+      await settled();
+      expect(reads.asked.map((asked) => asked.split(' ')[0])).toEqual(['graph_trees', 'graph_violation_totals']);
+    });
+
+    it('should read the counts once the read out lands, for a change of what the pane counts while it was out', async () => {
+      const reads = new HeldReads();
+      const counted = { current: 'rules a' };
+      const { tree } = treeWanting(reads, { current: STORIES });
+      tree.countedBy(() => counted.current);
+      tree.wantChecked();
+      await settled();
+      counted.current = 'rules b';
+      tree.wantChecked();
+      await settled();
+      expect(reads.asked).toEqual(['graph_trees']);
+      reads.out.shift()!();
+      await settled();
+      await settled();
+      expect(reads.asked.map((asked) => asked.split(' ')[0])).toEqual(['graph_trees', 'graph_violation_totals']);
+    });
+
+    it('should read the trees whole for a practice turned on that the trees do not hold, though the filter is the same', async () => {
+      const reads = new FakeReads();
+      const want = { current: { ...STORIES, practices: ['stories'] } as TreeReadWith | null };
+      const { tree } = treeWanting(reads, want);
+      tree.wantChecked();
+      await settled();
+      want.current = { ...STORIES, practices: ['stories', 'ux'] };
+      tree.wantChecked();
+      await settled();
+      expect(reads.asked.filter((asked) => asked === 'graph_trees')).toEqual(['graph_trees', 'graph_trees']);
+    });
+
+    it('should read nothing for a practice turned off, or turned on again while the trees hold it or were read for it', async () => {
+      const reads = new FakeReads();
+      const want = { current: { ...STORIES, practices: ['stories', 'ux'] } as TreeReadWith | null };
+      const { tree } = treeWanting(reads, want);
+      tree.wantChecked();
+      await settled();
+      for (const practices of [['ux'], [], ['stories'], ['stories', 'ux']]) {
+        want.current = { ...STORIES, practices };
+        tree.wantChecked();
+        await settled();
+      }
+      expect(reads.asked).toEqual(['graph_trees']);
+    });
   });
 
   describe('a pane hidden and shown again', () => {

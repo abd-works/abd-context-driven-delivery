@@ -39,8 +39,8 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
   const status = useLoadStatus();
   useServerProgress(status);
   const practices = practicesOn === null ? null : practicesOn.split(',').filter(Boolean);
-  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, edits, rulesCounted ?? '', practices);
-  const graph = useGraphLoad(filter, status, practices === null || patternsOn === null ? null : { practices, patterns: patternsOn });
+  const filter = useExplorerFilter(status, nodeFilter, { session, paths }, edits, rulesCounted ?? '', practices, patternsOn);
+  const graph = useGraphLoad(filter, status);
   const following = useWindowFollowing(filter, nodes, session);
   // An edit made anywhere, such as by a chat, reads again the entries it changed, through the page's one following of
   // the graph's changes (changes), which the File Explorer's graph list joins too.

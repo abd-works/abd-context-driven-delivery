@@ -29,11 +29,12 @@ const PAGE_FILES = ['src'];
 
 // The Knowledge Graph app beside the Content Viewer and the Node Editor, as the guidance page draws them: a node chosen
 // in the one shows in the others. showEditor stands for the page turning the Node Editor on.
-function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', rulesCounted = '', rulesShown = true, paths = PAGE_FILES, showEditor = () => undefined }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; rulesCounted?: string; rulesShown?: boolean; paths?: string[]; showEditor?: () => void }) {
+// isGraphOn stands for the Knowledge Graph's pane turned on or off, which PanesView draws only while it is on.
+function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', rulesCounted = '', rulesShown = true, paths = PAGE_FILES, showEditor = () => undefined, isGraphOn = true }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; rulesCounted?: string; rulesShown?: boolean; paths?: string[]; showEditor?: () => void; isGraphOn?: boolean }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, showEditor));
   return (
     <>
-      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesCounted={rulesCounted} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} edits={files.edits} changes={files.changes} session={files.session} paths={paths} />
+      {isGraphOn && <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesCounted={rulesCounted} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} edits={files.edits} changes={files.changes} session={files.session} paths={paths} />}
       <ContentViewerPane page={files} />
       <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />
     </>
@@ -1494,6 +1495,51 @@ describe('the Knowledge Graph while a chat edits the session\'s graph', () => {
     await act(async () => notice({ position: 4, changed: [{ practice: '', path: 'onboard/create-account/create-account', path_after: null }] }));
     await screen.findByText('Sign in');
     expect(screen.queryByText('Create account')).toBeNull();
+  });
+});
+
+// Card 17d7688e8ff0, sixth judge's fault 3: when the Knowledge Graph reads is the base's (NodeTree.wantChecked), as the
+// File Explorer's graph list's is.
+describe('the Knowledge Graph reading when the base decides', () => {
+  const treesRead = () => calls.filter((call) => call.operation === 'graph_trees').length;
+
+  it('should read nothing until the guidance panel has answered its practices and patterns, then the trees once', async () => {
+    const { rerender } = render(<PanesOfPage practicesOn={null} patternsOn={null} />);
+    await new Promise((settled) => setTimeout(settled, 20));
+    expect(treesRead()).toBe(0);
+    rerender(<PanesOfPage practicesOn="clean_engineering" patternsOn="" />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    expect(treesRead()).toBe(1);
+  });
+
+  it('should read the trees again when the patterns laid over the graph change', async () => {
+    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" patternsOn="" />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    rerender(<PanesOfPage practicesOn="clean_engineering" patternsOn="cdd_architecture" />);
+    await waitFor(() => expect(treesRead()).toBe(2));
+  });
+
+  it('should read again only the counts when what the guidance panel counts changes, never the trees', async () => {
+    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" rulesCounted="rules a" />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    calls.length = 0;
+    rerender(<PanesOfPage practicesOn="clean_engineering" rulesCounted="rules b" />);
+    await waitFor(() => expect(calls.some((call) => call.operation === 'graph_violation_totals')).toBe(true));
+    expect(treesRead()).toBe(0);
+  });
+
+  it('should read nothing for an edit a chat makes once the pane is turned off', async () => {
+    let notice: (answer: unknown) => void = () => undefined;
+    const waits = () => calls.filter((call) => call.operation === 'graph_changes_after').length;
+    answeredInstead.set('graph_changes_after', (body) => ((body.position as number) < 0 ? { position: 3, changed: [] } : waits() === 2 ? new Promise((resolve) => (notice = resolve)) : new Promise(() => undefined)));
+    const { rerender } = render(<PanesOfPage practicesOn="stories" />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    await waitFor(() => expect(waits()).toBe(2));
+    rerender(<PanesOfPage practicesOn="stories" isGraphOn={false} />);
+    calls.length = 0;
+    await act(async () => notice({ position: 4, changed: [{ practice: 'stories', path: 'onboard', path_after: 'onboarding' }] }));
+    await new Promise((settled) => setTimeout(settled, 20));
+    expect(calls.filter((call) => call.operation === 'graph_branch' || call.operation === 'graph_trees')).toEqual([]);
   });
 });
 

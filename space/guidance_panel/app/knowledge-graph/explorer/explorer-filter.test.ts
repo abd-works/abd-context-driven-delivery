@@ -37,7 +37,9 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     tree,
     panelFilter: { current: JSON.stringify(chosen) },
     source: { current: { session, paths: SHOWN.paths } },
-    practicesOn: { current: null },
+    practicesOn: { current: [] },
+    patternsOn: { current: '' },
+    rulesCounted: { current: '' },
     view: { current: null },
     status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,
   });

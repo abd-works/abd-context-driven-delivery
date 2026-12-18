@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject } from 'react';
+import { useRef, type MutableRefObject } from 'react';
 import type { ExplorerFilter } from './explorer-filter';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { api, failures } from '../graph/graph-page';
@@ -42,24 +42,10 @@ export class GraphLoad {
   }
 }
 
-// loadedFor names the practices and the patterns the guidance panel has on, null until it has read them: the graph holds
-// those only, so it loads once they are read and again when they change, but for practices turned off, or turned on
-// again while the trees still hold them, which the tree hides and shows in the page with no read (card 23e0d20ab2a5).
-// Nothing else loads it again: an edit moves the change log, which the tree follows entry by entry (graph-changes.ts),
-// and a choice in the guidance panel moves its version, which changes what the pane is given; a return to the window
-// reads nothing (card e7d15976627e).
-export function useGraphLoad(filter: ExplorerFilter, status: LoadStatus, loadedFor: { practices: string[]; patterns: string } | null): GraphLoad {
-  const loader = new GraphLoad(useRef(0), status, filter);
-  const last = useRef<string | null>(null);
-  const lastPatterns = useRef<string | null>(null);
-  const key = loadedFor === null ? null : `${loadedFor.practices.join(',')};${loadedFor.patterns}`;
-  // React.StrictMode runs this effect twice on the same component, and the graph loads once.
-  useEffect(() => {
-    if (loadedFor === null || last.current === key) return;
-    const isShownInPage = lastPatterns.current === loadedFor.patterns && filter.tree.holdsPractices(loadedFor.practices);
-    last.current = key;
-    lastPatterns.current = loadedFor.patterns;
-    if (!isShownInPage) void loader.load();
-  }, [key]);
-  return loader;
+// The pane's Force reload: the trees read whole again when the person asks. When else they are read, on opening and
+// for a change of the guidance panel's practices, patterns or filter, the base decides (NodeTree.wantChecked); an edit
+// moves the change log, which the tree follows entry by entry (GraphChangesFollowed); a return to the window reads
+// nothing (card e7d15976627e).
+export function useGraphLoad(filter: ExplorerFilter, status: LoadStatus): GraphLoad {
+  return new GraphLoad(useRef(0), status, filter);
 }
