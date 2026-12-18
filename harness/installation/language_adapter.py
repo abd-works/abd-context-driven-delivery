@@ -66,6 +66,9 @@ _OPEN_NODES_FILE = f"{_NODE_EDITS_FOLDER}/open-nodes.ts"
 # Reordering a node among its siblings by dragging it, the same for every tree of nodes (siblingDragHandlers, dropLastZone,
 # dropCommitted, insertedBefore); how a page shows the drag is handed in.
 _SIBLING_DRAG_FILE = f"{_NODE_EDITS_FOLDER}/sibling-drag.ts"
+# Reading the root a page shows whole, such as the Story UI's story map: when it is read, in turn, joined to the page's
+# following of the graph, and read again until it holds an edit made elsewhere (useRootReading).
+_ROOT_READING_FILE = f"{_NODE_EDITS_FOLDER}/root-reading.ts"
 _GRAPH_CHANGES_FOLLOWED_FILE = f"{_NODE_EDITS_FOLDER}/graph-changes-followed.ts"
 _NODE_VIEW = "NodeView"
 # What a page's + calls the sibling a child goes before, as ChildKind.edit takes it, sent as the argument its tool's
@@ -1542,7 +1545,7 @@ class LanguageAdapters(InstallPlace):
                 named[_FILES_FILE] = self._file_views(peer)
         if any(peer.node_kind for peer in peers.values()):
             named[_NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
-            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _SIBLING_DRAG_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
+            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _SIBLING_DRAG_FILE, _ROOT_READING_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
         named.update(self._practice_kinds(peers))
         for practice, folder in self._practice_folders(peers).items():
             kept = self._kept_view_parts(practice, folder)

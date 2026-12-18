@@ -150,6 +150,20 @@ export class StoryMapClient {
     return this.#client
   }
 
+  // Where the change log stood, the session and the practice the map was read at, as the base's reading of a page's
+  // root joins the graph's following by them (RootShown).
+  get position(): number {
+    return this.#client.position
+  }
+
+  get session(): string {
+    return this.#client.formats.session_file
+  }
+
+  get practice(): string {
+    return this.shown.practice
+  }
+
   // A view subscribes here so it draws the map again each time an answer or an edit changes what it shows.
   onChanged(listener: () => void): () => void {
     this.#listeners.add(listener)

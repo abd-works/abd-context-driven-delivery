@@ -9,7 +9,6 @@ import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-view
 import { BEING_NAMED, isBeingNamed, NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 
-import { ReadInTurn } from '@cdd/cdd-browser-api';
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { AddedButNotPlaced, StoryMapClient, type Answer } from './story-map-client';
 import { EnteredEdits, isNewEntry, onMap } from './story-map-entered-edits';
@@ -29,7 +28,8 @@ import { canMoveUnder, delivers, epicsShown, incrementOf, newStep } from './stor
 import { addedAfter, headedBy, holderOf, shownAdded, type AddingWithout } from '@practices/stories/web/stories-on-the-map';
 import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
-import { EditsMadeElsewhere, GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
+import { GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
+import { useRootReading, type RootRead, type RootReadCalls } from '@cdd/harness/graph/root-reading';
 import { SessionClientGenerated, type ChangedNodeData } from '@cdd/space/session/session';
 import {
   AcceptanceTestsView,
@@ -99,17 +99,6 @@ import {
   UnassignedLabel,
 } from '@practices/stories/web/story_ui';
 
-// The page reads its map whole again this long after its last read answered, though no edit the graph's change log told
-// of named it: only for what the log never tells, a story-map file changed by hand and, on a page with no file, another
-// session opened in the project. Every node edit, a chat's among them, reaches the page through the graph's following at
-// once (card 17d7688e8ff0, B2): the read every two seconds it replaces asked for the whole map, 1.11 MB on this
-// repository, thirty times a minute, and each waited 30 s and was refused while other chats' edits held the graph. A read
-// that failed, as when the cdd server was down or the map was catching up with edits, is read again after 2 s, then
-// after longer waits (ReadInTurn), so the map shows by itself once the server can answer.
-const READ_FOR_HAND_EDITS_MILLISECONDS = 60_000;
-// How often a read owed for an edit made elsewhere looks again whether the page's own edits have answered.
-const READ_OWED_LOOKS_MILLISECONDS = 250;
-
 // How the page is told the edits of its session's graph: the page framing it hands on its one following of the graph,
 // as the Graph app does; a page opened alone follows the session of the map it shows itself, with one call held open.
 export type ChangesFollowing = (api: StoryMapApi, session: string, failed: (reason: string, doing: string) => void) => GraphChangesJoined<ChangedNodeData>;
@@ -152,137 +141,18 @@ function useNaming(): Naming {
   return naming;
 }
 
-// What a page's reads and edits share, made once for its failures: the calls it makes, where their failures go,
-// whether an edit is under way, the refusal the api met last, and what the page repeats once the server answers again.
-interface StoryMapPageCalls {
-  api: StoryMapApi;
-  failures: StoryMapFailures;
-  editing: React.MutableRefObject<boolean>;
-  refusal: React.MutableRefObject<string | null>;
-  serverAnswered: React.MutableRefObject<() => void>;
-  // What the person typed in every refused edit on the page's node views, let go together once the failure is dismissed.
+// What a page's reads and edits share, made once for its failures (RootReadCalls), with what the person typed in every
+// refused edit on the page's node views, let go together once the failure is dismissed.
+interface StoryMapPageCalls extends RootReadCalls<StoryMapApi> {
   refusedEntries: RefusedEntries;
 }
 
-// The map the page shows, read when the page opens, again once the graph's following tells of an edit of a Stories node
-// the page did not draw itself (StoryMapClient.madeHere), and again READ_FOR_HAND_EDITS_MILLISECONDS after the last read
-// that answered for what the change log never tells, or after a growing wait after one that failed. Every read is made in
-// turn (ReadInTurn): one is out at a time, one asked for meanwhile is owed and one follows however many asked, and none
-// starts while an edit is under way. A read of the file already shown is taken on by the client the views hold. A read
-// that fails shows its failure, which Retry reads again for; the next read that answers takes it away and tells the page
-// the server answers again.
-function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, following: ChangesFollowing | null) {
-  const [client, setClient] = useState<StoryMapClient | null>(null);
-  const [failedRead, setFailedRead] = useState<string | null>(null);
-  const [catchingUp, setCatchingUp] = useState<string | null>(null);
-  // The page's one following of the graph, joined for the map's session, which what the canvas reads beside the map,
-  // the scenarios of a story opened, joins too; none before the map is read, or with no following.
-  const [followed, setFollowed] = useState<GraphChangesJoined<ChangedNodeData> | null>(null);
-  const readAgain = useRef<() => void>(() => {});
-  useEffect(() => {
-    const { api, failures, editing, refusal, serverAnswered } = calls;
-    let stopped = false;
-    let held: StoryMapClient | null = null;
-    let failed: string | null = null;
-    // Whether the last read answered with a map; false while no read has, or since the last read failed.
-    let hasAnswered = false;
-    // What the next read is for, as its failure says: what asked for it last, or the page's own wait when nothing did.
-    let doing: string | null = null;
-    // The last position of the change log the following told of an edit made elsewhere: a map answered from before it,
-    // as the server answers while that edit still holds the graph, is read again after a short wait (ReadInTurn) until
-    // a map holds it (StoryMap.position); -1 while none is told, and once the log went back.
-    let wanted = -1;
-    const failedWith = (failure: string | null) => { failed = failure; setFailedRead(failure); };
-    const answered = () => {
-      hasAnswered = true;
-      if (failed && failures.shown === failed) failures.dismiss();
-      if (failed) failedWith(null);
-      serverAnswered.current();
-    };
-    // Each read is numbered as it starts and read by a client of its own, so one begun before an edit and answered
-    // after it is dropped rather than drawn over the edit's answer (StoryMapClient.takeOn).
-    const readOnce = async (): Promise<boolean> => {
-      refusal.current = null;
-      const started = held?.readStarting();
-      const next = file ? await new StoryMapClient(api, null, file).show() : await StoryMapClient.inOpenSession(api);
-      if (stopped) return false;
-      setCatchingUp(api.catchingUp);
-      if (!next) {
-        hasAnswered = false;
-        if (refusal.current) failedWith(refusal.current);
-        return false;
-      }
-      answered();
-      followed(next);
-      if (held && held.file === next.file) held.takeOn(next, started);
-      else {
-        held = next;
-        setClient(next);
-      }
-      if (next.client.position >= wanted) return true;
-      doing = 'Reading the story map again until it holds an edit made elsewhere';
-      return false;
-    };
-    const readReporting = async (): Promise<boolean> => {
-      while (editing.current && !stopped) await new Promise((resume) => setTimeout(resume, READ_OWED_LOOKS_MILLISECONDS));
-      const context = doing ?? (hasAnswered ? 'Reading the story map again for a file changed by hand' : 'Reading the story map again after a read that failed');
-      doing = null;
-      try {
-        return await readOnce();
-      } catch (thrown) {
-        hasAnswered = false;
-        failures.failWith(thrown, context);
-        failedWith(failures.shown);
-        return false;
-      }
-    };
-    const reads = new ReadInTurn(readReporting, READ_FOR_HAND_EDITS_MILLISECONDS);
-    const readFor = (context: string): Promise<boolean> => {
-      doing = context;
-      return reads.asked();
-    };
-    // The edits the graph's following tells of, weighed once the page's own edits have answered: one made elsewhere of
-    // a node of the map's practice has the map read again until a map holds it.
-    const shown = new EditsMadeElsewhere<ChangedNodeData>({
-      shows: (node) => node.practice === held?.shown.practice,
-      get madeHere() { return held?.madeHere ?? null; },
-      get isSaving() { return editing.current || (held?.isSavingAny ?? false); },
-      readAgain: (upTo) => {
-        wanted = Math.max(wanted, upTo);
-        void readFor('Reading the story map again after an edit made elsewhere');
-      },
-      wentBack: () => { wanted = -1; },
-    });
-    // The following's call held open failed, as when the cdd server went down: the map is read at once, so the page
-    // shows the failure a read meets, with Retry, and reads again until it answers; a read that answers leaves the
-    // following's own failure to be told.
-    const followingFailed = (reason: string, doingThen: string) => {
-      hasAnswered = false;
-      void readFor(doingThen).then((isRead) => { if (isRead) failures.fail(reason, doingThen); });
-    };
-    // The graph's following of the session the map shown is in, joined once the map is read and joined again for
-    // another session's map.
-    let joined: { session: string; leave: () => void } | null = null;
-    const followed = (map: StoryMapClient) => {
-      const session = map.client.formats.session_file;
-      if (!following || joined?.session === session) return;
-      joined?.leave();
-      // Joined at the position the map was read at, so an edit made between the read and the join is told (F1).
-      const followedNow = following(api, session, followingFailed);
-      joined = { session, ...followedNow.join(shown, map.client.position) };
-      setFollowed(followedNow);
-    };
-    void readFor('Opening the story map in the Story UI');
-    readAgain.current = () => void readFor('Reading the story map again from Retry');
-    return () => {
-      stopped = true;
-      reads.stop();
-      shown.stop();
-      joined?.leave();
-    };
-  }, [calls, file, following]);
-  return { client, failedRead, catchingUp, followed, readAgain: () => readAgain.current() };
-}
+// How the Story UI reads its map: the file its link names, else the story map of the session open in the project.
+const STORY_MAP_READ: RootRead<StoryMapApi, StoryMapClient> = {
+  read: (api, file) => (file ? new StoryMapClient(api, null, file).show() : StoryMapClient.inOpenSession(api)),
+  what: 'the story map',
+  page: 'the Story UI',
+};
 
 // The change saved on the map, shown again first when showFirst, as a Retry asks: a change names its nodes by path, so
 // repeating it on the map shown again saves it.
@@ -353,7 +223,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures,
     return { api: new StoryMapApi(refused), failures, editing, refusal, serverAnswered, refusedEntries: new RefusedEntries() };
   }, [failures]);
   const { api } = calls;
-  const { client, failedRead, catchingUp, followed, readAgain } = useStoryMapReading(file, calls, following);
+  const { root: client, failedRead, catchingUp, followed, readAgain } = useRootReading(file, calls, STORY_MAP_READ, following);
   const { edit, retryOf, repeatOnceServerAnswers } = useStoryMapEdit(client, calls);
   useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
   // Every failure shown has a Retry: a refused edit saves again, a failed read reads again.
