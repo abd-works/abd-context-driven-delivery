@@ -106,7 +106,7 @@ cddDomainClass:
   languageAdapter: typescript
   identity: [session_file]
   belongsTo: space/session
-  buildsOn: [SessionLogTools]
+  extends: [SessionLogTools]
   operations: [show, choose_workpath, close]
   dataFields: [title]
   generates: [useSession, SessionViewGenerated, SessionClientGenerated, Session, SessionEdits, sessionRoutes, SessionAdapter]

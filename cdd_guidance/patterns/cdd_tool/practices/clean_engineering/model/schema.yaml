@@ -224,7 +224,7 @@ cddDomainClass:
   - languageAdapter?: string
   - identity?: [string]
   - belongsTo: cddDomainModule | module | package [1]
-  - buildsOn: cddSharedBase [0..*]
+  - extends: cddSharedBase [0..*]
   - operations: cddAgenticOperation | cddAgenticInstructions [1..*]
   - dataFields: cddDataField [0..*]
   - generates: cddGeneratedViewState | cddGeneratedView | cddGeneratedClient | cddGeneratedModel | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedAdapter [0..*]
@@ -243,7 +243,7 @@ cddSharedBase:
   - name: string
   - operations: cddAgenticOperation | cddAgenticInstructions [1..*]
   where:
-    - it publishes no tool under its own name; each class built on it publishes its operations under that class's
+    - it publishes no tool under its own name; each cddDomainClass that extends it, by Python inheritance, publishes its operations under that class's
       toolset, as SessionLogTools gives Session its mark_loop and append_log tools
 
 cddAgenticOperation:
