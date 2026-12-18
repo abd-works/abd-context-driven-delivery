@@ -1,9 +1,9 @@
+import { BrowserApi, CallingAgain, isUnanswered, type Reached } from '@cdd/cdd-browser-api';
 import { REPEATABLE_ROUTES } from '@cdd/cdd-repeatable-routes';
-import { CddCallRefused, PROJECT_HEADER, projectOfPage, type CddApi } from '@cdd/cdd-shared';
+import { CddCallRefused, projectOfPage } from '@cdd/cdd-shared';
 
 import { BUILD_HEADER, CUT_OFF_HEADER, PAGE_BUILD } from './answer-headers';
 
-const API_ROOT = '/api';
 // What the page's server answers a call it refused with (server.ts): the request, or the tool, would not take it.
 const REFUSED = 400;
 
@@ -29,8 +29,6 @@ const pageAddress = (): string => globalThis.location?.origin ?? "this page's ad
 // server closed an idle connection, and the rest wait out a restart, as app.open stops the app's server and starts it
 // again, which takes a few seconds; about 8 seconds in all, so a server that is not coming back is said within 10.
 export const RESTART_WAITS_MS = [0, 250, 500, 750, 1000, 1500, 2000, 2000];
-
-const paused = (ms: number): Promise<void> => new Promise((resume) => setTimeout(resume, ms));
 
 // What a page says once a newer build of its server answers it: the page still runs the older build's code, which may
 // call routes the newer one changed, so only a reload makes the two agree.
@@ -73,23 +71,28 @@ const READS = [...PAGE_SERVER_READS, ...REPEATABLE_ROUTES].map((route) => new Re
 const isRead = (path: string): boolean => READS.some((read) => read.test(path));
 // An answer the web server marks as cut off by the cdd server's restart (answer-headers.ts).
 const isCutOff = (response: Response): boolean => Boolean(response.headers?.get(CUT_OFF_HEADER));
+// A read that got no answer, or that the cdd server cut off, is sent again after each wait of RESTART_WAITS_MS: at once,
+// as a browser does for a GET when the server closed the idle connection as it was sent, then through the few seconds a
+// restart takes. Only a read is sent again: an edit whose answer was lost may already have run, and running it twice
+// would make the change twice.
+const READ_SENT_THROUGH_RESTART = new CallingAgain(
+  (path, met) => isRead(path) && (isUnanswered(met) || isCutOff(met.response)),
+  CallingAgain.atWaits(RESTART_WAITS_MS),
+);
 
 // build is the build of the server the page was loaded from (answer-headers.ts); pause waits between the sends of a read.
 export type PageApiOptions = { build?: string; pause?: (ms: number) => Promise<void> };
 
-export class PageApi implements CddApi {
-  private openProject: string;
+export class PageApi extends BrowserApi {
   private readonly build: string;
-  private readonly pause: (ms: number) => Promise<void>;
   // Whether a server of another build answered, and who is told so; each is told once.
   private isServerUpdated = false;
   private readonly updatedListeners = new Set<(notice: string) => void>();
 
   // app is the label of the app the page belongs to, which its failures name.
-  constructor(project: string = projectOfPage(), private readonly app: string = GRAPH_APP, { build = PAGE_BUILD, pause = paused }: PageApiOptions = {}) {
-    this.openProject = project;
+  constructor(project: string = projectOfPage(), private readonly app: string = GRAPH_APP, { build = PAGE_BUILD, pause }: PageApiOptions = {}) {
+    super(project, undefined, pause);
     this.build = build;
-    this.pause = pause;
   }
 
   // Tells listener, once, that a newer build of the page's server answers, at once when one already has; answers how to stop listening.
@@ -102,10 +105,6 @@ export class PageApi implements CddApi {
     return () => this.updatedListeners.delete(listener);
   }
 
-  get project(): string {
-    return this.openProject;
-  }
-
   // Names another checkout in every call from now on, as when the person opens a session that works in a checkout of its
   // own; the page's address follows, so a reload opens the same one.
   openOn(project: string): void {
@@ -116,9 +115,8 @@ export class PageApi implements CddApi {
   }
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    const response = await this.sent(path, body);
+    const { response, text: raw } = this.answered(path, await this.reached(path, body, READ_SENT_THROUGH_RESTART));
     this.heardBuildOf(response);
-    const raw = await response.text();
     if (!raw.trim()) {
       throw new PageCallFailure(
         `Empty response from ${path} (HTTP ${response.status}). The server may have restarted during a long load — try Reload working copy.`,
@@ -145,44 +143,11 @@ export class PageApi implements CddApi {
     this.updatedListeners.clear();
   }
 
-  // A read that got no answer is sent again after each wait of RESTART_WAITS_MS: at once, as a browser does for a GET when
-  // the server closed the idle connection as it was sent, then through the few seconds a restart takes; silence after
-  // the last is the failure. Only a read is sent again: an edit whose answer was lost may already have run, and running
-  // it twice would make the change twice.
-  private async sent(path: string, body: Record<string, unknown>): Promise<Response> {
-    const send = (): Promise<Response> =>
-      fetch(`${API_ROOT}${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(this.project ? { [PROJECT_HEADER]: this.project } : {}) },
-        body: JSON.stringify(body),
-      });
-    let first: Response;
-    try {
-      first = await send();
-    } catch (unanswered) {
-      if (!(unanswered instanceof TypeError)) throw unanswered;
-      if (!isRead(path)) throw new CallUnanswered(this.app, path, unanswered);
-      return this.sentThroughRestart(path, send, unanswered);
-    }
-    return isCutOff(first) && isRead(path) ? this.sentThroughRestart(path, send, first) : first;
-  }
-
-  // Sends a read again after each wait while it gets no answer or the cdd server cut it off. Still unanswered after the
-  // last wait, the app's server is not running; still cut off, the server's own words say why.
-  private async sentThroughRestart(path: string, send: () => Promise<Response>, first: TypeError | Response): Promise<Response> {
-    let last = first;
-    for (const wait of RESTART_WAITS_MS) {
-      if (wait) await this.pause(wait);
-      try {
-        last = await send();
-        if (!isCutOff(last)) return last;
-      } catch (again) {
-        if (!(again instanceof TypeError)) throw again;
-        last = again;
-      }
-    }
-    if (last instanceof TypeError) throw new ServerNotRunning(this.app, path, last);
-    return last;
+  // A read still unanswered once its waits ran out finds the app's server not running; an edit with no answer may or may
+  // not have run, so it is never sent again.
+  private answered(path: string, met: Reached): { response: Response; text: string } {
+    if (!isUnanswered(met)) return met;
+    throw isRead(path) ? new ServerNotRunning(this.app, path, met.unanswered) : new CallUnanswered(this.app, path, met.unanswered);
   }
 
   private parsed(path: string, status: number, raw: string): unknown {

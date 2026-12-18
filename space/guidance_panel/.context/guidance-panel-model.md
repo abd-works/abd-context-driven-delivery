@@ -51,7 +51,7 @@ The *GuidancePage* is the page of the master app (`space/guidance_panel/app`), t
 	-> RightPanelView.render
 	-> FailuresPaneView.render
 
-## PageApi
+## PageApi : BrowserApi
 
 The page's one way to its server: every call names the checkout the page is open on; a read with no answer, or one the cdd server cut off by restarting, is sent again through the few seconds a restart takes; and once a newer build of the server answers, the page is told once that it must be reloaded.
 

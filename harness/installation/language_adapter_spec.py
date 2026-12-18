@@ -261,6 +261,7 @@ with description("a language adapter"):
         with it("should mirror the folders the toolset's source sits in, with every generated class of an object in one file"):
             written = sorted(path.relative_to(self.root).as_posix() for path in self.root.rglob("*.ts*"))
             expect(written).to(equal([
+                "cdd-browser-api.ts",
                 "cdd-connection.ts",
                 "cdd-repeatable-routes.ts",
                 "cdd-shared.ts",
@@ -289,7 +290,7 @@ with description("a language adapter"):
             adapters.record(ToolsetReference.parsed("space.kanban.ticket:Ticket").made())
             adapters.write_all()
             tracked = [Path(path) for path in adapters.install_record.installed_files]
-            expect(sorted(path.name for path in tracked)).to(equal(["cdd-connection.ts", "cdd-repeatable-routes.ts", "cdd-shared.ts", "cdd-views.tsx", "package.json", "ticket-views.tsx", "ticket.ts"]))
+            expect(sorted(path.name for path in tracked)).to(equal(["cdd-browser-api.ts", "cdd-connection.ts", "cdd-repeatable-routes.ts", "cdd-shared.ts", "cdd-views.tsx", "package.json", "ticket-views.tsx", "ticket.ts"]))
 
         with context("written whole over a folder that holds files it does not write, such as a copy left beside one"):
             with before.all:

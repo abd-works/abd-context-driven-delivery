@@ -38,6 +38,8 @@ _DATA_RESULT = re.compile(r"\w+Data(\[\])?(?: \| null)*")
 _TYPESCRIPT = "typescript"
 _CONNECTION_FILE = "cdd-connection.ts"
 _SHARED_FILE = "cdd-shared.ts"
+# The base of every page's api, which sends each call to the page's own server and again through a cdd server restart.
+_BROWSER_API_FILE = "cdd-browser-api.ts"
 _VIEWS_FILE = "cdd-views.tsx"
 _NODE_KINDS_FILE = "cdd-node-kinds.tsx"
 _FILES_FILE = "cdd-files.tsx"
@@ -1486,7 +1488,7 @@ class LanguageAdapters(InstallPlace):
     def _write_recorded(self) -> list[Path]:
         peers = self._typescript_toolsets()
         places = self._places
-        named: dict[str, str] = {_CONNECTION_FILE: self._connection(), _SHARED_FILE: self._template(_SHARED_FILE), _VIEWS_FILE: self._template(_VIEWS_FILE), _MANIFEST_FILE: _MANIFEST}
+        named: dict[str, str] = {_CONNECTION_FILE: self._connection(), _SHARED_FILE: self._template(_SHARED_FILE), _BROWSER_API_FILE: self._template(_BROWSER_API_FILE), _VIEWS_FILE: self._template(_VIEWS_FILE), _MANIFEST_FILE: _MANIFEST}
         for peer in peers.values():
             named.update({path.as_posix(): text for path, text in peer.render().items()})
         for peer in peers.values():

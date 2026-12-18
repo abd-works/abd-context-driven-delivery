@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CALL_AGAIN_MS, CallingAgain, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
+import { CallingAgain } from '@cdd/cdd-browser-api'
+import { CALL_AGAIN_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 
 type Posted = { path: string }
 
@@ -61,7 +62,7 @@ describe('a Story UI call to the board server', () => {
     // Card d2da51596261: the board's server answers it 503 with its kind; a 503 with none is still the server away.
     it('should take a 503 with no kind as the server being down', async () => {
       const failures: string[] = []
-      const api = new StoryMapApi(failure => failures.push(failure), async () => new Response(JSON.stringify({ error: SAID }), { status: 503 }), 'project', new CallingAgain(0, false))
+      const api = new StoryMapApi(failure => failures.push(failure), async () => new Response(JSON.stringify({ error: SAID }), { status: 503 }), 'project', CallingAgain.NEVER)
       await api.post('/story-map/open-in-session')
       expect([failures, api.catchingUp]).toEqual([[SERVER_DOWN], null])
     })
