@@ -1547,9 +1547,9 @@ describe('a story whose scenarios its own scenarios file holds', () => {
     await waitFor(() => expect(editsSent(posted)).toEqual([['story.new_scenario', { file: SCENARIOS_FILE, read_path: OPEN_STORY_UI, name: 'New Scenario' }]]))
   })
 
-  it('should show each scenario once when Expand All opens every story with Show Scenarios on, its file read once', async () => {
+  // The person, 2026-12-17, of Expand All: "should expand scenarios to".
+  it('should show each scenario once when Expand All opens every story, its file read once', async () => {
     const posted = await opened()
-    fireEvent.click(screen.getByRole('button', { name: 'Show Scenarios' }))
     fireEvent.click(screen.getByRole('button', { name: 'Expand All' }))
     await screen.findByDisplayValue('A press opens the editor')
     expect([screen.getAllByDisplayValue('A press opens the editor').length, posted.filter(each => each.path === showOf(SCENARIOS_FILE)).length]).toEqual([1, 1])

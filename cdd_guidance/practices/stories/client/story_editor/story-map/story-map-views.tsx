@@ -2481,11 +2481,11 @@ function StoryMapToolbar({ map, epics, increments, edit, viewMode, toggleViewMod
   // Every epic and sub-epic card, and every story under them.
   const cards = epics.flatMap((epic) => [epic.read_path, ...lanes(epic).map((sub) => sub.read_path)]);
   const stories = epics.flatMap((epic) => storiesWithin(epic).map((story) => story.read_path));
-  // Expand All unfolds every epic, sub-epic and increment, and opens every story's scenarios when scenarios are shown;
-  // Collapse All folds every epic and closes every open card.
+  // Expand All unfolds every epic, sub-epic and increment, and opens every story's scenarios, whether or not Show
+  // Scenarios is on (the person, 2026-12-17); Collapse All folds every epic and closes every open card.
   const expandAll = () => {
     folds.unfold([...cards, UNASSIGNED, ...increments.map((increment) => increment.read_path)]);
-    if (showScenarios) expandDescendants(stories[0] ?? '', stories);
+    expandDescendants(stories[0] ?? '', stories);
   };
   const collapseEverything = () => { folds.fold(epics.map((epic) => epic.read_path)); collapseAll(); };
   // Edit Descriptions shows every epic's and sub-epic's description, or hides them all once every one shows.
