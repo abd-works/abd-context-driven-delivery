@@ -90,6 +90,7 @@ cddGeneratedFile:
   - generatedBy: cddInstaller [1]
   - holds: cddGeneratedViewState | cddGeneratedView | cddGeneratedClient | cddGeneratedModel | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedAdapter [1..*]
   where:
+    - one node is one file; a domain class annotated @language_adapter generates two of them, never one
     - {object}.ts holds the model, client, edits, routes and adapter; {object}-views.tsx the view state and the view
     - it is imported as @cdd/{module}/{object}
     - nobody edits it by hand; the Python changes and the next install generates it again
