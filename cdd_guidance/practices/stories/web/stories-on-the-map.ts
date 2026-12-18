@@ -206,7 +206,7 @@ export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario
 // page shows it with and its kind as its label, which Delete asks by until the graph says its question.
 export function shownAdding(adding: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData | StepData {
   const node = (type: string) => ({ node_id: adding.read_path, name: adding.name, type, path: adding.read_path, read_path: adding.read_path, source: null, type_label: type, removal_question: '', practice: 'stories', file, file_named_by_tools: file, description_text: '' })
-  if (adding.kind === 'step' || adding.kind === 'and') return { ...node('Step'), text: adding.name, keyword: adding.keyword ?? 'given', ands: [] }
+  if (adding.kind === 'step' || adding.kind === 'and') return { ...node('Step'), text: adding.name, keyword: adding.keyword ?? 'given', keywords_allowed: [adding.keyword ?? 'given'], ands: [] }
   if (adding.kind === 'story') return { ...node('Story'), scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
   if (adding.kind === 'scenario') return { ...node('Scenario'), steps: [], examples: [] }
   if (adding.kind === 'increment') return { ...node('Increment'), stories: [] }

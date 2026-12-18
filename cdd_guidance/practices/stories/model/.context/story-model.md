@@ -443,6 +443,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 	// the capitalised concepts the step names: the domain classes it reaches
 + code_key: tuple
 	// keyword, text, and body
++ keywords_allowed: list[str]
 ----
 + continue_with(keyword: str, text: str): Step
 	// an And or But line chained onto this step, of its type
@@ -467,6 +468,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 	// its cells as its table writes them: a row that names it in a column of its own, such as `scenario`, keeps its columns as written; any other is named under `example` first; the heading its table sits under stays under `group`. The markdown format writes tables from it and the story explorer's example tables read it
 + row: dict[str, str]  <<data_field key="fields">>
 	// table_cells, each cell as text; the graph keeps it as the example's `row` fact
++ read_only_cells: list[str]
 ----
 + cells(): dict
 + edit_field(field: str, text: str): StoryMap

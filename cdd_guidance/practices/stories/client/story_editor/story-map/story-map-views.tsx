@@ -25,7 +25,7 @@ import { StepEdits, type StepData } from '@practices/stories/web/generated/model
 import { StoryEdits, type StoryData } from '@practices/stories/web/generated/model/story';
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map';
 import type { BatchEdit } from '@cdd/cdd-shared';
-import { canMoveUnder, delivers, epicsShown, incrementOf, isEditable, keywordOf, keywordsTaken, newStep } from './story-map-node-reading';
+import { canMoveUnder, delivers, epicsShown, incrementOf, newStep } from './story-map-node-reading';
 import { addedAfter, headedBy, holderOf, insertedBefore, shownAdded, type Adding } from '@practices/stories/web/stories-on-the-map';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import {
@@ -1455,7 +1455,6 @@ function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
 // chained: an And or But line chained onto a step, rather than a step of its scenario.
 function StepEditor({ step, chained }: { step: StepData; chained: boolean }) {
   const map = useOnMap();
-  const keyword = keywordOf(step);
   return (
     <StoriesNodeViewGenerated node={onMap(map, step)} kind="step">{(edited) => {
       const typed = edited.refused('text');
@@ -1463,12 +1462,12 @@ function StepEditor({ step, chained }: { step: StepData; chained: boolean }) {
         if (isNewEntry(text, step.text, typed)) void edited.sent({ field: 'text', value: text }, savedOn(map, StepEdits, step, (edits) => edits.rename(text)), false);
       };
       const picked = (picked: string) => {
-        if (picked.toLowerCase() !== keyword) void edited.sent({ field: 'keyword', value: picked }, savedOn(map, StepEdits, step, (edits) => edits.editKeyword(picked)), false);
+        if (picked.toLowerCase() !== step.keyword.toLowerCase()) void edited.sent({ field: 'keyword', value: picked }, savedOn(map, StepEdits, step, (edits) => edits.editKeyword(picked)), false);
       };
       return (
         <StepLine
-          keyword={keyword}
-          keywords={keywordsTaken(chained)}
+          keyword={step.keyword}
+          keywords={step.keywords_allowed}
           shown={typed ?? step.text}
           onPicked={picked}
           onLeft={left}
@@ -1488,7 +1487,7 @@ function ExampleTableView({ scenario }: { scenario: ScenarioData }) {
     if (!(column in example.row)) return null;
     const label = `${column} of ${example.name}`;
     const value = example.row[column]!;
-    if (!isEditable(example, column)) return <ExampleCellShown label={label} value={value} />;
+    if (example.read_only_cells.includes(column)) return <ExampleCellShown label={label} value={value} />;
     return (
       <StoriesNodeViewGenerated node={onMap(map, example)} kind="example">{(edited) => {
         const shown = edited.refused(column) ?? value;

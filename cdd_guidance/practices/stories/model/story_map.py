@@ -1404,6 +1404,14 @@ class Example(StoryNode):
         """No cell holds the name of an example its table names by its place, so there is none to write another in."""
         return super().is_editable(fact) and not (fact == "name" and self.named_by_its_place)
 
+    @property
+    @data_field
+    def read_only_cells(self) -> List[str]:
+        """The cells of its ``row`` its ``edit_field`` writes no text in, which a page shows but does not let a person
+        change: the ``example`` cell its row shows its name in when its table names it by its place, since no cell its
+        table writes holds that name (``is_editable``)."""
+        return ["example"] if self.named_by_its_place else []
+
     @mcp
     @agent_tool
     @persisted
@@ -2104,12 +2112,14 @@ class Step(CodeHeld):
 
     def choices_of(self, fact: str) -> tuple[str, ...]:
         """The keywords its line can open with where it stands (``keywords_allowed``)."""
-        return self.keywords_allowed if fact == "keyword" else super().choices_of(fact)
+        return tuple(self.keywords_allowed) if fact == "keyword" else super().choices_of(fact)
 
     @property
-    def keywords_allowed(self) -> tuple[str, ...]:
-        """Given, When or Then for a step of its scenario; And or But for a line chained onto a step."""
-        return ("And", "But") if isinstance(self.parent, Step) else ("Given", "When", "Then")
+    @data_field
+    def keywords_allowed(self) -> List[str]:
+        """Given, When or Then for a step of its scenario; And or But for a line chained onto a step: what its
+        ``edit_keyword`` takes, which a page offers it, since another would take it into or out of its chain."""
+        return ["And", "But"] if isinstance(self.parent, Step) else ["Given", "When", "Then"]
 
     @mcp
     @agent_tool

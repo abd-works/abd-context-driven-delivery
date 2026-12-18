@@ -20,7 +20,7 @@ export function StepLine({ keyword, keywords, shown, onPicked, onLeft, removal }
   return (<>
     <span className="step-editor">
       <select className="step-type-select" aria-label="Step keyword" value={writtenKeyword(keyword)} onChange={(e) => onPicked(e.target.value)}>
-        {keywords.map((each) => <option key={each} value={writtenKeyword(each)}>{each}</option>)}
+        {keywords.map((each) => <option key={each} value={writtenKeyword(each)}>{each.toLowerCase()}</option>)}
       </select>
       <ShownInput
         shown={shown}

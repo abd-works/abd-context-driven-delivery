@@ -26,7 +26,7 @@ import { shownAdding, type StepKeyword } from '@practices/stories/web/stories-on
 import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 import { StoryMapClient } from './story-map-client'
 import { EnteredEdits, onMap } from './story-map-entered-edits'
-import { delivers, epicsShown, incrementOf, keywordsTaken, newStep } from './story-map-node-reading'
+import { delivers, epicsShown, incrementOf, newStep } from './story-map-node-reading'
 import { exampleColumns, lanes } from '@practices/stories/web/story_ui'
 import { StoryMapFailures } from './story-map-failures'
 import { ScenariosFilesOpened } from './story-map-scenarios-files'
@@ -74,7 +74,7 @@ const STEP = 'st-given01'
 const EXAMPLE = 'ex-editor1'
 const STORY_TEST = 'move-work-forward-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py'
 const CHAT = 'ad6c04ab-chat'
-const step = (path: string, keyword: string, text: string, ands: StepData[] = []): StepData => ({ ...node(path, text, 'Step'), text, keyword, ands })
+const step = (path: string, keyword: string, text: string, ands: StepData[] = []): StepData => ({ ...node(path, text, 'Step'), text, keyword, keywords_allowed: /^(and|but)$/i.test(keyword) ? ['And', 'But'] : ['Given', 'When', 'Then'], ands })
 // The checkout-flow story map with a scenario of the Story UI story, its steps, its examples, and an acceptance-test file.
 const WITH_EXAMPLES: StoryMapData = {
   ...CHECKOUT_FLOW,
@@ -88,7 +88,7 @@ const WITH_EXAMPLES: StoryMapData = {
         scenarios: [{
           ...node(SCENARIO, 'A press opens the editor', 'Scenario'),
           steps: [step(STEP, 'Given', 'the chat bar is open', [step('st-and0001', 'And', 'the editor is installed')])],
-          examples: [{ ...node(EXAMPLE, 'Story UI editor', 'Example'), row: { example: 'Story UI editor', status: 'running' }, named_by_its_place: false }],
+          examples: [{ ...node(EXAMPLE, 'Story UI editor', 'Example'), row: { example: 'Story UI editor', status: 'running' }, named_by_its_place: false, read_only_cells: [] }],
         }],
       }],
     }],
@@ -664,11 +664,6 @@ describe('an edit through the story map tools', () => {
     expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.ands.map(each => each.text)).toEqual(['the editor is installed', 'the editor shows'])
   })
 
-  it('should offer a step of its scenario Given, When and Then', () => {
-    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({})), WITH_EXAMPLES)
-    expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]! && keywordsTaken(false)).toEqual(['given', 'when', 'then'])
-  })
-
   it('should send a keyword picked in the step editor at once, without the text being left', async () => {
     const posted = await openedPage({ '/graph/batch': graphAnswering() }, '')
     fireEvent.change((await screen.findAllByRole('combobox', { name: 'Step keyword' }))[0]!, { target: { value: 'Then' } })
@@ -679,7 +674,7 @@ describe('an edit through the story map tools', () => {
     const scenario = WITH_EXAMPLES.epics[0]!.epics[0]!.stories[0]!.scenarios[0]!
     const byPlace: StoryMapData = {
       ...WITH_EXAMPLES,
-      epics: [{ ...WITH_EXAMPLES.epics[0]!, epics: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!, stories: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!.stories[0]!, scenarios: [{ ...scenario, examples: [{ ...scenario.examples[0]!, name: 'example-1', row: { example: 'example-1', status: 'running' }, named_by_its_place: true }] }] }] }] }],
+      epics: [{ ...WITH_EXAMPLES.epics[0]!, epics: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!, stories: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!.stories[0]!, scenarios: [{ ...scenario, examples: [{ ...scenario.examples[0]!, name: 'example-1', row: { example: 'example-1', status: 'running' }, named_by_its_place: true, read_only_cells: ['example'] }] }] }] }] }],
     }
     vi.stubGlobal('fetch', serverAnswering({ '/show': byPlace }))
     render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
