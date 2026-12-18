@@ -218,7 +218,8 @@ class MemberEdits:
     def refused_if_field_unknown(self, member: "Property | Operation") -> None:
         """Refuse member, a constructor about to be added to the class, when a parameter of it names a read-only property,
         the class's own or one it inherits, whose getter in the class's code answers no one field
-        (*FieldBehindPropertyUnknown*), before any line is written: the constructor would set a field nothing reads."""
+        (*FieldBehindPropertyUnknown*), before any line is written: the constructor would set a field nothing reads. A
+        class that holds a constructor already is left to refuse the second (*MemberAlreadyHeld*)."""
         if not self._class.is_constructor(member):
             return
         for format, place in self._node.places.items():
@@ -226,6 +227,8 @@ class MemberEdits:
             if held is None:
                 continue
             read = held[1].read
+            if read.constructor() is not None:
+                continue
             read.inherited_accessors = tuple(self._inherited_accessors(format))
             for name, _hint, _default in read.constructor_parameters(member):
                 read.field_behind(name)

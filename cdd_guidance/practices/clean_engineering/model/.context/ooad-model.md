@@ -463,6 +463,7 @@ The types the members of a Python class name, before an edit of it and after: th
 ------
 + names_to_import: list[str]
 + names_run: set[str]
++ keeps_type_checks: bool
 ----
 + {static} bound_by(line: str): str
 + told(imported: set[str]): list[str]

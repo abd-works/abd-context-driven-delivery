@@ -37,11 +37,18 @@ class PythonTypes:
     @property
     def names_run(self) -> set[str]:
         """Each name the edit has the class read besides in its type annotations, such as one a body or a default value
-        names, which the file needs as it runs; none the class's lines set before the edit, as a parameter it took off
-        that a body still reads, which no import gives."""
+        names, which the file needs as it runs; none a parameter the edit took off held, as a body that still reads it
+        reads no import. A name another operation sets as its own is still one: it gives this one nothing, so an import
+        of it is needed (card 09de17709a21)."""
         if self._was is None or self._tree is None:
             return set()
-        return _run(self._tree) - _run(self._was) - _set_in(self._was)
+        return _run(self._tree) - _run(self._was) - (_parameters(self._was) - _parameters(self._tree))
+
+    @property
+    def keeps_type_checks(self) -> bool:
+        """Whether the file imports names for its type annotations alone, under `if TYPE_CHECKING:`, where a name the
+        edit has the class read in its annotations alone is imported too (card 09de17709a21)."""
+        return bool(self._imports.names_for_types)
 
     @staticmethod
     def bound_by(line: str) -> str:
@@ -123,6 +130,11 @@ _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 
 def _lines_of(function: ast.AST) -> list[ast.AST]:
     return function.body if isinstance(function.body, list) else [function.body]
+
+
+def _parameters(tree: ast.AST) -> set[str]:
+    """The name of each parameter a function of tree takes."""
+    return {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)}
 
 
 def _set_in(tree: ast.AST) -> frozenset[str]:

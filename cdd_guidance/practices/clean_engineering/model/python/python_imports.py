@@ -11,11 +11,14 @@ from __future__ import annotations
 
 import ast
 import builtins
+import io
+import tokenize
 from collections.abc import Iterable, Iterator
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
+from cdd_guidance.practices.clean_engineering.model.python.doc_lines import LINE_WIDTH
 from cdd_guidance.practices.clean_engineering.model.python.package_imports import with_what_stood_beside
 
 _FUTURE = "__future__"
@@ -139,8 +142,30 @@ class PythonImports:
         names = sorted([*names, *added], key=_import_order) if names == sorted(names, key=_import_order) else [*names, *added]
         indent = self._lines[held.lineno - 1][: held.col_offset]
         head = f"{indent}from {_dotted(held)} import "
-        written = [f"{head}{', '.join(names)}"] if held.lineno == held.end_lineno else [f"{head}(", *(f"{indent}    {name}," for name in names), f"{indent})"]
-        return [*self._lines[: held.lineno - 1], *with_what_stood_beside(written, self._lines, held, indent), *self._lines[held.end_lineno:]]
+        beside, lines = self._name_comments(held)
+        one = f"{head}{', '.join(names)}"
+        if held.lineno == held.end_lineno and len(one) <= LINE_WIDTH:
+            written = [one]
+        else:
+            written = [f"{head}(", *(f"{indent}    {name},{f'  {beside[name]}' if name in beside else ''}" for name in names), f"{indent})"]
+        return [*self._lines[: held.lineno - 1], *with_what_stood_beside(written, lines, held, indent), *self._lines[held.end_lineno:]]
+
+    def _name_comments(self, held: ast.ImportFrom) -> tuple[dict[str, str], list[str]]:
+        """The comment beside each name of held, an import over several lines, by the name as written, and the file's lines
+        with those comments taken off, so the import written anew keeps each beside its name, and any other comment
+        where it stood (card 09de17709a21: each was moved onto the closing line)."""
+        if held.lineno == held.end_lineno:
+            return {}, list(self._lines)
+        statement = "\n".join(self._lines[held.lineno - 1: held.end_lineno])
+        comments = {held.lineno + token.start[0] - 1: (token.start[1], token.string) for token in tokenize.generate_tokens(io.StringIO(statement).readline) if token.type == tokenize.COMMENT}
+        named = {alias.lineno: _spelled(alias) for alias in held.names if alias.lineno != held.lineno}
+        lines = list(self._lines)
+        beside: dict[str, str] = {}
+        for row, (column, comment) in comments.items():
+            if row in named:
+                beside[named[row]] = comment
+                lines[row - 1] = lines[row - 1][:column].rstrip()
+        return beside, lines
 
     def _with_future(self, line: str) -> list[str]:
         """The file's lines with the `from __future__` import line put in after its doc comment; as they are when it has

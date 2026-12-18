@@ -67,17 +67,33 @@ def module_path_in(text: str) -> List[str]:
 # A line that opens a part of a doc comment of its own, which the line above it never continues: a list item, a rule, a
 # heading, a table row, a fence, a module line, a mark, or a dependency's details.
 _OPENS_A_PART = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s|---|#|\||```|<<|Module:|\t)")
+# A section heading of a doc comment on a line of its own, such as `Returns:` or `Keyword Args:`, which neither continues
+# the line above it nor is continued by the line under it.
+_SECTION_HEADING = re.compile(r"^[A-Z][A-Za-z]*(?: [A-Za-z]+)?:\s*$")
+_FENCE = "```"
+
+
+def opens_a_part(line: str) -> bool:
+    """Whether line opens a part of a doc comment of its own, which the line above it never continues: a list item, a
+    rule, a heading, a table row, a fence, a module line, a mark, a dependency's details, or a section heading such as
+    `Returns:`."""
+    return bool(_OPENS_A_PART.match(line) or _SECTION_HEADING.match(line))
 
 
 def paragraphs_joined(text: str) -> str:
     """text with each line that only continues the one above it put back on that line: a line of words set at the margin
-    under another, that opens no part of its own (*_OPENS_A_PART*). A doc comment written to the width of a line of
-    code (*doc_comment_lines*) is so read back as the paragraphs and list items the card writes on one line each, while
-    a line set in from the margin, such as an example of code, stays apart (card 3558b4728417)."""
+    under another, that opens no part of its own (``opens_a_part``) and follows no section heading. A doc comment
+    written to the width of a line of code (*doc_comment_lines*) is so read back as the paragraphs and list items the
+    card writes on one line each, while a line set in from the margin, such as an example of code, and each line inside a
+    fence of code stay apart (cards 3558b4728417, 09de17709a21)."""
     joined: list[str] = []
+    fenced = False
     for line in text.split("\n"):
         above = joined[-1] if joined else ""
-        if _at_margin(above) and _at_margin(line) and not _OPENS_A_PART.match(line):
+        continues = not fenced and _at_margin(above) and _at_margin(line) and not opens_a_part(line) and not _SECTION_HEADING.match(above) and not above.lstrip().startswith(_FENCE)
+        if line.lstrip().startswith(_FENCE):
+            fenced = not fenced
+        if continues:
             joined[-1] = f"{above.rstrip()} {line.strip()}"
         else:
             joined.append(line)

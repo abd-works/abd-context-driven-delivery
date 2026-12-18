@@ -71,7 +71,7 @@ class BaseImports:
         sources = Counter(source for file, references in self._references.imports_called(name).items() if file.endswith(suffix) for source, imported in references if imported == name)
         if sources:
             return sources.most_common(1)[0][0].replace("/", ".")
-        return "typing" if hasattr(typing, name) else ""
+        return typing_module_of(name)
 
     def _imported_as(self, file: str) -> str:
         """The module this code imports file, another of the project, as: `shop.ledger` for `src/shop/ledger.py` where
@@ -120,3 +120,8 @@ def _bare(base: str) -> str:
     """The name a base is read by, without the types it is given, such as `Generic` of `Generic[T]`."""
     return base.split("[", 1)[0].strip()
 
+
+def typing_module_of(name: str) -> str:
+    """`typing` for a name typing declares for others to import, such as `TypedDict`; none for any other, such as `re`,
+    `sys` or `ABCMeta`, which typing only imports for itself (card 09de17709a21)."""
+    return "typing" if name in typing.__all__ else ""

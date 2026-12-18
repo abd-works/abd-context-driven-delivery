@@ -179,3 +179,12 @@ with description("a doc comment written to the width of a line of code, read bac
 
     with it("should keep a blank line between paragraphs and a line set deeper apart"):
         expect(paragraphs_joined("Use it so:\n\n    graph.batch(edits)\n    graph.synch()")).to(equal("Use it so:\n\n    graph.batch(edits)\n    graph.synch()"))
+
+    # Card 09de17709a21: the lines inside a ``` fence, and a Returns: line at the margin, were joined onto the line above.
+    with it("should keep each line inside a fence of code a line of its own"):
+        expect(paragraphs_joined("Use it so:\n```\ngraph.batch(edits)\ngraph.synch()\n```\nThen read it.")).to(
+            equal("Use it so:\n```\ngraph.batch(edits)\ngraph.synch()\n```\nThen read it.")
+        )
+
+    with it("should keep a section heading such as Returns: a line of its own"):
+        expect(paragraphs_joined("Read the change.\nReturns:\nthe change kept.")).to(equal("Read the change.\nReturns:\nthe change kept."))

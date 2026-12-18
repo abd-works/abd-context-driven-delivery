@@ -30,7 +30,8 @@ class TypeImports(BaseImports):
         file can read it (*PythonTypes* ``told``), and the imports they need: given, those a member moved here brings,
         then, for any other name, of the one file that declares a class of it, the one in the code's own folder when
         several do, else of the module the project's other files import it from, else of `typing`. A name none of them
-        gives is told and not imported. One from a file that loads this one is imported for type annotations alone.
+        gives is told and not imported. One from a file that loads this one is imported for type annotations alone, and
+        so is one the annotations alone read in a file that imports names under `if TYPE_CHECKING:` already.
         Refused before any line is written (*BaseNotImportable*): such a name the code runs, and a class several files
         declare, but for an edit the change log keeps (logged), which another file has written already."""
         types = self._written.types_of(before, after, self._held(), self._file)
@@ -45,7 +46,8 @@ class TypeImports(BaseImports):
             way = self._way_back(line)
             if way and name in types.names_run:
                 raise BaseNotImportable(self._class, name, way, f"{way[0]}, which gives it, loads {self._file} ({', '.join(way)}), so neither file would load once {self._file} imports it", "name")
-            (needed.type_lines if way or line in given.type_lines else needed.lines).append(line)
+            for_types = way or line in given.type_lines or (types.keeps_type_checks and name not in types.names_run)
+            (needed.type_lines if for_types else needed.lines).append(line)
         return types.told({types.bound_by(line) for line in needed.lines}), needed
 
     def _needed_by_script(self, before: list[str], after: list[str]) -> ReadImports:

@@ -16,6 +16,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: E402,F401 - registers the patterns a graph applies as overlays
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberInherited, MemberNotRenamable  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.member_lines import MemberNotMovable  # noqa: E402
 from harness.graph.persistent_node import OwnLinesNotWritten  # noqa: E402
@@ -370,12 +371,49 @@ LONG_DESCRIPTION = (
     "The session's record of every edit, kept in the order the edits were made, so each format writes them in that order "
     "and a format that falls behind takes up the edits it has not written yet from the position it passed last."
 )
+# EditedGraph reading ChangeLog only in its annotations, imported under `if TYPE_CHECKING:`.
+TYPE_CHECKED_GRAPH_TEXT = '''"""A graph that keeps its edits."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from harness.graph.change_log import ChangeLog
+
+
+class EditedGraph:
+    """A graph whose edits a change log keeps."""
+
+    def __init__(self, changes: ChangeLog) -> None:
+        self.changes = changes
+
+    def edited(self, change) -> None:
+        return self.changes.append(change)
+'''
+# EditedGraph importing ChangeLog by a relative import.
+RELATIVE_GRAPH_TEXT = EDITED_GRAPH_TEXT.replace("from harness.graph.change_log import ChangeLog\n", "from .change_log import ChangeLog\n")
+# EditedGraph importing five names of the change log's module on one line, which one more name takes past 120 columns.
+LONG_IMPORT = "from harness.graph.change_log import ChangeLog, ChangeLogPersistence, ChangeLogReplay, ChangeLogWriter, KeptChange\n"
+LONG_IMPORT_GRAPH_TEXT = EDITED_GRAPH_TEXT.replace("from harness.graph.change_log import ChangeLog\n", LONG_IMPORT)
+# The files of each example that edits files other than IMPORTS_FILES.
+IMPORTS_FILES_OF = {
+    "example-5": {**IMPORTS_FILES, CLASS_USER: TYPE_CHECKED_GRAPH_TEXT},
+    "example-6": {**IMPORTS_FILES, CLASS_USER: RELATIVE_GRAPH_TEXT},
+    "example-8": {**IMPORTS_FILES, CLASS_USER: LONG_IMPORT_GRAPH_TEXT},
+}
+# A description holding a list and a block of code, each line of which is a line of its own.
+LISTED_DESCRIPTION = "The session's record of every edit.\n\nIt keeps:\n- each change, in the order made\n- the formats that passed it\n\n```\nlog.append(change)\nlog.synch()\n```"
 # Each example's node tool and its arguments.
 IMPORTS_EDITS = {
     "example-1": ("ooad-class.set_bases", {"file": CLASS_CODE, "read_path": "graph/change-log", "bases": ["TypedDict"]}),
     "example-2": ("ooad-class.edit_member", {"file": CLASS_USER, "read_path": "graph/edited-graph", "member": "graph/edited-graph/edited", "declaration": "edited(change: NodeChange): None"}),
     "example-3": ("ooad-class.edit_description", {"file": CLASS_CODE, "read_path": "graph/change-log", "description": LONG_DESCRIPTION}),
     "example-4": ("ooad-class.edit_member", {"file": CLASS_CODE, "read_path": "graph/change-log", "member": "graph/change-log/append", "declaration": "append(change: NodeChange): NodeChange"}),
+    "example-5": ("ooad-class.edit_member", {"file": CLASS_USER, "read_path": "graph/edited-graph", "member": "graph/edited-graph/edited", "declaration": "edited(change: NodeChange): None"}),
+    "example-6": ("ooad-class.edit_member", {"file": CLASS_USER, "read_path": "graph/edited-graph", "member": "graph/edited-graph/edited", "declaration": "edited(change: NodeChange): None"}),
+    "example-7": ("ooad-class.edit_description", {"file": CLASS_CODE, "read_path": "graph/change-log", "description": LISTED_DESCRIPTION}),
+    "example-8": ("ooad-class.edit_member", {"file": CLASS_USER, "read_path": "graph/edited-graph", "member": "graph/edited-graph/edited", "declaration": "edited(change: NodeChange): None"}),
 }
 # What each example leaves its file holding.
 IMPORTS_WRITTEN = {
@@ -387,7 +425,27 @@ IMPORTS_WRITTEN = {
         '    order and a format that falls behind takes up the edits it has not written yet from the position it passed last."""',
     ),
     "example-4": CLASS_CODE_TEXT.replace("        return self._write(change)\n", "        return self._write(change) if before >= 0 else change\n", 1),
+    "example-5": TYPE_CHECKED_GRAPH_TEXT.replace("    from harness.graph.change_log import ChangeLog\n", "    from harness.graph.change_log import ChangeLog, NodeChange\n").replace(
+        "    def edited(self, change) -> None:", "    def edited(self, change: NodeChange) -> None:"
+    ),
+    "example-6": RELATIVE_GRAPH_TEXT.replace("import ChangeLog\n", "import ChangeLog, NodeChange\n").replace("    def edited(self, change) -> None:", "    def edited(self, change: NodeChange) -> None:"),
+    "example-7": CHANGE_LOG_BEFORE_TEXT.replace(
+        '    """The session\'s record of every edit."""',
+        '    """The session\'s record of every edit.\n\n    It keeps:\n    - each change, in the order made\n    - the formats that passed it\n\n    ```\n    log.append(change)\n    log.synch()\n    ```"""',
+    ),
+    "example-8": LONG_IMPORT_GRAPH_TEXT.replace(
+        LONG_IMPORT,
+        "from harness.graph.change_log import (\n    ChangeLog,\n    ChangeLogPersistence,\n    ChangeLogReplay,\n    ChangeLogWriter,\n    KeptChange,\n    NodeChange,\n)\n",
+    ).replace("    def edited(self, change) -> None:", "    def edited(self, change: NodeChange) -> None:"),
 }
+# What the graph reads back as the description of each example's class, where the example says it reads it back.
+IMPORTS_READ_BACK = {"example-7": LISTED_DESCRIPTION}
+
+
+def _class_read_back(text: str, name: str):
+    """The class called name as the code text declares it, read as the graph reads Python code."""
+    model = CleanEngineering().formats.adapter_class("python")().parse(text)
+    return next(each for each in model.every_class() if each.name == name)
 
 
 # Story: Write Node Edit To Code
@@ -1035,8 +1093,8 @@ with story("Write Node Edit To Code"):
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
     with scenario("A page-tier story test writes a node edit on its describe and it lines"):
-        # examples: example-1, example-2, example-3, example-4
-        # outline-examples: {"example-1": {"edit": "renames to Place An Order", "node": "story Place Order", "result": "describe('Place An Order', () => { in place of its top describe"}, "example-2": {"edit": "renames to Order a book", "node": "scenario Order one book", "result": "describe('Order a book', () => { in place of the scenario's describe"}, "example-3": {"edit": "says anew as the basket holds a book", "node": "step Then the basket holds one book", "result": "it('Then the basket holds a book', () => { in place of its it, its body kept"}, "example-4": {"edit": "adds the step Then the basket shows its total to", "node": "scenario Order one book", "result": "an it called And the basket shows its total after the scenario's last it, the step chained onto its last Then, throwing until it is written"}}
+        # examples: example-1, example-2, example-3, example-4, example-5, example-6, example-7, example-8
+        # outline-examples: {"example-1": {"edit": "renames to Place An Order", "node": "story Place Order", "result": "describe('Place An Order', () => { in place of its top describe"}, "example-2": {"edit": "renames to Order a book", "node": "scenario Order one book", "result": "describe('Order a book', () => { in place of the scenario's describe"}, "example-3": {"edit": "says anew as the basket holds a book", "node": "step Then the basket holds one book", "result": "it('Then the basket holds a book', () => { in place of its it, its body kept"}, "example-4": {"edit": "adds the step Then the basket shows its total to", "node": "scenario Order one book", "result": "an it called And the basket shows its total after the scenario's last it, the step chained onto its last Then, throwing until it is written"}, "example-5": {"edit": "gives `edited(change: NodeChange)`, whose type comes from the module the file imports *ChangeLog* from under `if TYPE_CHECKING:`, to the operation `edited` of", "class": "EditedGraph", "file": "harness/graph/edited_graph.py", "result": "`from harness.graph.change_log import ChangeLog, NodeChange` under `if TYPE_CHECKING:` as its one import of that module"}, "example-6": {"edit": "gives `edited(change: NodeChange)`, whose type comes from the module the file imports *ChangeLog* from as `.change_log`, to the operation `edited` of", "class": "EditedGraph", "file": "harness/graph/edited_graph.py", "result": "`from .change_log import ChangeLog, NodeChange` as its one import of that module"}, "example-7": {"edit": "writes a description holding a list and a block of code of", "class": "ChangeLog", "file": "harness/graph/change_log.py", "result": "the doc comment of *ChangeLog* with each list item and each line of the block of code on a line of its own, as given, and the graph reads the same description back"}, "example-8": {"edit": "gives `edited(change: NodeChange)`, whose type comes from the module the file imports five other names from on one line, to the operation `edited` of", "class": "EditedGraph", "file": "harness/graph/edited_graph.py", "result": "the import of that module written in parentheses, one name a line in the order isort gives them, since one line would pass 120 columns"}}
         with given("the typescript format is active for the story tests of the Stories practice"):
             self.projects = {row: CodeProject(PAGE_FILES, "stories", TS_CHOSEN) for row in PAGE_EDITS}
         with and_("place-order.story.ui.test.tsx in the folder of the story Place Order holds its describe Place Order, the describe Order one book inside it and an it for each of that scenario's steps, beside the scenarios file that names them"):
@@ -1189,7 +1247,7 @@ with story("Write Node Edit To Code"):
         # examples: example-1, example-2, example-3, example-4
         # outline-examples: {"example-1": {"edit": "gives the base `TypedDict`, which no file of the project declares, to", "class": "ChangeLog", "file": "harness/graph/change_log.py", "result": "from typing import TypedDict` after its doc comment, and `class ChangeLog(TypedDict):"}, "example-2": {"edit": "gives `edited(change: NodeChange)`, whose type comes from the module it imports *ChangeLog* from, to the operation `edited` of", "class": "EditedGraph", "file": "harness/graph/edited_graph.py", "result": "`from harness.graph.change_log import ChangeLog, NodeChange` as its one import of that module"}, "example-3": {"edit": "writes a description longer than a line of code, given on one line, of", "class": "ChangeLog", "file": "harness/graph/change_log.py", "result": "the doc comment of *ChangeLog* wrapped at 120 columns, its words as given"}, "example-4": {"edit": "takes the parameter `before`, which the body still reads, off the operation `append` of", "class": "ChangeLog", "file": "harness/graph/change_log.py", "result": "def append(self, change: NodeChange) -> NodeChange:` and no import of `before"}}
         with given("the markdown format is active for the Clean Engineering practice's model, and python for its code, and `{file}` declares the class *{class}*, beside a spec of the project that imports `before` from mamba"):
-            self.projects = {row: CodeProject(IMPORTS_FILES, "clean_engineering", {"model": "markdown", "code": "python"}) for row in IMPORTS_EDITS}
+            self.projects = {row: CodeProject(IMPORTS_FILES_OF.get(row, IMPORTS_FILES), "clean_engineering", {"model": "markdown", "code": "python"}) for row in IMPORTS_EDITS}
         with when("the Agent {edit} the class *{class}* through its node tool, naming it by its code"):
             # Agent -> ooad-class.set_bases | edit_member | edit_description -> PersistentNode.persist(change)
             #   -> OoadClass.span_edited -> BaseImports.modules_of | TypeImports.told -> PythonImports.with_lines
@@ -1201,6 +1259,8 @@ with story("Write Node Edit To Code"):
             expect(written).to(equal(IMPORTS_WRITTEN))
             for row, text in written.items():
                 compile(text, IMPORTS_EDITS[row][1]["file"], "exec")
+            read_back = {row: _class_read_back(written[row], "ChangeLog").intent for row in IMPORTS_READ_BACK}
+            expect(read_back).to(equal(IMPORTS_READ_BACK))
         with and_("the python format has passed the edit in the Change Log"):
             for row, project in self.projects.items():
                 expect((row, project.passed("python"))).to(equal((row, project.last_change)))

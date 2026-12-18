@@ -376,6 +376,10 @@ Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.
 | gives `edited(change: NodeChange)`, whose type comes from the module it imports *ChangeLog* from, to the operation `edited` of | EditedGraph | harness/graph/edited_graph.py | `from harness.graph.change_log import ChangeLog, NodeChange` as its one import of that module |
 | writes a description longer than a line of code, given on one line, of | ChangeLog | harness/graph/change_log.py | the doc comment of *ChangeLog* wrapped at 120 columns, its words as given |
 | takes the parameter `before`, which the body still reads, off the operation `append` of | ChangeLog | harness/graph/change_log.py | `def append(self, change: NodeChange) -> NodeChange:` and no import of `before` |
+| gives `edited(change: NodeChange)`, whose type comes from the module the file imports *ChangeLog* from under `if TYPE_CHECKING:`, to the operation `edited` of | EditedGraph | harness/graph/edited_graph.py | `from harness.graph.change_log import ChangeLog, NodeChange` under `if TYPE_CHECKING:` as its one import of that module |
+| gives `edited(change: NodeChange)`, whose type comes from the module the file imports *ChangeLog* from as `.change_log`, to the operation `edited` of | EditedGraph | harness/graph/edited_graph.py | `from .change_log import ChangeLog, NodeChange` as its one import of that module |
+| writes a description holding a list and a block of code of | ChangeLog | harness/graph/change_log.py | the doc comment of *ChangeLog* with each list item and each line of the block of code on a line of its own, as given, and the graph reads the same description back |
+| gives `edited(change: NodeChange)`, whose type comes from the module the file imports five other names from on one line, to the operation `edited` of | EditedGraph | harness/graph/edited_graph.py | the import of that module written in parentheses, one name a line in the order isort gives them, since one line would pass 120 columns |
 
 #### Scenario: A member's description edited on its card is written under the member there and as its doc comment
 

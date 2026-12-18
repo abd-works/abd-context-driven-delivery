@@ -52,7 +52,16 @@ with description("an import put in a Python file"):
         with it("should write it on a line of its own in an import written over several lines"):
             spread = ["from typing import (", "    Any,", "    Optional,  # what a caller may leave out", ")", "", "", "class Graph:", "    pass"]
             joined = PythonImports(spread, "harness/graph/graph.py").with_import("typing", "TypedDict")
-            expect(joined[:5]).to(equal(["from typing import (", "    Any,", "    Optional,", "    TypedDict,", ")  # what a caller may leave out"]))
+            expect(joined[:5]).to(equal(["from typing import (", "    Any,", "    Optional,  # what a caller may leave out", "    TypedDict,", ")"]))
+
+        # Card 09de17709a21: a joined import was never wrapped, however long it grew.
+        with it("should write the import in parentheses, a name a line, where one line would pass 120 columns"):
+            long = ["from harness.graph.change_log import ChangeLog, ChangeLogPersistence, ChangeLogReplay, ChangeLogWriter, KeptChange", "", "", "class Graph:", "    pass"]
+            joined = PythonImports(long, "harness/graph/graph.py").with_import("harness.graph.change_log", "NodeChange")
+            expect(joined[:8]).to(equal([
+                "from harness.graph.change_log import (", "    ChangeLog,", "    ChangeLogPersistence,", "    ChangeLogReplay,", "    ChangeLogWriter,",
+                "    KeptChange,", "    NodeChange,", ")",
+            ]))
 
         with it("should put it in the import of its module a relative import names"):
             joined = PythonImports(_RELATIVE, "shop/report.py").with_import("shop.ledger", "Page")
