@@ -107,15 +107,19 @@ with description("the end-to-end screen review of a project") as self:
 
             with it("should pass the step's place in its scenarios file to the review"):
                 self.review.record_walked_step(str(self.walk.folder), GIVEN, "Given the ticket pet-visits has no tags", "screens/1.png", "meets the intent", "Shows it.",
-                                               place="story_tests/x/y/y_story.test.md:7")
+                                               "the AI", place="story_tests/x/y/y_story.test.md:7")
                 expect(self.tool.calls[-1][-2:]).to(equal(["--place", "story_tests/x/y/y_story.test.md:7"]))
 
-            with it("should pass the step, its text, its screenshot, and its verdict to the review"):
-                self.review.record_walked_step(str(self.walk.folder), GIVEN, "Given the ticket pet-visits has no tags", "screens/1.png", "misses the intent", "The board is empty.")
-                expect(self.tool.calls[-1]).to(equal(["review.ts", "walk-step", str(self.walk.folder), GIVEN, "Given the ticket pet-visits has no tags", "screens/1.png", "misses the intent", "The board is empty."]))
+            with it("should pass the step, its text, its screenshot, its verdict, and who walked it to the review"):
+                self.review.record_walked_step(str(self.walk.folder), GIVEN, "Given the ticket pet-visits has no tags", "screens/1.png", "misses the intent", "The board is empty.", "Jeff")
+                expect(self.tool.calls[-1]).to(equal(["review.ts", "walk-step", str(self.walk.folder), GIVEN, "Given the ticket pet-visits has no tags", "screens/1.png", "misses the intent", "The board is empty.", "--by", "Jeff"]))
 
             with it("should refuse a verdict a walk does not give"):
-                record = lambda: self.review.record_walked_step(str(self.walk.folder), GIVEN, "Given", "screens/1.png", "intended", "Fine.")  # noqa: E731
+                record = lambda: self.review.record_walked_step(str(self.walk.folder), GIVEN, "Given", "screens/1.png", "intended", "Fine.", "the AI")  # noqa: E731
+                expect(record).to(raise_error(E2eReviewRefused))
+
+            with it("should refuse a walk that names nobody who walked it"):
+                record = lambda: self.review.record_walked_step(str(self.walk.folder), GIVEN, "Given", "screens/1.png", "meets the intent", "Fine.", " ")  # noqa: E731
                 expect(record).to(raise_error(E2eReviewRefused))
 
     with context("with a run whose summary the review kept beside it"):

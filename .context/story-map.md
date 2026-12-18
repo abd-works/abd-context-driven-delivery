@@ -1055,7 +1055,7 @@ Observed (`E2eReview.run` and `changed_pairs` in `harness/e2e_review/e2e_review.
 
 ### (S) Agent --> Walk A Disputed Step Again
 
-Observed (`record_walked_step` in `harness/e2e_review/e2e_review.py`, tested by `e2e_review_spec.py`; `Run.addWalkedStep` in `harness/e2e_review/report/run.ts`, tested by `run.spec.ts`): when it is unclear whether the walk or the test is right, the agent walks that step by hand again; recording a walked step a second time replaces the earlier one, and the agent compares once more. Its scenarios are tested by those specs; no story test file runs them.
+Observed (`record_walked_step` in `harness/e2e_review/e2e_review.py`, tested by `e2e_review_spec.py`; `Run.addWalkedStep` in `harness/e2e_review/report/run.ts`, tested by `run.spec.ts`; the walks drawn by `report.ts`, tested by `report.spec.ts`): when it is unclear whether the walk or the test is right, the agent walks that step by hand again, and compares once more. Each walked step names who walked it (`walked_by`: the AI, or the person by name) and keeps one walk for each walker, so the AI's walk stays beside the person's; the same walker walking it again replaces only their own walk. Its scenarios are tested by those specs; no story test file runs them. Scenarios: [walk_a_disputed_step_again_story.test.md](../story_tests/review-end-to-end-screens/capture-end-to-end-steps/walk-a-disputed-step-again/walk_a_disputed_step_again_story.test.md).
 
 ### (S) Person --> Accept An E2E Run As The First Baseline
 

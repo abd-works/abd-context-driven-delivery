@@ -34,6 +34,9 @@ export type Area = { left: number; top: number; width: number; height: number };
 /** How a step's screen stands against the same step of the run it is compared with. */
 export type Change = 'same' | 'changed' | 'new' | 'gone';
 
+/** One walk of a step by hand: who walked it (the AI, or the person by name), their verdict, their reason and the screenshot they left. */
+export type Walk = { walkedBy: string; verdict: Verdict; reason: string; screenshot: string };
+
 /** One step of a run, as the walk recorder or the step capture hook writes it. */
 export type StepRow = {
   /** `Story › Scenario › <number> <step text>` */
@@ -51,6 +54,10 @@ export type StepRow = {
   result?: StepResult;
   verdict?: Verdict;
   reason?: string;
+  /** Who walked a walked step last, whose verdict, reason and screenshot the step shows. */
+  walkedBy?: string;
+  /** Each walk of a walked step, one for each walker, oldest first: the AI's walk stays beside the person's. */
+  walks?: Walk[];
   /** Shown, never stored: the earlier run whose judge pass this step's verdict is carried from, its screen unchanged. */
   judgedIn?: string;
   /** Shown, never stored: how the step's screen stands against the same step of the previous run. */
@@ -109,12 +116,17 @@ export class SubEpicRuns {
     return accepted.isThere ? accepted : undefined;
   }
 
-  /** The sub-epic's runs, oldest name first. */
+  /**
+   * The sub-epic's runs, the first started first. A run's folder is named `walk-` or `run-` and the time it started, to
+   * the second (`RUN_STAMP_FORMAT` in `e2e_review.py`), so they are ordered by that time, never by the whole name, which
+   * would put every walk after every regression run; two started in the same second are ordered by name.
+   */
   get runs(): Run[] {
     if (!existsSync(this.dir)) return [];
+    const startedAt = (name: string) => name.slice(name.indexOf('-') + 1);
     return readdirSync(this.dir)
       .filter(entry => statSync(path.join(this.dir, entry)).isDirectory())
-      .sort()
+      .sort((one, two) => startedAt(one).localeCompare(startedAt(two)) || one.localeCompare(two))
       .map(entry => new Run(path.join(this.dir, entry)))
       .filter(run => run.isThere);
   }
@@ -268,12 +280,24 @@ export class Run {
     return row;
   }
 
-  /** A step of a walk by hand, its screenshot saved in the run folder, with its verdict. Walking it again replaces it. */
+  /**
+   * A step of a walk by hand, its screenshot saved in the run folder, with its walker's verdict. The step keeps one walk
+   * for each walker, so the AI's walk stays beside the person's and the rule that the AI walks a step before the person
+   * can be checked from the walk; a walker who walks it again replaces only their own walk. The step shows the newest walk.
+   */
   addWalkedStep(step: StepRow): StepRow {
     if (!existsSync(path.join(this.dir, step.screenshot))) throw new ReviewRefused(`save the step's screenshot at ${path.join(this.dir, step.screenshot)} first`);
     if (!JUDGE_VERDICTS.includes(step.verdict as Verdict)) throw new ReviewRefused(`no walk verdict ${step.verdict}: give ${JUDGE_VERDICTS.join(' or ')}`);
-    const walked: StepRow = { ...step, by: 'walked by hand' };
-    this.keep([...this.steps.filter(earlier => earlier.key !== step.key), walked]);
+    const walkedBy = step.walkedBy?.trim() ?? '';
+    if (!walkedBy) throw new ReviewRefused(`name who walked ${step.key}: the AI, or the person by name`);
+    const rows = this.steps;
+    const at = rows.findIndex(earlier => earlier.key === step.key);
+    const walk: Walk = { walkedBy, verdict: step.verdict as Verdict, reason: step.reason ?? '', screenshot: step.screenshot };
+    const walks = [...(at >= 0 ? rows[at].walks ?? [] : []).filter(earlier => earlier.walkedBy !== walkedBy), walk];
+    const walked: StepRow = { ...(at >= 0 ? rows[at] : {}), ...step, by: 'walked by hand', walkedBy, walks };
+    if (at >= 0) rows[at] = walked;
+    else rows.push(walked);
+    this.keep(rows);
     return walked;
   }
 

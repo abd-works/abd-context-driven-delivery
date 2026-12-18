@@ -47,6 +47,16 @@ describe('a sub-epic with no accepted run', () => {
   });
 });
 
+describe("a sub-epic's runs, walked by hand and run by its tests", () => {
+  it('should list them by the time each started, a regression run after the walk it followed', () => {
+    const subEpicDir = newSubEpic();
+    run(subEpicDir, 'walk-2026-12-18-10-00-00', 255);
+    run(subEpicDir, 'run-2026-12-18-11-00-00', 255);
+    run(subEpicDir, 'run-2026-12-18-09-00-00', 255);
+    expect(new SubEpicRuns(subEpicDir).runs.map(each => each.name)).toEqual(['run-2026-12-18-09-00-00', 'walk-2026-12-18-10-00-00', 'run-2026-12-18-11-00-00']);
+  });
+});
+
 describe('a run compared with the accepted run', () => {
   let subEpicDir: string;
   let ours: Run;
@@ -174,23 +184,50 @@ describe('a walk by hand', () => {
     walk = new Run(dir);
   });
 
-  it('should keep a walked step with its verdict, as walked by hand', () => {
-    walk.addWalkedStep({ ...GIVEN, verdict: 'misses the intent', reason: 'The board is empty.' });
-    expect(walk.steps).toEqual([{ ...GIVEN, by: 'walked by hand', verdict: 'misses the intent', reason: 'The board is empty.' }]);
+  it('should keep a walked step with its verdict, as walked by hand by its walker', () => {
+    walk.addWalkedStep({ ...GIVEN, walkedBy: 'the AI', verdict: 'misses the intent', reason: 'The board is empty.' });
+    expect(walk.steps).toEqual([{ ...GIVEN, by: 'walked by hand', walkedBy: 'the AI', verdict: 'misses the intent', reason: 'The board is empty.', walks: [{ walkedBy: 'the AI', verdict: 'misses the intent', reason: 'The board is empty.', screenshot: GIVEN.screenshot }] }]);
   });
 
-  it('should replace a step walked again', () => {
-    walk.addWalkedStep({ ...GIVEN, verdict: 'misses the intent', reason: 'Empty.' });
-    walk.addWalkedStep({ ...GIVEN, verdict: 'meets the intent', reason: 'Shows the ticket.' });
-    expect(walk.steps.map(step => step.verdict)).toEqual(['meets the intent']);
+  it('should replace a step its walker walks again', () => {
+    walk.addWalkedStep({ ...GIVEN, walkedBy: 'the AI', verdict: 'misses the intent', reason: 'Empty.' });
+    walk.addWalkedStep({ ...GIVEN, walkedBy: 'the AI', verdict: 'meets the intent', reason: 'Shows the ticket.' });
+    expect(walk.steps.map(step => step.walks?.map(each => each.verdict))).toEqual([['meets the intent']]);
+  });
+
+  it('should refuse a step whose walker is not named', () => {
+    expect(() => walk.addWalkedStep({ ...GIVEN, walkedBy: ' ', verdict: 'meets the intent', reason: 'Fine.' })).toThrow(ReviewRefused);
   });
 
   it('should refuse a step whose screenshot was not saved', () => {
-    expect(() => walk.addWalkedStep({ ...THEN, verdict: 'meets the intent', reason: 'Fine.' })).toThrow(ReviewRefused);
+    expect(() => walk.addWalkedStep({ ...THEN, walkedBy: 'the AI', verdict: 'meets the intent', reason: 'Fine.' })).toThrow(ReviewRefused);
+  });
+
+  describe("with a step the AI walked, then walked by the person", () => {
+    beforeEach(() => {
+      walk.addWalkedStep({ ...GIVEN, walkedBy: 'the AI', verdict: 'meets the intent', reason: 'Shows the ticket.' });
+      walk.addWalkedStep({ ...GIVEN, walkedBy: 'Jeff', verdict: 'misses the intent', reason: 'The tag is the wrong colour.' });
+    });
+
+    it("should keep the AI's walk beside the person's", () => {
+      expect(walk.steps[0].walks).toEqual([
+        { walkedBy: 'the AI', verdict: 'meets the intent', reason: 'Shows the ticket.', screenshot: GIVEN.screenshot },
+        { walkedBy: 'Jeff', verdict: 'misses the intent', reason: 'The tag is the wrong colour.', screenshot: GIVEN.screenshot },
+      ]);
+    });
+
+    it("should show the person's verdict, the newest walk's", () => {
+      expect([walk.steps[0].walkedBy, walk.steps[0].verdict]).toEqual(['Jeff', 'misses the intent']);
+    });
+
+    it("should replace only the AI's walk when the AI walks it again", () => {
+      walk.addWalkedStep({ ...GIVEN, walkedBy: 'the AI', verdict: 'misses the intent', reason: 'Wrong colour, as the person saw.' });
+      expect(walk.steps[0].walks?.map(each => `${each.walkedBy}: ${each.verdict}`)).toEqual(['Jeff: misses the intent', 'the AI: misses the intent']);
+    });
   });
 
   it('should count a step that misses the intent as missed in its summary', () => {
-    walk.addWalkedStep({ ...GIVEN, verdict: 'misses the intent', reason: 'Empty.' });
+    walk.addWalkedStep({ ...GIVEN, walkedBy: 'the AI', verdict: 'misses the intent', reason: 'Empty.' });
     walk.keepSummary();
     expect(JSON.parse(readFileSync(path.join(walk.dir, 'changed.json'), 'utf8'))).toEqual({ steps: 1, changed_steps: [], unjudged_steps: [], missed_steps: [GIVEN.key] });
   });

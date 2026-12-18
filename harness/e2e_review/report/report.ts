@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
 
-import { type Area, type Change, RESULTS_FILE, Run, type StepPair, type StepRow, SubEpicRuns } from './run';
+import { type Area, type Change, RESULTS_FILE, Run, type StepPair, type StepRow, SubEpicRuns, type Walk } from './run';
 import { StoryTree, type SubEpicStories, type TreeLink, type TreeStep } from './story-tree';
 
 export const REPORT_FILE = 'report.html';
@@ -355,10 +355,15 @@ function renderPlace<Item>(step: Drawn<Item>): string {
   return `${place}${links.length ? `<ul class="links">${links.join('')}</ul>` : ''}`;
 }
 
+/** Each walk of a walked step, oldest first, with who walked it: the AI's walk beside the person's. */
+function renderWalks(walks: Walk[]): string {
+  return `<ul class="walks">${walks.map(walk => `<li class="walk"><span class="walker">${escapeHtml(walk.walkedBy)}</span> ${escapeHtml(walk.verdict)}: ${escapeHtml(walk.reason)}</li>`).join('')}</ul>`;
+}
+
 function renderStep(step: Drawn<StepRow>, shots: EmbeddedShots): string {
   const row = step.item;
   if (!row) return `<article class="step"><header><h4>${escapeHtml(step.title)}</h4></header><div class="checks">${check('Test', 'not run', 'none')}</div>${renderPlace(step)}</article>`;
-  const reason = row.reason ? `<p class="reason">${row.judgedIn ? `<span class="muted">${escapeHtml(row.judgedIn)}: </span>` : ''}${escapeHtml(row.reason)}</p>` : '';
+  const reason = row.walks?.length ? renderWalks(row.walks) : row.reason ? `<p class="reason">${row.judgedIn ? `<span class="muted">${escapeHtml(row.judgedIn)}: </span>` : ''}${escapeHtml(row.reason)}</p>` : '';
   const previousDir = row.previous ? path.join(path.dirname(shots.runDir), row.previous) : '';
   const pictures = row.previousShot && previousDir
     ? `<div class="shots">${renderShot(shots, row.previousShot, previousDir, row.previous, row.changedArea)}${renderShot(shots, row.screenshot, shots.runDir, path.basename(shots.runDir), row.changedArea)}</div>`
@@ -607,6 +612,8 @@ details.scenario > summary .counts { font-family: var(--font-mono); font-size: v
 .check.none .check-value { color: var(--muted); font-weight: 500; }
 @media (max-width: 600px) { .checks { grid-template-columns: 1fr; } }
 .reason { font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
+.walks { margin: 0; padding-left: 1.2em; font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
+.walker { font-weight: 600; color: var(--text); }
 .place { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--muted); overflow-wrap: anywhere; }
 .links { list-style: none; display: grid; gap: 2px; font-size: var(--text-sm); }
 .link-kind { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }

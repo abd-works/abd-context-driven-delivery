@@ -275,8 +275,9 @@ class E2eReview:
         """Open a walk by hand of target, `<epic>/<sub-epic>`: a new run folder whose steps the agent records. Walk each
         scenario of the sub-epic's story markdown in the running app; after each Given, When and Then save the page's
         screenshot under the run folder's screens/ and call record_walked_step with the step's key (`Story › Scenario ›
-        <number> <step text>`), its text, the screenshot, meets the intent or misses the intent with the reason, and its
-        place, the scenarios file from the project and the line the step is written on (`<file>:<line>`)."""
+        <number> <step text>`), its text, the screenshot, meets the intent or misses the intent with the reason, who walked
+        it (`the AI`, or the person by name), and its place, the scenarios file from the project and the line the step is
+        written on (`<file>:<line>`)."""
         folder = self.sub_epic_folder(target) / f"walk-{self._stamp()}"
         (folder / "screens").mkdir(parents=True, exist_ok=True)
         (folder / RESULTS_FILE).write_text("[]\n", encoding="utf-8")
@@ -337,13 +338,17 @@ class E2eReview:
 
     @mcp
     @agent_tool
-    def record_walked_step(self, run: str, step: str, step_text: str, screenshot: str, verdict: str, reason: str, place: str = "") -> E2eRun:
+    def record_walked_step(self, run: str, step: str, step_text: str, screenshot: str, verdict: str, reason: str, walked_by: str,
+                           place: str = "") -> E2eRun:
         """Record one step of a walk by hand: its key, its Given, When or Then text, its screenshot (saved first, relative
-        to the run folder), meets the intent or misses the intent with the reason, and its place, `<file>:<line>` of the
-        scenarios file from the project that writes the step, which the report finds the step on the knowledge graph by.
-        Walking it again replaces it."""
+        to the run folder), meets the intent or misses the intent with the reason, who walked it (`the AI`, or the person
+        by name), and its place, `<file>:<line>` of the scenarios file from the project that writes the step, which the
+        report finds the step on the knowledge graph by. The step keeps one walk for each walker, so the AI's walk stays
+        beside the person's; the same walker walking it again replaces only their own walk."""
+        if not walked_by.strip():
+            raise E2eReviewRefused(f"name who walked {step}: the AI, or the person by name")
         placed = ["--place", place] if place else []
-        return self._step_verdict("walk", run, verdict, "walk-step", step, step_text, screenshot, verdict, reason, *placed)
+        return self._step_verdict("walk", run, verdict, "walk-step", step, step_text, screenshot, verdict, reason, "--by", walked_by.strip(), *placed)
 
     def _step_verdict(self, given_by: str, run: str, verdict: str, command: str, *arguments: str) -> E2eRun:
         """Write a meets-or-misses verdict on one step of run through review.ts's command, refused when verdict is not

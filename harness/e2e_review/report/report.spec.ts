@@ -298,6 +298,21 @@ describe('an end-to-end run compared with an accepted walk', () => {
   });
 });
 
+describe('a walk report written for a step the AI and then the person walked', () => {
+  let page: string;
+  beforeEach(() => {
+    const walks: StepRow['walks'] = [
+      { walkedBy: 'the AI', verdict: 'meets the intent', reason: 'The card reads beta.', screenshot: THEN_SHOT },
+      { walkedBy: 'Jeff', verdict: 'misses the intent', reason: 'Beta is cut off.', screenshot: THEN_SHOT },
+    ];
+    page = readFileSync(writeWalkReport(new Run(runFolder([MEETS, { ...MISSES, walkedBy: 'Jeff', reason: 'Beta is cut off.', walks }]).runDir)), 'utf8');
+  });
+
+  it("should show the AI's walk beside the person's, each with who walked it", () => {
+    expect(page).toMatch(/<li class="walk"><span class="walker">the AI<\/span> meets the intent: The card reads beta\.<\/li><li class="walk"><span class="walker">Jeff<\/span> misses the intent: Beta is cut off\.<\/li>/);
+  });
+});
+
 describe('the end-to-end story map report', () => {
   describe('with two runs of the same sub-epic', () => {
     let root: string;
@@ -322,6 +337,15 @@ describe('the end-to-end story map report', () => {
 
     it("should count the newest run's steps", () => {
       expect(page).toContain('1 meet · 0 miss');
+    });
+  });
+
+  describe('with a walk and a later regression run of the same sub-epic', () => {
+    it("should link the sub-epic to the regression run's report, the newest by time", () => {
+      const { root } = runFolder([MEETS, MISSES], 'walk-2026-12-18-10-00-00');
+      runFolder([MEETS], 'run-2026-12-18-11-00-00', root);
+      const page = readFileSync(writeStoryMapReport(root), 'utf8');
+      expect(page).toContain(`href="${FOLDER}/run-2026-12-18-11-00-00/report.html#move-work-forward-maintain-tickets"`);
     });
   });
 });

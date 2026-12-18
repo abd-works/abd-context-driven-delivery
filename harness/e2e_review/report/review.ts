@@ -7,7 +7,7 @@
  * `npx tsx review.ts pairs <run> [--against <run>]`: the changed pairs as JSON.
  * `npx tsx review.ts verdict <run> <step key> <verdict> <reason> [--cites <change>] [--against <run>]`: record one verdict.
  * `npx tsx review.ts judge <run> <step key> <meets the intent|misses the intent> <reason>`: the judge's verdict on a step.
- * `npx tsx review.ts walk-step <run> <step key> <step text> <screenshot> <meets the intent|misses the intent> <reason> [--place <file>:<line>]`: a walked step, at the line its scenarios file writes it.
+ * `npx tsx review.ts walk-step <run> <step key> <step text> <screenshot> <meets the intent|misses the intent> <reason> --by <walker> [--place <file>:<line>]`: a walked step, walked by the AI or the person by name, at the line its scenarios file writes it.
  * `npx tsx review.ts accept <run> --by <person>`: make the run its sub-epic's baseline.
  * `npx tsx review.ts summary <run> [--against <run>]`: write and print the run's summary.
  */
@@ -49,7 +49,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       console.log(`Judged ${verdict} on ${key}`);
     } else if (command === 'walk-step') {
       const [key = '', step = '', screenshot = '', verdict = '', reason = ''] = rest;
-      run.addWalkedStep({ key, step, screenshot, by: 'walked by hand', verdict: verdict as Verdict, reason, ...(place ? { place } : {}) });
+      run.addWalkedStep({ key, step, screenshot, by: 'walked by hand', walkedBy: by ?? '', verdict: verdict as Verdict, reason, ...(place ? { place } : {}) });
       run.placeSteps();
       run.keepSummary();
       console.log(`Walked ${key}: ${verdict}`);
