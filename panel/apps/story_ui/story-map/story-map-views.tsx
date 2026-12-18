@@ -19,8 +19,8 @@ import type { EpicData } from '@practices/stories/web/generated/model/epic';
 import type { IncrementData } from '@practices/stories/web/generated/model/increment';
 import type { StoryData } from '@practices/stories/web/generated/model/story';
 import { addedAfter, delivers, epicsShown, headedBy, holderOf, incrementOf, NEW_NAMES, storiesShown } from '@practices/stories/web/stories-on-the-map';
-import { UNASSIGNED, useMapOpened, type Delivered, type MapOpened, type MapOpenedChange } from '@practices/stories/web/map-opened';
-import { useIncrementDrop } from '@practices/stories/web/increment-drop';
+import { useMapOpened, type Delivered, type MapOpened, type MapOpenedChange } from '@practices/stories/web/map-opened';
+import { UNASSIGNED_BAND, useIncrementDrop } from '@practices/stories/web/increment-drop';
 import { EPIC_LIST_KEY, MapDrops, type DragKind } from '@practices/stories/web/map-drops';
 import { OnMapContext, useOnMap } from '@practices/stories/web/story-map-shown';
 import { dropCommitted, dropLastZone, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
@@ -257,7 +257,7 @@ export function StoryHierarchyView({
   const rows = hierarchyRows(layout, showIncrements);
   // Unassigned unfolded in Increment View stays in view under the epic and sub-epic rows as the map scrolls down, so a
   // story can be dropped on it from any increment below: its name bar, cards, drop band and row buttons are placed so.
-  const unassignedLane = showIncrements && !folded.has(UNASSIGNED) ? ' unassigned-lane' : '';
+  const unassignedLane = showIncrements && !opened.isUnassignedFolded ? ' unassigned-lane' : '';
 
   const acceptsInside = (holder: EpicData) => drops.acceptsInside(dragged.id.current, holder);
   const isDroppedInside = (holderId: string) => dragState?.kind !== 'story' && isDropScopeActive(dropEdge, holderId) && dropEdge?.beforeId === null;
@@ -409,21 +409,21 @@ export function StoryHierarchyView({
       {/* ── Rows 3–4: the Unassigned increment (Increment View only), its drop band drawn before its cards so they stay on top */}
       {showIncrements && (() => {
         // A story dropped anywhere on Unassigned stops being delivered by its increment.
-        const unassignedDrop = incrementDrop.takes(UNASSIGNED, (story) => {
+        const unassignedDrop = incrementDrop.takes(UNASSIGNED_BAND, (story) => {
           const increment = incrementOfStory(story);
           if (increment) edit(() => map.stopDelivering(increment, story));
         });
-        const isOver = incrementDrop.over === UNASSIGNED;
+        const isOver = incrementDrop.over === UNASSIGNED_BAND;
         return (<>
           <IncrementBand isOver={isOver} lane={unassignedLane} gridRow={rows.unassignedLabel} columns={totalCols} drop={unassignedDrop}>
             <UnassignedLabel
-              isFolded={folded.has(UNASSIGNED)}
-              onToggleFold={() => toggleIncrement(UNASSIGNED, (story) => !incrementOfStory(story))}
-              onFocus={() => focusIncrement(UNASSIGNED, (story) => !incrementOfStory(story))}
+              isFolded={opened.isUnassignedFolded}
+              onToggleFold={() => change((was) => was.unassignedToggled(epics, (story) => !incrementOfStory(story)))}
+              onFocus={() => change((was) => was.unassignedFocused(epics, increments, (story) => !incrementOfStory(story)))}
             />
           </IncrementBand>
-          {folded.has(UNASSIGNED) && stories.keptWidths(storiesOnMap.filter((story) => !incrementOfStory(story)), rows.unassignedLabel)}
-          {!folded.has(UNASSIGNED) && (
+          {opened.isUnassignedFolded && stories.keptWidths(storiesOnMap.filter((story) => !incrementOfStory(story)), rows.unassignedLabel)}
+          {!opened.isUnassignedFolded && (
             <IncrementCardsBand isOver={isOver} lane={unassignedLane} gridRow={rows.spine} columns={totalCols} drop={unassignedDrop} />
           )}
         </>);
@@ -457,7 +457,7 @@ export function StoryHierarchyView({
               </EmptyParentDropZone>,
             ];
           }
-          if (showIncrements && folded.has(UNASSIGNED)) return [];
+          if (showIncrements && opened.isUnassignedFolded) return [];
           return sub.stories
             // Increment-assigned Stories only move down to an Increment row once
             // Increment View is actually rendering one for them — otherwise they'd
@@ -468,7 +468,7 @@ export function StoryHierarchyView({
         }),
       )}
 
-      {epics.length > 0 && !(showIncrements && folded.has(UNASSIGNED)) && (
+      {epics.length > 0 && !(showIncrements && opened.isUnassignedFolded) && (
         <RowButtons row={{ ...storyRowOf(showIncrements ? 'story in Unassigned' : 'story', storiesOnMap.filter((story) => !showIncrements || !incrementOfStory(story))), placement: `story-row-buttons${unassignedLane}` }} gridRow={rows.spine} />
       )}
 
@@ -688,7 +688,7 @@ function StoryMapToolbar({ map, epics, increments, edit, viewMode, toggleViewMod
   const scenariosShown = useScenariosShown();
   // Expand All unfolds every epic, sub-epic and increment, and opens every story's scenarios, whether or not Show
   // Scenarios is on (the person, 2026-12-17); Collapse All folds every epic and closes every open card.
-  const expandAll = () => change((was) => was.unfolding([...cards, UNASSIGNED, ...increments.map((increment) => increment.read_path)]).opening(stories));
+  const expandAll = () => change((was) => was.unfolding([...cards, ...increments.map((increment) => increment.read_path)]).unfoldingUnassigned().opening(stories));
   const collapseEverything = () => change((was) => was.folding(epics.map((epic) => epic.read_path)).closedAll());
   // Edit Descriptions shows every epic's and sub-epic's description, or hides them all once every one shows.
   const descriptionsShown = opened.allOpen(cards);

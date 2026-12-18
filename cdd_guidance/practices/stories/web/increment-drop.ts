@@ -13,6 +13,9 @@ interface CardDrag {
   onDragEnd: () => void
 }
 
+// The place a story is held over on the band of stories no increment delivers, Unassigned, among the increments' paths.
+export const UNASSIGNED_BAND = 'unassigned'
+
 export interface IncrementDrop {
   // The increment a story is held over, its name bar and card band lit as one place; null when none.
   over: string | null

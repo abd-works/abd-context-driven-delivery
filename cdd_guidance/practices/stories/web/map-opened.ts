@@ -16,18 +16,26 @@ import type { IncrementData } from '@practices/stories/web/generated/model/incre
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import { everyEpicByPath, foldedForFocus, idsWithin, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map'
 
-// The fold key of the band of stories no increment delivers, which folds up like an increment in the Increments view.
-export const UNASSIGNED = 'unassigned'
-
 // Which stories an increment band shows: those it delivers, or for Unassigned those no increment delivers.
 export type Delivered = (story: StoryData) => boolean
 
-// The cards shown open and the lanes and increments shown folded, by path; each change answers a new one.
+// The lanes and increments a map shows folded, by path, and whether the band of stories no increment delivers
+// (Unassigned, which folds up like an increment in the Increments view) is folded: that band is no node, so it has no
+// path among the nodes folded.
+export type Folds = { folded: ReadonlySet<string>; unassignedFolded: boolean }
+
+// The cards shown open and the lanes and increments shown folded, by path, and the Unassigned band folded or not; each
+// change answers a new one.
 export class MapOpened {
   constructor(
     readonly opened: ReadonlySet<string>,
     readonly folded: ReadonlySet<string>,
+    readonly isUnassignedFolded: boolean,
   ) {}
+
+  get folds(): Folds {
+    return { folded: this.folded, unassignedFolded: this.isUnassignedFolded }
+  }
 
   isOpen(path: string): boolean {
     return this.opened.has(path)
@@ -48,16 +56,16 @@ export class MapOpened {
   }
 
   opening(paths: Iterable<string>): MapOpened {
-    return new MapOpened(new Set([...this.opened, ...paths]), this.folded)
+    return new MapOpened(new Set([...this.opened, ...paths]), this.folded, this.isUnassignedFolded)
   }
 
   closing(paths: Iterable<string>): MapOpened {
     const closed = new Set(paths)
-    return new MapOpened(new Set([...this.opened].filter(path => !closed.has(path))), this.folded)
+    return new MapOpened(new Set([...this.opened].filter(path => !closed.has(path))), this.folded, this.isUnassignedFolded)
   }
 
   closedAll(): MapOpened {
-    return new MapOpened(new Set(), this.folded)
+    return new MapOpened(new Set(), this.folded, this.isUnassignedFolded)
   }
 
   foldToggled(path: string): MapOpened {
@@ -65,17 +73,22 @@ export class MapOpened {
   }
 
   folding(paths: Iterable<string>): MapOpened {
-    return new MapOpened(this.opened, new Set([...this.folded, ...paths]))
+    return new MapOpened(this.opened, new Set([...this.folded, ...paths]), this.isUnassignedFolded)
   }
 
   unfolding(paths: Iterable<string>): MapOpened {
     const unfolded = new Set(paths)
-    return new MapOpened(this.opened, new Set([...this.folded].filter(path => !unfolded.has(path))))
+    return new MapOpened(this.opened, new Set([...this.folded].filter(path => !unfolded.has(path))), this.isUnassignedFolded)
   }
 
-  // Exactly paths folded, everything else unfolded: how an increment is focused.
-  foldingOnly(paths: Iterable<string>): MapOpened {
-    return new MapOpened(this.opened, new Set(paths))
+  // The Unassigned band unfolded, every other fold as it was.
+  unfoldingUnassigned(): MapOpened {
+    return this.foldingOnly(this.folded, false)
+  }
+
+  // Exactly paths folded, everything else unfolded, and the Unassigned band folded or not: how an increment is focused.
+  foldingOnly(paths: Iterable<string>, unassignedFolded = this.isUnassignedFolded): MapOpened {
+    return new MapOpened(this.opened, new Set(paths), unassignedFolded)
   }
 
   // The increment id folded when unfolded; else unfolded with each lane of epics holding a story it delivers, since a
@@ -88,8 +101,22 @@ export class MapOpened {
   // The increment focused unfolded alone: every other increment, Unassigned among them, folded, and each lane holding none
   // of the stories it delivers, so only its own stories are left to read.
   incrementFocused(epics: EpicData[], increments: IncrementData[], focused: string, delivered: Delivered): MapOpened {
-    const others = [UNASSIGNED, ...increments.map(increment => increment.read_path)].filter(id => id !== focused)
-    return this.foldingOnly(foldedForFocus(epics, others, delivered))
+    const others = increments.map(increment => increment.read_path).filter(id => id !== focused)
+    return this.foldingOnly(foldedForFocus(epics, others, delivered), true)
+  }
+
+  // The Unassigned band folded when unfolded; else unfolded with each lane of epics holding a story it shows, those no
+  // increment delivers (delivered), since a folded lane hides them.
+  unassignedToggled(epics: EpicData[], delivered: Delivered): MapOpened {
+    if (!this.isUnassignedFolded) return this.foldingOnly(this.folded, true)
+    const unfolded = this.unfolding(unfoldedWithIncrement(epics, delivered))
+    return unfolded.foldingOnly(unfolded.folded, false)
+  }
+
+  // The Unassigned band focused, unfolded alone: every increment folded, and each lane holding none of the stories no
+  // increment delivers (delivered).
+  unassignedFocused(epics: EpicData[], increments: IncrementData[], delivered: Delivered): MapOpened {
+    return this.foldingOnly(foldedForFocus(epics, increments.map(increment => increment.read_path), delivered), false)
   }
 
   // A folded lane of before that holds a node on after it did not hold before, moved or added there by a tool, another
@@ -112,41 +139,51 @@ function lanesHeld(epics: EpicData[]): Map<string, ReadonlySet<string>> {
 
 // Where the folds of one story map file are kept between visits.
 export interface FoldsKept {
-  read(): ReadonlySet<string>
-  keep(folded: ReadonlySet<string>): void
+  read(): Folds
+  keep(folds: Folds): void
 }
 
 const foldsStorageKey = (file: string) => `story-map-folds:${file}`
+const unassignedStorageKey = (file: string) => `story-map-unassigned-folded:${file}`
 
 // The folds of file kept in the browser, by each node's path, so a refresh shows the map folded as the person left it and
 // a node renamed since keeps its fold. Folds that are not a list of paths are refused, naming them.
+// The Unassigned band's fold is kept beside them, under a key of its own.
 export function foldsKeptInBrowser(file: string): FoldsKept {
   const key = foldsStorageKey(file)
+  const paths = (): ReadonlySet<string> => {
+    const kept = window.localStorage.getItem(key)
+    if (kept === null) return new Set()
+    const read: unknown = JSON.parse(kept)
+    if (!Array.isArray(read) || !read.every(path => typeof path === 'string')) {
+      throw new Error(`The folds kept in the browser as ${key} are not a list of node paths: ${kept}`)
+    }
+    return new Set(read)
+  }
   return {
-    read: () => {
-      const kept = window.localStorage.getItem(key)
-      if (kept === null) return new Set()
-      const paths: unknown = JSON.parse(kept)
-      if (!Array.isArray(paths) || !paths.every(path => typeof path === 'string')) {
-        throw new Error(`The folds kept in the browser as ${key} are not a list of node paths: ${kept}`)
-      }
-      return new Set(paths)
+    read: () => ({ folded: paths(), unassignedFolded: window.localStorage.getItem(unassignedStorageKey(file)) === 'folded' }),
+    keep: folds => {
+      window.localStorage.setItem(key, JSON.stringify([...folds.folded]))
+      if (folds.unassignedFolded) window.localStorage.setItem(unassignedStorageKey(file), 'folded')
+      else window.localStorage.removeItem(unassignedStorageKey(file))
     },
-    keep: folded => window.localStorage.setItem(key, JSON.stringify([...folded])),
   }
 }
 
+const openedWith = (opened: ReadonlySet<string>, folds: Folds): MapOpened => new MapOpened(opened, folds.folded, folds.unassignedFolded)
+
 // The cards open and lanes folded on the map of file, the folds read from where they are kept when the page opens or turns
-// to another file, and kept there after each change; the lanes of epics, the whole map whatever the scope shown, unfold
-// where a node lands.
+// to another file, with no card open on the file turned to, and kept there after each change; the lanes of epics, the
+// whole map whatever the scope shown, unfold where a node lands.
 export function useMapOpened(file: string, epics: EpicData[], keptFor: (file: string) => FoldsKept = foldsKeptInBrowser) {
-  const [held, setHeld] = useState(() => ({ file, opened: new MapOpened(new Set(), keptFor(file).read()) }))
-  if (held.file !== file) setHeld({ file, opened: new MapOpened(held.opened.opened, keptFor(file).read()) })
-  const keptFolds = useRef(held.opened.folded)
+  const [held, setHeld] = useState(() => ({ file, opened: openedWith(new Set(), keptFor(file).read()) }))
+  if (held.file !== file) setHeld({ file, opened: openedWith(new Set(), keptFor(file).read()) })
+  const keptFolds = useRef(held.opened.folds)
   useEffect(() => {
-    if (keptFolds.current === held.opened.folded) return
-    keptFolds.current = held.opened.folded
-    keptFor(held.file).keep(held.opened.folded)
+    const folds = held.opened.folds
+    if (keptFolds.current.folded === folds.folded && keptFolds.current.unassignedFolded === folds.unassignedFolded) return
+    keptFolds.current = folds
+    keptFor(held.file).keep(folds)
   }, [held, keptFor])
   const change = useCallback((changed: (was: MapOpened) => MapOpened) => setHeld(was => {
     const opened = changed(was.opened)

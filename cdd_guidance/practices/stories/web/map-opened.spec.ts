@@ -1,18 +1,19 @@
 // Which cards of the story map the Story UI shows open and which lanes and increments it shows folded (map-opened.ts,
 // the Stories sub-type): each by the node's path, never its name. Run by the Story UI's vitest
 // (panel/apps/story_ui: npx vitest run ../../../cdd_guidance/practices/stories/web).
+import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 
-import { MapOpened, UNASSIGNED, foldsKeptInBrowser } from './map-opened'
+import { MapOpened, foldsKeptInBrowser, useMapOpened, type FoldsKept } from './map-opened'
 
 const epic = (read_path: string, epics: EpicData[] = [], stories: string[] = []): EpicData =>
   ({ read_path, epics, stories: stories.map(story => ({ read_path: story }) as StoryData) }) as EpicData
 
-const NONE = new MapOpened(new Set(), new Set())
+const NONE = new MapOpened(new Set(), new Set(), false)
 
 describe('a card of the story map opened', () => {
   it('should show it open with the cards it opens with', () => {
@@ -73,7 +74,29 @@ describe('an increment folded and focused on the map', () => {
 
   it('should fold, when focused, every other increment, Unassigned among them, and each lane holding none of its stories', () => {
     const focused = NONE.incrementFocused(MAP, INCREMENTS, 'first', delivered)
-    expect([UNASSIGNED, 'later', 'first', 'top', 'top/pay', 'ship'].map(path => focused.isFolded(path))).toEqual([true, true, false, false, true, true])
+    expect([focused.isUnassignedFolded, ...['later', 'first', 'top', 'top/pay', 'ship'].map(path => focused.isFolded(path))]).toEqual([true, true, false, false, true, true])
+  })
+
+  // From the judge of card 1fdf43015170's later commits: the band of stories no increment delivers is no node, so its
+  // fold is kept apart from the paths of the nodes folded.
+  it('should fold the Unassigned band apart from every node path', () => {
+    const folded = NONE.unassignedToggled(MAP, delivered)
+    expect([folded.isUnassignedFolded, folded.isFolded('unassigned'), [...folded.folded]]).toEqual([true, false, []])
+  })
+
+  it('should unfold the Unassigned band alone, every other fold as it was', () => {
+    const unfolded = new MapOpened(new Set(), new Set(['top']), true).unfoldingUnassigned()
+    expect([unfolded.isUnassignedFolded, unfolded.isFolded('top')]).toEqual([false, true])
+  })
+
+  it('should unfold the Unassigned band with the lanes holding the stories it shows', () => {
+    const unfolded = new MapOpened(new Set(), new Set(['top', 'top/fill/pick', 'ship']), true).unassignedToggled(MAP, delivered)
+    expect([unfolded.isUnassignedFolded, ...['top', 'top/fill/pick', 'ship'].map(path => unfolded.isFolded(path))]).toEqual([false, false, false, true])
+  })
+
+  it('should fold, when Unassigned is focused, every increment and each lane holding none of its stories', () => {
+    const focused = NONE.unassignedFocused(MAP, INCREMENTS, delivered)
+    expect([focused.isUnassignedFolded, ...['first', 'later', 'top', 'top/pay', 'ship'].map(path => focused.isFolded(path))]).toEqual([false, true, true, false, true, true])
   })
 })
 
@@ -100,20 +123,36 @@ describe('a folded lane a node lands in', () => {
 })
 
 describe('the folds of a story map file kept in the browser', () => {
+  const kept = (file: string) => {
+    const read = foldsKeptInBrowser(file).read()
+    return [[...read.folded], read.unassignedFolded]
+  }
+
   it('should read none for a file never folded', () => {
     window.localStorage.clear()
-    expect([...foldsKeptInBrowser('a.md').read()]).toEqual([])
+    expect(kept('a.md')).toEqual([[], false])
   })
 
   it('should read the folds kept for that file alone', () => {
     window.localStorage.clear()
-    foldsKeptInBrowser('a.md').keep(new Set(['top']))
-    expect([[...foldsKeptInBrowser('a.md').read()], [...foldsKeptInBrowser('b.md').read()]]).toEqual([['top'], []])
+    foldsKeptInBrowser('a.md').keep({ folded: new Set(['top']), unassignedFolded: true })
+    expect([kept('a.md'), kept('b.md')]).toEqual([[['top'], true], [[], false]])
   })
 
   it('should refuse folds that are not a list of node paths, naming them', () => {
     window.localStorage.clear()
     window.localStorage.setItem('story-map-folds:a.md', '{"top": 1}')
     expect(() => foldsKeptInBrowser('a.md').read()).toThrow(/not a list of node paths/)
+  })
+})
+
+describe('the cards open on the map of a file the page shows', () => {
+  const keptNowhere = (): FoldsKept => ({ read: () => ({ folded: new Set(), unassignedFolded: false }), keep: () => {} })
+
+  it('should open no card of the file left when the page turns to another file', () => {
+    const { result, rerender } = renderHook(({ file }) => useMapOpened(file, [], keptNowhere), { initialProps: { file: 'a.md' } })
+    act(() => result.current.change(was => was.opening(['top/browse'])))
+    rerender({ file: 'b.md' })
+    expect(result.current.opened.isOpen('top/browse')).toBe(false)
   })
 })
