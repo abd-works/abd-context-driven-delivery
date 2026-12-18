@@ -148,7 +148,9 @@ export class OpenNodesShown {
     const entry = trees.entryOf(key);
     if (!entry || !trees.nodeOf(key)) return Promise.resolve(void this.#rows.add(key));
     this.#nodes.add(key);
-    if (!entry.children_left_out) return Promise.resolve(this.#sends(this.#closed, this.#opened, key));
+    // A node whose branch is held, such as an area holding its epics, opens with no read; a node kept open under it whose
+    // entry left its entries out, as one closed over it at the last whole read, reads them once (drawn).
+    if (!entry.children_left_out) return Promise.resolve(void this.#sends(this.#closed, this.#opened, key)).then(() => this.drawn(trees));
     this.#closed.delete(key);
     this.#readFor.set(key, entry);
     return this.#readBranch(key, this.#isAnswered ? this.page : undefined);

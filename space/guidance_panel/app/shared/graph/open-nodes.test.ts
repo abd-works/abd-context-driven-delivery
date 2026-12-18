@@ -86,6 +86,18 @@ describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
       expect(reads.asked).toEqual(['graph_nodes_shown knowledge-graph opened [id:sell-books/fill-cart] closed []']);
     });
 
+    // Found live (card 17d7688e8ff0): the Story Map area closed over an epic kept open, then opened again, showed the
+    // epic open with nothing under it, since the area's own entries were held and nothing read the epic's.
+    it('should read the branch of each node open under it that its entry left out, when its own branch is held', async () => {
+      const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
+      reads.trees = [entry('', [entry('@story-map', [entry('sell-books', [], 2)], 0, 'Story Map')])];
+      reads.openNodeIds = ['id:', 'id:sell-books'];
+      const { openNodes, shown } = await opened(reads);
+      openNodes.open(['id:@story-map']);
+      await paused();
+      expect([reads.asked[0], shown().nodeOf('id:sell-books/fill-cart')?.name]).toEqual(['graph_branch id:sell-books', 'fill-cart']);
+    });
+
     it('should stay open once an edit gave it another id', async () => {
       const reads = new FakeReads();
       reads.trees = OPENED;
