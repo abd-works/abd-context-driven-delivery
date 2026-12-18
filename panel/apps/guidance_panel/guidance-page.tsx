@@ -95,7 +95,7 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
 // count in its tree opens that practice's violations over every fidelity the panel counts in the right panel.
 function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, graphCounted, files, openViolations }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; graphCounted: string | null; files: FilesPage; openViolations: (practice: string) => void }) {
   useFilesState(files);
-  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesCounted={graphCounted} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} tree={files.tree} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} onAskPanelAgain={() => void panel.readMissingChoice()} onOpenViolations={openViolations} />;
+  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesCounted={graphCounted} rulesShownOf={(entry) => files.graph.rules.shownOn(entry)} nodes={files.nodes} tree={files.tree} session={files.session} paths={files.graph.paths} isListingFiles={files.graph.isListingFiles} onAskPanelAgain={() => void panel.readMissingChoice()} onOpenViolations={openViolations} />;
 }
 
 // A failure nothing caught is shown on the page and sent to the chat that opened it.

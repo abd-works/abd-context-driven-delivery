@@ -17,7 +17,7 @@ import { NodeCommentView } from '@guidance-panel/shared/files/node-comment-view'
 import { ViolationCount, violationsSaid } from '@guidance-app/violation-count'
 import { FixButton } from '@guidance-panel/shared/source/FixButton'
 
-import { isFailing, ruleTitleOf } from '@guidance-panel/shared/files/files-graph'
+import { isFailing, ruleTitleOf } from '@cdd/harness/graph/node-rules'
 import type { FilesPage } from '@guidance-panel/shared/files/files-page'
 import type { FilesGraphState } from '@guidance-panel/shared/files/files-state'
 import { NodeRemoveView } from '@cdd/harness/graph/node-remove-view'
@@ -84,7 +84,7 @@ function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage;
       )}
       <NodeCommentView node={entry.node}>
         <NodeNameView node={entry.node} editing={filesPageEditing(page, page.graph.sending, FILE_EXPLORER_NODE_VIEWS)}>
-        <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
+        <button className={['graph-node', isSelected ? 'selected' : '', page.graph.rules.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
           <KindMark label={entry.node.type_label} mark={FILE_EXPLORER_NODE_VIEWS.markOf(entry.node.type_label)} />
           <span className="node-name">{labelOf(entry)}</span>
           {entry.violation_total ? <ViolationCount count={entry.violation_total} title={`${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`} /> : null}
@@ -104,7 +104,7 @@ function GraphEntryView({ page, entry }: { page: FilesPage; entry: ExplorerEntry
   useFilesState(page)
   useOpenNodes(page)
   const below = page.graph.childrenOf(entry)
-  const rules = page.graph.rulesShownOf(entry)
+  const rules = page.graph.rules.shownOn(entry)
   const metrics = entry.metrics
   const isOpen = page.graph.isOpen(entry)
   return (

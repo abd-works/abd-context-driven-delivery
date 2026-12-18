@@ -18,6 +18,10 @@ export interface SessionGraphRead<Range, Member, Place> {
 // The trees a fix is written for are those read with no node filter, as a view reads them for its files.
 const NO_NODE_FILTER: Record<string, unknown> = {};
 
+// A fold-out a file view shows: the node it shows, or a section a markdown link opens, which is no node, with the lines
+// of the file it names.
+export type FoldOutPlace = { kind: string; id: string; path: string; startLine: number; endLine: number; text: string };
+
 // What the session narrows its graph to, by practice, type and path, as its filter answers it.
 export type GraphFilter = Record<string, string[]>;
 
@@ -50,6 +54,14 @@ export class SessionGraphReads<Range, Member, Place> {
   async rangesOf(nodeId: string, paths: string[]): Promise<Range[]> {
     if (!paths.length) return [];
     return listOf<Range>(`The lines of ${nodeId}`, await this.session().graphNodeRanges(nodeId, paths));
+  }
+
+  // The lines Go to file on a fold-out opens: those of the node it shows in each of paths that holds it, as selecting it at
+  // its home in the tree opens it; a section a markdown link opens, which is no node, at the lines it names, read from
+  // nothing.
+  async linesOf(foldOut: FoldOutPlace, paths: string[]): Promise<Range[]> {
+    if (foldOut.kind !== 'section') return this.rangesOf(foldOut.id, paths);
+    return [{ path: foldOut.path, start_line: foldOut.startLine, end_line: foldOut.endLine, content: foldOut.text, anchor: '' } as unknown as Range];
   }
 
   // The classes, operations and properties the lines of the file at path reach.

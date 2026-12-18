@@ -3,7 +3,6 @@ import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import type { NodeTree } from '@cdd/harness/graph/node-tree';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
-import { useGraphLoad } from './explorer/graph-load';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
 import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
 import { GraphView } from './graph/GraphView';
@@ -15,6 +14,7 @@ import { useChosenNodes, type ChosenInPanes } from '@guidance-panel/shared/files
 import { PanelSavingView } from '@guidance-panel/shared/panel-saving-view';
 import { failures } from '@guidance-panel/shared/page-failures';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
+import { pressedOf } from '@cdd/harness/graph/chosen-nodes';
 import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar';
 import { PaneActions, PaneSync, usePaneParent } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
@@ -39,7 +39,6 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
   const status = useLoadStatus();
   const practices = practicesOn === null ? null : practicesOn.split(',').filter(Boolean);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths }, tree, rulesCounted ?? '', practices, patternsOn);
-  const graph = useGraphLoad(filter, status);
   const following = useWindowFollowing(filter, nodes, session);
   // What the person enters in the tree goes to the one place the page catches it, as what they enter in a node's view does.
   const caught = useEntriesCaught();
@@ -55,7 +54,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
           <WindowSyncBar sync={sync} pane={pane} />
         </PaneSync>
         <PaneActions>
-          <SiteNav canReload={!status.loading} onReload={() => void graph.load()} />
+          <SiteNav canReload={!status.loading} onReload={() => void filter.reload()} />
         </PaneActions>
         {panelWait.isOverdue ? (
           <p className="load-said" role="status">
@@ -69,7 +68,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
         <p className="load-said" role="status">{status.said}</p>
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <PanelSavingView saving={filter.saving} pane="Knowledge Graph" />
-        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending: filter.sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), changed: (nodeId, node) => nodes.chosen.nodeChanged(nodeId, node), removed: (node) => nodes.chosen.nodeRemoved(node), caught, failed: (failure, context) => failures.failWith(failure, context) }} />
+        <ExplorerSplit status={status} waitingFor={waitingFor} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} onOpenViolations={onOpenViolations} editing={{ views: NODE_VIEWS, api, sending: filter.sending, edit: (node) => void nodes.edit(pressedOf(node, filter.trees.rulesOf(node.node_id)), sync), changed: (nodeId, node) => nodes.chosen.nodeChanged(nodeId, node), removed: (node) => nodes.chosen.nodeRemoved(node), caught, failed: (failure, context) => failures.failWith(failure, context) }} />
       </div>
     </div>
   );

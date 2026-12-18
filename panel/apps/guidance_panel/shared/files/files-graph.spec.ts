@@ -11,7 +11,7 @@ import type { RuleOnNodeData, NodeMetricData, ViolationData } from '@cdd/harness
 import type { ChangedNodeData, ExplorerEntryData, GuidanceSelectionData } from '@cdd/space/session/session'
 import type { WindowsData } from '@cdd/harness/windows/windows'
 
-import { isFailing, ruleTitleOf } from './files-graph'
+import { isFailing, ruleTitleOf } from '@cdd/harness/graph/node-rules'
 import { FilesGraphView } from '../../../file_explorer/files-graph-view'
 import { FilesPage } from './files-page'
 import { linkTo, openedInPanel, pageOf } from './panel-of-files'

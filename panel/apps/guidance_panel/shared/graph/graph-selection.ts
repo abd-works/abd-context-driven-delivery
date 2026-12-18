@@ -1,3 +1,4 @@
+import { isFailing } from '@cdd/harness/graph/node-rules';
 import type { RuleOnNodeData, ViolationData } from '@cdd/harness/graph/graph';
 
 // One place a selected rule is broken: what it says is wrong there and the lines it names, which the source view marks
@@ -43,7 +44,7 @@ export function selectionForRule(ownerId: string, rule: RuleOnNodeData): GraphSe
   const hits = ruleHits(rule);
   const first = hits[0];
   const isCandidate = rule.status === 'candidate';
-  const violating = (rule.status === 'violating' || isCandidate) && hits.length > 0;
+  const violating = isFailing(rule) && hits.length > 0;
   return {
     nodeId: ownerId,
     rule: rule.slug,

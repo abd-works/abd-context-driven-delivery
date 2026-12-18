@@ -49,3 +49,17 @@ describe("the sources of the session's nodes", () => {
     expect([await sources.fixPrompt(['story-map.md'], 'one-actor', 'stories:Story:one'), asked]).toEqual(['Fix it', ['fix story-map.md {} one-actor stories:Story:one']]);
   });
 });
+
+// Card b4ff53a63098, step 5 (a): Go to file on a fold-out was worked out in the File Explorer's page.
+describe('the lines Go to file on a fold-out opens', () => {
+  it("should be the lines of the fold-out's node in the paths shown", async () => {
+    const ranges: Range[] = [{ path: 'ticket.py', start: 3, end: 9 }];
+    const { sources, asked } = session(ranges);
+    expect([await sources.linesOf({ kind: 'member', id: 'ticket.close', path: 'ticket.py', startLine: 0, endLine: 0, text: '' }, ['ticket.py']), asked]).toEqual([ranges, ['ranges ticket.close']]);
+  });
+
+  it('should be the lines a section a markdown link opens names, read from nothing', async () => {
+    const { sources, asked } = session();
+    expect([await sources.linesOf({ kind: 'section', id: '', path: 'docs/a.md', startLine: 4, endLine: 8, text: 'Intro' }, ['docs/a.md']), asked]).toEqual([[{ path: 'docs/a.md', start_line: 4, end_line: 8, content: 'Intro', anchor: '' }], []]);
+  });
+});

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Held } from './held';
 import { LOADING_GRAPH } from '@guidance-panel/shared/graph/query-progress';
 import { ServerProgress, type ProgressTold } from '@cdd/cdd-browser-api';
+import type { TreeReadStatus } from '@cdd/harness/graph/tree-read-shown';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { api } from '../graph/graph-page';
 import { failures } from '@guidance-panel/shared/page-failures';
@@ -92,6 +93,20 @@ export function useLoadStatus(): LoadStatus {
   const loading = useState(false);
   loadingNow.current = reads.current > 0;
   return new LoadStatus({ loading, label: useState(LOADING_GRAPH), log: useState<string[]>([]), said: useState(''), loadingNow, reads });
+}
+
+// How the pane shows its whole reads of the trees (TreeReadsShown): reading, with the progress log begun again; what each
+// said; a failure on the page's failures, one a later read overtook told as such; and the read's end.
+export function readStatusOf(status: () => LoadStatus): TreeReadStatus {
+  return {
+    begin: (label) => {
+      status().begin(label);
+      status().clearLog();
+    },
+    say: (said) => status().say(said),
+    failed: (cause, isOvertaken) => (isOvertaken ? failures.fail(reasonOf(cause), `Loading the graph of ${api.project}, a load the page has since started again`) : status().failed(cause, `Loading the graph of ${api.project}`)),
+    end: () => status().end(),
+  };
 }
 
 // What the pane does with the cdd server's progress while it shows a load or a wait: the newest step in its log and as

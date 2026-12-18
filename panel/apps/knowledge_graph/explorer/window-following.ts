@@ -1,3 +1,4 @@
+import { pressedOf } from '@cdd/harness/graph/chosen-nodes';
 import { useEffect, useRef, useState } from 'react';
 
 import type { SessionClientGenerated } from '@cdd/space/session/session';
@@ -48,7 +49,8 @@ export function useWindowFollowing(filter: ExplorerFilter, nodes: ChosenInPanes,
       setPlacesFollowed([]);
       const { trees } = latest.current.filter;
       const node = trees.nodeOf(nodeId) ?? undefined;
-      await latest.current.nodes.chooseIn(sync, { nodeId, name: node?.name ?? '', rules: trees.rulesOf(nodeId), rule, node }, also);
+      const rules = trees.rulesOf(nodeId);
+      await latest.current.nodes.chooseIn(sync, node ? pressedOf(node, rules, rule) : { nodeId, name: '', rules, rule }, also);
     },
   };
 }

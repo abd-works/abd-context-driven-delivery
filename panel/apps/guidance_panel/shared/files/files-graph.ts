@@ -4,14 +4,17 @@ import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads'
 import { NodeTree } from '@cdd/harness/graph/node-tree'
 import { OpenNodesShown, type OpenNodesShared } from '@cdd/harness/graph/open-nodes'
 import type { TreePane, TreeShared, TreeSide } from '@cdd/harness/graph/tree-panes'
-import type { TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/tree-reading'
+import type { TreeReadWith } from '@cdd/harness/graph/tree-reading'
+import type { TreeReadStatus } from '@cdd/harness/graph/tree-read-shown'
+import { TreeReadsShown, treesWantedWith } from '@cdd/harness/graph/tree-read-shown'
+import { pressedOf } from '@cdd/harness/graph/chosen-nodes'
 import type { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { GraphClientGenerated, type BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '../source/violation-prompt'
-import type { RuleOnNodeData, NodeSourceData } from '@cdd/harness/graph/graph'
+import type { RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { ChangedNodeData, ExplorerEntryData, RangeData, SessionClientGenerated } from '@cdd/space/session/session'
-import { ChosenRules } from './chosen-rules'
+import { ChosenRules } from '@cdd/harness/graph/node-rules'
 
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
@@ -29,21 +32,8 @@ export type GraphFix = { rule?: string; nodeId?: string }
 // any more").
 const NO_NODE_FILTER: Record<string, unknown> = {}
 
-// The lines a section fold-out names, in the file it names, as a range of that file.
-const sectionRange = (foldOut: SourceCallout): RangeData => ({ path: foldOut.path, start_line: foldOut.startLine, end_line: foldOut.endLine, content: foldOut.text, anchor: '' }) as RangeData
-
-// Whether a rule found something on its node, as the graph says (GraphRule.is_failing): a violation, or a candidate a
-// rule that requires a judge listed for a reading. Either is shown with its message and opens the lines it names.
-export const isFailing = (rule: RuleOnNodeData): boolean => rule.status === 'violating' || rule.status === 'candidate'
-
 // The page the session keeps the File Explorer's open nodes for (OpenNodes, harness/graph/open_nodes.py).
 const FILE_EXPLORER_PAGE = 'file-explorer'
-
-// A rule's title, which a hover shows: its name, and what it found on its node when it found something.
-export function ruleTitleOf(rule: RuleOnNodeData): string {
-  const messages = isFailing(rule) ? rule.violations.map(hit => hit.message).filter(Boolean) : []
-  return messages.length ? `Rule ${rule.slug}: ${messages.join('\n')}` : `Rule ${rule.slug}`
-}
 
 // The graph view of the Files app's file bar: the session's graph holding only the nodes of the files the bar lists, so
 // it is filtered as the file list is. It joins the page's tree saying what it wants the trees read with and whether it
@@ -72,6 +62,9 @@ export class FilesGraph {
   readonly openNodes: OpenNodesShown
   // Where the session's nodes are, read through the base: the lines a fold-out's node is at.
   private readonly graphReads: SessionGraphReads<RangeData, unknown, unknown>
+  // The list's whole reads of the trees as it shows them: reading while the page's tree it shares is out, then what each
+  // said in a toast, or its failure (TreeReadsShown).
+  private readonly reads: TreeReadsShown
 
   constructor(
     private readonly store: FilesStore,
@@ -95,6 +88,7 @@ export class FilesGraph {
     this.said = page.saidBy(saving => this.store.change(({ graph }) => ({ graph: { ...graph, saving } })))
     this.graphReads = new SessionGraphReads(() => this.session)
     this.openNodes = new OpenNodesShown(FILE_EXPLORER_PAGE, () => this.tree, () => this.session, failed, undefined, sharing)
+    this.reads = new TreeReadsShown(this.readStatus(), () => ({ paths: this.paths, isChosen: false }))
   }
 
   // The tree the list shows now: the page's while it shares it, else its own.
@@ -120,8 +114,8 @@ export class FilesGraph {
 
   // What the trees are wanted read with: the files listed, with no node filter of its own, every node type, and the
   // patterns the session's answer depends on, so a change of either reads them again.
-  private get wanted(): TreeReadWith {
-    return { filter: NO_NODE_FILTER, paths: this.paths, answeredFor: this.patterns }
+  private get wanted(): TreeReadWith | null {
+    return treesWantedWith({ filter: NO_NODE_FILTER, paths: this.paths, patterns: this.patterns }, null)
   }
 
   // The page changed the session's areas, which the session narrows its graph's trees to: the trees of both the list's
@@ -154,7 +148,7 @@ export class FilesGraph {
       wanted: () => this.wanted,
       isShown: () => this.store.state.fileBar.view === 'graph',
       openNodes: this.openNodes,
-      readsWhole: reading => this.shown(reading),
+      readsWhole: reading => this.reads.shown(reading),
       shows: (trees, saving) => this.showTrees(trees, this.shared?.side === 'page' ? this.said.saving : saving),
     }
   }
@@ -179,22 +173,30 @@ export class FilesGraph {
   // the chat, and leaves no trees, in the edits as on the page, so an edit sent after it is drawn on no trees, never on
   // those read before.
   async read(): Promise<void> {
-    await this.shown(this.tree.readWanted())
+    await this.reads.shown(this.tree.readWanted())
   }
 
-  // A whole read of the trees, the base's or the Person's (reading), told as it lands. While the list shares the page's
-  // tree, it says it reads until the read lands, and a failure leaves the trees the Knowledge Graph shows as they were.
-  private async shown(reading: Promise<TreeReadSaid>): Promise<void> {
-    const isShared = this.shared?.side === 'page'
-    if (isShared) this.store.change(({ graph }) => ({ graph: { ...graph, isReading: true, log: [] } }))
-    try {
-      const said = await reading
-      if (said.rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${said.rebuiltBecause}`)
-    } catch (failure) {
-      if (!isShared) this.own.readNothing()
-      this.notices.fail(`The Files app did not read the session's graph: ${reasonOf(failure)}`, 'Showing the graph view', { kind: 'graph_view' })
-    } finally {
-      if (isShared) this.store.change(({ graph }) => ({ graph: { ...graph, isReading: false } }))
+  // How the list shows a whole read of the trees: while it shares the page's tree, it says it reads until the read lands
+  // (its own tree says so itself, from the cdd server's progress); what the read said comes in a toast; a failure goes to
+  // the page's failures and, on its own tree, leaves no trees, while one on the page's leaves the trees the Knowledge
+  // Graph shows as they were.
+  private readStatus(): TreeReadStatus {
+    const isShared = () => this.shared?.side === 'page'
+    const reading = (isReading: boolean) => this.store.change(({ graph }) => ({ graph: { ...graph, isReading, ...(isReading ? { log: [] } : {}) } }))
+    return {
+      begin: () => {
+        if (isShared()) reading(true)
+      },
+      say: said => {
+        if (said) this.notices.toast(said)
+      },
+      failed: failure => {
+        if (!isShared()) this.own.readNothing()
+        this.notices.fail(`The Files app did not read the session's graph: ${reasonOf(failure)}`, 'Showing the graph view', { kind: 'graph_view' })
+      },
+      end: () => {
+        if (isShared()) reading(false)
+      },
     }
   }
 
@@ -220,21 +222,15 @@ export class FilesGraph {
     return answer
   }
 
-  // Go to file on a fold-out: the node it shows opens in its own file at its lines, as selecting it at its home in the
-  // tree opens it; a section a markdown link opens is no node, so its file opens at the lines it names.
+  // Go to file on a fold-out: the lines the base names for it (SessionGraphReads.linesOf) open, as selecting its node at
+  // its home in the tree opens it.
   async goToFile(foldOut: SourceCallout): Promise<void> {
     try {
-      const ranges = foldOut.kind === 'section' ? [sectionRange(foldOut)] : await this.graphReads.rangesOf(foldOut.id, this.paths)
-      if (!ranges.length) return
-      await this.showLines(ranges.map(lines => ({ nodeId: foldOut.id, lines })))
+      const ranges = await this.graphReads.linesOf(foldOut, this.paths)
+      if (ranges.length) await this.showLines(ranges.map(lines => ({ nodeId: foldOut.id, lines })))
     } catch (failure) {
       this.notices.fail(`The Files app did not open the file of ${foldOut.title}: ${reasonOf(failure)}`, 'Go to file on a fold-out', { kind: 'file_display' })
     }
-  }
-
-  // The rules entry is judged by, passing, broken and left to the agent's judgement, as the graph sent them with it.
-  rulesOf(entry: ExplorerEntryData): RuleOnNodeData[] {
-    return entry.rules
   }
 
   // The rules the node nodeId is judged by, as the trees read hold it; none for a node they do not hold.
@@ -242,14 +238,9 @@ export class FilesGraph {
     return new ExplorerTrees(this.store.state.graph.trees ?? []).rulesHeldBy(nodeId)
   }
 
-  // The rules the graph list and the Knowledge Graph's tree show under entry: those the guidance panel has on.
-  rulesShownOf(entry: ExplorerEntryData): RuleOnNodeData[] {
-    return new ChosenRules(this.store.state.guidance).shownOf(entry.node.practice, this.rulesOf(entry))
-  }
-
-  // Whether the graph list marks entry as breaking a rule, which it does only for a rule the guidance panel has on.
-  breaksARule(entry: ExplorerEntryData): boolean {
-    return this.rulesShownOf(entry).some(isFailing)
+  // The rules the graph list and the Knowledge Graph's tree show, as the guidance panel chose them (ChosenRules).
+  get rules(): ChosenRules {
+    return new ChosenRules(this.store.state.guidance)
   }
 
   isOpen(entry: ExplorerEntryData): boolean {
@@ -268,17 +259,17 @@ export class FilesGraph {
   // Chooses the node, alone or, with also, beside those already chosen. A node shown under a relationship group, such as
   // the operation a step invokes, is that node: its own lines show, never those of the node the group sits under.
   async select(entry: ExplorerEntryData, also: boolean = false): Promise<void> {
-    await this.nodes().chooseHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry), node: entry.node }, also)
+    await this.nodes().chooseHere(pressedOf(entry.node, entry.rules), also)
   }
 
   // Edit on the node: it is chosen, and the Node Editor is turned on to edit it.
   async edit(entry: ExplorerEntryData): Promise<void> {
-    await this.nodes().editHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry), node: entry.node })
+    await this.nodes().editHere(pressedOf(entry.node, entry.rules))
   }
 
   // Chooses the node with a rule entry carries, whose broken places show on the node's lines.
   async selectRule(entry: ExplorerEntryData, rule: RuleOnNodeData): Promise<void> {
-    await this.nodes().chooseHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry), rule: rule.slug })
+    await this.nodes().chooseHere(pressedOf(entry.node, entry.rules, rule.slug))
   }
 
   // Fix this one, Fix rule or Fix all: the fix Python writes for the broken rules the view shows, as the trees were read

@@ -1,6 +1,6 @@
 import type { SessionClientGenerated, SessionFileData } from '@cdd/space/session/session'
 import type { SourceCallout } from '../source/source-callouts'
-import { ChosenRules } from './chosen-rules'
+import { ChosenRules } from '@cdd/harness/graph/node-rules'
 
 import type { FilesStore } from './files-state'
 import { calloutsOf } from './source-of-file'

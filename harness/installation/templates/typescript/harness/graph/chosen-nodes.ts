@@ -22,6 +22,13 @@ export type LinesOfFile = { path: string; start_line: number; end_line: number; 
 // any, and the node as the pane holds it, which the Node Editor edits; a pane that holds no more than its id leaves it out.
 export type PressedNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule?: string; node?: NodeData };
 
+// The node a tree hands over when one of its entries is pressed: the node as the tree holds it, with the rules the graph
+// sent with it and, when a rule under it was pressed, that rule. Every pane that draws a tree hands it over the same way.
+export function pressedOf(node: NodeData, rules: RuleOnNodeData[], rule?: string): PressedNode {
+  const pressed: PressedNode = { nodeId: node.node_id, name: node.name, rules, node };
+  return rule === undefined ? pressed : { ...pressed, rule };
+}
+
 // A node chosen, one part of what the page shows for it: its id, name and rules, the rule chosen on it, the file the
 // part shows (named from the project), the path its tools name it by, its source as the graph answered it, the file as
 // the page reads it for its comments and links (File, the session's), whether that read is out, and why it does not show.

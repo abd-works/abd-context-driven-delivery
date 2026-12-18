@@ -1,3 +1,4 @@
+import { isBroken, isFailing } from '@cdd/harness/graph/node-rules';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { KindMark } from '@guidance-panel/shared/labels/kind-mark';
 import { ViolationCount, violationsSaid } from '@guidance-app/violation-count';
@@ -100,7 +101,7 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
   const opening = open && opened.isOpening(shown.node_id);
   const rules = rulesShownOf(entry);
   const opens = entry.children.length > 0 || entry.metrics.length > 0 || entry.warnings.length > 0 || rules.length > 0 || leftOut > 0;
-  const violating = rules.some((rule) => rule.status === 'violating');
+  const violating = rules.some(isBroken);
   const isSelected = selectedIds.includes(shown.node_id);
   const [drop, setDrop] = useState<NodeDrop | null>(null);
   useDragEndedWhenGone(shown);
@@ -288,7 +289,7 @@ function RulesNode({ ownerKey, ownerId, rules, ...row }: TreeRowProps & { ownerK
 function RuleNode({ ownerId, rule, selectedIds, activeRule, onSelect }: TreeRowProps & { ownerId: string; rule: RuleOnNodeData }) {
   const hits = ruleHits(rule);
   const isCandidate = rule.status === 'candidate';
-  const hitHint = (rule.status === 'violating' || isCandidate) && hits.length > 0 ? hits.map((hit) => hit.message).join('\n') : undefined;
+  const hitHint = isFailing(rule) && hits.length > 0 ? hits.map((hit) => hit.message).join('\n') : undefined;
   const violationHint = hitHint && isCandidate ? `Candidate for a judge to read, not an error:\n${hitHint}` : hitHint;
   const isUnchecked = rule.status === UNCHECKED;
   const selected = ownerId === selectedIds.at(-1) && rule.slug === activeRule;

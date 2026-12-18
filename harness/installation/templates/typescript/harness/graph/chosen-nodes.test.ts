@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CddApi } from '@cdd/cdd-shared';
-import { ChosenNodes, type ChosenNodeReads, type ChosenNodesPage, type ChosenState, type LinesOfFile } from '@cdd/harness/graph/chosen-nodes';
+import { ChosenNodes, pressedOf, type ChosenNodeReads, type ChosenNodesPage, type ChosenState, type LinesOfFile } from '@cdd/harness/graph/chosen-nodes';
 import { PageSending } from '@cdd/harness/graph/drawn-edits';
 import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import type { BatchAnsweredData, NodeSourceData } from '@cdd/harness/graph/graph';
@@ -120,5 +120,19 @@ describe('A node chosen on a page whose session works in a folder of the project
     await nodes.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] });
     nodes.nodeRemoved({ node_id: 'sell-books', path: 'sell-books' });
     expect(nodes.all).toEqual([]);
+  });
+});
+
+// Card b4ff53a63098, step 5 (a): each pane built the node it hands over when pressed from its tree entry itself.
+describe('A node pressed in a tree', () => {
+  const node = { node_id: 'stories:Story:one', name: 'One', path: 'sell/one' } as never;
+  const rules = [{ slug: 'verb-noun-format' }] as never;
+
+  it('should be handed over with its id, name, rules and the node as the tree holds it', () => {
+    expect(pressedOf(node, rules)).toEqual({ nodeId: 'stories:Story:one', name: 'One', rules, node });
+  });
+
+  it('should name the rule pressed under it', () => {
+    expect(pressedOf(node, rules, 'verb-noun-format').rule).toBe('verb-noun-format');
   });
 });

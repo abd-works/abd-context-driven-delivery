@@ -8,7 +8,7 @@ import { OpenNodesShown } from '@cdd/harness/graph/open-nodes';
 import { failures } from '@guidance-panel/shared/page-failures';
 import { sync } from '../graph/graph-page';
 import { ExplorerFilter, knowledgeGraphOpenNodes } from './explorer-filter';
-import type { LoadStatus } from './load-status';
+import { TreeReadsShown } from '@cdd/harness/graph/tree-read-shown';
 
 // An entry of the stories practice at path, as the explorer sends it, with the entries below it.
 function entry(path: string, children: ExplorerEntryData[] = []): ExplorerEntryData {
@@ -41,10 +41,10 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     rulesCounted: { current: '' },
     view: { current: null },
     openNodes: new OpenNodesShown('knowledge-graph', () => tree, () => session, (reason, doing) => failures.fail(reason, doing)),
-    status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,
+    reads: new TreeReadsShown({ begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined }, () => ({ paths: SHOWN.paths, isChosen: chosen !== null })),
   });
   // The pane shown, joined to its tree as useExplorerFilter joins it.
-  tree.joinedBy({ wanted: () => filter.wanted, readsWhole: (reading) => filter.showAgain(reading), failed: (reason, doing) => failures.fail(reason, doing) });
+  tree.joinedBy({ wanted: () => filter.wanted, readsWhole: (reading) => filter.reads.shown(reading), failed: (reason, doing) => failures.fail(reason, doing) });
   return filter;
 }
 
@@ -300,7 +300,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
     const trees = held<unknown>();
     const filter = filterReading(async () => null, drawn, () => trees.asked);
-    const shown = filter.show();
+    const shown = filter.tree.readWanted();
     shown.catch(() => undefined);
     await filter.sending.sent(RENAMED, async () => null);
     trees.fail(new Error('The server answered 500 to /session/graph_trees.'));
@@ -315,7 +315,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     const reads = [held<unknown>(), held<unknown>()];
     const asked = [...reads];
     const filter = filterReading(async () => null, drawn, () => asked.shift()!.asked);
-    const shown = filter.show();
+    const shown = filter.tree.readWanted();
     await filter.sending.sent(RENAMED, async () => null);
     (filter as unknown as { state: { panelFilter: { current: string } } }).state.panelFilter.current = JSON.stringify({ stories: ['check-out'] });
     reads[0].answer({ trees: [] });
@@ -379,7 +379,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const reads = [held<unknown>(), held<unknown>()];
     const asked = [...reads];
     const filter = filterReading(async () => null, drawn, () => asked.shift()!.asked);
-    const shown = filter.show();
+    const shown = filter.tree.readWanted();
     shown.catch(() => undefined);
     await filter.sending.sent(RENAMED, async () => null);
     (filter as unknown as { state: { panelFilter: { current: string } } }).state.panelFilter.current = JSON.stringify({ stories: ['check-out'] });

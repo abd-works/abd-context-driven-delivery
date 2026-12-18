@@ -1668,7 +1668,7 @@ function PaneOnPageFiles({ files, selection }: { files: FilesPage; selection: Gu
   useFilesState(files);
   useEffect(() => files.start(), [files]);
   useEffect(() => void files.guidance.accept(selection), [files, selection]);
-  return <KnowledgeGraphPane practicesOn="clean_engineering" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} tree={files.tree} session={files.session} paths={files.graph.paths} />;
+  return <KnowledgeGraphPane practicesOn="clean_engineering" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => files.graph.rules.shownOn(entry)} nodes={files.nodes} tree={files.tree} session={files.session} paths={files.graph.paths} />;
 }
 
 // The session's guidance selection with Clean Engineering on, its code rules on or off.

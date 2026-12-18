@@ -7,8 +7,9 @@ import type { DrawnEdits, Saving } from '@cdd/harness/graph/drawn-edits';
 import type { NodeTree } from '@cdd/harness/graph/node-tree';
 import type { TreePane } from '@cdd/harness/graph/tree-panes';
 import { OpenNodesShown, type OpenNodesSent, type OpenNodesTree } from '@cdd/harness/graph/open-nodes';
-import type { TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/tree-reading';
-import type { LoadStatus } from './load-status';
+import type { TreeReadWith } from '@cdd/harness/graph/tree-reading';
+import { TreeReadsShown, treesWantedWith } from '@cdd/harness/graph/tree-read-shown';
+import { readStatusOf, type LoadStatus } from './load-status';
 import { sync } from '../graph/graph-page';
 
 
@@ -45,7 +46,8 @@ interface ExplorerFilterState {
   view: MutableRefObject<{ held: ExplorerTrees; key: string; shown: ExplorerTrees } | null>;
   // The entries the pane shows open, kept by the session for the Knowledge Graph's page (OpenNodesShown).
   openNodes: OpenNodesShown;
-  status: LoadStatus;
+  // The whole reads of the trees as the pane shows them: reading, then what each said or its failure (TreeReadsShown).
+  reads: TreeReadsShown;
 }
 
 // The page the session keeps the Knowledge Graph's open nodes for (OpenNodes, harness/graph/open_nodes.py).
@@ -66,14 +68,8 @@ export class ExplorerFilter {
   // practices it has on, with the patterns it lays over the graph; none until the panel has read its practices and
   // patterns, so nothing is read before it answers, and none while no file is listed.
   get wanted(): TreeReadWith | null {
-    const wanted = this.#wanted;
     const { paths } = this.state.source.current;
-    const practices = this.state.practicesOn.current;
-    const patterns = this.state.patternsOn.current;
-    if (!paths.length || practices === null || patterns === null) return null;
-    // Nothing chosen keeps the trees as they were read, under the pane's word that nothing is chosen, reading none.
-    if (!wanted) return this.state.tree.shown;
-    return { filter: wanted, paths, answeredFor: patterns, practices };
+    return treesWantedWith({ filter: this.#wanted, paths, patterns: this.state.patternsOn.current, practices: this.state.practicesOn.current }, this.state.tree.shown);
   }
 
   // The trees held: those last read, with the widest node types read since, and every edit sent since drawn on them.
@@ -116,49 +112,23 @@ export class ExplorerFilter {
     return this.state.panelFilter.current === 'null';
   }
 
-  // Reads the trees the filter keeps, of the page's session for the files the page lists, again when either changed while
-  // they were read, in place of the trees held: the roots, and every branch the trees held is read again with them, each
-  // put in its place before the trees are shown, so no entry the person opened closes or opens again one level at a
-  // time (card 23e0d20ab2a5). Answers what the read said of the session's graph: why it was read whole again, or how many
-  // of the files listed it has not read yet, empty when neither.
-  async show(reading: Promise<TreeReadSaid> = this.state.tree.readWanted()): Promise<string> {
-    const said = await reading;
-
-    const wanted = this.#wanted;
-    const { paths } = this.state.source.current;
-    if (said.rebuiltBecause) return `The session's graph was read whole again: ${said.rebuiltBecause}`;
-    if (said.filesWaiting) return `${said.filesWaiting} files are not read yet`;
-    return wanted && !said.trees.length ? `The session's graph holds no node of the chosen stages, practices and formats in the ${filesNamed(paths.length)} the page lists.` : '';
+  // The whole reads of the trees as the pane shows them (TreeReadsShown): the base's, for a change of the filter or of the
+  // graph, and the person's Force reload.
+  get reads(): TreeReadsShown {
+    return this.state.reads;
   }
 
-  // What the pane says while it reads the trees: the session's graph, for the files the page lists.
-  get readingLabel(): string {
-    return `Reading the session's graph for ${filesNamed(this.state.source.current.paths.length)}…`;
-  }
-
-  // A whole read of the trees the base makes (reading), for a change of the filter or of the graph, shown as the pane
-  // reading until it answers (the person, 2026-12-16: "need some kind of indication when a ui is loading"); what the read
-  // said, such as that the graph holds no node for the choice, or its failure is shown in the pane.
-  async showAgain(reading: Promise<TreeReadSaid>): Promise<void> {
-    this.state.status.begin(this.readingLabel);
-    try {
-      this.state.status.say(await this.show(reading));
-    } catch (cause) {
-      this.state.status.failed(cause, 'Reading the trees of the Knowledge Graph app');
-    } finally {
-      this.state.status.end();
-    }
+  // The pane's Force reload: the trees read whole again when the person asks, each branch the trees held read again with
+  // them and put in its place before the trees are shown, so no entry the person opened closes (card 23e0d20ab2a5). When
+  // else they are read, the base decides (NodeTree.wantChecked); a return to the window reads nothing (card e7d15976627e).
+  reload(): Promise<void> {
+    return this.state.reads.shown(this.state.tree.readWanted());
   }
 
   // The entries the pane shows open (OpenNodesShown), which open, close and read their branches themselves.
   get openNodes(): OpenNodesShown {
     return this.state.openNodes;
   }
-}
-
-// How many files, in words.
-function filesNamed(count: number): string {
-  return `${count} ${count === 1 ? 'file' : 'files'}`;
 }
 
 // The entries the Knowledge Graph's pane shows open, kept by the session for its page; those a person opens and closes
@@ -197,10 +167,14 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   treeNow.current = tree;
   // The pane as it joins the page's tree, made once, with the entries it shows open, kept for the Knowledge Graph's page.
   const pane = useRef<TreePane | null>(null);
+  const statusNow = useRef(status);
+  statusNow.current = status;
+  const reads = useRef<TreeReadsShown | null>(null);
+  reads.current ??= new TreeReadsShown(readStatusOf(() => statusNow.current), () => ({ paths: sourceNow.current.paths, isChosen: latest.current !== 'null' }));
   pane.current ??= {
     wanted: () => filterNow.current.wanted,
     counted: () => counted.current,
-    readsWhole: (reading) => filterNow.current.showAgain(reading),
+    readsWhole: (reading) => filterNow.current.reads.shown(reading),
     shows: (trees, said) => {
       showTrees(trees);
       showSaving(said);
@@ -218,7 +192,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     rulesCounted: counted,
     view: useRef(null),
     openNodes: pane.current.openNodes!,
-    status,
+    reads: reads.current,
   });
   const filterNow = useRef<ExplorerFilter>(filter);
   filterNow.current = filter;
