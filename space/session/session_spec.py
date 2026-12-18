@@ -38,6 +38,7 @@ from harness.whiteboard import Whiteboard
 from space.repo.mock_repo import MockGit, MockGitFacts
 from tools.prompt_queue.prompt_queue import ARCHIVE_FOLDER, WHOLE_FILE_COPY, Queue
 from space.repo.repo import Repo
+from space.session.files.open_nodes import OpenNode
 from space.session import Session, Sessions
 from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -644,6 +645,21 @@ with description("a session"):
 
                     with it("should keep the worktree its branch is open in as its own"):
                         expect(self.read_again.checkout.own_worktree.root.resolve()).to(equal(self.worktree))
+
+            # Card 17d7688e8ff0, fifth judge, fault 4: which nodes each page showed open is view state of an open
+            # session, so a closed session keeps none of it.
+            with context("that closes once a page kept the nodes it shows open"):
+                with before.each:
+                    self.session = self.home.sessions(self.called).current()
+                    self.session.checkout.record_opened()
+                    self.session.mark_loop(ToolCall())
+                    self.held.remove_worktree(self.worktree)
+                    self.home.begin_answer()
+                    self.session.open_nodes_of("knowledge-graph").opened([OpenNode("stories", "orders")])
+                    self.session.folder.move_to_closed()
+
+                with it("should keep no open nodes among the closed sessions"):
+                    expect((self.session.work_folder / "open-nodes").exists()).to(equal(False))
 
             # Closing a ticket merges its branch first, which brings its work folder beside its record, then deletes the
             # worktree; the record's move then takes that work along.

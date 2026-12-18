@@ -107,16 +107,20 @@ class OpenNodes:
 
     def followed(self, changes: ChangeLog) -> OpenNodes:
         """These open nodes after every change the log holds past the position they were followed to: each path where
-        the change left its node, a node removed, or under one removed, let go; kept when any path changed."""
+        the change left its node, a node removed, or under one removed, let go; kept only when a path changed, since
+        the changes past the position kept move none of the paths kept, so following them again after a restart moves
+        none either."""
         last = changes.last_position
         if last == self._position:
             return self
         nodes: list[OpenNode] = list(self._open)
         for change in changes.after(self._position):
             nodes = [after for after in (node.after(change) for node in nodes) if after is not None]
-        self._open = list(dict.fromkeys(nodes))
+        followed = list(dict.fromkeys(nodes))
         self._position = last
-        self._kept()
+        if followed != self._open:
+            self._open = followed
+            self._kept()
         return self
 
     def _kept(self) -> None:

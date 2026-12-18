@@ -88,9 +88,13 @@ class ExplorerTrees:
         (*OpenNodes*), in the order opened; none for a read that names no page."""
         return list(self._open_node_ids)
 
-    def opened(self, node_ids: list[str]) -> ExplorerTrees:
-        """These trees with node_ids the nodes the page shows open."""
+    def opened(self, node_ids: list[str], branch_of: Callable[[str], ExplorerEntry | None]) -> ExplorerTrees:
+        """These trees with node_ids the nodes the page shows open, each answered with the entries below it, read by
+        branch_of where the trees left them out, so the page draws them open from this one answer. Only an entry open
+        under entries open is read: nothing below a node shown closed."""
         self._open_node_ids = list(node_ids)
+        shown_open = set(node_ids)
+        self._trees = [tree.opened_below(shown_open, branch_of) for tree in self._trees]
         return self
 
     def totalled(self, totals: ViolationTotals) -> ExplorerTrees:
@@ -424,6 +428,16 @@ class ExplorerEntry(NodeAnswer):
         """How many violations its node and every node under it hold in the graph, whether or not the entries below it
         are in this answer, so a closed parent still shows what its branch breaks; 0 until the answer is totalled."""
         return self._violation_total
+
+    def opened_below(self, shown_open: set[str], branch_of: Callable[[str], ExplorerEntry | None]) -> ExplorerEntry:
+        """This entry as a page that shows shown_open open draws it: open, with the entries below it, read by
+        branch_of when this entry left them out, each of them in turn the same; closed, as it is. An entry a
+        relationship places is drawn closed, since only a node's home place lists its children."""
+        if self._edge is not None or self._node.node_id not in shown_open:
+            return self
+        entry = (branch_of(self._node.node_id) or self) if self._children_left_out else self
+        entry._children = [child.opened_below(shown_open, branch_of) for child in entry._children]
+        return entry
 
     def totalled(self, totals: ViolationTotals) -> ExplorerEntry:
         """This entry, and every entry below it, with its violation_total read from totals."""

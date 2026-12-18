@@ -59,7 +59,9 @@ class SessionFolder:
         return kept
 
     def move_to_closed(self) -> Session:
-        """Move this session's record folder among the closed sessions, where the board lists closed work."""
+        """Move this session's record folder among the closed sessions, where the board lists closed work, keeping
+        none of the nodes its pages showed open."""
+        self._session.forget_open_nodes()
         return self._move_to(self._session.sessions.closed_folder)
 
     def move_to_archive(self) -> Session:

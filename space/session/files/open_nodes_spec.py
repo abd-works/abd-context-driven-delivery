@@ -89,6 +89,23 @@ with description("the nodes one page of a session shows open"):
             with it("should leave a node whose path only starts with the same letters where it is"):
                 expect(self.pages.of("knowledge-graph").open_nodes).to(equal(_open("orders", "orders/pay", "returns")))
 
+        with context("that a node no open node is at or under is renamed"):
+            with before.each:
+                (self.folder / "knowledge-graph.json").unlink()
+                _edit(self.log, "invoices", "rename", {"name": "Bills"})
+
+            with it("should write no file, since no open node moved"):
+                self.pages.of("knowledge-graph")
+                expect((self.folder / "knowledge-graph.json").exists()).to(equal(False))
+
+        with context("with a node of another practice open at the same path, that node renamed"):
+            with before.each:
+                self.pages.of("knowledge-graph").opened([OpenNode("ddd", "orders")])
+                self.log.append(NodeChange("ddd.Aggregate", "orders", ".context/domain-model.md", "rename", {"name": "Purchases"}, practice="ddd"))
+
+            with it("should move the other practice's node, leaving the open nodes of its own practice where they are"):
+                expect(self.pages.of("knowledge-graph").open_nodes).to(equal([*_open("orders", "orders/pay", "returns"), OpenNode("ddd", "purchases")]))
+
         with context("that a node of another practice at the same path is renamed"):
             with before.each:
                 self.log.append(NodeChange("ddd.Aggregate", "orders", ".context/domain-model.md", "rename", {"name": "Purchases"}, practice="ddd"))

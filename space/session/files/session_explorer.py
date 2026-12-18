@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
@@ -43,6 +44,8 @@ class SessionExplorer:
     session_graph: SessionGraph
     guidance: GuidanceSelection
     file: Callable[[str], SessionFile]
+    # The open nodes of each page of this session, read once a page first asks (open_nodes_of).
+    _pages_open_nodes: PagesOpenNodes | None = None
 
     @idempotent
     @long_call
@@ -63,8 +66,10 @@ class SessionExplorer:
         # needs the reads.
         with self.graph.reads.taken():
             waiting = set(self.graph.reads.waiting_among(named))
-            trees = ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, listed) if file in waiting]).totalled(self._violation_totals())
-            return trees.opened(self._open_node_ids(page)) if page else trees
+            trees = ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, listed) if file in waiting])
+            if page:
+                trees.opened(self._open_node_ids(page), lambda node_id: self.graph.explorer_branch(node_id, viewed))
+            return trees.totalled(self._violation_totals())
 
     @idempotent
     @mcp
@@ -96,11 +101,21 @@ class SessionExplorer:
 
     def open_nodes_of(self, page: str) -> OpenNodes:
         """The nodes page shows open, kept in the session's work folder and followed through the session's change log."""
-        pages = getattr(self, "_pages_open_nodes", None)
-        if pages is None:
-            folder = self.work_folder / "open-nodes" if self.work_folder is not None else None
-            pages = self._pages_open_nodes = PagesOpenNodes(folder, self.session_graph.changes)
-        return pages.of(page)
+        if self._pages_open_nodes is None:
+            self._pages_open_nodes = PagesOpenNodes(self._open_nodes_folder, self.session_graph.changes)
+        return self._pages_open_nodes.of(page)
+
+    def forget_open_nodes(self) -> None:
+        """Lets go of the open nodes of every page, held and kept, as the session closes: they are view state of an
+        open session, and a session opened again shows its pages' nodes closed."""
+        self._pages_open_nodes = None
+        folder = self._open_nodes_folder
+        if folder is not None and folder.is_dir():
+            shutil.rmtree(folder)
+
+    @property
+    def _open_nodes_folder(self) -> Path | None:
+        return self.work_folder / "open-nodes" if self.work_folder is not None else None
 
     def _open_nodes_named(self, node_ids: list[str]) -> list[OpenNode]:
         return [OpenNode(node.practice.key, node.path) for node in (self.graph.node(node_id) for node_id in node_ids) if node is not None]
@@ -113,7 +128,10 @@ class SessionExplorer:
     def _node_held_at(self, open_node: OpenNode) -> Node | None:
         practice = self.graph.practices.held.get(open_node.practice)
         in_graph = practice.reading.in_graph if practice is not None else None
-        return in_graph.node_at_path(open_node.path) if in_graph is not None else None
+        if in_graph is None or not in_graph.is_open:
+            return None
+        # The practice's root is at no path of its nodes, so a page's open root is found as the root.
+        return in_graph.root if in_graph.root.path == open_node.path else in_graph.node_at_path(open_node.path)
 
     @idempotent
     @mcp

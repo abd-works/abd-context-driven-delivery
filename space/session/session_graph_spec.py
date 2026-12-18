@@ -157,6 +157,28 @@ def _entry_named(session, entries: list, paths: list[str], name: str):
     return None
 
 
+def _entry_opened_on(session, entries: list, paths: list[str], name: str, page: str):
+    """The first entry called name in entries or below them, each entry above it opened on page as a person opens it,
+    and no other."""
+    for entry in entries:
+        if entry.node.name == name:
+            return entry
+        branch = session.graph_branch(entry.node.node_id, paths, opened_on=page)
+        found = _entry_opened_on(session, [child for child in (branch.children if branch else []) if isinstance(child, ExplorerEntry)], paths, name, page)
+        if found is not None:
+            return found
+        session.graph_nodes_shown(page, [], [entry.node.node_id])
+    return None
+
+
+def _held_below_open(entries: list, found: set) -> list[str]:
+    """The name of every entry the trees answer read, walking only below entries answered with their children."""
+    for entry in entries:
+        found.add(entry.node.name)
+        _held_below_open([child for child in entry.children if isinstance(child, ExplorerEntry)], found)
+    return sorted(found)
+
+
 def _flattened(opened: list) -> list[str]:
     return [name for name, below in opened for name in [name, *_flattened(below)]]
 
@@ -268,6 +290,23 @@ with description("a session's graph"):
 
         with it("should answer no node open among trees read for no page"):
             expect(self.on_no_page).to(equal([]))
+
+    # The page's loading rule: a page opened again draws its open nodes from the one read of its trees, with no read of
+    # its own for each, and nothing below a node it shows closed is read.
+    with context("asked for the trees again for a page that opened each node down to a class"):
+        with before.all:
+            def opened_down_then_read(session) -> tuple:
+                ticket = _entry_opened_on(session, session.graph_trees([TICKET_FILE]).trees, [TICKET_FILE], "Ticket", "knowledge-graph")
+                session.graph_branch(ticket.node.node_id, [TICKET_FILE], opened_on="knowledge-graph")
+                return (_held_below_open(session.graph_trees([TICKET_FILE], page="knowledge-graph").trees, set()), _held_below_open(session.graph_trees([TICKET_FILE], page="file-explorer").trees, set()))
+
+            self.on_its_page, self.on_another_page = _read_once(opened_down_then_read)
+
+        with it("should answer each node open on that page with the entries below it, read with the trees"):
+            expect(self.on_its_page).to(contain("Ticket"))
+
+        with it("should answer no node below one closed on another page"):
+            expect(self.on_another_page).not_to(contain("Ticket"))
 
     with context("told that a node whose branch was held was opened on the File Explorer, then closed"):
         with before.all:
