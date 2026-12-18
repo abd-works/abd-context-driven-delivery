@@ -7,6 +7,7 @@
 
 // The reads of the session's graph, as its generated client makes them.
 export interface SessionGraphRead<Range, Member, Place> {
+  graphSource(nodeId: string): Promise<Member | null>;
   graphNodeRanges(nodeId: string, paths: string[]): Promise<Range[] | null>;
   graphMembers(file?: string): Promise<Member[] | null>;
   fileNodes(path: string): Promise<Place[] | null>;
@@ -38,6 +39,12 @@ function listOf<Item>(read: string, answer: unknown): Item[] {
 export class SessionGraphReads<Range, Member, Place> {
   // session is the page's session now, read at each call, since a page can be moved to another.
   constructor(private readonly session: () => SessionGraphRead<Range, Member, Place>) {}
+
+  // The source of the node nodeId, each file it is written in named from the project as the page lists it; none for a
+  // node the graph does not hold.
+  sourceOf(nodeId: string): Promise<Member | null> {
+    return this.session().graphSource(nodeId);
+  }
 
   // The lines of the node nodeId in each of paths that holds it; none while no path is shown.
   async rangesOf(nodeId: string, paths: string[]): Promise<Range[]> {

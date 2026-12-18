@@ -16,7 +16,7 @@ import { ChosenRules } from './chosen-rules'
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
-import type { ChosenNodes } from './chosen-nodes'
+import type { ChosenInPanes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
 import { reasonOf } from './reason'
@@ -79,7 +79,7 @@ export class FilesGraph {
     private readonly api: CddApi,
     private readonly fileBar: FileBar,
     private readonly notices: FilesNotices,
-    private readonly nodes: () => ChosenNodes,
+    private readonly nodes: () => ChosenInPanes,
     private readonly showLines: (selected: SelectedNode[]) => Promise<void>,
     private readonly fixSending: FixSendingClientGenerated,
     page: PageSending<ExplorerTrees>,

@@ -52,7 +52,7 @@ class StoryMapServer implements CddApi {
       this.batches.push(body.edits)
       return new Promise<Result>(answered => { this.answer = answered as (answered: BatchAnsweredData) => void })
     }
-    if (path === '/graph/source') {
+    if (path.endsWith('/graph-source')) {
       this.sourcesRead += 1
       return this.source(String(body.node_id)) as Result
     }

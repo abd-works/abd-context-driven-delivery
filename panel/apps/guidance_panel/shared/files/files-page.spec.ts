@@ -54,7 +54,7 @@ class FakeFilesServer implements CddApi {
     // The session's change log, which no edit moves here: where it stands, then a call held open, as the server holds it.
     if (path.endsWith('/graph-changes-after')) return (Number(body.position) < 0 ? { position: this.logPosition, changed: [] } : new Promise(told => this.heldChanges.push(told))) as Result
     if (path.endsWith('/file') && this.openFile) return { ...this.openFile, path: String(body.path) } as Result
-    if (path === '/graph/source') return this.sourceOf(this.nodes.find(node => node.node_id === body.node_id)) as Result
+    if (path.endsWith('/graph-source')) return this.sourceOf(this.nodes.find(node => node.node_id === body.node_id)) as Result
     if (path === '/graph/source-at') return this.sourceOf(this.nodes.find(node => node.practice === body.practice && node.path === body.path)) as Result
     if (path.includes('/file-comments/') && path.endsWith('/show')) return { session_file: '', comments: this.comments, subject_comments: [], not_sent_count: 0, processed_count: 0 } as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result

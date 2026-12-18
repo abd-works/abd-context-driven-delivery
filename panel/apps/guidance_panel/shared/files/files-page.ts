@@ -13,7 +13,7 @@ import type { SourceCallout } from '../source/source-callouts'
 import { WindowSync, isPaneOfThisPage, type SyncedSelection } from '@cdd/harness/windows/window-sync'
 
 import { ChatContext } from './chat-context'
-import { ChosenNodes } from './chosen-nodes'
+import { ChosenInPanes } from './chosen-nodes'
 import { chosenChatOf } from './fix-sending'
 import { FileBar, publishedOf } from './file-bar'
 import { FileBrowser } from './file-browser'
@@ -29,7 +29,8 @@ import { FilesFoldKeys } from './files-fold-keys'
 import { FilesNotices } from './files-notices'
 import { isDrawio, isWhiteboard } from './files-paths'
 import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
-import { FilesStore, type ChosenNode, type FilesScope, type SelectedNode } from './files-state'
+import type { ChosenNode } from '@cdd/harness/graph/chosen-nodes'
+import { FilesStore, type FilesScope, type SelectedNode } from './files-state'
 import { formatGlyphOf } from '@session-practices/format-chips'
 import { ChosenRules } from './chosen-rules'
 import { GuidanceSelector } from './guidance-selector'
@@ -79,7 +80,7 @@ export class FilesPage {
   readonly tree: NodeTree<ChangedNodeData>
   readonly graph: FilesGraph
   // The nodes a person chose in any pane, which the Content Viewer shows in place of a whole file.
-  readonly nodes: ChosenNodes
+  readonly nodes: ChosenInPanes
   readonly openFiles = new OpenFiles(this.store)
   readonly foldKeys: FilesFoldKeys
   readonly callouts: FileCallouts
@@ -131,7 +132,25 @@ export class FilesPage {
     this.changes = new GraphChangesFollowed(() => this.session, (reason, doing) => this.notices.fail(reason, doing, { kind: 'graph_view' }), 'the Graph app')
     this.tree = NodeTree.fromPage<ChangedNodeData>(this.edits, this.changes, () => this.session, (reason, doing) => this.notices.fail(reason, doing, { kind: 'graph_view' }), "the Graph app's tree")
     this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), fixSending, this.edits, this.changes, this.tree, () => this.sync)
-    this.nodes = new ChosenNodes(this, showViewer, showEditor)
+    this.nodes = new ChosenInPanes(this, {
+      store: this.store,
+      edits: this.edits,
+      listedPaths: () => this.graph.paths,
+      wholeFileNodeIds: () => this.state.graph.selected.map(node => node.nodeId),
+      showNodesOnly: nodes => this.showNodesOnly(nodes),
+      showViewer,
+      showEditor,
+      showLines: lines => this.showLines(lines),
+      open: path => this.open(path),
+      isCollapsed: key => this.openFiles.isCollapsed(key),
+      toggle: key => this.openFiles.toggle(key),
+      fileOf: path => this.chosenFileOf(path),
+      ownEditAnswered: answer => this.shownContent.ownEditAnswered(answer),
+      sendFix: async prompt => {
+        await this.fixSending.send(prompt)
+      },
+      failed: (reason, doing) => this.notices.fail(reason, doing, { kind: 'file_display' }),
+    })
     this.shownContent = new ShownContentFollowed(this)
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)
@@ -192,7 +211,7 @@ export class FilesPage {
   // it names, marked, with every folder above them open, so the person sees where it is (card 9a1f2d152e84; the person,
   // 2026-12-17: "you need to find the file from the node"). Nothing opens, and nothing is said back.
   private async markFilesOf(selection: SyncedSelection): Promise<void> {
-    const named = selection.files.map(file => this.nodes.pathOf(file.path))
+    const named = selection.files.map(file => file.path)
     const files = named.length ? [...new Set(named)] : await this.nodes.filesOf(selection.nodeIds)
     this.store.change(() => ({ followedFiles: files }))
     this.fileBar.openAbove(files)
@@ -472,8 +491,21 @@ export class FilesPage {
     void this.refreshOpen()
   }
 
+  // The file at path as the session answers it without the graph, for the comments, the chat's changes and the links of
+  // a chosen node's lines, with what the callouts on its lines open in turn read beside it; none when it does not read.
+  private async chosenFileOf(path: string): Promise<SessionFileData | null> {
+    const file = await this.callouts.source(path).catch(failure => {
+      // Until the page has listed the session's files it may not know the file by its own name; it is read again then.
+      if (this.state.workpathFiles === null) return null
+      this.notices.fail(`The comments and links of ${path} did not read: ${reasonOf(failure)}`, 'Showing a node in the Content Viewer', { kind: 'file_display' })
+      return null
+    })
+    if (file) void this.members.read(path)
+    return file
+  }
+
   // The chosen nodes in place of the file open whole, which is open no longer.
-  showNodesOnly(nodes: ChosenNode[]): void {
+  showNodesOnly(nodes: ChosenNode<SessionFileData>[]): void {
     this.store.change(({ graph }) => ({ nodes, openPath: '', file: null, moreFiles: [], problem: '', isReadingFolds: false, graph: { ...graph, selected: [] } }))
   }
 

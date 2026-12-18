@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import type { ChosenNodes } from '@guidance-panel/shared/files/chosen-nodes';
+import type { ChosenInPanes } from '@guidance-panel/shared/files/chosen-nodes';
 import type { WindowSync } from '@cdd/harness/windows/window-sync';
 import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar';
 import { PaneSync, usePaneParent } from '@panes-app/pane-actions';
@@ -16,7 +16,7 @@ const CHOOSE_ONE = 'Choose a node in any pane, or press Edit on one, to edit it 
 // With none chosen it says to choose one; while the graph reads a node another window named, it says so. Each edit is
 // sent through the page's one sending, drawn at once on every pane of the page, the Knowledge Graph's tree and the File
 // Explorer's graph list included (ChosenNodes.editorSending), said Saving and Saved under the node, and a node an edit renamed is edited as it is now (ChosenNodes.nodeChanged).
-export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: WindowSync }) {
+export function NodeEditorPane({ nodes, sync }: { nodes: ChosenInPanes; sync: WindowSync }) {
   useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state);
   // The Node Editor's window joins the others while this pane shows, and leaves once it is turned off.
   useEffect(() => sync.start(), [sync]);

@@ -202,8 +202,8 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/graph-branch') && this.keepsOpenNodes && body.opened_on) this.openOn(String(body.opened_on)).add(String(body.node_id))
     if (path.endsWith('/graph-members') && this.membersAnswer !== undefined) return this.membersAnswer as Result
     if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
-    if (path === '/graph/source') await this.heldSources.get(String(body.node_id))
-    if (path === '/graph/source') return this.source(this.node(String(body.node_id))) as Result
+    if (path.endsWith('/graph-source')) await this.heldSources.get(String(body.node_id))
+    if (path.endsWith('/graph-source')) return this.source(this.node(String(body.node_id))) as Result
     if (path.endsWith('/graph-node-ranges')) return this.ranges(this.node(String(body.node_id)), body.paths as string[]) as Result
     if (path.endsWith('/graph-members')) return CHECKOUT_FLOW_NODES.filter(node => node.file && !node.shows && node.type !== 'When').map(node => ({ node: { node_id: node.id, name: node.name, type: node.type, practice: '', source: { file: node.file, start_line: 1, end_line: 1 } } })) as Result
     if (path.endsWith('/cdd/progress')) return this.progress.map(message => ({ tool: 'session.graph_trees', message })) as Result
@@ -267,12 +267,13 @@ class FakeFilesServer implements CddApi {
     } as GuidanceSelectionData
   }
 
-  // A node's own lines as graph.source answers them; none for a node no file's lines hold, such as a practice's root.
+  // A node's own lines as session.graph_source answers them: its source as the graph names it, from its practice's
+  // folder, and its files named from the project; none for a node no file's lines hold, such as a practice's root.
   private source(node: SeedNode) {
     if (!node.file) return null
     const file = node.file.replace(this.practiceFolder, '')
     const text = Array.from({ length: node.end - node.start + 1 }, (_, index) => `line ${node.start + index}`).join('\n')
-    return { node: { node_id: node.id, name: node.name, type: node.type, type_label: node.type, practice: '', path: '', source: { file, start_line: node.start, end_line: node.end } }, owner: '', files: [file], text, members: [], heading_folds: [], reaches: [] }
+    return { node: { node_id: node.id, name: node.name, type: node.type, type_label: node.type, practice: '', path: '', source: { file, start_line: node.start, end_line: node.end } }, owner: '', files: [node.file], text, members: [], heading_folds: [], reaches: [] }
   }
 
   private node(id: string): SeedNode {

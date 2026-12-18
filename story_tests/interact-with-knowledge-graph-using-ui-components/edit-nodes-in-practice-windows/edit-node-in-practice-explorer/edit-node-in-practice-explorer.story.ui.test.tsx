@@ -66,7 +66,7 @@ class StoryMapServer implements CddApi {
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     if (path === '/graph/batch') return (await this.batched(body.edits as BatchEdit[])) as Result
-    if (path === '/graph/source') return { node: SELL_BOOKS, owner: '', files: [STORY_MAP], text: '## Sell Books', members: [], heading_folds: [], reaches: [] } as Result
+    if (path.endsWith('/graph-source')) return { node: SELL_BOOKS, owner: '', files: [STORY_MAP], text: '## Sell Books', members: [], heading_folds: [], reaches: [] } as Result
     return null
   }
 

@@ -1,0 +1,111 @@
+// The chosen nodes as the base keeps them for every page (ChosenNodes): a node read with the file the session names from
+// the project, read again only when an edit's answer wrote a file it is written in or changed it, and let go once
+// removed. A page of no panes stands in for the guidance page.
+import { describe, expect, it } from 'vitest';
+
+import type { CddApi } from '@cdd/cdd-shared';
+import { ChosenNodes, type ChosenNodeReads, type ChosenNodesPage, type ChosenState, type LinesOfFile } from '@cdd/harness/graph/chosen-nodes';
+import { PageSending } from '@cdd/harness/graph/drawn-edits';
+import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
+import type { BatchAnsweredData, NodeSourceData } from '@cdd/harness/graph/graph';
+
+// The session works in review/, so the graph names the story map from its practice's folder and the page from the project.
+const LISTED = 'review/.context/story-map.md';
+const OF_PRACTICE = '.context/story-map.md';
+
+const sourceOf = (nodeId: string): NodeSourceData => ({
+  node: { node_id: nodeId, name: 'Add one book', type: 'Story', type_label: 'Story', removal_question: '', practice: 'stories', path: 'sell-books/add-one-book', file_named_by_tools: LISTED, source: { file: OF_PRACTICE, start_line: 3, end_line: 3 } },
+  owner: '',
+  files: [LISTED],
+  text: '### (S) Customer --> Add one book',
+  members: [],
+  heading_folds: [],
+  reaches: [],
+  whole_part: null,
+});
+
+class SessionReads implements ChosenNodeReads {
+  readonly asked: string[] = [];
+  async sourceOf(nodeId: string): Promise<NodeSourceData | null> {
+    this.asked.push(nodeId);
+    return sourceOf(nodeId);
+  }
+  async rangesOf(): Promise<LinesOfFile[]> {
+    return [];
+  }
+}
+
+class Store {
+  state: ChosenState<string> = { nodes: [], edited: null, pressed: {}, collapsedFiles: [] };
+  change(change: (state: ChosenState<string>) => Partial<ChosenState<string>>): void {
+    this.state = { ...this.state, ...change(this.state) };
+  }
+  subscribe = (): (() => void) => () => undefined;
+}
+
+const pageOf = (filesRead: string[]): ChosenNodesPage<string> => ({
+  store: new Store(),
+  edits: new PageSending<ExplorerTrees>(),
+  listedPaths: () => [LISTED],
+  wholeFileNodeIds: () => [],
+  showNodesOnly(nodes) {
+    this.store.change(() => ({ nodes }));
+  },
+  showViewer: () => undefined,
+  showEditor: () => undefined,
+  showLines: async () => undefined,
+  open: async () => undefined,
+  isCollapsed: () => false,
+  toggle: () => undefined,
+  fileOf: async (path) => {
+    filesRead.push(path);
+    return `file ${path}`;
+  },
+  ownEditAnswered: () => undefined,
+  sendFix: async () => undefined,
+  failed: () => undefined,
+});
+
+const NO_API = { post: async () => null } as unknown as CddApi;
+const answerWriting = (file: string) => ({ edits: [{ made: [], changed: [] }], files_written: [file] }) as unknown as BatchAnsweredData;
+
+describe('A node chosen on a page whose session works in a folder of the project', () => {
+  it('should show the lines of the file the session names from the project, as the page lists it', async () => {
+    const filesRead: string[] = [];
+    const nodes = new ChosenNodes(pageOf(filesRead), NO_API, new SessionReads());
+    await nodes.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] });
+    expect([nodes.all[0]?.path, filesRead, nodes.all[0]?.file]).toEqual([LISTED, [LISTED], `file ${LISTED}`]);
+  });
+
+  it('should name the file that holds it from the project, for a pane that marks it', async () => {
+    const nodes = new ChosenNodes(pageOf([]), NO_API, new SessionReads());
+    expect(await nodes.filesOf(['add-one-book'])).toEqual([LISTED]);
+  });
+
+  it('should be read again when an edit wrote the file it is written in, named as the session names it', async () => {
+    const reads = new SessionReads();
+    const page = pageOf([]);
+    const nodes = new ChosenNodes(page, NO_API, reads);
+    await nodes.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] });
+    await page.edits.saidBy(() => undefined).sent((trees) => trees, async () => answerWriting(LISTED));
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(reads.asked).toEqual(['add-one-book', 'add-one-book']);
+  });
+
+  it('should not be read again for an edit that wrote another file whose path ends the same way', async () => {
+    const reads = new SessionReads();
+    const page = pageOf([]);
+    const nodes = new ChosenNodes(page, NO_API, reads);
+    await nodes.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] });
+    await page.edits.saidBy(() => undefined).sent((trees) => trees, async () => answerWriting(OF_PRACTICE));
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(reads.asked).toEqual(['add-one-book']);
+  });
+
+  it('should be let go once an edit removed the node above it', async () => {
+    const nodes = new ChosenNodes(pageOf([]), NO_API, new SessionReads());
+    await nodes.choose({ nodeId: 'add-one-book', name: 'Add one book', rules: [] });
+    nodes.nodeRemoved({ node_id: 'sell-books', path: 'sell-books' });
+    expect(nodes.all).toEqual([]);
+  });
+});

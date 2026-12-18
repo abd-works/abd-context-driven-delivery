@@ -1,7 +1,6 @@
-import type { ChosenNode, FilesStore } from './files-state'
+import { partKeyOf } from '@cdd/harness/graph/chosen-nodes'
 
-// What a chosen node's part is known by: its node and its file, since a folder's node has a part for each file.
-export const partKeyOf = (node: ChosenNode): string => `${node.nodeId}\n${node.path}`
+import type { FilesStore } from './files-state'
 
 // What the Content Viewer shows, the whole files open or the nodes chosen, one below another: each collapses to its name
 // and expands again on its own, and all of them at once. Keeps which are

@@ -11,7 +11,7 @@ import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '@guidance-panel/shared/graph/query-progress';
-import { useChosenNodes, type ChosenNodes } from '@guidance-panel/shared/files/chosen-nodes';
+import { useChosenNodes, type ChosenInPanes } from '@guidance-panel/shared/files/chosen-nodes';
 import { PanelSavingView } from '@guidance-panel/shared/panel-saving-view';
 import { failures } from '@guidance-panel/shared/page-failures';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
@@ -35,7 +35,7 @@ import { api, sync } from './graph/graph-page';
 // onAskPanelAgain asks the guidance panel for what it has not answered, which Retry does once the pane stopped waiting for
 // it; why the panel did not answer shows on the guidance panel's error icon, never in this pane.
 // onOpenViolations opens a practice's violations in the right panel, as a press on a count in the tree asks.
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, tree, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; tree: NodeTree<ChangedNodeData>; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, tree, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenInPanes; tree: NodeTree<ChangedNodeData>; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
   const status = useLoadStatus();
   const practices = practicesOn === null ? null : practicesOn.split(',').filter(Boolean);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths }, tree, rulesCounted ?? '', practices, patternsOn);
@@ -111,7 +111,7 @@ function waitOf(isPanelUnanswered: boolean, isListingFiles: boolean): string {
 }
 
 // The tree of the graph, and the load view while the pane waits or reads it.
-function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShownOf, editing, onOpenViolations }: { status: LoadStatus; waitingFor: string; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; editing: NodeEditing; onOpenViolations?: (practice: string) => void }) {
+function ExplorerSplit({ status, waitingFor, filter, nodes, following, rulesShownOf, editing, onOpenViolations }: { status: LoadStatus; waitingFor: string; filter: ExplorerFilter; nodes: ChosenInPanes; following: WindowFollowing; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; editing: NodeEditing; onOpenViolations?: (practice: string) => void }) {
   const { ids, rule } = useChosenNodes(nodes, sync);
   // The trees held, which hold every node's rules, and the trees as the guidance panel shows them, which the tree draws.
   const { trees: held } = filter;

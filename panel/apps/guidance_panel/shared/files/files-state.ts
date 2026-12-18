@@ -1,3 +1,4 @@
+import type { ChosenNode, EditedNode, PressedPlace } from '@cdd/harness/graph/chosen-nodes'
 import type { Saving } from '@cdd/harness/graph/drawn-edits'
 import type { NodeData, NodeSourceData, RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { ReportData } from '@cdd/space/kanban/ticket'
@@ -6,20 +7,6 @@ import type { ExplorerEntryData, FileEntryData, GuidanceSelectionData, RangeData
 import type { ShownFailure } from './failure-fixes'
 
 // One fidelity's files as the session answers them, each saying whether the page lists it.
-
-// A node a person chose, as the Content Viewer shows it: its own lines (source), the rules it runs with the one pressed,
-// the file they sit in as the page lists it, that file as the session answers it for its form, its comments and its links,
-// none until read (isReadingFile) or when it did not read, and why no lines show, when none do. A node that covers lines of several files, such as a folder's, is one of
-// these for each file. nodePath is the path its tools name it by, from the press or, once read, the graph, so a node
-// removed above it takes it away while it is still read (ChosenNodes.nodeRemoved); empty while neither has said it.
-export type ChosenNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule: string; path: string; nodePath: string; source: NodeSourceData | null; file: SessionFileData | null; isReadingFile: boolean; note: string }
-
-// A node pressed in a pane: its id, and the path its tools name it by, empty when the pane handed over no more than its
-// id, so a node removed above it leaves the pane's marks (ChosenNodes.nodeRemoved).
-export type PressedPlace = { nodeId: string; nodePath: string }
-
-// The node the Node Editor edits: its id and name, and the node as the graph answered it, none until it is read.
-export type EditedNode = { nodeId: string; name: string; node: NodeData | null }
 
 // Lines of a whole file the page was asked to show, with the node they are of, and whether they are a violation's, which
 // only the source view marks.
@@ -86,7 +73,7 @@ export type FilesState = {
   linked: LinkedFileState | null
   // The nodes a person chose, in the order they chose them, which the Content Viewer shows in place of a whole file;
   // none while a file shows whole (chosen-nodes.ts).
-  nodes: ChosenNode[]
+  nodes: ChosenNode<SessionFileData>[]
   // The nodes pressed in each pane, by the id it joins the project's windows with, which that pane marks while it does
   // not drive the Content Viewer (ChosenNodes.markedIn).
   pressed: Record<string, PressedPlace[]>

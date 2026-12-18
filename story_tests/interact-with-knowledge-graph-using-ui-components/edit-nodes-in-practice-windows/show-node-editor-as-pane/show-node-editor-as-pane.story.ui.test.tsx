@@ -19,7 +19,7 @@ import { NodeEditorPane } from '../../../../panel/apps/node_editor/node-editor-p
 const STORY_MAP = '.context/story-map.md'
 
 // Onboard as the Knowledge Graph's tree answers it.
-const ONBOARD = { node_id: 'onboard', name: 'Onboard', type: 'Story', type_label: 'Story', practice: 'stories', path: 'onboard', source: { file: STORY_MAP, start_line: 3, end_line: 3 } } as NodeData
+const ONBOARD = { node_id: 'onboard', name: 'Onboard', type: 'Story', type_label: 'Story', practice: 'stories', path: 'onboard', file_named_by_tools: STORY_MAP, source: { file: STORY_MAP, start_line: 3, end_line: 3 } } as NodeData
 
 // graph.batch's answer to the rename of Onboard to Join Up, which wrote the story map.
 const JOINED_UP = { edits: [{ tool: 'story.rename', position: 1, failure: '', refusal: '', told: {}, made: [], changed: [{ entry: { node: { ...ONBOARD, node_id: 'join-up', name: 'Join Up', path: 'join-up' } }, under: '', after: '' }] }], answer: null, failed: false, files_written: [STORY_MAP], files_waiting: [], formats_written: [], first_position: 1, last_position: 1 }
@@ -27,7 +27,7 @@ const JOINED_UP = { edits: [{ tool: 'story.rename', position: 1, failure: '', re
 // A server that answers the one story chosen, Onboard, as its tree does, and nothing else.
 class OnboardServer implements CddApi {
   async post<Result>(path: string): Promise<Result | null> {
-    if (path === '/graph/source') {
+    if (path.endsWith('/graph-source')) {
       return { node: { node_id: 'onboard', name: 'Onboard', type: 'Story', type_label: 'Story', practice: 'stories', path: 'onboard', source: { file: STORY_MAP, start_line: 3, end_line: 3 } }, owner: '', files: [STORY_MAP], text: '### (S) Customer --> Onboard', members: [], heading_folds: [], reaches: [] } as Result
     }
     return null

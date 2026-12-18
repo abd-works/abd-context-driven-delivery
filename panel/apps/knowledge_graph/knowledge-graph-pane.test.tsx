@@ -990,7 +990,7 @@ it('should show the violation banner, highlight the source, and say Fix this one
   const banner = await screen.findByTestId('violation-banner');
   expect(banner.textContent).toContain('limit-operation-parameters');
   expect(banner.textContent).toContain('takes 4 parameters (maximum 2)');
-  expect(calls.some((call) => call.operation === 'source' && call.body.node_id === 'op-failure')).toBe(true);
+  expect(calls.some((call) => call.operation === 'graph_source' && call.body.node_id === 'op-failure')).toBe(true);
   const listed = await screen.findByTestId('source-rules');
   expect(listed.textContent).toContain('limit-operation-parameters');
   const editor = await screen.findByTestId('source-editor');
@@ -1247,7 +1247,7 @@ function answer(operation: string, body: Record<string, unknown>, url = ''): unk
     const home = trees.flatMap((tree) => [...walked(tree)]).find((entry) => entry.node_id === body.node_id && entry.children.length > 0);
     return home ? sent(opened(home)) : null;
   }
-  if (operation === 'source') {
+  if (operation === 'graph_source') {
     const nodeId = String(body.node_id);
     // What the graph answers register's lines open (NodeSourceData.reaches), as its invokes and dependsOn edges keep them.
     const registerReaches: ReachedOnData[] = [{ edge: { kind: 'dependsOn', display: 'relationship', parent: '', child: 'class-token', facts: {} }, line: 2 }, { edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'save', facts: {} }, line: 4 }, { edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'notify', facts: {} }, line: 6 }];
@@ -1263,7 +1263,7 @@ function answer(operation: string, body: Record<string, unknown>, url = ''): unk
       node: graphNode({ node_id: String(body.node_id), name: storySource.name, type: storySource.type, file: storySource.file, start_line: 1, end_line: storySource.text.split('\n').length }),
       owner: '',
       text: storySource.text,
-      files: [], heading_folds: [], reaches: nodeId === 'step-1' ? [{ edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'op-1', facts: {} }, line: 2 }] : storySource.type === 'Operation' ? registerReaches : [], members: [
+      files: [storySource.file], heading_folds: [], reaches: nodeId === 'step-1' ? [{ edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'op-1', facts: {} }, line: 2 }] : storySource.type === 'Operation' ? registerReaches : [], members: [
         { node: graphNode({ node_id: 'op-1', name: 'register', type: 'Operation', file: 'register.ts', start_line: 1, end_line: 4 }), owner: 'AccountCredentials', text: registerText, reaches: registerReaches },
         { node: graphNode({ node_id: 'save', name: 'save', type: 'Operation', file: 'credentials.ts', start_line: 1, end_line: 3 }), owner: 'Credentials', text: 'save() {\n  this.notify();\n}', reaches: [{ edge: { kind: 'invokes', display: 'relationship', parent: '', child: 'notify', facts: {} }, line: 2 }] },
         { node: graphNode({ node_id: 'notify', name: 'notify', type: 'Operation', file: 'credentials.ts', start_line: 5, end_line: 7 }), owner: 'Credentials', text: 'notify() {\n  sent();\n}' },
@@ -1349,7 +1349,7 @@ function answeringSource(answerFor: () => { ok: boolean; payload: unknown }) {
   const answered = vi.mocked(fetch);
   const every = answered.getMockImplementation()!;
   answered.mockImplementation(async (url, init) => {
-    if (operationOf(String(url), init) !== 'source') return every(url, init);
+    if (operationOf(String(url), init) !== 'graph_source') return every(url, init);
     const { ok, payload } = answerFor();
     const serialized = JSON.stringify(payload);
     return { ok, status: ok ? 200 : 500, text: async () => serialized, json: async () => payload } as Response;

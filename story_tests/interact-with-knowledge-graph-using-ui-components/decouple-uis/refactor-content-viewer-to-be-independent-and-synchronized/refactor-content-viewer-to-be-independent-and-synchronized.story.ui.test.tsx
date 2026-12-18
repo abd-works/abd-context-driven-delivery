@@ -47,7 +47,7 @@ const fileExplorerOn = (page: FilesPage): (() => void) => {
 }
 
 // How often the Content Viewer read a node's lines from the graph.
-const reads = (hub: WindowsHub) => hub.asked.filter(path => path === '/graph/source').length
+const reads = (hub: WindowsHub) => hub.asked.filter(path => path.endsWith('/graph-source')).length
 
 describe('Refactor Content Viewer To Be Independent And Synchronized', () => {
   describe('The Content Viewer joins the windows only while its pane shows', () => {

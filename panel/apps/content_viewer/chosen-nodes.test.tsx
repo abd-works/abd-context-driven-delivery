@@ -47,7 +47,7 @@ const NODES: Record<string, { file: string; start: number; end: number }> = { sc
 class FakeServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     // A node called reading is one whose lines the graph has not answered yet.
-    if (path === '/graph/source') return (body.node_id === 'reading' ? new Promise(() => {}) : this.source(String(body.node_id))) as Result
+    if (path.endsWith('/graph-source')) return (body.node_id === 'reading' ? new Promise(() => {}) : this.source(String(body.node_id))) as Result
     if (path.endsWith('/graph-members')) return [] as Result
     if (path.endsWith('/file')) return this.file(String(body.path)) as Result
     return null

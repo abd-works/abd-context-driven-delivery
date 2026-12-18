@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads';
 
-import type { ChosenNodes } from '@guidance-panel/shared/files/chosen-nodes';
+import type { ChosenInPanes } from '@guidance-panel/shared/files/chosen-nodes';
 import type { GraphSelection } from '@guidance-panel/shared/graph/graph-selection';
 import { reasonOf } from '@guidance-panel/shared/files/reason';
 import { sync } from '../graph/graph-page';
@@ -24,7 +24,7 @@ export type WindowFollowing = {
 // here. What a pane of this page selected shows already, since the page's panes share it, so the tree only marks it: the
 // nodes it names, or the nodes the file it names holds (session.file_nodes), whose entries it opens to (card
 // 9a1f2d152e84; the person, 2026-12-17: "you need to find the file from the node and vice versa").
-export function useWindowFollowing(filter: ExplorerFilter, nodes: ChosenNodes, session: SessionClientGenerated): WindowFollowing {
+export function useWindowFollowing(filter: ExplorerFilter, nodes: ChosenInPanes, session: SessionClientGenerated): WindowFollowing {
   const latest = useRef({ filter, nodes, session });
   latest.current = { filter, nodes, session };
   const [placesFollowed, setPlacesFollowed] = useState<NodePlace[]>([]);
@@ -55,7 +55,7 @@ export function useWindowFollowing(filter: ExplorerFilter, nodes: ChosenNodes, s
 
 // What a pane of this page selected, marked in the tree: the nodes it names, as pressed here; else the places of the
 // nodes the first file it names holds. A file the session does not read is told and marks nothing.
-async function markedOf(selected: SyncedSelection, { nodes, session }: { nodes: ChosenNodes; session: SessionClientGenerated }): Promise<NodePlace[]> {
+async function markedOf(selected: SyncedSelection, { nodes, session }: { nodes: ChosenInPanes; session: SessionClientGenerated }): Promise<NodePlace[]> {
   nodes.markIn(sync, selected.nodeIds);
   const file = selected.files[0];
   if (selected.nodeIds.length || !file) return [];

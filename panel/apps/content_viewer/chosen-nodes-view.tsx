@@ -11,10 +11,8 @@ import { NodeNameView } from '@cdd/harness/graph/node-name-view'
 import { filesPageEditing } from '@guidance-panel/shared/files/files-page-editing'
 
 import { FileCommentsActions, type CommentLines } from '@guidance-panel/shared/files/file-comments-actions'
-import type { PressedNode } from '@guidance-panel/shared/files/chosen-nodes'
+import { partKeyOf, type ChosenNode, type PressedNode } from '@cdd/harness/graph/chosen-nodes'
 import type { FilesPage } from '@guidance-panel/shared/files/files-page'
-import type { ChosenNode } from '@guidance-panel/shared/files/files-state'
-import { partKeyOf } from '@guidance-panel/shared/files/open-files'
 import { calloutsOf, isStoryTest, monacoLanguageOf, wholePartOf } from '@guidance-panel/shared/files/source-of-file'
 import { useFilesState } from '@guidance-panel/shared/files/use-files-state'
 import { ruleHits, selectionForRule } from '@guidance-panel/shared/graph/graph-selection'
@@ -46,7 +44,7 @@ export function ChosenNodesView({ page }: { page: FilesPage }) {
 // A chosen node of a practice's kind is drawn on its practice's generated base view, as the File Explorer's graph list
 // draws one, its node read when it was chosen, so what the person enters on it reaches the page's catch and its edits
 // are sent as the page sends every chosen node's (ChosenNodes.viewerSending); any other part, such as a folder's range, as it is.
-function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean }) {
+function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode<SessionFileData>; isOneOfSeveral: boolean }) {
   const graphNode = node.source?.node
   const kind = graphNode ? CONTENT_VIEWER_NODE_VIEWS.of(graphNode) : null
   const BaseView = graphNode ? CONTENT_VIEWER_NODE_VIEWS.baseViewOf(graphNode) : null
@@ -64,7 +62,7 @@ function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: C
 // A chosen node's lines are read when it is chosen, so its base view reads nothing before drawing it.
 const READ_WHEN_CHOSEN = { isRead: true }
 
-function NodePartLinesView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean }) {
+function NodePartLinesView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode<SessionFileData>; isOneOfSeveral: boolean }) {
   const isCollapsed = isOneOfSeveral && page.openFiles.isCollapsed(partKeyOf(node))
   return (
     <section className="chosen-node-part" aria-label={node.name} data-node-id={node.nodeId}>
@@ -85,7 +83,7 @@ function formOf(source: NodeSourceData, file: SessionFileData | null): RenderedF
 
 // A chosen node's whole part of its file, its rules above it: rendered, when its file opens rendered, with Source a press away, else
 // in the source view. The rule pressed marks the lines it names, which the source view does.
-function NodeBodyView({ page, node }: { page: FilesPage; node: ChosenNode }) {
+function NodeBodyView({ page, node }: { page: FilesPage; node: ChosenNode<SessionFileData> }) {
   const { source: read, file, rule, nodeId, path } = node
   // The node's part with what its lines reach: what the graph answered for the node, then for its file.
   const members = page.members.of(path)
@@ -106,9 +104,9 @@ function NodeBodyView({ page, node }: { page: FilesPage; node: ChosenNode }) {
   return <NodePageView page={page} node={node} source={source} file={file} form={form} toggle={toggle} onSelectRule={chooseRule} />
 }
 
-type NodeLinesProps = { page: FilesPage; node: ChosenNode; source: NodeSourceData; toggle: ReactNode; onSelectRule: (slug: string) => void }
+type NodeLinesProps = { page: FilesPage; node: ChosenNode<SessionFileData>; source: NodeSourceData; toggle: ReactNode; onSelectRule: (slug: string) => void }
 
-const rulesShown = ({ rules }: ChosenNode) => rules.map(rule => ({ name: rule.slug, status: rule.status, messages: ruleHits(rule).map(hit => hit.message).filter(Boolean) }))
+const rulesShown = ({ rules }: ChosenNode<SessionFileData>) => rules.map(rule => ({ name: rule.slug, status: rule.status, messages: ruleHits(rule).map(hit => hit.message).filter(Boolean) }))
 
 // What both views of a node's lines do beside drawing them: comment on them, add them to the chat, and follow a callout.
 function useNodeActions(page: FilesPage, path: string) {
@@ -131,14 +129,14 @@ function NodePageView({ page, node, source, file, form, toggle, onSelectRule }: 
 
 // A chosen node as Edit hands it to the Node Editor: the node the graph answered with its lines, when that answer names
 // its place; a folder's part, made from its range, names none, so the Node Editor reads it.
-function pressedOf({ nodeId, name, rules, source }: ChosenNode): PressedNode {
+function pressedOf({ nodeId, name, rules, source }: ChosenNode<SessionFileData>): PressedNode {
   return { nodeId, name, rules, node: source?.node.path ? source.node : undefined }
 }
 
 // The node's name, which a double-click renames in place (NodeNameView), where it sits, with Edit, which shows it in the
 // Node Editor, and its whole file and each other file it is written in a press away. One of several nodes also collapses
 // to this line.
-function NodeHeadView({ page, node, isOneOfSeveral, isCollapsed }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean; isCollapsed: boolean }) {
+function NodeHeadView({ page, node, isOneOfSeveral, isCollapsed }: { page: FilesPage; node: ChosenNode<SessionFileData>; isOneOfSeveral: boolean; isCollapsed: boolean }) {
   const graphNode = node.source?.node
   return (
     <div className="chosen-node-head">
