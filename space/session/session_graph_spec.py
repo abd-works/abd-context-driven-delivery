@@ -1058,6 +1058,39 @@ with description("a session's graph"):
         with it("should read none of the other story files listed"):
             expect(self.others_read).to(equal([]))
 
+    # Card b4ff53a63098: the graph names a node's file from its practice's folder (.context/story-map.md), and the
+    # Content Viewer and File Explorer guessed the file the page lists by how its path ends (pathOf). The session names
+    # it from the project, as graph_node_ranges names its ranges, so no page guesses.
+    with context("asked for the source of a story of a session that works in a folder of the project"):
+        with before.all:
+            from space.kanban.graph_view_examples import SCENARIOS, SCENARIOS_TEXT, STORY_MAP, STORY_MAP_TEXT
+
+            _session_of_its_own(self)
+            root = Path(self.session.checkout.root)
+            paths = [f"work/{STORY_MAP}", f"work/{SCENARIOS}"]
+            for path, text in zip(paths, (STORY_MAP_TEXT, SCENARIOS_TEXT)):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.session.own_practices["stories"].enable(True)
+            self.session.own_practices["clean_engineering"].enable(False)
+            self.session.guidance.select(["discovery", "specification"], None, None)
+            story = _entry_named(self.session, self.session.graph_trees(paths).trees, paths, "Delete Ticket")
+            self.source = self.session.graph_source(story.node.node_id)
+            self.unknown = self.session.graph_source("no-such-node")
+            self.story_map = paths[0]
+
+        with after.all:
+            self.home.close()
+
+        with it("should name the story's own file first, from the project"):
+            expect(self.source.files[0]).to(equal(self.story_map))
+
+        with it("should name every file it is written in from the project"):
+            expect([file.startswith("work/") for file in self.source.files]).to(equal([True] * len(self.source.files)))
+
+        with it("should answer none for a node the graph does not hold"):
+            expect(self.unknown).to(equal(None))
+
     with context("asked for the trees of a story's scenarios alone"):
         with before.all:
             from space.kanban.graph_view_examples import SCENARIOS, SCENARIOS_TEXT, STORY_MAP, STORY_MAP_TEXT

@@ -974,11 +974,19 @@ class NodeSource(NodeAnswer):
     node a person opens also lists every class, operation, and property the loaded graph holds, each as its own source,
     so a call in it can be opened in place."""
 
-    def __init__(self, node: Node, owner: str = "", members: list[NodeSource] | None = None, reached: LinesReached | None = None) -> None:
+    def __init__(self, node: Node, owner: str = "", members: list[NodeSource] | None = None, reached: LinesReached | None = None, named: Callable[[str], str] | None = None) -> None:
         super().__init__(node)
         self._owner = owner
         self._members = list(members or [])
         self._reached = reached
+        # How each file it is written in is named: as the graph names it, from its practice's folder, unless a caller
+        # that knows the project names it from there (*SessionExplorer.graph_source*).
+        self._named = named or (lambda file: file)
+
+    def named_by(self, named: Callable[[str], str]) -> NodeSource:
+        """This source with each file it is written in named by named, such as from the project a page lists its files
+        from, so the page opens and marks the very file it lists and never guesses it by how its path ends."""
+        return NodeSource(self._node, self._owner, self._members, self._reached, named)
 
     @property
     @data_field
@@ -996,8 +1004,9 @@ class NodeSource(NodeAnswer):
     @data_field
     def files(self) -> list[str]:
         """Each file the node is written in, one for each format: its own file first, then the file of each other
-        format it is written in, such as the model document that describes a class its code declares."""
-        return [place.file for _, place in self._node.all_places]
+        format it is written in, such as the model document that describes a class its code declares; named from the
+        practice's folder, or from the project when the session answered it (``named_by``)."""
+        return [self._named(place.file) for _, place in self._node.all_places]
 
     @property
     @data_field

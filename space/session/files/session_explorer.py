@@ -237,6 +237,20 @@ class SessionExplorer:
         return [self.file(self.paths.from_project(path)).range(start, end) for path, (start, end) in spans.items()]
 
     @idempotent
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def graph_source(self, node_id: str) -> NodeSource | None:
+        """Return the source of the node node_id as graph.source answers it, with each file it is written in named from the project, its own file first, as graph_node_ranges names its ranges, so a page opens and marks the file it lists for the node, never one guessed by how its path ends. None for an id the graph does not hold or with no source."""
+        source = self.graph.source(node_id)
+        node = self.graph.node(node_id)
+        if source is None or node is None or node.source is None:
+            return source
+        root = Path(node.source.root or self.work_root)
+        return source.named_by(lambda file: self.paths.from_project(root / file))
+
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
