@@ -1293,17 +1293,6 @@ html[data-theme="engineering"] .brand-logo.for-light { display: none; }
   background: rgba(13, 110, 253, 0.1);
 }
 
-/* A failure the chat is fixing is yellow, with the root cause once found; one it fixed is green. */
-.edit-failure.fixing {
-  background: rgba(255, 193, 7, 0.22);
-}
-
-.edit-failure.fixed {
-  background: rgba(40, 167, 69, 0.16);
-}
-
-.status-dot.fixing { background: var(--warning); }
-
 /* What a long load or save is doing: a quiet band, not a failure, its step and how long it has run in the page's
    monospace so the seconds do not shift the text as they count. */
 .edit-failure.wait-shown {
@@ -1321,7 +1310,6 @@ html[data-theme="engineering"] .brand-logo.for-light { display: none; }
   gap: 2px;
 }
 .wait-shown .cdd-progress-tool { opacity: 0.7; }
-.status-dot.fixed { background: var(--success, #28a745); }
 
 .failure-band-text {
   display: flex;
@@ -1329,10 +1317,6 @@ html[data-theme="engineering"] .brand-logo.for-light { display: none; }
   gap: 2px;
   flex: 1;
 }
-
-.failure-fix-stage { font-weight: 600; }
-.failure-root-cause,
-.failure-fix-note { opacity: 0.85; }
 
 /* A node's description, edited where the story map says it, under its heading. */
 .description-input {

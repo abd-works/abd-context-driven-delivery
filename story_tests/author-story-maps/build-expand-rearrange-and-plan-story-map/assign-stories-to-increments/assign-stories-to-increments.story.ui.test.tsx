@@ -22,8 +22,8 @@ import type { IncrementData } from '@practices/stories/web/generated/model/incre
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
-import { CALLED_AGAIN_UNTIL_DELIVERED, StoryMapApi, type Send } from '@practices/stories/web/story-map-api'
 import { StoryMapFailures } from '../../../../panel/apps/story_ui/story-map/story-map-failures'
+import { FramingPage } from '../../../../panel/apps/story_ui/story-map/story-map-framing'
 import { StoryMapWorkspaceView } from '../../../../panel/apps/story_ui/story-map/story-map-views'
 
 const FILE = '.context/story-map.md'
@@ -153,8 +153,8 @@ class BoardServer {
 
 const answered = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 
-// The api the page tells its failures through, reaching the stubbed server as the page's own calls do.
-const apiSending = () => (notTold: (reason: string) => void) => new StoryMapApi(notTold, ((path, init) => (globalThis.fetch as unknown as Send)(path, init)) as Send, undefined, CALLED_AGAIN_UNTIL_DELIVERED)
+// The Story UI's failures, framed as it always is, as a pane of the guidance page, which this story leaves unheard.
+const framedFailures = () => new StoryMapFailures('', new FramingPage({ postMessage: () => {} } as unknown as Window, 'http://127.0.0.1:6173'))
 
 // The Story UI page opened on the story map in Increment View.
 // Each scenario opens a page of its own, after closing whatever the scenario before left open, so a step that failed
@@ -162,7 +162,7 @@ const apiSending = () => (notTold: (reason: string) => void) => new StoryMapApi(
 async function opened(server: BoardServer): Promise<void> {
   closed()
   vi.stubGlobal('fetch', server.fetched)
-  render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+  render(<StoryMapWorkspaceView file={FILE} failures={framedFailures()} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Increments' }))
 }
 

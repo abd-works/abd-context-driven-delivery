@@ -1,5 +1,4 @@
-// The Story UI's presentation of a story map page's canvas (layer 6): the toolbar, the failure band, what the cdd
-// server is catching up on or saving, the map, and the formats it is saved in. It reads and edits the map only through
+// The Story UI's presentation of a story map page's canvas (layer 6): the toolbar, what the cdd server is catching up on or saving, the map, and the formats it is saved in. It reads and edits the map only through
 // the Stories sub-type's page (useStoryMapPage) and the base's root hooks, and keeps how the person is looking at the
 // map (the view, scenarios shown, scope, widths), which is no node's state.
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -19,7 +18,6 @@ import { WaitShownView } from '@practices/stories/web/story-map-progress';
 import { OnMapContext, PageFramingContext } from '@practices/stories/web/story-map-shown';
 
 import { useCanvasPanning, type CanvasPanning } from './canvas-panning';
-import { FailureBandView } from './failure-band';
 import { lanes } from './lanes';
 import { StoryHierarchyView } from './story-hierarchy';
 import { StoryMapToolbarShown } from './toolbar';
@@ -44,31 +42,32 @@ export function useStoryMapViewState() {
 interface StoryMapShownViewProps {
   // The Stories file to open, from the page's ?file= link; none follows the session open in the project.
   file: string | null;
-  // What failed on the page, shown here and sent to the chat the page was opened beside (its ?chat= link), whose file
-  // viewer also shows a story's acceptance tests; that chat is empty for a page no chat opened.
+  // Where the page's failures go: the error icon of the guidance page that frames it; with the chat the page was opened
+  // beside (its ?chat= link), whose file viewer shows a story's acceptance tests, empty for a page no chat opened.
   failures: PageFailures;
   // How the page is told the edits of its session's graph; none, as for a page test that tells it no edit, reads the
   // map again only for a file changed by hand.
   following?: ChangesFollowing | null;
 }
 
-// The story map a page shows: loading, failed, or drawn whole with its toolbar, its failures and what it is saving.
+// The story map a page shows: loading, or drawn whole with its toolbar and what it is saving; a read that fails is said
+// on the framing page's error icon, and the page reads again until one answers.
 export function StoryMapShownView({ file, failures, following = null }: StoryMapShownViewProps) {
-  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries, followed, failed } = useStoryMapPage(file, failures, following);
+  const { client, edit, showInChat, catchingUp, refusedEntries, followed, failed } = useStoryMapPage(file, failures, following);
   const { viewMode, toggleViewMode, scoped, toggleScoped, hugTitles, toggleHugTitles, storyWidth, setStoryWidth } = useStoryMapViewState();
   const panning = useCanvasPanning();
 
   if (!client) {
-    return failure
-      ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />
-      : <>
-          {catchingUp && <CatchingUpView said={catchingUp} />}
-          {/* A first load that runs long shows what the server is doing, as a long save does on the canvas. */}
-          <WaitShownView waiting={!failure} waitingFor="Loading the story map" />
-          <div className="loading"><span className="status-dot pending" />Loading story map…</div>
-        </>;
+    return (
+      <>
+        {catchingUp && <CatchingUpView said={catchingUp} />}
+        {/* A first load that runs long shows what the server is doing, as a long save does on the canvas. */}
+        <WaitShownView waiting waitingFor="Loading the story map" />
+        <div className="loading"><span className="status-dot pending" />Loading story map…</div>
+      </>
+    );
   }
-  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} refusedEntries={refusedEntries} followed={followed} failed={failed} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} panning={panning} />;
+  return <StoryMapCanvasView client={client} edit={edit} showInChat={showInChat} catchingUp={catchingUp} refusedEntries={refusedEntries} followed={followed} failed={failed} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} panning={panning} />;
 }
 
 type StoryMapCanvasProps = Omit<StoryMapPage, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth'> & {
@@ -138,7 +137,7 @@ function MapSavingView({ map }: { map: StoryMapClient }) {
 }
 
 function StoryMapCanvasView(props: StoryMapCanvasProps) {
-  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, refusedEntries, viewMode, hugTitles, storyWidth, panning } = props;
+  const { client, edit, showInChat, catchingUp, refusedEntries, viewMode, hugTitles, storyWidth, panning } = props;
   const map = useRootShown(client);
   const { shown, naming } = useNodeBeingNamed(map, edit);
   const epics = epicsShown(shown, props.scoped);
@@ -156,7 +155,6 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   return (
     <main className="story-map-workspace">
       <StoryMapToolbar {...props} map={map} epics={epics} increments={shown.increments} opened={opened} change={change} />
-      {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />}
       {map.client.refusal && <div className="edit-refusal" role="note">Read only: {map.client.refusal}</div>}
       {catchingUp && <CatchingUpView said={catchingUp} />}
       {/* A save that runs long shows what the server is doing in the message area. */}

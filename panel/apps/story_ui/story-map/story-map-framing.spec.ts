@@ -15,19 +15,19 @@ function framingWindow() {
   return { posted, window: { postMessage: (message: unknown) => void posted.push(message) } as unknown as Window }
 }
 
-// A chat api that keeps the calls made on it, so a spec sees whether the chat was told.
-function chatApi(calls: string[]): CddApi {
-  return new Proxy({}, { get: (_api, name) => (...sent: unknown[]) => { calls.push(String(name)); void sent; return Promise.resolve({}) } }) as CddApi
-}
-
 describe('a Story UI framed in the guidance page', () => {
   describe('that meets a failure', () => {
-    it('should hand it to the guidance page, show none itself and tell no chat', () => {
+    it('should hand it to the guidance page, which lists it on its error icon', () => {
       const framing = framingWindow()
-      const calls: string[] = []
-      const failures = new StoryMapFailures('', () => chatApi(calls), new FramingPage(framing.window, ORIGIN))
+      const failures = new StoryMapFailures('', new FramingPage(framing.window, ORIGIN))
       failures.fail('The story map did not load', 'Reading the story map')
-      expect([framing.posted, failures.shown, calls]).toEqual([[{ cdd: FRAMED_FAILURE, failure: 'The story map did not load', context: 'Reading the story map' }], null, []])
+      expect(framing.posted).toEqual([{ cdd: FRAMED_FAILURE, failure: 'The story map did not load', context: 'Reading the story map' }])
+    })
+
+    it('should hand a thrown failure on in its own words', () => {
+      const framing = framingWindow()
+      new StoryMapFailures('', new FramingPage(framing.window, ORIGIN)).failWith(new Error('fetch failed'), 'Saving a story')
+      expect(framing.posted).toEqual([{ cdd: FRAMED_FAILURE, failure: 'fetch failed', context: 'Saving a story' }])
     })
   })
 

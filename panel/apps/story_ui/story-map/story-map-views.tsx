@@ -19,7 +19,7 @@ export const CHANGES_FOLLOWED: ChangesFollowing = () => FRAMING_PAGE;
 interface StoryMapWorkspaceViewProps {
   // The Stories file to open, from the page's ?file= link; none follows the session open in the project.
   file: string | null;
-  // What failed on the page, shown here and sent to the chat the page was opened beside (its ?chat= link).
+  // Where the page's failures go: the error icon of the guidance page that frames it.
   failures: StoryMapFailures;
   // How the page is told the edits of its session's graph (CHANGES_FOLLOWED); none, as for a page test that tells it
   // no edit, reads the map again only for a file changed by hand.
@@ -39,8 +39,8 @@ export function StoryMapWorkspaceView({ file, failures, following = null }: Stor
   );
 }
 
-// A view that throws would otherwise leave an empty page, so the person sees what broke, and the chat that opened the
-// page is told, as every other failure is.
+// A view that throws would otherwise leave an empty page, so the person sees what broke, and the guidance page's error
+// icon lists it, as every other failure.
 export class StoryMapFailureView extends Component<{ failures: StoryMapFailures; children: ReactNode }, { failure: string }> {
   state = { failure: '' };
 

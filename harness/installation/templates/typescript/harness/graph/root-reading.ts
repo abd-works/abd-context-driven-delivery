@@ -4,10 +4,10 @@
 // answered, for what the change log never tells, such as the root's file changed by hand, and after growing waits after
 // one that failed. Every read is made in turn (ReadInTurn): one is out at a time, one asked for meanwhile is owed and one
 // follows however many asked, and none starts while an edit is under way. A read of the file already shown is taken on
-// by the root the views hold. A read that fails shows its failure, which Retry reads again for; the next read that
-// answers takes it away and tells the page the server answers again. Written by the CDD installer into the language
+// by the root the views hold. A read that fails says its failure; the next read that answers tells the page the server
+// answers again. Written by the CDD installer into the language
 // adapters from harness/installation/templates/typescript/harness/graph/root-reading.ts: change the template, not this.
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useState, type MutableRefObject } from 'react';
 
 import { ReadInTurn } from '../../cdd-browser-api';
 import { ChangesMadeHere, changesAtOrUnder, EditsMadeElsewhere, type GraphChangesJoined } from './graph-changes-followed';
@@ -77,10 +77,8 @@ export interface RootShown<Self, Started = unknown> {
   takeOn(read: Self, started: Started): unknown;
 }
 
-// Where a page's reads fail to: the failure shown, put away once a read answers.
+// Where a page's reads and edits fail to: each failure said with what the page was doing.
 export interface RootReadFailures {
-  readonly shown: string | null;
-  dismiss(): void;
   fail(reason: string, context: string): void;
   failWith(thrown: unknown, context: string): void;
 }
@@ -112,9 +110,9 @@ export interface RootRead<Api, Root> {
 // How the page is told the edits of its session's graph: the following the page keeps, joined for the root's session.
 export type RootFollowing<Api, Changed> = (api: Api, session: string, failed: (reason: string, doing: string) => void) => GraphChangesJoined<Changed>;
 
-// The root the page shows, read as the top of this file says, with the failure of the last read, what the server says
-// while the root catches up, the page's one following of the graph once joined for the root's session (what the page
-// reads beside the root joins it too), and Retry's read.
+// The root the page shows, read as the top of this file says, with what the server says while the root catches up, and
+// the page's one following of the graph once joined for the root's session (what the page reads beside the root joins
+// it too).
 export function useRootReading<Api extends RootReadApi, Root extends RootShown<Root, Started>, Changed extends { practice: string }, Started = unknown>(
   file: string | null,
   calls: RootReadCalls<Api>,
@@ -122,16 +120,13 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
   following: RootFollowing<Api, Changed> | null,
 ) {
   const [root, setRoot] = useState<Root | null>(null);
-  const [failedRead, setFailedRead] = useState<string | null>(null);
   const [catchingUp, setCatchingUp] = useState<string | null>(null);
   const [followed, setFollowed] = useState<GraphChangesJoined<Changed> | null>(null);
-  const readAgain = useRef<() => void>(() => {});
   useEffect(() => {
     const { api, failures, editing, refusal, serverAnswered } = calls;
     const { what, page } = reading;
     let stopped = false;
     let held: Root | null = null;
-    let failed: string | null = null;
     // Whether the last read answered with a root; false while no read has, or since the last read failed.
     let hasAnswered = false;
     // What the next read is for, as its failure says: what asked for it last, or the page's own wait when nothing did.
@@ -142,11 +137,8 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
     let wanted = -1;
     // The page's own edits, as the following of the root shown weighs them; none before the first read.
     let ownEdits: { madeHere: ChangesMadeHere; leave: () => void } | null = null;
-    const failedWith = (failure: string | null) => { failed = failure; setFailedRead(failure); };
     const answered = () => {
       hasAnswered = true;
-      if (failed && failures.shown === failed) failures.dismiss();
-      if (failed) failedWith(null);
       serverAnswered.current();
     };
     const readOnce = async (): Promise<boolean> => {
@@ -157,7 +149,6 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       setCatchingUp(api.catchingUp);
       if (!next) {
         hasAnswered = false;
-        if (refusal.current) failedWith(refusal.current);
         return false;
       }
       answered();
@@ -182,7 +173,6 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       } catch (thrown) {
         hasAnswered = false;
         failures.failWith(thrown, context);
-        failedWith(failures.shown);
         return false;
       }
     };
@@ -204,7 +194,7 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       wentBack: () => { wanted = -1; },
     });
     // The following's call held open failed, as when the cdd server went down: the root is read at once, so the page
-    // shows the failure a read meets, with Retry, and reads again until it answers; a read that answers leaves the
+    // says the failure a read meets and reads again until it answers; a read that answers leaves the
     // following's own failure to be told.
     const followingFailed = (reason: string, doingThen: string) => {
       hasAnswered = false;
@@ -221,7 +211,6 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       setFollowed(followedNow);
     };
     void readFor(`Opening ${what} in ${page}`);
-    readAgain.current = () => void readFor(`Reading ${what} again from Retry`);
     return () => {
       stopped = true;
       reads.stop();
@@ -230,7 +219,7 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       ownEdits?.leave();
     };
   }, [calls, file, following, reading]);
-  return { root, failedRead, catchingUp, followed, readAgain: () => readAgain.current() };
+  return { root, catchingUp, followed };
 }
 
 // A root read beside the one a page shows whole, as the Story UI reads the scenarios files of a story it opened: a root

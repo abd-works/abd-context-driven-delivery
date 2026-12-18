@@ -11,7 +11,6 @@ import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within }
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { READ_AGAIN_AFTER_FAILURES_MS } from '@cdd/cdd-browser-api'
-import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { PROJECT_HEADER, type BatchEdit } from '@cdd/cdd-shared'
 import type { BatchAnsweredData, MadeInTreeData } from '@cdd/harness/graph/graph'
 import { StoryEdits } from '@practices/stories/web/generated/model/story'
@@ -21,13 +20,13 @@ import type { FormatStateData, StoryMapData } from '@practices/stories/web/gener
 import { shownAdding } from '@practices/stories/web/stories-on-the-map'
 import { insertedBefore } from '@cdd/harness/graph/sibling-drag'
 
-import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from '@practices/stories/web/story-map-api'
+import { CALL_AGAIN_MS, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from '@practices/stories/web/story-map-api'
 import { StoryMapClient } from '@practices/stories/web/story-map-client'
 import { EnteredEdits, onRoot } from '@cdd/harness/graph/root-shown-whole'
 import { delivers } from '@practices/stories/web/stories-on-the-map'
 import { StoryMapFailures } from './story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView, type ChangesFollowing } from './story-map-views'
-import { FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMING_PAGE } from './story-map-framing'
+import { FRAMED_FAILURE, FRAMED_LOOK, FRAMED_NODE_TYPES, FRAMING_PAGE, FramingPage } from './story-map-framing'
 import type { ChangesShown } from '@cdd/harness/graph/graph-changes-followed'
 import type { ChangedNodeData } from '@cdd/space/session/session'
 import {
@@ -520,7 +519,7 @@ describe('an edit through the story map tools', () => {
       epics: [{ ...WITH_EXAMPLES.epics[0]!, epics: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!, stories: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!.stories[0]!, scenarios: [{ ...scenario, examples: [{ ...scenario.examples[0]!, name: 'example-1', row: { example: 'example-1', status: 'running' }, named_by_its_place: true, read_only_cells: ['example'] }] }] }] }] }],
     }
     vi.stubGlobal('fetch', serverAnswering({ '/show': byPlace }))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     fireEvent.click((await screen.findAllByText('Open Story UI Side Panel From Chat Bar'))[0]!.closest('.story-card-header')!)
     const name = await screen.findByLabelText('example of example-1')
     expect(name.tagName).toBe('SPAN')
@@ -537,7 +536,7 @@ describe('an edit made in a story card', () => {
     vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_EXAMPLES, ...answers }))
     render(
       <EntriesCaughtBy onEntered={entered => caught.push(entered)}>
-        <StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />
+        <StoryMapWorkspaceView file={FILE} failures={framed(CHAT)} />
       </EntriesCaughtBy>,
     )
     fireEvent.click((await screen.findAllByText('Open Story UI Side Panel From Chat Bar'))[0]!.closest('.story-card-header')!)
@@ -577,7 +576,7 @@ describe('an edit made on an epic lane or an increment', () => {
     vi.stubGlobal('fetch', send)
     render(
       <EntriesCaughtBy onEntered={entered => caught.push(entered)}>
-        <StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />
+        <StoryMapWorkspaceView file={FILE} failures={framed(CHAT)} />
       </EntriesCaughtBy>,
     )
     await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
@@ -633,8 +632,8 @@ describe('an edit made on an epic lane or an increment', () => {
 
 // Edit Story Map In Practice Explorer, the refusals of 'An edit entered on a story card reaches the page's catch as a
 // Stories node' and 'A name or Delete entered on an epic lane or an increment reaches the page's catch as a Stories
-// node' (card 2bbc8c5d7d2c): a refused edit takes its drawing back, but the field keeps what the person typed until Retry
-// saves it or the person dismisses the failure, and Retry sends the same edit again.
+// node' (card 2bbc8c5d7d2c): a refused edit takes its drawing back, its failure goes to the guidance page's error icon,
+// and the field keeps what the person typed.
 describe('a card or lane edit the story map tools refuse', () => {
   const STORY_NAME = 'Open Story UI Side Panel From Chat Bar'
   const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
@@ -679,7 +678,7 @@ describe('a card or lane edit the story map tools refuse', () => {
       refusals.set(tool, refusals.get(tool)! - 1)
       return new Response(JSON.stringify(refused ? REFUSED : batchAnswered(body.edits)), { status: refused ? 500 : 200, headers: { 'content-type': 'application/json' } })
     })
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     fireEvent.click((await screen.findAllByText(STORY_NAME))[0]!.closest('.story-card-header')!)
     return posted
   }
@@ -689,30 +688,15 @@ describe('a card or lane edit the story map tools refuse', () => {
       it('should keep what the person typed in the field once the edit is refused', async () => {
         await openedRefusingOnce(tool)
         entered(typed)
-        await screen.findByRole('button', { name: 'Retry' })
+        await refusalSaid()
         expect(shows()).toBe(typed)
       })
 
-      it('should show what the map holds again once the person dismisses the failure', async () => {
-        await openedRefusingOnce(tool)
-        entered(typed)
-        await screen.findByRole('button', { name: 'Retry' })
-        fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-        await waitFor(() => expect(shows()).toBe(was))
-      })
-
-      it('should send the same edit again from Retry', async () => {
-        const posted = await openedRefusingOnce(tool)
-        entered(typed)
-        fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
-        await waitFor(() => expect(toolsSent(posted).filter(each => each.endsWith(tool)).length).toBe(2))
-      })
-
-      // Card 023f562ce304: only Retry sends a refused edit again; leaving the field it shows in untouched does not.
+      // Card 023f562ce304: leaving the field a refused edit shows in untouched sends nothing again.
       it('should send nothing again when the person leaves the refused field untouched', async () => {
         const posted = await openedRefusingOnce(tool)
         entered(typed)
-        await screen.findByRole('button', { name: 'Retry' })
+        await refusalSaid()
         fireEvent.focus(element())
         fireEvent.blur(element())
         await new Promise(resolve => setTimeout(resolve, 20))
@@ -723,7 +707,7 @@ describe('a card or lane edit the story map tools refuse', () => {
       it('should put back what the person typed on Escape in the refused field', async () => {
         await openedRefusingOnce(tool)
         entered(typed)
-        await screen.findByRole('button', { name: 'Retry' })
+        await refusalSaid()
         const field = element()
         retyped(field, 'half typed')
         fireEvent.keyDown(field, { key: 'Escape' })
@@ -738,7 +722,7 @@ describe('a card or lane edit the story map tools refuse', () => {
     it(`should show what the person typed once ${field} refused is cleared and left`, async () => {
       await openedRefusingOnce(tool)
       entered(typed)
-      await screen.findByRole('button', { name: 'Retry' })
+      await refusalSaid()
       const cleared = element()
       retyped(cleared, '')
       fireEvent.blur(cleared)
@@ -751,7 +735,7 @@ describe('a card or lane edit the story map tools refuse', () => {
   it("should keep what the person typed in both of a story's fields when both edits are refused", async () => {
     const posted = await openedRefusingOnce(['.change_actor', '.rename'])
     typedInto(actorField(), 'Clerk')
-    await screen.findByRole('button', { name: 'Retry' })
+    await refusalSaid()
     const name = storyNameField()
     name.textContent = 'Open Story UI Beside The Chat'
     fireEvent.blur(name)
@@ -765,7 +749,7 @@ describe('a card or lane edit the story map tools refuse', () => {
     await openedRefusingOnce('.change_actor')
     actorField().focus()
     typedInto(actorField(), 'Clerk', 'Enter')
-    await screen.findByRole('button', { name: 'Retry' })
+    await refusalSaid()
     expect(document.activeElement).toBe(actorField())
   })
 
@@ -775,20 +759,20 @@ describe('a card or lane edit the story map tools refuse', () => {
     name.focus()
     name.textContent = 'Open Story UI Beside The Chat'
     fireEvent.keyDown(name, { key: 'Enter' })
-    await screen.findByRole('button', { name: 'Retry' })
+    await refusalSaid()
     expect([document.activeElement, storyNameField().textContent]).toEqual([name, 'Open Story UI Beside The Chat'])
   })
 
   it('should keep the focus in a field the person moved to before the refusal of another field of the same story arrived', async () => {
     const answers = savingUntilAnswered(null)
     vi.stubGlobal('fetch', (path: string, init: RequestInit) => (calledFor(path, init).endsWith('.change_actor') ? answers.send() : serverAnswering({ '/show': WITH_EXAMPLES, '/graph/batch': graphAnswering() })(path, init)))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     fireEvent.click((await screen.findAllByText(STORY_NAME))[0]!.closest('.story-card-header')!)
     typedInto(actorField(), 'Clerk')
     const description = screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` })
     description.focus()
     answers.answerNow()
-    await screen.findByRole('button', { name: 'Retry' })
+    await refusalSaid()
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: `Description of ${STORY_NAME}` }))
   })
 
@@ -799,7 +783,7 @@ describe('a card or lane edit the story map tools refuse', () => {
       await openedRefusingOnce('.rename')
       fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
       typedInto(incrementName(), 'Open Editor Apps', 'Enter')
-      await screen.findByRole('button', { name: 'Retry' })
+      await refusalSaid()
       expect(incrementName().value).toBe('Open Editor Apps')
     })
 
@@ -807,7 +791,7 @@ describe('a card or lane edit the story map tools refuse', () => {
       const server = savingUntilAnswered(CHECKOUT_FLOW)
       const reads = serverAnswering({ '/show': CHECKOUT_FLOW })
       vi.stubGlobal('fetch', (path: string, init: RequestInit) => (calledFor(path, init).endsWith('.rename') ? server.send() : reads(path, init)))
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
       await screen.findAllByText(STORY_NAME)
       fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
       typedInto(incrementName(), 'Open Editor Apps', 'Enter')
@@ -818,7 +802,7 @@ describe('a card or lane edit the story map tools refuse', () => {
       const server = savingUntilAnswered(CHECKOUT_FLOW)
       const reads = serverAnswering({ '/show': CHECKOUT_FLOW })
       vi.stubGlobal('fetch', (path: string, init: RequestInit) => (calledFor(path, init).endsWith('.remove') ? server.send() : reads(path, init)))
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
       await screen.findAllByText(STORY_NAME)
       fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
       fireEvent.click(screen.getByTitle('Delete Increment'))
@@ -845,7 +829,7 @@ describe('a card or lane edit the story map tools refuse', () => {
   it('should keep a name being typed while a read of the map answers', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_EXAMPLES }))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     fireEvent.click((await screen.findAllByText(STORY_NAME))[0]!.closest('.story-card-header')!)
     const field = screen.getByDisplayValue('A press opens the editor') as HTMLInputElement
     fireEvent.change(field, { target: { value: 'A press opens the bo' } })
@@ -941,10 +925,10 @@ describe('A story added in an increment lane whose giving to the increment is re
   })
 
   // On the page: the story is added after the card it was added from, in the lane of the increment that delivers it.
-  describe('on the page, retried', () => {
+  describe('on the page', () => {
     const opened = async (posted: Posted[]) => {
       vi.stubGlobal('fetch', serverAnswering({ '/show': ADDED_IN_PLACE, '/graph/batch': graphRefusing({ 'epic.new_story': madeInTree(ADDED, NEW_STORY.name, 'Story') }, 'increment.add_story', GIVING_REFUSED) }, posted))
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
       await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
       fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
       const card = screen.getAllByText('Open Story UI Side Panel From Chat Bar')[0]!.closest('.story-card') as HTMLElement
@@ -952,21 +936,14 @@ describe('A story added in an increment lane whose giving to the increment is re
       const field = screen.getByRole('textbox', { name: 'Name of the new story' })
       fireEvent.change(field, { target: { value: NEW_STORY.name } })
       fireEvent.keyDown(field, { key: 'Enter' })
-      return screen.findByRole('button', { name: 'Retry' })
+      return refusalSaid()
     }
 
-    it('should say on the page that the story was added but not given to the increment', async () => {
+    it('should hand the guidance page that the story was added but not given to the increment', async () => {
       await opened([])
-      expect(screen.getAllByText(new RegExp('Added, but giving it to the increment failed')).length).toBeGreaterThan(0)
+      expect(failuresToFrame().some(failure => failure.includes('Added, but giving it to the increment failed'))).toBe(true)
     })
 
-    it('should send only the giving from Retry, without adding the story again', async () => {
-      const posted: Posted[] = []
-      const retry = await opened(posted)
-      const before = posted.length
-      fireEvent.click(retry)
-      await waitFor(() => expect(editsSent(posted.slice(before))).toEqual([['increment.add_story', { file: FILE, read_path: INCREMENT, story: { file: FILE, read_path: ADDED } }]]))
-    })
   })
 })
 
@@ -992,7 +969,7 @@ describe('A read begun before an edit and answered after it leaves the edit show
       return json(batchAnswered(JSON.parse(String(init.body)).edits))
     })
     const followed = followingFaked()
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
     await screen.findAllByDisplayValue(SUB_EPIC_NAME)
     followed.edited()
     await later(100)
@@ -1024,7 +1001,7 @@ describe('a Story UI page asked for its map three times while a read is out', ()
       return json(CHECKOUT_FLOW)
     })
     const followed = followingFaked()
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
     await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
     for (let told = 0; told < 4; told++) {
       followed.edited()
@@ -1046,7 +1023,7 @@ describe('a Story UI page asked for its map three times while a read is out', ()
       return json(CHECKOUT_FLOW)
     })
     const followed = followingFaked()
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
     await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
     followed.edited()
     await later(100)
@@ -1064,7 +1041,7 @@ describe('a Story UI page asked for its map three times while a read is out', ()
       return json(CHECKOUT_FLOW)
     })
     const followed = followingFaked()
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
     await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
     followed.edited()
     await later(100)
@@ -1080,7 +1057,7 @@ describe('a Story UI page asked for its map three times while a read is out', ()
   it('should join the following saying the position its map was read at', async () => {
     vi.stubGlobal('fetch', async (path: string) => json(path.endsWith('/cdd/progress') ? [] : CHECKOUT_FLOW))
     const followed = followingFaked()
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
     await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
     expect(followed.joinedAfter).toEqual([100])
   })
@@ -1106,7 +1083,7 @@ describe('a field the map renames while the person is in it', () => {
       return json(CHECKOUT_FLOW)
     })
     const followed = followingFaked()
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
     const field = (await screen.findAllByDisplayValue(SUB_EPIC_NAME))[0]! as HTMLTextAreaElement
     field.focus()
     followed.edited()
@@ -1137,7 +1114,7 @@ describe("a story map's toolbar in the guidance page", () => {
   ] }
   const shown = async (map: StoryMapData = CHECKOUT_FLOW) => {
     vi.stubGlobal('fetch', serverAnswering({ '/show': map }, []))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     await screen.findAllByText('Move Work Forward From Chat Bar')
   }
 
@@ -1188,25 +1165,26 @@ describe('a Story UI opened on a repository', () => {
   })
 })
 
-// The api a page's failures tell its chat through, sending each call with send, else the page's fetch.
-// What FixSending answers once the chosen chat has a page's failure or a file to show: the message it waits in.
+// What FixSending answers once the chosen chat has a file to show: the message it waits in.
 const CHAT_ANSWER = { message: '1', kind: 'failure', text: '', sent_at: 0, state: 'waiting', reason: '' }
-// Where a page tells the chat chosen for messages of a failure (FixSending.tell_failure).
-const TELL_FAILURE = '/api/fix-sending/tell-failure'
 
-// The api a page's failures send with, calling again until the chat is told: through the fetch its test stubbed, held
-// from its first call, so a call it still makes again after its test ended goes to that test's server, not to a later
-// test's, which would count a failure its own page never met.
-const apiSending = (send?: Send) => (notTold: (reason: string) => void) => {
-  let stubbed: Send | null = null
-  const sentThroughItsTest: Send = (path, init) => (stubbed ??= globalThis.fetch as unknown as Send)(path, init)
-  return new StoryMapApi(notTold, send ?? sentThroughItsTest, undefined, CALLED_AGAIN_UNTIL_DELIVERED)
-}
+// The failures the Story UI handed to the error icon of the guidance page that frames it, in this example.
+const saidToFrame: { failure: string; context: string }[] = []
+afterEach(() => { saidToFrame.length = 0 })
+// The Story UI's failures, framed as it always is, as a pane of the guidance page; chat is the chat that opened it.
+const framed = (chat: string) => new StoryMapFailures(chat, new FramingPage({
+  postMessage: (message: { cdd: string; failure: string; context: string }) => {
+    if (message.cdd === FRAMED_FAILURE) saidToFrame.push({ failure: message.failure, context: message.context })
+  },
+} as unknown as Window, 'http://127.0.0.1:6173'))
+const failuresToFrame = () => saidToFrame.map(each => each.failure)
+// Once the page has handed a refusal to the guidance page.
+const refusalSaid = () => waitFor(() => expect(saidToFrame.length).toBeGreaterThan(0))
 
 // The Story UI page opened on story-map.md, its story expanded, with its server answering as the board's does.
 async function openedPage(answers: Record<string, unknown>, chat: string, posted: Posted[] = []): Promise<Posted[]> {
   vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_EXAMPLES, ...answers }, posted))
-  render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(chat, apiSending())} />)
+  render(<StoryMapWorkspaceView file={FILE} failures={framed(chat)} />)
   fireEvent.click((await screen.findAllByText('Open Story UI Side Panel From Chat Bar'))[0]!.closest('.story-card-header')!)
   return posted
 }
@@ -1263,7 +1241,7 @@ describe('a story whose scenarios its own scenarios file holds', () => {
       if (!answer) throw new TypeError('fetch failed')
       return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
     })
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={following} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={following} />)
     await screen.findAllByText(FIRST_STORY)
     return posted
   }
@@ -1390,8 +1368,8 @@ describe("an epic's description on the page", () => {
   })
 })
 
-// Every edit the story map tools refuse shows its failure with Retry, whatever the reason, such as a save the markdown
-// does not read back: Retry shows the map again and repeats the edit, which names its nodes by path.
+// Every edit the story map tools refuse hands its failure to the guidance page's error icon, whatever the reason, such
+// as a save the markdown does not read back.
 describe('an edit the story map tools refuse', () => {
   const REFUSED = { error: 'cdd story_map.save failed: the markdown does not read it back: Open Story UI Side Panel From Chat Bar' }
   // The board's server refusing the first edit sent with the tool its name ends with, then making it; the map from the
@@ -1407,7 +1385,7 @@ describe('an edit the story map tools refuse', () => {
       const answer = batchAnswered(body.edits, { 'story.new_scenario': madeInTree('sc-new0001', 'New Scenario', 'Scenario') })
       return new Response(JSON.stringify(refused ? REFUSED : answer), { status: refused ? 500 : 200, headers: { 'content-type': 'application/json' } })
     })
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     fireEvent.click((await screen.findAllByText('Open Story UI Side Panel From Chat Bar'))[0]!.closest('.story-card-header')!)
   }
   const renameEpic = () => {
@@ -1435,20 +1413,11 @@ describe('an edit the story map tools refuse', () => {
 
   for (const [edit, tool, made] of edits) {
     describe(`that is ${edit} refused for a reason other than another edit`, () => {
-      it('should show the failure with a Retry button', async () => {
+      it('should hand the failure to the guidance page', async () => {
         await openedRefusingOnce(tool, [])
         made()
-        expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
-      })
-
-      it(`should show the map again and repeat ${edit} from Retry`, async () => {
-        const posted: Posted[] = []
-        await openedRefusingOnce(tool, posted)
-        made()
-        const retry = await screen.findByRole('button', { name: 'Retry' })
-        const before = posted.length
-        fireEvent.click(retry)
-        await waitFor(() => expect(posted.slice(before).map(each => (calledFor(each.path, { body: JSON.stringify(each.body) }).endsWith(tool) ? tool : `/${each.path.split('/').at(-1)}`)).slice(0, 2)).toEqual(['/show', tool]))
+        await refusalSaid()
+        expect(failuresToFrame()).toEqual([REFUSED.error])
       })
     })
   }
@@ -1818,7 +1787,7 @@ describe('a story map folded on the page', () => {
     const shownOn = async (session: (map: StoryMapData) => unknown, answer: StoryMapData = WITH_EXAMPLES, epicName = EPIC) => {
       cleanup()
       vi.stubGlobal('fetch', session(answer))
-      render(<StoryMapWorkspaceView file={null} failures={new StoryMapFailures(CHAT, apiSending())} />)
+      render(<StoryMapWorkspaceView file={null} failures={framed(CHAT)} />)
       await screen.findAllByDisplayValue(epicName)
     }
     // Each button pressed, then the person pauses, so the page sends what changed.
@@ -2069,7 +2038,7 @@ describe('an epic dragged onto another epic on the page', () => {
     .map(lane => (lane.querySelector('.node-label') as HTMLTextAreaElement).value)
   const opened = async (posted: Posted[]) => {
     vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_TWO_EPICS, '/graph/batch': graphAnswering() }, posted))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     await screen.findAllByText('Display CDD Version Badge')
   }
   const dropVersionEpicOnFirst = () => {
@@ -2146,7 +2115,7 @@ describe('an epic dragged onto another epic on the page', () => {
         await answered
         return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
       })
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
       await screen.findAllByText('Display CDD Version Badge')
       return () => answerNow()
     }
@@ -2186,8 +2155,7 @@ describe('an epic dragged onto another epic on the page', () => {
       expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
     })
 
-    // A refused save puts the epic back where the map holds it, and the failure is shown with Retry, which moves it
-    // again.
+    // A refused save puts the epic back where the map holds it, and its failure goes to the guidance page.
     describe('with the save refused', () => {
       const refused = async () => {
         const answerNow = await savingUntilAnswered(null)
@@ -2202,14 +2170,15 @@ describe('an epic dragged onto another epic on the page', () => {
         expect(epicsInOrder()).toEqual(['Move Work Forward From Chat Bar', 'Keep CDD Version Current In Chat Bar'])
       })
 
-      it('should show the failure with Retry', async () => {
+      it('should hand the failure to the guidance page', async () => {
         await refused()
-        expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
+        await refusalSaid()
+        expect(saidToFrame).toHaveLength(1)
       })
     })
   })
 
-  // A refused move is not repeated by itself, but its failure offers Retry, which shows the map again and repeats it.
+  // A refused move is not repeated by itself; its failure goes to the guidance page.
   describe('with the move refused', () => {
     const MOVED_FIRST = batchAnswered([])
     const refusedWith = (refusal: string): BatchAnsweredData => {
@@ -2227,37 +2196,28 @@ describe('an epic dragged onto another epic on the page', () => {
         moved = true
         return new Response(JSON.stringify(moves.shift()!), { status: 200, headers: { 'content-type': 'application/json' } })
       })
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
       await screen.findAllByText('Display CDD Version Badge')
     }
 
-    it('should show the failure with a Retry button', async () => {
+    it('should hand the failure to the guidance page', async () => {
       await answeringMovesInTurn([NOT_READ_BACK], [])
       dropVersionEpicOnFirst()
-      expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
+      await refusalSaid()
+      expect(failuresToFrame()).toEqual([NOT_READ_BACK.edits[0]!.refusal])
     })
 
     it('should not repeat the move by itself', async () => {
       const posted: Posted[] = []
       await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], posted)
       dropVersionEpicOnFirst()
-      await screen.findByRole('button', { name: 'Retry' })
+      await refusalSaid()
       expect(posted.filter(each => each.path.endsWith('/graph/batch')).length).toBe(1)
-    })
-
-    it('should show the map again and repeat the move from Retry', async () => {
-      const posted: Posted[] = []
-      await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], posted)
-      dropVersionEpicOnFirst()
-      const retry = await screen.findByRole('button', { name: 'Retry' })
-      const before = posted.length
-      fireEvent.click(retry)
-      await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'batch']))
     })
 
     // A move its own format could not take, as on a file changed by hand, waits in the change log: graph.batch names the
     // file waiting, so the page reads the map again, its markdown badge red with the hand edit, and says the move waits
-    // and offers no Retry, which would make the move twice.
+    // and fails nothing, since saying it failed would have the person make the move twice.
     describe('because the file was changed by hand, so it waits in the change log', () => {
       const WAITING: BatchAnsweredData = { ...batchAnswered([{ tool: 'epic.move_before', arguments: {} }]), files_waiting: [FILE] }
       const WAITS: StoryMapData = { ...WITH_TWO_EPICS, format_states: [
@@ -2286,19 +2246,12 @@ describe('an epic dragged onto another epic on the page', () => {
         expect(screen.queryByText(/waits in the change log/)).toBeNull()
       })
 
-      it('should offer no Retry', async () => {
+      it('should hand no failure to the guidance page', async () => {
         await answeringMovesInTurn([WAITING], [], WAITS)
         dropVersionEpicOnFirst()
         await screen.findByText(/waits in the change log/)
-        expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+        expect(saidToFrame).toEqual([])
       })
-    })
-
-    it('should take the failure away once the move from Retry saves', async () => {
-      await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], [])
-      dropVersionEpicOnFirst()
-      fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
-      await waitFor(() => expect(screen.queryAllByRole('alert')).toEqual([]))
     })
   })
 
@@ -2353,18 +2306,18 @@ describe('with the cdd server not answering', () => {
     expect(rowsOf(client)[0]!.stories[1]!.name).toBe('Trace Story Through Artifacts')
   })
 
-  it('should show the page what failed, still showing the story as it was', async () => {
+  it('should hand the guidance page what failed, still showing the story as it was', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
     const followed = followingFaked()
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
     await screen.findAllByText('Trace Story Through Artifacts')
     vi.stubGlobal('fetch', serverAnswering({}))
     followed.goneDown()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_000)
     })
-    expect([screen.getByRole('alert').textContent, screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([`${SERVER_DOWN}RetryFix with AI ChatDismiss`, true])
+    expect([failuresToFrame().includes(SERVER_DOWN), screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([true, true])
     vi.useRealTimers()
   })
 
@@ -2372,7 +2325,7 @@ describe('with the cdd server not answering', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const asked: string[] = []
     vi.stubGlobal('fetch', (path: string) => { asked.push(path); return new Promise<Response>(() => {}) })
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000)
     })
@@ -2401,7 +2354,7 @@ describe('a long load or save on the page', () => {
     })
     return { answerNow }
   }
-  const openedNow = () => render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+  const openedNow = () => render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
   const renamed = async () => {
     await screen.findAllByText('Trace Story Through Artifacts')
     const field = screen.getByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar')
@@ -2481,21 +2434,20 @@ describe('a long load or save on the page', () => {
 
 
 // Card ca5a02099a41: every failure the page meets is handled as a refused save is, a server down or restarting as a
-// repin restarts it included: the band offers Retry and Fix with AI Chat, the chat is sent it, and once the server
-// answers again the page reads the map again and saves the edit the server never got, by itself.
-describe('a Story UI page a chat opened that meets the cdd server down', () => {
-  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE).map(post => post.body.failure)
+// repin restarts it included: it goes to the guidance page's error icon, and once the server answers again the page
+// reads the map again and saves the edit the server never got, by itself.
+describe('a Story UI page that meets the cdd server down', () => {
   const EPIC_NAME = 'Move Work Forward From Chat Bar'
   // The board's server, answering from answers while server.up, else answering nothing at all, as while a repin
   // restarts the cdd server; posted holds only the calls it answered.
   const restartable = (posted: Posted[], answers: Record<string, unknown> = {}) => {
     const server = { up: true }
-    const answering = serverAnswering({ '/show': WITH_EXAMPLES, '/tell-failure': CHAT_ANSWER, ...answers }, posted)
+    const answering = serverAnswering({ '/show': WITH_EXAMPLES, ...answers }, posted)
     vi.stubGlobal('fetch', (path: string, init: RequestInit) => (server.up ? answering(path, init) : Promise.reject(new TypeError('fetch failed'))))
     return server
   }
   let followed = followingFaked()
-  const render_ = () => render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} following={followed.following} />)
+  const render_ = () => render(<StoryMapWorkspaceView file={FILE} failures={framed(CHAT)} following={followed.following} />)
   // What has answered drawn, waiting on real macrotasks alone, since waitFor would wait on the faked clock.
   const settled = () => act(async () => {
     for (let turn = 0; turn < 10; turn++) await new Promise(resolve => setImmediate(resolve))
@@ -2530,45 +2482,12 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('should show the failure a read meets with Retry and Fix with AI Chat', async () => {
+  it('should hand the failure a read meets to the guidance page', async () => {
     const server = await opened([])
     server.up = false
     followed.goneDown()
     await aReadLater()
-    const band = screen.getByRole('alert')
-    expect([band.textContent?.startsWith(SERVER_DOWN), within(band).getAllByRole('button').map(button => button.textContent)]).toEqual([true, ['Retry', 'Fix with AI Chat', 'Dismiss']])
-  })
-
-  it('should send it to the chat once the server answers again', async () => {
-    const posted: Posted[] = []
-    const server = await opened(posted)
-    server.up = false
-    followed.goneDown()
-    await aReadLater()
-    server.up = true
-    await later(CALL_AGAIN_MS + 100)
-    expect(failuresSent(posted)).toEqual([SERVER_DOWN])
-  })
-
-  it('should take the failure away by itself once the server answers again', async () => {
-    const server = await opened([])
-    server.up = false
-    followed.goneDown()
-    await aReadLater()
-    server.up = true
-    await aSecondFailedReadLater()
-    expect(screen.queryByRole('alert')).toBeNull()
-  })
-
-  it('should read the map again from Retry', async () => {
-    const server = await opened([])
-    server.up = false
-    followed.goneDown()
-    await aReadLater()
-    server.up = true
-    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }))
-    await settled()
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(failuresToFrame()).toContain(SERVER_DOWN)
   })
 
   it('should open the map by itself once the server answers, when it was down as the page opened', async () => {
@@ -2576,10 +2495,10 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     server.up = false
     render_()
     await aReadLater()
-    expect(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' })).toBeTruthy()
+    expect(failuresToFrame()).toContain(SERVER_DOWN)
     server.up = true
     await aSecondFailedReadLater()
-    expect([screen.getAllByText('Open Story UI Side Panel From Chat Bar').length > 0, screen.queryByRole('alert')]).toEqual([true, null])
+    expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBeGreaterThan(0)
   })
 
   it('should save an edit the server never got by itself once it answers again', async () => {
@@ -2591,159 +2510,13 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     fireEvent.change(field, { target: { value: `${EPIC_NAME} Now` } })
     fireEvent.blur(field)
     await settled()
-    expect(screen.getByRole('alert').textContent).toContain(SERVER_DOWN)
+    expect(failuresToFrame()).toContain(SERVER_DOWN)
     server.up = true
     await aReadLater()
     await settled()
-    expect([editsSent(posted), screen.queryByRole('alert')]).toEqual([[['epic.rename', { file: FILE, read_path: 'ep-epic01', name: `${EPIC_NAME} Now` }]], null])
-  })
-
-  it('should send it to the chat again when the server goes down again after it was back', async () => {
-    const posted: Posted[] = []
-    const server = await opened(posted)
-    for (const _restart of [1, 2]) {
-      server.up = false
-      followed.goneDown()
-      await aReadLater()
-      server.up = true
-      await later(CALL_AGAIN_MS + 100)
-      await aReadLater()
-    }
-    expect(failuresSent(posted)).toEqual([SERVER_DOWN, SERVER_DOWN])
+    expect(editsSent(posted)).toEqual([['epic.rename', { file: FILE, read_path: 'ep-epic01', name: `${EPIC_NAME} Now` }]])
   })
 })
-
-// Every failure the page meets goes to the chat chosen for messages, as the Files app sends its own.
-describe('a failure on a Story UI page a chat opened', () => {
-  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE).map(({ body: { failure, context } }) => ({ failure, context }))
-
-  // The chat is told the call itself, so it can fix the cause and make the call again, saving the person's edit.
-  it('should send the failure and the call that failed, with what it sent, to that chat', async () => {
-    const posted: Posted[] = []
-    const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
-    await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
-    await waitFor(() => expect(failuresSent(posted)).toEqual([{ failure: SERVER_DOWN, context: `Calling /story/x/rename with {"name":"Trace"} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.` }]))
-  })
-
-  it('should show the failure on the page', async () => {
-    const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER })))
-    await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
-    expect(failures.shown).toBe(SERVER_DOWN)
-  })
-
-  describe('that the chat reports fixing', () => {
-    const FIXING = { failure: SERVER_DOWN, state: 'fixing', root_cause: 'The board server stopped after the repin', note: '' }
-
-    async function bandOnceChatReports(fix: Record<string, string>): Promise<HTMLElement> {
-      vi.useFakeTimers({ shouldAdvanceTime: true })
-      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER, '/failure-fix/of': fix })))
-      vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
-      render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
-      await screen.findAllByText('Trace Story Through Artifacts')
-      await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(FIX_READ_MS + 100)
-      })
-      vi.useRealTimers()
-      return screen.getByRole('alert')
-    }
-
-    it('should turn the failure band yellow', async () => {
-      expect((await bandOnceChatReports(FIXING)).className).toContain('fixing')
-    })
-
-    it('should say the chat is fixing it', async () => {
-      expect((await bandOnceChatReports(FIXING)).textContent).toContain('The chat is fixing this.')
-    })
-
-    it('should show the root cause the chat found', async () => {
-      expect((await bandOnceChatReports(FIXING)).textContent).toContain('Root cause: The board server stopped after the repin')
-    })
-
-    describe('and then reports it fixed', () => {
-      it('should turn the failure band green', async () => {
-        expect((await bandOnceChatReports({ ...FIXING, state: 'fixed' })).className).toContain('fixed')
-      })
-    })
-
-    describe('and then reports the page must be reloaded', () => {
-      it('should say to reload the page to get the fix', async () => {
-        expect((await bandOnceChatReports({ ...FIXING, state: 'reload' })).textContent).toContain('reload the page to get the fix')
-      })
-
-      it('should offer to reload the page', async () => {
-        expect(within(await bandOnceChatReports({ ...FIXING, state: 'reload' })).getByRole('button', { name: 'Reload' })).toBeTruthy()
-      })
-    })
-
-    describe('and then reports CDD must be installed again', () => {
-      const REINSTALL = { ...FIXING, state: 'reinstall', note: 'Run python scripts/install.py --ide Claude' }
-
-      it('should say to install CDD again to get the fix', async () => {
-        expect((await bandOnceChatReports(REINSTALL)).textContent).toContain('install CDD again to get the fix.')
-      })
-
-      it('should show the command the chat gave', async () => {
-        expect((await bandOnceChatReports(REINSTALL)).textContent).toContain('Run python scripts/install.py --ide Claude')
-      })
-    })
-  })
-
-  describe('that the reads after the following failed meet again', () => {
-    it('should send the failure to the chat once', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true })
-      const posted: Posted[] = []
-      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
-      vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
-      const followed = followingFaked()
-      render(<StoryMapWorkspaceView file={FILE} failures={failures} following={followed.following} />)
-      await screen.findAllByText('Trace Story Through Artifacts')
-      vi.stubGlobal('fetch', serverAnswering({}))
-      followed.goneDown()
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(6_000)
-      })
-      expect(failuresSent(posted)).toHaveLength(1)
-      vi.useRealTimers()
-    })
-  })
-
-  // Card 17972337918f: a fault that comes back after the person dismissed it is still broken, so it is never silent.
-  describe('that the person dismissed and the page meets again', () => {
-    async function metAgainAfterDismiss(posted: Posted[] = []): Promise<StoryMapFailures> {
-      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
-      failures.fail('the story map did not read', 'Reading the story map')
-      await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
-      failures.dismiss()
-      failures.fail('the story map did not read', 'Reading the story map')
-      return failures
-    }
-
-    it('should show the failure again', async () => {
-      expect((await metAgainAfterDismiss()).shown).toBe('the story map did not read')
-    })
-
-    it('should send the failure to the chat again', async () => {
-      const posted: Posted[] = []
-      await metAgainAfterDismiss(posted)
-      await waitFor(() => expect(failuresSent(posted)).toHaveLength(2))
-    })
-  })
-
-  describe('with a view that throws', () => {
-    it('should send what the view threw to that chat', async () => {
-      const posted: Posted[] = []
-      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
-      const Broken = (): React.ReactNode => {
-        throw new Error('a view broke')
-      }
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      render(<StoryMapFailureView failures={failures}><Broken /></StoryMapFailureView>)
-      await waitFor(() => expect(failuresSent(posted).map(sent => sent.failure)).toEqual(['a view broke']))
-    })
-  })
-})
-
 
 describe('a node deleted on the page', () => {
   const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
@@ -2824,7 +2597,7 @@ describe('a node deleted on the page', () => {
       const removing = savingUntilAnswered(answer)
       const answering = serverAnswering({ '/show': WITH_EXAMPLES })
       vi.stubGlobal('fetch', (path: string, init: RequestInit) => (calledFor(path, init).endsWith('.remove') ? removing.send() : answering(path, init)))
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />)
+      render(<StoryMapWorkspaceView file={FILE} failures={framed(CHAT)} />)
       await screen.findAllByText(STORY_NAME_DELETED)
       fireEvent.click(screen.getAllByTitle('Delete Story')[0]!)
       fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete Story dialog' })).getByRole('button', { name: 'Delete' }))
@@ -2864,7 +2637,7 @@ describe('a node added on the page and named in place', () => {
   const FIRST_STORY = 'Open Story UI Side Panel From Chat Bar'
   const opened = async (posted: Posted[] = []) => {
     vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW, '/graph/batch': graphAnswering({ 'epic.new_story': madeInTree('st-new0001', 'Read Reviews', 'Story'), 'story-map.new_epic': madeInTree('ep-epic02', 'Sell Gift Cards', 'Epic'), 'epic.new_epic': madeInTree('ep-subep2', 'Pause Ticket Sessions', 'Epic') }) }, posted))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     await screen.findAllByText(FIRST_STORY)
     return posted
   }
@@ -2966,7 +2739,7 @@ describe('a sub-epic added at the head of its epic\'s row', () => {
   const ADDED_SUB_EPIC = 'move-work-forward-from-chat-bar/pause-ticket-sessions'
   const addedFirst = async (posted: Posted[]) => {
     vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW, '/graph/batch': graphAnswering({ 'epic.new_epic': madeInTree(ADDED_SUB_EPIC, 'Pause Ticket Sessions', 'Epic') }) }, posted))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
     const lane = screen.getAllByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar').map(field => field.closest('.sub-epic-lane')).find(found => found !== null) as HTMLElement
     fireEvent.click(within(lane).getByTitle('Add SubEpic at beginning'))
@@ -3069,7 +2842,7 @@ describe('a sub-epic holding sub-epics on the page', () => {
       const answers: Record<string, unknown> = { '/show': NESTED }
       vi.stubGlobal('fetch', serverAnswering(answers))
       const followed = followingFaked()
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+      render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
       await screen.findAllByText('Trace Story Through Artifacts')
       for (const name of folding) fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${name}` }))
       answers['/show'] = MOVED_INTO_OPEN
@@ -3106,7 +2879,7 @@ describe('a sub-epic holding sub-epics on the page', () => {
     const droppedWhileSaving = async (posted: Posted[]) => {
       const show = serverAnswering({ '/show': WITH_TWO_EPICS }, posted)
       vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/graph/batch') ? (posted.push({ path, body: JSON.parse(String(init.body)) }), new Promise(() => {})) : show(path, init)))
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
       await screen.findAllByText('Display CDD Version Badge')
       const lane = (name: string) => screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement
       fireEvent.dragStart(lane(STEER))
@@ -3209,7 +2982,7 @@ describe('an epic or sub-epic dropped inside another epic on the page', () => {
   const droppedInside = async (posted: Posted[], dragged: string, holder: string) => {
     const show = serverAnswering({ '/show': WITH_CUSTOMIZE_BOARD }, posted)
     vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/show') ? show(path, init) : (posted.push({ path, body: JSON.parse(String(init.body)) }), new Promise(() => {}))))
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} />)
     await screen.findAllByText('Choose Board Columns')
     fireEvent.dragStart(laneOf(dragged))
     fireEvent.dragOver(insideOf(holder))
@@ -3321,88 +3094,6 @@ describe('an edit the cdd server refuses while it restarts', () => {
   })
 })
 
-describe('a failure sent to the chat while the cdd server restarts', () => {
-  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE)
-  const refusals: [string, string | null][] = [['ServerStopping', STOPPING], ['ToolCallStopped', CUT_OFF], ['no server answering', null]]
-  for (const [kind, refusal] of refusals) {
-    it(`should send it again until the chat has it, through ${kind}`, async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true })
-      const posted: Posted[] = []
-      const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/tell-failure', [refusal, refusal, refusal], CHAT_ANSWER, posted)))
-      failures.fail('the rename was not saved', 'Calling /story/x/rename')
-      await afterCallingAgain(3)
-      expect(failuresSent(posted)).toHaveLength(4)
-      vi.useRealTimers()
-    })
-  }
-
-  it('should send a failure the chat refused again the next time the page meets it', async () => {
-    const posted: Posted[] = []
-    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/tell-failure', ['cdd chat.send failed: ChatNotFound: no chat ad6c04ab-chat'], CHAT_ANSWER, posted)))
-    failures.fail('the rename was not saved', 'Calling /story/x/rename')
-    await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
-    failures.fail('the rename was not saved', 'Calling /story/x/rename')
-    await waitFor(() => expect(failuresSent(posted)).toHaveLength(2))
-  })
-
-  it("should read how the chat's fix has come along again once the server is back", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const fixing = { failure: SERVER_DOWN, state: 'fixing', root_cause: 'The board server stopped after the repin', note: '' }
-    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/failure-fix/of', [STOPPING], fixing, [], { '/tell-failure': CHAT_ANSWER })))
-    vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
-    render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
-    await screen.findAllByText('Trace Story Through Artifacts')
-    await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(FIX_READ_MS + CALL_AGAIN_MS + 100)
-    })
-    expect(screen.getByRole('alert').className).toContain('fixing')
-    vi.useRealTimers()
-  })
-})
-
-describe('a failure band on a page a chat opened', () => {
-  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE).map(({ body: { failure, context } }) => ({ failure, context }))
-  const bandShowing = async (posted: Posted[], chat = CHAT): Promise<HTMLElement> => {
-    const failures = new StoryMapFailures(chat, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
-    vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
-    render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
-    await screen.findAllByText('Trace Story Through Artifacts')
-    await act(async () => {
-      await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
-    })
-    return screen.getByRole('alert')
-  }
-
-  it('should offer Fix with AI Chat beside Dismiss', async () => {
-    const band = await bandShowing([])
-    expect(within(band).getAllByRole('button').map(button => button.textContent)).toEqual(['Fix with AI Chat', 'Dismiss'])
-  })
-
-  it('should send the failure and the call that failed to that chat again from Fix with AI Chat', async () => {
-    const posted: Posted[] = []
-    const band = await bandShowing(posted)
-    await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
-    fireEvent.click(within(band).getByRole('button', { name: 'Fix with AI Chat' }))
-    await waitFor(() => expect(failuresSent(posted)).toEqual([failuresSent(posted)[0], failuresSent(posted)[0]]))
-  })
-
-  it('should say the failure was sent to the chat', async () => {
-    const band = await bandShowing([])
-    fireEvent.click(within(band).getByRole('button', { name: 'Fix with AI Chat' }))
-    expect(await within(band).findByText('Sent to the chat.')).toBeTruthy()
-  })
-
-  // Card 327a0824dc2a: a page no chat opened offered no Fix, though the person had chosen a chat for every window.
-  it('should send the failure to the chosen chat from Fix with AI Chat on a page no chat opened', async () => {
-    const posted: Posted[] = []
-    const band = await bandShowing(posted, '')
-    await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
-    fireEvent.click(within(band).getByRole('button', { name: 'Fix with AI Chat' }))
-    await waitFor(() => expect(failuresSent(posted)).toHaveLength(2))
-  })
-})
-
 // Card 15cabd7b3499: a page following the open session, whose poll the cdd server answers StoryMapCatchingUp while other
 // calls hold the graph past the longest wait, says so plainly, sends no failure to the chat, and goes on showing nothing
 // of the map from before the edits it has not caught up with until a read brings the map.
@@ -3411,7 +3102,7 @@ describe('a Story UI page following the open session while its map catches up wi
   const catchingUpShown = () => screen.queryByRole('status', { name: 'The story map is catching up' })
   const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
   const server = { catchingUp: true }
-  const openedNow = () => render(<StoryMapWorkspaceView file={null} failures={new StoryMapFailures('', apiSending())} />)
+  const openedNow = () => render(<StoryMapWorkspaceView file={null} failures={framed('')} />)
 
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -3430,10 +3121,10 @@ describe('a Story UI page following the open session while its map catches up wi
     expect(catchingUpShown()?.textContent).toContain(SAID)
   })
 
-  it('should show no failure', async () => {
+  it('should hand no failure to the guidance page', async () => {
     openedNow()
     await later(100)
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(saidToFrame).toEqual([])
   })
 
   it('should show the map, and no longer say it is catching up, once a read brings it', async () => {
@@ -3447,7 +3138,7 @@ describe('a Story UI page following the open session while its map catches up wi
   it('should say so again over the map shown when a later read answers that it is catching up', async () => {
     server.catchingUp = false
     const followed = followingFaked()
-    render(<StoryMapWorkspaceView file={null} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    render(<StoryMapWorkspaceView file={null} failures={framed('')} following={followed.following} />)
     await screen.findAllByText('Trace Story Through Artifacts')
     server.catchingUp = true
     followed.edited()
@@ -3467,7 +3158,7 @@ describe('a Story UI page following the edits of its session\'s graph', () => {
     const posted: Posted[] = []
     vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW, '/graph/batch': graphAnswering() }, posted))
     const followed = followingFaked()
-    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    render(<StoryMapWorkspaceView file={FILE} failures={framed('')} following={followed.following} />)
     await screen.findAllByDisplayValue(SUB_EPIC_NAME)
     return { posted, followed }
   }

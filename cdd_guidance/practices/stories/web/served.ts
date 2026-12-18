@@ -1,7 +1,7 @@
 // What a server mounts to serve a Story UI page, kept by hand in the Stories web package: the generated routes of the
 // story map's objects, the graph's batch route, which every add and its move into place is sent through, the formats
 // chosen for a fidelity, FixSending, which shows an acceptance-test file in the chat bar's file viewer of the chat chosen
-// for messages and tells that chat of the page's failures, and what the running calls report, which a long load or save
+// for messages, and what the running calls report, which a long load or save
 // shows. The page keeps no routes, no store and no domain of its own: every edit is a story map tool. Server side only:
 // a browser imports the package's index.
 import { cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared'

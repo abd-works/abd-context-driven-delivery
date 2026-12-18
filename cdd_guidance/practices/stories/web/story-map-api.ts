@@ -3,7 +3,7 @@ import { projectOfPage } from '@cdd/cdd-shared'
 import { storyMapPaths } from '@practices/stories/web/generated/model/story-map'
 
 export type { Send }
-// What the page does with a failure: StoryMapFailures.fail shows it and sends it to the chat that opened the page.
+// What the page does with a failure: StoryMapFailures.fail hands it to the error icon of the guidance page framing it.
 export type Fail = (failure: string, context: string) => void
 
 // The board's server refuses a changing call without this header, so a page on another site cannot post to it.
@@ -77,9 +77,6 @@ const refusedAway = (whileUnreachable: (path: string) => boolean) => (path: stri
 // nothing, so one no server answered, as while app.open or cdd.restart starts the board's server again, is sent again too.
 // An edit is not: it may have reached the server before it stopped, and saving it twice could make it twice.
 export const CALLED_AGAIN_FOR_A_RESTART = new CallingAgain(refusedAway(path => path === SESSION_MAP_READ), CallingAgain.every(CALL_AGAIN_MS, RESTART_MS))
-// The api that tells the chat of a failure also calls again a call no server answered, and goes on until the chat has
-// it, since a failure the chat never hears is never fixed.
-export const CALLED_AGAIN_UNTIL_DELIVERED = new CallingAgain(refusedAway(() => true), CallingAgain.every(CALL_AGAIN_MS, Number.POSITIVE_INFINITY))
 
 // Every call the Story UI makes to the board's server, which reaches the cdd server. A failed call shows the person
 // what failed and how to fix it, through the page's fail, and answers null, so the page keeps showing the story map as

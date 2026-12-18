@@ -37,7 +37,7 @@ export interface RootClient<Data> {
 export class NotSaved extends Error {}
 
 // A move the graph refused in its answer to graph.batch, which no refused call told the page of: thrown past the shared
-// sending, which takes its drawing back, so the page shows why with Retry, which moves the node again.
+// sending, which takes its drawing back, so the page says why.
 export class MoveRefused extends Error {}
 
 // A node kind's generated edits, made for the node a tool names by its file and path.
@@ -497,10 +497,10 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
 }
 
 // Whether what a person left in a field is an edit to send: it differs from what the root holds and from what they typed
-// there in an edit that was refused, which the field shows until it saves and only Retry sends again.
+// there in an edit that was refused, which the field shows and leaving it untouched never sends again.
 export const isNewEntry = (entered: string, held: string, refused: string | undefined): boolean => entered !== held && entered !== refused;
 
-// The page's edit, which shows a change saving and keeps a refused one for Retry.
+// The page's edit, which shows a change saving and keeps one refused while the server was away to repeat once it answers.
 export type PageEdit<Root> = (change: () => Promise<Root | null>) => Promise<boolean> | void;
 
 // A node as a node view drawn on a root shown whole is given it: read already, as every node of a root the page holds
@@ -536,7 +536,7 @@ export const renamedOn = <Edits extends { rename(name: string): BatchEdit }>(edi
 
 // The root's sending, as a page lends it to the node views drawn on the root: each edit is drawn from what the person
 // entered in the node's view, the entry the base node view hands its entry hook just before it sends
-// (NodeViewParts.entered), and saved through the page's edit, which keeps a refused edit for its Retry.
+// (NodeViewParts.entered), and saved through the page's edit.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any root shown whole, whatever its data and client
 type AnyRoot = RootShownWhole<any, any>;
 

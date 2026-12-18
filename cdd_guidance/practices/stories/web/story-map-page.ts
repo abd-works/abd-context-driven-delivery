@@ -5,17 +5,17 @@ import { useCallback, useMemo } from 'react'
 
 import type { GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
 import { RefusedEntries } from '@cdd/harness/graph/node-view'
-import { useRootPage, type RootEditsRepeated, type RootPageCalls, type RootPageFailures } from '@cdd/harness/graph/root-edits'
-import type { RootRead } from '@cdd/harness/graph/root-reading'
+import { useRootPage, type RootEditsRepeated, type RootPageCalls } from '@cdd/harness/graph/root-edits'
+import type { RootRead, RootReadFailures } from '@cdd/harness/graph/root-reading'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { ChangedNodeData } from '@cdd/space/session/session'
 
 import { StoryMapApi, isServerAway } from './story-map-api'
 import { AddedButNotPlaced, StoryMapClient } from './story-map-client'
 
-// Where a page's failures go: shown on the page and sent to the chat that opened it (the page's ChatToldFailures), as
-// every root's page sends them (the base's RootPageFailures).
-export interface PageFailures extends RootPageFailures {
+// Where a page's failures go, as every root's page says them (the base's RootReadFailures): the Story UI, a pane of the
+// guidance page, hands each to that page's error icon; with the chat that opened the page, empty for none.
+export interface PageFailures extends RootReadFailures {
   readonly openedFrom: string
 }
 
@@ -30,8 +30,8 @@ const STORY_MAP_READ: RootRead<StoryMapApi, StoryMapClient> = {
   page: 'the Story UI',
 }
 
-// How the Story UI's edits fail and are repeated: a node added whose move into place was refused is in the file, so its
-// Retry repeats only the move; one refused only because the server was away is repeated once it answers.
+// How the Story UI's edits fail and are repeated: one refused only because the server was away is repeated once it
+// answers, and of a node added whose move into place was refused, which is in the file, only the move is repeated.
 const STORY_MAP_EDITS_REPEATED: RootEditsRepeated<StoryMapClient> = {
   page: 'the Story UI',
   repeatedAfter: (thrown, change) => (thrown instanceof AddedButNotPlaced ? thrown.placedAgain : change),
@@ -39,7 +39,7 @@ const STORY_MAP_EDITS_REPEATED: RootEditsRepeated<StoryMapClient> = {
 }
 
 // The story map a page shows: the file its link names, else the story map of the session open in the project. Every
-// failure, from a call, a read or an edit, goes through failures.fail: shown on the page and sent to the opening chat.
+// failure, from a call, a read or an edit, goes through failures.fail.
 export function useStoryMapPage(file: string | null, failures: PageFailures, following: ChangesFollowing | null = null) {
   const calls = useMemo<RootPageCalls<StoryMapApi>>(() => {
     const refusal: { current: string | null } = { current: null }

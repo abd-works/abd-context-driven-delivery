@@ -17,8 +17,8 @@ import { MAP_PAGES } from '@practices/stories/web/map-opened'
 export type Answer = Promise<StoryMapClient | null>
 
 // A story added whose giving to the increment it was added in was refused: the file holds it where its add put it,
-// where the page shows it, and placedAgain sends only that giving again, which a Retry repeats in place of the add, so
-// the story is never added twice. Every add puts its node in place itself (card 5257b958bc64, B7).
+// where the page shows it, and placedAgain sends only that giving again, which is repeated in place of the add once the
+// server answers, so the story is never added twice. Every add puts its node in place itself (card 5257b958bc64, B7).
 export class AddedButNotPlaced extends Error {
   constructor(
     reason: string,
