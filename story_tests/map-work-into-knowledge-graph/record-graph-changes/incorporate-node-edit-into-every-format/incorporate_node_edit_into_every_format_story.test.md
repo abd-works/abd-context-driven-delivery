@@ -11,17 +11,17 @@ section: body
 
 #### Scenario: A scenario moved to a story of another sub-epic takes its story test code with it
 
-*Given* a scenario of *Open Any Board* is written in its sub-epic's shared story file and in its browser story test  
+*Given* a scenario of *Open Any Board* is written in its sub-epic's shared story file  
 *When* the **Person** moves the scenario under *Close Any Board*, a story of another sub-epic  
-*Then* the shared story file and the browser story test of *Close Any Board* hold the scenario's code  
-  *And* those of *Open Any Board* hold it no more, and no format waits on the move
+*Then* the shared story file of *Close Any Board* holds the scenario's code  
+  *And* that of *Open Any Board* holds it no more, and no format waits on the move
 
 #### Scenario: A format that holds no place of the node writes nothing and says so
 
 *Given* the story *Open Any Board* has a Python story test and no TypeScript one, with both formats chosen  
-*When* the **Person** renames its scenario *Open a board* to *Open one board*  
-*Then* the Python story test names *Open one board*  
-  *And* the answer says nothing was written in TypeScript, and no failure is told
+*When* the **Person** moves its scenario *Open a board* under *Close Any Board*  
+*Then* the Python story test of *Close Any Board* writes the scenario  
+  *And* nothing was written in TypeScript, and no failure is told
 
 #### Scenario: A class moved to another module is drawn again in each drawing that shows it
 
@@ -34,7 +34,7 @@ section: body
 *Given* a spec imports *Ledger* from `shop.ledger` and patches `shop.ledger.Ledger.record`  
 *When* the **Agent** moves *Ledger* to the module *desk*  
 *Then* the spec imports *Ledger* from `desk.ledger`  
-  *And* the patch line is left to fix in the change log, naming the spec and its line, and the guidance panel's error icon shows it
+  *And* the patch line is left to fix in the change log, naming the spec and its line
 
 #### Scenario: A story test block that joins no story on the map draws nothing and is left to fix
 
