@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { NodeRemoveView } from './node-remove-view';
+import { NodeRemoveView } from '@cdd/harness/graph/node-remove-view';
 
 // Card 5257b958bc64, B9: the ✕ of a node asks the question the Python node says (Node.removal_question), naming what
 // goes with it, word for word as the Story UI asks it, where it asked "Remove <name>?" and said nothing of what goes.

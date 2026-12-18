@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
-import type { BatchEdit, CddApi } from '@cdd/cdd-shared';
-import type { NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
-import type { NodeEntered } from '@cdd/harness/graph/node-view';
-import type { TreeSending } from '@cdd/harness/graph/explorer-trees';
-import type { TreePlace } from '@cdd/harness/graph/explorer-trees';
-import { NodeAddView } from '@cdd/harness/graph/node-add-view';
-import { NodeRemoveView } from '../node-remove-view';
-import type { NodePlace } from '@cdd/cdd-node-kinds';
-import { added, childAddings, creationAddings, editFailed, moved, NodeEditRefused, removed, type ChildAdding, type NodeEditing } from '@cdd/harness/graph/node-edits';
-import type { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
+import type { BatchEdit } from '../../cdd-shared';
+import type { NodePlace } from '../../cdd-node-kinds';
+import type { NodeCreationData, NodeData } from './graph';
+import type { TreePlace } from './explorer-trees';
+import { NodeAddView } from './node-add-view';
+import { NodeRemoveView } from './node-remove-view';
+import { added, childAddings, creationAddings, editFailed, moved, NodeEditRefused, removed, type ChildAdding, type NodeEditing } from './node-edits';
 
 const DRAGGED = 'application/x-cdd-node-place';
 

@@ -74,6 +74,10 @@ _NODE_GRAPH_VIEWS_FILE = f"{_NODE_EDITS_FOLDER}/node-graph-views.tsx"
 # What a tree entry, a node's name and the Node Editor edit a node with, each edit drawn at once and sent through graph.batch
 # to its node's own tool, with the failure sink the page gives (NodeEditing, added, renamed, removed, moved).
 _NODE_EDITS_FILE = f"{_NODE_EDITS_FOLDER}/node-edits.ts"
+# The edits on one entry of a tree, its ✎, ✕, + and drag and drop, through the node's generated edits (NodeGraphView,
+# nodeDragging, RefusalView, NameInput), and the look of the one ask before a removal (NodeRemoveView).
+_NODE_GRAPH_VIEW_FILE = f"{_NODE_EDITS_FOLDER}/node-graph-view.tsx"
+_NODE_REMOVE_VIEW_FILE = f"{_NODE_EDITS_FOLDER}/node-remove-view.tsx"
 # Reading the root a page shows whole, such as the Story UI's story map: when it is read, in turn, joined to the page's
 # following of the graph, and read again until it holds an edit made elsewhere (useRootReading).
 _ROOT_READING_FILE = f"{_NODE_EDITS_FOLDER}/root-reading.ts"
@@ -1607,7 +1611,7 @@ class LanguageAdapters(InstallPlace):
                 named[_FILES_FILE] = self._file_views(peer)
         if any(peer.node_kind for peer in peers.values()):
             named[_NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
-            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _SIBLING_DRAG_FILE, _NODE_ADD_VIEW_FILE, _NODE_GRAPH_VIEWS_FILE, _NODE_EDITS_FILE, _ROOT_READING_FILE, _ROOT_EDITS_FILE, _ROOT_SHOWN_WHOLE_FILE, _ROOT_NODES_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
+            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _SIBLING_DRAG_FILE, _NODE_ADD_VIEW_FILE, _NODE_GRAPH_VIEWS_FILE, _NODE_EDITS_FILE, _NODE_GRAPH_VIEW_FILE, _NODE_REMOVE_VIEW_FILE, _ROOT_READING_FILE, _ROOT_EDITS_FILE, _ROOT_SHOWN_WHOLE_FILE, _ROOT_NODES_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
         named.update(self._practice_kinds(peers))
         for practice, folder in self._practice_folders(peers).items():
             kept = self._kept_view_parts(practice, folder)

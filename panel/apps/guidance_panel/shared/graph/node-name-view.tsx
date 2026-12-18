@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { editFailed, NodeEditRefused, renamed, renames, type NodeEditing } from '@cdd/harness/graph/node-edits';
-import { NameInput, RefusalView } from './node-graph-view';
+import { NameInput, RefusalView } from '@cdd/harness/graph/node-graph-view';
 import type { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import type { FilesPage } from '../files/files-page';
 import { reasonOf } from '../files/reason';

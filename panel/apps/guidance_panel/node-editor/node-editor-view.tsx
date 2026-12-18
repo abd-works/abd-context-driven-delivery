@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views';
 import { NodeAddView } from '@cdd/harness/graph/node-add-view';
-import { NameInput } from '../shared/graph/node-graph-view';
+import { NameInput } from '@cdd/harness/graph/node-graph-view';
 import { added, childAddings, editFailed, renamed, type NodeEditing } from '@cdd/harness/graph/node-edits';
 import { NodeCommentView } from '../shared/files/node-comment-view';
 

@@ -19,7 +19,7 @@ import { FixButton } from '../shared/source/FixButton'
 import { isFailing, ruleTitleOf } from '../shared/files/files-graph'
 import type { FilesPage } from '../shared/files/files-page'
 import type { FilesGraphState } from '../shared/files/files-state'
-import { NodeRemoveView } from '../shared/node-remove-view'
+import { NodeRemoveView } from '@cdd/harness/graph/node-remove-view'
 
 // The entries the graph list shows open, drawn again each time one opens, closes or ends opening.
 function useOpenNodes(page: FilesPage): number {

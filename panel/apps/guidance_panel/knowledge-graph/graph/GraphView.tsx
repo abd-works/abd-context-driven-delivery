@@ -8,7 +8,7 @@ import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type Gr
 import { LoadProgressView } from '../../shared/graph/LoadProgressView';
 import { NodeCommentView } from '../../shared/files/node-comment-view';
 import { NodeNameView } from '../../shared/graph/node-name-view';
-import { NodeGraphView, nodeDragging, useDragEndedWhenGone, type NodeAround, type NodeDrop } from '../../shared/graph/node-graph-view';
+import { NodeGraphView, nodeDragging, useDragEndedWhenGone, type NodeAround, type NodeDrop } from '@cdd/harness/graph/node-graph-view';
 import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 
 export type GraphViewProps = {

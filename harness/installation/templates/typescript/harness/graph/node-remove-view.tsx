@@ -1,4 +1,4 @@
-import { NodeRemoval, type RemovableNode } from '@cdd/harness/graph/node-view';
+import { NodeRemoval, type RemovableNode } from './node-view';
 
 // The ✕ of a node in a tree, in the Knowledge Graph and the File Explorer alike: the look of the base's one ask before a
 // removal (NodeRemoval), which asks the question the node says, word for word as the Story UI asks it, with Yes and No
