@@ -4,7 +4,7 @@ import type { NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
 import type { NodeEntered } from '@cdd/harness/graph/node-view';
 import type { TreeSending } from '@cdd/harness/graph/explorer-trees';
 import type { TreePlace } from '@cdd/harness/graph/explorer-trees';
-import { NodeAddView } from './node-add-view';
+import { NodeAddView } from '@cdd/harness/graph/node-add-view';
 import { NodeRemoveView } from '../node-remove-view';
 import type { NodePlace } from '@cdd/cdd-node-kinds';
 import { added, childAddings, creationAddings, editFailed, moved, NodeEditRefused, removed, type ChildAdding } from './node-edits';
