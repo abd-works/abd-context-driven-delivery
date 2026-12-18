@@ -28,4 +28,4 @@ section: body
 *Given* the File Explorer's graph list shows the story *Add one book*  
 *When* the Person removes the story with its ✕ and the graph refuses the remove  
 *Then* the story's entry shows in the graph list again  
-  *And* the pane says Not saved with the graph's words of why
+  *And* the guidance panel's error icon says Not saved in the File Explorer, with the graph's words of why

@@ -17,6 +17,7 @@ import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
 import { FilesGraphView } from '../../../../space/guidance_panel/app/file-explorer/files-graph-view'
+import { failures } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
 
 const STORY_MAP = '.context/story-map.md'
 const ADD_ONE_BOOK_PATH = 'sell-books/fill-cart/add-one-book'
@@ -173,8 +174,8 @@ describe('Refactor File Explorer To Use Practice Model Shaped UI Components', ()
       expect(await screen.findByTitle('Story Add one book')).toBeTruthy()
     })
 
-    it("And the pane says Not saved with the graph's words of why", async () => {
-      await waitFor(() => expect(screen.getByTestId('edit-saving').textContent).toBe('Not saved: Add one book is held by a story test in TypeScript'))
+    it("And the guidance panel's error icon says Not saved in the File Explorer, with the graph's words of why", async () => {
+      await waitFor(() => expect([screen.queryByText(/Not saved/), failures.shown.map((shown) => shown.failure).at(-1)]).toEqual([null, 'Not saved in the File Explorer: Add one book is held by a story test in TypeScript']))
     })
   })
 })
