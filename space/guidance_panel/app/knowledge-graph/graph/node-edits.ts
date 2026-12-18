@@ -90,7 +90,7 @@ export function renamed(editing: NodeEditing, node: NodeData, name: string): Pro
 
 // Removes node through its own node tool's remove, sent through graph.batch as a rename is: taken off the tree at once,
 // and once the graph answers, what holds the node lets it go (NodeEditing.removed), and what the remove left for the
-// person is said beside Saved (toldOf), such as a story test in a language the session did not choose that still holds
+// person is said on the panel (toldOf, PanelSavingView), such as a story test in a language the session did not choose that still holds
 // the scenario, so a node that stays says why (card 087f5bcfa356). A refusal written for the person is thrown as
 // NodeEditRefused; any other failure by its kind; either throws before anything is told, so a remove that answers,
 // with or without anything in its answer, removed the node (card d0bd7ea6b8b4).
