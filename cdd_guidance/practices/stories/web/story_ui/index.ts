@@ -47,3 +47,4 @@ export {
 } from './drag-visuals'
 export { colTemplate, computeColumnLayout, useStickySubEpicRow, type ColumnLayout } from './column-layout'
 export { EpicLaneControls, EpicLaneShown, LANE_KINDS, LaneNameField, type LaneKind } from './epic-lane'
+export { FormatBadges, type FormatBadge } from './format-badges'

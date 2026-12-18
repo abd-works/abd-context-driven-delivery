@@ -86,6 +86,7 @@ import {
   LANE_KINDS,
   LaneNameField,
   type LaneKind,
+  FormatBadges,
 } from '@practices/stories/web/story_ui';
 
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
@@ -1633,19 +1634,21 @@ const NEW_NAMES = { epic: 'New Epic', subEpic: 'New SubEpic', story: 'New Story'
 // red when its last write failed, grey when it is off, with the changes it has not written. Clicking a format that is
 // off, behind or failed activates it, which writes every change it is missing; clicking one caught up turns it off.
 // The chat bar's chips show the same choice.
+// The formats the story map is saved in, drawn by FormatBadges: a press on a format holding every change turns it off,
+// on any other writes what it is behind.
 function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: (change: Change) => void }) {
   return (
-    <div className="mode-switch format-badges" role="group" aria-label="Formats saved">
-      {map.client.formatStates.map((state) => {
-        const caughtUp = state.active && !state.behind && !state.failure;
-        return (
-          <button key={state.format} type="button" className={`format-badge ${formatStanding(state)}`} aria-pressed={state.active}
-            title={formatSaid(state)} onClick={() => void edit(() => (caughtUp ? map.chooseFormat(state.format, false) : map.writeFormat(state.format)))}>
-            {state.format}{state.behind > 0 && <span className="format-behind">{state.behind}</span>}
-          </button>
-        );
-      })}
-    </div>
+    <FormatBadges badges={map.client.formatStates.map((state) => {
+      const caughtUp = state.active && !state.behind && !state.failure;
+      return {
+        format: state.format,
+        standing: formatStanding(state),
+        said: formatSaid(state),
+        isOn: state.active,
+        behind: state.behind,
+        onPress: () => void edit(() => (caughtUp ? map.chooseFormat(state.format, false) : map.writeFormat(state.format))),
+      };
+    })} />
   );
 }
 
