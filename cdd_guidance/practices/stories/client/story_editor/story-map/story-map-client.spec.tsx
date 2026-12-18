@@ -504,6 +504,51 @@ describe('an edit through the story map tools', () => {
     })
   })
 
+  // Card f997629e01a8: the page names each edit by the path the graph gave the node, kept once in the base (NodePlaces),
+  // as the Knowledge Graph does (node-edits-nested.test.ts): the epic Pick Books nested two deep, under Sell Books and
+  // Fill Cart, renamed, then a story under it renamed, removed and moved, each named at the whole path under the epic's
+  // new one, before the map is read again.
+  describe('with an epic nested two deep renamed, the graph answering it at its new path', () => {
+    const PICK_BOOKS = 'sell-books/fill-cart/pick-books'
+    const CHOOSE_BOOKS = 'sell-books/fill-cart/choose-books'
+    const NESTED: StoryMapData = {
+      ...CHECKOUT_FLOW,
+      increments: [],
+      epics: [{ ...node('sell-books', 'Sell Books', 'Epic'), stories: [], epics: [{ ...node('sell-books/fill-cart', 'Fill Cart', 'Epic'), stories: [], epics: [{ ...node(PICK_BOOKS, 'Pick Books', 'Epic'), epics: [], stories: [story(`${PICK_BOOKS}/add-book-to-cart`, 'Add Book To Cart'), story(`${PICK_BOOKS}/gift-a-book`, 'Gift A Book')] }] }] }],
+    }
+    const renamedEpic = async (posted: Posted[]) => {
+      const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/graph/batch': graphAnswering({}, { 'epic.rename': madeInTree(CHOOSE_BOOKS, 'Choose Books', 'Epic') }) }, posted)), NESTED)
+      const pickBooks = rowsOf(client).find(each => each.name === 'Pick Books')!
+      await enteredRename(client, pickBooks, 'Choose Books')
+      return client
+    }
+
+    it('should rename a story under it at the whole path under the epic\'s new one', async () => {
+      const posted: Posted[] = []
+      const client = await renamedEpic(posted)
+      await enteredRename(client, storyNamed(client, 'Add Book To Cart'), 'Add Books To Cart')
+      expect(editsSent(posted)).toEqual([
+        ['epic.rename', { file: FILE, read_path: PICK_BOOKS, name: 'Choose Books' }],
+        ['story.rename', { file: FILE, read_path: `${CHOOSE_BOOKS}/add-book-to-cart`, name: 'Add Books To Cart' }],
+      ])
+    })
+
+    it('should remove a story under it at the whole path under the epic\'s new one', async () => {
+      const posted: Posted[] = []
+      const client = await renamedEpic(posted)
+      await enteredRemove(client, storyNamed(client, 'Add Book To Cart'))
+      expect(editsSent(posted).at(-1)).toEqual(['story.remove', { file: FILE, read_path: `${CHOOSE_BOOKS}/add-book-to-cart` }])
+    })
+
+    it('should move a story under it after the other at their whole paths under the epic\'s new one', async () => {
+      const posted: Posted[] = []
+      const client = await renamedEpic(posted)
+      const lane = rowsOf(client).find(each => each.name === 'Choose Books')!
+      await client.moveInto(storyNamed(client, 'Add Book To Cart'), lane.stories)
+      expect(editsSent(posted).at(-1)).toEqual(['story.move_after', { file: FILE, read_path: `${CHOOSE_BOOKS}/add-book-to-cart`, other: { file: FILE, read_path: `${CHOOSE_BOOKS}/gift-a-book` } }])
+    })
+  })
+
   it("should remove an example through its own tool", async () => {
     const posted = await openedPage({ '/graph/batch': graphAnswering() }, CHAT)
     fireEvent.click(screen.getByTitle('Delete Example'))

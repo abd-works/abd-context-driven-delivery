@@ -4,6 +4,8 @@
 // draws and what its answer says; a generated node view sets neither, draws nothing and still says Saving and Saved
 // (useEditSending, in node-edits-views.tsx).
 
+import type { BatchAnsweredData } from './graph';
+
 // What an edit draws on what a view shows the moment it is sent, such as a node added, moved or removed, before the
 // graph answers it; once it answers, what its answer draws is drawn on the read it is shown over, and again on each read
 // that started before the answer. The Knowledge Graph draws on its trees, the Story UI on its story map.
@@ -197,5 +199,88 @@ export class DrawnEdits<Shown> implements EditSending<Shown> {
   // The read with every edit not answered yet drawn on it; those answered are drawn on the read already.
   #drawnOnRead(): Shown {
     return this.#drawn.filter((each) => each.answeredAt === null).reduce((shown, each) => each.draw(shown), this.#read);
+  }
+}
+
+// A node as its tools name it: its file and its path (NodePlace, in cdd-node-kinds.tsx).
+type NamedNode = { file: string; read_path: string };
+
+// Why a node an edit names cannot be named: its add, still shown on the page, was refused, why saying why.
+export class NodeNotAdded extends Error {
+  constructor(readonly why: string) {
+    super(`It was not added: ${why}`);
+  }
+}
+
+// Where the graph names each node a page edits now: at the path graph.batch's answer gave it, when an edit made it or
+// gave it another path since the page read it, as a rename, a move to another parent, or an add does, and every node
+// under it at the same path under its new one; where the page read it otherwise. Every page names a node's next edit
+// here (named), so an edit made while another still saves, or before the page reads the node again, names the node
+// where it is, never a path that is gone (card f997629e01a8: the Story UI kept its own record of paths and the trees
+// theirs). A node added is known by a path of the page's own while its add saves, and by the path its answer made it at
+// once the add answers; an add refused leaves nothing to name, and says why.
+export class NodePlaces {
+  // The node each path the page shows a node at stands for now, null for an add refused.
+  #now = new Map<string, NamedNode | null>();
+  #notAddedBecause = new Map<string, string>();
+
+  // node as its tools name it now; NodeNotAdded when its add was refused.
+  named(node: NamedNode): NamedNode {
+    const now = this.#now.get(node.read_path);
+    if (now === null) throw new NodeNotAdded(this.#notAddedBecause.get(node.read_path) ?? '');
+    if (now) return now;
+    return { file: node.file, read_path: this.pathNow(node.read_path) };
+  }
+
+  // The path the node the page shows at path is named by now: the one an answer gave it or a node above it.
+  pathNow(path: string): string {
+    const now = this.#now.get(path);
+    if (now) return now.read_path;
+    const above = [...this.#now.keys()].filter((each) => path.startsWith(`${each}/`)).sort((one, other) => other.length - one.length)[0];
+    const aboveNow = above === undefined ? null : this.#now.get(above);
+    return aboveNow ? `${aboveNow.read_path}${path.slice(above!.length)}` : path;
+  }
+
+  // The path a new node is placed by, such as the node it is added before: none when that node's add was refused.
+  placedBy(path: string | undefined): string | null {
+    if (path === undefined || this.#now.get(path) === null) return null;
+    return this.pathNow(path);
+  }
+
+  // Whether the add of the node shown at path was refused.
+  isRefused(path: string): boolean {
+    return this.#now.get(path) === null;
+  }
+
+  // The node shown at path as the graph answered an edit made on it, (EditAnsweredData.changed of the first edit): named
+  // there from now on, with every node under it. Answers where it was and where it is now, or null when it kept its path.
+  answered(node: NamedNode, answer: BatchAnsweredData): { from: string; to: string } | null {
+    const changed = answer.edits[0]?.changed[0]?.entry.node;
+    if (!changed) return null;
+    return this.movedTo(node.read_path, { file: changed.file_named_by_tools, read_path: changed.path });
+  }
+
+  // The node shown at path moved to to: named there from now on, with every node under it.
+  movedTo(path: string, to: NamedNode): { from: string; to: string } | null {
+    const from = this.pathNow(path);
+    if (from === to.read_path) return null;
+    for (const [shown, now] of this.#now) if (now) this.#now.set(shown, now.read_path === from ? to : now.read_path.startsWith(`${from}/`) ? { file: now.file, read_path: `${to.read_path}${now.read_path.slice(from.length)}` } : now);
+    this.#now.set(path, to);
+    return { from, to: to.read_path };
+  }
+
+  // The node the add shown at path made, as the answer's made names it; none when the answer made none.
+  made(path: string, answer: BatchAnsweredData): NamedNode | null {
+    const made = answer.edits[0]?.made[0]?.entry.node;
+    if (!made) return null;
+    const node = { file: made.file_named_by_tools, read_path: made.path };
+    this.#now.set(path, node);
+    return node;
+  }
+
+  // The add shown at path refused, why saying why: nothing is named by that path from now on.
+  notMade(path: string, why: string): void {
+    this.#now.set(path, null);
+    this.#notAddedBecause.set(path, why);
   }
 }

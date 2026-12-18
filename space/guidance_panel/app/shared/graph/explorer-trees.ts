@@ -114,10 +114,15 @@ export class ExplorerTrees {
   }
 
   // These trees with entry in place of the entry of nodeId, wherever it sits, as the graph answered a node an edit
-  // changed (EditAnswered.changed): a rename gives the node another id and path, which its next edit names.
+  // changed (EditAnswered.changed): a rename gives the node another id and path, which its next edit names. The graph
+  // answers the entry closed (Graph.changed_in_tree), so the children shown under it stay, each at its path under the
+  // node's new one, and the next edit of one of them names it where it is, while its branch is read again, as the
+  // children the answer left out say (card f997629e01a8: a story under an epic nested two deep left the tree on the
+  // epic's rename, and was named by its old path).
   withReplaced(nodeId: string, entry: ExplorerEntryData): ExplorerTrees {
     const firstIds = new Map(this.firstIds).set(entry.node.node_id, this.firstIdOf(nodeId));
-    return new ExplorerTrees(changed(this.entries, nodeId, () => entry), this.firstRead, firstIds);
+    const kept = (held: ExplorerEntryData): ExplorerEntryData => (entry.children.length || !held.children.length ? entry : { ...entry, children: held.children.map((child) => repathed(child, entry.node.path)) });
+    return new ExplorerTrees(changed(this.entries, nodeId, kept), this.firstRead, firstIds);
   }
 
   // These trees as the guidance panel shows them, with no read: each practice's root only while its practice is on
