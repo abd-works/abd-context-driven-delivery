@@ -196,6 +196,15 @@ with description("the story map the Story UI polls"):
         # 2026-12-18, live: a chat's story.rename was told to the Story UI, whose read 0.2 s later was answered the map
         # from before the rename, and the rename showed only at the minute's read, 83 s later. The map says the change
         # log's position it was made at, so a page told of a later edit reads again until a map holds it.
+        # 2026-12-18, live: the map and its nodes were sent with practice '', so the Story UI could not match the
+        # practice an edit the change log names against its own map's.
+        with it("should say the Stories practice for the map and each node on it"):
+            shown = StoryMap.open_in_session(call=self.project.call)
+            expect({shown.practice_key, *(epic.practice_key for epic in shown.epics)}).to(equal({"stories"}))
+
+        with it("should say no practice for a map read any other way, which no practice's fidelity writes"):
+            expect(StoryMap().practice_key).to(equal(""))
+
         with it("should say the change log's position it was made at, past the removal"):
             expect(StoryMap.open_in_session(call=self.project.call).position).to(equal(self.project.call.session.graph.changes.last_position))
 

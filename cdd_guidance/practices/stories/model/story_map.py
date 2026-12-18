@@ -521,6 +521,14 @@ class StoryNode(PersistentNode, ABC):
         scenarios and story tests that name it."""
         return self.story_map.opened.fidelities
 
+    @property
+    @data_field(key="practice")
+    def practice_key(self) -> str:
+        """The key of the Stories practice, its folder's name, for a node of a map opened in a session too, which no
+        practice of the graph holds: the practice of the fidelities that write it. The Story UI matches the practice
+        each edit the change log names against it; empty for a map read any other way."""
+        return self._practice_key
+
     def code_files_in(self, format: str) -> list[Path]:
         """The files of format the knowledge graph read the nodes under it from: the story tests its scenarios were
         read from, which write its name in the shapes it declares (``code_shapes``)."""

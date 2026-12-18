@@ -2567,6 +2567,11 @@ class UnopenedStoryMap:
         return self._graph
 
     @property
+    def fidelities(self) -> list[FidelityGuidance]:
+        """No fidelity writes a map opened from no file, so its nodes name no practice."""
+        return []
+
+    @property
     def in_scope(self) -> set[str]:
         return set()
 

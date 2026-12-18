@@ -1436,13 +1436,14 @@ describe('a Story UI page asked for its map three times while a read is out', ()
     expect(reads).toBe(3)
   })
 
-  // Found live on card 17d7688e8ff0: the cdd server sends the story map with no practice (practice ''), so the page
-  // took no edit a chat made for one of its own nodes and showed it only at the minute's read, 52 s after the rename.
-  it('should read again for an edit made elsewhere of a map the server sends with no practice', async () => {
+  // Found live on card 17d7688e8ff0: the cdd server sent the story map with no practice (practice ''), so the page
+  // took no edit a chat made for one of its own nodes and showed it only at the minute's read, 52 s after the rename. The
+  // map now says the Stories practice, and the page matches each edit's practice against the map's.
+  it('should read again for an edit made elsewhere of a node of the practice its map says', async () => {
     let reads = 0
     vi.stubGlobal('fetch', async (path: string) => {
       if (path.endsWith('/cdd/progress')) return json([])
-      if (path.endsWith('/show')) { reads += 1; return json({ ...CHECKOUT_FLOW, practice: '' }) }
+      if (path.endsWith('/show')) { reads += 1; return json({ ...CHECKOUT_FLOW, practice: 'stories' }) }
       return json(CHECKOUT_FLOW)
     })
     const followed = followingFaked()
