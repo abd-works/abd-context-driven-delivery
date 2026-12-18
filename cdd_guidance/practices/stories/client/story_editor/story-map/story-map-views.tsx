@@ -259,7 +259,7 @@ export function StoryHierarchyView({
   // story can be dropped on it from any increment below: its name bar, cards, drop band and row buttons are placed so.
   const unassignedLane = showIncrements && !folded.has(UNASSIGNED) ? ' unassigned-lane' : '';
 
-  const acceptsInside = (holder: EpicData) => drops.acceptsInside(dragged.kind.current, dragged.id.current, holder);
+  const acceptsInside = (holder: EpicData) => drops.acceptsInside(dragged.id.current, holder);
   const isDroppedInside = (holderId: string) => dragState?.kind !== 'story' && isDropScopeActive(dropEdge, holderId) && dropEdge?.beforeId === null;
   // A drop is committed once, on the grid, from the edge shown last (the base's dropCommitted); the map shows the node
   // where it lands at once while the move saves.

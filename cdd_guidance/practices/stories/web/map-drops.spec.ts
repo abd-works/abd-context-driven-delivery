@@ -16,6 +16,10 @@ const SUB = epic('ep-sub', [NESTED], [story('st-one', 'One'), story('st-two', 'T
 const FIRST = epic('ep-first', [SUB])
 const SECOND = epic('ep-second')
 const drops = new MapDrops([FIRST, SECOND])
+// A lane of a kind Python lets no epic, sub-epic or story move under (the generated NodeKind's movableUnder), as the top of
+// the map is.
+const TOP_OF_MAP = { ...epic('ep-top-of-map', [], [story('st-three', 'Three')]), type: 'StoryMap' } as EpicData
+const dropsBesideTop = new MapDrops([FIRST, TOP_OF_MAP])
 
 // The moves made on the map, each named by its operation and the paths it was given.
 const movesMade = async (move: ((map: StoryMapClient) => Promise<StoryMapClient | null>) | undefined) => {
@@ -50,15 +54,19 @@ describe('the lists a node on the story map is dragged among', () => {
 
 describe('an epic or sub-epic dragged over another, landing inside it', () => {
   it('should let a sub-epic land inside another epic', () => {
-    expect(drops.acceptsInside('sub-epic', 'ep-nested', SECOND)).toBe(true)
+    expect(drops.acceptsInside('ep-nested', SECOND)).toBe(true)
   })
 
   it('should not let an epic land inside an epic under it', () => {
-    expect(drops.acceptsInside('epic', 'ep-first', SUB)).toBe(false)
+    expect(drops.acceptsInside('ep-first', SUB)).toBe(false)
   })
 
   it('should not let a story land inside an epic', () => {
-    expect(drops.acceptsInside('story', 'st-one', SECOND)).toBe(false)
+    expect(drops.acceptsInside('st-one', SECOND)).toBe(false)
+  })
+
+  it('should not let a sub-epic land inside a node Python lets no sub-epic move under', () => {
+    expect(dropsBesideTop.acceptsInside('ep-nested', TOP_OF_MAP)).toBe(false)
   })
 })
 
@@ -77,6 +85,14 @@ describe('the move a drop on the story map sends', () => {
 
   it('should move an epic dropped last inside another under it', async () => {
     expect(await movesMade(drops.moveOf('sub-epic', 'ep-nested', { listKey: 'ep-second', beforeId: null }))).toEqual([['moveUnder', 'ep-nested', 'ep-second']])
+  })
+
+  it('should send no move for a story dropped into a lane Python lets no story move under', () => {
+    expect(dropsBesideTop.moveOf('story', 'st-one', { listKey: 'ep-top-of-map', beforeId: 'st-three' })).toBeUndefined()
+  })
+
+  it('should send no move for a sub-epic dropped among the sub-epics of a node Python lets none move under', () => {
+    expect(dropsBesideTop.moveOf('sub-epic', 'ep-sub', { listKey: 'ep-top-of-map', beforeId: null })).toBeUndefined()
   })
 
   it('should send no move for an epic dropped inside an epic under it', () => {
