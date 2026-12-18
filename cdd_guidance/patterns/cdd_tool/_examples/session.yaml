@@ -24,58 +24,58 @@ cddAppServer:
 
 cddHandWrittenSubType: []     # none for a session today
 
-cddGeneratedFile:
-  - name: session.ts
-    path: "{install}/language-adapters/typescript/space/session/session.ts"
-    language: typescript
-    generatedFrom: Session
-    generatedBy: TypeScriptToolset
-    holds: [SessionClientGenerated, Session, SessionEdits, sessionRoutes, SessionAdapter]
-  - name: session-views.tsx
-    path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
-    language: typescript
-    generatedFrom: Session
-    generatedBy: TypeScriptViews
-    holds: [useSession, SessionViewGenerated]
-
 cddGeneratedViewState:
   name: useSession
-  belongsTo: session-views.tsx
+  path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
+  generatedFrom: Session
+  generatedBy: TypeScriptViews
   reads: SessionClientGenerated
 
 cddGeneratedView:
   name: SessionViewGenerated
-  belongsTo: session-views.tsx
+  path: "{install}/language-adapters/typescript/space/session/session-views.tsx"
+  generatedFrom: Session
+  generatedBy: TypeScriptViews
   shows: SessionClientGenerated
   uses: useSession
   buildsOn: [cdd-views]
 
 cddGeneratedClient:
   name: SessionClientGenerated
-  belongsTo: session.ts
+  path: "{install}/language-adapters/typescript/space/session/session.ts"
+  generatedFrom: Session
+  generatedBy: TypeScriptToolset
   extends: Session
   postsTo: sessionRoutes
 
 cddGeneratedModel:
   name: Session
   dataType: SessionData
-  belongsTo: session.ts
+  path: "{install}/language-adapters/typescript/space/session/session.ts"
+  generatedFrom: Session
+  generatedBy: TypeScriptToolset
   mirrors: Session (space/session/session.py)
   fields: [title]
 
 cddGeneratedEdits:
   name: SessionEdits
-  belongsTo: session.ts
+  path: "{install}/language-adapters/typescript/space/session/session.ts"
+  generatedFrom: Session
+  generatedBy: TypeScriptToolset
   names: [session.choose_workpath]
 
 cddGeneratedRoutes:
   name: sessionRoutes
-  belongsTo: session.ts
+  path: "{install}/language-adapters/typescript/space/session/session.ts"
+  generatedFrom: Session
+  generatedBy: TypeScriptToolset
   runs: SessionAdapter
 
 cddGeneratedAdapter:
   name: SessionAdapter
-  belongsTo: session.ts
+  path: "{install}/language-adapters/typescript/space/session/session.ts"
+  generatedFrom: Session
+  generatedBy: TypeScriptToolset
   extends: Session
   calls: [session.show, session.choose_workpath]
   through: cdd-connection
@@ -107,7 +107,7 @@ cddDomainClass:
   buildsOn: [SessionLogTools]
   operations: [show, choose_workpath, close]
   dataFields: [title]
-  generates: [session.ts, session-views.tsx]
+  generates: [useSession, SessionViewGenerated, SessionClientGenerated, Session, SessionEdits, sessionRoutes, SessionAdapter]
 
 cddSharedBase:
   name: SessionLogTools
@@ -139,9 +139,9 @@ cddInstaller:
   - name: CommandInstallation
     publishes: [/close-session]
   - name: TypeScriptToolset
-    generates: [session.ts]
+    generates: [SessionClientGenerated, Session, SessionEdits, sessionRoutes, SessionAdapter]
   - name: TypeScriptViews
-    generates: [session-views.tsx]
+    generates: [useSession, SessionViewGenerated]
 
 cddCommand:
   name: close-session
