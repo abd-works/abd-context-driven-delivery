@@ -2663,7 +2663,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Observed: dragging an increment label up or down saves the new increment order (stories.ts `reorderIncrements`).
 - Observed: the − on an increment label deletes it and its Stories return to the unassigned spine (stories.ts `removeIncrement`; DELETE `/increments/:incrementId`).
 
-### (S) Story Designer --> Assign Stories To Increments
+### (S) Story Designer --> [Assign Stories To Increments](../story_tests/author-story-maps/build-expand-rearrange-and-plan-story-map/assign-stories-to-increments/assign_stories_to_increments_story.test.md)
 
 **Acceptance criteria:**
 - Observed: dropping a Story card on an increment lane moves it into that increment, out of any other, while it stays under its SubEpic column (stories.ts `assignStoryToIncrement`).
