@@ -82,15 +82,19 @@ cddClientStory:
     - it runs in the browser's language with the api faked, so no server runs
 
 cddServerStory:
-  # recognised by: a file named {story}.story.server_heavy_spec.ts in the story's folder (name not yet agreed)
+  # recognised by: a file named {story}.story.server.test.ts in the story's folder (name follows the client
+  # story's {story}.story.ui.test.tsx; no such file exists today)
   - fidelity: acceptance_tests
   - is: stories.story
-  - tier: "heavy"
+  - tier: "unit"    # a unit test of the server object: no cdd server runs
   - executes: cddSharedStory [1]    # the shared story it runs
   - scenarios: cddTierScenario [1..*]    # from story: narrowed
   - tests: class [1..*]    # the hand-written sub-types of the generated routes or adapter it runs
   where:
-    - written only when the generated routes or adapter is extended by a hand-written sub-type
+    - written only when the generated routes or adapter is extended by a hand-written sub-type; with no
+      sub-type there is no server story
+    - it runs that sub-type's own object, with the cdd connection faked; it is never a heavy test. The one heavy
+      story is the Python cddHeavyStory, MCP tool to Python on a real server, repository and file system
     - the clean_engineering overlay names no hand-written server sub-type yet; it needs one for this to point at
 
 cddE2eStory:
