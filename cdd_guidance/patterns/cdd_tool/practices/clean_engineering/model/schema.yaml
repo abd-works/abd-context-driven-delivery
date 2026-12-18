@@ -18,18 +18,19 @@
 # Every key starts cdd, so no node type clashes with another practice's, such as DDD's domain class.
 # "recognised by" comments say how the overlay's reading would find each node; the reader skips comment lines.
 # No written: block on purpose: harness/guidance/written_blocks.py reads every pattern folder's schema, registered or not.
+# The comment after an attribute says what the attribute means; it means the same on every type that carries it.
 # Rules come on card 4b30b07f07d0.
 
 # ---- the app, written by hand
 
 cddApp:
   # recognised by: a folder of panel/apps/
-  - is: module
-  - path: "panel/apps/{app}/"
+  - is: module    # the Clean Engineering type this refines; it carries that type's rules too
+  - path: "panel/apps/{app}/"    # the file that holds it: a constraint, not a node
   - name: string
-  - page: cddAppPage [1]
-  - server: cddAppServer [0..1]
-  - panes: cddApp [0..*]
+  - page: cddAppPage [1]    # the class or function that draws the app
+  - server: cddAppServer [0..1]    # what answers the app's routes
+  - panes: cddApp [0..*]    # the apps it shows as panes
   where:
     - it holds a page and where the page's panes sit
     - an app opened on its own holds one server; an app shown only as a pane of another app holds none, and its routes are served by the server of the app that shows it
@@ -38,12 +39,12 @@ cddApp:
 cddAppPage:
   # recognised by: a class or function of a cddApp that draws a cddGeneratedView or a cddHandWrittenView, such as
   # GuidancePage; the .tsx file it is written in is its path, a constraint and not the node
-  - is: class
-  - path: "panel/apps/{app}/{file}.tsx"
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
+  - path: "panel/apps/{app}/{file}.tsx"    # the file that holds it: a constraint, not a node
   - name: string
-  - belongsTo: cddApp [1]
-  - creates: cddGeneratedClient | cddHandWrittenClient [1..*]
-  - draws: cddGeneratedView | cddHandWrittenView [1..*]
+  - belongsTo: cddApp [1]    # the node that holds it
+  - creates: cddGeneratedClient | cddHandWrittenClient [1..*]    # it makes one object of the far end
+  - draws: cddGeneratedView | cddHandWrittenView [1..*]    # it places the far end in a pane
   where:
     - it creates one generated client object for each domain object it shows, with {Object}ClientGenerated.named(api, ...)
     - it passes that object as client to the view it draws in a pane
@@ -54,12 +55,12 @@ cddAppPage:
 cddAppServer:
   # recognised by: the function of a cddApp that answers a request by running a route, and the constant that lists
   # the routes it serves; the files they are written in are its path, a constraint and not the node
-  - is: class
-  - path: "panel/apps/{app}/server.ts | panel/apps/{app}/server/{file}.ts"
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
+  - path: "panel/apps/{app}/server.ts | panel/apps/{app}/server/{file}.ts"    # the file that holds it: a constraint, not a node
   - name: string
-  - belongsTo: cddApp [1]
-  - serves: cddGeneratedRoutes [1..*]
-  - through: cddBaseComponent [1]
+  - belongsTo: cddApp [1]    # the node that holds it
+  - serves: cddGeneratedRoutes [1..*]    # the routes it answers
+  - through: cddBaseComponent [1]    # the connection it reaches the cdd server by
   where:
     - one per app that is opened on its own, never one shared across such apps
     - it serves the generated routes of every domain object its app and the app's panes show
@@ -71,12 +72,12 @@ cddAppServer:
 cddHandWrittenClient:
   # recognised by: a TypeScript class that extends a cddGeneratedClient, written beside the domain class and outside
   # every cddApp
-  - is: class
-  - path: "{module}/{file}.ts"
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
+  - path: "{module}/{file}.ts"    # the file that holds it: a constraint, not a node
   - name: string
-  - isGenerated: false
-  - extends: cddGeneratedClient [1]
-  - usedBy: cddAppPage [1..*]
+  - isGenerated: false    # true when the installer writes it at every install; false when written by hand
+  - extends: cddGeneratedClient [1]    # inheritance: it is a sub-type of the far end
+  - usedBy: cddAppPage [1..*]    # the app pages that create or draw it
   where:
     - it holds UI logic the generator cannot produce and several apps need, written once
     - an app creates it in place of the generated client it extends
@@ -84,13 +85,13 @@ cddHandWrittenClient:
 cddHandWrittenView:
   # recognised by: a component that draws a cddGeneratedView with fields or operations of its own, written beside the
   # domain class and outside every cddApp
-  - is: class
-  - path: "{module}/{file}.tsx"
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
+  - path: "{module}/{file}.tsx"    # the file that holds it: a constraint, not a node
   - name: string
-  - isGenerated: false
-  - extends: cddGeneratedView [1]
-  - shows: cddGeneratedClient | cddHandWrittenClient [1]
-  - usedBy: cddAppPage [1..*]
+  - isGenerated: false    # true when the installer writes it at every install; false when written by hand
+  - extends: cddGeneratedView [1]    # inheritance: it is a sub-type of the far end
+  - shows: cddGeneratedClient | cddHandWrittenClient [1]    # the client whose data and operations it offers
+  - usedBy: cddAppPage [1..*]    # the app pages that create or draw it
   where:
     - it holds drawing the generator cannot produce and several apps need, written once
     - an app draws it in place of the generated view it extends
@@ -105,84 +106,84 @@ cddHandWrittenView:
 
 cddGeneratedViewState:
   # recognised by: the function use{Object} its -views.tsx exports
-  - is: operation
+  - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}-views.tsx"
-  - generatedFrom: cddDomainClass [1]
-  - isGenerated: true
-  - reads: cddGeneratedClient [1]
+  - path: "{install}/language-adapters/typescript/{module}/{object}-views.tsx"    # the file that holds it: a constraint, not a node
+  - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
+  - isGenerated: true    # true when the installer writes it at every install; false when written by hand
+  - reads: cddGeneratedClient [1]    # what it reads
   where:
     - it gives a view the client's state and draws the view again when an operation answers
 
 cddGeneratedView:
   # recognised by: the function {Object}ViewGenerated its -views.tsx exports (and {Object}NewViewGenerated for a class
   # a tool creates)
-  - is: operation
+  - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}-views.tsx"
-  - generatedFrom: cddDomainClass [1]
-  - isGenerated: true
-  - shows: cddGeneratedClient [1]
-  - uses: cddGeneratedViewState [1]
-  - buildsOn-composition: cddBaseComponent [1..*]
+  - path: "{install}/language-adapters/typescript/{module}/{object}-views.tsx"    # the file that holds it: a constraint, not a node
+  - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
+  - isGenerated: true    # true when the installer writes it at every install; false when written by hand
+  - shows: cddGeneratedClient [1]    # the client whose data and operations it offers
+  - uses: cddGeneratedViewState [1]    # it calls the far end
+  - composes: cddBaseComponent [1..*]    # composition: it draws the far end inside itself
   where:
     - it reads the domain object first, once, then draws each data field and offers each operation
 
 cddGeneratedClient:
   # recognised by: the class {Object}ClientGenerated, which extends {Object}; it runs in the browser
-  - is: class
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"
-  - generatedFrom: cddDomainClass [1]
-  - isGenerated: true
-  - extends: cddGeneratedModel [1]
-  - postsTo: cddGeneratedRoutes [1]
+  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
+  - isGenerated: true    # true when the installer writes it at every install; false when written by hand
+  - extends: cddGeneratedModel [1]    # inheritance: it is a sub-type of the far end
+  - postsTo: cddGeneratedRoutes [1]    # the routes its calls are sent to
   where:
     - each operation posts to the route of the same verb and answers what the MCP tool answers
     - it holds the data that comes back and tells its listeners when it changes
 
 cddGeneratedModel:
   # recognised by: the class {Object} and the type {Object}Data its file exports
-  - is: class
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
   - dataType: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"
-  - generatedFrom: cddDomainClass [1]
-  - isGenerated: true
-  - mirrors: cddDomainClass [1]
+  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
+  - isGenerated: true    # true when the installer writes it at every install; false when written by hand
+  - mirrors: cddDomainClass [1]    # the Python class it has the same fields as
   - fields: cddDataField [0..*]
   where:
     - it holds the class's data fields typed for TypeScript, and no decision
 
 cddGeneratedEdits:
   # recognised by: the class {Object}Edits; each operation gives one entry of graph.batch
-  - is: class
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"
-  - generatedFrom: cddDomainClass [1]
-  - isGenerated: true
-  - names: cddMcpTool [1..*]
+  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
+  - isGenerated: true    # true when the installer writes it at every install; false when written by hand
+  - names: cddMcpTool [1..*]    # the MCP tools it lists by name
 
 cddGeneratedRoutes:
   # recognised by: the constants {object}Paths and {object}Routes; Clean Engineering keeps no node for a constant
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"
-  - generatedFrom: cddDomainClass [1]
-  - isGenerated: true
-  - runs: cddGeneratedAdapter [1]
+  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
+  - isGenerated: true    # true when the installer writes it at every install; false when written by hand
+  - runs: cddGeneratedAdapter [1]    # the adapter each route calls
   where:
     - each path is /{toolset}/<identity>/<verb in kebab case>, such as /session/:session/choose-workpath
 
 cddGeneratedAdapter:
   # recognised by: the class {Object}Adapter, which extends {Object}; it runs on the app's server
-  - is: class
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
-  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"
-  - generatedFrom: cddDomainClass [1]
-  - isGenerated: true
-  - extends: cddGeneratedModel [1]
-  - calls: cddMcpTool [1..*]
-  - through: cddBaseComponent [1]
+  - path: "{install}/language-adapters/typescript/{module}/{object}.ts"    # the file that holds it: a constraint, not a node
+  - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
+  - isGenerated: true    # true when the installer writes it at every install; false when written by hand
+  - extends: cddGeneratedModel [1]    # inheritance: it is a sub-type of the far end
+  - calls: cddMcpTool [1..*]    # the MCP tools it calls
+  - through: cddBaseComponent [1]    # the connection it reaches the cdd server by
 
 # ---- written by hand as templates, installed beside the generated files
 
@@ -190,8 +191,8 @@ cddBaseComponent:
   # recognised by: a class or function a template of harness/installation/templates/typescript/ declares, such as
   # CddConnection, CddRoute and OperationForm; the template file is its path, a constraint and not the node. The scan
   # skips templates/ folders, so this too comes from the installer's list
-  - is: class
-  - path: "harness/installation/templates/typescript/{file}"
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
+  - path: "harness/installation/templates/typescript/{file}"    # the file that holds it: a constraint, not a node
   - name: string
   - installedAs: string
   - filledIn?: [string]
@@ -207,8 +208,8 @@ cddMcpTool:
   # recognised by: derived, one for each cddAgenticOperation annotated @mcp and each operation the installer's
   # DeclaredTools makes on the class; the cdd server's tool list says which are served
   - name: string
-  - publishedFrom: cddAgenticOperation | cddAgenticInstructions [1]
-  - calledBy: cddGeneratedAdapter | cddGeneratedEdits [0..*]
+  - publishedFrom: cddAgenticOperation | cddAgenticInstructions [1]    # publishing: the operation the installer reads to publish this
+  - calledBy: cddGeneratedAdapter | cddGeneratedEdits [0..*]    # what calls this tool
   where:
     - name is the toolset, a dot, then the operation's name, such as session.choose_workpath
     - it is the one entry to the operation, the same for a chat, a skill, a slash command, a hook and an app
@@ -217,17 +218,17 @@ cddMcpTool:
 
 cddDomainClass:
   # recognised by: a Python class Clean Engineering reads with the stereotype Agent Toolset (bare @agent_toolset)
-  - is: class
-  - path: "{module}/{file}.py"
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
+  - path: "{module}/{file}.py"    # the file that holds it: a constraint, not a node
   - name: string
   - toolset: string
   - languageAdapter?: string
   - identity?: [string]
-  - belongsTo: cddDomainModule | module | package [1]
-  - buildsOn-inheritance: cddSharedBase [0..*]
-  - operations: cddAgenticOperation | cddAgenticInstructions [1..*]
-  - dataFields: cddDataField [0..*]
-  - generates: cddGeneratedViewState | cddGeneratedView | cddGeneratedClient | cddGeneratedModel | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedAdapter [0..*]
+  - belongsTo: cddDomainModule | module | package [1]    # the node that holds it
+  - extends: cddSharedBase [0..*]    # inheritance: it is a sub-type of the far end
+  - operations: cddAgenticOperation | cddAgenticInstructions [1..*]    # the operations written on it
+  - dataFields: cddDataField [0..*]    # the fields it shows to other languages
+  - generates: cddGeneratedViewState | cddGeneratedView | cddGeneratedClient | cddGeneratedModel | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedAdapter [0..*]    # generation: what the installer writes from this
   where:
     - it holds the state, every rule and every decision of one domain object
     - toolset is the name every tool of it starts with, the class's name in kebab case, such as session or backlog-item;
@@ -238,25 +239,25 @@ cddDomainClass:
 
 cddSharedBase:
   # recognised by: a Python class annotated @hosted_only that holds an operation annotated @mcp
-  - is: class
-  - path: "{module}/{file}.py"
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
+  - path: "{module}/{file}.py"    # the file that holds it: a constraint, not a node
   - name: string
-  - operations: cddAgenticOperation | cddAgenticInstructions [1..*]
+  - operations: cddAgenticOperation | cddAgenticInstructions [1..*]    # the operations written on it
   where:
-    - it publishes no tool under its own name; each cddDomainClass that builds on it by inheritance publishes its operations under that class's
+    - it publishes no tool under its own name; each cddDomainClass that extends it publishes its operations under that class's
       toolset, as SessionLogTools gives Session its mark_loop and append_log tools
 
 cddAgenticOperation:
   # recognised by: an operation Clean Engineering reads with published_as_tool (@mcp or @agent_tool on it),
   # on a cddDomainClass or a cddSharedBase
-  - is: operation
+  - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
-  - annotations: cddAnnotation [1..*]
+  - annotations: cddAnnotation [1..*]    # each annotation written on it
   - longCall?: boolean
-  - belongsTo: cddDomainClass | cddSharedBase [1]
-  - publishes: cddMcpTool | cddSkill | cddCommand | cddHook [0..*]
-  - returns: cddDomainClass | class [0..1]
-  - changes: cddDataField [0..*]
+  - belongsTo: cddDomainClass | cddSharedBase [1]    # the node that holds it
+  - publishes: cddMcpTool | cddSkill | cddCommand | cddHook [0..*]    # publishing: what the installer publishes from this
+  - returns: cddDomainClass | class [0..1]    # what the operation answers
+  - changes: cddDataField [0..*]    # the data fields the operation edits
   where:
     - annotations lists each annotation written on it, such as @mcp, @agent_tool, @edits, @long_call
     - an operation annotated @agent_tool and not @mcp is served by no server; without @agent_tool it is plain Python
@@ -264,32 +265,32 @@ cddAgenticOperation:
 
 cddAgenticInstructions:
   # recognised by: an operation annotated @agent_instructions
-  - is: operation
+  - is: operation    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
-  - annotations: cddAnnotation [1..*]
-  - belongsTo: cddDomainClass | cddSharedBase [1]
-  - publishes: cddMcpTool | cddSkill | cddCommand | cddRulesFile [1..*]
+  - annotations: cddAnnotation [1..*]    # each annotation written on it
+  - belongsTo: cddDomainClass | cddSharedBase [1]    # the node that holds it
+  - publishes: cddMcpTool | cddSkill | cddCommand | cddRulesFile [1..*]    # publishing: what the installer publishes from this
   where:
     - it answers text the agent is handed to follow, not a domain object
 
 cddDataField:
   # recognised by: a property annotated @data_field under @property
-  - is: property
+  - is: property    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
   - key?: string
   - sourceFile?: boolean
-  - belongsTo: cddDomainClass [1]
+  - belongsTo: cddDomainClass [1]    # the node that holds it
   where:
     - key is the name the data carries it by when @data_field(key=...) gives one
     - sourceFile is true for a field typed Annotated[str, SourceFile], which every view opens the same way
 
 cddDomainModule:
   # recognised by: a Python package (a folder of .py files) holding at least one class annotated @agent_toolset
-  - is: module
-  - path: "{module}/"
+  - is: module    # the Clean Engineering type this refines; it carries that type's rules too
+  - path: "{module}/"    # the file that holds it: a constraint, not a node
   - name: string
   - moduleContext?: string
-  - domainClasses: cddDomainClass [1..*]
+  - domainClasses: cddDomainClass [1..*]    # the domain classes in the package
   where:
     - moduleContext is its .context/module-context.md, from the working copy's root, none when it has none
 
@@ -298,11 +299,11 @@ cddDomainModule:
 cddAnnotation:
   # recognised by: a subclass of Annotation (harness/annotations/annotation.py), given its lower-case name by an
   # assignment such as agent_tool = AgentToolAnnotation
-  - is: class
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
   - spelled: string
   - kind: "python" | "mcp" | "ide-files" | "hooks" | "not-published" | "typescript"
-  - readBy: cddInstaller [1..*]
+  - readBy: cddInstaller [1..*]    # the installer classes that act on it
   where:
     - spelled is how code writes it, such as @agent_tool
 
@@ -310,33 +311,33 @@ cddInstaller:
   # recognised by: Installer, and each class of harness/installation or harness/mcp that publishes or generates for
   # it: a subclass of Installation, InstallPlace or RegisteredChannel, and LanguageAdapters, TypeScriptToolset,
   # TypeScriptViews and GeneratedPlaces
-  - is: class
+  - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - name: string
-  - reads: cddAnnotation [1..*]
-  - publishes: cddMcpTool | cddSkill | cddCommand | cddRulesFile | cddHook [0..*]
-  - generates: cddGeneratedViewState | cddGeneratedView | cddGeneratedClient | cddGeneratedModel | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedAdapter [0..*]
-  - installs: cddBaseComponent [0..*]
+  - reads: cddAnnotation [1..*]    # what it reads
+  - publishes: cddMcpTool | cddSkill | cddCommand | cddRulesFile | cddHook [0..*]    # publishing: what the installer publishes from this
+  - generates: cddGeneratedViewState | cddGeneratedView | cddGeneratedClient | cddGeneratedModel | cddGeneratedEdits | cddGeneratedRoutes | cddGeneratedAdapter [0..*]    # generation: what the installer writes from this
+  - installs: cddBaseComponent [0..*]    # what the installer copies into each install
 
 cddSkill:
   # recognised by: derived from @skill; installed as <ide>/skills/<name>/SKILL.md
-  - path: "<ide>/skills/{name}/SKILL.md"
+  - path: "<ide>/skills/{name}/SKILL.md"    # the file that holds it: a constraint, not a node
   - name: string
-  - publishedFrom: cddAgenticOperation | cddAgenticInstructions [1]
+  - publishedFrom: cddAgenticOperation | cddAgenticInstructions [1]    # publishing: the operation the installer reads to publish this
 
 cddCommand:
   # recognised by: derived from @command; installed as <ide>/commands/<name>.md
-  - path: "<ide>/commands/{name}.md"
+  - path: "<ide>/commands/{name}.md"    # the file that holds it: a constraint, not a node
   - name: string
-  - publishedFrom: cddAgenticOperation | cddAgenticInstructions [1]
+  - publishedFrom: cddAgenticOperation | cddAgenticInstructions [1]    # publishing: the operation the installer reads to publish this
 
 cddRulesFile:
   # recognised by: derived from @rules; installed under <ide>/rules/
-  - path: "<ide>/rules/{name}.md"
+  - path: "<ide>/rules/{name}.md"    # the file that holds it: a constraint, not a node
   - name: string
-  - publishedFrom: cddAgenticInstructions [1]
+  - publishedFrom: cddAgenticInstructions [1]    # publishing: the operation the installer reads to publish this
 
 cddHook:
   # recognised by: derived from @hook; written into the IDE's hooks file
   - name: string
   - event: string
-  - publishedFrom: cddAgenticOperation [1]
+  - publishedFrom: cddAgenticOperation [1]    # publishing: the operation the installer reads to publish this
