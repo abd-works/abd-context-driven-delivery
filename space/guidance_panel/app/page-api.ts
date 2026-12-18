@@ -1,5 +1,4 @@
-import { BrowserApi, CallingAgain, isUnanswered, type Reached } from '@cdd/cdd-browser-api';
-import { REPEATABLE_ROUTES } from '@cdd/cdd-repeatable-routes';
+import { BrowserApi, CallingAgain, isReadRoute, isUnanswered, READ_NOT_ANSWERED, ReadFailed, type Reached } from '@cdd/cdd-browser-api';
 import { CddCallRefused, projectOfPage } from '@cdd/cdd-shared';
 
 import { BUILD_HEADER, CUT_OFF_HEADER, PAGE_BUILD } from './answer-headers';
@@ -34,17 +33,12 @@ export const RESTART_WAITS_MS = [0, 250, 500, 750, 1000, 1500, 2000, 2000];
 // call routes the newer one changed, so only a reload makes the two agree.
 export const serverUpdated = (app: string): string => `The ${app} app was updated: reload this page`;
 
-// A read sent again through a server restart and still unanswered, because the app's server is not running, as when the cdd server that started
-// it was ended with its whole process tree: the page says which server is gone and how to start it, where the browser says
-// only "Failed to fetch".
-class ServerNotRunning extends PageCallFailure {
-  constructor(app: string, path: string, unanswered: TypeError) {
-    super(
-      `The ${app} app's server at ${pageAddress()} did not answer ${path}: it is not running. ` +
-        `Open the ${app} app again (the app.open tool with app "${app}"), which starts its server, then reload this page. (${unanswered.message})`,
-    );
-  }
-}
+// What a read sent again through a server restart and still unanswered says, because the app's server is not running, as
+// when the cdd server that started it was ended with its whole process tree: which server is gone and how to start it,
+// where the browser says only "Failed to fetch".
+const serverNotRunning = (app: string, path: string, unanswered: TypeError): string =>
+  `The ${app} app's server at ${pageAddress()} did not answer ${path}: it is not running. ` +
+  `Open the ${app} app again (the app.open tool with app "${app}"), which starts its server, then reload this page. (${unanswered.message})`;
 
 // A call sent once whose answer never came: the server may have stopped, or the connection closed after it ran the call,
 // so the page cannot tell whether an edit was made, and says to check before sending it again rather than make it twice.
@@ -63,12 +57,10 @@ class CallUnanswered extends PageCallFailure {
 // The reads the page sends, which change nothing, so each is safe to send again: one that got no answer is sent once more,
 // as a browser does for a GET, and a second silence means the server is not running. Every other call may change
 // something, so one with no answer is never sent again.
-// The page's server answers these itself, with no tool behind them.
+// The page's server answers these itself, with no tool behind them; every other read is the route of a tool the server
+// marks @idempotent, as the install writes them, so a node's show cut off by a restart is sent again like every other read.
 const PAGE_SERVER_READS = ['/cdd/progress', '/page-files'];
-// The routes of the tools the server marks @idempotent come from the install, written from those marks
-// (cdd-repeatable-routes.ts), so a node's show cut off by a restart is sent again like every other read.
-const READS = [...PAGE_SERVER_READS, ...REPEATABLE_ROUTES].map((route) => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`));
-const isRead = (path: string): boolean => READS.some((read) => read.test(path));
+const isRead = (path: string): boolean => PAGE_SERVER_READS.includes(path) || isReadRoute(path);
 // An answer the web server marks as cut off by the cdd server's restart (answer-headers.ts).
 const isCutOff = (response: Response): boolean => Boolean(response.headers?.get(CUT_OFF_HEADER));
 // A read that got no answer, or that the cdd server cut off, is sent again after each wait of RESTART_WAITS_MS: at once,
@@ -114,8 +106,17 @@ export class PageApi extends BrowserApi {
     window.history.replaceState(null, '', address);
   }
 
+  protected isRead(path: string): boolean {
+    return isRead(path);
+  }
+
+  // A read the cdd server's restart failed, once it is sent no more, fails as such (ReadFailed), so what made it makes it
+  // again after its waits and never says an edit was not saved.
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    const { response, text: raw } = this.answered(path, await this.reached(path, body, READ_SENT_THROUGH_RESTART));
+    const met = await this.reached(path, body, READ_SENT_THROUGH_RESTART);
+    const readFailed = this.readFailedOf(path, met);
+    if (readFailed) throw readFailed.kind === READ_NOT_ANSWERED && isUnanswered(met) ? new ReadFailed(READ_NOT_ANSWERED, serverNotRunning(this.app, path, met.unanswered)) : readFailed;
+    const { response, text: raw } = this.answered(path, met);
     this.heardBuildOf(response);
     if (!raw.trim()) {
       throw new PageCallFailure(
@@ -143,11 +144,10 @@ export class PageApi extends BrowserApi {
     this.updatedListeners.clear();
   }
 
-  // A read still unanswered once its waits ran out finds the app's server not running; an edit with no answer may or may
-  // not have run, so it is never sent again.
+  // An edit with no answer may or may not have run, so it is never sent again.
   private answered(path: string, met: Reached): { response: Response; text: string } {
     if (!isUnanswered(met)) return met;
-    throw isRead(path) ? new ServerNotRunning(this.app, path, met.unanswered) : new CallUnanswered(this.app, path, met.unanswered);
+    throw new CallUnanswered(this.app, path, met.unanswered);
   }
 
   private parsed(path: string, status: number, raw: string): unknown {

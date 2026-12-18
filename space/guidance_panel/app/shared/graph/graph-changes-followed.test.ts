@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
+import { ReadFailed } from '@cdd/cdd-browser-api';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
@@ -213,6 +214,57 @@ describe("a page following the edits of its session's graph", () => {
     await settled();
     joined.leave();
     expect(failed).toEqual(["Following the edits of the session's graph in the Graph app, calling session.graph_changes_after: the cdd server is not running"]);
+  });
+});
+
+// Card 17d7688e8ff0: a cdd server restart while the Story UI's following was open told the chat bar twice, once that
+// nothing was saved and once that session.graph_changes_after "answered no position and no nodes changed: null", though
+// the call was a read, made again by itself once the server was back.
+// A session whose graph_changes_after meets each of met in turn, a failure thrown, then holds the call open.
+function sessionMeeting(met: (GraphChangesData | null | Error)[], asked: number[]): () => SessionClientGenerated {
+  const session = {
+    graphChangesAfter: async (position: number) => {
+      asked.push(position);
+      const next = met.shift();
+      if (next instanceof Error) throw next;
+      return next === undefined ? new Promise<never>(() => undefined) : next;
+    },
+  } as unknown as SessionClientGenerated;
+  return () => session;
+}
+
+const cutOff = (): ReadFailed => new ReadFailed('ToolCallStopped', 'session.graph_changes_after was cut off before it finished, because the cdd server restarted');
+const turnsPassed = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+
+describe('a following whose read the cdd server failed as it restarted', () => {
+  it('should tell nothing while it reads again after its waits, and follow on once the server answers', async () => {
+    const asked: number[] = [];
+    const failed: string[] = [];
+    const told: string[] = [];
+    const followed = new GraphChangesFollowed(sessionMeeting([cutOff(), { position: 7, changed: [] }, { position: 8, changed: [changed('sell-books', 'sell-books')] }], asked), (reason) => void failed.push(reason), 'the Story UI', [0, 0]);
+    const joined = followed.join(shownRecorded(told));
+    await turnsPassed();
+    joined.leave();
+    expect({ failed, told, asked }).toEqual({ failed: [], told: ['sell-books'], asked: [-1, -1, 7, 8] });
+  });
+
+  it('should tell it once its waits are used up, and only once', async () => {
+    const failed: string[] = [];
+    const followed = new GraphChangesFollowed(sessionMeeting([cutOff(), cutOff(), cutOff(), cutOff()], []), (reason) => void failed.push(reason), 'the Story UI', [0, 0]);
+    const joined = followed.join(shownRecorded([]));
+    await turnsPassed();
+    joined.leave();
+    expect(failed).toEqual(['session.graph_changes_after was cut off before it finished, because the cdd server restarted']);
+  });
+
+  it("should tell nothing more of a read the page's api refused and told itself, and read again", async () => {
+    const asked: number[] = [];
+    const failed: string[] = [];
+    const followed = new GraphChangesFollowed(sessionMeeting([null, { position: 7, changed: [] }], asked), (reason) => void failed.push(reason), 'the Story UI', [0]);
+    const joined = followed.join(shownRecorded([]));
+    await turnsPassed();
+    joined.leave();
+    expect({ failed, asked }).toEqual({ failed: [], asked: [-1, -1, 7] });
   });
 });
 

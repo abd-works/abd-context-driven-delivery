@@ -1,3 +1,4 @@
+import { REPEATABLE_ROUTES } from './cdd-repeatable-routes'
 import { PROJECT_HEADER, projectOfPage, type CddApi } from './cdd-shared'
 
 // Where every page's own server answers the page's calls: a POST under /api, which the generated routes take to cdd.
@@ -12,6 +13,39 @@ export const namesARestart = (words: string): boolean => RESTARTING_KINDS.some(k
 // What one send of a call met: the server's answer, read whole, or no server answering at all.
 export type Reached = { response: Response; text: string } | { unanswered: TypeError }
 export const isUnanswered = (met: Reached): met is { unanswered: TypeError } => 'unanswered' in met
+
+// The status a page's server answers a call with that the cdd server's restart failed: cut off, refused as it stopped,
+// or never answered, as the page servers answer it (the Graph app's server.ts, the board's http-exception.ts).
+const SERVER_AWAY = 503
+// The kind a page's server answers a call with that found no cdd server to answer it, or whose cdd server stopped
+// answering it; and the kind of a read no server answered at all, not even the page's own.
+export const CDD_NOT_CONNECTED = 'CddNotConnected'
+export const READ_NOT_ANSWERED = 'NotAnswering'
+const CUT_OFF_KINDS = [...RESTARTING_KINDS, CDD_NOT_CONNECTED]
+
+// Whether a call to path is a read, which changes nothing and can be made again with the same outcome: the route of a
+// tool the cdd server marks @idempotent, as the install writes them (cdd-repeatable-routes.ts), whatever node or
+// session its path names.
+const READ_ROUTES = REPEATABLE_ROUTES.map(route => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`))
+export const isReadRoute = (path: string): boolean => READ_ROUTES.some(read => read.test(path))
+
+// A read the cdd server's restart failed: it cut the read off (ToolCallStopped), refused it as it stopped
+// (ServerStopping), or no server answered it (CddNotConnected, NotAnswering). Nothing it reads failed, and nothing was
+// lost, since a read keeps nothing: the same read made again once the server is back brings it, so a page makes it again
+// after its waits and tells it only once they are used up, and never as an edit not saved.
+export class ReadFailed extends Error {
+  constructor(readonly kind: string, message: string) {
+    super(message)
+    this.name = 'ReadFailed'
+  }
+}
+
+// The failure a page's server sends as its answer's JSON body; none in a body of another type, such as a proxy's page.
+const failureSaid = ({ response, text }: { response: Response; text: string }): { error?: string; kind?: string } => {
+  if (!(response.headers.get('content-type') ?? '').includes('json')) return {}
+  const said = JSON.parse(text) as unknown
+  return said && typeof said === 'object' ? (said as { error?: string; kind?: string }) : {}
+}
 
 export type Send = (path: string, init: RequestInit) => Promise<Response>
 const sentWithFetch: Send = (path, init) => fetch(path, init)
@@ -190,6 +224,25 @@ export abstract class BrowserApi implements CddApi {
   // The headers a page adds to every call, such as the one its server asks before it takes a change.
   protected headers(): Record<string, string> {
     return {}
+  }
+
+  // Whether a call to path is a read, made again once a restart is over: a route of an @idempotent tool. A page whose
+  // own server answers reads of its own, with no tool behind them, names those too.
+  protected isRead(path: string): boolean {
+    return isReadRoute(path)
+  }
+
+  // The failure a read to path met, once it is sent no more, when the cdd server's restart is all that failed it: no
+  // server answered it, or its page's server answered it 503 as cut off, refused as the server stopped, or with no cdd
+  // server, naming that kind or, from a page server that names no kind, its words naming it. None for an edit, which may
+  // have been saved before the server stopped, and for a read that failed for a reason of its own.
+  protected readFailedOf(path: string, met: Reached): ReadFailed | null {
+    if (!this.isRead(path)) return null
+    if (isUnanswered(met)) return new ReadFailed(READ_NOT_ANSWERED, `No server answered ${path}: ${met.unanswered.message}`)
+    if (met.response.status !== SERVER_AWAY) return null
+    const said = failureSaid(met)
+    const kind = said.kind ?? RESTARTING_KINDS.find(restarting => said.error?.includes(restarting)) ?? CDD_NOT_CONNECTED
+    return CUT_OFF_KINDS.includes(kind) ? new ReadFailed(kind, said.error ?? `${path} was answered ${SERVER_AWAY}: the cdd server is restarting`) : null
   }
 
   // What the last send of the call met, once callingAgain sends it no more.

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BrowserApi, CallingAgain, isUnanswered, namesARestart, ReadInTurn, type Reached, type Send } from '@cdd/cdd-browser-api';
+import { BrowserApi, CallingAgain, isUnanswered, namesARestart, READ_NOT_ANSWERED, ReadFailed, ReadInTurn, type Reached, type Send } from '@cdd/cdd-browser-api';
 
 // Card 5257b958bc64, B6: every page's api calls again a call the cdd server's restart left unanswered or refused, in one
 // place the template gives every app (BrowserApi, CallingAgain), where the Story UI and the guidance page each kept their
@@ -104,6 +104,42 @@ describe('A call a page sends through the base browser api', () => {
       };
       await expect(new SaidApi(broken, EVERY_SECOND_FOR_THREE, []).post('/story/rename')).rejects.toThrow('a broken page');
     });
+  });
+});
+
+// Card 17d7688e8ff0: a restart of the cdd server while the Story UI's following of the change log was open was told to
+// the chat bar as "nothing was saved ... The edit was not saved", though it was a read, which is made again by itself.
+// The base says, for every page, which calls the restart failed only as a read made again later brings back.
+class ReadSaidApi extends BrowserApi {
+  constructor(private readonly answering: Send) {
+    super('C:/dev/sandbox', answering, async () => undefined);
+  }
+
+  async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+    return this.readFailedOf(path, await this.reached(path, body, CallingAgain.NEVER)) as Result;
+  }
+}
+
+const answered503 = (kind: string): Send => async () => Response.json({ error: `cdd session.graph_changes_after failed: ${kind}: cut off`, kind }, { status: 503 });
+const GRAPH_CHANGES_AFTER = '/session/C%3A%2Fdev%2Fsandbox%2F.sessions%2Fmain%2Fsession.json/graph-changes-after';
+
+describe('A read the cdd server failed as it restarted', () => {
+  it('should fail with the kind the page server names, when the server cut it off', async () => {
+    const failed = (await new ReadSaidApi(answered503('ToolCallStopped')).post(GRAPH_CHANGES_AFTER)) as ReadFailed | null;
+    expect([failed instanceof ReadFailed, failed?.kind]).toEqual([true, 'ToolCallStopped']);
+  });
+
+  it('should fail as not answering, when no server answered it', async () => {
+    const failed = (await new ReadSaidApi(async () => { throw new TypeError('Failed to fetch'); }).post(GRAPH_CHANGES_AFTER)) as ReadFailed | null;
+    expect(failed?.kind).toBe(READ_NOT_ANSWERED);
+  });
+
+  it('should not fail so when the call is an edit, which may have been saved', async () => {
+    expect(await new ReadSaidApi(answered503('ToolCallStopped')).post('/story/C%3A%2Fmap.md/sell-books/rename')).toBeNull();
+  });
+
+  it('should not fail so when the read failed for a reason of its own', async () => {
+    expect(await new ReadSaidApi(async () => Response.json({ error: 'KeyError: no session' }, { status: 500 })).post(GRAPH_CHANGES_AFTER)).toBeNull();
   });
 });
 

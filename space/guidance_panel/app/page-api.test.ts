@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ReadFailed } from '@cdd/cdd-browser-api';
+
 import { PageApi, RESTART_WAITS_MS } from './page-api';
 
 // A page whose server does not come back, told at once rather than after the seconds a restart is waited out.
@@ -215,6 +217,25 @@ describe('A call the cdd server cut off by restarting', () => {
       await expect(new PageApi('', 'Graph', NO_WAIT).post(GUIDANCE_AFTER)).rejects.toThrow(/was cut off before it finished/);
     });
 
+    // Card 17d7688e8ff0: a read the restart cut off was told as any failure, so the Story UI said nothing was saved.
+    it('should fail as a read the restart cut off, of the kind the server named, when it stays cut off', async () => {
+      vi.stubGlobal('fetch', () => Promise.resolve(cutOff()));
+      const failed = await new PageApi('', 'Graph', NO_WAIT).post(GUIDANCE_AFTER).catch((failure: unknown) => failure);
+      expect([failed instanceof ReadFailed, (failed as ReadFailed).kind]).toEqual([true, 'ToolCallStopped']);
+    });
+
+    it('should fail as a read the cdd server did not answer, when the page server names no cdd server', async () => {
+      vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ error: 'The cdd server is not connected: nothing answered', kind: 'CddNotConnected' }, { status: 503, headers: { 'X-CDD-Cut-Off': '1' } })));
+      const failed = await new PageApi('', 'Graph', NO_WAIT).post(GUIDANCE_AFTER).catch((failure: unknown) => failure);
+      expect((failed as ReadFailed).kind).toBe('CddNotConnected');
+    });
+
+    it('should fail as a read no server answered, saying the app server is not running', async () => {
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      const failed = await new PageApi('', 'Graph', NO_WAIT).post(GUIDANCE_AFTER).catch((failure: unknown) => failure);
+      expect([failed instanceof ReadFailed, /it is not running/.test(String((failed as Error).message))]).toEqual([true, true]);
+    });
+
     it('should send it again when it got no answer at all', async () => {
       let sends = 0;
       vi.stubGlobal('fetch', () => (++sends === 1 ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(Response.json({ version: 4 }))));
@@ -238,6 +259,12 @@ describe('A call the cdd server cut off by restarting', () => {
       vi.stubGlobal('fetch', () => { sends += 1; return Promise.resolve(cutOff()); });
       await expect(new PageApi('', 'Graph', NO_WAIT).post('/cdd/call', { tool: 'story.rename' })).rejects.toThrow(/was cut off before it finished/);
       expect(sends).toBe(1);
+    });
+
+    it('should not fail as a read made again, since it may have been saved', async () => {
+      vi.stubGlobal('fetch', () => Promise.resolve(cutOff()));
+      const failed = await new PageApi('', 'Graph', NO_WAIT).post('/cdd/call', { tool: 'story.rename' }).catch((failure: unknown) => failure);
+      expect(failed instanceof ReadFailed).toBe(false);
     });
   });
 });

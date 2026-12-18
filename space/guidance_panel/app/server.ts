@@ -43,7 +43,7 @@ import { DrawioViewer } from './server/drawio-viewer';
 import { ProjectFolderMissingError, connectionOf, filesRoutes, serveFiles, textOf } from './server/files-routes';
 import { PageFiles } from './server/page-files';
 import { SERVER_BUILD } from './server/server-build';
-import { catchingUpKindOf, isCutOff } from './server/cut-off';
+import { catchingUpKindOf, cutOffKindOf } from './server/cut-off';
 import { BUILD_HEADER, CUT_OFF_HEADER } from './answer-headers';
 import { keepConnectionsOpen } from './server/keep-alive';
 import { isFromThisMachine } from './server/this-machine';
@@ -90,8 +90,9 @@ async function answer(route: CddRoute, request: Request, response: Response): Pr
   try {
     response.json((await route.run(connectionOf(projects, request), request)) ?? null);
   } catch (failure) {
-    if (isCutOff(failure)) {
-      response.status(CUT_OFF).setHeader(CUT_OFF_HEADER, '1').json({ error: textOf(failure) });
+    const cutOff = cutOffKindOf(failure);
+    if (cutOff) {
+      response.status(CUT_OFF).setHeader(CUT_OFF_HEADER, '1').json({ error: textOf(failure), kind: cutOff });
       return;
     }
     const catchingUp = catchingUpKindOf(failure);

@@ -3,10 +3,9 @@
 // such as a node a chat edits, so each reads again only those and a node shown in two panes changes in both.
 import { useEffect, useRef } from 'react';
 
+import { READ_AGAIN_AFTER_FAILURES_MS, ReadFailed } from '../../cdd-browser-api';
 import type { NodeChanged } from './tree-reading';
 
-// How long the page waits before asking again after a call that failed, so a server that is down is not asked in a loop.
-const RETRY_MILLISECONDS = 5000;
 // How long the page waits before asking again after a call that answered no edit: the server holds a call open for 25
 // seconds before it answers none, so this only keeps a server that answers at once from being asked in a loop.
 const QUIET_MILLISECONDS = 1000;
@@ -163,18 +162,25 @@ export class EditsMadeElsewhere<Changed> implements ChangesShown<Changed> {
 // position, and tells every pane joined each node changed after it; a log that went back, or that names no node past it,
 // has each pane read again the root of each practice it shows. A pane that joins saying the position its content was
 // read at starts a following from there, or, joining one that stands past it, reads its roots again. It follows while a
-// pane is joined, and stops when the last one leaves. The first failure of a run of them is told, and it goes on asking.
+// pane is joined, and stops when the last one leaves. A call that fails is asked again after each of failedWaitsMs in
+// turn, then after the last of them for as long as it fails, so a server that is down is not asked in a loop. The first
+// failure of a run of them is told, and it goes on asking; but a read the cdd server's restart failed (ReadFailed) is
+// told only once the waits are used up, since it comes back by itself with the server, and an answer of null, which the
+// page's api gives for a call it refused and told itself, is told nothing more.
 export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed> {
   readonly #panes = new Set<{ readonly shown: ChangesShown<Changed>; readonly after: number }>();
   // The following under way, with the change log's last position it knows; -1 before its first answer.
   #running: { isStopped: boolean; position: number } | null = null;
   #hasFailed = false;
+  // The calls failed in a row, the waits after them counted by it.
+  #failedInARow = 0;
 
   // app names the app the page is in, as its failures say it, such as "the Graph app".
   constructor(
     private readonly asked: () => GraphChangesAsked<Changed>,
     private readonly fail: (reason: string, doing: string) => void,
     private readonly app: string,
+    private readonly failedWaitsMs: readonly number[] = READ_AGAIN_AFTER_FAILURES_MS,
   ) {}
 
   // Tells shown each change from now on, until leave is called.
@@ -198,7 +204,7 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
       const answer = await this.#answered(running.position, running);
       if (running.isStopped) return;
       if (!answer) {
-        await waited(RETRY_MILLISECONDS);
+        await waited(this.failedWaitsMs[Math.min(this.#failedInARow, this.failedWaitsMs.length) - 1] ?? 0);
         continue;
       }
       const was = running.position;
@@ -226,14 +232,24 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
   async #answered(position: number, running: { isStopped: boolean }): Promise<GraphChangesAnswered<Changed> | null> {
     try {
       const answer = await this.asked().graphChangesAfter(position);
+      if (answer === null) return this.#failed(null, running);
       if (typeof answer?.position !== 'number' || !Array.isArray(answer.changed)) throw new Error(`session.graph_changes_after answered no position and no nodes changed: ${JSON.stringify(answer)}`);
       this.#hasFailed = false;
+      this.#failedInARow = 0;
       return answer;
     } catch (cause) {
-      if (!running.isStopped && !this.#hasFailed) this.fail(cause instanceof Error ? cause.message : String(cause), `Following the edits of the session's graph in ${this.app}, calling session.graph_changes_after`);
-      this.#hasFailed = true;
-      return null;
+      return this.#failed(cause, running);
     }
+  }
+
+  // A call that failed with cause, null for one the page's api refused and told itself: counted, and told when it is the
+  // first of a run, unless the api told it or it is a read the restart failed whose waits are not used up yet.
+  #failed(cause: unknown, running: { isStopped: boolean }): null {
+    this.#failedInARow += 1;
+    const waitsLast = cause instanceof ReadFailed && this.#failedInARow <= this.failedWaitsMs.length;
+    if (cause !== null && !waitsLast && !running.isStopped && !this.#hasFailed) this.fail(cause instanceof Error ? cause.message : String(cause), `Following the edits of the session's graph in ${this.app}, calling session.graph_changes_after`);
+    if (cause !== null && !waitsLast) this.#hasFailed = true;
+    return null;
   }
 }
 
