@@ -150,8 +150,7 @@ class OutlineNodeLines(HeadingNodeLines):
             self._estimate_set_apart()
         lines = self._stripped
         end = self._span_with_under[1] if under else self._span[1]
-        mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *([part.actor] if part.actors else []), "-->"])
-        heading = f"{'#' * min(level, MARKED_LEVELS)} {mark} {part.name}"
+        heading = self._heading_of(part, level)
         start = self._node.source.start_line
         if under and start > 1 and lines[start - 2].strip() and not without_blank_end(lines[start:end]):
             # Its heading alone, listed on the line after the node above it: the new heading joins that list.
@@ -160,6 +159,20 @@ class OutlineNodeLines(HeadingNodeLines):
         put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
         self._replace(end + 1, end, put)
         return end + 1 + put.index(heading)
+
+    def heading_put_before(self, part: StoryNode) -> int:
+        """Put in the heading of part, an epic or story just added before this one, at this one's level, just before
+        this one's heading, parted from it by a blank line (``put_before``); every line below it moves down. Answer the
+        line the heading is put on."""
+        if self._is_story:
+            self._estimate_set_apart()
+        return self.put_before([self._heading_of(part, self.level_of(self.text[0]))])
+
+    def _heading_of(self, part: StoryNode, level: int) -> str:
+        """The heading of part, an epic or story, at level: a story's points from its actor, or from no one when it names
+        none (``--> name``)."""
+        mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *([part.actor] if part.actors else []), "-->"])
+        return f"{'#' * min(level, MARKED_LEVELS)} {mark} {part.name}"
 
 
 def heading_lines(node: Node, texts: FileTexts, place: Optional[Location]) -> HeadingNodeLines:

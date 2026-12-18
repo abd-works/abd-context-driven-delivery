@@ -15,6 +15,7 @@ from harness.graph.edge import Display, EdgeType
 from harness.graph.graph import Graph, Node, Source
 from harness.graph.saved_graph import NodeIdentity
 from harness.graph.location import Location
+from harness.graph.node_add import NodeAddRefused
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
@@ -127,6 +128,19 @@ class ModelChildren(_RecordedList):
 
     def _record(self, child: ModelNode) -> None:
         self.owner.attach(child, self.kind)
+
+    def put(self, child: ModelNode, before: str = "") -> None:
+        """Hold child, a part just added, just before the part of this list at the path before, or last when before is
+        empty, as a node tool's add of a child at a place puts it, in one edit (``new_<type>``'s before). A before no
+        part of this list is at is refused before child is held (*NodeAddRefused*), naming the paths it holds."""
+        if not before:
+            self.append(child)
+            return
+        place = next((at for at, part in enumerate(self) if part.read_path == before), None)
+        if place is None:
+            held = ", ".join(part.read_path for part in self) or "none"
+            raise NodeAddRefused(self.owner, child.semantic_type(), child.name, f"it holds no {child.semantic_type().lower()} at {before!r} to go before; it holds {held}")
+        self.insert(place, child)
 
     def reconcile(self, sources: Iterable[ModelNode], load: Callable[[ModelNode], ModelNode]) -> None:
         """Become sources, in their order, keeping the children already held: each source is translated into the child

@@ -242,6 +242,76 @@ with description("a story map opened in a session, an edit of one of its nodes s
         with it("should hold the parts a read of the story map gives"):
             expect(self.headed).to(equal(self.read_again))
 
+    # B7 of card 5257b958bc64: a page added a node last and then moved it to its place, two edits and two writes.
+    with context("of a story added before the story beside it, and of a sub-epic added before the first sub-epic of its epic (before, one edit where a page sent two)"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_MAP_FILE, _STORY_MAP + "\n## (E) Return Orders\n")
+            story_map = StoryMap.load(_MAP_FILE, call=self.project.call)
+            changes = story_map.persisted_on.changes
+            logged = changes.last_position
+            take_orders = story_map.epics[0].epics[0]
+            take_orders.new_story("Ship Order", actor="Clerk", before=take_orders.stories[1].read_path)
+            self.stories_added = _headed(StoryMap.load(_MAP_FILE, call=self.project.call))
+            story_map = StoryMap.load(_MAP_FILE, call=self.project.call)
+            sell_books = story_map.epics[0]
+            self.answered = sell_books.new_epic("Ship Orders", before=sell_books.epics[0].read_path)
+            self.logged = changes.last_position - logged
+            self.headed, self.read_again = _headed(self.answered), _headed(_map_read_again(self.project))
+            self.said, self.held = _said(self.answered), _said(self.project.map_held())
+
+        with after.all:
+            self.project.removed()
+
+        with it("should put the story just before the one named, after the story that came before that one"):
+            expect([name for name, *_ in self.stories_added]).to(equal(["Sell Books", "Take Orders", "Gift Order", "Ship Order", "Pay Order", "Return Orders"]))
+
+        with it("should put the sub-epic first among its epic's sub-epics, before every story of the sub-epic it was added before"):
+            expect([name for name, *_ in self.headed]).to(equal(["Sell Books", "Ship Orders", "Take Orders", "Gift Order", "Ship Order", "Pay Order", "Return Orders"]))
+
+        with it("should keep each add as one edit in the change log"):
+            expect(self.logged).to(equal(2))
+
+        with it("should say each part, its path, its number and its links as the graph holds them"):
+            expect(self.said).to(equal(self.held))
+
+        with it("should hold the parts a read of the story map gives"):
+            expect(self.headed).to(equal(self.read_again))
+
+    with context("of a story added before a node its epic does not hold"):
+        with before.all:
+            self.project = _Project()
+            story_map = StoryMap.load(_MAP_FILE, call=self.project.call)
+            self.refused = None
+            try:
+                story_map.epics[0].epics[0].new_story("Ship Order", before="sell-books/ship-orders")
+            except ValueError as refused:
+                self.refused = refused
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be refused, naming the node it does not hold"):
+            expect(str(self.refused)).to(contain("sell-books/ship-orders"))
+
+        with it("should leave the story map as it was"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP))
+
+    with context("of a story added by a change log written before an add took a place, its change naming no before"):
+        with before.all:
+            self.project = _Project()
+            story_map = StoryMap.load(_MAP_FILE, call=self.project.call)
+            take_orders = story_map.epics[0].epics[0]
+            change = NodeChange(f"{Epic.__module__}.{Epic.__qualname__}", take_orders.read_path, _MAP_FILE, "new_story", {"name": "Ship Order", "actor": "Clerk"}, node_name=take_orders.name, practice="stories")
+            Epic.replayed_at(change, self.project.call).replay(change)
+            self.headed = _headed(StoryMap.load(_MAP_FILE, call=self.project.call))
+
+        with after.all:
+            self.project.removed()
+
+        with it("should add the story last, as it was added when the change was made"):
+            expect([name for name, *_ in self.headed]).to(equal(["Sell Books", "Take Orders", "Gift Order", "Pay Order", "Ship Order"]))
+
     # Fault 8 of the second judge of card 5257b958bc64: the refused move_after was proven only on a made-up class.
     with context("of a story moved after a sub-epic, a node of another kind, which the story's move before refuses (move_after)"):
         with before.all:

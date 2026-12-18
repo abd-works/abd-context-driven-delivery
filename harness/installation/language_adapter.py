@@ -57,6 +57,8 @@ _NODE_VIEW = "NodeView"
 _EDITED = "edited"
 _EDIT_OPTIONS = "editOptions"
 # What a page a chat opened does with a failure: shows it and tells that chat, once each, through the chat's client.
+# The argument a node tool's add of a child takes the sibling it goes before by, its path; none means last.
+_BEFORE = "before"
 _PAGE_FAILURES_FILE = "cdd-page-failures.ts"
 # The route of every operation whose call can be made again with the same outcome, which a page sends once more when it
 # got no answer, read from the marks on the Python operations so no page keeps a list of its own.
@@ -1015,7 +1017,7 @@ class _NodeKind:
         child declared there that its tool cannot add stops the install (*ChildNotAddedByItsTool*)."""
         labels = getattr(self._kind, "child_labels", {})
         added = [(kind, self._operations.get(Name(f"new_{Name(kind).snake}").camel)) for kind in getattr(self._kind, "child_kinds", {})]
-        declared = [(labels.get(kind) or _PythonName(Name(kind).snake).label, operation, "name") for kind, operation in added if operation and operation.required == ["name"]]
+        declared = [(labels.get(kind) or _PythonName(Name(kind).snake).label, operation, self._named(operation)) for kind, operation in added if operation and operation.required == ["name"]]
         by_hand = [(labels.get(kind) or kind, *self._added_by(kind, by)) for kind, by in getattr(self._kind, "child_added_by", {}).items()]
         return [*declared, *by_hand]
 
@@ -1024,6 +1026,15 @@ class _NodeKind:
         does not have is refused (*ChildNotAddedByItsTool*), since the + would leave the child out without a word."""
         operation = self._operations.get(Name(by.tool).camel)
         if operation is None:
+    def _named(self, operation: AdapterMethod) -> str:
+        """The arguments a ``new_<type>`` whose add takes nothing else but its name is sent: the name typed, and the
+        sibling it goes before when it takes one (``before``), any optional one between them sent as undefined, so the
+        + adds the child at its place in one edit."""
+        sent = ["name" if argument == "name" else _BEFORE if argument == _BEFORE else "undefined" for argument in operation.properties]
+        while sent and sent[-1] == "undefined":
+            sent.pop()
+        return ", ".join(sent)
+
             raise ChildNotAddedByItsTool(self._owner.name, child, "", by.tool)
         return operation, self._sent(operation, child, by)
 
@@ -1049,9 +1060,13 @@ class _NodeKind:
         if argument in operation.required:
             raise ChildNotAddedByItsTool(self._owner.name, child, argument, by.tool)
         return "undefined"
+        if argument == _BEFORE:
+            return _BEFORE
 
     def _child(self, label: str, operation: AdapterMethod, sent: str) -> str:
-        return f"{{ label: '{label}', edit: (place, name) => {self._edits()}.{operation.name}({sent}) }}"
+        """One kind of child as the + adds it: with the sibling it goes before when its tool takes one."""
+        taken = "place, name, before" if _BEFORE in sent.split(", ") else "place, name"
+        return f"{{ label: '{label}', edit: ({taken}) => {self._edits()}.{operation.name}({sent}) }}"
 
     def _parent_sent(self, mover: AdapterMethod) -> str:
         """The parent as the move_under takes it: a path for one that names it by its path, else its place."""

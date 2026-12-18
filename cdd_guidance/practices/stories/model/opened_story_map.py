@@ -1904,10 +1904,13 @@ class OpenedStoryMap(OpenedSections):
         return self._save_added_to_map(added, parent)
 
     def _save_added_to_map(self, added: StoryNode, parent: StoryNode) -> StoryMap:
-        """Put in added's heading, an epic or story, after the lines of the node written just above it on the story map;
-        refused (``_refused_off_own_lines``) when no node above it is read from this file."""
+        """Put in added's heading, an epic or story, just before the heading of the sibling it was added before
+        (``_save_added_before``), else after the lines of the node written just above it on the story map; refused
+        (``_refused_off_own_lines``) when no node beside or above it is read from this file."""
         siblings = parent.holding(added)
         place = next(at for at, each in enumerate(siblings) if each is added)
+        if place + 1 < len(siblings):
+            return self._save_added_before(added, siblings[place + 1])
         above = siblings[place - 1] if place else (None if parent is self._model else parent)
         nodes = self._nodes_read_here(above) if above is not None else []
         if not nodes or not is_story_map_file(self._path):
@@ -1920,6 +1923,22 @@ class OpenedStoryMap(OpenedSections):
 
         def put(lines: OutlineNodeLines, node: Node) -> bool:
             put_on.append(lines.heading_put_after(added, lines.level + (0 if is_sibling else 1), is_sibling or is_epic))
+            return True
+
+        return self._save_on_own_lines(LinesEdit(added, nodes, put, lambda in_graph: self._took(added, in_graph.added_at(put_on[0], under)), kind=EditKind.ADDITION))
+
+    def _save_added_before(self, added: StoryNode, sibling: StoryNode) -> StoryMap:
+        """Put in added's heading, an epic or story added before sibling in one edit, just before sibling's heading at
+        its level (*OutlineNodeLines* ``heading_put_before``), so the knowledge graph takes it under sibling's parent
+        there; refused (``_refused_off_own_lines``) when sibling is not read from this file."""
+        nodes = self._nodes_read_here(sibling)
+        if not nodes or not is_story_map_file(self._path):
+            self._refused_off_own_lines()
+        under = self._practice.reading.in_graph.edge_index.direct_parent(nodes[0])
+        put_on: list[int] = []
+
+        def put(lines: OutlineNodeLines, node: Node) -> bool:
+            put_on.append(lines.heading_put_before(added))
             return True
 
         return self._save_on_own_lines(LinesEdit(added, nodes, put, lambda in_graph: self._took(added, in_graph.added_at(put_on[0], under)), kind=EditKind.ADDITION))

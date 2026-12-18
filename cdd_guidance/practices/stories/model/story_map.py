@@ -4472,29 +4472,31 @@ class Epic(CodeHeld):
     @mcp
     @agent_tool
     @persisted
-    def new_epic(self, name: str) -> "StoryMap":
-        """Add a sub-epic called name after this epic's sub-epics; save its story map and return it. A name that gives
-        the path of a sub-epic this epic holds already is refused with StoryMapEditRefused
-        (``StoryMap.refuse_epic_named``), as is no name."""
+    def new_epic(self, name: str, before: str = "") -> "StoryMap":
+        """Add a sub-epic called name just before this epic's sub-epic at the path before, or after its sub-epics when
+        before is empty, in one edit; save its story map and return it. A name that gives the path of a sub-epic this
+        epic holds already is refused with StoryMapEditRefused (``StoryMap.refuse_epic_named``), as is no name, and a
+        before this epic holds no sub-epic at with NodeAddRefused (``ModelChildren.put``)."""
         self.story_map.refuse_epic_named(name, self, "new_epic")
         added = type(self)(name, len(self.epics) + 1)
-        self.epics.append(added)
+        self.epics.put(added, before)
         return self.story_map.opened.save_added(added, self)
 
     @mcp
     @agent_tool
     @persisted
-    def new_story(self, name: str, actor: str = "", kind: str = "") -> "StoryMap":
-        """Add a story called name after this epic's stories, for actor, the one its heading points from, when one is
-        given, of the kind named: user (the default), system or technical; save its story map and return it. A name
-        another story on the map has is refused with StoryMapEditRefused (``StoryMap.refuse_story_named``), as is any
-        other kind."""
+    def new_story(self, name: str, actor: str = "", kind: str = "", before: str = "") -> "StoryMap":
+        """Add a story called name just before this epic's story at the path before, or after its stories when before
+        is empty, in one edit, for actor, the one its heading points from, when one is given, of the kind named: user
+        (the default), system or technical; save its story map and return it. A name another story on the map has is
+        refused with StoryMapEditRefused (``StoryMap.refuse_story_named``), as is any other kind, and a before this epic
+        holds no story at with NodeAddRefused (``ModelChildren.put``)."""
         self.story_map.refuse_story_named(name, self, "new_story")
         story_type = _story_kind(kind, self, "new_story")
         added = self.story_map.story_class(name, len(self.stories) + 1)
         added.story_type = story_type
         added.actors = actors_in(actor)
-        self.stories.append(added)
+        self.stories.put(added, before)
         return self.story_map.opened.save_added(added, self)
 
     @mcp
@@ -4938,12 +4940,14 @@ class StoryMap(StoryNode, FormatAdapter):
     @mcp
     @agent_tool
     @persisted
-    def new_epic(self, name: str) -> "StoryMap":
-        """Add an epic called name after the map's epics; save the map and return it. A name that gives the path of an
-        epic the map holds already, or no name, is refused with StoryMapEditRefused (``refuse_epic_named``)."""
+    def new_epic(self, name: str, before: str = "") -> "StoryMap":
+        """Add an epic called name just before the map's epic at the path before, or after the map's epics when before
+        is empty, in one edit; save the map and return it. A name that gives the path of an epic the map holds already,
+        or no name, is refused with StoryMapEditRefused (``refuse_epic_named``), and a before the map holds no epic at
+        with NodeAddRefused (``ModelChildren.put``)."""
         self.refuse_epic_named(name, self, "new_epic")
         added = self.epic_class(name, len(self.epics) + 1)
-        self.epics.append(added)
+        self.epics.put(added, before)
         return self.opened.save_added(added, self)
 
     @mcp
