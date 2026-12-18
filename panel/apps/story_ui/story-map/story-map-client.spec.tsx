@@ -1845,7 +1845,7 @@ describe('a story map folded on the page', () => {
     // its map's read.
     const sessionKeeping = () => {
       const lanes = new Set<string>()
-      const held = (page: string, closed: string[]) => ({ page, open_nodes: [], open_node_ids: [], closed_nodes: [], closed_node_ids: closed })
+      const held = (page: string, closed: string[]) => ({ page, open_nodes: [], open_node_ids: [], closed_nodes: [], closed_node_ids: closed, open_entries: [], closed_entries: [] })
       return (map: StoryMapData) => serverAnswering({
         '/open-in-session': () => ({ ...map, pages_open_nodes: [held('story-ui', []), held('story-ui-lanes', [...lanes])] }),
         '/graph-nodes-shown': (sent: { page: string; opened: string[]; closed: string[] }) => {

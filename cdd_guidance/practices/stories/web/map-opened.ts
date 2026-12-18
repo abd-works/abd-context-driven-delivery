@@ -6,18 +6,20 @@
 // The session keeps them (card cb64efdd777e, item 8), so they outlive a reload, another browser and a server restart:
 // the cards open as the open nodes of the page story-ui, and the lanes and increments folded as the closed nodes of the
 // page story-ui-lanes, since an epic is both a card and a lane, each through the base's PageOpenNodes by the id the graph
-// holds the node at. The map's own read answers them (StoryMap.open_in_session's pages_open_nodes), so opening the page
-// makes no call more; a change is sent once the person pauses. The Unassigned band is no node, so its fold is kept in the
-// page alone, as the base keeps a row that is no node.
+// holds the node at. The map's own read answers them (StoryMap.open_in_session's and StoryMap.show's pages_open_nodes),
+// so opening the page makes no call more; a change is sent once the person pauses. The Unassigned band is no node, so its
+// fold is kept as an entry of the lanes' page that is no node (UNASSIGNED_BAND), by the same PageOpenNodes. A map read by
+// its file is shown on pages of its own, which the session names for the file, so its cards and folds are kept apart.
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { PageOpenNodes, heldOn, type OpenNodesSent } from '@cdd/harness/graph/open-nodes'
+import { PageOpenNodes, heldOf, type OpenNodesSent } from '@cdd/harness/graph/open-nodes'
 import type { TreeFailed } from '@cdd/harness/graph/tree-reading'
 
 import type { EpicData } from '@practices/stories/web/generated/model/epic'
 import type { IncrementData } from '@practices/stories/web/generated/model/increment'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
+import { UNASSIGNED_BAND } from '@practices/stories/web/increment-drop'
 import { MAP_NODES, everyEpicByPath, foldedForFocus, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map'
 
 // Which stories an increment band shows: those it delivers, or for Unassigned those no increment delivers.
@@ -153,15 +155,18 @@ function lanesHeld(epics: EpicData[]): Map<string, ReadonlySet<string>> {
 }
 
 // The pages the session keeps a story map's open cards and folded lanes on: an epic is both a card and a lane, so each
-// has a page of its own. The map's read names both (StoryMapClient.inOpenSession).
+// has a page of its own. The map's read names both (StoryMapClient.inOpenSession, StoryMapClient.ofFile), and answers
+// them in the order named, under the names the session gives them: a map read by its file is shown on pages named for it.
 export const MAP_PAGES = { cards: 'story-ui', lanes: 'story-ui-lanes' } as const
 
 // The folds an earlier Story UI kept in the browser for each map file, carried to the session once and then removed.
+// A reader of an old browser's keeping, removed on the refactor's last card (card 05442bf164bf), once every map the
+// person opens has been carried over.
 export interface FoldsLeftInBrowser {
   // The folds left for file; none when the browser holds none for it.
   read(file: string): Folds | null
-  // Every map file's folds removed from the browser.
-  removed(): void
+  // The folds of file removed from the browser, every other file's left for when it is first read.
+  removed(file: string): void
 }
 
 const FOLDS_KEY = 'story-map-folds:'
@@ -180,53 +185,63 @@ export const FOLDS_LEFT_IN_BROWSER: FoldsLeftInBrowser = {
     }
     return { folded: new Set(read), unassignedFolded }
   },
-  removed: () => {
-    const keys = Array.from({ length: window.localStorage.length }, (_, at) => window.localStorage.key(at) ?? '')
-    for (const key of keys.filter(key => key.startsWith(FOLDS_KEY) || key.startsWith(UNASSIGNED_KEY))) window.localStorage.removeItem(key)
+  removed: file => {
+    window.localStorage.removeItem(`${FOLDS_KEY}${file}`)
+    window.localStorage.removeItem(`${UNASSIGNED_KEY}${file}`)
   },
 }
 
 // The cards open and the lanes folded on one story map as the session keeps them, each page's through the base's
 // PageOpenNodes: taken from the map's read once, and each change after told to the session by the ids of its nodes.
 export class MapOpenedKept {
-  readonly cards: PageOpenNodes
-  readonly lanes: PageOpenNodes
+  // The cards' page and the lanes' page, made once the map's read names them.
+  #pages: { cards: PageOpenNodes; lanes: PageOpenNodes } | null = null
 
-  constructor(sent: () => OpenNodesSent, failed: TreeFailed, pause?: number) {
-    this.cards = new PageOpenNodes(MAP_PAGES.cards, sent, failed, pause)
-    this.lanes = new PageOpenNodes(MAP_PAGES.lanes, sent, failed, pause)
-  }
+  constructor(
+    private readonly sentTo: () => OpenNodesSent,
+    private readonly failed: TreeFailed,
+    private readonly pause?: number,
+  ) {}
 
-  // was with the cards and folds the session keeps for map's pages laid over it, the first time a read answers them;
-  // none when they were taken already or the read named no page, as a map read by its file does, whose cards and folds
-  // are then kept in the page alone. On the first read the session holds nothing for either page, the folds left in the
-  // browser for map's file are carried over: shown, sent to the session at once, and removed from the browser once it
-  // kept them.
+  // was with the cards and folds the session keeps for map's pages laid over it, the first time a read answers them,
+  // each page under the name the session answered it by; none when they were taken already or the read named no page.
+  // On the first read the session holds nothing for either page, the folds left in the browser for map's file are
+  // carried over, the Unassigned band's among them: shown, sent to the session at once, and that file's alone removed
+  // from the browser once the session kept them.
   taken(map: StoryMapData, was: MapOpened, left: FoldsLeftInBrowser): MapOpened | null {
-    const cards = heldOn(map.pages_open_nodes ?? [], MAP_PAGES.cards)
-    const lanes = heldOn(map.pages_open_nodes ?? [], MAP_PAGES.lanes)
-    if (!cards || !lanes || this.cards.isAnswered) return null
-    this.cards.answered(cards)
-    this.lanes.answered(lanes)
-    const held = was.opening(MAP_NODES.pathsOf(map, cards.openNodeIds)).folding(MAP_NODES.pathsOf(map, lanes.closedNodeIds))
-    const heldNothing = [cards.openNodeIds, cards.closedNodeIds, lanes.openNodeIds, lanes.closedNodeIds].every(ids => !ids.length)
+    const [cardsHeld, lanesHeld] = map.pages_open_nodes ?? []
+    if (!cardsHeld || !lanesHeld || this.#pages) return null
+    const pages = { cards: this.#pageOf(cardsHeld.page), lanes: this.#pageOf(lanesHeld.page) }
+    this.#pages = pages
+    const [cards, lanes] = [heldOf(cardsHeld), heldOf(lanesHeld)]
+    pages.cards.answered(cards)
+    pages.lanes.answered(lanes)
+    const opened = was.opening(MAP_NODES.pathsOf(map, cards.openNodeIds)).folding(MAP_NODES.pathsOf(map, lanes.closedNodeIds))
+    const held = opened.foldingOnly(opened.folded, pages.lanes.isEntryClosed(UNASSIGNED_BAND))
+    const heldNothing = [cards, lanes].every(page => [page.openNodeIds, page.closedNodeIds, page.openEntries ?? [], page.closedEntries ?? []].every(kept => !kept.length))
     const carried = heldNothing ? left.read(map.file) : null
-    if (!carried) {
-      left.removed()
-      return held
-    }
-    this.lanes.close(MAP_NODES.idsOf(map, carried.folded))
-    void this.lanes.keptNow().then(isKept => isKept && left.removed())
+    if (!carried) return held
+    pages.lanes.close(MAP_NODES.idsOf(map, carried.folded))
+    pages.lanes.entriesClosedNow([], carried.unassignedFolded ? [UNASSIGNED_BAND] : [])
+    void pages.lanes.keptNow().then(isKept => isKept && left.removed(map.file))
     const carriedOver = held.folding(carried.folded)
     return carriedOver.foldingOnly(carriedOver.folded, carried.unassignedFolded)
   }
 
   // A change from before to now on map told to the session, sent once the person pauses: each card opened or closed, and
-  // each lane or increment folded or unfolded, by the id the graph holds it at; nothing before the map's read answered
-  // the pages' nodes.
+  // each lane or increment folded or unfolded, by the id the graph holds it at, and the Unassigned band folded or
+  // unfolded; nothing before the map's read answered the pages' nodes.
   sent(map: StoryMapData, before: MapOpened, now: MapOpened): void {
-    if (before.opened !== now.opened) this.cards.openNow(MAP_NODES.idsOf(map, before.opened), MAP_NODES.idsOf(map, now.opened))
-    if (before.folded !== now.folded) this.lanes.closedNow(MAP_NODES.idsOf(map, before.folded), MAP_NODES.idsOf(map, now.folded))
+    if (!this.#pages) return
+    const { cards, lanes } = this.#pages
+    if (before.opened !== now.opened) cards.openNow(MAP_NODES.idsOf(map, before.opened), MAP_NODES.idsOf(map, now.opened))
+    if (before.folded !== now.folded) lanes.closedNow(MAP_NODES.idsOf(map, before.folded), MAP_NODES.idsOf(map, now.folded))
+    const unassigned = (opened: MapOpened) => (opened.isUnassignedFolded ? [UNASSIGNED_BAND] : [])
+    if (before.isUnassignedFolded !== now.isUnassignedFolded) lanes.entriesClosedNow(unassigned(before), unassigned(now))
+  }
+
+  #pageOf(page: string): PageOpenNodes {
+    return new PageOpenNodes(page, this.sentTo, this.failed, this.pause)
   }
 }
 

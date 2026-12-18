@@ -8,9 +8,10 @@ import type { ExplorerTrees } from './explorer-trees';
 import type { TreeFailed, TreeReadSaid } from './tree-reading';
 
 // The session's keeping of a page's open nodes: the nodes opened and closed on page since it was last told, by their
-// ids, answering the id of every node the page shows open (open_node_ids).
+// ids, and the entries opened and closed that are no node, by the key the page names each with, answering the id of
+// every node the page shows open (open_node_ids).
 export interface OpenNodesSent {
-  graphNodesShown(page: string, opened: string[], closed: string[]): Promise<unknown>;
+  graphNodesShown(page: string, opened: string[], closed: string[], openedEntries?: string[], closedEntries?: string[]): Promise<unknown>;
 }
 
 // The tree a pane shows: its trees, and the reading of a branch a closed entry left out, for the page it is opened on.
@@ -22,18 +23,25 @@ export interface OpenNodesTree {
 // How long the person pauses, in milliseconds, before the nodes opened and closed since the last pause are sent together.
 const SEND_PAUSE = 2000;
 
-// The ids of the nodes the session keeps a page showing open and showing closed.
-export type OpenNodesHeldIds = { openNodeIds: string[]; closedNodeIds: string[] };
+// The ids of the nodes the session keeps a page showing open and showing closed, and the keys of the entries that are
+// no node it keeps open and closed, none when the page keeps no such entry.
+export type OpenNodesHeldIds = { openNodeIds: string[]; closedNodeIds: string[]; openEntries?: string[]; closedEntries?: string[] };
 
-// The open and closed nodes the session keeps for one page, as a read answers them for each page it named, such as a
-// whole root's read answering the pages its nodes are shown on (a story map's pages_open_nodes).
-export type PageHeldData = { page: string; open_node_ids: string[]; closed_node_ids: string[] };
+// The open and closed nodes and entries the session keeps for one page, as a read answers them for each page it named,
+// such as a whole root's read answering the pages its nodes are shown on (a story map's pages_open_nodes).
+export type PageHeldData = { page: string; open_node_ids: string[]; closed_node_ids: string[]; open_entries: string[]; closed_entries: string[] };
+
+// What the session keeps one page showing, as a read answered it: under the page's name as the session gave it, which
+// for a root read by its file is a page of its own, named for the file.
+export function heldOf(held: PageHeldData): OpenNodesHeldIds {
+  return { openNodeIds: held.open_node_ids, closedNodeIds: held.closed_node_ids, openEntries: held.open_entries, closedEntries: held.closed_entries };
+}
 
 // The nodes the session keeps page showing open and closed, among those a read answered for the pages it named; none when
-// it named no such page, as a root read by its file names none.
+// it named no such page.
 export function heldOn(pages: readonly PageHeldData[], page: string): OpenNodesHeldIds | null {
   const held = pages.find((each) => each.page === page);
-  return held ? { openNodeIds: held.open_node_ids, closedNodeIds: held.closed_node_ids } : null;
+  return held ? heldOf(held) : null;
 }
 
 // The nodes a page shows open and those it shows closed, by their ids, kept by the session for that page (OpenNodes,
@@ -41,13 +49,19 @@ export function heldOn(pages: readonly PageHeldData[], page: string): OpenNodesH
 // explorer's (OpenNodesShown) or a whole root's, such as the story map's cards, closed until opened, and its lanes, open
 // until folded. A node kept neither open nor closed shows as its page draws it at first. The opens and closes since the
 // session was last told are sent together once the person pauses, never one call for each; until the session has said
-// the page's nodes, they are kept in the page alone, since what it says is laid under them.
+// the page's nodes, they are kept in the page alone, since what it says is laid under them. An entry the page shows that
+// is no node, such as the Story UI's band of stories no increment delivers, is kept the same way by the key the page
+// names it with.
 export class PageOpenNodes {
   #open = new Set<string>();
   #closed = new Set<string>();
-  // The nodes opened and closed since the session was last told.
+  #openEntries = new Set<string>();
+  #closedEntries = new Set<string>();
+  // The nodes and the entries opened and closed since the session was last told.
   readonly #openedSince = new Set<string>();
   readonly #closedSince = new Set<string>();
+  readonly #entriesOpenedSince = new Set<string>();
+  readonly #entriesClosedSince = new Set<string>();
   #sending: ReturnType<typeof setTimeout> | null = null;
   #isAnswered = false;
   readonly #listeners = new Set<() => void>();
@@ -83,6 +97,14 @@ export class PageOpenNodes {
 
   isClosed(nodeId: string): boolean {
     return this.#closed.has(nodeId);
+  }
+
+  isEntryOpen(key: string): boolean {
+    return this.#openEntries.has(key);
+  }
+
+  isEntryClosed(key: string): boolean {
+    return this.#closedEntries.has(key);
   }
 
   // Shows each of nodeIds open, sent with the next pause; one the call that read it kept already (isKept), as a branch
@@ -124,6 +146,23 @@ export class PageOpenNodes {
     if (opened.length) this.open(opened);
   }
 
+  // The entries that are no node shown closed now against those shown closed before, by their keys: each closed since
+  // is closed and each opened since is opened, sent with the next pause.
+  entriesClosedNow(before: Iterable<string>, now: Iterable<string>): void {
+    const [closed, opened] = changedFrom(before, now);
+    for (const key of closed) {
+      this.#openEntries.delete(key);
+      this.#closedEntries.add(key);
+      this.#sends(this.#entriesOpenedSince, this.#entriesClosedSince, key);
+    }
+    for (const key of opened) {
+      this.#closedEntries.delete(key);
+      this.#openEntries.add(key);
+      this.#sends(this.#entriesClosedSince, this.#entriesOpenedSince, key);
+    }
+    if (closed.length || opened.length) this.changedInPage();
+  }
+
   // Sends at once the opens and closes not sent yet, answering whether the session kept them: false when the send failed,
   // which failed is told; true when nothing was left to send.
   keptNow(): Promise<boolean> {
@@ -144,12 +183,14 @@ export class PageOpenNodes {
     if (held) {
       this.#open = new Set([...held.openNodeIds.filter((nodeId) => !this.#closedSince.has(nodeId)), ...this.#openedSince, ...stillOpen]);
       this.#closed = new Set([...held.closedNodeIds.filter((nodeId) => !this.#open.has(nodeId)), ...this.#closedSince]);
+      this.#openEntries = new Set([...(held.openEntries ?? []).filter((key) => !this.#entriesClosedSince.has(key)), ...this.#entriesOpenedSince]);
+      this.#closedEntries = new Set([...(held.closedEntries ?? []).filter((key) => !this.#openEntries.has(key)), ...this.#entriesClosedSince]);
     }
     this.changedInPage();
   }
 
-  // nodeId undoes a change not sent yet (undone), or is to be sent as one (kept), once the person pauses; nothing is sent
-  // before the session has said this page's nodes.
+  // nodeId, or an entry's key, undoes a change not sent yet (undone), or is to be sent as one (kept), once the person
+  // pauses; nothing is sent before the session has said this page's nodes.
   #sends(undone: Set<string>, kept: Set<string>, nodeId: string): void {
     if (!this.#isAnswered || undone.delete(nodeId)) return;
     kept.add(nodeId);
@@ -160,11 +201,14 @@ export class PageOpenNodes {
     this.#sending = null;
     const opened = [...this.#openedSince];
     const closed = [...this.#closedSince];
-    this.#openedSince.clear();
-    this.#closedSince.clear();
-    if (!opened.length && !closed.length) return true;
+    const entriesOpened = [...this.#entriesOpenedSince];
+    const entriesClosed = [...this.#entriesClosedSince];
+    for (const since of [this.#openedSince, this.#closedSince, this.#entriesOpenedSince, this.#entriesClosedSince]) since.clear();
+    if (!opened.length && !closed.length && !entriesOpened.length && !entriesClosed.length) return true;
+    // Entries are named only when some changed, so a page that keeps none sends what it always sent.
+    const entries = entriesOpened.length || entriesClosed.length ? [entriesOpened, entriesClosed] : [];
     try {
-      await this.sent().graphNodesShown(this.page, opened, closed);
+      await this.sent().graphNodesShown(this.page, opened, closed, ...entries);
       return true;
     } catch (cause) {
       this.failed(reasonOf(cause), `Keeping the nodes opened and closed on ${this.page}`);

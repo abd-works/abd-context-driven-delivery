@@ -143,22 +143,23 @@ const KEPT_MAP = (pages: StoryMapData['pages_open_nodes'] = []): StoryMapData =>
   epics: [{ ...epic('top', [], ['top/browse']), node_id: 'stories:Epic:top', stories: [{ read_path: 'top/browse', type: 'Story', node_id: 'stories:Story:browse' } as StoryData] }],
   increments: [{ read_path: 'increments/built', type: 'Increment', node_id: 'stories:Increment:built' } as IncrementData],
 }) as unknown as StoryMapData
-const PAGES = (cards: string[], lanes: string[]): StoryMapData['pages_open_nodes'] => [
-  { page: 'story-ui', open_nodes: [], open_node_ids: cards, closed_nodes: [], closed_node_ids: [] },
-  { page: 'story-ui-lanes', open_nodes: [], open_node_ids: [], closed_nodes: [], closed_node_ids: lanes },
+const PAGES = (cards: string[], lanes: string[], lanesClosedEntries: string[] = [], named = ['story-ui', 'story-ui-lanes']): StoryMapData['pages_open_nodes'] => [
+  { page: named[0], open_nodes: [], open_node_ids: cards, closed_nodes: [], closed_node_ids: [], open_entries: [], closed_entries: [] },
+  { page: named[1], open_nodes: [], open_node_ids: [], closed_nodes: [], closed_node_ids: lanes, open_entries: [], closed_entries: lanesClosedEntries },
 ]
 const PAUSE = 5
 const paused = () => new Promise(resolve => setTimeout(resolve, PAUSE * 4))
 
-// A session that keeps what it is sent.
+// A session that keeps what it is sent, the entries that are no node only when some are sent.
 function session() {
-  const sent: [string, string[], string[]][] = []
-  return { sent, graphNodesShown: async (page: string, opened: string[], closed: string[]) => void sent.push([page, opened, closed]) }
+  const sent: unknown[][] = []
+  return { sent, graphNodesShown: async (page: string, opened: string[], closed: string[], openedEntries?: string[], closedEntries?: string[]) =>
+    void sent.push(openedEntries || closedEntries ? [page, opened, closed, openedEntries, closedEntries] : [page, opened, closed]) }
 }
 
-// The folds an earlier Story UI left in the browser, for map.md alone, and whether they were removed.
+// The folds an earlier Story UI left in the browser, for map.md alone, and the files whose folds were removed.
 function leftInBrowser(folded: string[] | null, unassignedFolded = false) {
-  const left = { isRemoved: false, read: (file: string) => (file === 'map.md' && folded ? { folded: new Set(folded), unassignedFolded } : null), removed: () => void (left.isRemoved = true) }
+  const left = { removedOf: [] as string[], read: (file: string) => (file === 'map.md' && folded ? { folded: new Set(folded), unassignedFolded } : null), removed: (file: string) => void left.removedOf.push(file) }
   return left
 }
 
@@ -174,7 +175,7 @@ describe('the cards and folds of a story map kept by the session', () => {
     expect(kept.taken(KEPT_MAP(PAGES(['stories:Story:browse'], [])), NONE, leftInBrowser(null))).toBeNull()
   })
 
-  it('should take nothing from a map read by its file, which names no page, so nothing is sent', async () => {
+  it('should take nothing from a map read that names no page, so nothing is sent', async () => {
     const kept = session()
     const opened = new MapOpenedKept(() => kept, () => {}, PAUSE)
     opened.sent(KEPT_MAP(), NONE, NONE.folding(['top']))
@@ -201,19 +202,50 @@ describe('the cards and folds of a story map kept by the session', () => {
   })
 })
 
+// Card cb64efdd777e, the judge's fold faults: the band of stories no increment delivers, which is no node, and a map read
+// by its file are kept by the session too, and survive a reload, another browser and a restart.
+describe('the Unassigned band folded on a story map kept by the session', () => {
+  it('should take it folded from the map\'s read, as an entry of the lanes\' page that is no node', () => {
+    const taken = new MapOpenedKept(session, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], [], ['unassigned'])), NONE, leftInBrowser(null))!
+    expect(taken.isUnassignedFolded).toBe(true)
+  })
+
+  it('should send it folded on the lanes\' page once the person pauses', async () => {
+    const kept = session()
+    const opened = new MapOpenedKept(() => kept, () => {}, PAUSE)
+    const taken = opened.taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(null))!
+    opened.sent(KEPT_MAP(), taken, taken.foldingOnly(taken.folded, true))
+    await paused()
+    expect(kept.sent).toEqual([['story-ui-lanes', [], [], [], ['unassigned']]])
+  })
+})
+
+describe('the cards and folds of a map read by its file', () => {
+  const FILE_PAGES = ['story-ui--map-md', 'story-ui-lanes--map-md']
+
+  it('should be sent on the pages the session named for its file', async () => {
+    const kept = session()
+    const opened = new MapOpenedKept(() => kept, () => {}, PAUSE)
+    const taken = opened.taken(KEPT_MAP(PAGES([], [], [], FILE_PAGES)), NONE, leftInBrowser(null))!
+    opened.sent(KEPT_MAP(), taken, taken.opening(['top/browse']).folding(['top']))
+    await paused()
+    expect(kept.sent.sort()).toEqual([['story-ui--map-md', ['stories:Story:browse'], []], ['story-ui-lanes--map-md', [], ['stories:Epic:top']]])
+  })
+})
+
 describe('the folds an earlier Story UI left in the browser', () => {
   it('should be shown and sent to the session at once on the first read the session holds nothing for', async () => {
     const kept = session()
     const taken = new MapOpenedKept(() => kept, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(['top'], true))!
     await Promise.resolve()
-    expect([[...taken.folded], taken.isUnassignedFolded, kept.sent]).toEqual([['top'], true, [['story-ui-lanes', [], ['stories:Epic:top']]]])
+    expect([[...taken.folded], taken.isUnassignedFolded, kept.sent]).toEqual([['top'], true, [['story-ui-lanes', [], ['stories:Epic:top'], [], ['unassigned']]]])
   })
 
-  it('should be removed from the browser once the session kept them', async () => {
+  it('should be removed from the browser once the session kept them, for the file read alone', async () => {
     const left = leftInBrowser(['top'])
     new MapOpenedKept(session, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], [])), NONE, left)
     await paused()
-    expect(left.isRemoved).toBe(true)
+    expect(left.removedOf).toEqual(['map.md'])
   })
 
   it('should stay in the browser when the session refused them', async () => {
@@ -221,13 +253,13 @@ describe('the folds an earlier Story UI left in the browser', () => {
     const refusing = { graphNodesShown: async () => { throw new Error('away') } }
     new MapOpenedKept(() => refusing, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], [])), NONE, left)
     await paused()
-    expect(left.isRemoved).toBe(false)
+    expect(left.removedOf).toEqual([])
   })
 
-  it('should not be carried when the session holds the page\'s folds already, and be removed', () => {
+  it('should not be carried when the session holds the page\'s folds already, and be left where they are', () => {
     const left = leftInBrowser(['top'])
     const taken = new MapOpenedKept(session, () => {}, PAUSE).taken(KEPT_MAP(PAGES([], ['stories:Increment:built'])), NONE, left)!
-    expect([[...taken.folded], left.isRemoved]).toEqual([['increments/built'], true])
+    expect([[...taken.folded], left.removedOf]).toEqual([['increments/built'], []])
   })
 })
 

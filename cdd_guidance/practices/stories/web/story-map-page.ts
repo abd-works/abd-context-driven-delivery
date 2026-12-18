@@ -43,7 +43,7 @@ interface StoryMapPageCalls extends RootReadCalls<StoryMapApi> {
 
 // How the Story UI reads its map: the file its link names, else the story map of the session open in the project.
 const STORY_MAP_READ: RootRead<StoryMapApi, StoryMapClient> = {
-  read: (api, file) => (file ? new StoryMapClient(api, null, file).show() : StoryMapClient.inOpenSession(api)),
+  read: (api, file) => (file ? StoryMapClient.ofFile(api, file) : StoryMapClient.inOpenSession(api)),
   what: 'the story map',
   page: 'the Story UI',
 }

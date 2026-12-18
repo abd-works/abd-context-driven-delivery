@@ -93,6 +93,14 @@ export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientG
     return state ? new StoryMapClient(api, state) : null
   }
 
+  // The story map in file, the one a page's link names. The read names the pages the map's cards and lanes are shown on,
+  // which for a map read by its file are pages of its own, named for the file by the session, so it answers the cards
+  // open and the lanes folded on that file with the map, and opening the page makes no call more.
+  static async ofFile(api: CddApi, file: string): Promise<StoryMapClient | null> {
+    const shown = await StoryMapClientGenerated.named(api, file).show([MAP_PAGES.cards, MAP_PAGES.lanes])
+    return shown ? new StoryMapClient(api, shown.toJSON(), file) : null
+  }
+
   // A node added through graph.batch with the edit its parent's own generated edits add it with, by its kind, shown
   // where it was added at once, as every edit is, and drawn where the graph's answer names it, from Python's own read of
   // the node made (the base's addedAs, web/stories-on-the-map.ts shownMade). A
