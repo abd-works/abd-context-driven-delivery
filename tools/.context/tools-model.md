@@ -551,6 +551,7 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 	// the pointer stands on a human step, or a [review summary] step is not ticked
 + are_all_done: bool
 	// there are steps and every one is done
++ is_under_way: bool
 ----
 + done(number: int)
 	// a human step not done is the person's, refused with HumanStepIsThePersons

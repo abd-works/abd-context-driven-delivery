@@ -196,10 +196,13 @@ function promptQueueTools(prompts: Prompt[]) {
       const bots = [...new Set(prompts.flatMap(prompt => (prompt.robot && prompt.robot !== 'lead' && !paused.includes(prompt.robot) ? [prompt.robot] : [])))]
       const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_to_do)
       const lead = next('lead')
-      const working = bots.filter(bot => next(bot) !== undefined && next(bot)!.id === handed[bot.toLowerCase()])
+      // As Bot.is_working: the handed card is the bot's card to work, or a later card of it with a step under way.
+      const isWorked = (prompt: Prompt | undefined, first: Prompt | undefined) => prompt !== undefined && answered(prompt).is_to_do && (prompt.id === first?.id || (prompt.steps ?? []).some(step => step.state !== 'pending'))
+      const worked = (bot: string) => prompts.find(prompt => prompt.robot === bot && prompt.id === handed[bot.toLowerCase()])
+      const working = bots.filter(bot => isWorked(worked(bot), next(bot)))
       const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
       const room = unassigned.length ? 0 : Math.max(0, 6 - working.length)
-      const isLeadWorking = lead !== undefined && lead.id === handed.lead
+      const isLeadWorking = isWorked(worked('lead'), lead)
       const cards = free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text, ...strategyHanded(next(bot)!, prompts), ...(sessionPerRobot.isOn ? sessionPerRobot.sessions[bot] ?? {} : {}) }))
       return { unassigned, working: isLeadWorking ? [...working, 'lead'] : working, cards, lead: lead && !isLeadWorking ? { id: lead.id, text: lead.text } : null }
     },

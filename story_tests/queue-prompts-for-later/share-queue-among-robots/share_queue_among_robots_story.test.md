@@ -212,6 +212,19 @@ Evidence: plugin tests "a robot whose sub-agent is known is handed its next card
 *Then* the queue still remembers s1 as ++Bolt++'s, and keeps r1 as the reviewer of card b  
   *And* the next hand-out sends "Fix the flaky spec" to s1, and a message this chat sends r1 naming card b leaves s1 as ++Bolt++'s
 
+#### Scenario: Hand nothing to a robot still working a later card of its own
+
+*Given* sub-agent mode is on and the queue plays, ++Bolt++ holding ++Run the unit tier++ (b) and then "Fix the flaky spec" (d), both still to do  
+  *And* ++Bolt++ was last handed "Fix the flaky spec" (d), whose fix ends ++Run the unit tier++ too, and has its steps under way  
+*When* a turn ends  
+*Then* ++Bolt++ is counted as working and is handed no card, not ++Run the unit tier++ either
+
+#### Scenario: Hand a robot an earlier card opened again when its later card has no step under way
+
+*Given* sub-agent mode is on and the queue plays, ++Sparky++ last handed "Validate them" (c), no step of it under way, and ++Write the scenarios++ (a) opened again before it  
+*When* a turn ends  
+*Then* ++Sparky++ is handed ++Write the scenarios++
+
 ## Story: Keep Sub-Agent Mode As Set
 
 Built 2026-12-09 (card 8269e320b20c): sub-agent mode is kept in the chat's queue file beside whether the queue is on, so nothing but the person's press changes it. Evidence: `tools/prompt_queue/prompt_queue_spec.py` "that the person switches sub-agent mode off", and plugin tests "switching the queue on leaves sub-agent mode as the person set it", "a chat whose queue keeps sub-agent mode off sends no robot rules, as after a plugin reload", "switching sub-agent mode off keeps it off on the cdd server" and "switching sub-agent mode off leaves every card on its robot".

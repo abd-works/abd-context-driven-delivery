@@ -748,6 +748,12 @@ class ItemSteps:
         return self.is_at_human_step or self.awaits_review_tick
 
     @property
+    def is_under_way(self) -> bool:
+        """Whether its agent has started on them: a step is under way or done. Steps a card opened again with start
+        over, none of them under way."""
+        return any(step["state"] != "pending" for step in self._steps)
+
+    @property
     def are_all_done(self) -> bool:
         """Whether there are steps and every one of them is done."""
         return bool(self._steps) and all(step["state"] == "done" for step in self._steps)
@@ -1667,8 +1673,13 @@ class Bot:
 
     def is_working(self, handed: str) -> bool:
         """Whether its robot still works the item whose id is handed, the card it was last handed: that card is still
-        its card to work. A robot whose handed card is done, or waits now, is free for its next card."""
-        return bool(handed) and self.next_item is not None and self.next_item.id == handed
+        its card to work, or a later card of it whose steps the robot has under way, as when it works first the card
+        whose fix ends an earlier one (card f5dea62f584c). A later handed card with no step under way leaves the robot
+        free, so an earlier card opened again is handed to it; so does a handed card done, waiting now, or no longer
+        its own."""
+        worked = next((item for item in self.items if item.id == handed and item.is_to_do), None) if handed else None
+        first = self.next_item
+        return worked is not None and (first is not None and worked.id == first.id or worked.steps.is_under_way)
 
     @mcp
     @agent_tool

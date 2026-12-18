@@ -688,6 +688,15 @@ with describe(Queue):
             first = self.queue.prompts[0].id
             expect(self.queue.hand_out({"bolt": first})).to(equal({"unassigned": [], "working": ["Bolt"], "cards": [], "lead": None, "without_session": [], "paused": []}))
 
+        with it("passes over a bot still working a later card it was handed, its steps under way, not handing it its first card again"):
+            later = self.queue.prompts[1].id
+            self.queue.item(later).set_steps([{"text": "Fix the flaky spec", "state": "in_progress"}])
+            expect(self.queue.hand_out({"Bolt": later})).to(equal({"unassigned": [], "working": ["Bolt"], "cards": [], "lead": None, "without_session": [], "paused": []}))
+
+        with it("hands a bot its first card, as one opened again, while the later card it was handed has no step under way"):
+            later = self.queue.prompts[1].id
+            expect([card["text"] for card in self.queue.hand_out({"Bolt": later})["cards"]]).to(equal(["Write the scenarios"]))
+
         with it("hands a bot whose handed card is done its next card"):
             first = self.queue.prompts[0].id
             self.queue.item(first).done()
