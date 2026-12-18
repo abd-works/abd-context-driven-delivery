@@ -3,11 +3,11 @@ import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
-from expects import equal, expect, raise_error
+from expects import be_below_or_equal, equal, expect, raise_error, start_with
 from mamba import after, before, context, description, it
 
 from harness.graph.change_log import ChangeLog, NodeChange
-from harness.graph.open_nodes import OpenNode, OpenNodesUnreadable, PageNameRefused, PagesOpenNodes, page_of_file
+from harness.graph.open_nodes import PAGE_OF_FILE_LONGEST, OpenNode, OpenNodesUnreadable, PageNameRefused, PagesOpenNodes, page_of_file
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 MAP = ".context/story-map.md"
@@ -169,9 +169,41 @@ with description("the nodes one page of a session shows open"):
             _edit(self.log, "orders", "rename", {"name": "Purchases"})
             expect(self.pages.of("story-ui-lanes").closed_entries).to(equal(["unassigned"]))
 
+    # Card cb64efdd777e, the second judging's fault B: a page named by the file's name cut to letters, digits and dashes
+    # put two files on one page, and one file named two ways on two.
     with context("with a root read by its file"):
         with it("should name a page of its own for the file, apart from the page of the root the session opens"):
-            expect(page_of_file("story-ui-lanes", ".context/Story Map.md")).to(equal("story-ui-lanes--context-story-map-md"))
+            expect(page_of_file("story-ui-lanes", ".context/Story Map.md", self.folder)).to(start_with("story-ui-lanes--context-story-map-md-"))
+
+        with it("should name a page a page's name may be, so the session keeps it"):
+            expect(PagesOpenNodes(self.folder, self.log).of(page_of_file("story-ui-lanes", ".context/Story Map.md", self.folder)).open_nodes).to(equal([]))
+
+        with it("should name two files whose names differ only in a dash and an underscore apart"):
+            expect(page_of_file("story-ui", "a_b.md", self.folder)).not_to(equal(page_of_file("story-ui", "a-b.md", self.folder)))
+
+        with it("should name two files whose names differ only in case apart, as a file system that tells case apart keeps them"):
+            expect(page_of_file("story-ui", "maps/Foo.md", self.folder)).not_to(equal(page_of_file("story-ui", "maps/foo.md", self.folder)))
+
+        with it("should name one file named in another case the same, on a file system that does not tell case apart"):
+            (self.folder / "Map.md").write_text("", encoding="utf-8")
+            same_file = (self.folder / "map.md").exists()
+            expect(page_of_file("story-ui", "map.md", self.folder) == page_of_file("story-ui", "Map.md", self.folder)).to(equal(same_file))
+
+        with it("should name one file the same whether it is named from the project or by its whole path"):
+            expect(page_of_file("story-ui", ".context/story-map.md", self.folder)).to(equal(page_of_file("story-ui", str(self.folder / ".context" / "story-map.md"), self.folder)))
+
+        with it("should name one file the same whichever way its slashes lean"):
+            expect(page_of_file("story-ui", ".context\\story-map.md", self.folder)).to(equal(page_of_file("story-ui", ".context/story-map.md", self.folder)))
+
+        with context("that lies very deep"):
+            with before.each:
+                self.deep = "/".join(["a-folder-with-a-long-name"] * 20)
+
+            with it("should name a page short enough for a file name on Windows"):
+                expect(len(page_of_file("story-ui-lanes", f"{self.deep}/story-map.md", self.folder))).to(be_below_or_equal(PAGE_OF_FILE_LONGEST))
+
+            with it("should name it apart from a file beside it"):
+                expect(page_of_file("story-ui", f"{self.deep}/story-map.md", self.folder)).not_to(equal(page_of_file("story-ui", f"{self.deep}/story-map-2.md", self.folder)))
 
     with context("with a page kept before it kept closed nodes"):
         with before.each:

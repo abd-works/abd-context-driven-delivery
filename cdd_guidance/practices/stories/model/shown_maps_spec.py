@@ -262,7 +262,7 @@ with description("the story map the Story UI polls"):
             expect([held.closed_entries for held in self.shown.pages_open_nodes]).to(equal([[], ["unassigned"]]))
 
         with it("should answer a map read by its file on pages of its own, named for its file"):
-            expect([held.page for held in self.by_file_before.pages_open_nodes]).to(equal([page_of_file("story-ui", _MAP_FILE), page_of_file("story-ui-lanes", _MAP_FILE)]))
+            expect([held.page for held in self.by_file_before.pages_open_nodes]).to(equal([page_of_file("story-ui", _MAP_FILE, self.project.root), page_of_file("story-ui-lanes", _MAP_FILE, self.project.root)]))
 
         with it("should keep the lanes folded on a map read by its file apart from the session's map, which holds none of them"):
             expect([[held.closed_node_ids for held in self.by_file_before.pages_open_nodes], [held.closed_node_ids for held in self.by_file.pages_open_nodes]]).to(equal([[[], []], [[], [self.node_id]]]))

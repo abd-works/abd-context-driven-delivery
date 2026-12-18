@@ -3,6 +3,7 @@ change log."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -27,12 +28,41 @@ GROUP_IN_PATH = "/@"
 # What sets a root's file apart in the name of the page a root read by its file is shown on (``page_of_file``).
 FILE_IN_PAGE = "--"
 
+# The longest a page named for a file may be, ".json" left out, so the file it is kept in stays well inside a Windows
+# path: the session's work folder, open-nodes, and this.
+PAGE_OF_FILE_LONGEST = 80
 
-def page_of_file(page: str, file: str) -> str:
-    """The page a root read by its file is shown on, as page is for the root the session opens: page named for file, in
-    the letters, digits and dashes a page's name holds, such as ``story-ui-lanes--context-story-map-md`` for the lanes of
-    ``.context/story-map.md``, so a root read by its file keeps its open nodes apart from the session's own root's."""
-    return f"{page}{FILE_IN_PAGE}{re.sub(r'[^a-z0-9]+', '-', file.lower()).strip('-')}"
+# How many hexadecimal digits of the hash of a file's path end the name of its page (``page_of_file``): 64 bits, so two
+# files of one project never share a page.
+FILE_HASH_DIGITS = 16
+
+
+def page_of_file(page: str, file: str, project: Path) -> str:
+    """The page a root read by its file is shown on, as page is for the root the session opens: page, then the end of
+    file's path from project's top in the letters, digits and dashes a page's name holds, for a person to read, then a
+    hash of that path, such as ``story-ui-lanes--context-story-map-md-<16 digits>`` for the lanes of
+    ``.context/story-map.md``. So a root read by its file keeps its open nodes apart from the session's own root's, two
+    files never share a page, such as ``a_b.md`` and ``a-b.md``, or ``Foo.md`` and ``foo.md`` where the file system keeps
+    them apart, and one file named from the top or by its whole path, with either slash, always gets the same one. The
+    name stays within PAGE_OF_FILE_LONGEST, however deep the file lies. The hash only names the file the page is kept in;
+    it joins no nodes."""
+    named = _named_from_top(file, project)
+    digest = hashlib.sha256(named.encode("utf-8")).hexdigest()[:FILE_HASH_DIGITS]
+    room = PAGE_OF_FILE_LONGEST - len(page) - len(FILE_IN_PAGE) - len(digest) - 1
+    readable = re.sub(r"[^a-z0-9]+", "-", named.lower()).strip("-")[-room:].strip("-") if room > 0 else ""
+    return f"{page}{FILE_IN_PAGE}{readable}-{digest}" if readable else f"{page}{FILE_IN_PAGE}{digest}"
+
+
+def _named_from_top(file: str, project: Path) -> str:
+    """file as one path from project's top, with forward slashes and each name in the case the file system has it: a
+    relative path read from project's top, an absolute one as it is; a file outside project keeps its whole path."""
+    top = project.resolve()
+    path = Path(file.replace("\\", "/"))
+    whole = (path if path.is_absolute() else top / path).resolve()
+    try:
+        return whole.relative_to(top).as_posix()
+    except ValueError:
+        return whole.as_posix()
 
 
 @data_fields

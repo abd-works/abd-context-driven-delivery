@@ -5030,7 +5030,7 @@ class StoryMap(StoryNode, FormatAdapter):
         shown = self.opened.shown_with_hand_edits()
         if not pages:
             return shown
-        return shown.shown_on(call.session.pages_kept_nodes([page_of_file(page, shown.file) for page in pages]))
+        return shown.shown_on(call.session.pages_kept_nodes([page_of_file(page, shown.file, call.session.checkout.root) for page in pages]))
 
     @mcp
     @agent_tool
