@@ -60,6 +60,9 @@ const sentCards = atom({ plugin: 'prompt-queue', key: 'sentCards' } as const, {}
 const askedToAssign = atom({ plugin: 'prompt-queue', key: 'askedToAssign' } as const, '')
 /** Each robot's sub-agent id, from this chat's Agent call that started it, so its next card is sent to that sub-agent. */
 const robotAgents = atom({ plugin: 'prompt-queue', key: 'robotAgents' } as const, {} as Record<string, string>)
+/** Each reviewed card's reviewer, the sub-agent this chat started as the hand-out asks a reviewer to be started, by the
+ * card's id: a reviewer is no robot, so neither its start nor a message to it is taken for the card's robot. */
+const cardReviewers = atom({ plugin: 'prompt-queue', key: 'cardReviewers' } as const, {} as Record<string, string>)
 /** The robot cards this chat was asked to have reviewed, so each is reviewed once. */
 const reviewAsked = atom({ plugin: 'prompt-queue', key: 'reviewAsked' } as const, [] as string[])
 /** The robots the person stopped, their sub-agent's turn interrupted or this chat's TaskStop naming it: no longer meant
@@ -2293,6 +2296,10 @@ function isRobotDescribed(description: string, robot: string): boolean {
  * sub-agent's id, so the robot's cards and the Claude pane's background task always name the same work. A sub-agent
  * for no robot starts as it was asked. */
 export async function startRobotAgent($: EngineInterface, spawn: AgentSpawnInput, next: (spawn: AgentSpawnInput) => Promise<AgentSpawnResult>): Promise<AgentSpawnResult> {
+  const reviewed = reviewedCardOf(spawn)
+  if (reviewed !== undefined) {
+    return startReviewer($, reviewed, spawn, next)
+  }
   const robot = (await isQueueOn($)) ? await robotOfSpawn($, spawn) : undefined
   if (robot === undefined) {
     return next(spawn)
@@ -2310,6 +2317,33 @@ export async function startRobotAgent($: EngineInterface, spawn: AgentSpawnInput
     await keepRobotKind($, robot, spawn)
   }
   return started
+}
+
+/** A card's reviewer this chat starts, as the queue's words ask ("Robot finished a card"): its description "Reviewer:
+ * card <id>" or its prompt starting "Review the commits of card [<id>]". A reviewer started as a robot agent, its prompt
+ * naming the card, was taken for the card's robot, and the next hand-out sent it the robot's next card (card
+ * f5dea62f584c). */
+const REVIEWER_DESCRIBED = /^\s*reviewer:\s*card\s+\[?([^\]\s]+)\]?/i
+const REVIEW_PROMPTED = /^\s*review the commits of card \[([^\]\s]+)\]/i
+
+/** The card a sub-agent is started to review, by its description or its prompt; none for any other sub-agent. */
+function reviewedCardOf(spawn: AgentSpawnInput): string | undefined {
+  return REVIEWER_DESCRIBED.exec(spawn.description)?.[1] ?? REVIEW_PROMPTED.exec(spawn.prompt)?.[1]
+}
+
+/** Start card's reviewer as this chat asked, and keep it as that card's reviewer, never as a robot. */
+async function startReviewer($: EngineInterface, card: string, spawn: AgentSpawnInput, next: (spawn: AgentSpawnInput) => Promise<AgentSpawnResult>): Promise<AgentSpawnResult> {
+  const started = await next(spawn)
+  if ('agentId' in started && started.agentId !== undefined) {
+    const agentId = started.agentId
+    await update($, cardReviewers, reviewers => ({ ...reviewers, [card]: agentId }))
+  }
+  return started
+}
+
+/** Whether agentId is a card's reviewer this chat started. */
+async function isReviewer($: EngineInterface, agentId: string): Promise<boolean> {
+  return Object.values(await read($, cardReviewers)).includes(agentId)
 }
 
 /** The kind of robot each robot agent is, by the agent's name, as the hand-out starts a robot as one of them. */
@@ -2368,7 +2402,7 @@ export async function followRobotMessage($: EngineInterface, call: Record<string
     return
   }
   const known = await robotOfAgent($, to)
-  const robot = known ?? (SUB_AGENT_ID.test(to) ? await robotOfCardNamedIn($, call.message) : undefined)
+  const robot = known ?? (SUB_AGENT_ID.test(to) && !(await isReviewer($, to)) ? await robotOfCardNamedIn($, call.message) : undefined)
   if (robot === undefined) {
     return
   }
