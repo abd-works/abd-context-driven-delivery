@@ -4,6 +4,30 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 
 ## The architecture is mandatory
 
+**The layers, in order** (the person, 2026-12-18: "show the layers in the instriucitns pelase soimple a--> b_> c"). Each layer talks only to the one beside it; a change goes in the layer that owns it.
+
+A call from a page to the domain, and the answer back the same way:
+
+```
+page (draws only) --> generated view --> generated client (browser) --> generated route (server) --> generated adapter (server) --> MCP tool --> Python domain class --> knowledge graph
+```
+
+A practice node on a page, each view built on the one after it:
+
+```
+the page's own drawing --> the node's generated view --> the practice's generated base view --> the base node view (reads the node, sends each edit, says Saving and Saved) --> generated client and its edits --> graph.batch --> the node's Python class --> change log --> every format's file
+```
+
+A practice file into the graph, and back out:
+
+```
+file (markdown, drawio, whiteboard, code) --> practice formats --> practice model --> graph reading --> knowledge graph --> views, renders, validate
+```
+
+- Rules, decisions and state live in the Python domain class and the graph, never to the left of the MCP tool.
+- Everything named "generated" is written by the installer from the Python; change the Python or the installer's template, then install, never the generated copy.
+- A page skips no layer: no tool called by name, no file parsed, no path built, no state kept that Python holds.
+
 - **Every fix in this repository follows CDD and must use the CDD architecture** (the person, 2026-12-16). No exception for a small fix, a test or a review follow-up: work it through CDD in its strategy's order (the story and scenario first, then the failing story test, then the code, with node tools for model and context changes), and build every piece of code and every test on the CDD architecture below, whose overlay is chosen on this repository's tickets.
 - **The whole architecture:** `cdd_guidance/patterns/cdd_architecture/cdd_architecture.md` (Components and Edges, One way to load, save, and render, Reaching the domain from outside Python, Shared rules) and its drawing `cdd_architecture.drawio`. See it as nodes with the `cdd_architecture` graph overlay. A change that does not fit it goes to the lead as a design question. It is chosen as an overlay on this repository's tickets (`ticket.overlay_choices`), so its rules (`.claude/rules/patterns/cdd-architecture.md`) bind every piece of code and every test you write: name the components your change touches before you write it.
 - **Read the architecture before every card, not once a session** (the person, 2026-12-18: "clealry cdd archiecutre is getting massivly ignored ... strict isntriucotmns to read before every item"). Before the first step of each card, open `cdd_guidance/patterns/cdd_architecture/cdd_architecture.md` and read at least Components, Edges, Reaching the domain from outside Python, Generated views, Node edits are drawn at once, Modelling an application's views, State stays behind the tool, and the Shared rules; nothing injects it for you, so a card started without reading it is built from memory of the old code. Start your report with one line naming the sections you read and the components your change touches; a report without that line is sent back.
