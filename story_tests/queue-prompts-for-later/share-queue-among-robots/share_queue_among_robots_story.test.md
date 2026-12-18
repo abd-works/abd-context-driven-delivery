@@ -205,6 +205,13 @@ Built 2026-11-24 (commit b123d6925).
 
 Evidence: plugin tests "a robot whose sub-agent is known is handed its next card by that sub-agent's id" and "a robot is handed out under the name it goes by, so this chat can message it by name".
 
+#### Scenario: Keep a card's reviewer apart from the card's robot
+
+*Given* sub-agent mode is on, ++Bolt++ holding ++Run the unit tier++ (b) and then "Fix the flaky spec" (d), the queue remembering sub-agent s1 as ++Bolt++'s  
+*When* this chat starts a robot agent described as "Reviewer: card b" with the prompt "Review the commits of card [b]", as the queue asks for a finished card, and it starts as sub-agent r1  
+*Then* the queue still remembers s1 as ++Bolt++'s, and keeps r1 as the reviewer of card b  
+  *And* the next hand-out sends "Fix the flaky spec" to s1, and a message this chat sends r1 naming card b leaves s1 as ++Bolt++'s
+
 ## Story: Keep Sub-Agent Mode As Set
 
 Built 2026-12-09 (card 8269e320b20c): sub-agent mode is kept in the chat's queue file beside whether the queue is on, so nothing but the person's press changes it. Evidence: `tools/prompt_queue/prompt_queue_spec.py` "that the person switches sub-agent mode off", and plugin tests "switching the queue on leaves sub-agent mode as the person set it", "a chat whose queue keeps sub-agent mode off sends no robot rules, as after a plugin reload", "switching sub-agent mode off keeps it off on the cdd server" and "switching sub-agent mode off leaves every card on its robot".
