@@ -10,6 +10,35 @@ import { FocusButton, FoldButton, ResizeHandle, UPWARDS } from './row-buttons';
 // Where a piece sits in the grid: its row and its column, as CSS grid places them.
 export type GridPlace = { gridRow: number; gridColumn: string | number | undefined };
 
+// The story cards' columns of the grid: a story's cell, in the spine or an increment, at its column, cut off when titles
+// are hugged or its column was sized, with the handle that sizes it; and, where an increment is folded up, the width
+// each story it hides keeps, so the map keeps its width and stays where it was scrolled to. A column the person dragged
+// to a width, or sized to the titles above it, keeps its width without one.
+export function storyColumns({ storyCol, widths, hugTitles, setWidth }: {
+  storyCol: ReadonlyMap<string, number>;
+  widths: ReadonlyMap<string, number>;
+  hugTitles: boolean;
+  setWidth: (id: string, width: number) => void;
+}) {
+  const cell = (story: { read_path: string; name: string }, rowType: string, gridRow: number, card: ReactNode, lane = '') => (
+    <StoryCell
+      key={story.read_path}
+      name={story.name}
+      rowType={rowType}
+      place={{ gridRow, gridColumn: storyCol.get(story.read_path) }}
+      clipped={hugTitles || widths.has(story.read_path)}
+      lane={lane}
+      onResize={(width) => setWidth(story.read_path, width)}
+    >
+      {card}
+    </StoryCell>
+  );
+  const keptWidths = (stories: { read_path: string }[], gridRow: number) => (hugTitles ? [] : stories
+    .filter((story) => storyCol.has(story.read_path) && !widths.has(story.read_path))
+    .map((story) => <KeptColumnWidth key={`kept-width-${story.read_path}`} place={{ gridRow, gridColumn: storyCol.get(story.read_path) }} />));
+  return { cell, keptWidths };
+}
+
 // The grid: columns sized by columns, every story card storyWidth wide, narrowed to the titles while hugTitles; drop is
 // what the grid does while something is dragged over it.
 export function HierarchyGrid({ gridRef, columns, hugTitles, storyWidth, drop, children }: {

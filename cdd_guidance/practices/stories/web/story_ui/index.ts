@@ -41,7 +41,7 @@ export {
   type DragVisualControls,
   type DropEdge,
 } from './drag-visuals'
-export { colTemplate, computeColumnLayout, useStickySubEpicRow, type ColumnLayout } from './column-layout'
+export { colTemplate, computeColumnLayout, hierarchyRows, useStickySubEpicRow, type ColumnLayout, type HierarchyRows } from './column-layout'
 export { EpicLaneControls, EpicLaneShown, LANE_KINDS, LaneNameField, type LaneKind } from './epic-lane'
 export { FormatBadges, type FormatBadge } from './format-badges'
 export { useCanvasPanning, type CanvasPanning } from './canvas-panning'
@@ -54,8 +54,7 @@ export {
   HierarchyGrid,
   IncrementBand,
   IncrementCardsBand,
-  KeptColumnWidth,
-  StoryCell,
+  storyColumns,
   UnassignedLabel,
   type GridPlace,
 } from './hierarchy-grid'

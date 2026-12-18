@@ -107,6 +107,42 @@ export function computeColumnLayout(epics: EpicData[], preview: DragPreview, fol
   return new ColumnLayoutBuilder(epics, preview, folded).laidOut();
 }
 
+// The grid row each part of the map is drawn in, counted from one:
+//   epics, then the sub-epics; a sub-epic nested under another in the row under it, and every row below moved down by
+//   one for each such level;
+//   the story cards no increment delivers (the spine); in the Increments view the Unassigned increment's name bar comes
+//   first, its cards under it, as every increment's cards stand under its name bar;
+//   then each increment's name bar and its cards, and last the button that adds an increment.
+export interface HierarchyRows {
+  epics: number;
+  subEpics: number;
+  // The rows of sub-epics nested under another sub-epic, each with its own row buttons.
+  nestedRows: number;
+  subEpicOf(sub: EpicData): number;
+  unassignedLabel: number;
+  spine: number;
+  incrementLabel(index: number): number;
+  incrementCards(index: number): number;
+  addIncrement(count: number): number;
+}
+
+export function hierarchyRows(layout: ColumnLayout, showIncrements: boolean): HierarchyRows {
+  const epics = 1;
+  const subEpics = 2;
+  const nestedRows = layout.subEpicRows - 1;
+  return {
+    epics,
+    subEpics,
+    nestedRows,
+    subEpicOf: (sub) => subEpics + (layout.subEpicRow.get(sub.read_path) ?? 1) - 1,
+    unassignedLabel: 3 + nestedRows,
+    spine: (showIncrements ? 4 : 3) + nestedRows,
+    incrementLabel: (index) => 5 + nestedRows + 2 * index,
+    incrementCards: (index) => 5 + nestedRows + 2 * index + 1,
+    addIncrement: (count) => 5 + nestedRows + 2 * count,
+  };
+}
+
 // The grid's columns: text-fit, so expanding a story grows its column, except where the person dragged a node to a
 // width. A story's own width wins over its sub-epic's, and a sub-epic's over its epic's, which share it out evenly.
 export function colTemplate(layout: ColumnLayout, widths: ReadonlyMap<string, number>): string {
