@@ -93,6 +93,20 @@ with description("a scenario that only a Python story test writes") as self:
             with it("should say it in both"):
                 expect([self.project.text_of(TEST), self.project.text_of(SCENARIOS_FILE)]).to(equal([text.replace("shares the board", "lends the board") for text in self.texts]))
 
+    # From the fourth judge of card 5257b958bc64: a scenario added before another was put in the scenarios file at its
+    # place, and in the story test after the story's last block.
+    with context("that is added to its story before the scenario a story test writes first"):
+        with before.all:
+            self.project = project_of(**{TEST: TEXT})
+            self.project.call_from_chat("story.new_scenario", file=SCENARIOS_FILE, read_path=STORY, name="Wrap a board", before=SCENARIO)
+            self.test = self.project.text_of(TEST)
+
+        with it("should be put in the story test just before that scenario's block"):
+            expect(self.test.index('scenario("Wrap a board")') < self.test.index('scenario("Open a board")')).to(equal(True))
+
+        with it("should leave nothing waiting"):
+            expect([self.project.synch(), self.project.python_failure]).to(equal([[], ""]))
+
     with context("that is added to a story with no scenarios file"):
         with before.all:
             self.project = BoardsProject({MAP_FILE: FILES[MAP_FILE], TEST: TEXT}, shown_first=MAP_FILE)

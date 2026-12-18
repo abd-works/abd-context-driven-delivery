@@ -23,7 +23,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ChildMade, ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
-from harness.graph.declared_tools import AddedBy, Needed
+from harness.graph.declared_tools import PLACING, AddedBy, Needed
 from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.field_text import FieldText
@@ -923,6 +923,14 @@ class StoryNode(PersistentNode, ABC):
         """Where each part of its block, lines, is written in a story test, as adapter reads the block; none for a kind
         whose format reads no block."""
         return []
+
+    def placed_in_code(self, format: str) -> bool:
+        """Write its add at a place in each story test of format that writes it: its block, put in after the last of
+        its siblings', moved before the block of the first sibling after it the story test writes, as a move before
+        writes it (``moved_in_code``), from the blocks the graph holds for it and those siblings now."""
+        siblings = self.parent.holding(self)
+        self._blocks_before = self._code_blocks_of(siblings[siblings.index(self):])
+        return self.moved_in_code(format)
 
     def moved_in_code(self, format: str) -> bool:
         """Write its move in each story test of format that writes it: the block of its parent there rendered through
@@ -4281,8 +4289,11 @@ class Story(Grounded):
         if change.operation == "new_example" or change.operation in _COLUMN_EDITS:
             return self.examples_written_in_code(format)
         if change.operation == "new_scenario":
+            # Put in after the story's last block, then, for an add given a place, moved before the block of the sibling
+            # it went before, as a move before writes it, so each story test holds the scenarios in the scenarios file's order.
             path = f"{self.read_path}/{Name(change.arguments.get('name', '')).kebab}"
-            return self._scenario_written_in_code(format, self._scenario_added_at(path, change))
+            added = self._scenario_added_at(path, change)
+            return self._scenario_written_in_code(format, added) and (not change.arguments.get(PLACING) or added.placed_in_code(format))
         if change.operation == "write_missing_scenarios":
             return all([self._missing_put_in_code(format, scenario) for scenario in self.scenarios if not scenario.tested_apart_from(format)])
         return super().code_edit_written(format, change)
