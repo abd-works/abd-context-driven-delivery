@@ -136,7 +136,7 @@ describe('the nodes a page synced with other panes opens and closes', () => {
   }
   const syncedPage = (kept = session()) => {
     const { shared, sharer } = sharing()
-    const page = new PageOpenNodes('library', () => kept, () => undefined, PAUSE, () => sharer)
+    const page = new PageOpenNodes('library', () => kept, () => undefined, PAUSE, () => sharer, PAUSE)
     page.answered(NOTHING_HELD)
     return { page, shared, kept }
   }
@@ -147,6 +147,19 @@ describe('the nodes a page synced with other panes opens and closes', () => {
     page.close(['epic'])
     await paused()
     expect([shared, kept.sent]).toEqual([[[['story'], ['epic']]], [['library', ['story'], ['epic']]]])
+  })
+
+  // Card 1fdf43015170, the judge's fault 4: a synced pane follows after the short pause of the sharing, not the session's
+  // longer one, so it is never seconds late; a burst such as Expand All is still handed on once.
+  it('should hand the panes a burst of opens once, after its own short pause, before the session is sent them', async () => {
+    const kept = session()
+    const { shared, sharer } = sharing()
+    const page = new PageOpenNodes('library', () => kept, () => undefined, 10_000, () => sharer, PAUSE)
+    page.answered(NOTHING_HELD)
+    page.open(['story'])
+    page.open(['epic'])
+    await paused()
+    expect([shared, kept.sent]).toEqual([[[['story', 'epic'], []]], []])
   })
 
   it('should hand on a node opened whose read kept it already, which the session is not sent again', async () => {

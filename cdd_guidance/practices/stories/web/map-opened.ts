@@ -222,6 +222,7 @@ export class MapOpenedKept {
     private readonly failed: TreeFailed,
     private readonly pause?: number,
     private readonly sharing?: OpenedSharing,
+    private readonly sharePause?: number,
   ) {}
 
   // was with the cards and folds the session keeps for map's pages laid over it, the first time a read answers them,
@@ -293,7 +294,7 @@ export class MapOpenedKept {
       if (openedOn.length || closedOn.length) sharing?.shareOpened(openedOn, closedOn)
     }
     const shared: OpenNodesShared | null = sharing ? { opened: handedOn } : null
-    return new PageOpenNodes(page, this.sentTo, this.failed, this.pause, () => shared)
+    return new PageOpenNodes(page, this.sentTo, this.failed, this.pause, () => shared, this.sharePause)
   }
 }
 

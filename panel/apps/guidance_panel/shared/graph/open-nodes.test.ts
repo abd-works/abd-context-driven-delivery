@@ -28,7 +28,7 @@ function pageTree(reads: FakeReads, page = 'knowledge-graph', shared: [string[],
   const failed: string[] = [];
   const tree = NodeTree.fromPage<ChangedNodeData>(new PageSending<ExplorerTrees>(), { join: () => ({ leave: () => undefined }) } as never, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), 'the tree');
   const sharing = shared ? { opened: (opened: string[], closed: string[]) => void shared.push([opened, closed]) } : null;
-  const openNodes = new OpenNodesShown(page, () => tree, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), PAUSE, () => sharing);
+  const openNodes = new OpenNodesShown(page, () => tree, () => reads, (reason, doing) => failed.push(`${doing}: ${reason}`), PAUSE, () => sharing, PAUSE);
   tree.joinedBy({ wanted: () => READ_WITH, openNodes, readsWhole: async (reading) => void (await reading), shows: (trees: ExplorerTrees, _saving: Saving) => void (shown = trees) });
   return { tree, openNodes, failed, shown: () => shown };
 }

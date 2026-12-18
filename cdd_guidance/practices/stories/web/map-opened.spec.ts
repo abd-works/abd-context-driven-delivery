@@ -306,7 +306,7 @@ describe('the cards and folds of a story map shared with the panes synced with i
 
   it('should hand on a story card opened and an epic lane folded, as nodes opened and closed', async () => {
     const panes = sharing()
-    const opened = new MapOpenedKept(session, () => {}, PAUSE, panes)
+    const opened = new MapOpenedKept(session, () => {}, PAUSE, panes, PAUSE)
     const taken = opened.taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(null))!
     opened.sent(KEPT_MAP(), taken, taken.opening(['top/browse']).folding(['top']))
     await paused()
@@ -316,7 +316,7 @@ describe('the cards and folds of a story map shared with the panes synced with i
 
   it('should hand on neither an epic card opened nor an increment folded, which are no node opened or closed', async () => {
     const panes = sharing()
-    const opened = new MapOpenedKept(session, () => {}, PAUSE, panes)
+    const opened = new MapOpenedKept(session, () => {}, PAUSE, panes, PAUSE)
     const taken = opened.taken(KEPT_MAP(PAGES([], [])), NONE, leftInBrowser(null))!
     opened.sent(KEPT_MAP(), taken, taken.opening(['top']).folding(['increments/built']))
     await paused()

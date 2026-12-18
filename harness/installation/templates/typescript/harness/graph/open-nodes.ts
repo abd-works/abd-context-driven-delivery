@@ -28,13 +28,16 @@ export interface OpenNodesShared {
 
 // How long the person pauses, in milliseconds, before the nodes opened and closed since the last pause are sent together.
 const SEND_PAUSE = 2000;
+// How long the person pauses, in milliseconds, before the panes synced with the page are handed the nodes opened and
+// closed since: short, so a synced pane follows at once, and still one hand-over for a burst such as Expand All.
+const SHARE_PAUSE = 300;
 
 // The ids of the nodes the session keeps a page showing open and showing closed, and the keys of the entries that are
 // no node it keeps open and closed, none when the page keeps no such entry.
 export type OpenNodesHeldIds = { openNodeIds: string[]; closedNodeIds: string[]; openEntries?: string[]; closedEntries?: string[] };
 
 // The open and closed nodes and entries the session keeps for one page, as a read answers them for each page it named,
-// such as a whole root's read answering the pages its nodes are shown on (a story map's pages_open_nodes).
+// such as a whole root's read answering the pages its nodes are shown on (its pages_open_nodes).
 export type PageHeldData = { page: string; open_node_ids: string[]; closed_node_ids: string[]; open_entries: string[]; closed_entries: string[] };
 
 // What the session keeps one page showing, as a read answered it: under the page's name as the session gave it, which
@@ -52,13 +55,13 @@ export function heldOn(pages: readonly PageHeldData[], page: string): OpenNodesH
 
 // The nodes a page shows open and those it shows closed, by their ids, kept by the session for that page (OpenNodes,
 // Python), so a page opened again draws them as the person left them: what any tree of nodes a page shows keeps, an
-// explorer's (OpenNodesShown) or a whole root's, such as the story map's cards, closed until opened, and its lanes, open
-// until folded. A node kept neither open nor closed shows as its page draws it at first. The opens and closes since the
+// explorer's (OpenNodesShown) or a whole root's, whose nodes may show closed until opened or open until closed. A node kept neither open nor closed shows as its page draws it at first. The opens and closes since the
 // session was last told are sent together once the person pauses, never one call for each; until the session has said
 // the page's nodes, they are kept in the page alone, since what it says is laid under them. An entry the page shows that
-// is no node, such as the Story UI's band of stories no increment delivers, is kept the same way by the key the page
-// names it with. A page synced with other panes hands them its nodes opened and closed with the same pause (shared), and
-// shows those another pane opened and closed (followed) without sending them on, so two panes never answer each other.
+// is no node, such as a band of a tree that groups nodes under no node of its own, is kept the same way by the key the
+// page names it with. A page synced with other panes hands them its nodes opened and closed after a pause of their own,
+// shorter than the session's (shared), and shows those another pane opened and closed (followed) without sending them
+// on, so two panes never answer each other.
 export class PageOpenNodes {
   #open = new Set<string>();
   #closed = new Set<string>();
@@ -74,6 +77,7 @@ export class PageOpenNodes {
   readonly #sharedClosed = new Set<string>();
   readonly #followers = new Set<(opened: string[], closed: string[]) => void>();
   #sending: ReturnType<typeof setTimeout> | null = null;
+  #sharing: ReturnType<typeof setTimeout> | null = null;
   #isAnswered = false;
   readonly #listeners = new Set<() => void>();
   #version = 0;
@@ -85,6 +89,7 @@ export class PageOpenNodes {
     private readonly failed: TreeFailed,
     private readonly pause = SEND_PAUSE,
     private readonly sharing: () => OpenNodesShared | null = () => null,
+    private readonly sharePause = SHARE_PAUSE,
   ) {}
 
   // A number that changes each time a node opens or closes, for a view to draw again on.
@@ -127,7 +132,7 @@ export class PageOpenNodes {
       this.#closed.delete(nodeId);
       if (isKept) this.#closedSince.delete(nodeId);
       else this.#sends(this.#closedSince, this.#openedSince, nodeId);
-      this.#sends(this.#sharedClosed, this.#sharedOpened, nodeId);
+      this.#shares(this.#sharedClosed, this.#sharedOpened, nodeId);
     }
     this.changedInPage();
   }
@@ -138,7 +143,7 @@ export class PageOpenNodes {
       this.#open.delete(nodeId);
       this.#closed.add(nodeId);
       this.#sends(this.#openedSince, this.#closedSince, nodeId);
-      this.#sends(this.#sharedOpened, this.#sharedClosed, nodeId);
+      this.#shares(this.#sharedOpened, this.#sharedClosed, nodeId);
     }
     this.changedInPage();
   }
@@ -177,7 +182,7 @@ export class PageOpenNodes {
   }
 
   // The nodes shown closed now against those shown closed before, for a page whose nodes show open until closed, as a
-  // story map's lanes do: each closed since is closed and each opened since is opened, sent with the next pause.
+  // root's groups of nodes may: each closed since is closed and each opened since is opened, sent with the next pause.
   closedNow(before: Iterable<string>, now: Iterable<string>): void {
     const [closed, opened] = changedFrom(before, now);
     if (closed.length) this.close(closed);
@@ -205,6 +210,8 @@ export class PageOpenNodes {
   // which failed is told; true when nothing was left to send.
   keptNow(): Promise<boolean> {
     if (this.#sending) clearTimeout(this.#sending);
+    if (this.#sharing) clearTimeout(this.#sharing);
+    this.#share();
     return this.#send();
   }
 
@@ -235,9 +242,16 @@ export class PageOpenNodes {
     this.#sending ??= setTimeout(() => void this.#send(), this.pause);
   }
 
+  // nodeId undoes a change not handed to the synced panes yet (undone), or is to be handed them as one (kept), once the
+  // person pauses for the shorter pause of the sharing; nothing is handed on before the session has said this page's nodes.
+  #shares(undone: Set<string>, kept: Set<string>, nodeId: string): void {
+    if (!this.#isAnswered || undone.delete(nodeId)) return;
+    kept.add(nodeId);
+    this.#sharing ??= setTimeout(() => this.#share(), this.sharePause);
+  }
+
   async #send(): Promise<boolean> {
     this.#sending = null;
-    this.#share();
     const opened = [...this.#openedSince];
     const closed = [...this.#closedSince];
     const entriesOpened = [...this.#entriesOpenedSince];
@@ -257,6 +271,7 @@ export class PageOpenNodes {
 
   // Hands the panes synced with this page the nodes opened and closed since they were last handed them, once.
   #share(): void {
+    this.#sharing = null;
     const opened = [...this.#sharedOpened];
     const closed = [...this.#sharedClosed];
     this.#sharedOpened.clear();
@@ -296,8 +311,9 @@ export class OpenNodesShown {
     private readonly failed: TreeFailed,
     pause = SEND_PAUSE,
     sharing: () => OpenNodesShared | null = () => null,
+    sharePause = SHARE_PAUSE,
   ) {
-    this.#kept = new PageOpenNodes(page, sent, failed, pause, sharing);
+    this.#kept = new PageOpenNodes(page, sent, failed, pause, sharing, sharePause);
   }
 
   // A number that changes each time a node opens, closes or ends opening, for a view to draw again on.
