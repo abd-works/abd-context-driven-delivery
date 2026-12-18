@@ -71,9 +71,10 @@ export class FilesPage {
   // The page's one following of the session's graph (session.graph_changes_after), which every pane showing nodes joins,
   // so a node a chat edits changes in each pane showing it through one call held open.
   readonly changes: GraphChangesFollowed<ChangedNodeData>
-  // The page's tree of the session's graph, which the Knowledge Graph's pane joins while it shows (NodeTree.joinedBy): it
-  // lives on in the page while the pane is off, following the graph's changes, so the pane turned on again reads only
-  // what the edits it missed changed, never the trees whole.
+  // The page's tree of the session's graph, which the Knowledge Graph's pane joins while it shows (NodeTree.joinedBy), and
+  // the File Explorer's graph list shares while one read serves both (NodeTree.sharedBy): it lives on in the page while
+  // the pane is off, following the graph's changes, so the pane turned on again reads only what the edits it missed
+  // changed, never the trees whole.
   readonly tree: NodeTree<ChangedNodeData>
   readonly graph: FilesGraph
   // The nodes a person chose in any pane, which the Content Viewer shows in place of a whole file.
@@ -124,7 +125,7 @@ export class FilesPage {
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
     this.changes = new GraphChangesFollowed(() => this.session, (reason, doing) => this.notices.fail(reason, doing, { kind: 'graph_view' }), 'the Graph app')
     this.tree = NodeTree.fromPage<ChangedNodeData>(this.edits, this.changes, () => this.session, (reason, doing) => this.notices.fail(reason, doing, { kind: 'graph_view' }), "the Graph app's tree")
-    this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), fixSending, this.edits, this.changes)
+    this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), fixSending, this.edits, this.changes, this.tree)
     this.nodes = new ChosenNodes(this, showViewer, showEditor)
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)

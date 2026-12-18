@@ -1,6 +1,7 @@
 // The Files app's acceptance tests for its graph view, story by story as
 // story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md
 // writes them; what the session's graph answers is proved by the story tests of the Files app's stories under story_tests/.
+import type { Saving } from '@cdd/harness/graph/drawn-edits'
 import { fireEvent, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -481,12 +482,60 @@ describe('Filter Graph Like The File List', () => {
   })
 })
 
+// Card 17d7688e8ff0, step 6 part (2b): the graph list shares the page's tree while it wants what the Knowledge Graph
+// wants but for node types, and says Saving for its own edits alone.
+describe("Share The Knowledge Graph's Tree", () => {
+  describe("with checkout-flow's graph shown beside a Knowledge Graph wanting only epics of the same files", () => {
+    // The Knowledge Graph's pane as it joins the page's tree: the same files and patterns, epics only, saying what the
+    // tree's edits say beside it.
+    const knowledgeGraphOf = (page: FilesPage, said: Saving[]) => page.tree.joinedBy({
+      wanted: () => ({ filter: { types: ['Epic'] }, paths: page.graph.paths, answeredFor: '' }),
+      readsWhole: async reading => void (await reading),
+      shows: (_trees, saving) => void said.push(saving),
+    })
+
+    it('should read the trees once for both, for every node type', async () => {
+      const page = pageOf(new FakeFilesServer(), 'checkout-flow', LINK)
+      const joined = knowledgeGraphOf(page, [])
+      const stop = openedInPanel(page)
+      await settled()
+      page.showScope('session')
+      page.fileBar.show('graph')
+      await settled()
+      page.tree.wantChecked()
+      await settled()
+      const read = page.graph.tree === page.tree
+      stop()
+      joined.leave()
+      expect([read, (page.state.graph.trees ?? []).length > 0]).toEqual([true, true])
+    })
+
+    it('should say Saving for an edit the list sends in the list alone, never in the Knowledge Graph', async () => {
+      const page = pageOf(new FakeFilesServer(), 'checkout-flow', LINK)
+      const said: Saving[] = []
+      const joined = knowledgeGraphOf(page, said)
+      const stop = openedInPanel(page)
+      await settled()
+      page.showScope('session')
+      page.fileBar.show('graph')
+      await settled()
+      page.tree.wantChecked()
+      await settled()
+      void page.graph.sending.sent(trees => trees, () => new Promise(() => {}))
+      stop()
+      joined.leave()
+      expect([page.state.graph.saving.state, said.some(saving => saving.state === 'saving')]).toEqual(['saving', false])
+    })
+  })
+})
+
 describe('Read The Graph Again For Its Patterns', () => {
   describe("with checkout-flow's graph shown", () => {
     it('should read the graph again once another pattern is laid over it', async () => {
       const { page, server, stop } = await showingGraph()
       const before = server.posted('/graph-trees').length
-      page.graph.patternsChanged('lern_domain_driven')
+      page.graph.patternsShown('lern_domain_driven')
+      page.graph.checked()
       await settled()
       stop()
       expect(server.posted('/graph-trees')).toHaveLength(before + 1)
@@ -901,7 +950,7 @@ describe('Show A Graph Read That Failed', () => {
       const { page, stop } = await showingGraph(server)
       server.treesAnswer = LANE_FAILURE
       await page.graph.read()
-      await page.graph.edits.sent(trees => trees, async () => null)
+      await page.graph.sending.sent(trees => trees, async () => null)
       stop()
       expect([page.state.graph.trees, page.state.failures.map(shown => shown.failure)]).toEqual([[], [expect.stringContaining(LANE_FAILURE)]])
     })

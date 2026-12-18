@@ -97,7 +97,10 @@ const PANES: Record<string, (server: StoryMapServer) => Promise<ReactNode>> = {
   'File Explorer': async (server) => {
     const page = new FilesPage(server, linkTo('bookshop'), () => undefined, vi.fn())
     page.store.change(() => ({ isListing: false }))
-    page.graph.edits.read(new ExplorerTrees([entryOf(SELL_BOOKS)]), page.graph.edits.reading())
+    // The graph list shown, as a started page shows it: it joins the tree it shows (FilesGraph.follow).
+    page.fileBar.show('graph')
+    page.graph.follow()
+    page.graph.tree.drawn.read(new ExplorerTrees([entryOf(SELL_BOOKS)]), page.graph.tree.drawn.reading())
     return <section aria-label="File Explorer"><FilesGraphView page={page} /></section>
   },
   'Content Viewer': async (server) => {

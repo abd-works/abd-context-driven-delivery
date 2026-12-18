@@ -365,13 +365,19 @@ describe('Show Node Editor As Pane', () => {
     let tree: ExplorerTrees
     let treeSaving: Saving
 
-    beforeEach(() => {
+    let stopList = () => undefined as void
+
+    beforeEach(async () => {
       tree = new ExplorerTrees([entry])
       treeSaving = { state: 'idle' }
       new DrawnEdits(tree, (shown, saving) => { tree = shown; treeSaving = saving }, undefined, page.edits).joined()
-      page.graph.edits.joined()
-      page.graph.edits.read(new ExplorerTrees([entry]), page.graph.edits.reading())
+      page.fileBar.show('graph')
+      stopList = page.graph.follow()
+      await new Promise(settled => setTimeout(settled, 0))
+      page.graph.tree.drawn.read(new ExplorerTrees([entry]), page.graph.tree.drawn.reading())
     })
+
+    afterEach(() => stopList())
 
     it('should draw an edit made in the Node Editor at once in the tree and the graph list', () => {
       void page.nodes.editorSending.sent(removedAll, () => new Promise(() => {}))

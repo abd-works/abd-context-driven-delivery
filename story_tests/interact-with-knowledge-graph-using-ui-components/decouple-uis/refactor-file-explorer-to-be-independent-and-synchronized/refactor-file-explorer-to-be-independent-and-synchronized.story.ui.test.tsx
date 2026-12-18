@@ -38,6 +38,9 @@ async function graphListShown(hub: WindowsHub): Promise<FilesPage> {
   const page = new FilesPage(hub, linkTo('checkout-flow'), () => undefined, vi.fn())
   page.store.change(() => ({ isListing: false }))
   await page.sync.followNow()
+  // The graph list shown, as a started page shows it: it joins the tree it shows (FilesGraph.follow).
+  page.fileBar.show('graph')
+  page.graph.follow()
   render(<FilesGraphView page={page} />)
   await page.graph.read()
   fireEvent.click(await screen.findByRole('button', { name: 'Open Stories' }))

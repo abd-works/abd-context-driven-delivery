@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 
 import type { RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph'
 import { EditsSentThrough } from '@cdd/harness/graph/node-edits-views'
@@ -37,7 +37,7 @@ function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: Explo
   if (!kind || !BaseView) return <GraphRowLineView page={page} entry={entry} hasBelow={hasBelow} />
   const removedFromTrees: TreeDrawing = trees => trees.withRemoved(entry.node.node_id)
   return (
-    <EditsSentThrough sending={page.graph.edits} drawing={removedFromTrees}>
+    <EditsSentThrough sending={page.graph.sending} drawing={removedFromTrees}>
       <BaseView node={READ_WITH_THE_TREES} kind={kind.tools} read={() => page.graph.read()}>
         {edited => <GraphRowLineView page={page} entry={entry} hasBelow={hasBelow} removes={remover(page, entry, edited)} />}
       </BaseView>
@@ -76,7 +76,7 @@ function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage;
         <span className="tree-twist-spacer" />
       )}
       <NodeCommentView node={entry.node}>
-        <NodeNameView node={entry.node} editing={filesPageEditing(page, page.graph.edits)}>
+        <NodeNameView node={entry.node} editing={filesPageEditing(page, page.graph.sending)}>
         <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
           <KindMark label={entry.node.type_label} />
           <span className="node-name">{labelOf(entry)}</span>
@@ -239,11 +239,10 @@ function GraphFixAllView({ page }: { page: FilesPage }) {
 }
 
 // The file bar's graph view: Fix all, then the practice trees of the session's graph holding only the nodes of the files
-// the bar lists, each collapsed until a person opens it. The graph list joins the page's sending while it is shown, so
-// every edit the page makes is drawn on it, and leaves it once taken off the page.
+// the bar lists, each collapsed until a person opens it. The tree it shows draws every edit the page makes while the
+// list shows it, as the base decides (NodeTree).
 export function FilesGraphView({ page }: { page: FilesPage }) {
   const { graph } = useFilesState(page)
-  useEffect(() => page.graph.edits.joined(), [page])
   return (
     <>
       <GraphFixAllView page={page} />

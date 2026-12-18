@@ -67,6 +67,9 @@ class OneStoryServer implements CddApi {
 async function shown(server: OneStoryServer, caught: NodeEntered[] = []): Promise<FilesPage> {
   const page = new FilesPage(server, linkTo('checkout-flow'), () => undefined, vi.fn())
   page.store.change(() => ({ isListing: false }))
+  // The graph list shown, as a started page shows it: it joins the tree it shows (FilesGraph.follow).
+  page.fileBar.show('graph')
+  page.graph.follow()
   render(
     <EntriesCaughtBy onEntered={entered => caught.push(entered)}>
       <FilesGraphView page={page} />

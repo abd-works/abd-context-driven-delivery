@@ -15,7 +15,7 @@ import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { GraphView } from './graph/GraphView';
 import { failures } from './graph/graph-page';
 import type { BatchAnsweredData, ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
-import type { GuidanceSelectionData } from '@cdd/space/session/session';
+import type { FileEntryData, GuidanceSelectionData } from '@cdd/space/session/session';
 import { useFilesState } from '../shared/files/use-files-state';
 import { SourceView } from '../shared/source/SourceView';
 import type { Monaco } from '@monaco-editor/react';
@@ -30,18 +30,34 @@ const PAGE_FILES = ['src'];
 // The Knowledge Graph app beside the Content Viewer and the Node Editor, as the guidance page draws them: a node chosen
 // in the one shows in the others. showEditor stands for the page turning the Node Editor on.
 // isGraphOn stands for the Knowledge Graph's pane turned on or off, which PanesView draws only while it is on;
-// isPageFollowing for the page following the graph's changes for its tree, shown or not, as a started page does.
-function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', rulesCounted = '', rulesShown = true, paths = PAGE_FILES, showEditor = () => undefined, isGraphOn = true, isPageFollowing = false }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; rulesCounted?: string; rulesShown?: boolean; paths?: string[]; showEditor?: () => void; isGraphOn?: boolean; isPageFollowing?: boolean }) {
+// isPageFollowing for the page following the graph's changes for its tree, shown or not, as a started page does;
+// isListShown for the File Explorer's graph list shown beside it, listing the same files, as a started page shows it.
+function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', rulesCounted = '', rulesShown = true, paths = PAGE_FILES, showEditor = () => undefined, isGraphOn = true, isPageFollowing = false, isListShown = false }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; rulesCounted?: string; rulesShown?: boolean; paths?: string[]; showEditor?: () => void; isGraphOn?: boolean; isPageFollowing?: boolean; isListShown?: boolean }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, showEditor));
   useEffect(() => (isPageFollowing ? files.tree.followsChanges() : undefined), [files, isPageFollowing]);
+  // The patterns are set as the page draws, as useSessionFiles sets them, and the list checks them once drawn.
+  files.graph.patternsShown(patternsOn ?? '');
+  useEffect(() => files.graph.checked(), [files, patternsOn]);
+  // Beside the list, the Knowledge Graph reads the files the page lists, none until they are listed, as the page draws it.
+  useFilesState(files);
+  const graphPaths = isListShown ? files.graph.paths : paths;
+  useEffect(() => {
+    if (!isListShown) return undefined;
+    files.store.change(() => ({ isListing: false, entries: paths.map(listed) }));
+    files.fileBar.show('graph');
+    return files.graph.follow();
+  }, [files, isListShown]);
   return (
     <>
-      {isGraphOn && <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesCounted={rulesCounted} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} tree={files.tree} session={files.session} paths={paths} />}
+      {isGraphOn && <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesCounted={rulesCounted} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} tree={files.tree} session={files.session} paths={graphPaths} />}
       <ContentViewerPane page={files} />
       <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />
     </>
   );
 }
+
+// A file the page lists, there to read.
+const listed = (path: string): FileEntryData => ({ path, exists: true, is_changed: false, link: '', published_kind: '', published_name: '', format: '', fidelities: [], is_listed: true, is_in_changes: false, hidden_by_formats: [] });
 
 // A tree whose nodes no practice registered views for, so no entry offers edits.
 const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send(), places: new NodePlaces() } };
@@ -1572,6 +1588,34 @@ describe('the Knowledge Graph reading when the base decides', () => {
     await screen.findByText('Sign in');
     await new Promise((settled) => setTimeout(settled, 20));
     expect([calls.filter((call) => call.operation === 'graph_branch' || call.operation === 'graph_trees').map((call) => `${call.operation} ${call.body.node_id ?? ''}`.trim()), screen.queryByText('Create account')]).toEqual([['graph_branch story-1'], null]);
+  });
+});
+
+// Card 17d7688e8ff0, step 6 part (2b): the File Explorer's graph list shares the page's tree while one read serves both.
+describe("the File Explorer's graph list beside the Knowledge Graph", () => {
+  const treesRead = () => calls.filter((call) => call.operation === 'graph_trees').map((call) => call.body.node_filter);
+
+  it('should read the trees once for both when they want the same files and filter but for node types', async () => {
+    render(<PanesOfPage practicesOn="stories" nodeFilter='{"types":["Epic"]}' isListShown />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    await new Promise((settled) => setTimeout(settled, 20));
+    expect(treesRead()).toEqual([{}]);
+  });
+
+  it('should read the trees once for both when the patterns laid over the graph change', async () => {
+    const { rerender } = render(<PanesOfPage practicesOn="stories" nodeFilter='{"types":["Epic"]}' isListShown />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    await new Promise((settled) => setTimeout(settled, 20));
+    rerender(<PanesOfPage practicesOn="stories" patternsOn="cdd_architecture" nodeFilter='{"types":["Epic"]}' isListShown />);
+    await new Promise((settled) => setTimeout(settled, 20));
+    expect(treesRead()).toEqual([{}, {}]);
+  });
+
+  it('should keep a read of its own when the Knowledge Graph wants formats the list does not', async () => {
+    render(<PanesOfPage practicesOn="stories" nodeFilter='{"types":["Epic"],"formats":["markdown"]}' isListShown />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    await new Promise((settled) => setTimeout(settled, 20));
+    expect(treesRead().map((filter) => JSON.stringify(filter)).sort()).toEqual([JSON.stringify({}), JSON.stringify({ types: ['Epic'], formats: ['markdown'] })].sort());
   });
 });
 

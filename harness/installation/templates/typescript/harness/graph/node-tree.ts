@@ -59,6 +59,23 @@ export interface TreePane {
   failed?: TreeFailed;
 }
 
+// Which tree a pane that may share the page's tree shows (NodeTree.sharedBy): the page's, while its want differs from
+// the want of the panes joined there by node types alone; its own, while it differs beside them; none yet, while a pane
+// joined there wants nothing yet, since that pane's want decides.
+export type TreeSide = 'page' | 'own' | 'waiting';
+
+// A pane joined to the page's tree as one that may share it (NodeTree.sharedBy): the tree it shows now, which side that
+// is, its check of what it wants, and its leaving.
+export interface TreeShared<Changed extends NodeChanged> {
+  readonly tree: NodeTree<Changed>;
+  readonly side: TreeSide;
+  wantChecked(): void;
+  leave(): void;
+}
+
+// A pane that may share the page's tree, with its own tree and where it stands.
+type Guest<Changed extends NodeChanged> = { pane: TreePane; own: NodeTree<Changed>; side: TreeSide; told: (side: TreeSide) => void };
+
 // The trees session.graph_trees answered, or none for no answer; an answer that names no trees throws, saying what it
 // answered, so a broken answer is told and never shown as an empty graph.
 export function treesAnswered(answer: unknown): TreeReadSaid {
@@ -90,6 +107,13 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // The panes joined, each saying what it wants, whether it shows and what it counts (TreePane): a tree no pane shows is
   // hidden, reads nothing and keeps the edits it misses.
   readonly #panes = new Set<TreePane>();
+  // The panes that show the tree only while what they want differs from what the panes joined want by node types alone
+  // (sharedBy), each with its own tree for when it does not.
+  readonly #guests = new Set<Guest<Changed>>();
+  // How many times the session's answer for one want changed (answerChanged), and how many times it had when the trees
+  // shown were asked for: a whole read asked before a change is read again.
+  #answers = 0;
+  #answersShown = 0;
   // Whether the trees were read for what the pane wants yet: until then a change of it waits for the first read.
   #hasRead = false;
   // How many reads of the trees are out, and what is to be read once the last of them lands: the trees, when the want
@@ -189,7 +213,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   }
 
   #shows(trees: ExplorerTrees, saving: Saving): void {
-    for (const pane of this.#panes) pane.shows?.(trees, saving);
+    for (const pane of [...this.#panes, ...this.#guestsOnPage().map((guest) => guest.pane)]) pane.shows?.(trees, saving);
   }
 
   // What the trees shown were read with; null before a read has answered, or after one read for nothing.
@@ -208,25 +232,109 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
       leave: () => {
         if (!this.#panes.delete(pane)) return;
         this.#followed(-1);
-        if (!this.#wasShown || this.#isShown()) return;
-        this.#wasShown = false;
-        this.#drawsEdits(false);
+        // With no pane joined left, a pane that may share the tree no longer waits on one's want.
+        if (!this.#panes.size) for (const guest of this.#guests) this.#decide(guest);
+        this.#left();
       },
     };
   }
 
+  // pane shows this tree, the page's, while what it wants differs from what the panes joined (joinedBy) want by node types
+  // alone, so one read serves them all, read for the types each wants and kept by each to its own; else it shows own, a
+  // tree of its own, as before; and neither while a pane joined wants nothing yet, since that pane's want decides. With
+  // a pane joined, where it stands is decided at this tree's own check (wantChecked), which the panes joined make once
+  // the page has drawn what each wants; with none, at its own check, keeping where it stands, its own tree at first.
+  // told is told each time where it stands changes.
+  sharedBy(pane: TreePane, own: NodeTree<Changed>, told: (side: TreeSide) => void = () => undefined): TreeShared<Changed> {
+    const guest: Guest<Changed> = { pane, own, side: this.#panes.size ? 'waiting' : 'own', told };
+    const ownJoined = own.joinedBy({ ...pane, isShown: () => isPaneShown(pane) && guest.side === 'own' });
+    this.#guests.add(guest);
+    const page = this;
+    return {
+      get tree() {
+        return guest.side === 'page' ? page : own;
+      },
+      get side() {
+        return guest.side;
+      },
+      wantChecked: () => {
+        if (!this.#panes.size) this.#decide(guest);
+        if (guest.side === 'page' && !this.#panes.size) this.wantChecked();
+        own.wantChecked();
+      },
+      leave: () => {
+        if (!this.#guests.delete(guest)) return;
+        ownJoined.leave();
+        this.#left();
+      },
+    };
+  }
+
+  // Where a pane that may share the tree stands now, decided while it shows: waiting while the panes joined want nothing
+  // yet, the page's tree while its want differs from theirs by node types alone, else its own; with none joined, where it
+  // stood, its own tree once it waits on nobody. A pane moved to the page's tree lets go of what its own held, so no
+  // second copy of the trees is kept.
+  #decide(guest: Guest<Changed>): void {
+    if (!isPaneShown(guest.pane)) return;
+    const side = this.#sideOf(guest);
+    if (side === guest.side) return;
+    guest.side = side;
+    if (side === 'page') guest.own.letGo();
+    guest.told(side);
+    guest.own.wantChecked();
+  }
+
+  #sideOf(guest: Guest<Changed>): TreeSide {
+    if (!this.#panes.size) return guest.side === 'waiting' ? 'own' : guest.side;
+    const joined = this.#hostWanted();
+    if (joined === null) return 'waiting';
+    const wanted = guest.pane.wanted();
+    return wanted !== null && isSharedWith(joined, wanted) ? 'page' : 'own';
+  }
+
+  // A pane left: the tree stops drawing the page's edits once none shows it.
+  #left(): void {
+    if (!this.#wasShown || this.#isShown()) return;
+    this.#wasShown = false;
+    this.#drawsEdits(false);
+  }
+
+  #guestsOnPage(): Guest<Changed>[] {
+    return [...this.#guests].filter((guest) => guest.side === 'page');
+  }
+
+  #shownGuests(): TreePane[] {
+    return this.#guestsOnPage().map((guest) => guest.pane).filter(isPaneShown);
+  }
+
   #shownPanes(): TreePane[] {
-    return [...this.#panes].filter((pane) => pane.isShown?.() ?? true);
+    return [...[...this.#panes].filter(isPaneShown), ...this.#shownGuests()];
   }
 
   #isShown(): boolean {
     return this.#shownPanes().length > 0;
   }
 
+  // Whether any pane shows this tree from now on, shown or not.
+  #hasPanes(): boolean {
+    return this.#panes.size > 0 || this.#guestsOnPage().length > 0;
+  }
+
+  // What the panes joined want, those shown first.
+  #hostWanted(): TreeReadWith | null {
+    return ([...this.#panes].find(isPaneShown) ?? [...this.#panes][0])?.wanted() ?? null;
+  }
+
   // What the panes want the trees read with, those shown first, so a read out while the panes are hidden still reads
-  // what they want; null while none is joined or wants any.
+  // what they want; null while none is joined or wants any. A pane sharing the tree adds the node types it wants, every
+  // type when it names none, while it still wants the same beside them.
   #wanted(): TreeReadWith | null {
-    return (this.#shownPanes()[0] ?? [...this.#panes][0])?.wanted() ?? null;
+    const first = this.#hostWanted() ?? this.#shownGuests()[0]?.wanted() ?? this.#guestsOnPage()[0]?.pane.wanted() ?? null;
+    if (first === null) return null;
+    return this.#shownGuests().reduce((wanted, pane) => {
+      const other = pane.wanted();
+      return other !== null && isSharedWith(wanted, other) ? joinedWant(wanted, other) : wanted;
+    }, first);
   }
 
   // What the panes joined count, as one text; as it was at the last check while none is joined.
@@ -274,6 +382,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // reads the counts again, once the reads out land, or once the first read lands. A want changed while a read is out is
   // read by that read (readWanted).
   wantChecked(): void {
+    if (this.#panes.size) for (const guest of this.#guests) this.#decide(guest);
     const isShown = this.#isShown();
     const isShownAgain = isShown && !this.#wasShown;
     if (isShown !== this.#wasShown) this.#drawsEdits(isShown);
@@ -285,7 +394,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     if (isShownAgain && this.drawn.hasDroppedPlaces) return void this.readWhole();
     const wanted = this.#wanted();
     if (wanted === null && !this.#hasRead) return;
-    const key = keyOf(wanted);
+    const key = this.#keyOf(wanted);
     if (key !== this.#readKey && !(this.#readKey !== null && this.holdsWanted)) return void this.readWhole();
     this.#readKey = key;
     if (isShownAgain) void this.#readMissed();
@@ -383,7 +492,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   get holdsWanted(): boolean {
     const held = this.#shown;
     const wanted = this.#wanted();
-    if (!held || !wanted || held.answeredFor !== wanted.answeredFor || held.paths.join('\n') !== wanted.paths.join('\n') || !isSameBesideTypes(held.filter, wanted.filter)) return false;
+    if (!held || !wanted || this.#answersShown !== this.#answers || held.answeredFor !== wanted.answeredFor || held.paths.join('\n') !== wanted.paths.join('\n') || !isSameBesideTypes(held.filter, wanted.filter)) return false;
     const turnedOn = (wanted.practices ?? []).filter((practice) => !(held.practices ?? []).includes(practice));
     if (!this.holdsPractices(turnedOn)) return false;
     const heldTypes = typesOf(held.filter);
@@ -407,9 +516,9 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     try {
       for (;;) {
         const wanted = this.#wanted();
-        const asked = keyOf(wanted);
+        const asked = this.#keyOf(wanted);
         this.#readKey = asked;
-        const said = await this.read(wanted && this.#readWith(wanted), () => !this.#panes.size || asked === keyOf(this.#wanted()));
+        const said = await this.read(wanted && this.#readWith(wanted), () => !this.#hasPanes() || asked === this.#keyOf(this.#wanted()));
         if (said) return said;
       }
     } finally {
@@ -482,7 +591,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   #readOwed(): void {
     const isTreesOwed = this.#treesOwed;
     this.#treesOwed = false;
-    if (isTreesOwed && !this.#panes.size) this.#readKey = null;
+    if (isTreesOwed && !this.#hasPanes()) this.#readKey = null;
     else if (isTreesOwed && this.#wanted() === null) this.readNothing();
     else if (isTreesOwed && !this.holdsWanted) void this.#readWholeWhenShown();
     else if (this.#countsOwed) void this.countAgain();
@@ -513,12 +622,14 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   async read(readWith: TreeReadWith | null, isStill: () => boolean): Promise<TreeReadSaid | null> {
     const started = this.drawn.reading();
     const asked = this.#editsSeen;
+    const answers = this.#answers;
     try {
       const reads = this.reads();
       const said = treesAnswered(readWith ? await reads.graphTrees(readWith.paths, readWith.filter) : null);
       const branches = readWith ? await Promise.all(this.trees.branchesHeld.map((nodeId) => reads.graphBranch(nodeId, readWith.paths, readWith.filter))) : [];
       if (!isStill()) return null;
       this.#shown = readWith;
+      this.#answersShown = answers;
       this.drawn.read(branches.reduce((read, branch) => (branch ? read.withBranch(branch) : read), new ExplorerTrees(said.trees)), started);
       this.#heldThrough(asked);
       return said;
@@ -532,6 +643,30 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   readNothing(): void {
     this.#shown = null;
     this.drawn.read(ExplorerTrees.NONE, this.drawn.reading());
+  }
+
+  // Lets go of the trees held while no pane shows them, as a pane's own tree does once the page's tree holds the same
+  // trees for it (sharedBy), and of the edits it missed: shown again, it reads them whole.
+  letGo(): void {
+    if (this.#isShown()) return;
+    this.#readKey = null;
+    this.#missed.length = 0;
+    this.#practicesMissed.clear();
+    this.#missedRootsAt = 0;
+    this.#stale.clear();
+    this.readNothing();
+  }
+
+  // The session's answer for the same want changed, such as the areas the page narrows its graph to: the trees are read
+  // whole again now while shown, after the read out when one is, else once shown again.
+  answerChanged(): void {
+    this.#answers += 1;
+    this.wantChecked();
+  }
+
+  // A want as one text, with the changes of the session's answer it was asked after.
+  #keyOf(wanted: TreeReadWith | null): string {
+    return `${keyOf(wanted)}\n${this.#answers}`;
   }
 
   // The entries a closed entry left out, read with what the trees were read with, put in its place. An answer is
@@ -715,6 +850,27 @@ function placedAt(entries: ExplorerEntryData[], practice: string, path: string, 
     if (below) return below;
   }
   return null;
+}
+
+function isPaneShown(pane: TreePane): boolean {
+  return pane.isShown?.() ?? true;
+}
+
+// Whether one read serves two wants: the same files, the same answer and the same filter but for node types.
+function isSharedWith(one: TreeReadWith, other: TreeReadWith): boolean {
+  return one.paths.join('\n') === other.paths.join('\n') && (one.answeredFor ?? '') === (other.answeredFor ?? '') && isSameBesideTypes(one.filter, other.filter);
+}
+
+// The want one read of two that share it reads: the node types of both, every type when either names none, and the
+// practices of both, every practice when either names none.
+function joinedWant(one: TreeReadWith, other: TreeReadWith): TreeReadWith {
+  const types = typesOf(one.filter);
+  const otherTypes = typesOf(other.filter);
+  const { types: _types, ...beside } = one.filter;
+  const filter = types.length && otherTypes.length ? { ...beside, types: [...types, ...otherTypes.filter((type) => !types.includes(type))] } : beside;
+  const { practices: _practices, ...rest } = one;
+  if (!one.practices || !other.practices) return { ...rest, filter };
+  return { ...rest, filter, practices: [...one.practices, ...other.practices.filter((practice) => !one.practices!.includes(practice))] };
 }
 
 // The node types filter keeps nodes of; none, every type, when it names none.

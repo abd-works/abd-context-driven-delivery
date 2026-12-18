@@ -37,8 +37,11 @@ export function useSessionFiles(panel: GuidancePanel): FilesPage | null {
   useEffect(() => {
     if (page && isShown && guidance) void page.guidance.accept(guidance);
   }, [page, isShown, guidance]);
+  // Set as the page draws, so the Knowledge Graph's want and the File Explorer's graph list's name the same patterns when
+  // the Knowledge Graph's pane checks them; the list checks its own once drawn.
   const patternsOn = panel.patterns.shown?.on ?? '';
-  useEffect(() => page?.graph.patternsChanged(patternsOn), [page, patternsOn]);
+  page?.graph.patternsShown(patternsOn);
+  useEffect(() => page?.graph.checked(), [page, patternsOn]);
   const isReady = isShown && guidance !== null;
   useEffect(() => (page && isReady ? page.start() : undefined), [page, isReady]);
   return page;
