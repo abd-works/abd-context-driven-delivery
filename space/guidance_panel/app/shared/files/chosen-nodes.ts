@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { GraphClientGenerated, blankExplorerEntryData, type BatchAnsweredData, type ExplorerEntryData, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { RangeData } from '@cdd/space/session/session'
 
-import type { DrawnEdit, EditDrawer, SaidSending } from '@cdd/harness/graph/drawn-edits'
+import { ReadAgainOnAnswer, type SaidSending } from '@cdd/harness/graph/drawn-edits'
 import { ExplorerTrees, type TreeDrawing } from '@cdd/harness/graph/explorer-trees'
 import { pathAfter } from '@cdd/harness/graph/graph-changes-followed'
 import type { NodeChanged } from '@cdd/harness/graph/tree-reading'
@@ -55,15 +55,16 @@ const entryOfChosen = ({ nodeId, name, nodePath, source }: ChosenNode): Explorer
 // each file listed below it.
 export class ChosenNodes {
   private readonly graph: GraphClientGenerated
-  // The tree drawings of the edits the page sent and the graph has not answered yet, from any pane, drawn on the chosen
-  // nodes (shown), in the order they were sent.
-  private drawings: TreeDrawing[] = []
   // How the Node Editor sends an edit: through the page's one sending (PageSending), drawn at once on every pane of the
   // page, the chosen nodes included, and said Saving, Saved, with what the edit's answer said beside it, or why it was
   // not saved, in the Node Editor.
   readonly editorSending: SaidSending<ExplorerTrees>
   // How the Content Viewer sends an edit of a chosen node, through the same sending, said in the Content Viewer.
   readonly viewerSending: SaidSending<ExplorerTrees>
+  // The edits the page sent and the graph has not answered yet, from any pane, drawn on the chosen nodes (shown); the
+  // base says how far the chosen nodes show the page's places, after an answer or a failure alike. The chosen nodes are
+  // the page's own, so they stay joined to its sending as long as the page.
+  private readonly edits: ReadAgainOnAnswer<ExplorerTrees>
 
   // showViewer turns the Content Viewer on when it is off, so a node pressed always shows; showEditor turns the Node
   // Editor on, as Edit on a node does.
@@ -75,44 +76,18 @@ export class ChosenNodes {
     this.graph = new GraphClientGenerated(page.api)
     this.editorSending = page.edits.saidBy(() => this.store.change(() => ({})))
     this.viewerSending = page.edits.saidBy(() => this.store.change(() => ({})))
-    page.edits.join(this.drawer)
+    this.edits = new ReadAgainOnAnswer(page.edits, () => this.store.change(() => ({})), answer => this.readAfter(answer))
   }
 
-  // How the page draws an edit on the chosen nodes: at once, until the graph answers it; then the chosen nodes are read
-  // again when the answer changed one of them (changedBy), once their pane has given the node as it is now (nodeChanged)
-  // or let it go (nodeRemoved), and not for an edit of nodes none of them is (second judge of card 5257b958bc64, fault
-  // 5). Saved is said as the edit answers, so a read again that is slow or fails never holds it back or turns it into a
-  // failure: that read tells its own failure. Each read again, or answer that needs none, tells the page's sending how
-  // many places the chosen nodes show (PageSending.read), so the page lets a place go once every pane has read it.
-  private readonly drawer: EditDrawer<ExplorerTrees> = {
-    drawn: (drawing): DrawnEdit<ExplorerTrees> => {
-      this.drawings = [...this.drawings, drawing]
-      this.store.change(() => ({}))
-      const undrawn = () => {
-        this.drawings = this.drawings.filter(each => each !== drawing)
-        this.store.change(() => ({}))
-      }
-      return {
-        answered: (_drawing, answer) => {
-          undrawn()
-          this.page.shownContent.ownEditAnswered(answer)
-          const placesGiven = this.page.edits.places.given
-          if (!this.changedBy(answer)) return this.shownThrough(placesGiven)
-          this.readsOut += 1
-          void this.readAgain()
-            .catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit', { kind: 'file_display' }))
-            .finally(() => {
-              this.readsOut -= 1
-              this.shownThrough(placesGiven)
-            })
-        },
-        takenBack: undrawn,
-      }
-    },
+  // What the chosen nodes do once an edit from any pane answers: read again when the answer changed one of them
+  // (changedBy), once their pane has given the node as it is now (nodeChanged) or let it go (nodeRemoved), and not for
+  // an edit of nodes none of them is (second judge of card 5257b958bc64, fault 5). Saved is said as the edit answers, so
+  // a read again that is slow or fails never holds it back or turns it into a failure: that read tells its own failure.
+  private readAfter(answer: unknown): Promise<unknown> | null {
+    this.page.shownContent.ownEditAnswered(answer)
+    if (!this.changedBy(answer)) return null
+    return this.readAgain().catch((failure: unknown) => this.page.notices.fail(`The chosen nodes were not read again: ${reasonOf(failure)}`, 'Reading the chosen nodes again after an edit', { kind: 'file_display' }))
   }
-
-  // How many reads again after an edit are still out: while one is, the chosen nodes may show a place it is reading.
-  private readsOut = 0
 
   // Whether answer, an edit's answer through graph.batch, changed a chosen node or the node the Node Editor edits: it
   // changed or made a node one of them is, or is under, or wrote a file one of them is written in, whose lines it may
@@ -131,15 +106,9 @@ export class ChosenNodes {
     })
   }
 
-  // The chosen nodes show every place given by placesGiven where the graph names it, unless an edit is still drawn on
-  // them or a read again is still out.
-  private shownThrough(placesGiven: number): void {
-    if (!this.drawings.length && !this.readsOut) this.page.edits.read(this.drawer, placesGiven)
-  }
-
   // Whether an edit the page sent is still drawn, its answer not come yet.
   get isSaving(): boolean {
-    return this.drawings.length > 0
+    return this.edits.drawings.length > 0
   }
 
   get all(): ChosenNode[] {
@@ -153,8 +122,8 @@ export class ChosenNodes {
   get shown(): ChosenNode[] {
     const places = this.page.edits.places
     const named = this.all.map(node => ({ ...node, nodePath: node.nodePath && places.pathNow(node.nodePath) }))
-    if (!this.drawings.length) return named
-    const drawn = this.drawings.reduce((trees, drawing) => drawing(trees), new ExplorerTrees(named.map(entryOfChosen)))
+    if (!this.edits.drawings.length) return named
+    const drawn = this.edits.drawings.reduce((trees, drawing) => drawing(trees), new ExplorerTrees(named.map(entryOfChosen)))
     return named.flatMap(node => {
       const now = drawn.nodeOf(node.nodeId)
       return now ? [{ ...node, name: now.name, nodePath: now.path }] : []

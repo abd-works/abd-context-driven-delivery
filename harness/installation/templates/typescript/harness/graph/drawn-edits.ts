@@ -242,6 +242,70 @@ export class SaidSending<Shown> implements EditSending<Shown> {
   }
 }
 
+// What one pane reads again itself after an edit's answer: a read when the answer changed what it shows, else null.
+export type ReadAfterAnswer = (answer: unknown) => Promise<unknown> | null;
+
+// A pane that reads what it shows itself, such as the Content Viewer's chosen nodes, with each edit the page sends drawn
+// on it until the graph answers, then read again when the answer changed what it shows (readAgain). The base says how
+// far it shows the page's places (PageSending.read): once no edit is drawn on it and no read again is out, every place
+// given by the last answer it took, whether the edits drawn since were answered or failed; a failed edit said nothing,
+// so the page kept every place given while it was drawn until the next answer (judge of card 5257b958bc64, item 5).
+// It joins its page as it is made at the places given by then, since it shows no node named before, and leave takes it
+// off; one made with its page, as the chosen nodes are, stays joined as long as the page.
+export class ReadAgainOnAnswer<Shown> implements EditDrawer<Shown> {
+  #drawings: Drawing<Shown>[] = [];
+  #readsOut = 0;
+  #shownThrough: number;
+  readonly leave: () => void;
+
+  // changed is told each time the drawings on the pane change.
+  constructor(
+    private readonly page: PageSending<Shown>,
+    private readonly changed: () => void,
+    private readonly readAgain: ReadAfterAnswer,
+  ) {
+    this.#shownThrough = page.places.given;
+    this.leave = page.join(this, this.#shownThrough);
+  }
+
+  // The drawings of the edits sent and not answered yet, in the order sent, which the pane draws on what it shows.
+  get drawings(): readonly Drawing<Shown>[] {
+    return this.#drawings;
+  }
+
+  drawn(drawing: Drawing<Shown>): DrawnEdit<Shown> {
+    this.#drawings = [...this.#drawings, drawing];
+    this.changed();
+    const undrawn = () => {
+      this.#drawings = this.#drawings.filter((each) => each !== drawing);
+      this.changed();
+    };
+    return {
+      answered: (_drawing, answer) => {
+        undrawn();
+        const placesGiven = this.page.places.given;
+        const read = this.readAgain(answer);
+        if (!read) return this.#shown(placesGiven);
+        this.#readsOut += 1;
+        const landed = () => {
+          this.#readsOut -= 1;
+          this.#shown(placesGiven);
+        };
+        void read.then(landed, landed);
+      },
+      takenBack: () => {
+        undrawn();
+        this.#shown(this.#shownThrough);
+      },
+    };
+  }
+
+  #shown(placesGiven: number): void {
+    this.#shownThrough = Math.max(this.#shownThrough, placesGiven);
+    if (!this.#drawings.length && !this.#readsOut) this.page.read(this, this.#shownThrough);
+  }
+}
+
 
 // How a view draws a node moved, with every node under it: what it shows with each path at or under from named under
 // to instead, as an answer that renamed or moved the node named it.

@@ -2,7 +2,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { blankExplorerEntryData, type BatchAnsweredData } from '@cdd/harness/graph/graph';
-import { DrawnEdits, NodeNotAdded, NodePlaces, PLACES_KEPT, PageSending } from '@cdd/harness/graph/drawn-edits';
+import { DrawnEdits, NodeNotAdded, NodePlaces, PLACES_KEPT, PageSending, ReadAgainOnAnswer } from '@cdd/harness/graph/drawn-edits';
 import { RefusedEntries } from '@cdd/harness/graph/node-view';
 
 // Card f997629e01a8: every page names a node's next edit by the path graph.batch's answer gave it, kept once in the base
@@ -390,6 +390,68 @@ describe('the places of a page with a pane put on it again', () => {
       const { page, tree } = twoPanes();
       await rename(page, tree, 'sell-books/fill-cart/choose-books');
       tree.readInto((shown) => shown, tree.reading());
+      expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
+    });
+  });
+});
+
+// Item 5 of the judge of the whole card 5257b958bc64: a pane that reads what it shows again itself after an answer, as
+// the Content Viewer's chosen nodes do, said how far it showed only once an edit answered, never when one failed, so the
+// page kept every place given while the failed edit was drawn until the next answer; and it joined its page at count 0,
+// holding every place given before it was made.
+describe('the places of a page with a pane that reads again itself after an answer', () => {
+  const renamed = (page: PageSending<string>) => async () => {
+    const answer = answered('changed', 'sell-books/fill-cart/choose-books');
+    page.places.answered(PICK_BOOKS, answer);
+    return answer;
+  };
+  const withTree = () => {
+    const page = new PageSending<string>();
+    const tree = new DrawnEdits<string>('read', () => undefined, undefined, page);
+    tree.joined();
+    return { page, tree };
+  };
+
+  describe('with an epic renamed while another edit is drawn on it', () => {
+    const renamedBesideAnother = async () => {
+      const { page, tree } = withTree();
+      const pane = new ReadAgainOnAnswer<string>(page, () => undefined, () => null);
+      let fail: (failure: Error) => void = () => undefined;
+      const failed = tree.sent((shown) => shown, () => new Promise<BatchAnsweredData>((_, reject) => void (fail = reject))).catch(() => 'failed');
+      await tree.sent((shown) => shown, renamed(page));
+      return { page, tree, pane, fail, failed };
+    };
+
+    it('should keep the place while that edit is still drawn', async () => {
+      const { page, tree, pane } = await renamedBesideAnother();
+      tree.read('read again', tree.reading());
+      expect([pane.drawings.length, page.places.pathNow(ADD_BOOK)]).toEqual([1, 'sell-books/fill-cart/choose-books/add-book-to-cart']);
+    });
+
+    it('should let the place go once that edit failed and the tree read again', async () => {
+      const { page, tree, fail, failed } = await renamedBesideAnother();
+      fail(new Error('refused'));
+      await failed;
+      tree.read('read again', tree.reading());
+      expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
+    });
+  });
+
+  describe('made after the page gave a place', () => {
+    it('should hold none given before it was made, so the tree\'s read lets the place go', async () => {
+      const { page, tree } = withTree();
+      await tree.sent((shown) => shown, renamed(page));
+      new ReadAgainOnAnswer<string>(page, () => undefined, () => null);
+      tree.read('read again', tree.reading());
+      expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
+    });
+
+    it('should hold nothing once it leaves the page', async () => {
+      const { page, tree } = withTree();
+      const pane = new ReadAgainOnAnswer<string>(page, () => undefined, () => new Promise<void>(() => undefined));
+      await tree.sent((shown) => shown, renamed(page));
+      tree.read('read again', tree.reading());
+      pane.leave();
       expect(page.places.pathNow(ADD_BOOK)).toBe(ADD_BOOK);
     });
   });
