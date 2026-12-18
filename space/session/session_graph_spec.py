@@ -346,6 +346,8 @@ with description("a session's graph"):
             self.root_id = stories.node.node_id
             reloaded = session.graph_trees(paths, page="knowledge-graph")
             self.open_on_reload, self.shown_on_reload = reloaded.open_node_ids, _held_below_open(reloaded.trees, set())
+            session.graph_nodes_shown("file-explorer", [self.area_id], [])
+            self.file_explorer_ids = session.graph_nodes_shown("file-explorer", [], []).open_node_ids
             session.graph_nodes_shown("knowledge-graph", [], [self.area_id])
             self.open_once_closed = session.graph_trees(paths, page="knowledge-graph").open_node_ids
 
@@ -354,6 +356,11 @@ with description("a session's graph"):
 
         with it("should answer the area open beside its root"):
             expect(self.open_on_reload).to(contain(self.root_id, self.area_id))
+
+        # Card 17d7688e8ff0: the File Explorer, drawn on the Knowledge Graph's trees, found its own open nodes by place,
+        # and an area has no path of its own a page can find, so the area it opened alone showed closed after a reload.
+        with it("should answer the area another page opened by the id the graph holds it at, as that page asks for its own"):
+            expect(self.file_explorer_ids).to(equal([self.area_id]))
 
         with it("should answer the area with the epics in it, open down to the sub-epic"):
             expect(self.shown_on_reload).to(contain("Manage Tickets", "Remove Tickets", "Delete Ticket"))

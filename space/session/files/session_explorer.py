@@ -13,7 +13,7 @@ from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource, Vio
 from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
 from space.session.files.graph_changes import GraphChanges
-from space.session.files.open_nodes import OpenNode, OpenNodes, PagesOpenNodes
+from space.session.files.open_nodes import OpenNode, OpenNodes, OpenNodesHeld, PagesOpenNodes
 from space.session.files.file_range import Range
 from space.session.files.node_spans import NodeSpans
 
@@ -93,11 +93,13 @@ class SessionExplorer:
     @mcp
     @agent_tool
     @noSessionLog
-    def graph_nodes_shown(self, page: str, opened: list[str], closed: list[str]) -> OpenNodes:
-        """Keep the nodes the person opened and closed on page, such as knowledge-graph, by their ids, since the page last told it: a node opened whose branch was read already, so no graph_branch named it, and each node closed. A page sends them together once the person pauses, never one call for each, and an id the graph no longer holds is left out. Answers the page's open nodes, each by its practice and path."""
+    def graph_nodes_shown(self, page: str, opened: list[str], closed: list[str]) -> OpenNodesHeld:
+        """Keep the nodes the person opened and closed on page, such as knowledge-graph, by their ids, since the page last told it: a node opened whose branch was read already, so no graph_branch named it, and each node closed. A page sends them together once the person pauses, never one call for each, and an id the graph no longer holds is left out. Answers the page's open nodes, each by its practice and path, with the id of each node the graph holds at those places now, by which a page drawn on another page's trees finds them, an area of a practice's root among them."""
         with self.graph.reads.taken():
             opened_nodes, closed_nodes = self._open_nodes_named(opened), self._open_nodes_named(closed)
-        return self.open_nodes_of(page).opened(opened_nodes).closed(closed_nodes)
+        kept = self.open_nodes_of(page).opened(opened_nodes).closed(closed_nodes)
+        with self.graph.reads.taken():
+            return OpenNodesHeld(kept.open_nodes, self._open_node_ids(page))
 
     def open_nodes_of(self, page: str) -> OpenNodes:
         """The nodes page shows open, kept in the session's work folder and followed through the session's change log."""

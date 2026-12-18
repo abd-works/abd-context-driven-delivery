@@ -25,6 +25,19 @@ PAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 GROUP_IN_PATH = "/@"
 
 
+@data_fields
+@dataclass(frozen=True)
+class OpenNodesHeld:
+    """A page's open nodes as the session keeps them, each by its practice and path (open_nodes), with the id of each
+    node the graph holds at those places now (open_node_ids). A page drawn on another page's trees, as the File
+    Explorer is on the Knowledge Graph's, finds its own open nodes among them by these ids: a group the explorer tree
+    makes, such as the Story Map area, is kept at a place no entry's path names, so a page looking by place never finds
+    it (card 17d7688e8ff0)."""
+
+    open_nodes: list[OpenNode]
+    open_node_ids: list[str]
+
+
 class PageNameRefused(ValueError):
     """A page named with anything but lower-case letters, digits and dashes."""
 

@@ -48,10 +48,14 @@ export class FakeReads implements TreeReads {
 
   // The open nodes of each page the session keeps, by practice and path, answered to a page that asks its own.
   openPlaces: Record<string, { practice: string; path: string }[]> = {};
+  // The id of each node the graph holds at those places, answered with them as the session answers them now; a cdd
+  // server older than that answers the places alone, as a page given none is.
+  openIds: Record<string, string[]> | null = null;
 
   async graphNodesShown(page: string, opened: string[], closed: string[]): Promise<unknown> {
     this.asked.push(`graph_nodes_shown ${page} opened [${opened.join(', ')}] closed [${closed.join(', ')}]`);
-    return { page, open_nodes: this.openPlaces[page] ?? [], position: 0 };
+    const places = this.openPlaces[page] ?? [];
+    return this.openIds ? { open_nodes: places, open_node_ids: this.openIds[page] ?? [] } : { page, open_nodes: places, position: 0 };
   }
 }
 

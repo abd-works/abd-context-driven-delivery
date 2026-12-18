@@ -167,5 +167,22 @@ describe('the nodes a pane of a page shows open (OpenNodesShown)', () => {
       await paused();
       expect([reads.asked, files.isOpen('id:sell-books'), openNodes.isOpen('id:sell-books')]).toEqual([['graph_trees for knowledge-graph', 'graph_nodes_shown file-explorer opened [] closed []', 'graph_branch id:sell-books'], true, false]);
     });
+
+    // Card 17d7688e8ff0: the Story Map area the File Explorer alone opened showed closed after a reload, since an area is
+    // kept at a place no entry's path names (its root's path and /@story-map), and the pane looked for it by place.
+    it("should find an area the pane of another page opened by the id the session answers for it, opening it with no read when its entries are held", async () => {
+      const area = { ...entry('', [entry('sell-books', [], 2)], 0, 'Story Map'), node: { ...entry('').node, node_id: 'stories:Area:Story Map', name: 'Story Map', type: 'Area' } };
+      const reads = new FakeReads({ 'id:sell-books': SELL_BOOKS });
+      reads.trees = [entry('', [area])];
+      reads.openNodeIds = [];
+      reads.openPlaces = { 'file-explorer': [{ practice: 'stories', path: '/@story-map' }] };
+      reads.openIds = { 'file-explorer': ['stories:Area:Story Map'] };
+      const { tree, openNodes } = pageTree(reads);
+      const files = new OpenNodesShown('file-explorer', () => tree, () => reads, () => undefined, PAUSE);
+      tree.joinedBy({ wanted: () => READ_WITH, openNodes: files, readsWhole: async (reading) => void (await reading) });
+      await tree.readWhole();
+      await paused();
+      expect([files.isOpen('stories:Area:Story Map'), openNodes.isOpen('stories:Area:Story Map'), reads.asked.filter((asked) => asked.startsWith('graph_branch'))]).toEqual([true, false, []]);
+    });
   });
 });

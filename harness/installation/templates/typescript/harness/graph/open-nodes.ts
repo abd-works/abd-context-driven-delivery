@@ -24,6 +24,8 @@ const SEND_PAUSE = 2000;
 
 // A node the session says a page shows open: its practice and its path from the practice's root.
 type OpenPlace = { practice: string; path: string };
+// A node kept open as the session answers it: by the id the graph holds it at now, or by its place.
+type KeptOpen = OpenPlace | { nodeId: string };
 
 export class OpenNodesShown {
   // The ids of the nodes shown open, and the keys of the rows open that are no node, such as a node's metrics, which
@@ -119,15 +121,17 @@ export class OpenNodesShown {
   }
 
   // The pane shows trees read for another page, such as the File Explorer on the Knowledge Graph's tree: its own open
-  // nodes are asked of the session once, each found in the trees by its practice and path, and each that left its
-  // entries out read in turn, the entries above first.
+  // nodes are asked of the session once, each found in the trees by the id the graph holds it at now, which names an
+  // area of a practice's root too, kept at a place no entry's path names (card 17d7688e8ff0), or by its practice and
+  // path, as a cdd server that answers no ids names them; each that left its entries out is read in turn, the entries
+  // above first.
   async askedOwn(): Promise<void> {
     if (this.#isAnswered || this.#isAsking) return;
     this.#isAsking = true;
     try {
-      const answer = (await this.sent().graphNodesShown(this.page, [], [])) as { open_nodes?: OpenPlace[] } | null;
+      const answer = (await this.sent().graphNodesShown(this.page, [], [])) as { open_nodes?: OpenPlace[]; open_node_ids?: string[] } | null;
       this.#isAnswered = true;
-      await this.#openedAt(answer?.open_nodes ?? []);
+      await this.#openedAt([...(answer?.open_node_ids ?? []).map((nodeId) => ({ nodeId })), ...(answer?.open_nodes ?? [])]);
     } catch (cause) {
       this.failed(reasonOf(cause), `Reading the nodes ${this.page} shows open`);
     } finally {
@@ -191,13 +195,14 @@ export class OpenNodesShown {
     this.drawn(this.tree().trees);
   }
 
-  // The open nodes at places, each opened once the trees hold its entry, the entries above read first.
-  async #openedAt(places: OpenPlace[]): Promise<void> {
-    let left = places;
+  // The open nodes kept, each opened once the trees hold its entry, the entries above read first; an entry named both by
+  // its id and by its place opens, and is read, once.
+  async #openedAt(kept: KeptOpen[]): Promise<void> {
+    let left = kept;
     while (left.length) {
       const trees = this.tree().trees;
-      const found = left.map((place) => [place, placedAt(trees.entries, place)] as const);
-      const held = found.flatMap(([, entry]) => (entry ? [entry] : []));
+      const found = left.map((each) => [each, placedAt(trees.entries, each)] as const);
+      const held = [...new Map(found.flatMap(([, entry]) => (entry ? [[entry.node.node_id, entry] as const] : []))).values()];
       if (!held.length) return;
       for (const entry of held) this.#nodes.add(entry.node.node_id);
       this.#told();
@@ -222,12 +227,14 @@ function openLeftOut(entries: ExplorerEntryData[], isOpen: (key: string) => bool
   });
 }
 
-// The entry of the node at place, where it is placed under its parent, never where a relationship shows it.
-function placedAt(entries: ExplorerEntryData[], place: OpenPlace): ExplorerEntryData | null {
+// The entry of the node kept open, by its id or at its place, where it is placed under its parent, never where a
+// relationship shows it.
+function placedAt(entries: ExplorerEntryData[], kept: KeptOpen): ExplorerEntryData | null {
+  const isIt = 'nodeId' in kept ? (entry: ExplorerEntryData) => entry.node.node_id === kept.nodeId : (entry: ExplorerEntryData) => entry.node.practice === kept.practice && entry.node.path === kept.path;
   for (const entry of entries) {
     if (entry.edge) continue;
-    if (entry.node.practice === place.practice && entry.node.path === place.path) return entry;
-    const below = placedAt(entry.children, place);
+    if (isIt(entry)) return entry;
+    const below = placedAt(entry.children, kept);
     if (below) return below;
   }
   return null;
