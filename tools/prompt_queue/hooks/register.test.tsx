@@ -4245,6 +4245,53 @@ test("a description starting with a robot's name and more words than a number na
   expect(seeded.stored.robotAgents?.value ?? {}).toEqual({})
 })
 
+// Card f5dea62f584c (2026-12-18): the lead started a short reviewer for a robot's finished card, as the queue asks, a
+// tactical robot agent described "Reviewer: card <id>" with the prompt "Review the commits of card [<id>] ...", and the
+// next hand-out named that reviewer as the card's robot and sent it the robot's next card.
+
+/** Bolt's sub-agent a1111111111 at work on card [b], when this chat starts card [b]'s reviewer as a robot agent, which
+ * the engine starts as a2c1b96f5d27c31f5. The queue's stored state, and each description the engine started a sub-agent with. */
+async function reviewerStarted($: TestEngine, on: TestOn) {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.robotAgents = { value: { Bolt: 'a1111111111' }, version: 1 }
+  const started: string[] = []
+  on('agent.spawn', (_, e) => {
+    started.push(e.description)
+    return { model: 'sonnet', agentId: 'a2c1b96f5d27c31f5' }
+  })
+  planToolAnswers(on)
+  await $.agent.spawn({ description: 'Reviewer: card b', prompt: 'Review the commits of card [b] (git log --grep b) and no other work.', subagentType: 'tactical-robot' } as never)
+  return { seeded, started }
+}
+
+test("a card's reviewer started as a robot agent leaves the card's robot on its own sub-agent", async ($, on) => {
+  const { seeded } = await reviewerStarted($, on)
+
+  expect(seeded.stored.robotAgents?.value).toEqual({ Bolt: 'a1111111111' })
+})
+
+test("a card's reviewer is kept as the reviewer of that card", async ($, on) => {
+  const { seeded } = await reviewerStarted($, on)
+
+  expect(seeded.stored.cardReviewers?.value).toEqual({ b: 'a2c1b96f5d27c31f5' })
+})
+
+test("a card's reviewer starts under the description this chat gave it, not under the card's robot's name", async ($, on) => {
+  const { started } = await reviewerStarted($, on)
+
+  expect(started).toEqual(['Reviewer: card b'])
+})
+
+test("a message to a card's reviewer naming the card leaves the card's robot on its own sub-agent", async ($, on) => {
+  const { seeded } = await reviewerStarted($, on)
+
+  await $.tool.call({ tool: 'SendMessage', to: 'a2c1b96f5d27c31f5', message: 'Also read the follow-up commit of card [b]' })
+
+  expect(seeded.stored.robotAgents?.value).toEqual({ Bolt: 'a1111111111' })
+})
+
 /** This chat's Agent call starting a robot for card [b]: the engine starts the sub-agent the call asks for, and the call
  * answers as given. The queue's stored state after it. */
 async function agentCalled($: TestEngine, on: TestOn, answer: Record<string, unknown>) {
