@@ -37,7 +37,7 @@ from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, edits, identity, language_adapter
 from harness.mcp.mcp_annotations import idempotent, mcp
 from harness.process.whole_path import whole_path
-from harness.graph.open_nodes import OpenNodes, OpenNodesHeld
+from harness.graph.open_nodes import OpenNodes, OpenNodesHeld, page_of_file
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEMS, StoryMapFiles, is_screen_spec_file, is_story_map_file, map_files_beside, story_paths_in
@@ -5019,12 +5019,18 @@ class StoryMap(StoryNode, FormatAdapter):
     @idempotent
     @mcp
     @agent_tool
-    def show(self) -> "StoryMap":
+    def show(self, pages: list[str] | None = None, *, call: ToolCall) -> "StoryMap":
         """Return the story map as the session's knowledge graph holds its file now, with the formats chosen for its
         fidelity and, when an edit would not be saved, why, its file and the drawings and thin slice beside it read again
         first when a hand changed them since the graph read them (``OpenedStoryMap.shown_with_hand_edits``). Showing it
-        writes nothing; every tool names the part it edits by its path on the knowledge graph."""
-        return self.opened.shown_with_hand_edits()
+        writes nothing; every tool names the part it edits by its path on the knowledge graph. pages names the pages the
+        map is shown on, as open_in_session's do; a map read by its file is shown on pages of its own, each named for its
+        file (``page_of_file``), whose kept open and closed nodes the map answers with it (pages_open_nodes), so a page
+        opened on a map's file draws its cards and folds as the person left them with no call of its own."""
+        shown = self.opened.shown_with_hand_edits()
+        if not pages:
+            return shown
+        return shown.shown_on(call.session.pages_kept_nodes([page_of_file(page, shown.file) for page in pages]))
 
     @mcp
     @agent_tool

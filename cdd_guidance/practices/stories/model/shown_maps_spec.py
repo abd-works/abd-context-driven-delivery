@@ -12,6 +12,7 @@ from expects import be_a, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.open_nodes import page_of_file
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from cdd_guidance.practices.stories.model.shown_maps import TRIED_ALONE, WAITED_AT_MOST_SECONDS, ShownMaps, StoryMapCatchingUp
@@ -239,9 +240,13 @@ with description("the story map the Story UI polls"):
             work_in_session = StoryMap.open_in_session(call=self.project.call).epics[-1]
             self.node_id = work_in_session.node_id
             self.project.call.session.graph_nodes_shown("story-ui", [self.node_id], [])
-            self.project.call.session.graph_nodes_shown("story-ui-lanes", [], [self.node_id])
+            self.project.call.session.graph_nodes_shown("story-ui-lanes", [], [self.node_id], [], ["unassigned"])
             self.shown = StoryMap.open_in_session(pages=["story-ui", "story-ui-lanes"], call=self.project.call)
             self.without = StoryMap.open_in_session(call=self.project.call)
+            by_file = StoryMap.load(_MAP_FILE, call=self.project.call)
+            self.by_file_before = by_file.show(pages=["story-ui", "story-ui-lanes"], call=self.project.call)
+            self.project.call.session.graph_nodes_shown(self.by_file_before.pages_open_nodes[1].page, [], [self.node_id])
+            self.by_file = by_file.show(pages=["story-ui", "story-ui-lanes"], call=self.project.call)
 
         with after.all:
             self.project.removed()
@@ -251,6 +256,16 @@ with description("the story map the Story UI polls"):
 
         with it("should answer the lane it keeps folded as closed, on the lanes' own page"):
             expect([(held.page, held.closed_node_ids) for held in self.shown.pages_open_nodes]).to(equal([("story-ui", []), ("story-ui-lanes", [self.node_id])]))
+
+        # Card cb64efdd777e, the judge's fold fault 1: the Unassigned band is no node, so its fold is kept as an entry.
+        with it("should answer the band of stories no increment delivers kept folded, as an entry of the lanes' page that is no node"):
+            expect([held.closed_entries for held in self.shown.pages_open_nodes]).to(equal([[], ["unassigned"]]))
+
+        with it("should answer a map read by its file on pages of its own, named for its file"):
+            expect([held.page for held in self.by_file_before.pages_open_nodes]).to(equal([page_of_file("story-ui", _MAP_FILE), page_of_file("story-ui-lanes", _MAP_FILE)]))
+
+        with it("should keep the lanes folded on a map read by its file apart from the session's map, which holds none of them"):
+            expect([[held.closed_node_ids for held in self.by_file_before.pages_open_nodes], [held.closed_node_ids for held in self.by_file.pages_open_nodes]]).to(equal([[[], []], [[], [self.node_id]]]))
 
         with it("should answer no page's nodes to a read that names no page, though it is the same map"):
             expect([self.without.pages_open_nodes, [epic.name for epic in self.without.epics] == [epic.name for epic in self.shown.epics]]).to(equal([[], True]))

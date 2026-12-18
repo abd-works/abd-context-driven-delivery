@@ -7,7 +7,7 @@ from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.change_log import ChangeLog, NodeChange
-from harness.graph.open_nodes import OpenNode, OpenNodesUnreadable, PageNameRefused, PagesOpenNodes
+from harness.graph.open_nodes import OpenNode, OpenNodesUnreadable, PageNameRefused, PagesOpenNodes, page_of_file
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 MAP = ".context/story-map.md"
@@ -150,6 +150,28 @@ with description("the nodes one page of a session shows open"):
 
             with it("should let it go"):
                 expect(self.pages.of("story-ui-lanes").closed_nodes).to(equal(_open("returns")))
+
+    with context("with an entry the page shows that is no node, such as the Story UI's Unassigned band"):
+        with before.each:
+            self.pages.of("story-ui-lanes").entries_closed(["unassigned"])
+
+        with it("should hold it closed by the key the page names it with"):
+            expect(self.pages.of("story-ui-lanes").closed_entries).to(equal(["unassigned"]))
+
+        with it("should hold it open and no longer closed once opened again"):
+            lanes = self.pages.of("story-ui-lanes").entries_opened(["unassigned"])
+            expect([lanes.open_entries, lanes.closed_entries]).to(equal([["unassigned"], []]))
+
+        with it("should keep it for the page opened again after a restart"):
+            expect(PagesOpenNodes(self.folder, self.log).of("story-ui-lanes").closed_entries).to(equal(["unassigned"]))
+
+        with it("should keep it through a node's rename, since no change of the log names it"):
+            _edit(self.log, "orders", "rename", {"name": "Purchases"})
+            expect(self.pages.of("story-ui-lanes").closed_entries).to(equal(["unassigned"]))
+
+    with context("with a root read by its file"):
+        with it("should name a page of its own for the file, apart from the page of the root the session opens"):
+            expect(page_of_file("story-ui-lanes", ".context/Story Map.md")).to(equal("story-ui-lanes--context-story-map-md"))
 
     with context("with a page kept before it kept closed nodes"):
         with before.each:

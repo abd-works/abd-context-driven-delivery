@@ -24,6 +24,16 @@ PAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # stories root: no node's local name holds an @, so a group is never taken for a node, nor for the node it sits under.
 GROUP_IN_PATH = "/@"
 
+# What sets a root's file apart in the name of the page a root read by its file is shown on (``page_of_file``).
+FILE_IN_PAGE = "--"
+
+
+def page_of_file(page: str, file: str) -> str:
+    """The page a root read by its file is shown on, as page is for the root the session opens: page named for file, in
+    the letters, digits and dashes a page's name holds, such as ``story-ui-lanes--context-story-map-md`` for the lanes of
+    ``.context/story-map.md``, so a root read by its file keeps its open nodes apart from the session's own root's."""
+    return f"{page}{FILE_IN_PAGE}{re.sub(r'[^a-z0-9]+', '-', file.lower()).strip('-')}"
+
 
 @data_fields
 @dataclass(frozen=True)
@@ -40,6 +50,8 @@ class OpenNodesHeld:
     open_node_ids: list[str]
     closed_nodes: list[OpenNode]
     closed_node_ids: list[str]
+    open_entries: list[str]
+    closed_entries: list[str]
 
     @classmethod
     def of(cls, kept: OpenNodes, node_id_at: Callable[[OpenNode], str | None]) -> OpenNodesHeld:
@@ -47,7 +59,7 @@ class OpenNodesHeld:
         none for: the session's graph for a page reading its trees, or a map already shown, which holds the ids of its
         own nodes, for the pages it is shown on (``StoryMap.shown_on``), so that read never waits for the graph."""
         found = lambda nodes: [node_id for node_id in (node_id_at(node) for node in nodes) if node_id]
-        return cls(kept.page, kept.open_nodes, found(kept.open_nodes), kept.closed_nodes, found(kept.closed_nodes))
+        return cls(kept.page, kept.open_nodes, found(kept.open_nodes), kept.closed_nodes, found(kept.closed_nodes), kept.open_entries, kept.closed_entries)
 
 
 class PageNameRefused(ValueError):
@@ -112,14 +124,18 @@ class OpenNodes:
     File Explorer. A rename or move made since the page last asked is followed through the change log
     (``NodeChange.path_after``), never by matching names, so a node renamed stays open under its new path and one
     removed is let go with every node under it. Every app's tree reads and keeps its open nodes here, so two apps never
-    disagree after an edit or a restart (refactor-sorting B3, card 17d7688e8ff0)."""
+    disagree after an edit or a restart (refactor-sorting B3, card 17d7688e8ff0). A page also keeps, open or closed, the
+    entries it shows that are no node, such as the Story UI's band of stories no increment delivers, by the key the page
+    names each with: no change of the log names them, so they are kept as they were sent."""
 
-    def __init__(self, page: str, open_nodes: list[OpenNode] | None = None, position: int = 0, kept_in: Path | None = None, closed_nodes: list[OpenNode] | None = None) -> None:
+    def __init__(self, page: str, open_nodes: list[OpenNode] | None = None, position: int = 0, kept_in: Path | None = None, closed_nodes: list[OpenNode] | None = None, open_entries: list[str] | None = None, closed_entries: list[str] | None = None) -> None:
         if not PAGE_NAME.match(page):
             raise PageNameRefused(page)
         self._page = page
         self._open = list(dict.fromkeys(open_nodes or []))
         self._closed = [node for node in dict.fromkeys(closed_nodes or []) if node not in self._open]
+        self._open_entries = list(dict.fromkeys(open_entries or []))
+        self._closed_entries = [entry for entry in dict.fromkeys(closed_entries or []) if entry not in self._open_entries]
         self._position = position
         self._kept_in = kept_in
 
@@ -143,6 +159,18 @@ class OpenNodes:
 
     @property
     @data_field
+    def open_entries(self) -> list[str]:
+        """The key of each entry that is no node the page shows open, in the order opened."""
+        return list(self._open_entries)
+
+    @property
+    @data_field
+    def closed_entries(self) -> list[str]:
+        """The key of each entry that is no node the page shows closed, such as the Story UI's Unassigned band folded."""
+        return list(self._closed_entries)
+
+    @property
+    @data_field
     def position(self) -> int:
         """The change log's position the paths were last followed to."""
         return self._position
@@ -156,7 +184,15 @@ class OpenNodes:
         each app's tree keeps it, so it shows open again when its parent opens."""
         return self._shown(self._open, self._closed, nodes)
 
-    def _shown(self, left: list[OpenNode], joined: list[OpenNode], nodes: list[OpenNode]) -> OpenNodes:
+    def entries_opened(self, entries: list[str]) -> OpenNodes:
+        """These open nodes with each of entries, entries that are no node, open too, and closed no longer, kept."""
+        return self._shown(self._closed_entries, self._open_entries, entries)
+
+    def entries_closed(self, entries: list[str]) -> OpenNodes:
+        """These open nodes with each of entries, entries that are no node, closed, and open no longer, kept."""
+        return self._shown(self._open_entries, self._closed_entries, entries)
+
+    def _shown(self, left: list, joined: list, nodes: list) -> OpenNodes:
         """Each of nodes taken out of left and added to joined, kept when that changed either."""
         named = list(dict.fromkeys(nodes))
         taken = [node for node in left if node in set(named)]
@@ -192,12 +228,12 @@ class OpenNodes:
         if self._kept_in is None:
             return
         self._kept_in.parent.mkdir(parents=True, exist_ok=True)
-        self._kept_in.write_text(json.dumps({"open_nodes": _written(self._open), "closed_nodes": _written(self._closed), "position": self._position}, indent=2), encoding="utf-8")
+        self._kept_in.write_text(json.dumps({"open_nodes": _written(self._open), "closed_nodes": _written(self._closed), "open_entries": self._open_entries, "closed_entries": self._closed_entries, "position": self._position}, indent=2), encoding="utf-8")
 
     @classmethod
     def kept(cls, page: str, folder: Path, position: int) -> OpenNodes:
         """The open nodes of page as folder keeps them, ``{page}.json``; none open, followed from position, when folder
-        keeps none. A file kept before pages kept closed nodes reads with none closed; one that no longer reads as written
+        keeps none. A file kept before pages kept closed nodes, or entries that are no node, reads with none of those; one that no longer reads as written
         is refused, naming it (OpenNodesUnreadable)."""
         if not PAGE_NAME.match(page):
             raise PageNameRefused(page)
@@ -206,7 +242,7 @@ class OpenNodes:
             return cls(page, [], position, file)
         try:
             held = json.loads(file.read_text(encoding="utf-8"))
-            return cls(page, _read(held["open_nodes"]), int(held["position"]), file, _read(held.get("closed_nodes", [])))
+            return cls(page, _read(held["open_nodes"]), int(held["position"]), file, _read(held.get("closed_nodes", [])), _entries(held.get("open_entries", [])), _entries(held.get("closed_entries", [])))
         except (ValueError, KeyError, TypeError) as unread:
             raise OpenNodesUnreadable(file, str(unread)) from unread
 
@@ -218,6 +254,13 @@ def _after(change, nodes: list[OpenNode]) -> list[OpenNode]:
 
 def _written(nodes: list[OpenNode]) -> list[dict[str, str]]:
     return [{"practice": node.practice, "path": node.path} for node in nodes]
+
+
+def _entries(held: list) -> list[str]:
+    """The keys of entries that are no node, as kept; any that is not a key refused (OpenNodes.kept reads the failure)."""
+    if not isinstance(held, list) or not all(isinstance(entry, str) for entry in held):
+        raise ValueError(f"entries are kept as a list of keys, not {held!r}")
+    return list(held)
 
 
 def _read(held: list[dict]) -> list[OpenNode]:
