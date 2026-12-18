@@ -1,5 +1,5 @@
 import { REPEATABLE_ROUTES } from './cdd-repeatable-routes'
-import { PROJECT_HEADER, projectOfPage, type CddApi } from './cdd-shared'
+import { PROJECT_HEADER, projectOfPage, type CddApi, type CddProgress } from './cdd-shared'
 
 // Where every page's own server answers the page's calls: a POST under /api, which the generated routes take to cdd.
 export const API_ROOT = '/api'
@@ -207,6 +207,93 @@ export class ReadInTurn {
     if (!this.failedInARow) return this.answeredWaitMs
     const last = READ_AGAIN_AFTER_FAILURES_MS.at(-1)!
     return this.failedWaits(this.failedInARow - 1) ?? Math.max(this.answeredWaitMs ?? last, last)
+  }
+}
+
+// How long reads of the cdd server's progress must keep failing before a page reports it: one read the server did not
+// answer in time says nothing, and the next read works.
+export const PROGRESS_FAILING_REPORT_MS = 10_000
+
+// What a page does with the cdd server's progress while it follows it: every answer, for a view that shows each call
+// still running; the log of the newest steps, each kept once in the order told; each read that failed; each read that
+// failed once reads have failed for PROGRESS_FAILING_REPORT_MS, which the page reports; and whether what it follows is
+// still under way, the reads stopping once it is not.
+export interface ProgressTold {
+  steps?: (steps: CddProgress[]) => void
+  newest?: (log: string[]) => void
+  failed?: (cause: unknown) => void
+  failingLong?: (cause: unknown) => void
+  isUnderWay?: () => boolean
+}
+
+// The one place a page reads the cdd server's progress (/cdd/progress), for the progress view, a tree's whole read, the
+// Knowledge Graph's load and the right panel's report alike: asked in turn (ReadInTurn), every so often while the server
+// answers, after longer waits while it does not, and not on a timer while the page is hidden.
+export class ServerProgress {
+  #log: string[] = []
+  #failingSince: number | null = null
+  #isStopped = false
+  readonly #reads: ReadInTurn
+
+  constructor(
+    private readonly api: CddApi,
+    private readonly told: ProgressTold,
+    every: number,
+    page: PageShown = DOCUMENT_SHOWN,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.#reads = new ReadInTurn(() => this.#read(), every, undefined, page)
+  }
+
+  // The newest steps told since the following started, each once.
+  get log(): string[] {
+    return this.#log
+  }
+
+  // Reads now, then in turn.
+  start(): void {
+    void this.#reads.asked()
+  }
+
+  // Reads first after the wait, as a view that shows progress only once a call has run a while.
+  later(): void {
+    this.#reads.later()
+  }
+
+  // Reads no more, and tells nothing of a read still out.
+  stop(): void {
+    this.#isStopped = true
+    this.#reads.stop()
+  }
+
+  // One read; answers whether the server answered.
+  async #read(): Promise<boolean> {
+    if (this.told.isUnderWay && !this.told.isUnderWay()) return this.#stopped()
+    let steps: CddProgress[]
+    try {
+      steps = (await this.api.post<CddProgress[]>('/cdd/progress', {})) ?? []
+    } catch (cause) {
+      if (this.#isStopped) return false
+      this.#failingSince ??= this.now()
+      this.told.failed?.(cause)
+      if (this.now() - this.#failingSince >= PROGRESS_FAILING_REPORT_MS) this.told.failingLong?.(cause)
+      return false
+    }
+    this.#failingSince = null
+    if (this.#isStopped) return true
+    if (this.told.isUnderWay && !this.told.isUnderWay()) return this.#stopped()
+    this.told.steps?.(steps)
+    const newest = steps.at(-1)?.message
+    if (newest && this.#log.at(-1) !== newest) {
+      this.#log = [...this.#log, newest]
+      this.told.newest?.(this.#log)
+    }
+    return true
+  }
+
+  #stopped(): boolean {
+    this.stop()
+    return true
   }
 }
 

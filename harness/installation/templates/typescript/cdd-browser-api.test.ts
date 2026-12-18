@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BrowserApi, CallingAgain, isUnanswered, namesARestart, READ_NOT_ANSWERED, ReadFailed, ReadInTurn, type Reached, type Send } from '@cdd/cdd-browser-api';
+import { BrowserApi, CallingAgain, isUnanswered, namesARestart, PROGRESS_FAILING_REPORT_MS, READ_NOT_ANSWERED, ReadFailed, ReadInTurn, ServerProgress, type Reached, type Send } from '@cdd/cdd-browser-api';
+import type { CddProgress } from '@cdd/cdd-shared';
 
 // Card 5257b958bc64, B6: every page's api calls again a call the cdd server's restart left unanswered or refused, in one
 // place the template gives every app (BrowserApi, CallingAgain), where the Story UI and the guidance page each kept their
@@ -318,6 +319,84 @@ describe('A read a page makes again and again, in turn', () => {
       await vi.advanceTimersByTimeAsync(120_000);
       void reads.asked();
       expect(started).toBe(1);
+    });
+  });
+});
+
+// Card b4ff53a63098, step 5 (d): the cdd server's progress was read in four places (the Knowledge Graph's load status,
+// the right panel, a tree's whole read and the progress view), each with its own loop; it is read in this one.
+describe("The cdd server's progress a page follows", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  // An api that answers each ask with the next of answers, the last again once they run out; an Error is thrown.
+  const answering = (answers: (CddProgress[] | Error)[], asked: { count: number }) => ({
+    post: async <Result,>(): Promise<Result | null> => {
+      asked.count += 1;
+      const answer = answers.length > 1 ? answers.shift()! : answers[0];
+      if (answer instanceof Error) throw answer;
+      return answer as Result;
+    },
+  });
+  const step = (message: string): CddProgress[] => [{ tool: 'session.graph_trees', message }];
+
+  describe('while the server tells a new step at each ask', () => {
+    it('should keep each newest step once, in the order told', async () => {
+      const logs: string[][] = [];
+      const progress = new ServerProgress(answering([step('Reading stories'), step('Reading stories'), step('Reading code')], { count: 0 }), { newest: (log) => logs.push(log) }, 400);
+      progress.start();
+      await vi.advanceTimersByTimeAsync(1_000);
+      progress.stop();
+      expect(logs.at(-1)).toEqual(['Reading stories', 'Reading code']);
+    });
+
+    it('should hand every answer to a view that shows every call still running', async () => {
+      const shown: CddProgress[][] = [];
+      const progress = new ServerProgress(answering([step('Reading stories')], { count: 0 }), { steps: (steps) => shown.push(steps) }, 1_000);
+      progress.later();
+      await vi.advanceTimersByTimeAsync(1_000);
+      progress.stop();
+      expect(shown).toEqual([step('Reading stories')]);
+    });
+  });
+
+  describe('stopped while a read is out', () => {
+    it('should tell nothing of that read', async () => {
+      const logs: string[][] = [];
+      let answer: (steps: CddProgress[]) => void = () => undefined;
+      const api = { post: <Result,>() => new Promise<Result | null>((resolve) => (answer = (steps) => resolve(steps as Result))) };
+      const progress = new ServerProgress(api, { newest: (log) => logs.push(log) }, 400);
+      progress.start();
+      progress.stop();
+      answer(step('Reading stories'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(logs).toEqual([]);
+    });
+  });
+
+  describe('once what it follows is no longer under way', () => {
+    it('should ask no more', async () => {
+      const asked = { count: 0 };
+      let isUnderWay = true;
+      const progress = new ServerProgress(answering([[]], asked), { isUnderWay: () => isUnderWay }, 400);
+      progress.start();
+      await vi.advanceTimersByTimeAsync(400);
+      isUnderWay = false;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(asked.count).toBe(2);
+    });
+  });
+
+  describe('while the server does not answer', () => {
+    it('should tell each failed read, and tell it as long only once reads have failed for the report time', async () => {
+      const failed: string[] = [];
+      const progress = new ServerProgress(answering([new Error('not connected')], { count: 0 }), { failed: (cause) => failed.push(String(cause)), failingLong: (cause) => failed.push(`long: ${String(cause)}`) }, 400);
+      progress.start();
+      await vi.advanceTimersByTimeAsync(PROGRESS_FAILING_REPORT_MS + 20_000);
+      progress.stop();
+      expect(failed.filter((each) => each.startsWith('long')).length).toBeGreaterThan(0);
+      expect(failed[0]).toBe('Error: not connected');
+      expect(failed[1]).toBe('Error: not connected');
     });
   });
 });

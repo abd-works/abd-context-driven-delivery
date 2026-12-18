@@ -4,8 +4,8 @@
 // the trees held do not answer, while no read is out, and once a read out lands for what was owed while it was out. Each
 // read is numbered through the tree's sending of edits (DrawnEdits), so an edit sent while a read is out is drawn again on
 // what the read answers.
-import type { CddApi, CddProgress } from '../../cdd-shared';
-import { ReadInTurn } from '../../cdd-browser-api';
+import type { CddApi } from '../../cdd-shared';
+import { ServerProgress } from '../../cdd-browser-api';
 import type { ExplorerEntryData } from './graph';
 import type { DrawnEdits, NodePlaces } from './drawn-edits';
 import { ExplorerTrees, entryPlaced } from './explorer-trees';
@@ -124,9 +124,8 @@ export class TreeReading {
   // Where a whole read's progress is asked for and shown; none until the tree follows it (progressFrom).
   #progress: ProgressFollowed | null = null;
   // The steps the cdd server reported for the reads out now, and which following of them is the current one.
-  #readLog: string[] = [];
-  // The asks for the cdd server's progress while a whole read is out, one at a time, less often while it does not answer.
-  #progressReads: ReadInTurn | null = null;
+  // The cdd server's progress, followed while a whole read is out (ServerProgress, the one place a page reads it).
+  #progressReads: ServerProgress | null = null;
 
   constructor(
     // The tree's sending of edits, which draws every read and every edit on the trees.
@@ -236,9 +235,10 @@ export class TreeReading {
     } finally {
       this.#out -= 1;
       if (this.#out === 0) {
+        const log = [...(this.#progressReads?.log ?? [])];
         this.#progressReads?.stop();
         this.#progressReads = null;
-        this.#progress?.shown({ isReading: false, log: [...this.#readLog] });
+        this.#progress?.shown({ isReading: false, log });
         this.#readOwed();
       }
     }
@@ -270,30 +270,16 @@ export class TreeReading {
     }
   }
 
-  // Shows the cdd server's newest step while a whole read is out, each new step once, asked in turn (ReadInTurn): every
-  // so often while it answers, after longer waits while it does not, and not on a timer while the page is hidden. A step
-  // that does not come is left out, since the read itself still answers or fails.
+  // Shows the cdd server's newest step while a whole read is out, each new step once (ServerProgress). A step that does
+  // not come is left out, since the read itself still answers or fails.
   #followProgress(): void {
     const progress = this.#progress;
     if (!progress) return;
     this.#progressReads?.stop();
-    this.#readLog = [];
     progress.shown({ isReading: true, log: [] });
-    const reads: ReadInTurn = new ReadInTurn(() => this.#progressRead(progress, reads), progress.every);
+    const reads = new ServerProgress(progress.api, { newest: (log) => progress.shown({ isReading: true, log }) }, progress.every);
     this.#progressReads = reads;
-    void reads.asked();
-  }
-
-  // One ask for the cdd server's progress; answers whether it answered.
-  async #progressRead(progress: ProgressFollowed, reads: ReadInTurn): Promise<boolean> {
-    const steps = await progress.api.post<CddProgress[]>('/cdd/progress', {}).catch(() => null);
-    if (reads !== this.#progressReads) return true;
-    const newest = steps?.at(-1)?.message;
-    if (newest && this.#readLog.at(-1) !== newest) {
-      this.#readLog = [...this.#readLog, newest];
-      progress.shown({ isReading: true, log: this.#readLog });
-    }
-    return steps !== null;
+    reads.start();
   }
 
   // The trees are to be read again once the reads out land, unless they hold what is wanted then.
