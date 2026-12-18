@@ -755,7 +755,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
   const { opened, change } = useMapOpened(map.file, shown.epics);
   const columnWidths = useColumnWidths(opened.folded);
-  const scenariosFiles = useMemo(() => scenariosFilesOpened(map.api, props.followed), [map.api, props.followed]);
+  const scenariosFiles = useMemo(() => scenariosFilesOpened(map, props.followed), [map, props.followed]);
   // The map's sending, lent to every node view on the canvas, and the entry hook it draws each of their edits from.
   const sending = useMemo(() => new EnteredEdits(client, edit), [client, edit]);
   const parts = useMemo<NodeViewParts>(() => ({ entered: (entered) => sending.entered(entered) }), [sending]);

@@ -5,7 +5,6 @@
 // a story it holds. What the base cannot say, and this part does: which files an opened story has, and which story of a
 // file's map it is.
 import { createContext, useContext } from 'react'
-import type { CddApi } from '@cdd/cdd-shared'
 import type { GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
 import { RootsReadBeside, useRootsReadBeside } from '@cdd/harness/graph/root-reading'
 import type { ChangedNodeData } from '@cdd/space/session/session'
@@ -16,10 +15,11 @@ import { storyAt } from '@practices/stories/web/stories-on-the-map'
 // The scenarios files a page has opened, one map each.
 export type ScenariosFilesOpened = RootsReadBeside<StoryMapClient, ChangedNodeData>
 
-// The scenarios files a page opens through api, read again for the edits its one following of the graph tells of; none
-// on a page that follows nothing.
-export function scenariosFilesOpened(api: CddApi, following: GraphChangesJoined<ChangedNodeData> | null = null): ScenariosFilesOpened {
-  return new RootsReadBeside<StoryMapClient, ChangedNodeData>(file => new StoryMapClient(api, null, file), following)
+// The scenarios files a page opens beside the map it shows, through the map's api, read again for the edits its one
+// following of the graph tells of that the page did not make itself (the map's editsMade, shared by every file's map);
+// none on a page that follows nothing.
+export function scenariosFilesOpened(map: StoryMapClient, following: GraphChangesJoined<ChangedNodeData> | null = null): ScenariosFilesOpened {
+  return new RootsReadBeside<StoryMapClient, ChangedNodeData>(file => new StoryMapClient(map.api, null, file, map.editsMade), following, map.editsMade)
 }
 
 // The scenarios files the page has opened, shared by every story card on it.

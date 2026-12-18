@@ -1,6 +1,6 @@
 // Reading the root a page shows whole, such as the Story UI's story map, the same for every practice's page that shows
 // one: read when the page opens, again once the graph's following tells of an edit of a node of the root's practice
-// the page did not draw itself (the root's madeHere), again ROOT_READ_AGAIN_MILLISECONDS after the last read that
+// the page did not make itself (EditsMadeOnPage, through any root it shows), again ROOT_READ_AGAIN_MILLISECONDS after the last read that
 // answered, for what the change log never tells, such as the root's file changed by hand, and after growing waits after
 // one that failed. Every read is made in turn (ReadInTurn): one is out at a time, one asked for meanwhile is owed and one
 // follows however many asked, and none starts while an edit is under way. A read of the file already shown is taken on
@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 
 import { ReadInTurn } from '../../cdd-browser-api';
-import { changesAtOrUnder, EditsMadeElsewhere, type ChangesMadeHere, type GraphChangesJoined } from './graph-changes-followed';
+import { ChangesMadeHere, changesAtOrUnder, EditsMadeElsewhere, type GraphChangesJoined } from './graph-changes-followed';
 import type { NodeChanged } from './tree-reading';
 
 // The page reads its root whole again this long after its last read answered, though no edit the graph's change log told
@@ -21,8 +21,29 @@ export const ROOT_READ_AGAIN_MILLISECONDS = 60_000;
 // How often a read owed for an edit made elsewhere looks again whether the page's own edits have answered.
 const READ_OWED_LOOKS_MILLISECONDS = 250;
 
+// The edits a page made itself, through whichever of its roots each went: the positions of the change log each wrote,
+// told to every following of the page's roots, each weighing them with a record of its own, since a record lets go of
+// what it has weighed (ChangesMadeHere). So an edit made through one root, such as a step added through the map of the
+// scenarios file that holds it, has no root of the page read again, the root it shows whole among them: each draws the
+// edit from its answer.
+export class EditsMadeOnPage {
+  readonly #records = new Set<ChangesMadeHere>();
+
+  // A graph.batch answer of one of the page's roots: the changes it kept.
+  made(answer: { first_position: number; last_position: number }): void {
+    this.#records.forEach((record) => record.made(answer));
+  }
+
+  // A record of the page's own edits from now on, for one following of a root, until it leaves.
+  followed(): { madeHere: ChangesMadeHere; leave: () => void } {
+    const madeHere = new ChangesMadeHere();
+    this.#records.add(madeHere);
+    return { madeHere, leave: () => void this.#records.delete(madeHere) };
+  }
+}
+
 // The root a page shows, as its practice's client holds it: the file it is read from, the change log's position and the
-// session it was read at, its practice, the positions the page's own edits wrote, whether an edit made on it is saving,
+// session it was read at, its practice, the page's own edits, made through it or another root the page shows, whether an edit made on it is saving,
 // and how a read of the same file is taken on, numbered as it starts, so one begun before an edit and answered after it
 // is dropped rather than drawn over the edit's answer.
 export interface RootShown<Self, Started = unknown> {
@@ -30,7 +51,7 @@ export interface RootShown<Self, Started = unknown> {
   readonly position: number;
   readonly session: string;
   readonly practice: string;
-  readonly madeHere: ChangesMadeHere;
+  readonly editsMade: EditsMadeOnPage;
   readonly isSavingAny: boolean;
   readStarting(): Started;
   takeOn(read: Self, started: Started): unknown;
@@ -99,6 +120,8 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
     // as the server answers while that edit still holds the graph, is read again after a short wait (ReadInTurn) until
     // a root holds it; -1 while none is told, and once the log went back.
     let wanted = -1;
+    // The page's own edits, as the following of the root shown weighs them; none before the first read.
+    let ownEdits: { madeHere: ChangesMadeHere; leave: () => void } | null = null;
     const failedWith = (failure: string | null) => { failed = failure; setFailedRead(failure); };
     const answered = () => {
       hasAnswered = true;
@@ -122,6 +145,8 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       if (held && held.file === next.file) held.takeOn(next, started as Started);
       else {
         held = next;
+        ownEdits?.leave();
+        ownEdits = next.editsMade.followed();
         setRoot(next);
       }
       if (next.position >= wanted) return true;
@@ -150,7 +175,7 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
     // a node of the root's practice has the root read again until a root holds it.
     const shown = new EditsMadeElsewhere<Changed>({
       shows: (node) => node.practice === held?.practice,
-      get madeHere() { return held?.madeHere ?? null; },
+      get madeHere() { return ownEdits?.madeHere ?? null; },
       get isSaving() { return editing.current || (held?.isSavingAny ?? false); },
       readAgain: (upTo) => {
         wanted = Math.max(wanted, upTo);
@@ -182,6 +207,7 @@ export function useRootReading<Api extends RootReadApi, Root extends RootShown<R
       reads.stop();
       shown.stop();
       joined?.leave();
+      ownEdits?.leave();
     };
   }, [calls, file, following, reading]);
   return { root, failedRead, catchingUp, followed, readAgain: () => readAgain.current() };
@@ -198,7 +224,8 @@ export interface RootReadBeside<Self> extends RootShown<Self> {
 // that read answers. While a view follows the node at a path of a root, the root is read again only once the graph's
 // following tells of an edit made elsewhere of that node or a node under it, in turn (ReadInTurn), until a read holds
 // that edit; a root no edit names is never read again, so a page left still reads nothing. A read that fails is read
-// again after growing waits. following is the page's one following of the graph, none on a page that follows nothing.
+// again after growing waits. following is the page's one following of the graph, none on a page that follows nothing;
+// editsMade the page's own edits, those of the root it shows whole among them, which read no root again.
 export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends NodeChanged> {
   readonly #held = new Map<string, Root>();
   readonly #reading = new Map<string, Promise<Root | null>>();
@@ -207,6 +234,7 @@ export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends 
   constructor(
     private readonly unread: (file: string) => Root,
     private readonly following: GraphChangesJoined<Changed> | null = null,
+    private readonly editsMade: EditsMadeOnPage = new EditsMadeOnPage(),
   ) {}
 
   // The root of file as it holds it now: the one already read, read again, else a new one. A read that fails answers
@@ -229,6 +257,7 @@ export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends 
   followed(file: string, path: string, shown: (root: Root) => void): { stop: () => void } {
     let wanted = -1;
     let root: Root | null = this.#held.get(file) ?? null;
+    const ownEdits = this.editsMade.followed();
     const reads = new ReadInTurn(async () => {
       const read = await this.read(file).catch(() => null);
       if (!read) return false;
@@ -238,7 +267,7 @@ export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends 
     }, null);
     const edits = new EditsMadeElsewhere<Changed>({
       shows: (changed) => root !== null && changesAtOrUnder(changed, root.practice, path),
-      get madeHere() { return root?.madeHere ?? null; },
+      get madeHere() { return ownEdits.madeHere; },
       get isSaving() { return root?.isSavingAny ?? false; },
       readAgain: (upTo) => {
         wanted = Math.max(wanted, upTo);
@@ -253,6 +282,7 @@ export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends 
         reads.stop();
         edits.stop();
         joined?.leave();
+        ownEdits.leave();
       },
     };
   }

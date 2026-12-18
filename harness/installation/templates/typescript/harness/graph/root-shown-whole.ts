@@ -14,7 +14,7 @@ import type { NodeKind } from '../../cdd-node-kinds';
 import type { BatchEdit, CddApi } from '../../cdd-shared';
 import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '../../space/session/practices/fidelity-session-output';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
-import { ChangesMadeHere } from './graph-changes-followed';
+import { EditsMadeOnPage } from './root-reading';
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type Drawing, type EditSending, type ReadStarted, type Saving } from './drawn-edits';
 import type { NodeEdited, NodeEntered, NodeEntry, NodeReference } from './node-view';
 
@@ -90,9 +90,6 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   // so a read dropped as older than an edit's answer never shows through it.
   #client: Client;
   readonly #listeners = new Set<() => void>();
-  // The positions of the change log the page's own edits wrote, so the graph's following reads the root again for no
-  // edit the page drew at once itself.
-  readonly madeHere = new ChangesMadeHere();
   // The root as last answered, which the views draw while no edit is drawn on it; none before the root is read.
   private answered: Data | null;
   // The shared sending every node view draws and says its edits with, made on the first edit, and the root it draws.
@@ -103,6 +100,9 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
     readonly api: CddApi,
     state: Data | null,
     readonly file: string,
+    // The page's own edits, made through this root or another the page shows, as the root it shows whole shares them
+    // with the roots read beside it: the graph's following reads no root of the page again for an edit it drew itself.
+    readonly editsMade: EditsMadeOnPage = new EditsMadeOnPage(),
   ) {
     this.#client = this.clientOf(state);
     this.answered = state;
@@ -304,7 +304,7 @@ export abstract class RootShownWhole<Data, Client extends RootClient<Data>> {
   protected async batched(edits: BatchEdit[], refused: (why: string) => Error = why => new NotSaved(why)): Promise<BatchAnsweredData> {
     const answer = await new GraphClientGenerated(this.api).batch(edits);
     if (!answer) throw new NotSaved(this.whyRefused);
-    this.madeHere.made(answer);
+    this.editsMade.made(answer);
     const failed = answer.edits.find(each => each.failure);
     if (failed) throw refused(failed.refusal || failed.failure);
     if (answer.files_waiting.length) await this.show();

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 import type { StoryData } from '@practices/stories/web/generated/model/story'
+import { StoryMapClient } from '@practices/stories/web/story-map-client'
 import { scenariosFilesOpened, ScenariosFilesContext, useStoryInScenariosFiles, type ScenariosFilesOpened } from '@practices/stories/web/scenarios-files'
 import { AnsweringApi, CHECKOUT_FLOW, FILE, OPEN_STORY_UI, batchAnswered, enteredRename, json, rowsOf, storyNamed } from './story-map-spec-support'
 
@@ -19,10 +20,10 @@ const OPENED: StoryData = { ...openStory(CHECKOUT_FLOW), scenarios_files: [SCENA
 // A page's scenarios files read through a server that answers each file's show with map, and lent to the views under it.
 const storyIn = (map: StoryMapData, story = OPENED) => {
   const asked: string[] = []
-  const opened = scenariosFilesOpened(new AnsweringApi(async (path: string) => {
+  const opened = scenariosFilesOpened(new StoryMapClient(new AnsweringApi(async (path: string) => {
     asked.push(path)
     return json({ ...map, file: SCENARIOS_FILE })
-  }))
+  })))
   const wrapper = ({ children }: { children: ReactNode }) => createElement(ScenariosFilesContext.Provider, { value: opened }, children)
   return { asked, ...renderHook(() => useStoryInScenariosFiles(story), { wrapper }) }
 }
@@ -61,10 +62,10 @@ describe('a story map read and edited at once, in a scenarios file the page open
     let reads = 0
     let answerRead: () => void = () => {}
     const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
-    const opened: ScenariosFilesOpened = scenariosFilesOpened(new AnsweringApi(async (path: string) => {
+    const opened: ScenariosFilesOpened = scenariosFilesOpened(new StoryMapClient(new AnsweringApi(async (path: string) => {
       if (!path.endsWith('/show')) return json(batchAnswered([]))
       return ++reads === 1 ? json(CHECKOUT_FLOW) : readAnswered.then(() => json(CHECKOUT_FLOW))
-    }))
+    })))
     const client = (await opened.read(FILE))!
     const read = opened.read(FILE)
     await enteredRename(client, storyNamed(client, 'Trace Story Through Artifacts'), RENAMED)

@@ -10,6 +10,7 @@ import { delivered, enteredOn, movedAfter, movedBefore, movedUnder, namedNow, ne
 
 import { BEING_NAMED, type NodeEntry, type NodeReference } from '@cdd/harness/graph/node-view'
 import { NotSaved, RootShownWhole, type NamesNewNodes, type Side } from '@cdd/harness/graph/root-shown-whole'
+import type { EditsMadeOnPage } from '@cdd/harness/graph/root-reading'
 
 // What an edit of the map answers: the map once its edit is made, or null when it was refused.
 export type Answer = Promise<StoryMapClient | null>
@@ -32,8 +33,8 @@ export class AddedButNotPlaced extends Error {
 // kind's add, an epic's move under another, and an increment's giving and taking back of a story. Moving a node among
 // its siblings, the formats and the naming of a new node are the base's.
 export class StoryMapClient extends RootShownWhole<StoryMapData, StoryMapClientGenerated> implements NamesNewNodes<NewNode, StoryMapData> {
-  constructor(api: CddApi, state: StoryMapData | null = null, file: string = state?.file ?? '') {
-    super(api, state, file)
+  constructor(api: CddApi, state: StoryMapData | null = null, file: string = state?.file ?? '', editsMade?: EditsMadeOnPage) {
+    super(api, state, file, editsMade)
   }
 
   protected clientOf(state: StoryMapData | null): StoryMapClientGenerated {

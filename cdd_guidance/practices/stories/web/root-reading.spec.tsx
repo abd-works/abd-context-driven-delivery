@@ -6,15 +6,14 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ChangesMadeHere, type ChangesShown, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
-import { RootsReadBeside, useRootReading, type RootRead, type RootReadCalls, type RootReadFailures, type RootShown } from '@cdd/harness/graph/root-reading'
+import { type ChangesShown, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed'
+import { EditsMadeOnPage, RootsReadBeside, useRootReading, type RootRead, type RootReadCalls, type RootReadFailures, type RootShown } from '@cdd/harness/graph/root-reading'
 
 class Root implements RootShown<Root> {
-  readonly madeHere = new ChangesMadeHere()
   readonly isSavingAny = false
   readonly session = 'session'
   readonly practice = 'stories'
-  constructor(readonly file: string, readonly position = 0) {}
+  constructor(readonly file: string, readonly position = 0, readonly editsMade = new EditsMadeOnPage()) {}
   readStarting(): number { return 0 }
   takeOn(): void {}
 }
@@ -62,12 +61,11 @@ describe('a page reading the root it shows whole', () => {
 // position the change log has reached.
 type Changed = { practice: string; path: string; path_after: string | null }
 class RootBeside implements RootShown<RootBeside> {
-  readonly madeHere = new ChangesMadeHere()
   readonly isSavingAny = false
   readonly session = 'session'
   readonly practice = 'stories'
   reads = 0
-  constructor(readonly file: string, private readonly log: { position: number }) {}
+  constructor(readonly file: string, private readonly log: { position: number }, readonly editsMade: EditsMadeOnPage) {}
   get position(): number { return this.log.position }
   readStarting(): number { return 0 }
   takeOn(): void {}
@@ -87,11 +85,37 @@ class FollowingTold implements GraphChangesJoined<Changed> {
   }
 }
 
+describe('a page following the root it shows whole while it edits roots read beside it', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  // A step added through the map of the scenarios file that holds it is the page's own edit: the story map the page
+  // shows is not read again for it, as it was once for every add, rename and remove (card 1fdf43015170).
+  it('should not read the root again for an edit the page made through a root read beside it', async () => {
+    const log = { position: 3 }
+    const following = new FollowingTold()
+    let reads = 0
+    let shown: Root | null = null
+    const reading: RootRead<unknown, Root> = { read: async (_api, file) => { reads++; return (shown ??= new Root(file ?? '', log.position)) }, what: 'the story map', page: 'the Story UI' }
+    const { failures } = failuresSaid()
+    const calls = callsWith(failures)
+    const followed = () => following
+    renderHook(() => useRootReading('map.md', calls, reading, followed))
+    await vi.advanceTimersByTimeAsync(0)
+    const beside = new RootBeside('scenarios.md', log, shown!.editsMade)
+    beside.editsMade.made({ first_position: log.position + 1, last_position: log.position + 1 })
+    following.told(log, { practice: 'stories', path: 'st-one/sc-first/step-new', path_after: 'st-one/sc-first/step-new' })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(reads).toBe(1)
+  })
+})
+
 describe('roots a page reads beside the one it shows whole, each followed at the node a view shows', () => {
   const log = { position: 3 }
   let following: FollowingTold
   let made: Map<string, RootBeside>
   let roots: RootsReadBeside<RootBeside, Changed>
+  let page: EditsMadeOnPage
   const followedAt = (file: string, path: string) => roots.followed(file, path, () => {})
   const readsOf = (file: string) => made.get(file)!.reads
 
@@ -99,11 +123,12 @@ describe('roots a page reads beside the one it shows whole, each followed at the
     vi.useFakeTimers()
     following = new FollowingTold()
     made = new Map()
+    page = new EditsMadeOnPage()
     roots = new RootsReadBeside<RootBeside, Changed>(file => {
-      const root = new RootBeside(file, log)
+      const root = new RootBeside(file, log, page)
       made.set(file, root)
       return root
-    }, following)
+    }, following, page)
   })
   afterEach(() => vi.useRealTimers())
 
@@ -121,6 +146,15 @@ describe('roots a page reads beside the one it shows whole, each followed at the
     following.told(log, { practice: 'stories', path: 'st-one/sc-first', path_after: 'st-one/sc-first' })
     await vi.advanceTimersByTimeAsync(10)
     expect([readsOf('one.md'), readsOf('two.md')]).toEqual([2, 1])
+  })
+
+  it('should read no root again for an edit the page made itself through another of its roots', async () => {
+    followedAt('one.md', 'st-one')
+    await vi.advanceTimersByTimeAsync(0)
+    page.made({ first_position: log.position + 1, last_position: log.position + 1 })
+    following.told(log, { practice: 'stories', path: 'st-one/sc-first', path_after: 'st-one/sc-first' })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(readsOf('one.md')).toBe(1)
   })
 
   it('should read no root again over a still minute', async () => {
