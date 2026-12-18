@@ -1,77 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData } from '@cdd/space/session/session';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
-import { MISSED_NODES_KEPT, NodeTree, type TreeReadWith, type TreeReads } from '@cdd/harness/graph/node-tree';
+import { NodeTree } from '@cdd/harness/graph/node-tree';
+import type { TreeReadWith } from '@cdd/harness/graph/tree-reading';
+import { FakeReads, HeldReads, STORIES, changed, entry, settled, treeWanting } from './node-tree-fixtures';
 
-// The base's reading of a tree of nodes by itself (NodeTree), on a fake session: what it reads on opening, on a branch
-// opened, and after an edit of the graph, so the behaviour holds while the apps' own reading moves into it (fourth judge
-// of card 5257b958bc64, fault 8).
-
-// An entry of the stories practice at path, with the entries below it, and how many it left out.
-function entry(path: string, children: ExplorerEntryData[] = [], leftOut = 0, name = path.split('/').pop() || 'stories'): ExplorerEntryData {
-  return { node: { node_id: `id:${path}`, name, type: path ? 'Node' : 'Practice', type_label: 'Node', removal_question: '', source: null, practice: 'stories', path, file_named_by_tools: '' }, label: name, children, rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: null, files_changed_since_check: 0, edge: null, children_left_out: leftOut, creations: [], violation_total: 0 };
-}
-
-function changed(path: string, path_after: string | null): ChangedNodeData {
-  return { practice: 'stories', path, path_after };
-}
-
-// The stories tree: the epic sell-books, with the sub-epic fill-cart holding the story add-book, and the sub-epic
-// check-out, its children left out until it is opened.
-const ROOTS = [entry('', [entry('sell-books', [entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-book')]), entry('sell-books/check-out', [], 1)])])];
-
-// A session whose reads answer trees whole, and each branch as branches says (null: the graph no longer holds it; an
-// Error: the read fails), counting each call.
-class FakeReads implements TreeReads {
-  readonly asked: string[] = [];
-  constructor(public branches: Record<string, ExplorerEntryData | null | Error> = {}) {}
-
-  async graphTrees(): Promise<unknown> {
-    this.asked.push('graph_trees');
-    return { trees: ROOTS };
-  }
-
-  async graphBranch(nodeId: string): Promise<ExplorerEntryData | null> {
-    this.asked.push(`graph_branch ${nodeId}`);
-    const answer = this.branches[nodeId];
-    if (answer instanceof Error) throw answer;
-    return answer === undefined ? null : answer;
-  }
-
-  async graphViolationTotals(nodeIds: string[]): Promise<Record<string, number> | null> {
-    this.asked.push(`graph_violation_totals ${nodeIds.length}`);
-    return {};
-  }
-}
-
-// Fake reads whose read of the trees is held until answered, so a change while it is out can be made.
-class HeldReads extends FakeReads {
-  readonly out: (() => void)[] = [];
-
-  async graphTrees(): Promise<unknown> {
-    this.asked.push('graph_trees');
-    await new Promise<void>((answer) => this.out.push(answer));
-    return { trees: ROOTS };
-  }
-}
-
-const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-// A tree that reads what a pane joined wants (want), never read yet, counting how many times it read whole; the pane
-// shows while shownPane says so, and counts what counted says.
-function treeWanting(reads: FakeReads, want: { current: TreeReadWith | null }, counted = { current: '' }) {
-  let shown = ExplorerTrees.NONE;
-  const whole = { count: 0 };
-  const shownPane = { current: true };
-  const drawn = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees), carryFirstIds);
-  const tree = new NodeTree<ChangedNodeData>(drawn, () => shown, () => reads, () => undefined, 'the tree');
-  tree.joinedBy({ wanted: () => want.current, isShown: () => shownPane.current, counted: () => counted.current, readsWhole: async (reading) => { whole.count += 1; await reading; } });
-  return { tree, whole, shownPane };
-}
-
-const STORIES = { filter: { types: ['Story'], stages: ['scenarios'] }, paths: ['story-map.md'] };
+// The reading of a tree of nodes (TreeReading), through the tree that holds it (NodeTree), on a fake session: what it
+// reads on opening, on a branch opened, and after an edit of the graph, and when it reads for what the pane wants, so the
+// behaviour holds while the apps' own reading moves into it (fourth judge of card 5257b958bc64, fault 8).
 
 // A tree read once on fake reads, with what it told as failed and how many times it read whole again.
 async function treeRead(reads: FakeReads) {
@@ -87,7 +24,7 @@ async function treeRead(reads: FakeReads) {
   return { tree, failed, whole, shown: () => shown };
 }
 
-describe('a tree of nodes the base reads (NodeTree)', () => {
+describe('the reading of a tree of nodes (TreeReading)', () => {
   describe('read on opening', () => {
     it('should read the trees whole once', async () => {
       const reads = new FakeReads();
@@ -333,164 +270,6 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
         await settled();
       }
       expect(reads.asked).toEqual(['graph_trees']);
-    });
-  });
-
-  describe('a pane hidden and shown again', () => {
-    async function hiddenTree(reads: FakeReads, want: { current: TreeReadWith | null } = { current: STORIES }) {
-      const { tree, whole, shownPane } = treeWanting(reads, want);
-      tree.wantChecked();
-      await settled();
-      reads.asked.length = 0;
-      shownPane.current = false;
-      tree.wantChecked();
-      return { tree, whole, shownPane };
-    }
-
-    it('should read nothing for an edit of the graph while hidden', async () => {
-      const reads = new FakeReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
-      const { tree } = await hiddenTree(reads);
-      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
-      expect(reads.asked).toEqual([]);
-    });
-
-    it('should read again only the entries the edit it missed changed once shown again, never the trees whole', async () => {
-      const reads = new FakeReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
-      const { tree, whole, shownPane } = await hiddenTree(reads);
-      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
-      shownPane.current = true;
-      tree.wantChecked();
-      await settled();
-      expect([reads.asked, whole.count, tree.trees.nodeOf('id:sell-books/fill-cart/add-books')?.name]).toEqual([['graph_branch id:sell-books/fill-cart'], 1, 'add-books']);
-    });
-
-    it('should read nothing once shown again when it missed no edit and the want stayed the same', async () => {
-      const reads = new FakeReads();
-      const { tree, shownPane } = await hiddenTree(reads);
-      shownPane.current = true;
-      tree.wantChecked();
-      await settled();
-      expect(reads.asked).toEqual([]);
-    });
-
-    // Sixth judge of card 17d7688e8ff0, fault 2: a read that asked the session before an edit the pane missed holds
-    // none of it, so its landing must not drop the edit.
-    it('should read again the entry an edit missed while a read was out changed, since that read asked before the edit', async () => {
-      const reads = new HeldReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
-      const { tree, shownPane } = treeWanting(reads, { current: STORIES });
-      tree.wantChecked();
-      await settled();
-      shownPane.current = false;
-      tree.wantChecked();
-      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
-      reads.out.shift()?.();
-      await settled();
-      reads.asked.length = 0;
-      shownPane.current = true;
-      tree.wantChecked();
-      await settled();
-      expect([reads.asked, tree.trees.nodeOf('id:sell-books/fill-cart/add-books')?.name]).toEqual([['graph_branch id:sell-books/fill-cart'], 'add-books']);
-    });
-
-    it('should read again the entries the edits it missed changed once the read out when it was shown again lands', async () => {
-      const reads = new HeldReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
-      const { tree, shownPane } = treeWanting(reads, { current: STORIES });
-      tree.wantChecked();
-      await settled();
-      reads.out.shift()?.();
-      await settled();
-      const readOut = tree.readWanted();
-      shownPane.current = false;
-      tree.wantChecked();
-      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
-      shownPane.current = true;
-      tree.wantChecked();
-      reads.asked.length = 0;
-      reads.out.shift()?.();
-      await readOut;
-      await settled();
-      // The read's own reads of the branches held, then the entry the missed edit changed, read again once it lands.
-      expect(reads.asked).toEqual(['graph_branch id:sell-books', 'graph_branch id:sell-books/fill-cart', 'graph_branch id:sell-books/fill-cart']);
-    });
-
-    it('should drop on a read the edits it missed before that read asked, since the read holds them', async () => {
-      const reads = new HeldReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
-      const { tree, shownPane } = treeWanting(reads, { current: STORIES });
-      tree.wantChecked();
-      await settled();
-      reads.out.shift()?.();
-      await settled();
-      shownPane.current = false;
-      tree.wantChecked();
-      await tree.changedAt([changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
-      const readOut = tree.readWanted();
-      reads.out.shift()?.();
-      await readOut;
-      reads.asked.length = 0;
-      shownPane.current = true;
-      tree.wantChecked();
-      await settled();
-      expect(reads.asked).toEqual([]);
-    });
-
-    // Sixth judge of card 17d7688e8ff0, fault 2, third part: each edit missed is found by the path its node stands at now,
-    // carried through the edits missed after it, never by a path the graph gave up since.
-    async function shownAfter(reads: FakeReads, missed: ChangedNodeData[], placed?: [string, string]) {
-      const { tree, shownPane } = await hiddenTree(reads);
-      if (placed) tree.drawn.places.movedTo(placed[0], { file: '', read_path: placed[1] });
-      for (const each of missed) await tree.changedAt([each]);
-      shownPane.current = true;
-      tree.wantChecked();
-      await settled();
-      return tree;
-    }
-
-    it('should read again the entry of a node edited under a parent renamed after the edit, where the page names it now', async () => {
-      const reads = new FakeReads({ 'id:sell-books': entry('sell-books', [entry('sell-books/fill-basket', [entry('sell-books/fill-basket/add-book')])]), 'id:sell-books/fill-cart/add-book': entry('sell-books/fill-basket/add-book') });
-      await shownAfter(reads, [changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-book'), changed('sell-books/fill-cart', 'sell-books/fill-basket')], ['sell-books/fill-cart', 'sell-books/fill-basket']);
-      expect([...reads.asked].sort()).toEqual(['graph_branch id:sell-books', 'graph_branch id:sell-books/fill-cart/add-book']);
-    });
-
-    it('should read again only the entry above a node removed, never the entries of the nodes edited under it before', async () => {
-      const reads = new FakeReads({ 'id:sell-books': entry('sell-books', [entry('sell-books/check-out', [], 1)]) });
-      const tree = await shownAfter(reads, [changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-book'), changed('sell-books/fill-cart', null)]);
-      expect([reads.asked, tree.trees.nodeOf('id:sell-books/fill-cart')]).toEqual([['graph_branch id:sell-books'], null]);
-    });
-
-    it('should read again the entry above a node edited and then renamed once, where it stood and stands', async () => {
-      const reads = new FakeReads({ 'id:sell-books/fill-cart': entry('sell-books/fill-cart', [entry('sell-books/fill-cart/add-books')]) });
-      const tree = await shownAfter(reads, [changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-book'), changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-books')]);
-      expect([reads.asked, tree.trees.nodeOf('id:sell-books/fill-cart/add-books')?.name]).toEqual([['graph_branch id:sell-books/fill-cart'], 'add-books']);
-    });
-
-    // Sixth judge of card 17d7688e8ff0, fault 1: a pane hidden through a long run of edits keeps one edit for each node,
-    // and past MISSED_NODES_KEPT nodes of a practice one mark to read that practice's tree again.
-    it('should read the entry of a node edited many times while hidden once, as one edit', async () => {
-      const reads = new FakeReads({ 'id:sell-books/fill-cart/add-book': entry('sell-books/fill-cart/add-book') });
-      const edits = Array.from({ length: MISSED_NODES_KEPT * 5 }, () => changed('sell-books/fill-cart/add-book', 'sell-books/fill-cart/add-book'));
-      await shownAfter(reads, edits);
-      expect(reads.asked).toEqual(['graph_branch id:sell-books/fill-cart/add-book']);
-    });
-
-    it("should read the practice's tree again, its root and each branch it held, once more nodes were edited while hidden than it keeps", async () => {
-      const reads = new FakeReads({ 'id:': entry('', [entry('sell-books', [], 1)]), 'id:sell-books': ROOTS[0].children[0], 'id:sell-books/fill-cart': ROOTS[0].children[0].children[0] });
-      const edits = Array.from({ length: MISSED_NODES_KEPT + 1 }, (_, each) => changed(`sell-books/fill-cart/story-${each}`, `sell-books/fill-cart/story-${each}`));
-      const tree = await shownAfter(reads, edits);
-      expect([[...reads.asked].sort(), tree.trees.nodeOf('id:sell-books/fill-cart/add-book')?.name]).toEqual([['graph_branch id:', 'graph_branch id:sell-books', 'graph_branch id:sell-books/fill-cart'], 'add-book']);
-    });
-
-    it('should read nothing for a want changed while hidden, and the trees whole once shown again', async () => {
-      const reads = new FakeReads();
-      const want = { current: STORIES as TreeReadWith | null };
-      const { tree, shownPane } = await hiddenTree(reads, want);
-      want.current = { ...STORIES, paths: ['other.md'] };
-      tree.wantChecked();
-      await settled();
-      const whileHidden = [...reads.asked];
-      shownPane.current = true;
-      tree.wantChecked();
-      await settled();
-      expect([whileHidden, reads.asked.filter((asked) => asked === 'graph_trees')]).toEqual([[], ['graph_trees']]);
     });
   });
 

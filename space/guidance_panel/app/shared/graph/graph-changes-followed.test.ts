@@ -4,7 +4,7 @@ import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { ChangesMadeHere, GraphChangesFollowed, type ChangesShown, type ChangesSpan } from '@cdd/harness/graph/graph-changes-followed';
-import { entriesToReadAgain, practiceRoots } from '@cdd/harness/graph/node-tree';
+import { entriesToReadAgain, practiceRoots } from '@cdd/harness/graph/tree-reading';
 
 // An entry of the stories practice at path, as the explorer sends it, with the entries below it.
 function entry(path: string, children: ExplorerEntryData[] = [], edge: ExplorerEntryData['edge'] = null): ExplorerEntryData {

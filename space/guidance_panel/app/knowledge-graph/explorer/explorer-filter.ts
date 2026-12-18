@@ -4,7 +4,9 @@ import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session
 import { failures } from '../graph/graph-page';
 import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import type { DrawnEdits, Saving } from '@cdd/harness/graph/drawn-edits';
-import type { NodeTree, TreePane, TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/node-tree';
+import type { NodeTree } from '@cdd/harness/graph/node-tree';
+import type { TreePane } from '@cdd/harness/graph/tree-panes';
+import type { TreeReadSaid, TreeReadWith } from '@cdd/harness/graph/tree-reading';
 import type { LoadStatus } from './load-status';
 
 // What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
