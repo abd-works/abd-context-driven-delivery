@@ -3,7 +3,7 @@ import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreation
 import type { NodeEntry } from '@cdd/harness/graph/node-view';
 import { GraphClientGenerated, blankExplorerEntryData } from '@cdd/harness/graph/graph';
 import { failures } from './graph-page';
-import type { TreeDrawing, TreePlace } from '../../shared/graph/explorer-trees';
+import type { TreeDrawing, TreePlace } from '@cdd/harness/graph/explorer-trees';
 import type { NodeEditing } from './node-graph-view';
 
 // One child the + of an entry or of the Node Editor offers to add: what a person calls it, and the edit graph.batch is

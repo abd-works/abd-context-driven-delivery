@@ -51,6 +51,11 @@ _NODE_EDITS_VIEWS_FILE = f"{_NODE_EDITS_FOLDER}/node-edits-views.tsx"
 # The base node view every node's generated view is built on, through its practice's generated base view: it reads the
 # node, sends each edit, says Saving and Saved, reads the node back and catches what the person entered.
 _NODE_VIEW_FILE = f"{_NODE_EDITS_FOLDER}/node-view.tsx"
+# The trees of nodes every app reads (NodeTree over ExplorerTrees), and the one following of the graph's changes per page
+# that tells each tree and view the paths an edit changed, so each reads again only those.
+_EXPLORER_TREES_FILE = f"{_NODE_EDITS_FOLDER}/explorer-trees.ts"
+_NODE_TREE_FILE = f"{_NODE_EDITS_FOLDER}/node-tree.ts"
+_GRAPH_CHANGES_FOLLOWED_FILE = f"{_NODE_EDITS_FOLDER}/graph-changes-followed.ts"
 _NODE_VIEW = "NodeView"
 # The argument a node tool's add of a child takes the sibling it goes before by, its path; none means last.
 _BEFORE = "before"
@@ -1511,7 +1516,7 @@ class LanguageAdapters(InstallPlace):
                 named[_FILES_FILE] = self._file_views(peer)
         if any(peer.node_kind for peer in peers.values()):
             named[_NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
-            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE)})
+            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
         named.update(self._practice_kinds(peers))
         for practice, folder in self._practice_folders(peers).items():
             kept = self._kept_view_parts(practice, folder)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { DrawnEdits, PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
-import { ExplorerTrees } from './explorer-trees';
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 
 // Card a3baa9fdbf12, from the review of card 283f5dc7c4af: every edit sent reads the trees again, and a read takes
 // seconds on a real graph, so reads answer out of order and edits answer while others still wait.

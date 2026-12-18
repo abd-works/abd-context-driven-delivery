@@ -1,5 +1,5 @@
-import type { ExplorerEntryData, NodeData, RuleOnNodeData } from '@cdd/harness/graph/graph';
-import type { CarriedOnRead, Drawing, EditSending } from '@cdd/harness/graph/drawn-edits';
+import type { ExplorerEntryData, NodeData, RuleOnNodeData } from './graph';
+import type { CarriedOnRead, Drawing, EditSending } from './drawn-edits';
 
 // What an edit draws on the Knowledge Graph's trees (Drawing, of the base node's sending).
 export type TreeDrawing = Drawing<ExplorerTrees>;

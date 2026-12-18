@@ -1,5 +1,6 @@
 import type { CddApi } from '@cdd/cdd-shared'
 import { PageSending } from '@cdd/harness/graph/drawn-edits'
+import { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
 import { SessionClientGenerated, type FileEntryData, type SessionFileData } from '@cdd/space/session/session'
@@ -24,7 +25,7 @@ import { FilesGraph } from './files-graph'
 import { FilesFoldKeys } from './files-fold-keys'
 import { FilesNotices } from './files-notices'
 import { isDrawio, isWhiteboard } from './files-paths'
-import type { ExplorerTrees } from '../graph/explorer-trees'
+import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import { FilesStore, type ChosenNode, type FilesScope, type SelectedNode } from './files-state'
 import { formatGlyphOf } from '@session-practices/format-chips'
 import { ChosenRules } from './chosen-rules'
@@ -60,6 +61,9 @@ export class FilesPage {
   // The page's one sending of edits, which every pane showing nodes joins: the Knowledge Graph's tree, the File Explorer's
   // graph list and the chosen nodes the Content Viewer and the Node Editor show, so an edit made in any is drawn in all.
   readonly edits = new PageSending<ExplorerTrees>()
+  // The page's one following of the session's graph (session.graph_changes_after), which every pane showing nodes joins,
+  // so a node a chat edits changes in each pane showing it through one call held open.
+  readonly changes: GraphChangesFollowed
   readonly graph: FilesGraph
   // The nodes a person chose in any pane, which the Content Viewer shows in place of a whole file.
   readonly nodes: ChosenNodes
@@ -106,7 +110,8 @@ export class FilesPage {
     this.comments = new FileCommentsActions(this, () => this.state.file?.path ?? '')
     this.linkedComments = new FileCommentsActions(this, () => this.state.linked?.file?.path ?? '')
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
-    this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), fixSending, this.edits)
+    this.changes = new GraphChangesFollowed(() => this.session, (reason, doing) => this.notices.fail(reason, doing, { kind: 'graph_view' }))
+    this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), fixSending, this.edits, this.changes)
     this.nodes = new ChosenNodes(this, showViewer, showEditor)
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)

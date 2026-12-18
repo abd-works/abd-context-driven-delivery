@@ -15,7 +15,7 @@ import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/fil
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
 import { SessionCommentsContext } from '../../../../space/guidance_panel/app/shared/files/node-comment-view'
 import { SessionCommentsView } from '../../../../space/guidance_panel/app/shared/files/session-comments-view'
-import { ExplorerTrees } from '../../../../space/guidance_panel/app/shared/graph/explorer-trees'
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import { GraphView } from '../../../../space/guidance_panel/app/knowledge-graph/graph/GraphView'
 import { NodeGraphViews } from '../../../../space/guidance_panel/app/knowledge-graph/graph/node-graph-views'
 import { ADD_BOOK_TO_CART, CHECKOUT_FLOW, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
-import { ExplorerTrees } from '../../shared/graph/explorer-trees';
-import { GraphChangesFollowed, entriesToReadAgain, practiceRoots, type ChangesShown } from './graph-changes';
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
+import { GraphChangesFollowed, type ChangesShown } from '@cdd/harness/graph/graph-changes-followed';
+import { entriesToReadAgain, practiceRoots } from '@cdd/harness/graph/node-tree';
 
 // An entry of the stories practice at path, as the explorer sends it, with the entries below it.
 function entry(path: string, children: ExplorerEntryData[] = [], edge: ExplorerEntryData['edge'] = null): ExplorerEntryData {
@@ -84,6 +85,12 @@ function sessionAnswering(answers: GraphChangesData[], asked: number[]): Session
   } as unknown as SessionClientGenerated;
 }
 
+// The page's session, the same at every call, answering answers in turn.
+function sessionGiven(answers: GraphChangesData[], asked: number[]): () => SessionClientGenerated {
+  const session = sessionAnswering(answers, asked);
+  return () => session;
+}
+
 // The pane, recording what it was told.
 function shownRecorded(told: string[]): ChangesShown {
   return {
@@ -96,41 +103,56 @@ async function settled(): Promise<void> {
   for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
 }
 
-describe('a Knowledge Graph following the edits of its session\'s graph', () => {
+describe("a page following the edits of its session's graph", () => {
+  // Card 17d7688e8ff0, B2: the File Explorer's graph list followed no edit of the graph, so a node a chat renamed changed
+  // in the Knowledge Graph's tree and stayed as it was in the graph list beside it.
+  it('should tell every pane joined each node an edit changed, through one call', async () => {
+    const asked: number[] = [];
+    const tree: string[] = [];
+    const list: string[] = [];
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 8, changed: [changed('sell-books/fill-cart', 'sell-books/fill-basket')] }], asked), () => undefined);
+    const treeJoined = followed.join(shownRecorded(tree));
+    const listJoined = followed.join(shownRecorded(list));
+    await settled();
+    treeJoined.leave();
+    listJoined.leave();
+    expect({ tree, list, asked }).toEqual({ tree: ['sell-books/fill-cart'], list: ['sell-books/fill-cart'], asked: [-1, 7] });
+  });
+
   it('should ask where the change log stands, then wait past it', async () => {
     const asked: number[] = [];
-    const followed = new GraphChangesFollowed(sessionAnswering([{ position: 7, changed: [] }], asked), () => shownRecorded([]));
-    void followed.follow();
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }], asked), () => undefined);
+    const joined = followed.join(shownRecorded([]));
     await settled();
-    followed.stop();
+    joined.leave();
     expect(asked).toEqual([-1, 7]);
   });
 
   it('should tell the pane each node an edit past that position changed', async () => {
     const told: string[] = [];
-    const followed = new GraphChangesFollowed(sessionAnswering([{ position: 7, changed: [] }, { position: 8, changed: [changed('sell-books/fill-cart/add-book/add-one', null)] }], []), () => shownRecorded(told));
-    void followed.follow();
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 8, changed: [changed('sell-books/fill-cart/add-book/add-one', null)] }], []), () => undefined);
+    const joined = followed.join(shownRecorded(told));
     await settled();
-    followed.stop();
+    joined.leave();
     expect(told).toEqual(['sell-books/fill-cart/add-book/add-one']);
   });
 
   // From the review of card ad6c6621f2ec: the whole trees read again closed every open entry.
   it("should read each practice's root again once the log names no node past that position", async () => {
     const told: string[] = [];
-    const followed = new GraphChangesFollowed(sessionAnswering([{ position: 7, changed: [] }, { position: 9, changed: [] }], []), () => shownRecorded(told));
-    void followed.follow();
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 9, changed: [] }], []), () => undefined);
+    const joined = followed.join(shownRecorded(told));
     await settled();
-    followed.stop();
+    joined.leave();
     expect(told).toEqual(['roots']);
   });
 
   it("should read each practice's root again once the log went back before that position, as after the cdd server started again", async () => {
     const told: string[] = [];
-    const followed = new GraphChangesFollowed(sessionAnswering([{ position: 7, changed: [] }, { position: 3, changed: [changed('sell-books', 'sell-books')] }], []), () => shownRecorded(told));
-    void followed.follow();
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 3, changed: [changed('sell-books', 'sell-books')] }], []), () => undefined);
+    const joined = followed.join(shownRecorded(told));
     await settled();
-    followed.stop();
+    joined.leave();
     expect(told).toEqual(['roots']);
   });
 });

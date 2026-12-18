@@ -4,7 +4,7 @@ import type { SessionClientGenerated } from '@cdd/space/session/session';
 import type { PageSending } from '@cdd/harness/graph/drawn-edits';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useGraphLoad } from './explorer/graph-load';
-import { useGraphChangesFollowed } from './explorer/graph-changes';
+import { useGraphChangesFollowed, type GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
 import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
 import { idsAt, keysAbove } from './explorer/places-followed';
@@ -14,7 +14,7 @@ import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { PANEL_UNANSWERED, WAITING_FOR_FILES, WAITING_FOR_PANEL } from '../shared/graph/query-progress';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
-import type { ExplorerTrees } from '../shared/graph/explorer-trees';
+import type { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PanelSavingView } from '../shared/panel-saving-view';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
@@ -35,15 +35,16 @@ import { api, sync } from './graph/graph-page';
 // onAskPanelAgain asks the guidance panel for what it has not answered, which Retry does once the pane stopped waiting for
 // it; why the panel did not answer shows on the guidance panel's error icon, never in this pane.
 // onOpenViolations opens a practice's violations in the right panel, as a press on a count in the tree asks.
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, edits, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; edits: PageSending<ExplorerTrees>; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, edits, changes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; edits: PageSending<ExplorerTrees>; changes: GraphChangesFollowed; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const practices = practicesOn === null ? null : practicesOn.split(',').filter(Boolean);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths }, edits, rulesCounted ?? '', practices);
   const graph = useGraphLoad(filter, status, practices === null || patternsOn === null ? null : { practices, patterns: patternsOn });
   const following = useWindowFollowing(filter, nodes, session);
-  // An edit made anywhere, such as by a chat, reads again the entries it changed (GraphChangesFollowed).
-  useGraphChangesFollowed(session, filter);
+  // An edit made anywhere, such as by a chat, reads again the entries it changed, through the page's one following of
+  // the graph's changes (changes), which the File Explorer's graph list joins too.
+  useGraphChangesFollowed(changes, filter);
   // What the person enters in the tree goes to the one place the page catches it, as what they enter in a node's view does.
   const caught = useEntriesCaught();
   const panelWait = usePanelWait(practicesOn === null || patternsOn === null || nodeFilter === null, onAskPanelAgain);

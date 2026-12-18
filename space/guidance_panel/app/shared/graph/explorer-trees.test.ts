@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 
-import { ExplorerTrees, labelOf, rowsBelow } from './explorer-trees';
+import { ExplorerTrees, labelOf, rowsBelow } from '@cdd/harness/graph/explorer-trees';
 
 const rule = (slug: string, status: string): RuleOnNodeData => ({ slug, status, violations: [] });
 const entry = (nodeId: string, children: ExplorerEntryData[] = [], leftOut = 0, rules: RuleOnNodeData[] = []): ExplorerEntryData =>

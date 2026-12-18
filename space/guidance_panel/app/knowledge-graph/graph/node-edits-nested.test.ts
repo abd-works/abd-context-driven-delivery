@@ -4,7 +4,7 @@ import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
-import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { moved, removed, renamed } from './node-edits';
 import type { NodeEditing } from './node-graph-view';
 import { NodeGraphViews } from './node-graph-views';

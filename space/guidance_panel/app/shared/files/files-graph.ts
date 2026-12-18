@@ -1,5 +1,7 @@
 import { CddCallRefused, type BatchEdit, type CddApi, type CddProgress } from '@cdd/cdd-shared'
-import { DrawnEdits, type PageSending, type ReadStarted } from '@cdd/harness/graph/drawn-edits'
+import { DrawnEdits, type PageSending } from '@cdd/harness/graph/drawn-edits'
+import { NodeTree } from '@cdd/harness/graph/node-tree'
+import type { ChangedNode, ChangesShown, GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { GraphClientGenerated, type BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '../source/violation-prompt'
@@ -9,7 +11,7 @@ import { ChosenRules } from './chosen-rules'
 
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
-import { ExplorerTrees } from '../graph/explorer-trees'
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import type { ChosenNodes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
@@ -22,15 +24,6 @@ const pause = (milliseconds: number) => new Promise(resolve => setTimeout(resolv
 
 // Which Fix was pressed in the graph view: Fix all names neither, Fix rule the rule, Fix this one the rule and its node.
 export type GraphFix = { rule?: string; nodeId?: string }
-
-// The trees graph_trees answered, and why the session's graph was read whole again before they were kept, empty when
-// it was not: none is no tree, and anything without its list of trees is that tool's failure, as listAnswered says.
-export function treesAnswered(answer: unknown): { trees: ExplorerEntryData[]; rebuiltBecause: string } {
-  if (answer === null || answer === undefined) return { trees: [], rebuiltBecause: '' }
-  const answered = (typeof answer === 'object' ? answer : {}) as { trees?: unknown; rebuilt_because?: unknown }
-  if (!Array.isArray(answered.trees)) throw new Error(`session.graph_trees answered no trees: ${saidBy(answer)}`)
-  return { trees: answered.trees as ExplorerEntryData[], rebuiltBecause: typeof answered.rebuilt_because === 'string' ? answered.rebuilt_because : '' }
-}
 
 // The node filter the graph view reads the session's graph with: none of its own, since the files listed and the
 // session's guidance selection decide what it holds (the person, 2026-12-15: "you can kill this we dont need connectors
@@ -56,7 +49,7 @@ export function ruleTitleOf(rule: RuleOnNodeData): string {
 // on them, each branch a person opens is read into them, and an edit, such as a node removed, is drawn on them at once
 // and said Saving, Saved or Not saved. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
 // the chat chosen for messages. Everything it shows is the session's answer, held in the store.
-export class FilesGraph {
+export class FilesGraph implements ChangesShown {
   // How many times the page changed the session's areas, which the session narrows its graph's trees to.
   private areaChanges = 0
   // The patterns the panel has on, which the session lays over its graph.
@@ -64,6 +57,14 @@ export class FilesGraph {
   // The trees as the graph last read them, with every edit the page sent drawn on them, whichever pane made it, which the
   // graph list shows and the node views of its entries send their edits through (EditsSentThrough).
   readonly edits: DrawnEdits<ExplorerTrees>
+  // The trees as the base reads them: whole when the list's files or filter change, a branch when opened, and only the
+  // entries an edit of the graph changed after it (NodeTree).
+  readonly tree: NodeTree
+  // The trees shown now, with every edit sent since drawn on them.
+  private treesNow = ExplorerTrees.NONE
+  // While the graph list is hidden: the page's following of the graph's changes, joined only to mark the list to read
+  // again when it next shows, since an edit came while it was hidden.
+  private whileHidden: { leave: () => void } | null = null
 
   constructor(
     private readonly store: FilesStore,
@@ -75,8 +76,14 @@ export class FilesGraph {
     private readonly showLines: (selected: SelectedNode[]) => Promise<void>,
     private readonly fixSending: FixSendingClientGenerated,
     page: PageSending<ExplorerTrees>,
+    private readonly changes: GraphChangesFollowed,
   ) {
-    this.edits = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (shown, saving) => this.store.change(({ graph }) => ({ graph: { ...graph, trees: shown.entries, saving } })), undefined, page)
+    this.edits = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (shown, saving) => {
+      this.treesNow = shown
+      this.store.change(({ graph }) => ({ graph: { ...graph, trees: shown.entries, saving } }))
+    }, undefined, page)
+    const failed = (reason: string, doing: string) => this.notices.fail(`The Files app did not read the session's graph: ${reason}`, doing, { kind: 'graph_view' })
+    this.tree = new NodeTree(this.edits, () => this.treesNow, () => this.session, failed, 'the Files app graph view', () => this.readWholeAgain())
   }
 
   // The files the graph is read for: those the bar lists that are there to read.
@@ -108,7 +115,37 @@ export class FilesGraph {
       if (fileBar.view === 'graph' && !graph.isReading && graph.readFor !== this.readKey) void this.read()
     }
     readWhenStale()
-    return this.store.subscribe(readWhenStale)
+    const unsubscribe = this.store.subscribe(readWhenStale)
+    this.whileHidden?.leave()
+    this.whileHidden = null
+    const joined = this.changes.join(this)
+    return () => {
+      unsubscribe()
+      joined.leave()
+      this.whileHidden = this.changes.join({ changedAt: async () => this.cameStale(), rootsChanged: async () => this.cameStale() })
+    }
+  }
+
+  // The entries showing the nodes an edit of the graph changed are read again, never the trees whole.
+  async changedAt(changed: ChangedNode[]): Promise<void> {
+    await this.tree.changedAt(changed)
+  }
+
+  async rootsChanged(): Promise<void> {
+    await this.tree.rootsChanged()
+  }
+
+  // An edit came while the graph list was hidden: it reads its trees again when it next shows.
+  private cameStale(): void {
+    this.whileHidden?.leave()
+    this.whileHidden = null
+    this.store.change(({ graph }) => ({ graph: { ...graph, readFor: '' } }))
+  }
+
+  // An edit no entry shown can hold: the trees are read whole again while the list shows, else when it next shows.
+  private async readWholeAgain(): Promise<void> {
+    if (this.store.state.fileBar.view === 'graph') return this.read()
+    this.cameStale()
   }
 
   // Reads the trees, following the cdd server's progress until they arrive.
@@ -118,19 +155,17 @@ export class FilesGraph {
   async read(): Promise<void> {
     const paths = this.paths
     const readFor = this.readKey
-    const started = this.edits.reading()
+    const isStill = () => this.store.state.graph.readFor === readFor
     this.store.change(({ graph }) => ({ graph: { ...graph, readFor, isReading: true, log: [] } }))
     void this.followProgress(readFor)
     try {
-      const { trees, rebuiltBecause } = treesAnswered(await this.session.graphTrees(paths, NO_NODE_FILTER))
-      this.landed(readFor, started, () => new ExplorerTrees(trees))
-      if (rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${rebuiltBecause}`)
-      await this.readOpenBranches(readFor)
+      const said = await this.tree.read({ filter: NO_NODE_FILTER, paths }, isStill)
+      if (said?.rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${said.rebuiltBecause}`)
     } catch (failure) {
-      this.edits.abandoned(started)
-      this.edits.read(ExplorerTrees.NONE, this.edits.reading())
-      this.store.change(({ graph }) => ({ graph: { ...graph, isReading: false } }))
+      this.tree.readNothing()
       this.notices.fail(`The Files app did not read the session's graph: ${reasonOf(failure)}`, 'Showing the graph view, calling session.graph_trees', { kind: 'graph_view' })
+    } finally {
+      if (isStill()) this.store.change(({ graph }) => ({ graph: { ...graph, isReading: false } }))
     }
   }
 
@@ -152,15 +187,6 @@ export class FilesGraph {
     if (patterns === this.patterns) return
     this.patterns = patterns
     this.store.change(({ graph }) => ({ graph: { ...graph } }))
-  }
-
-  // The read started for readFor answered: what read gives is drawn into the trees while the bar still wants that read,
-  // else it is let go, so a read for files the bar no longer lists never shows.
-  private landed(readFor: string, started: ReadStarted, read: () => ExplorerTrees, change?: (trees: ExplorerTrees) => ExplorerTrees): void {
-    if (this.store.state.graph.readFor !== readFor) return this.edits.abandoned(started)
-    if (change) this.edits.readInto(change, started)
-    else this.edits.read(read(), started)
-    this.store.change(({ graph }) => ({ graph: { ...graph, isReading: false } }))
   }
 
   // The entries below entry, as read with it or, once a person opened it, as its branch was read into the trees.
@@ -219,35 +245,12 @@ export class FilesGraph {
     return this.nodes().markedHere.includes(entry.node.node_id)
   }
 
-  // Reads each node the person has open again, for the files the trees were just read for: a branch
-  // read for the old list holds the old list's nodes, so an open node would go on showing them.
-  private async readOpenBranches(readFor: string): Promise<void> {
-    await Promise.all(this.store.state.graph.openNodes.map(nodeId => this.readBranch(nodeId, readFor)))
-  }
-
-  // Reads the branch of the node nodeId into the trees, for the files the trees were read for.
-  private async readBranch(nodeId: string, readFor: string): Promise<void> {
-    const started = this.edits.reading()
-    try {
-      const branch = await this.session.graphBranch(nodeId, this.paths, NO_NODE_FILTER)
-      if (!branch) return this.edits.abandoned(started)
-      this.landed(readFor, started, () => ExplorerTrees.NONE, trees => trees.withBranch(branch))
-    } catch (failure) {
-      this.edits.abandoned(started)
-      throw failure
-    }
-  }
-
   // Opens or closes an entry, reading the entries its answer left out the first time it opens.
   async toggle(entry: ExplorerEntryData): Promise<void> {
     const isOpen = this.isOpen(entry)
     this.store.change(({ graph }) => ({ graph: { ...graph, openNodes: isOpen ? graph.openNodes.filter(id => id !== entry.node.node_id) : [...graph.openNodes, entry.node.node_id] } }))
     if (isOpen || !entry.children_left_out) return
-    try {
-      await this.readBranch(entry.node.node_id, this.store.state.graph.readFor)
-    } catch (failure) {
-      this.notices.fail(`The Files app did not open ${entry.node.name} in the graph: ${reasonOf(failure)}`, 'Opening a node in the graph view, calling session.graph_branch', { kind: 'graph_view' })
-    }
+    await this.tree.openBranch(entry.node.node_id)
   }
 
   // Chooses the node, alone or, with also, beside those already chosen. A node shown under a relationship group, such as

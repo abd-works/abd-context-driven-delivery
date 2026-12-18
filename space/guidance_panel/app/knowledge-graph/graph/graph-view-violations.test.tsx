@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
-import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { GraphView } from './GraphView';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';

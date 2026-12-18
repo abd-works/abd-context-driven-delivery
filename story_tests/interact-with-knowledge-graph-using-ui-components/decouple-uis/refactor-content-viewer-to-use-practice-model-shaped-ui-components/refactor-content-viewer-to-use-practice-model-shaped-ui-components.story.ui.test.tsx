@@ -16,7 +16,7 @@ import { EntriesCaughtBy } from '@cdd/harness/graph/node-view'
 
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
-import { ExplorerTrees } from '../../../../space/guidance_panel/app/shared/graph/explorer-trees'
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import { ChosenNodesView } from '../../../../space/guidance_panel/app/content-viewer/chosen-nodes-view'
 import { NodeEditorPane } from '../../../../space/guidance_panel/app/node-editor/node-editor-pane'
 

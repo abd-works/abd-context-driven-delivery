@@ -4,7 +4,7 @@ import { GraphClientGenerated, blankExplorerEntryData, type BatchAnsweredData, t
 import type { RangeData, SessionFileData } from '@cdd/space/session/session'
 
 import type { DrawnEdit, EditDrawer, SaidSending } from '@cdd/harness/graph/drawn-edits'
-import { ExplorerTrees, type TreeDrawing } from '../graph/explorer-trees'
+import { ExplorerTrees, type TreeDrawing } from '@cdd/harness/graph/explorer-trees'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
 import type { SyncedSelection, WindowSync } from '../sync/window-sync'

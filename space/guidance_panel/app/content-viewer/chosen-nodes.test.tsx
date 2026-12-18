@@ -8,7 +8,7 @@ import type { CddApi } from '@cdd/cdd-shared'
 import { DrawnEdits, type Saving } from '@cdd/harness/graph/drawn-edits'
 import { blankExplorerEntryData } from '@cdd/harness/graph/graph'
 
-import { ExplorerTrees, type TreeDrawing } from '../shared/graph/explorer-trees'
+import { ExplorerTrees, type TreeDrawing } from '@cdd/harness/graph/explorer-trees'
 
 import { FilesPage } from '../shared/files/files-page'
 import { linkTo } from '../shared/files/panel-of-files'

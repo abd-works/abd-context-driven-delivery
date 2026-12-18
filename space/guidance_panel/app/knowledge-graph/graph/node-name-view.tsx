@@ -5,7 +5,7 @@ import { NameInput, RefusalView, type NodeEditing } from './node-graph-view';
 import { NODE_VIEWS } from './practice-node-views';
 import type { FilesPage } from '../../shared/files/files-page';
 import { reasonOf } from '../../shared/files/reason';
-import type { TreeSending } from '../../shared/graph/explorer-trees';
+import type { TreeSending } from '@cdd/harness/graph/explorer-trees';
 
 // A node's name, as every pane that draws nodes shows it: the Knowledge Graph's tree, the File Explorer's graph list and
 // the Content Viewer (the person, 2026-12-17: "double click a node name --> edit box for node, esc cancel, enter saves

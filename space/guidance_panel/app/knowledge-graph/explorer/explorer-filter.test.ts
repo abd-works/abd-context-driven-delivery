@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
-import { ExplorerTrees, carryFirstIds } from '../../shared/graph/explorer-trees';
+import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits } from '@cdd/harness/graph/drawn-edits';
+import { NodeTree } from '@cdd/harness/graph/node-tree';
 import { failures } from '../graph/graph-page';
 import { ExplorerFilter } from './explorer-filter';
 import type { LoadStatus } from './load-status';
@@ -26,22 +27,25 @@ const SHOWN = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map
 // and chosen what the guidance panel has chosen, null when nothing is.
 function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES, { shown = SHOWN as typeof SHOWN | null, chosen = SHOWN.filter as Record<string, string[]> | null } = {}): ExplorerFilter {
   const session = { graphBranch: read, graphTrees: readTrees } as unknown as SessionClientGenerated;
-  return new ExplorerFilter({
-    treesNow: { current: trees },
+  const treesNow = { current: trees };
+  let filter: ExplorerFilter | null = null;
+  const tree = new NodeTree(drawn, () => treesNow.current, () => session, (reason, doing) => failures.fail(reason, doing), "the Graph app's tree", async () => { if (!filter?.isNothingChosen) await filter?.showAgain(); }, shown);
+  filter = new ExplorerFilter({
+    treesNow,
     saving: [{ state: 'idle' }, () => undefined],
     drawn,
-    shown: { current: shown },
+    tree,
     panelFilter: { current: JSON.stringify(chosen) },
     source: { current: { session, paths: SHOWN.paths } },
     hasRead: { current: true },
     practicesOn: { current: null },
     view: { current: null },
-    staleEntries: new Set(),
-    readsUnderWay: new Map(),
     treesOut: { current: 0 },
     countsOwed: { current: false },
+    treesOwed: { current: false },
     status: { begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined } as unknown as LoadStatus,
   });
+  return filter;
 }
 
 describe('a Knowledge Graph reading again the entries an edit of the graph changed', () => {
@@ -362,7 +366,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const changed = filterReading(() => branch.asked, drawn);
     const readAgain = changed.changedAt(EDITED);
     await changed.sending.sent(RENAMED, async () => null);
-    (changed as unknown as { state: { shown: { current: unknown } } }).state.shown.current = { filter: { stories: ['check-out'] }, paths: ['.context/story-map.md'] };
+    (changed as unknown as { state: { tree: NodeTree } }).state.tree.readNothing();
     branch.answer(entry('sell-books'));
     await readAgain;
     expect(drawn.editsDrawn).toBe(0);

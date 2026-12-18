@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
 import { reasonOf } from '@cdd/cdd-page-failures';
-import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
+import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
-import { ExplorerTrees, carryFirstIds } from '../../shared/graph/explorer-trees';
+import { ExplorerTrees, carryFirstIds } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, type PageSending, type Saving } from '@cdd/harness/graph/drawn-edits';
-import { treesAnswered } from '../../shared/files/files-graph';
+import { NodeTree, type TreeReadWith } from '@cdd/harness/graph/node-tree';
+import type { ChangedNode, ChangesShown } from '@cdd/harness/graph/graph-changes-followed';
 import type { LoadStatus } from './load-status';
-import { entriesToReadAgain, entryAbove, practiceRoots, type ChangesShown } from './graph-changes';
 
 // What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
 // node is in it.
@@ -20,9 +20,6 @@ export interface SessionFiles {
   paths: string[];
 }
 
-// What the trees on the page were read with, which a branch opened later is read with too.
-type ReadWith = { filter: Record<string, unknown>; paths: string[] };
-
 interface ExplorerFilterState {
   // The trees shown: those last read, with every edit sent since drawn on them, as DrawnEdits last showed them, before the
   // page draws them again, so a read that ends after the render that began it reads the trees held now, not those that
@@ -31,8 +28,8 @@ interface ExplorerFilterState {
   // What the pane says of the edits sent: Saving, Saved, or why one failed.
   saving: Held<Saving>;
   drawn: DrawnEdits<ExplorerTrees>;
-  // The filter and the files the trees on the page were read with; null with no trees.
-  shown: MutableRefObject<ReadWith | null>;
+  // The trees as the base reads them: whole on opening, a branch when opened, only what an edit changed after it.
+  tree: NodeTree;
   // The panel's filter as one text.
   panelFilter: MutableRefObject<string>;
   // The session and the files the page has now.
@@ -44,16 +41,13 @@ interface ExplorerFilterState {
   // The trees as the panel shows them, kept for the trees held, the node types and the practices they were kept to, so
   // the tree is handed the same trees until one of them changes.
   view: MutableRefObject<{ held: ExplorerTrees; key: string; shown: ExplorerTrees } | null>;
-  // The entries whose last read again after an edit failed: each is read again at the next edit, though that edit does
-  // not name it, until a read of it answers or the trees are read whole, and each entry's run of failures is told once,
-  // as the call that follows the edits tells its own (GraphChangesFollowed).
-  staleEntries: Set<string>;
-  // The read again of each entry under way, so two entries that walk up to the same entry above them read it once.
-  readsUnderWay: Map<string, Promise<boolean>>;
   // How many reads of the trees are out, and whether the counts are to be read again once the last of them lands: a
   // change of what is counted while trees are read may reach the server after their read did (card 5c5f30da9cce).
   treesOut: MutableRefObject<number>;
   countsOwed: MutableRefObject<boolean>;
+  // Whether the filter or the files changed while trees were read: that read may have asked before the change, so once
+  // the last read lands the trees are read again unless they hold what is chosen then.
+  treesOwed: MutableRefObject<boolean>;
   status: LoadStatus;
 }
 
@@ -88,7 +82,7 @@ export class ExplorerFilter implements ChangesShown {
   // the page, with no read: read for the same files and with the same filter but for the node types, which held every
   // type or each of the types now chosen.
   get holdsWhatIsChosen(): boolean {
-    const { current } = this.state.shown;
+    const current = this.state.tree.shown;
     const wanted = this.#wanted;
     if (!current || !wanted || current.paths.join('\n') !== this.state.source.current.paths.join('\n')) return false;
     if (!isSameBesideTypes(current.filter, wanted)) return false;
@@ -100,7 +94,7 @@ export class ExplorerFilter implements ChangesShown {
   // shows them by keeping the trees to them in the page, with no read.
   holdsPractices(practices: string[]): boolean {
     const held = this.trees.practicesHeld;
-    return this.state.shown.current !== null && practices.every((practice) => held.includes(practice));
+    return this.state.tree.shown !== null && practices.every((practice) => held.includes(practice));
   }
 
   get saving(): Saving {
@@ -133,32 +127,21 @@ export class ExplorerFilter implements ChangesShown {
       return await this.#shown();
     } finally {
       this.state.treesOut.current -= 1;
-      if (this.state.treesOut.current === 0 && this.state.countsOwed.current) void this.countAgain();
+      if (this.state.treesOut.current === 0) this.#readOwed();
     }
   }
 
   async #shown(): Promise<string> {
     for (;;) {
-      const started = this.state.drawn.reading();
-      try {
-        const asked = this.state.panelFilter.current;
-        const { session, paths } = this.state.source.current;
-        const wanted = JSON.parse(asked) as PanelFilter;
-        const readWith = wanted && paths.length ? this.#readWith(wanted, paths) : null;
-        const answered = readWith ? await session.graphTrees(paths, readWith) : null;
-        const { trees, rebuiltBecause } = treesAnswered(answered);
-        const branches = readWith ? await Promise.all(this.trees.branchesHeld.map((nodeId) => session.graphBranch(nodeId, paths, readWith))) : [];
-        if (asked !== this.state.panelFilter.current || paths !== this.state.source.current.paths) continue;
-        this.state.shown.current = readWith && { filter: readWith, paths };
-        this.state.drawn.read(branches.reduce((read, branch) => (branch ? read.withBranch(branch) : read), new ExplorerTrees(trees)), started);
-        this.state.staleEntries.clear();
-        const waiting = answered?.files_waiting?.length ?? 0;
-        if (rebuiltBecause) return `The session's graph was read whole again: ${rebuiltBecause}`;
-        if (waiting) return `${waiting} files are not read yet`;
-        return wanted && !trees.length ? `The session's graph holds no node of the chosen stages, practices and formats in the ${filesNamed(paths.length)} the page lists.` : '';
-      } finally {
-        this.state.drawn.abandoned(started);
-      }
+      const asked = this.state.panelFilter.current;
+      const { paths } = this.state.source.current;
+      const wanted = JSON.parse(asked) as PanelFilter;
+      const readWith: TreeReadWith | null = wanted && paths.length ? { filter: this.#readWith(wanted, paths), paths } : null;
+      const said = await this.state.tree.read(readWith, () => asked === this.state.panelFilter.current && paths === this.state.source.current.paths);
+      if (!said) continue;
+      if (said.rebuiltBecause) return `The session's graph was read whole again: ${said.rebuiltBecause}`;
+      if (said.filesWaiting) return `${said.filesWaiting} files are not read yet`;
+      return wanted && !said.trees.length ? `The session's graph holds no node of the chosen stages, practices and formats in the ${filesNamed(paths.length)} the page lists.` : '';
     }
   }
 
@@ -166,7 +149,7 @@ export class ExplorerFilter implements ChangesShown {
   // for the same files with the same filter beside them, which become every type either read, so a stage turned off
   // and on again finds its nodes held.
   #readWith(wanted: Record<string, string[]>, paths: string[]): Record<string, string[]> {
-    const { current } = this.state.shown;
+    const current = this.state.tree.shown;
     if (!current || current.paths.join('\n') !== paths.join('\n') || !isSameBesideTypes(current.filter, wanted)) return wanted;
     const held = typesOf(current.filter);
     const chosen = typesOf(wanted);
@@ -189,14 +172,14 @@ export class ExplorerFilter implements ChangesShown {
     }
     this.state.countsOwed.current = false;
     for (;;) {
-      const { current } = this.state.shown;
+      const current = this.state.tree.shown;
       const nodeIds = this.trees.nodeIds;
       if (!current || !nodeIds.length) return;
       const started = this.state.drawn.reading();
       try {
         const totals = await this.state.source.current.session.graphViolationTotals(nodeIds);
         if (this.state.treesOut.current > 0) return this.owesCounts();
-        if (current !== this.state.shown.current) continue;
+        if (current !== this.state.tree.shown) continue;
         this.state.drawn.readInto((trees) => trees.withTotals(totals ?? {}), started);
         return;
       } catch (cause) {
@@ -210,6 +193,25 @@ export class ExplorerFilter implements ChangesShown {
 
   // The counts are to be read again once the reads of the trees out now have landed, or by the next read when none is
   // out, such as a change of what is counted while the graph loads.
+  // Whether trees are being read now.
+  get isReadingTrees(): boolean {
+    return this.state.treesOut.current > 0;
+  }
+
+  // Asks for the trees to be read again once the reads out land, unless they hold what is chosen then.
+  owesTrees(): void {
+    this.state.treesOwed.current = true;
+  }
+
+  // Once the last read of the trees lands: the trees owed, else the counts owed, since a read of the trees reads the
+  // counts after it.
+  #readOwed(): void {
+    const isTreesOwed = this.state.treesOwed.current;
+    this.state.treesOwed.current = false;
+    if (isTreesOwed && !this.holdsWhatIsChosen) void this.showAgain();
+    else if (this.state.countsOwed.current) void this.countAgain();
+  }
+
   owesCounts(): void {
     this.state.countsOwed.current = true;
   }
@@ -238,94 +240,18 @@ export class ExplorerFilter implements ChangesShown {
     }
   }
 
-  // The entries a closed entry left out, read with the filter the trees were read with, put in its place. An answer is
-  // dropped when it started before the trees shown now were read (DrawnEdits.readInto), or when the trees were read
-  // with another filter or files since, though it started after that read did: it holds the old filter's children.
-  // The tree asks again for each open entry of the new trees.
+  // A node opened for the first time: its branch, read by the base tree.
   async openBranch(nodeId: string): Promise<void> {
-    const started = this.state.drawn.reading();
-    try {
-      const { current } = this.state.shown;
-      const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
-      if (branch && current === this.state.shown.current) this.state.drawn.readInto((trees) => trees.withBranch(branch), started);
-    } catch (cause) {
-      failures.fail(reasonOf(cause), `Opening ${nodeId} in the Graph app's tree`);
-    } finally {
-      this.state.drawn.abandoned(started);
-    }
+    await this.state.tree.openBranch(nodeId);
   }
 
-  // Reads again the entries that show the nodes an edit changed in the session's graph (session.graph_changes_after),
-  // such as a node a chat removed, each put in place of the entry shown, with every entry whose read again failed
-  // before: an entry open stays open, and each open below it reads its children again, so the tree keeps its open
-  // entries and where it is scrolled to. An entry the graph no longer holds has the entry above it read again in its
-  // place; the trees are read whole only once no entry above it is held either (card ad6c6621f2ec).
-  async changedAt(changed: ChangedNodeData[]): Promise<void> {
-    const stale = [...this.state.staleEntries].filter((nodeId) => this.trees.nodeOf(nodeId));
-    await this.#readEachAgain([...entriesToReadAgain(this.trees, changed, this.state.drawn.places), ...stale]);
+  // The entries showing the nodes an edit changed are read again by the base tree, never the trees whole.
+  async changedAt(changed: ChangedNode[]): Promise<void> {
+    await this.state.tree.changedAt(changed);
   }
 
-  // Reads again the root of each practice the trees show, for a change log that cannot say which nodes changed, as one
-  // that went back after the cdd server started again: the trees read whole closed every open entry (from the review of
-  // card ad6c6621f2ec).
   async rootsChanged(): Promise<void> {
-    await this.#readEachAgain(practiceRoots(this.trees));
-  }
-
-  // While no read has answered, as while the read the pane opened with is still out, no entry can show the edit, and
-  // that read may have begun before it, so the trees are read whole again (card 99925a1a339f). Once a read has answered,
-  // the entries are read again even when it answered none, as for a stage with nothing in it, where a whole read after
-  // every edit took 10-18 s (card 7c6ffce8fefd).
-  async #readEachAgain(nodeIds: string[]): Promise<void> {
-    if (this.state.shown.current === null) {
-      if (!this.isNothingChosen) await this.showAgain();
-      return;
-    }
-    const read = await Promise.all([...new Set(nodeIds)].map((nodeId) => this.#readAgainOrAbove(nodeId)));
-    if (read.includes(false)) await this.showAgain();
-  }
-
-  // Reads the entry of nodeId again, else, while the graph no longer holds it, the entry above it; false once no entry
-  // above it is held either.
-  async #readAgainOrAbove(nodeId: string): Promise<boolean> {
-    for (let reading: string | undefined = nodeId; reading; reading = entryAbove(this.trees, reading)?.node.node_id) {
-      if (await this.#readAgain(reading)) return true;
-    }
-    return false;
-  }
-
-  // Reads the entry of nodeId again, sharing a read of it already under way, as two entries the graph no longer holds
-  // reach the same entry above them (from the review of card ad6c6621f2ec).
-  #readAgain(nodeId: string): Promise<boolean> {
-    const underWay = this.state.readsUnderWay.get(nodeId);
-    if (underWay) return underWay;
-    const reading = this.#readOnce(nodeId).finally(() => this.state.readsUnderWay.delete(nodeId));
-    this.state.readsUnderWay.set(nodeId, reading);
-    return reading;
-  }
-
-  // Reads the entry of nodeId again and puts it in place, dropped as openBranch drops a branch read with an older
-  // filter or before the trees shown now; false when the graph no longer holds the node. A read that fails goes to the
-  // page's failures and leaves the entry stale, read again at the next edit, with nothing read above it or whole; the
-  // first failure of each entry's run of them is told, since every edit any chat makes reads again, and a server that
-  // keeps failing would tell one each time; one entry's read answering leaves another entry's run as it was.
-  async #readOnce(nodeId: string): Promise<boolean> {
-    const started = this.state.drawn.reading();
-    try {
-      const { current } = this.state.shown;
-      const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
-      this.state.staleEntries.delete(nodeId);
-      if (current !== this.state.shown.current) return true;
-      if (!branch) return current === null;
-      this.state.drawn.readInto((trees) => trees.withReplaced(nodeId, branch), started);
-      return true;
-    } catch (cause) {
-      if (!this.state.staleEntries.has(nodeId)) failures.fail(reasonOf(cause), `Reading ${nodeId} again in the Graph app's tree after an edit of the graph`);
-      this.state.staleEntries.add(nodeId);
-      return true;
-    } finally {
-      this.state.drawn.abandoned(started);
-    }
+    await this.state.tree.rootsChanged();
   }
 }
 
@@ -355,7 +281,8 @@ function filesNamed(count: number): string {
 // the panel has on, by key, null until it has read them. A change of the filter the trees held already answer, such as
 // a stage turned off, or turned on again, is shown by keeping them to it in the page, with no read; any other change of
 // the filter or the files reads the trees again in place; a change of what the panel counts alone reads the counts
-// again, never the trees (card 23e0d20ab2a5). A load under way or still to start reads the trees with the newest filter.
+// again, never the trees (card 23e0d20ab2a5). A load still to start reads the trees with the newest filter; a change while
+// trees are read has them read again once the read lands, unless they hold what is chosen then.
 // The trees join the page's sending (page) while the pane shows, so an edit made in any pane of the page is drawn on them.
 export function useExplorerFilter(status: LoadStatus, panelFilter: string | null, source: SessionFiles, page: PageSending<ExplorerTrees>, rulesCounted = '', practicesOn: string[] | null = null): ExplorerFilter {
   const latest = useRef('null');
@@ -374,28 +301,37 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   useEffect(() => trees.joined(), [trees]);
   const practices = useRef<string[] | null>(null);
   practices.current = practicesOn;
+  const tree = useRef<NodeTree | null>(null);
+  const showAgain = useRef<() => Promise<void>>(async () => undefined);
+  tree.current ??= new NodeTree(trees, () => treesNow.current, () => sourceNow.current.session, (reason, doing) => failures.fail(reason, doing), "the Graph app's tree", () => showAgain.current());
   const filter = new ExplorerFilter({
     treesNow,
     saving,
     drawn: drawn.current,
-    shown: useRef<ReadWith | null>(null),
+    tree: tree.current,
     panelFilter: latest,
     source: sourceNow,
     hasRead: useRef(false),
     practicesOn: practices,
     view: useRef(null),
-    staleEntries: useRef(new Set<string>()).current,
-    readsUnderWay: useRef(new Map<string, Promise<boolean>>()).current,
     treesOut: useRef(0),
     countsOwed: useRef(false),
+    treesOwed: useRef(false),
     status,
   });
+  showAgain.current = async () => {
+    if (!filter.isNothingChosen) await filter.showAgain();
+  };
   useEffect(() => {
     const read = { filter: `${panelFilter}\n${filesKey}`, counted: rulesCounted };
     const isFilterChanged = readFor.current.filter !== read.filter;
     const isCountChanged = readFor.current.counted !== read.counted;
     readFor.current = read;
-    if (!filter.hasRead || status.loadingNow) return void (isCountChanged && filter.owesCounts());
+    if (!filter.hasRead) return void (isCountChanged && filter.owesCounts());
+    if (filter.isReadingTrees) {
+      if (isFilterChanged) filter.owesTrees();
+      return void (isCountChanged && filter.owesCounts());
+    }
     if (isFilterChanged && !filter.holdsWhatIsChosen) return void filter.showAgain();
     if (isCountChanged) void filter.countAgain();
   }, [panelFilter, rulesCounted, filesKey]);

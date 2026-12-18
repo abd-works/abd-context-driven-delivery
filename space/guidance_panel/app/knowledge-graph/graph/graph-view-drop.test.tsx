@@ -4,7 +4,7 @@ import { cleanup, createEvent, fireEvent, render } from '@testing-library/react'
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
-import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { GraphView } from './GraphView';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';

@@ -105,7 +105,7 @@ function GraphAndRightPanel({ panel }: { panel: RightPanel }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, () => undefined))
   return (
     <>
-      <KnowledgeGraphPane practicesOn="stories" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => entry.rules} nodes={files.nodes} session={files.session} paths={[STORY_MAP]} onOpenViolations={(practice) => void panel.openPractice(practice, ['', 'story_map', 'scenarios'])} />
+      <KnowledgeGraphPane practicesOn="stories" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => entry.rules} nodes={files.nodes} changes={files.changes} session={files.session} paths={[STORY_MAP]} onOpenViolations={(practice) => void panel.openPractice(practice, ['', 'story_map', 'scenarios'])} />
       <RightPanelView panel={panel} files={null} />
     </>
   )

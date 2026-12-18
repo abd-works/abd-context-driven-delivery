@@ -37,6 +37,8 @@ class FakeFilesServer implements CddApi {
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.posts.push({ path, body })
+    // The session's change log, which no edit moves here: where it stands, then a call held open, as the server holds it.
+    if (path.endsWith('/graph-changes-after')) return (Number(body.position) < 0 ? { position: 0, changed: [] } : new Promise<never>(() => undefined)) as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
     if (path.startsWith('/session/') && path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result

@@ -951,6 +951,9 @@ with description("a language adapter"):
             with it("should be written beside the graph's client, where the base node lives, with the sending it sends through"):
                 expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("drawn-edits.ts", "node-edits-views.tsx", "node-view.tsx", "graph.ts"))
 
+            with it("should be written with the tree of nodes every app reads and the following of the graph's changes every view reads again by"):
+                expect(sorted(path.name for path in self.graph_folder.iterdir())).to(contain("explorer-trees.ts", "node-tree.ts", "graph-changes-followed.ts"))
+
             with it("should be what each practice's generated base view builds on"):
                 expect(self.stories_view).to(contain("export function StoriesNodeViewGenerated(props: PracticeNodeViewProps): ReactNode {\n  return <NodeView {...props} parts={{ ...storiesNodeViewParts, ...props.parts }} practice=\"stories\" />\n}"))
 

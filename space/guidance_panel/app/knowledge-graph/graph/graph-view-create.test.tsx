@@ -3,7 +3,7 @@ import { cleanup, createEvent, fireEvent, render, screen } from '@testing-librar
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_NODE_KINDS } from '@practices/stories/web/generated/stories-node-kinds';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
-import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, type Saving, NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { GraphView } from './GraphView';
 import { failures } from './graph-page';

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { KindMark } from '../../shared/labels/kind-mark';
 import { ViolationCount, violationsSaid } from '@guidance-app/violation-count';
 import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph';
-import { ExplorerTrees, labelOf, rowsBelow } from '../../shared/graph/explorer-trees';
+import { ExplorerTrees, labelOf, rowsBelow } from '@cdd/harness/graph/explorer-trees';
 import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
 import { LoadProgressView } from '../../shared/graph/LoadProgressView';
 import { NodeCommentView } from '../../shared/files/node-comment-view';

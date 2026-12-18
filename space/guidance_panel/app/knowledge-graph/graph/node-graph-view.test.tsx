@@ -8,7 +8,7 @@ import { failures } from './graph-page';
 import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import { NodeGraphViews } from './node-graph-views';
-import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { DrawnEdits, NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import type { ExplorerEntryData } from '@cdd/harness/graph/graph';
 

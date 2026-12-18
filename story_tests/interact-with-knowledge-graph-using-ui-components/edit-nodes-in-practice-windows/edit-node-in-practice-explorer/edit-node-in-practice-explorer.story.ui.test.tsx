@@ -26,10 +26,10 @@ import { GraphView } from '../../../../space/guidance_panel/app/knowledge-graph/
 import { NODE_VIEWS } from '../../../../space/guidance_panel/app/knowledge-graph/graph/practice-node-views'
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
-import { ExplorerTrees } from '../../../../space/guidance_panel/app/shared/graph/explorer-trees'
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import type { ChangedNodeData, GraphChangesData, SessionClientGenerated } from '@cdd/space/session/session'
 import { useExplorerFilter } from '../../../../space/guidance_panel/app/knowledge-graph/explorer/explorer-filter'
-import { useGraphChangesFollowed } from '../../../../space/guidance_panel/app/knowledge-graph/explorer/graph-changes'
+import { GraphChangesFollowed, useGraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { useLoadStatus } from '../../../../space/guidance_panel/app/knowledge-graph/explorer/load-status'
 import { failures } from '../../../../space/guidance_panel/app/knowledge-graph/graph/graph-page'
 
@@ -266,7 +266,8 @@ function FollowingKnowledgeGraph({ session }: { session: SessionClientGenerated 
   const status = useLoadStatus()
   const source = useMemo(() => ({ session, paths: [STORY_MAP] }), [session])
   const filter = useExplorerFilter(status, '{}', source)
-  useGraphChangesFollowed(session, filter)
+  const changes = useMemo(() => new GraphChangesFollowed(() => session, () => undefined), [session])
+  useGraphChangesFollowed(changes, filter)
   useEffect(() => void filter.showAgain(), [])
   return (
     <section aria-label="Knowledge Graph Explorer">

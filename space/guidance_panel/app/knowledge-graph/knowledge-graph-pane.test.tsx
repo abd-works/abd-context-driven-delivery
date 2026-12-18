@@ -11,7 +11,7 @@ import { pageApi } from '../page-api';
 import { NO_CHAT_CHOSEN } from '../shared/files/fix-sending';
 import { FilesPage } from '../shared/files/files-page';
 import { linkTo } from '../shared/files/panel-of-files';
-import { ExplorerTrees } from '../shared/graph/explorer-trees';
+import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { GraphView } from './graph/GraphView';
 import { failures } from './graph/graph-page';
 import type { BatchAnsweredData, ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
@@ -33,7 +33,7 @@ function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, showEditor));
   return (
     <>
-      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesCounted={rulesCounted} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} edits={files.edits} session={files.session} paths={paths} />
+      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesCounted={rulesCounted} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} edits={files.edits} changes={files.changes} session={files.session} paths={paths} />
       <ContentViewerPane page={files} />
       <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />
     </>
@@ -1530,7 +1530,7 @@ function PaneOnPageFiles({ files, selection }: { files: FilesPage; selection: Gu
   useFilesState(files);
   useEffect(() => files.start(), [files]);
   useEffect(() => void files.guidance.accept(selection), [files, selection]);
-  return <KnowledgeGraphPane practicesOn="clean_engineering" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} edits={files.edits} session={files.session} paths={files.graph.paths} />;
+  return <KnowledgeGraphPane practicesOn="clean_engineering" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} edits={files.edits} changes={files.changes} session={files.session} paths={files.graph.paths} />;
 }
 
 // The session's guidance selection with Clean Engineering on, its code rules on or off.

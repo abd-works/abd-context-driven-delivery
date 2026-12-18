@@ -145,6 +145,8 @@ class FakeFilesServer implements CddApi {
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.posts.push({ path, body })
+    // The session's change log, which no edit moves here: where it stands, then a call held open, as the server holds it.
+    if (path.endsWith('/graph-changes-after')) return (Number(body.position) < 0 ? { position: 0, changed: [] } : new Promise<never>(() => undefined)) as Result
     if (path.endsWith('/graph-trees') && this.treesAnswer !== undefined) return this.treesAnswer as Result
     if (path.endsWith('/graph-fix-prompt')) return this.fixPrompt as Result
     if (path === '/fix-sending/send') return { message: 'm-1', kind: 'fill', text: body.text, sent_at: 0, state: 'waiting', reason: '' } as Result

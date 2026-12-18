@@ -109,7 +109,7 @@ function PanesOfPage() {
   void stop
   return (
     <>
-      <KnowledgeGraphPane practicesOn="stories" patternsOn="" nodeFilter="{}" rulesShownOf={() => []} nodes={page.nodes} session={page.session} paths={FILES} />
+      <KnowledgeGraphPane practicesOn="stories" patternsOn="" nodeFilter="{}" rulesShownOf={() => []} nodes={page.nodes} changes={page.changes} session={page.session} paths={FILES} />
       <FileExplorerPane page={page} />
       <span data-testid="page" ref={(element) => void (element && pages.set(element, page))} />
     </>

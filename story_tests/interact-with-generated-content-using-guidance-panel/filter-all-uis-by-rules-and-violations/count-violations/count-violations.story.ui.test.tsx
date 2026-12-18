@@ -91,7 +91,7 @@ function PaneOfPage({ shown = DISCOVERY_SHOWN }: { shown?: string }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, () => undefined))
   const [panel, setPanel] = useState({ rulesCounted: DISCOVERY_COUNTED, nodeFilter: shown })
   count = (rulesCounted, nodeFilter) => setPanel((before) => ({ rulesCounted, nodeFilter: nodeFilter ?? before.nodeFilter }))
-  return <KnowledgeGraphPane practicesOn="stories,clean_engineering" patternsOn="" nodeFilter={panel.nodeFilter} rulesCounted={panel.rulesCounted} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} session={files.session} paths={PAGE_FILES} />
+  return <KnowledgeGraphPane practicesOn="stories,clean_engineering" patternsOn="" nodeFilter={panel.nodeFilter} rulesCounted={panel.rulesCounted} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} changes={files.changes} session={files.session} paths={PAGE_FILES} />
 }
 
 const rowOf = (name: string) => (screen.queryByRole('button', { name: `Expand ${name}` }) ?? screen.getByText(name)).closest('.tree-row') as HTMLElement
