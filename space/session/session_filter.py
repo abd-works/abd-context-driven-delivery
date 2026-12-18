@@ -260,12 +260,16 @@ class GraphNodePaths:
         """The highest nodes the graph reads from the file at path, or from the files of the folder at path, each practice's
         in the files' order (*ReadFromPath*); none of a file no practice reads a node from. Each file a node of its
         practice does not already stand for is read first, since a graph opened by names holds a class or a scenario only
-        once its file is read; a file the graph has read is not read again."""
-        opened = self._session.graph.practices.opened
-        read = [ReadFromPath(practice.reading, path) for practice in opened.values()]
-        files = self._session.session_files.files_at(path)
-        self._session.graph.reads.open_files([file for file in files if any(each.is_to_read(file) for each in read)])
-        nodes = [AreaNode(key, node.path, node.name, node.type_label) for key, practice in opened.items() for node in ReadFromPath(practice.reading, path).highest]
+        once its file is read; a file the graph has read is not read again. The nodes are read while the graph's reads are
+        held, so a read of every file under way on another thread, which gives way between its steps, never shows a node
+        it has read and not yet placed under its parents, as a story named by its own name alone (card a0340078e944)."""
+        graph = self._session.graph
+        with graph.reads.taken():
+            opened = graph.practices.opened
+            read = [ReadFromPath(practice.reading, path) for practice in opened.values()]
+            files = self._session.session_files.files_at(path)
+            graph.reads.open_files([file for file in files if any(each.is_to_read(file) for each in read)])
+            nodes = [AreaNode(key, node.path, node.name, node.type_label) for key, practice in opened.items() for node in ReadFromPath(practice.reading, path).highest]
         return list({(node.practice, node.path): node for node in nodes}.values())
 
     def matching(self, text: str) -> list[AreaNode]:

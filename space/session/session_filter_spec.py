@@ -4,6 +4,7 @@ one class the filter asks whether a path is a node's (*GraphNodePaths*), since a
 graph answers it in session_filter_heavy_spec.py."""
 import json
 import shutil
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -302,6 +303,16 @@ class NamesFirstReads:
         self.read_at_once: list[list[str]] = []
         self.held: dict[str, HeldNodes] = {}
         self.opened: list[tuple[str, str]] = []
+        # Whether the caller holds the graph's reads now (``GraphReads.taken``).
+        self.is_taken = False
+
+    @contextmanager
+    def taken(self):
+        self.is_taken = True
+        try:
+            yield
+        finally:
+            self.is_taken = False
 
     def list_every_name(self) -> None:
         for practice_key, nodes in self._not_listed_yet.items():
@@ -597,6 +608,17 @@ with description("the nodes a file or folder a person adds to an area is read in
     with it("should read the file before answering, since a graph opened by names may not have read it"):
         self.read_from("shop/orders.py")
         expect(self.opened_files).to(equal(["shop/orders.py"]))
+
+    # Card a0340078e944: the File Explorer, following the Knowledge Graph, was handed the path 'toggle-formats' for the
+    # story Toggle Formats, with no epic or sub-epic, while the read of every file had read its file and not yet placed
+    # it under them.
+    with it("should read the nodes' paths while it holds the graph's reads, so a read under way on another thread never shows a node it has not placed yet"):
+        reads, stories = self.node_paths._session.graph.reads, self.node_paths._session.graph.practices.opened["stories"].reading.in_graph
+        held_when_read: list[bool] = []
+        naming = stories.naming_lines_where
+        stories.naming_lines_where = lambda wanted: held_when_read.append(reads.is_taken) or naming(wanted)
+        self.read_from(_SCENARIOS)
+        expect(set(held_when_read)).to(equal({True}))
 
     with context("for a folder that is a package"):
         with it("should be the package with nothing under it, then what another practice reads from its files"):
