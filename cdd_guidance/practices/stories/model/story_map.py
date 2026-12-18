@@ -97,6 +97,15 @@ NOTE_FACT = "note"
 SHARED_BACKGROUND = "background"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
 STEP_NAME_LENGTH = 80
+
+
+def step_name(text: str) -> str:
+    """The name a step saying text goes by: its words, each link read as the words it gives, cut to STEP_NAME_LENGTH, so
+    a step linking a class is asked about and listed by what it says, never by a name cut inside a link's target; empty
+    for a step saying nothing."""
+    from cdd_guidance.practices.stories.model.markdown.links import unlink
+
+    return unlink(text.strip())[:STEP_NAME_LENGTH]
 # The name a change of an outline's row keeps of the scenario a story test ran the row as before the edit.
 _RUN = "run"
 # What each row of an outline whose columns an edit changes was called by before it, as a story test calls the scenario
@@ -1911,8 +1920,7 @@ class Step(CodeHeld):
     def __init__(self, text: str, step_type: "StepType | None" = None, sequential_order: int = 0) -> None:
         """A step saying text, of step_type, at sequential_order. What a format reads about the step beyond that, its
         keyword, the concepts, values and actor its line names, and where it sits, is set on the step afterwards."""
-        label = text.strip()[:STEP_NAME_LENGTH] if text.strip() else f"step-{sequential_order}"
-        super().__init__(name=label, sequential_order=sequential_order)
+        super().__init__(name=step_name(text) or f"step-{sequential_order}", sequential_order=sequential_order)
         self.text = text
         self.step_type = step_type
         self._keyword = ""
@@ -1979,7 +1987,7 @@ class Step(CodeHeld):
         test in a language it has not chosen that still says the old words (``story_tests_not_chosen``)."""
         alone, left = self._lines_left_alone([self]), self.story_tests_not_chosen()
         self.text = name
-        self.name = name.strip()[:STEP_NAME_LENGTH] or self.name
+        self.name = step_name(name) or self.name
         opened = self.story_map.opened
         if isinstance(self._held_in, Background):
             return opened.tests_not_chosen_told(self._held_in.save_given_said(self), self, left, "rename")

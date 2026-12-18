@@ -5,7 +5,7 @@ from expects import equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
-from cdd_guidance.practices.stories.model.story_map import Increment
+from cdd_guidance.practices.stories.model.story_map import Increment, Step, StepType
 
 # Seed: Sell Books holds Fill Cart (two stories) and Check Out (one story).
 MAP = """# Story Map
@@ -33,6 +33,16 @@ SCENARIOS = """## Story: Add Book To Cart
 *When* the Customer adds Tiny Tales
 *And* the Customer adds it again
 *Then* the cart holds Tiny Tales
+"""
+
+# Seed: a step whose words link a class, its link's target long enough to run past the length a step's name is cut to.
+LINKED = """## Story: Add Book To Cart
+
+### Behaviors
+
+#### Scenario: One book
+
+*Then* the [cart view](../../../panel/apps/shop/shared/cart/the-cart-view-of-the-shop/CartView.tsx) shows Tiny Tales
 """
 
 
@@ -66,6 +76,18 @@ with description("a node of the story map about to be removed"):
         with context("and a step with none chained onto it"):
             with it("should ask with nothing said to go with it"):
                 expect(self.story.scenarios[0].steps[0].removal_question).to(equal('Delete the step "the cart is empty"? Are you sure?'))
+
+    # 2026-12-18, live: a Then step linking the source view asked 'Delete the step "the [source view](../../../panel/apps
+    # /guidance_panel/shared/source/SourceView.ts"?', its name cut inside the link; 500 of the 700 steps of this
+    # repository's scenario files that hold a link were named that way.
+    with context("that is a step whose words link a class"):
+        with it("should ask by its words, each link read as the words it gives"):
+            step = MarkdownStoryMap().parse(LINKED).descendants.stories()[0].scenarios[0].steps[0]
+            expect(step.removal_question).to(equal('Delete the step "the cart view shows Tiny Tales"? Are you sure?'))
+
+        with it("should ask by its words when it is made saying its link, as a rename gives it"):
+            step = Step("the [cart view](../../../panel/apps/shop/shared/cart/the-cart-view-of-the-shop/CartView.tsx) shows Tiny Tales", StepType.THEN, 1)
+            expect(step.removal_question).to(equal('Delete the step "the cart view shows Tiny Tales"? Are you sure?'))
 
     with context("that is an increment"):
         with it("should say its stories stay on the map"):
