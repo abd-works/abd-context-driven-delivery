@@ -17,7 +17,7 @@ import { EntriesCaughtBy } from '@cdd/harness/graph/node-view'
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
-import { ChosenNodesView } from '../../../../panel/apps/guidance_panel/content-viewer/chosen-nodes-view'
+import { ChosenNodesView } from '../../../../panel/apps/content_viewer/chosen-nodes-view'
 import { NodeEditorPane } from '../../../../panel/apps/node_editor/node-editor-pane'
 
 vi.mock('@monaco-editor/react', () => ({ default: ({ value }: { value: string }) => <pre data-testid="source-text">{value}</pre> }))

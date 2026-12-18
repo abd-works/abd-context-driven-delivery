@@ -108,7 +108,7 @@ The Files app's classes, TypeScript in the master app (`panel/apps/guidance_pane
 
 - The page drawn, in the dark engineering look unless the person turned on the light one with the header's ☀ (`shared/files/files-theme.ts`, kept in this browser): the header with the ticket and one toggle per practice, filled in its colour while on and an outline while off; the file list; the toasts. The open file and its comment buttons are the *ContentViewerPane*'s.
 
-## ContentViewerPane (content-viewer/content-viewer-pane.tsx)
+## ContentViewerPane (panel/apps/content_viewer/content-viewer-pane.tsx)
 
 - Drawn with the *FileExplorerPane* as one page, in the same look: the open file, its comments on lines and its Add to context. Send all and Clear processed are the guidance panel's, for every pane (*SessionCommentsView*).
 

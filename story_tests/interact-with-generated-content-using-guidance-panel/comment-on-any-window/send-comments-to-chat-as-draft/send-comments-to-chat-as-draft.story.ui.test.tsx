@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 
-import { ContentViewerPane } from '../../../../panel/apps/guidance_panel/content-viewer/content-viewer-pane'
+import { ContentViewerPane } from '../../../../panel/apps/content_viewer/content-viewer-pane'
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { SessionCommentsContext } from '../../../../panel/apps/guidance_panel/shared/files/node-comment-view'

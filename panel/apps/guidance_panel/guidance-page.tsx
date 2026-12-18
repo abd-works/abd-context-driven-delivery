@@ -4,7 +4,7 @@ import { RefusedEntriesKeptBy } from '@cdd/harness/graph/node-view';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { isBrowserNotice } from './browser-notices';
 
-import { ContentViewerPane } from './content-viewer/content-viewer-pane';
+import { ContentViewerPane } from '../content_viewer/content-viewer-pane';
 import { FileExplorerPane } from './file-explorer/file-explorer-pane';
 import { GuidancePanelView } from './guidance-panel-view';
 import { FailuresPaneView } from './failures-pane-view';

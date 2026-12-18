@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { CommentCardView, CommentComposerView } from '@comment-box/comment-box-view'
 import type { SessionFileData } from '@cdd/space/session/session'
 
-import type { CommentLines, FileCommentsActions } from '../shared/files/file-comments-actions'
-import type { SourceEditorInstance } from '../shared/source/SourceView'
-import type { SourceLines } from '../shared/source/source-folding'
+import type { CommentLines, FileCommentsActions } from '@guidance-panel/shared/files/file-comments-actions'
+import type { SourceEditorInstance } from '@guidance-panel/shared/source/SourceView'
+import type { SourceLines } from '@guidance-panel/shared/source/source-folding'
 import { placeUnder, useAddCommentAction, useAddToContextAction, useFileMarks, useMarkerPresses } from './editor-comments'
 
 export const rangeWords = ({ start, end }: CommentLines): string => (start === end ? `line ${start}` : `lines ${start} to ${end}`)

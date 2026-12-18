@@ -13,7 +13,7 @@ import { wholePageReload } from './server/whole-page-reload';
 const resolved = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 // The panes of this page, each a folder of its own beside this one in panel/apps, built, served and tested as part of it.
-const PANES = ['../node_editor'];
+const PANES = ['../node_editor', '../content_viewer'];
 
 // The generated graph classes and views sit in the install, and each practice's in its web package, outside this package,
 // as do the views of the sessions, the panes beside their own classes and this page's panes in panel/apps, so they take

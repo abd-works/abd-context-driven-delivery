@@ -10,7 +10,7 @@ CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
 # Scenarios only the page shows, run by the browser story test beside this one.
 SHOWN_BY_THE_PAGE = "only the page shows it: view-file-in-source-view.story.ui_e2e_spec.py runs it"
 # Scenarios the page alone draws, which no browser story test runs yet.
-DRAWN_BY_THE_PAGE_ONLY = "only the page draws it, in panel/apps/guidance_panel/content-viewer; no Python operation decides it"
+DRAWN_BY_THE_PAGE_ONLY = "only the page draws it, in panel/apps/content_viewer; no Python operation decides it"
 # Scenarios whose session answer is proved by the session's own specs, and whose page by the browser story test.
 SESSION_SPECS_AND_PAGE = "the session's answer is proved by space/session/session_graph_spec.py and space/session/files/file_manager_spec.py, the page by view-file-in-source-view.story.ui_e2e_spec.py"
 
@@ -35,7 +35,7 @@ with story("View File In Source View"):
         with then("the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) shows *order.py* in the source view as Python, with line 12 reading *def place(self, cart: Cart) -> Order:*"):
             expect((self.opened["language"], self.opened["text"].splitlines()[11])).to(equal(("python", PLACE_LINES[0])))
         with and_("the source view is read-only"):
-            # Only the page draws the source view read-only (content-viewer/file-source-view.tsx); no Python answer decides it.
+            # Only the page draws the source view read-only (panel/apps/content_viewer/file-source-view.tsx); no Python answer decides it.
             pass
         with and_("the Person can Add Comment To File Selection from there"):
             # Add Comment To File Selection's own story test proves the comment; only the page offers it here.

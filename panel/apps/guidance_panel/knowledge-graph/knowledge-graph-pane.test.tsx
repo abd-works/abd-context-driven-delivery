@@ -4,7 +4,7 @@ import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
 import { KnowledgeGraphPane } from './KnowledgeGraphPane';
-import { ContentViewerPane } from '../content-viewer/content-viewer-pane';
+import { ContentViewerPane } from '../../content_viewer/content-viewer-pane';
 import { NodeEditorPane } from '../../node_editor/node-editor-pane';
 import { PaneView } from '@panes-app/pane-view';
 import { pageApi } from '../page-api';

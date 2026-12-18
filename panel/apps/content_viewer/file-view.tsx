@@ -3,19 +3,19 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps,
 import type { NodeSourceData } from '@cdd/harness/graph/graph'
 import type { FileCommentData } from '@cdd/space/session/session'
 import { CommentCardView, CommentComposerView } from '@comment-box/comment-box-view'
-import { ReachedMembers } from '../shared/source/reached-members'
-import type { SourceCallout } from '../shared/source/source-callouts'
+import { ReachedMembers } from '@guidance-panel/shared/source/reached-members'
+import type { SourceCallout } from '@guidance-panel/shared/source/source-callouts'
 
-import type { FileCallouts } from '../shared/files/file-callouts'
-import type { CommentLines } from '../shared/files/file-comments-actions'
+import type { FileCallouts } from '@guidance-panel/shared/files/file-callouts'
+import type { CommentLines } from '@guidance-panel/shared/files/file-comments-actions'
 import { FileSourceView, SCROLLING_PANE } from './file-source-view'
 import { rangeWords } from './source-comments'
 import { renderingOf, type RenderedForm, type Rendering } from './file-rendering'
 import { shownPlace } from './markdown-page'
 import { FILE_PATH, RenderedCallouts } from './rendered-callouts'
-import type { PageFrames } from '../shared/files/page-frames'
+import type { PageFrames } from '@guidance-panel/shared/files/page-frames'
 import { markComments, placeUnderLine, selectedLinesIn } from './rendered-comments'
-import { calloutsOf, headingLineOf } from '../shared/files/source-of-file'
+import { calloutsOf, headingLineOf } from '@guidance-panel/shared/files/source-of-file'
 
 const NO_CALLOUTS: SourceCallout[] = []
 const NO_MEMBERS: NodeSourceData[] = []

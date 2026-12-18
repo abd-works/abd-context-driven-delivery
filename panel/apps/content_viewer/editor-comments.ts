@@ -1,9 +1,9 @@
 import { useEffect, type CSSProperties, type RefObject } from 'react'
 
 import type { SessionFileData } from '@cdd/space/session/session'
-import type { SourceEditorInstance } from '../shared/source/SourceView'
+import type { SourceEditorInstance } from '@guidance-panel/shared/source/SourceView'
 
-import type { CommentLines } from '../shared/files/file-comments-actions'
+import type { CommentLines } from '@guidance-panel/shared/files/file-comments-actions'
 import { COMMENT_MARKER, commentAt, marksOf } from './file-marks'
 
 export const ADD_COMMENT_ACTION = 'files.add-comment'

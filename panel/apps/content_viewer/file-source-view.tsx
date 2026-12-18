@@ -2,18 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import type { NodeSourceData } from '@cdd/harness/graph/graph'
 import type { SessionFileData } from '@cdd/space/session/session'
-import { FixButton } from '../shared/source/FixButton'
-import { SourceView, type SourceEditorInstance } from '../shared/source/SourceView'
-import type { GoToFile } from '../shared/source/source-callouts'
-import type { SourceLines } from '../shared/source/source-folding'
+import { FixButton } from '@guidance-panel/shared/source/FixButton'
+import { SourceView, type SourceEditorInstance } from '@guidance-panel/shared/source/SourceView'
+import type { GoToFile } from '@guidance-panel/shared/source/source-callouts'
+import type { SourceLines } from '@guidance-panel/shared/source/source-folding'
 import type { Monaco } from '@monaco-editor/react'
 
-import type { CommentLines, FileCommentsActions } from '../shared/files/file-comments-actions'
+import type { CommentLines, FileCommentsActions } from '@guidance-panel/shared/files/file-comments-actions'
 import { selectedMarks } from './file-marks'
 import { useSourceComments } from './source-comments'
-import { keepWrap, storedWrap, type ThemeFailure } from '../shared/files/files-theme'
-import type { FilesFoldKeys } from '../shared/files/files-fold-keys'
-import { calloutsOf, isStoryTest, monacoLanguageOf, rulesOf, sourceOf, unfoldedAround, violationFocusOf } from '../shared/files/source-of-file'
+import { keepWrap, storedWrap, type ThemeFailure } from '@guidance-panel/shared/files/files-theme'
+import type { FilesFoldKeys } from '@guidance-panel/shared/files/files-fold-keys'
+import { calloutsOf, isStoryTest, monacoLanguageOf, rulesOf, sourceOf, unfoldedAround, violationFocusOf } from '@guidance-panel/shared/files/source-of-file'
 
 // How far down the window the first line asked to show sits once the page scrolls to it: near the top, so it is plain
 // where the page went, with a line or two above it for context.

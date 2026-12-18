@@ -3,12 +3,12 @@
 // Callouts In A File, the rendered view's callouts and links). The session answers each file's callouts; the page draws them and opens them in place.
 import { describe, expect, it } from 'vitest'
 
-import { linkCalloutAt, type SourceCallout } from '../shared/source/source-callouts'
+import { linkCalloutAt, type SourceCallout } from '@guidance-panel/shared/source/source-callouts'
 
 import type { SessionFileData } from '@cdd/space/session/session'
 
 import { markdownPage, shownPlace } from './markdown-page'
-import { headingLineOf } from '../shared/files/source-of-file'
+import { headingLineOf } from '@guidance-panel/shared/files/source-of-file'
 import { FILE_PATH, RenderedCallouts, fileLinked, type RenderedReads } from './rendered-callouts'
 
 const STORY_MAP = '.context/story-map.md'

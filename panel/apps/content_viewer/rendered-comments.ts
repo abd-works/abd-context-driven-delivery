@@ -4,7 +4,7 @@ import type { FileCommentData } from '@cdd/space/session/session'
 import { STATE_WORDS } from '@comment-box/comment-box-view'
 
 import { BOX_INDENT } from './editor-comments'
-import type { CommentLines } from '../shared/files/file-comments-actions'
+import type { CommentLines } from '@guidance-panel/shared/files/file-comments-actions'
 import { SOURCE_LINE } from './markdown-page'
 import { RENDERED_CALLOUT_BLOCK } from './rendered-callouts'
 

@@ -10,8 +10,8 @@ import { blankExplorerEntryData } from '@cdd/harness/graph/graph'
 
 import { ExplorerTrees, type TreeDrawing } from '@cdd/harness/graph/explorer-trees'
 
-import { FilesPage } from '../shared/files/files-page'
-import { linkTo } from '../shared/files/panel-of-files'
+import { FilesPage } from '@guidance-panel/shared/files/files-page'
+import { linkTo } from '@guidance-panel/shared/files/panel-of-files'
 import { ContentViewerPane } from './content-viewer-pane'
 
 vi.mock('@monaco-editor/react', () => ({ default: ({ value }: { value: string }) => <pre data-testid="source-text">{value}</pre> }))

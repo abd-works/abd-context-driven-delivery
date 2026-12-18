@@ -1,4 +1,4 @@
-import type { FilesPage } from '../shared/files/files-page'
+import type { FilesPage } from '@guidance-panel/shared/files/files-page'
 
 // Where the source view tells a Wrap lines choice the browser would not read or keep.
 export const wrapFailed = (page: FilesPage) => (failure: string) => page.notices.fail(failure, 'Wrapping long lines in the source view')

@@ -1,4 +1,4 @@
-import { calloutPlace, type CalloutsWithin, type GoToFile, type SourceCallout } from '../shared/source/source-callouts'
+import { calloutPlace, type CalloutsWithin, type GoToFile, type SourceCallout } from '@guidance-panel/shared/source/source-callouts'
 
 import { CALLOUT_LINE, RENDERED_CALLOUT_MARK, escaped, markdownPage } from './markdown-page'
 

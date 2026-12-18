@@ -75,10 +75,10 @@
     "knowledge-graph",
     "story-ui",
     "file-explorer",
-    "content-viewer",
     "shared",
     "server",
     "../node_editor",
+    "../content_viewer",
     "../../../harness/panes/app",
     "../../../harness/guidance/app",
     "../../../space/session/app"

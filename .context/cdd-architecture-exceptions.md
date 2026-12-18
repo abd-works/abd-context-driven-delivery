@@ -74,7 +74,7 @@ Also: the story *Refactor KG App To Use Practice Model Shaped UI Components* (`.
 
 (f): no exception; failures go to the panel's icon through `notices.fail` and `PanelSavingView`. (g): no three-file story tests under `story_tests/review-generated-work-in-file-windows`.
 
-## Content Viewer (`app/content-viewer`, `app/shared/files/chosen-nodes.ts`, `app/shared/source`)
+## Content Viewer (`panel/apps/content_viewer`, `app/shared/files/chosen-nodes.ts`, `app/shared/source`)
 
 | # | Exception in plain words | File and line | Architecture rule | Move | Sure |
 |---|---|---|---|---|---|
@@ -82,11 +82,11 @@ Also: the story *Refactor KG App To Use Practice Model Shaped UI Components* (`.
 | b1 | Posts the page-files route by hand, and the server answers it with a route of its own | `app/shared/files/page-frames.ts` 45; `app/server/files-routes.ts` 160 | `one-class-per-object` | small | certain |
 | c1 | Reads a chosen node's lines and parts itself, and reads them again every 2 s while a comment is with the chat, and on focus | `app/shared/files/chosen-nodes.ts` 366-400, 418-427; `session-comments.ts` 59; `files-page.ts` 136 | gap G1 | medium | certain |
 | c2 | Decides which parts open and which stay folded on a first read, and keeps them in the page's store | `app/shared/files/chosen-nodes.ts` 299-302, 379-395 | gap G1; `view-state-lives-in-the-domain` | small | certain |
-| d1 | Rename goes through the Knowledge Graph's `NodeNameView`, not the base view the part is drawn on | `app/content-viewer/chosen-nodes-view.tsx` 10 | Generated views | small (same move as Knowledge Graph d3) | certain |
+| d1 | Rename goes through the Knowledge Graph's `NodeNameView`, not the base view the part is drawn on | `panel/apps/content_viewer/chosen-nodes-view.tsx` 10 | Generated views | small (same move as Knowledge Graph d3) | certain |
 | e1 | Decides which file a node shows from: tries the node's own lines, else its ranges in the listed files, and matches a graph file to a listed file by how its path ends | `app/shared/files/chosen-nodes.ts` 245-254, 311-317 | `domain-lives-in-python`; the graph-identity rule (join by identity, never by name) | medium | certain |
 | e2 | The chosen nodes are kept in the page's store, not on a Python object, though the windows hub in Python already holds the selection for sync | `app/shared/files/chosen-nodes.ts` 61-240; `files-state.ts` 91-97 | `view-state-lives-in-the-domain` | medium | likely |
-| f1 | "The page's own scripts, styles and images could not be reached" is drawn in the pane | `app/content-viewer/file-view.tsx` 184 | the person, 2026-12-17: errors on the panel | small | certain |
-| (f2) | A rendering problem, such as JSON that is not valid, is drawn in the pane; this is likely the file's content, not a failure, so it is not counted | `app/content-viewer/file-view.tsx` 196 | | | guess |
+| f1 | "The page's own scripts, styles and images could not be reached" is drawn in the pane | `panel/apps/content_viewer/file-view.tsx` 184 | the person, 2026-12-17: errors on the panel | small | certain |
+| (f2) | A rendering problem, such as JSON that is not valid, is drawn in the pane; this is likely the file's content, not a failure, so it is not counted | `panel/apps/content_viewer/file-view.tsx` 196 | | | guess |
 | g1-g4 | Four stories still have the three-file layout: Fold And Mark Code In Source View, Open Links In Place In Content Viewer, Read Files In Source View, Show Callouts Beside Content | `story_tests/read-files-in-content-viewer/...` (12 files) | `AGENTS.md` story test layout | small each (StoryTests card 3cdd95e037ef) | certain |
 
 ## Story UI (`panel/apps/story_ui/story-map`)
