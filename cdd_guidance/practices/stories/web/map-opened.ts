@@ -166,38 +166,6 @@ function lanesHeld(epics: EpicData[]): Map<string, ReadonlySet<string>> {
 // them in the order named, under the names the session gives them: a map read by its file is shown on pages named for it.
 export const MAP_PAGES = { cards: 'story-ui', lanes: 'story-ui-lanes' } as const
 
-// The folds an earlier Story UI kept in the browser for each map file, carried to the session once and then removed.
-// A reader of an old browser's keeping, removed on the refactor's last card (card 05442bf164bf), once every map the
-// person opens has been carried over.
-export interface FoldsLeftInBrowser {
-  // The folds left for file; none when the browser holds none for it.
-  read(file: string): Folds | null
-  // The folds of file removed from the browser, every other file's left for when it is first read.
-  removed(file: string): void
-}
-
-const FOLDS_KEY = 'story-map-folds:'
-const UNASSIGNED_KEY = 'story-map-unassigned-folded:'
-
-// The folds the Story UI kept in the browser's local storage until the session kept them, by each node's path. Folds that
-// are not a list of paths are refused, naming them.
-export const FOLDS_LEFT_IN_BROWSER: FoldsLeftInBrowser = {
-  read: file => {
-    const kept = window.localStorage.getItem(`${FOLDS_KEY}${file}`)
-    const unassignedFolded = window.localStorage.getItem(`${UNASSIGNED_KEY}${file}`) === 'folded'
-    if (kept === null) return unassignedFolded ? { folded: new Set(), unassignedFolded } : null
-    const read: unknown = JSON.parse(kept)
-    if (!Array.isArray(read) || !read.every(path => typeof path === 'string')) {
-      throw new Error(`The folds kept in the browser as ${FOLDS_KEY}${file} are not a list of node paths: ${kept}`)
-    }
-    return { folded: new Set(read), unassignedFolded }
-  },
-  removed: file => {
-    window.localStorage.removeItem(`${FOLDS_KEY}${file}`)
-    window.localStorage.removeItem(`${UNASSIGNED_KEY}${file}`)
-  },
-}
-
 // What shares the nodes a story map opened and closed with the panes synced with the Story UI, by their ids, and tells
 // it those they opened and closed (card 1a0d457442ba): the page's frame, which hands them to its window of the hub.
 export interface OpenedSharing {
@@ -227,12 +195,7 @@ export class MapOpenedKept {
 
   // was with the cards and folds the session keeps for map's pages laid over it, the first time a read answers them,
   // each page under the name the session answered it by; none when they were taken already or the read named no page.
-  // On the first read the session holds nothing for either page, the folds left in the browser for map's file are
-  // carried over, the Unassigned band's among them: shown, sent to the session at once, and that file's alone removed
-  // from the browser once the session kept them, left there when it refused them or could not be reached. Once the
-  // session answered for the map and nothing is carried, whether it held folds or not, that file's copy is removed at
-  // once, so folds the person undid never come back from the browser.
-  taken(map: StoryMapData, was: MapOpened, left: FoldsLeftInBrowser): MapOpened | null {
+  taken(map: StoryMapData, was: MapOpened): MapOpened | null {
     const [cardsHeld, lanesHeld] = map.pages_open_nodes ?? []
     if (!cardsHeld || !lanesHeld || this.#pages) return null
     const pages = { cards: this.#pageOf(cardsHeld.page, id => !this.#laneIds.has(id)), lanes: this.#pageOf(lanesHeld.page, id => this.#laneIds.has(id)) }
@@ -242,18 +205,7 @@ export class MapOpenedKept {
     pages.cards.answered(cards)
     pages.lanes.answered(lanes)
     const opened = was.opening(MAP_NODES.pathsOf(map, cards.openNodeIds)).folding(MAP_NODES.pathsOf(map, lanes.closedNodeIds))
-    const held = opened.foldingOnly(opened.folded, pages.lanes.isEntryClosed(UNASSIGNED_BAND))
-    const heldNothing = [cards, lanes].every(page => [page.openNodeIds, page.closedNodeIds, page.openEntries ?? [], page.closedEntries ?? []].every(kept => !kept.length))
-    const carried = heldNothing ? left.read(map.file) : null
-    if (!carried) {
-      left.removed(map.file)
-      return held
-    }
-    pages.lanes.close(MAP_NODES.idsOf(map, carried.folded))
-    pages.lanes.entriesClosedNow([], carried.unassignedFolded ? [UNASSIGNED_BAND] : [])
-    void pages.lanes.keptNow().then(isKept => isKept && left.removed(map.file))
-    const carriedOver = held.folding(carried.folded)
-    return carriedOver.foldingOnly(carriedOver.folded, carried.unassignedFolded)
+    return opened.foldingOnly(opened.folded, pages.lanes.isEntryClosed(UNASSIGNED_BAND))
   }
 
   // A change from before to now on map told to the session, sent once the person pauses: each card opened or closed, and
@@ -321,7 +273,7 @@ const NOTHING_OPEN = new MapOpened(new Set(), new Set(), false)
 // change told to the session once the person pauses; with nothing open on a file turned to. The lanes of epics, the whole
 // map whatever the scope shown, unfold where a node lands. Failures go to failed. While sharing, the cards and folds
 // change with the nodes the panes synced with the Story UI open and close, and hand them theirs.
-export function useMapOpened(map: MapKept, epics: EpicData[], failed: TreeFailed, left: FoldsLeftInBrowser = FOLDS_LEFT_IN_BROWSER, pause?: number, sharing?: OpenedSharing) {
+export function useMapOpened(map: MapKept, epics: EpicData[], failed: TreeFailed, pause?: number, sharing?: OpenedSharing) {
   const mapNow = useRef(map)
   mapNow.current = map
   const keptFor = (file: string) => ({ file, opened: NOTHING_OPEN, kept: new MapOpenedKept(() => mapNow.current.openNodesSent(), failed, pause, sharing) })
@@ -340,11 +292,11 @@ export function useMapOpened(map: MapKept, epics: EpicData[], failed: TreeFailed
     told.current = held.opened
   }, [held])
   useEffect(() => {
-    const taken = held.kept.taken(map.shown, held.opened, left)
+    const taken = held.kept.taken(map.shown, held.opened)
     if (!taken) return
     told.current = taken
     change(() => taken)
-  }, [map.shown, held.kept, held.opened, left, change])
+  }, [map.shown, held.kept, held.opened, change])
   useEffect(() => sharing?.onOpened((opened, closed) => {
     const followed = held.kept.followed(mapNow.current.shown, opened, closed)
     if (followed) change(followed)

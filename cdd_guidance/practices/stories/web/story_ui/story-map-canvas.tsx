@@ -144,7 +144,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
   // While the Story UI is synced with other panes, the nodes opened and closed in one open and close in the other.
   const framing = useContext(PageFramingContext);
-  const { opened, change } = useMapOpened(map, shown.epics, props.failed, undefined, undefined, framing);
+  const { opened, change } = useMapOpened(map, shown.epics, props.failed, undefined, framing);
   // The node chosen, pressed here or chosen in a pane the Story UI follows (the Stories sub-type's useMapChosen).
   const chosen = useMapChosen(shown, shown.epics, change);
   const columnWidths = useColumnWidths(opened.folded);
