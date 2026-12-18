@@ -177,11 +177,12 @@ export class NodeTree implements ChangesShown {
   }
 
   // Once the last read of the trees lands: the trees owed, else the counts owed, since a read of the trees reads the
-  // counts after it.
+  // counts after it. Trees owed while the pane wants none show none, since the pane reads nothing whole then.
   #readOwed(): void {
     const isTreesOwed = this.#treesOwed;
     this.#treesOwed = false;
-    if (isTreesOwed && !this.holdsWanted) void this.readWhole();
+    if (isTreesOwed && this.#wanted() === null) this.readNothing();
+    else if (isTreesOwed && !this.holdsWanted) void this.readWhole();
     else if (this.#countsOwed) void this.countAgain();
   }
 

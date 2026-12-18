@@ -207,6 +207,30 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
       expect([reads.asked.filter((asked) => asked === 'graph_trees').length, whole.count, tree.shown]).toEqual([2, 0, want.current]);
     });
 
+    it('should show no trees once the read out lands, for a want emptied while it was out, though the pane reads nothing whole while nothing is wanted', async () => {
+      const reads = new HeldReads();
+      const want = { current: STORIES as TreeReadWith | null };
+      let shown = ExplorerTrees.NONE;
+      // The person empties the guidance panel's choice as the read answers, the way the Knowledge Graph's want empties.
+      const drawn = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => {
+        shown = trees;
+        if (trees.entries.length && want.current) {
+          want.current = null;
+          tree.owesTrees();
+        }
+      }, carryFirstIds);
+      const tree: NodeTree = new NodeTree(drawn, () => shown, () => reads, () => undefined, 'the tree', async () => {
+        if (want.current) await tree.readWanted();
+      });
+      tree.wantedBy(() => want.current);
+      const reading = tree.readWanted();
+      await settled();
+      reads.out.shift()!();
+      await reading;
+      await settled();
+      expect([shown.entries.length, tree.shown]).toEqual([0, null]);
+    });
+
     it('should read the counts once the read out lands, never while it is out', async () => {
       const reads = new HeldReads();
       const { tree } = treeWanting(reads, { current: STORIES });
