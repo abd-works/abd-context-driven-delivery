@@ -51,11 +51,65 @@ Python domain class  →  agentic operation  →  MCP tool (the installer publis
 
 ### Worked example: Session
 
-The model below is written in the Clean Engineering model notation: `+` is public, `<<Stereotype>>` says what kind of participant a class is, a `//` line is a note on the member above it, and `->` is a call on another class. It has two parts. **The example** is the one domain class followed here, `Session`, with what is generated for it: another domain class gives the same classes under its own name. **The fixed pieces** are the same for every domain class: nobody writes them again.
+The model below is written in the Clean Engineering model notation: `+` is public, `<<Stereotype>>` says what kind of participant a class is, a `//` line is a note on the member above it, and `->` is a call on another class. It has two parts. **The example** is the app that draws a session, the one domain class followed here, `Session`, and what is generated for it: another domain class gives the same classes under its own name. **The fixed pieces** are the same for every domain class: nobody writes them again.
 
 Every name was checked against the code on 2026-12-18. The generated files are ignored by git and are generated again by each install. Only the members this document follows are listed.
 
-#### The example: written by hand
+#### The example: the app, written by hand
+
+**App:** the guidance panel, `panel/apps/guidance_panel/`. An app is a page, where the page's panes sit, and a server of its own. It holds no state of a domain object and decides nothing about one.
+
+### GuidancePage
+
+`guidance-page.tsx`. The app's page. It makes the generated client once and places the generated view in a pane.
+
+```
+GuidancePage <<App page>>
++ session: SessionClientGenerated
+	// made once, with SessionClientGenerated.named(api, name)
+	// api is the page's CddApi from cdd-browser-api, which posts to the app's own server
++ GuidancePage(): ReactNode
+	// draws the page and where its panes sit
+	-> SessionViewGenerated({ client: session })
+	// or a hand-written sub-type of the view, where one exists
+	// never session.show() or any other read: the view reads
+```
+
+### filesRoutes
+
+`server/files-routes.ts`. The routes the app's server answers. It lists the generated routes of each domain class the page draws, and writes none of its own for a domain object.
+
+```
+filesRoutes <<App server routes>>
++ filesRoutes: CddRoute[]
+	// holds ...sessionRoutes, beside the generated routes of the other domain classes the page draws
+	-> sessionRoutes
+```
+
+### The app's server
+
+`server.ts`. The app's server. It serves the page, and answers each route by running it with the one connection to the cdd server.
+
+```
+server.ts <<App server>>
++ answer(request): Response
+	-> route.run(connectionOf(projects, request), request)
+	// connectionOf gives the CddConnection of the request's project; the route makes the SessionAdapter and calls the MCP tool
+	// the server names no MCP tool itself
+```
+
+### Hand-written sub-type
+
+None for a session today. Where several apps need UI logic the generator cannot produce, it is written once beside the domain class, and each app places it where it would have placed the generated piece.
+
+```
+SessionView <<Hand-written sub-type>>
++ SessionView({ client }): ReactNode
+	// builds on SessionViewGenerated and adds only what the generator cannot produce
+	-> SessionViewGenerated({ client, fields, operations })
+```
+
+#### The example: the domain class, written by hand
 
 **Module:** `space/session`
 
@@ -234,10 +288,6 @@ Base components <<Fixed>>
 + EditableField, OperationForm, ReadOnlyField
 	// `cdd-views`: what a generated view draws a data field and an operation with
 ```
-
-#### The app
-
-The guidance panel, `panel/apps/guidance_panel/`, is the app that draws the session. An app makes the generated client, places the generated view (or a hand-written sub-type of it) in its page, and decides where its panes sit. It reads nothing itself and decides nothing about the session.
 
 ### Realizations
 
