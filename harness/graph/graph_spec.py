@@ -1596,7 +1596,7 @@ with description("the graph's toolset") as self:
     with it("should publish its own loads and the explorer's queries under the one toolset name graph"):
         expect(sorted(Graph().tools)).to(equal(sorted([
             "load_practice_roots", "load_files", "refresh", "save_json", "set_overlays",
-            "overlay_of", "practice_names", "inventory", "filter_choices", "source", "editable_facts", "correction_prompt", "return_nodes", "explorer_trees", "explorer_branch", "synch", "discard", "batch",
+            "overlay_of", "practice_names", "inventory", "filter_choices", "source", "source_at", "editable_facts", "correction_prompt", "return_nodes", "explorer_trees", "explorer_branch", "synch", "discard", "batch",
         ])))
 
     with it("should publish a filter as an object whose keys a caller may leave out"):
