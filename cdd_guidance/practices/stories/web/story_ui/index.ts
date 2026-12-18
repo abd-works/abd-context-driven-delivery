@@ -54,3 +54,5 @@ export {
 export { AddNodeButton, NewNodeNameField } from './new-node-views'
 export { DescriptionEditor } from './description-editor'
 export { ScenarioPanel } from './scenario-views'
+export { StoryCard, type StoryCardProps } from './story-card-view'
+export { EpicLane, IncrementLabel, type LaneControls } from './lane-views'
