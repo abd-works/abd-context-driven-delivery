@@ -370,6 +370,7 @@ The list of the parts an owner is made of. Appending a part makes the owner its 
 + refill(incoming: Iterable): None
 + reconcile(sources: Iterable, load: Callable): None
 + put(child: ModelNode, before: str = ""): None
++ made(child: ModelNode): ChildMade
 ---<<calls attach on>>--> ModelNode
 ---<<calls detach on>>--> ModelNode
 
