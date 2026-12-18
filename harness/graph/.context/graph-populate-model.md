@@ -146,6 +146,7 @@ A parsed object a practice reader added, or a plain node read back from `graph.j
 + fidelities: list[FidelityGuidance]
 	// the practice's fidelities its schema.yaml says create this node type, and every higher one
 + file_named_by_tools: str
++ removal_question: str
 ----
 + get_fact(key, default=None): FactValue
 	// this node's fact, else the nearest ancestor's: a fact a whole file owns is kept once, on the file's top node

@@ -243,6 +243,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 + passing_rules: list[str]
 + all_places: list[tuple[str, Location]]
 + file_named_by_tools: str
++ removal_question: str
 ----
 + set_fact(key: str, value): None
 + get_fact(key: str, default = None): None
