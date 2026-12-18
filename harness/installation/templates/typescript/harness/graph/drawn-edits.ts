@@ -137,12 +137,15 @@ export class PageSending<Shown> {
     return new SaidSending(this, say);
   }
 
-  // drawing drawn at once on every pane joined, and send sent; once it answers, answered(answer) drawn on each in its
-  // place, when given; when it fails, taken back from each and the failure thrown.
-  async drawnAndSent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>): Promise<T> {
+  // drawing drawn at once on every pane joined, and send sent; once it answers, settled(answer) told first, when given,
+  // as the pane that made the edit takes what it says of it, then answered(answer) drawn on each in its place, when
+  // given, so each pane shows the answer and what is said of it together; when it fails, taken back from each and the
+  // failure thrown.
+  async drawnAndSent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>, settled?: (answer: T) => void): Promise<T> {
     const edits = [...this.#panes].map((pane) => pane.drawn(drawing));
     try {
       const answer = await this.#inTurn(send);
+      settled?.(answer);
       const drawn = answered ? answered(answer) : drawing;
       for (const edit of edits) edit.answered(drawn, answer);
       return answer;
@@ -189,18 +192,25 @@ export class SaidSending<Shown> implements EditSending<Shown> {
     // Saving is said once the edit is drawn, so a pane shows the edit and Saving together, never Saving over what it
     // showed before the edit.
     this.#saving = { state: 'saving' };
-    const answering = this.page.drawnAndSent(drawing, send, answered);
-    this.say(this.#saving);
-    try {
-      const answer = await answering;
+    let isSettled = false;
+    // What the pane says once the edit answers is taken before the answer is drawn, so a pane drawing it shows the answer
+    // and Saved together, once.
+    const settled = (answer: T) => {
+      isSettled = true;
       this.#unanswered -= 1;
       const note = said?.(answer);
       if (note) this.#notes.push(note);
       // A failure stays said until the next edit is sent, so an edit answering after it never hides it.
-      this.#said(this.#hasFailed() || this.#unanswered > 0 ? this.#saving : this.#saved());
+      this.#saving = this.#hasFailed() || this.#unanswered > 0 ? this.#saving : this.#saved();
+    };
+    const answering = this.page.drawnAndSent(drawing, send, answered, settled);
+    this.say(this.#saving);
+    try {
+      const answer = await answering;
+      this.say(this.#saving);
       return answer;
     } catch (failure) {
-      this.#unanswered -= 1;
+      if (!isSettled) this.#unanswered -= 1;
       this.#said({ state: 'failed', reason: failure instanceof Error ? failure.message : String(failure) });
       throw failure;
     }
@@ -261,7 +271,11 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   ) {
     this.#read = read;
     this.page = page instanceof PageSending ? page : new PageSending<Shown>(page);
-    this.#said = this.page.saidBy(() => this.#show());
+    // A pane shows again for what it says only when that changed since it last showed, so Saving and Saved are each
+    // shown once, with the drawing they go with.
+    this.#said = this.page.saidBy((saving) => {
+      if (saving !== this.#savingShown) this.#show();
+    });
     if (!(page instanceof PageSending)) this.page.join(this);
   }
 
@@ -391,8 +405,12 @@ export class DrawnEdits<Shown> implements EditSending<Shown>, EditDrawer<Shown> 
   }
 
   #show(): void {
-    this.shown(this.#drawnOnRead(), this.#said.saving);
+    this.#savingShown = this.#said.saving;
+    this.shown(this.#drawnOnRead(), this.#savingShown);
   }
+
+  // What the pane said when it last showed.
+  #savingShown: Saving | null = null;
 
   // The read with every edit not answered yet drawn on it; those answered are drawn on the read already.
   #drawnOnRead(): Shown {
