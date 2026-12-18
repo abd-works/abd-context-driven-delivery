@@ -3,7 +3,7 @@ import { CLEAN_ENGINEERING_IN_THE_CONTENT_VIEWER } from '@practices/clean_engine
 import { DDD_IN_THE_CONTENT_VIEWER } from '@practices/ddd/web/content_viewer';
 import { STORIES_IN_THE_CONTENT_VIEWER } from '@practices/stories/web/content_viewer';
 import { UX_IN_THE_CONTENT_VIEWER } from '@practices/ux/web/content_viewer';
-import { NodeGraphViews } from '../shared/graph/node-graph-views';
+import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 
 // Every practice's presentation in the Content Viewer: the kinds of node it declares, generated from its Python classes, each
 // with its practice's generated base view, and the mark beside each kind's name, so the Content Viewer draws and edits a node

@@ -21,7 +21,7 @@ import { SessionCommentsContext } from '../../../../panel/apps/guidance_panel/sh
 import { SessionCommentsView } from '../../../../panel/apps/guidance_panel/shared/files/session-comments-view'
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import { PagelessGraphView } from '../../../../panel/apps/guidance_panel/knowledge-graph/graph/graph-view-fixtures'
-import { NodeGraphViews } from '../../../../panel/apps/guidance_panel/shared/graph/node-graph-views'
+import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views'
 import { selectLines } from '../monaco-stand-in'
 import { ADD_BOOK_TO_CART, CHECKOUT_CHAT, CHECKOUT_FLOW, EMPTY_CART_COMMENT, ORDER_FILE, SessionCommentsServer, SPLIT_BY_PAYMENT } from '../session-comments-server'
 

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { CddApi } from '@cdd/cdd-shared';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
-import { NodeGraphViews } from '../shared/graph/node-graph-views';
+import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 
 // Card 8acdaf08f351, Edit A Node's Allowed Properties: the Node Editor drew a story from what the graph's tree answers of
 // any node, and so left its description and actor out with a note that they could not be shown yet. It now draws the

@@ -3,7 +3,7 @@ import { CLEAN_ENGINEERING_IN_THE_KNOWLEDGE_GRAPH } from '@practices/clean_engin
 import { DDD_IN_THE_KNOWLEDGE_GRAPH } from '@practices/ddd/web/knowledge_graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { UX_IN_THE_KNOWLEDGE_GRAPH } from '@practices/ux/web/knowledge_graph';
-import { NodeGraphViews } from '../../shared/graph/node-graph-views';
+import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 
 // Every practice's presentation in the Knowledge Graph: the kinds of node it declares, generated from its Python
 // classes, each with its practice's generated base view, and the mark beside each kind's name, so the Knowledge Graph's

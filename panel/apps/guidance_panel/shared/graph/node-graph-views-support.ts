@@ -1,5 +1,5 @@
 import type { NodeKind } from '@cdd/cdd-node-kinds';
-import type { NodeGraphViews } from './node-graph-views';
+import type { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 
 // Every *_NODE_KINDS list the install generates for a practice, found by its file name, so a practice added in Python
 // is checked here without anyone listing it (card a79996ef07d3).

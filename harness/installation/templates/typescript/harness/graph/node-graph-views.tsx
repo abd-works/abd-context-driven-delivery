@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-import type { NodeKind } from '@cdd/cdd-node-kinds';
-import type { NodeData } from '@cdd/harness/graph/graph';
-import type { PracticeNodeViewProps } from '@cdd/harness/graph/node-view';
+import type { NodeKind } from '../../cdd-node-kinds';
+import type { NodeData } from './graph';
+import type { PracticeNodeViewProps } from './node-view';
 
 // A practice's generated base view ({Practice}NodeViewGenerated), which every node view of the practice is built on:
 // base node view, then the practice's base view, then the application's view.

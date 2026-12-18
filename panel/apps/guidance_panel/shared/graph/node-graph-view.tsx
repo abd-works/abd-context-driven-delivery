@@ -8,7 +8,7 @@ import { NodeAddView } from '@cdd/harness/graph/node-add-view';
 import { NodeRemoveView } from '../node-remove-view';
 import type { NodePlace } from '@cdd/cdd-node-kinds';
 import { added, childAddings, creationAddings, editFailed, moved, NodeEditRefused, removed, type ChildAdding } from './node-edits';
-import type { NodeGraphViews } from './node-graph-views';
+import type { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 
 // What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
 // draws it on the trees at once and reads them again once it answers; where the tree offers the ✎ on an entry, what it

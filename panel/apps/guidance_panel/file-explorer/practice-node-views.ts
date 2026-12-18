@@ -3,7 +3,7 @@ import { CLEAN_ENGINEERING_IN_THE_FILE_EXPLORER } from '@practices/clean_enginee
 import { DDD_IN_THE_FILE_EXPLORER } from '@practices/ddd/web/file_explorer';
 import { STORIES_IN_THE_FILE_EXPLORER } from '@practices/stories/web/file_explorer';
 import { UX_IN_THE_FILE_EXPLORER } from '@practices/ux/web/file_explorer';
-import { NodeGraphViews } from '../shared/graph/node-graph-views';
+import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 
 // Every practice's presentation in the File Explorer: the kinds of node it declares, generated from its Python classes, each
 // with its practice's generated base view, and the mark beside each kind's name, so the File Explorer draws and edits a node

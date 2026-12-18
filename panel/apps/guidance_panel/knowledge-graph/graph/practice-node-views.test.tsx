@@ -5,7 +5,7 @@ import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeEditorView } from '../../node-editor/node-editor-view';
 import type { NodeEditing } from '../../shared/graph/node-graph-view';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
-import { NodeGraphViews } from '../../shared/graph/node-graph-views';
+import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { NODE_VIEWS } from './practice-node-views';
 import { GENERATED_KINDS, unregisteredIn } from '../../shared/graph/node-graph-views-support';
 

@@ -3,7 +3,7 @@ import { CLEAN_ENGINEERING_IN_THE_CONTENT_VIEWER } from '@practices/clean_engine
 import { DDD_IN_THE_CONTENT_VIEWER } from '@practices/ddd/web/content_viewer';
 import { STORIES_IN_THE_CONTENT_VIEWER } from '@practices/stories/web/content_viewer';
 import { UX_IN_THE_CONTENT_VIEWER } from '@practices/ux/web/content_viewer';
-import { NodeGraphViews } from '../shared/graph/node-graph-views';
+import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 
 // Every practice's presentation in the Node Editor: the Node Editor edits the nodes the Content Viewer shows (the page's
 // chosen nodes), so it takes each practice's presentation for the Content Viewer until a practice has one for the Node

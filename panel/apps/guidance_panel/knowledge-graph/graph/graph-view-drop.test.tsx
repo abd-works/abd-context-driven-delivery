@@ -5,7 +5,7 @@ import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
 import { PagelessGraphView } from './graph-view-fixtures';
-import { NodeGraphViews } from '../../shared/graph/node-graph-views';
+import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import type { NodeEditing } from '../../shared/graph/node-graph-view';
 
 const FILE = '.context/story-map.md';
