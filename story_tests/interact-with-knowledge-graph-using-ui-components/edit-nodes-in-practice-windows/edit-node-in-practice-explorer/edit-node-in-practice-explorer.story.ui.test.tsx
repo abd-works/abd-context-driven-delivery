@@ -24,6 +24,7 @@ import { ChosenNodesView } from '../../../../space/guidance_panel/app/content-vi
 import { FilesGraphView } from '../../../../space/guidance_panel/app/file-explorer/files-graph-view'
 import { GraphView } from '../../../../space/guidance_panel/app/knowledge-graph/graph/GraphView'
 import { NODE_VIEWS } from '../../../../space/guidance_panel/app/knowledge-graph/graph/practice-node-views'
+import { PagelessGraphView } from '../../../../space/guidance_panel/app/knowledge-graph/graph/pageless-graph-view'
 import { FilesPage } from '../../../../space/guidance_panel/app/shared/files/files-page'
 import { linkTo } from '../../../../space/guidance_panel/app/shared/files/panel-of-files'
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
@@ -86,7 +87,7 @@ function KnowledgeGraphExplorer({ api, nodes = [SELL_BOOKS] }: { api: CddApi; no
   return (
     <section aria-label="Knowledge Graph Explorer">
       <SavingView saving={shown.saving} />
-      <GraphView trees={shown.trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={{ views: NODE_VIEWS, api, sending }} />
+      <PagelessGraphView trees={shown.trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} editing={{ views: NODE_VIEWS, api, sending }} />
     </section>
   )
 }
@@ -275,7 +276,7 @@ function FollowingKnowledgeGraph({ session }: { session: SessionClientGenerated 
   const filter = useExplorerFilter(status, '{}', source, tree, '', [], '')
   return (
     <section aria-label="Knowledge Graph Explorer">
-      <GraphView trees={filter.trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={(nodeId) => filter.openBranch(nodeId)} editing={{ views: NODE_VIEWS, api: new StoryMapServer(), sending: filter }} />
+      <GraphView trees={filter.trees} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} opened={filter.openNodes} editing={{ views: NODE_VIEWS, api: new StoryMapServer(), sending: filter }} />
     </section>
   )
 }
