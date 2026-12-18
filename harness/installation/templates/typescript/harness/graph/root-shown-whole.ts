@@ -9,13 +9,13 @@
 // its siblings with the edits its kind's generated client builds (NodeKind), and a new node is named in place before it
 // is added (useNodeBeingNamed). Beside it, EnteredEdits lends the root's sending to the node views drawn on it. Written by the CDD installer into the language adapters from
 // harness/installation/templates/typescript/harness/graph/root-shown-whole.ts: change the template, not this.
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { NodeKind } from '../../cdd-node-kinds';
 import type { BatchEdit, CddApi } from '../../cdd-shared';
 import { GraphClientGenerated, type BatchAnsweredData } from './graph';
 import { EditsMadeOnPage } from './root-reading';
 import { DRAWS_NOTHING, DrawnEdits, NodeNotAdded, NodePlaces, type Drawing, type EditSending, type ReadStarted, type Saving } from './drawn-edits';
-import type { NodeEdited, NodeEntered, NodeEntry, NodeReference } from './node-view';
+import type { NodeEdited, NodeEntered, NodeEntry, NodeReference, NodeViewParts } from './node-view';
 
 // An edit drawn on the root's data at once: saved names each path where the graph names its node now.
 export type ShownOn<Data> = (root: Data, saved: (path: string) => string) => Data;
@@ -538,6 +538,21 @@ export class EnteredEdits<Root extends AnyRoot> implements EditSending<Root['sho
     await this.edit(async () => (answer = (await edited()) as Root | null));
     return answer as T;
   }
+}
+
+// The root's sending a page lends every node view drawn on it, made once for the root and the page's edit, with the
+// parts that hand each view's entry to it (NodeViewParts.entered), so every page draws an entry the same way.
+export function useEnteredEdits<Root extends AnyRoot>(root: Root, edit: PageEdit<Root>): { sending: EnteredEdits<Root>; parts: NodeViewParts } {
+  const sending = useMemo(() => new EnteredEdits(root, edit), [root, edit]);
+  const parts = useMemo<NodeViewParts>(() => ({ entered: (entered) => sending.entered(entered) }), [sending]);
+  return { sending, parts };
+}
+
+// The root a page holds, drawn again each time an answer or an edit changes what it shows.
+export function useRootShown<Root extends AnyRoot>(root: Root): Root {
+  const [, drawAgain] = useState(0);
+  useEffect(() => root.onChanged(() => drawAgain((count) => count + 1)), [root]);
+  return root;
 }
 
 // A new node the person is naming, shown where its add puts it with nothing sent yet: one at a time, begun by an add

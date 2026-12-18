@@ -11,7 +11,7 @@ import type { BatchEdit, CddApi } from '@cdd/cdd-shared'
 import { DRAWS_NOTHING } from '@cdd/harness/graph/drawn-edits'
 import type { BatchAnsweredData } from '@cdd/harness/graph/graph'
 import type { NodeEdited, NodeEntry, NodeReference } from '@cdd/harness/graph/node-view'
-import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, kindOfType, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useNodeBeingNamed, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
+import { EnteredEdits, MoveRefused, NotMovable, RootShownWhole, kindOfType, movedInOrder, onRoot, removedOn, renamedOn, sentOn, useEnteredEdits, useNodeBeingNamed, useRootShown, type MadeNode, type NamesNewNodes, type RootClient, type ShownOn, type Side } from '@cdd/harness/graph/root-shown-whole'
 import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output'
 import { AnsweringApi, batchAnswered, editsSent, madeInTree, serverAnswering, type Posted } from '@practices/stories/web/story-map-spec-support'
 
@@ -160,6 +160,27 @@ describe('a root a page shows whole', () => {
       const shelf = shelfOf()
       const answer = await shelf.entered('a', { operation: 'rename', values: { name: 'Refused' } }, () => shelf.saved(BookEdits, book('a'), each => each.rename('Refused')))
       expect({ answer, shown: names(shelf), said: shelf.saving }).toEqual({ answer: null, shown: ['a', 'b', 'c'], said: expect.objectContaining({ state: 'failed' }) })
+    })
+  })
+
+  describe('with a page lending its node views the root\'s sending (useEnteredEdits)', () => {
+    it('should draw the edit a node view hands over through the parts it lends, and save it through the page\'s edit', async () => {
+      const shelf = shelfOf()
+      const { result } = renderHook(() => useEnteredEdits(shelf, async change => { await change(); return true }))
+      result.current.parts.entered!({ node: onRoot(shelf, book('a')), kind: 'book', practice: 'shelves', entry: { operation: 'rename', values: { name: 'Ay' } } })
+      await result.current.sending.sent(DRAWS_NOTHING, () => shelf.saved(BookEdits, book('a'), each => each.rename('Ay')))
+      expect(names(shelf)).toEqual(['Ay', 'b', 'c'])
+    })
+  })
+
+  describe('with a page drawing the root it holds (useRootShown)', () => {
+    it('should draw the page again each time an edit changes what the root shows', async () => {
+      const shelf = shelfOf()
+      let drawn = 0
+      renderHook(() => { drawn += 1; return useRootShown(shelf) })
+      const before = drawn
+      await act(async () => { await shelf.entered('a', { operation: 'rename', values: { name: 'Ay' } }, () => shelf.saved(BookEdits, book('a'), each => each.rename('Ay'))) })
+      expect(drawn).toBeGreaterThan(before)
     })
   })
 
