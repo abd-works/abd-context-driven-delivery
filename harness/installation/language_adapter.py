@@ -52,13 +52,13 @@ _NODE_EDITS_VIEWS_FILE = f"{_NODE_EDITS_FOLDER}/node-edits-views.tsx"
 # node, sends each edit, says Saving and Saved, reads the node back and catches what the person entered.
 _NODE_VIEW_FILE = f"{_NODE_EDITS_FOLDER}/node-view.tsx"
 _NODE_VIEW = "NodeView"
+# The argument a node tool's add of a child takes the sibling it goes before by, its path; none means last.
+_BEFORE = "before"
 # What a generated node view calls what its base view hands it to send an edit with (NodeEdited), and the prop that sets
 # the sending's options.
 _EDITED = "edited"
 _EDIT_OPTIONS = "editOptions"
 # What a page a chat opened does with a failure: shows it and tells that chat, once each, through the chat's client.
-# The argument a node tool's add of a child takes the sibling it goes before by, its path; none means last.
-_BEFORE = "before"
 _PAGE_FAILURES_FILE = "cdd-page-failures.ts"
 # The route of every operation whose call can be made again with the same outcome, which a page sends once more when it
 # got no answer, read from the marks on the Python operations so no page keeps a list of its own.
@@ -1021,11 +1021,6 @@ class _NodeKind:
         by_hand = [(labels.get(kind) or kind, *self._added_by(kind, by)) for kind, by in getattr(self._kind, "child_added_by", {}).items()]
         return [*declared, *by_hand]
 
-    def _added_by(self, child: str, by: Any) -> tuple[AdapterMethod, str]:
-        """The tool written by hand that adds child by the name typed (*AddedBy*), with what it is sent; a tool the class
-        does not have is refused (*ChildNotAddedByItsTool*), since the + would leave the child out without a word."""
-        operation = self._operations.get(Name(by.tool).camel)
-        if operation is None:
     def _named(self, operation: AdapterMethod) -> str:
         """The arguments a ``new_<type>`` whose add takes nothing else but its name is sent: the name typed, and the
         sibling it goes before when it takes one (``before``), any optional one between them sent as undefined, so the
@@ -1035,6 +1030,11 @@ class _NodeKind:
             sent.pop()
         return ", ".join(sent)
 
+    def _added_by(self, child: str, by: Any) -> tuple[AdapterMethod, str]:
+        """The tool written by hand that adds child by the name typed (*AddedBy*), with what it is sent; a tool the class
+        does not have is refused (*ChildNotAddedByItsTool*), since the + would leave the child out without a word."""
+        operation = self._operations.get(Name(by.tool).camel)
+        if operation is None:
             raise ChildNotAddedByItsTool(self._owner.name, child, "", by.tool)
         return operation, self._sent(operation, child, by)
 
@@ -1055,13 +1055,13 @@ class _NodeKind:
         """What argument is sent as to add child: the name typed, what by gives it, else undefined for an optional one."""
         if argument == by.typed:
             return "name"
+        if argument == _BEFORE:
+            return _BEFORE
         if argument in by.given:
             return f"'{by.given[argument]}'"
         if argument in operation.required:
             raise ChildNotAddedByItsTool(self._owner.name, child, argument, by.tool)
         return "undefined"
-        if argument == _BEFORE:
-            return _BEFORE
 
     def _child(self, label: str, operation: AdapterMethod, sent: str) -> str:
         """One kind of child as the + adds it: with the sibling it goes before when its tool takes one."""
