@@ -97,8 +97,9 @@ describe('Refactor File Explorer To Use Practice Model Shaped UI Components', ()
 
     it("Then the story's entry is drawn on the Stories practice's node view, so what the person enters on it reaches the page's catch as a Stories node", async () => {
       expect(rowOf('Add one book').closest('.cdd-node-view')?.classList.contains('cdd-practice-stories')).toBe(true)
-      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      vi.spyOn(window, 'confirm').mockReturnValue(false)
       fireEvent.click(removeOf('Add one book'))
+      fireEvent.click(within(rowOf('Add one book')).getByTestId('node-remove-yes'))
       await waitFor(() => expect(caught).toHaveLength(1))
       expect(caught[0]).toMatchObject({ practice: 'stories', kind: 'story', entry: { operation: 'remove', values: {} } })
       server.answerRemove()
@@ -116,7 +117,7 @@ describe('Refactor File Explorer To Use Practice Model Shaped UI Components', ()
     let readsBefore = 0
 
     beforeAll(() => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      vi.spyOn(window, 'confirm').mockReturnValue(false)
     })
     afterAll(cleanup)
 
@@ -129,6 +130,7 @@ describe('Refactor File Explorer To Use Practice Model Shaped UI Components', ()
     it('When the Person removes the story with its ✕', () => {
       readsBefore = server.treesRead
       fireEvent.click(removeOf('Add one book'))
+      fireEvent.click(within(rowOf('Add one book')).getByTestId('node-remove-yes'))
     })
 
     it("Then the story's entry is gone from the graph list at once, before the graph answers, and the pane says Saving", async () => {
@@ -149,7 +151,7 @@ describe('Refactor File Explorer To Use Practice Model Shaped UI Components', ()
     const server = new OneStoryServer()
 
     beforeAll(() => {
-      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      vi.spyOn(window, 'confirm').mockReturnValue(false)
     })
     afterAll(cleanup)
 
@@ -162,6 +164,7 @@ describe('Refactor File Explorer To Use Practice Model Shaped UI Components', ()
     it('When the Person removes the story with its ✕ and the graph refuses the remove', async () => {
       server.refusal = 'Add one book is held by a story test in TypeScript'
       fireEvent.click(removeOf('Add one book'))
+      fireEvent.click(within(rowOf('Add one book')).getByTestId('node-remove-yes'))
       await waitFor(() => expect(screen.queryByTitle('Story Add one book')).toBeNull())
       server.answerRemove()
     })

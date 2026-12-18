@@ -71,13 +71,29 @@ describe('A tree entry of the Knowledge Graph', () => {
   // d0bd7ea6b8b4: the graph's answer decides it plainly, as graph.batch answers it (BatchAnswered); a refusal or a failure
   // throws before anything is told, so an answer with nothing in it still removed the node.
   describe('whose node is removed', () => {
+    // Card 094376090ec5: the ✕ asked with window.confirm, which the Claude app's built-in browser always cancels, so no
+    // node could be removed there. It asks in the page.
+    it('should ask in the page, never with a browser question, and send nothing on No', async () => {
+      const posted = vi.fn(async () => ({}));
+      const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      render(<NodeGraphView node={nodeOf('Story', 'sell/checkout')} editing={{ ...EDITING, api: { post: posted as never } }} />);
+      fireEvent.click(screen.getByTestId('node-remove'));
+      const asked = screen.getByTestId('node-remove-ask').textContent;
+      fireEvent.click(screen.getByTestId('node-remove-no'));
+      await new Promise((settled) => setTimeout(settled, 0));
+      const calls = [confirmed.mock.calls.length, posted.mock.calls.length];
+      confirmed.mockRestore();
+      expect([asked, calls, screen.queryByTestId('node-remove-ask'), Boolean(screen.getByTestId('node-remove'))]).toEqual(['Remove sell/checkout?YesNo', [0, 0], null, true]);
+    });
+
     const removedWith = async (post: () => Promise<unknown>) => {
       const removed = vi.fn();
-      const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(false);
       const told = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
       const editing = { ...EDITING, api: { post: post as never }, removed };
       render(<NodeGraphView node={nodeOf('Story', 'sell/checkout')} editing={editing} />);
       fireEvent.click(screen.getByTestId('node-remove'));
+      fireEvent.click(screen.getByTestId('node-remove-yes'));
       await new Promise((settled) => setTimeout(settled, 0));
       confirmed.mockRestore();
       told.mockRestore();
@@ -109,11 +125,12 @@ describe('A tree entry of the Knowledge Graph', () => {
       const refusedRemove = async () => {
         const said: string[] = [];
         const sending = new DrawnEdits(ExplorerTrees.NONE, (_trees, saving) => { if (saving.state === 'failed') said.push(`Not saved: ${saving.reason}`); });
-        const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(false);
         const told = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
         const editing = { ...EDITING, sending, api: { post: answered({ failure: `AggregateRuleBroken: ${refusal}`, refusal }) as never } };
         render(<NodeGraphView node={nodeOf('Story', 'sell/checkout')} editing={editing} />);
         fireEvent.click(screen.getByTestId('node-remove'));
+        fireEvent.click(screen.getByTestId('node-remove-yes'));
         await new Promise((settled) => setTimeout(settled, 0));
         const failuresTold = told.mock.calls.length;
         confirmed.mockRestore();
@@ -135,9 +152,10 @@ describe('A tree entry of the Knowledge Graph', () => {
   describe('that shows an increment, which the thin slice holds and its tools find by the story map', () => {
     it("should remove it by the story map's file", async () => {
       const posted = posts();
-      const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(false);
       render(<NodeGraphView node={incrementOf('first-sale')} editing={editingThatKeeps(posted)} />);
       fireEvent.click(screen.getByTestId('node-remove'));
+      fireEvent.click(screen.getByTestId('node-remove-yes'));
       await new Promise((settled) => setTimeout(settled, 0));
       confirmed.mockRestore();
       expect(posted).toEqual([{ path: '/graph/batch', body: { edits: [{ tool: 'increment.remove', arguments: { file: MAP, read_path: 'first-sale' } }] } }]);

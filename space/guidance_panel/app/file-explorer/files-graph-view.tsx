@@ -19,6 +19,7 @@ import { FixButton } from '../shared/source/FixButton'
 import { isFailing, ruleTitleOf } from '../shared/files/files-graph'
 import type { FilesPage } from '../shared/files/files-page'
 import type { FilesGraphState } from '../shared/files/files-state'
+import { NodeRemoveView } from '../shared/node-remove-view'
 
 function useFilesState(page: FilesPage) {
   return useSyncExternalStore(page.store.subscribe, () => page.store.state)
@@ -48,7 +49,7 @@ function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: Explo
 // list again once an edit of it is saved.
 const READ_WITH_THE_TREES = { isRead: true }
 
-// What the ✕ of a node of a practice's kind does once the person confirms it: the node's generated remove, sent
+// What the ✕ of a node of a practice's kind does once the person answers Yes to its question in the page (NodeRemoveView): the node's generated remove, sent
 // through its base view, which gives the page's catch what was entered, draws the node gone at once and says Saving,
 // then Saved and reads the list again, or brings it back with Not saved and why. None for a node its practice gives no
 // remove, such as a UX map. A failure that is no refusal goes to the page's failures.
@@ -58,7 +59,6 @@ function remover(page: FilesPage, entry: ExplorerEntryData, edited: NodeEdited):
   if (!remove) return undefined
   const name = labelOf(entry)
   return () => {
-    if (!window.confirm(`Remove ${name}?`)) return
     edited.sent({ operation: 'remove', values: {} }, () => page.graph.removed(remove())).catch(failure => page.notices.fail(`${name} was not removed: ${failure instanceof Error ? failure.message : String(failure)}`, 'Removing a node in the Files app graph view, calling graph.batch', { kind: 'graph_view' }))
   }
 }
@@ -87,11 +87,7 @@ function GraphRowLineView({ page, entry, hasBelow, removes }: { page: FilesPage;
       <button type="button" className="node-edit" title={`Edit ${labelOf(entry)} in the Node Editor`} aria-label={`Edit ${labelOf(entry)}`} onClick={() => void page.graph.edit(entry)}>
         Edit
       </button>
-      {removes ? (
-        <button type="button" className="node-edit" title="Remove" aria-label={`Remove ${labelOf(entry)}`} data-testid="node-remove" onClick={removes}>
-          ✕
-        </button>
-      ) : null}
+      {removes ? <NodeRemoveView name={labelOf(entry)} onRemove={removes} /> : null}
     </div>
   )
 }

@@ -1975,8 +1975,9 @@ describe('a Stories node in the Knowledge Graph', () => {
     await expand(user, 'Onboard');
     await expand(user, 'Create Account');
     const row = screen.getByText('Create account').closest('.tree-row') as HTMLElement;
-    const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await user.click(within(row).getByTestId('node-remove'));
+    await user.click(screen.getByTestId('node-remove-yes'));
     confirmed.mockRestore();
     await waitFor(() => expect([screen.getByTestId('edit-saving').firstChild?.textContent, screen.getByTestId('edit-saving-note').textContent]).toEqual(['Saved', `Code left:\n${left}`]));
   });
