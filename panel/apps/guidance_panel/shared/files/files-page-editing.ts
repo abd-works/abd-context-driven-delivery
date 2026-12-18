@@ -13,6 +13,6 @@ export function filesPageEditing(page: FilesPage, sending: TreeSending, views: N
     api: page.api,
     sending,
     changed: (nodeId, node) => page.nodes.nodeChanged(nodeId, node),
-    failed: (failure, context) => page.notices.fail(`The Files app did not ${context}: ${reasonOf(failure)}`, `Renaming a node in place, calling graph.batch`, { kind: 'graph_view' }),
+    failed: (failure, context) => page.notices.fail(`The Files app did not ${context}: ${reasonOf(failure)}`, `Renaming a node in place`, { kind: 'graph_view' }),
   };
 }

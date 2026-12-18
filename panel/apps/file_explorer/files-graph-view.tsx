@@ -65,7 +65,7 @@ function remover(page: FilesPage, entry: ExplorerEntryData, edited: NodeEdited):
   if (!remove) return undefined
   const name = labelOf(entry)
   return () => {
-    edited.sent({ operation: 'remove', values: {} }, () => page.graph.removed(remove())).catch(failure => page.notices.fail(`${name} was not removed: ${failure instanceof Error ? failure.message : String(failure)}`, 'Removing a node in the Files app graph view, calling graph.batch', { kind: 'graph_view' }))
+    edited.sent({ operation: 'remove', values: {} }, () => page.graph.removed(remove())).catch(failure => page.notices.fail(`${name} was not removed: ${failure instanceof Error ? failure.message : String(failure)}`, 'Removing a node in the Files app graph view', { kind: 'graph_view' }))
   }
 }
 

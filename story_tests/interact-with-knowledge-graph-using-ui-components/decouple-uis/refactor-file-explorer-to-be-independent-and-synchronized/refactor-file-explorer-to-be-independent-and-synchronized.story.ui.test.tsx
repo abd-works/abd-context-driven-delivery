@@ -15,7 +15,7 @@ import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
 import { FilesGraphView } from '../../../../panel/apps/file_explorer/files-graph-view'
-import { WindowSyncBar } from '../../../../panel/apps/guidance_panel/shared/sync/WindowSyncBar'
+import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar'
 import { WindowsHub } from '../windows-hub'
 
 const ADD_ONE_BOOK_ID = 'add-one-book'

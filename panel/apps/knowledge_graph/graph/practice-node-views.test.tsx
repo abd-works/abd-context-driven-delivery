@@ -7,7 +7,7 @@ import type { NodeEditing } from '@cdd/harness/graph/node-edits';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { NodeGraphViews } from '@cdd/harness/graph/node-graph-views';
 import { NODE_VIEWS } from './practice-node-views';
-import { GENERATED_KINDS, unregisteredIn } from '@guidance-panel/shared/graph/node-graph-views-support';
+import { PRACTICES_DRAWN, unregisteredIn } from '@guidance-panel/shared/graph/node-graph-views-support';
 
 // A node of each practice as the graph answers it, named by its tools by its file and its path: each row of the outline
 // A node of any practice is renamed in the Node Editor through its practice's client (Edit Node In Practice Explorer).
@@ -93,8 +93,8 @@ describe('The kinds every practice declares in Python', () => {
 });
 
 describe('The generated node kinds of every practice', () => {
-  it('should be found, one list for each practice the install generates', () => {
-    expect(Object.keys(GENERATED_KINDS).length).toBeGreaterThanOrEqual(5);
+  it('should be found, one list for each practice the install generates, through its web package', () => {
+    expect(Object.keys(PRACTICES_DRAWN).length).toBeGreaterThanOrEqual(5);
   });
 
   it('should each be registered in NODE_VIEWS, so no practice is drawn as plain rows', () => {
@@ -103,7 +103,7 @@ describe('The generated node kinds of every practice', () => {
 
   it("should name a practice's kinds when its list is left out of the views", () => {
     const withoutBdd = new NodeGraphViews().registered(STORIES_IN_THE_KNOWLEDGE_GRAPH);
-    expect(unregisteredIn(withoutBdd)).toContain('BDD_NODE_KINDS spec');
+    expect(unregisteredIn(withoutBdd)).toContain('BDD_DRAWN spec');
   });
 });
 

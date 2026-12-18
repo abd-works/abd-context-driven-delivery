@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { SessionClientGenerated } from '@cdd/space/session/session';
-import { NodeSources } from '@cdd/harness/graph/node-sources';
+import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads';
 
 import type { ChosenNodes } from '@guidance-panel/shared/files/chosen-nodes';
 import type { GraphSelection } from '@guidance-panel/shared/graph/graph-selection';
@@ -60,7 +60,7 @@ async function markedOf(selected: SyncedSelection, { nodes, session }: { nodes: 
   const file = selected.files[0];
   if (selected.nodeIds.length || !file) return [];
   try {
-    return await new NodeSources(() => session).nodesIn(file.path);
+    return await new SessionGraphReads(() => session).nodesIn(file.path);
   } catch (failure) {
     failures.fail(reasonOf(failure), 'Following the File Explorer in the Knowledge Graph app');
     return [];

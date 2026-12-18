@@ -22,7 +22,7 @@ import type { CddApi } from '@cdd/cdd-shared'
 import type { WindowMessageData } from '@cdd/harness/windows/windows'
 
 import { FOLLOW_EVERY_MILLISECONDS, WindowSync } from '@cdd/harness/windows/window-sync'
-import { WindowSyncBar } from '../../../../panel/apps/guidance_panel/shared/sync/WindowSyncBar'
+import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar'
 
 const WINDOWS = { 'file-explorer-1': 'File Explorer', 'content-viewer-1': 'Content Viewer', 'knowledge-graph-1': 'Knowledge Graph' }
 

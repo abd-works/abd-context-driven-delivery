@@ -7,8 +7,8 @@ import '@guidance-panel/shared/files/files.css'
 import './content-viewer.css'
 import { SCROLLING_PANE } from './file-source-view'
 import { FilePanesView } from './open-files-view'
-import { WindowSyncBar } from '@guidance-panel/shared/sync/WindowSyncBar'
-import { PaneSync } from '@panes-app/pane-actions'
+import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar'
+import { PaneSync, usePaneParent } from '@panes-app/pane-actions'
 import { ChordPresses } from './chord-presses'
 import { toggleEveryCallout } from './rendered-callouts'
 
@@ -29,11 +29,13 @@ export function ContentViewerPane({ page }: { page: FilesPage }) {
     event.preventDefault()
     toggleEveryCallout(event.currentTarget)
   }
+  // The pane the sync toggle sits in, which it marks the parent while the hub lists this window the parent.
+  const pane = usePaneParent()
   return (
     // It takes focus, so the arrow keys, Page Up and Page Down scroll it once pressed in, as a page does.
     <div className={`files-ui content-viewer ${SCROLLING_PANE}`} tabIndex={0} onKeyDown={onKeyDown}>
       <PaneSync>
-        <WindowSyncBar sync={page.viewerSync} />
+        <WindowSyncBar sync={page.viewerSync} pane={pane} />
       </PaneSync>
       <OpenPathView page={page} />
       <FilePanesView page={page} />

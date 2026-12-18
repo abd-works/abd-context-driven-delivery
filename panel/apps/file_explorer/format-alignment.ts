@@ -61,7 +61,7 @@ export class FormatAlignment {
       this.change({ ...NOTHING, step: 'diagnosed', fidelities: diagnosis?.fidelities ?? [], gaps: diagnosis?.gaps ?? [] })
     } catch (failure) {
       this.change(NOTHING)
-      this.band.show(`The formats were not diagnosed: ${reasonOf(failure)}`, 'Diagnosing the formats of the session, calling format-alignment.diagnose_alignment', '')
+      this.band.show(`The formats were not diagnosed: ${reasonOf(failure)}`, 'Diagnosing the formats of the session', '')
     }
   }
 
@@ -75,16 +75,16 @@ export class FormatAlignment {
       this.change({ step: 'aligned', fidelities: after?.fidelities ?? [], gaps: after?.gaps ?? [], aligned: result?.aligned ?? [], failures: result?.failures ?? [] })
     } catch (failure) {
       this.change({ ...before, step: 'diagnosed' })
-      this.band.show(`The formats were not aligned: ${reasonOf(failure)}`, 'Aligning the formats of the session, calling format-alignment.align_formats', 'render')
+      this.band.show(`The formats were not aligned: ${reasonOf(failure)}`, 'Aligning the formats of the session', 'render')
     }
   }
 
   fixGap(gap: AlignmentGapData): void {
-    this.band.show(gap.message, `Diagnosing the formats of the session, in ${gap.file}, calling format-alignment.diagnose_alignment`, '')
+    this.band.show(gap.message, `Diagnosing the formats of the session, in ${gap.file}`, '')
   }
 
   fixFailure(failure: AlignmentFailureData): void {
-    this.band.show(failure.message, `Aligning the formats of the session, writing ${failure.file}, calling format-alignment.align_formats`, 'render')
+    this.band.show(failure.message, `Aligning the formats of the session, writing ${failure.file}`, 'render')
   }
 
   close(): void {

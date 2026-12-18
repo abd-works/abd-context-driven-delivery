@@ -35,7 +35,7 @@ export class SessionAreas {
       this.notices.toast(added.said)
       if (added.added.length) this.changed()
     } catch (failure) {
-      this.notices.fail(`${path} was not added to ${name}: ${reasonOf(failure)}`, `Adding ${path} to ${name} from the Files app's file menu, calling session.add_file_to_area`)
+      this.notices.fail(`${path} was not added to ${name}: ${reasonOf(failure)}`, `Adding ${path} to ${name} from the Files app's file menu`)
     } finally {
       clearTimeout(telling)
     }

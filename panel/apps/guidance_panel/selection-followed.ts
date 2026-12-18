@@ -2,6 +2,7 @@ import { SessionClientGenerated, type GuidanceSelectionData, type SessionData } 
 import type { SelectionPart } from '@session-practices/guidance-selection-view';
 
 import { ReadInTurn } from '@cdd/cdd-browser-api';
+import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads';
 
 import type { PageApi } from './page-api';
 import type { PanelCalls } from './panel-calls';
@@ -27,6 +28,8 @@ export class SelectionFollowed {
   private session: SessionData | null = null;
   // Counts the sessions followed, so an answer about the session before is dropped.
   private generation = 0;
+  // The session's graph as the panel reads it beside the trees: here, the filter it narrows its graph to.
+  private readonly graphReads = new SessionGraphReads(() => this.sessionClient());
   // The version of the selection whose graph filter was asked for last, so an answer about an older one is dropped.
   private filterAskedFor = -1;
   // The read of the graph filter under way, so a Retry waits on it rather than asking again; null while none runs.
@@ -132,7 +135,7 @@ export class SelectionFollowed {
   // An answer dropped as about an older selection says nothing of the failure of the read of the one drawn.
   private async readFilterOf(version: number, generation: number): Promise<void> {
     await this.calls.attempt(FILTER_READ, async () => {
-      const filter = await this.sessionClient().graphFilter();
+      const filter = await this.graphReads.filter();
       if (generation !== this.generation || version !== this.filterAskedFor) return;
       this.graphFilter = JSON.stringify(filter ?? null);
       this.graphCounted = (this.guidance?.rules ?? []).map((rules) => `${rules.key}:${rules.violation_count}`).join('\n');

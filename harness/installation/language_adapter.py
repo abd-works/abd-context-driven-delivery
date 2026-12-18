@@ -90,7 +90,7 @@ _ROOT_EDITS_FILE = f"{_NODE_EDITS_FOLDER}/root-edits.ts"
 _ROOT_SHOWN_WHOLE_FILE = f"{_NODE_EDITS_FOLDER}/root-shown-whole.ts"
 # The nodes of that root as the generated kinds say each is held, each edit drawn on its data at once (RootNodes).
 _ROOT_NODES_FILE = f"{_NODE_EDITS_FOLDER}/root-nodes.ts"
-_NODE_SOURCES_FILE = f"{_NODE_EDITS_FOLDER}/node-sources.ts"
+_SESSION_GRAPH_READS_FILE = f"{_NODE_EDITS_FOLDER}/session-graph-reads.ts"
 _GRAPH_CHANGES_FOLLOWED_FILE = f"{_NODE_EDITS_FOLDER}/graph-changes-followed.ts"
 _NODE_VIEW = "NodeView"
 # What a page's + calls the sibling a child goes before, as ChildKind.edit takes it, sent as the argument its tool's
@@ -106,8 +106,9 @@ _PAGE_FAILURES_FILE = "cdd-page-failures.ts"
 # got no answer, read from the marks on the Python operations so no page keeps a list of its own.
 _REPEATABLE_ROUTES_FILE = "cdd-repeatable-routes.ts"
 _FIX_SENDING_CLASS = "FixSending"
-# How every page follows the windows hub, written beside the hub's generated client.
+# How every page follows the windows hub, and the toggle every pane shows for it, written beside the hub's generated client.
 _WINDOW_SYNC_FILE = "harness/windows/window-sync.ts"
+_WINDOW_SYNC_BAR_FILE = "harness/windows/window-sync-bar.tsx"
 _WINDOWS_CLASS = "Windows"
 _FAILURE_FIX_CLASS = "FailureFix"
 _VIEWS_SUFFIX = "-views"
@@ -1618,7 +1619,7 @@ class LanguageAdapters(InstallPlace):
                 named[_FILES_FILE] = self._file_views(peer)
         if any(peer.node_kind for peer in peers.values()):
             named[_NODE_KINDS_FILE] = self._template(_NODE_KINDS_FILE)
-            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _SIBLING_DRAG_FILE, _NODE_ADD_VIEW_FILE, _NODE_GRAPH_VIEWS_FILE, _NODE_EDITS_FILE, _NODE_GRAPH_VIEW_FILE, _NODE_REMOVE_VIEW_FILE, _NODE_NAME_VIEW_FILE, _ROOT_READING_FILE, _ROOT_EDITS_FILE, _ROOT_SHOWN_WHOLE_FILE, _ROOT_NODES_FILE, _NODE_SOURCES_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
+            named.update({name: self._template(name) for name in (_DRAWN_EDITS_FILE, _NODE_EDITS_VIEWS_FILE, _NODE_VIEW_FILE, _EXPLORER_TREES_FILE, _NODE_TREE_FILE, _TREE_READING_FILE, _MISSED_EDITS_FILE, _TREE_PANES_FILE, _OPEN_NODES_FILE, _SIBLING_DRAG_FILE, _NODE_ADD_VIEW_FILE, _NODE_GRAPH_VIEWS_FILE, _NODE_EDITS_FILE, _NODE_GRAPH_VIEW_FILE, _NODE_REMOVE_VIEW_FILE, _NODE_NAME_VIEW_FILE, _ROOT_READING_FILE, _ROOT_EDITS_FILE, _ROOT_SHOWN_WHOLE_FILE, _ROOT_NODES_FILE, _SESSION_GRAPH_READS_FILE, _GRAPH_CHANGES_FOLLOWED_FILE)})
         named.update(self._practice_kinds(peers))
         for practice, folder in self._practice_folders(peers).items():
             kept = self._kept_view_parts(practice, folder)
@@ -1629,6 +1630,7 @@ class LanguageAdapters(InstallPlace):
             named[_PAGE_FAILURES_FILE] = self._page_failures(peers[_FIX_SENDING_CLASS], peers[_FAILURE_FIX_CLASS])
         if _WINDOWS_CLASS in peers:
             named[_WINDOW_SYNC_FILE] = self._template(_WINDOW_SYNC_FILE)
+            named[_WINDOW_SYNC_BAR_FILE] = self._template(_WINDOW_SYNC_BAR_FILE)
         named[_REPEATABLE_ROUTES_FILE] = self._repeatable_routes(peers)
         placed = {places.place(name): text for name, text in named.items()}
         return [self._written(path, text) for path, text in placed.items() if path is not None]

@@ -19,6 +19,7 @@ import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import { ChosenNodesView } from '../../../../panel/apps/content_viewer/chosen-nodes-view'
 import { NodeEditorPane } from '../../../../panel/apps/node_editor/node-editor-pane'
+import { failures } from '../../../../panel/apps/guidance_panel/shared/page-failures'
 
 vi.mock('@monaco-editor/react', () => ({ default: ({ value }: { value: string }) => <pre data-testid="source-text">{value}</pre> }))
 
@@ -197,8 +198,10 @@ describe('Refactor Content Viewer To Use Practice Model Shaped UI Components', (
       await act(async () => server.answers(answered({ failure: `NodeNameRefused: ${REFUSAL}`, refusal: REFUSAL }, true)))
     })
 
-    it("Then the Node Editor says Not saved, with the graph's refusal", async () => {
-      await vi.waitFor(() => expect(editorSays()).toBe(`Not saved: ${REFUSAL}`))
+    it("Then the guidance panel's error icon says Not saved in the Node Editor, with the graph's refusal", async () => {
+      // An edit not saved is told on the error icon with every other message of the page, never in the pane (the person,
+      // 2026-12-18; PanelSavingView).
+      await vi.waitFor(() => expect([editorSays(), failures.shown.map((shown) => shown.failure).at(-1)]).toEqual(['', `Not saved in the Node Editor: ${REFUSAL}`]))
     })
 
     it('And the Content Viewer names the story Add one book again', () => {

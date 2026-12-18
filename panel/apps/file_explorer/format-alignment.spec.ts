@@ -88,7 +88,7 @@ describe('the formats of a session in the Files app', () => {
         const { session, band, formats } = alignment(new FakeSession(diagnosis()))
         session.refusal = 'no session at .sessions/checkout-flow/session.json'
         await formats.diagnose()
-        expect([formats.state.step, band.shown]).toEqual(['idle', [{ failure: 'The formats were not diagnosed: no session at .sessions/checkout-flow/session.json', context: 'Diagnosing the formats of the session, calling format-alignment.diagnose_alignment', kind: '' }]])
+        expect([formats.state.step, band.shown]).toEqual(['idle', [{ failure: 'The formats were not diagnosed: no session at .sessions/checkout-flow/session.json', context: 'Diagnosing the formats of the session', kind: '' }]])
       })
     })
   })
@@ -128,7 +128,7 @@ describe('the formats of a session in the Files app', () => {
         await formats.diagnose()
         await formats.align()
         formats.fixFailure(formats.state.failures[0])
-        expect(band.shown).toEqual([{ failure: RENDER_FAILED, context: 'Aligning the formats of the session, writing .context/story-map.whiteboard, calling format-alignment.align_formats', kind: 'render' }])
+        expect(band.shown).toEqual([{ failure: RENDER_FAILED, context: 'Aligning the formats of the session, writing .context/story-map.whiteboard', kind: 'render' }])
       })
     })
   })
@@ -138,7 +138,7 @@ describe('the formats of a session in the Files app', () => {
       const { band, formats } = alignment(new FakeSession(diagnosis(gap('formats_conflict', CONFLICT, false))))
       await formats.diagnose()
       formats.fixGap(formats.state.gaps[0])
-      expect(band.shown).toEqual([{ failure: CONFLICT, context: `Diagnosing the formats of the session, in ${DRAWING}, calling format-alignment.diagnose_alignment`, kind: '' }])
+      expect(band.shown).toEqual([{ failure: CONFLICT, context: `Diagnosing the formats of the session, in ${DRAWING}`, kind: '' }])
     })
   })
 

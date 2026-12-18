@@ -1,12 +1,11 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CddApi } from '@cdd/cdd-shared';
-import { PaneHeadContext } from '@panes-app/pane-actions';
 
 import { WindowSync } from '@cdd/harness/windows/window-sync';
-import { WindowSyncBar } from './WindowSyncBar';
+import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar';
 
 const THIS_WINDOW = 'knowledge-graph-1';
 
@@ -37,15 +36,15 @@ class FakeHub implements CddApi {
   }
 }
 
-// The pane the bar sits in, as PaneView gives it: whether the page's layout marks it the parent, and each time the bar
-// made it the parent or a parent no longer (pane.make_parent).
-function InPane({ made, children }: { made: boolean[]; children: ReactNode }) {
+// The bar in the pane it sits in, as a page hands it: whether the page's layout marks the pane the parent, and each time
+// the bar made it the parent or a parent no longer (pane.make_parent).
+function InPane({ made, sync }: { made: boolean[]; sync: WindowSync }) {
   const [isParent, setIsParent] = useState(false);
   const makeParent = (parent: boolean) => {
     made.push(parent);
     setIsParent(parent);
   };
-  return <PaneHeadContext.Provider value={{ actions: null, sync: null, isParent, makeParent }}>{children}</PaneHeadContext.Provider>;
+  return <WindowSyncBar sync={sync} pane={{ isParent, makeParent }} />;
 }
 
 describe('the window sync bar', () => {
@@ -57,11 +56,7 @@ describe('the window sync bar', () => {
     hub = new FakeHub();
     made = [];
     sync = new WindowSync(hub, 'knowledge-graph', 'Knowledge Graph', () => undefined, THIS_WINDOW);
-    render(
-      <InPane made={made}>
-        <WindowSyncBar sync={sync} />
-      </InPane>,
-    );
+    render(<InPane made={made} sync={sync} />);
     await act(() => sync.followNow());
   });
 

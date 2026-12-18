@@ -14,7 +14,7 @@ import { FilesNotices } from './files-notices'
 import { FilesStore } from './files-state'
 
 const NOT_OPENED = 'The Files app did not open src/order.py: nothing at src/order.py'
-const OPENING = 'Opening src/order.py in the Files app, calling session.file'
+const OPENING = 'Opening src/order.py in the Files app'
 const CAUSES = ['The file was moved, renamed or deleted after the page listed it.', 'The file sits outside the roots of the session.']
 const FIX_COMMAND = '/space-session-debug-session choice=fix details="Failure: ..."'
 const CHECKOUT_CHAT = 'checkout-chat'

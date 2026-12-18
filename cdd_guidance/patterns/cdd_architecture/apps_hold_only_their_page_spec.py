@@ -14,14 +14,16 @@ REPO = Path(__file__).resolve().parents[3]
 APPS = REPO / "panel" / "apps"
 SOURCE_SUFFIXES = (".ts", ".tsx")
 LEFT_OUT = ("node_modules", "dist")
-TEST_MARKS = (".test.", ".spec.", "-support.", ".story.")
+TEST_MARKS = (".test.", ".spec.", ".story.")
 
-# An import, or a glob of files, from a practice's generated folder.
-GENERATED_IMPORT = re.compile(r"""(?:from|import|import\.meta\.glob[^(]*\()\s*\(?\s*['"][^'"]*/web/generated/""")
+# An import, a dynamic import or a glob of files, from a practice's generated folder.
+GENERATED_IMPORT = re.compile(r"""(?:from|import|import\.meta\.glob[^(]*\()\s*\(?\s*['"`][^'"`]*/web/generated/""")
 # The reads of the session's knowledge graph that answer nodes, which only the base components call.
-NODE_READ = re.compile(r"\.(graphNodeRanges|graphMembers|fileNodes|graphBranch|graphTrees|graphChangesAfter|matchingNodes)\(")
-# The name of a cdd tool written as text, such as 'session.graph_node_ranges'.
-TOOL_NAME = re.compile(r"""['"](?:session|graph|story|epic|scenario|step|ticket|queue|windows)\.[a-z_]+['"]""")
+NODE_READ = re.compile(r"\.(graphNodeRanges|graphMembers|fileNodes|graphBranch|graphTrees|graphChangesAfter|matchingNodes|graphFilter|graphFixPrompt)\(")
+# The name of a cdd tool written as text, alone or inside a longer string or template, such as 'session.graph_node_ranges'
+# or `Opening a file, calling session.file`: the objects whose tools a page calls, a dot, and a snake_case operation; not
+# a field read in code inside the text, such as `${session.root}`, nor a path such as session.json.
+TOOL_NAME = re.compile(r"""['"`][^'"`\n]*(?<![{.\w$/])(?:session|graph|story|epic|scenario|step|ticket|queue|windows|file-manager)\.[a-z]+(?:_[a-z]+)*\b(?![.(\w/-])|\bcalling [a-z][a-z-]*\.[a-z]+(?:_[a-z]+)*\b""")
 
 
 def _app_sources(apps: Path) -> list[Path]:
@@ -32,9 +34,18 @@ def _app_sources(apps: Path) -> list[Path]:
     )
 
 
+# A line that is only a comment, which may name a tool to say what the code beside it reaches.
+COMMENT_LINE = re.compile(r"^\s*(?://|/\*|\*|\{/\*)")
+
+
 def _breaking(sources: list[Path], rule: re.Pattern[str], root: Path) -> list[str]:
-    """Each line of sources that rule finds, as file:line."""
-    return [f"{path.relative_to(root).as_posix()}:{number}" for path in sources for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if rule.search(line)]
+    """Each line of sources that rule finds, as file:line; a line that is only a comment is left out."""
+    return [
+        f"{path.relative_to(root).as_posix()}:{number}"
+        for path in sources
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if not COMMENT_LINE.match(line) and rule.search(line)
+    ]
 
 
 with description("the apps in panel/apps") as self:
@@ -66,3 +77,12 @@ with description("an app's source as the check reads it") as self:
 
     with it("should find a tool named as text"):
         expect(bool(TOOL_NAME.search("listAnswered('session.graph_members', answer)"))).to(equal(True))
+
+    with it("should find a tool named inside a longer text"):
+        expect(bool(TOOL_NAME.search("notices.fail(reason, 'Opening a file, calling session.file')"))).to(equal(True))
+
+    with it("should find a dynamic import of a generated file"):
+        expect(bool(GENERATED_IMPORT.search("await import(`@practices/${practice}/web/generated/${practice}-node-kinds.tsx`)"))).to(equal(True))
+
+    with it("should find a read of the session's graph filter"):
+        expect(bool(NODE_READ.search("await this.session.graphFilter()"))).to(equal(True))

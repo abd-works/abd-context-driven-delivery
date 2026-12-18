@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { ChosenNodes } from '@guidance-panel/shared/files/chosen-nodes';
 import type { WindowSync } from '@cdd/harness/windows/window-sync';
-import { WindowSyncBar } from '@guidance-panel/shared/sync/WindowSyncBar';
-import { PaneSync } from '@panes-app/pane-actions';
+import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar';
+import { PaneSync, usePaneParent } from '@panes-app/pane-actions';
 import { NODE_EDITOR_NODE_VIEWS } from './practice-node-views';
 import { NodeEditorView } from './node-editor-view';
 import { PanelSavingView } from '@guidance-panel/shared/panel-saving-view';
@@ -22,10 +22,12 @@ export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: Wind
   useEffect(() => sync.start(), [sync]);
   const { edited } = nodes;
   const caught = useEntriesCaught();
+  // The pane the sync toggle sits in, which it marks the parent while the hub lists this window the parent.
+  const pane = usePaneParent();
   return (
     <section className="node-editor-pane" data-testid="node-editor" aria-label="Node Editor">
       <PaneSync>
-        <WindowSyncBar sync={sync} />
+        <WindowSyncBar sync={sync} pane={pane} />
       </PaneSync>
       {edited?.node ? (
         <>

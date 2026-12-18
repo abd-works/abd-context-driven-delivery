@@ -1,6 +1,6 @@
 import { CddCallRefused, type BatchEdit, type CddApi } from '@cdd/cdd-shared'
 import type { EditSending, PageSending, SaidSending, Saving } from '@cdd/harness/graph/drawn-edits'
-import { NodeSources } from '@cdd/harness/graph/node-sources'
+import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads'
 import { NodeTree } from '@cdd/harness/graph/node-tree'
 import { OpenNodesShown, type OpenNodesShared } from '@cdd/harness/graph/open-nodes'
 import type { TreePane, TreeShared, TreeSide } from '@cdd/harness/graph/tree-panes'
@@ -19,7 +19,7 @@ import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees'
 import type { ChosenNodes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
-import { reasonOf, saidBy } from './reason'
+import { reasonOf } from './reason'
 
 // Which Fix was pressed in the graph view: Fix all names neither, Fix rule the rule, Fix this one the rule and its node.
 export type GraphFix = { rule?: string; nodeId?: string }
@@ -71,7 +71,7 @@ export class FilesGraph {
   // The entries the list shows open, kept by the session for the File Explorer's page, apart from the Knowledge Graph's.
   readonly openNodes: OpenNodesShown
   // Where the session's nodes are, read through the base: the lines a fold-out's node is at.
-  private readonly nodeSources: NodeSources<RangeData, unknown, unknown>
+  private readonly graphReads: SessionGraphReads<RangeData, unknown, unknown>
 
   constructor(
     private readonly store: FilesStore,
@@ -93,7 +93,7 @@ export class FilesGraph {
     this.own = NodeTree.fromPage<ChangedNodeData>(page, changes, () => this.session, failed, 'the Files app graph view')
     this.own.progressFrom(this.api, ({ isReading, log }) => this.store.change(({ graph }) => ({ graph: { ...graph, isReading, log } })))
     this.said = page.saidBy(saving => this.store.change(({ graph }) => ({ graph: { ...graph, saving } })))
-    this.nodeSources = new NodeSources(() => this.session)
+    this.graphReads = new SessionGraphReads(() => this.session)
     this.openNodes = new OpenNodesShown(FILE_EXPLORER_PAGE, () => this.tree, () => this.session, failed, undefined, sharing)
   }
 
@@ -192,7 +192,7 @@ export class FilesGraph {
       if (said.rebuiltBecause) this.notices.toast(`The session's graph was read whole again: ${said.rebuiltBecause}`)
     } catch (failure) {
       if (!isShared) this.own.readNothing()
-      this.notices.fail(`The Files app did not read the session's graph: ${reasonOf(failure)}`, 'Showing the graph view, calling session.graph_trees', { kind: 'graph_view' })
+      this.notices.fail(`The Files app did not read the session's graph: ${reasonOf(failure)}`, 'Showing the graph view', { kind: 'graph_view' })
     } finally {
       if (isShared) this.store.change(({ graph }) => ({ graph: { ...graph, isReading: false } }))
     }
@@ -224,7 +224,7 @@ export class FilesGraph {
   // tree opens it; a section a markdown link opens is no node, so its file opens at the lines it names.
   async goToFile(foldOut: SourceCallout): Promise<void> {
     try {
-      const ranges = foldOut.kind === 'section' ? [sectionRange(foldOut)] : await this.nodeSources.rangesOf(foldOut.id, this.paths)
+      const ranges = foldOut.kind === 'section' ? [sectionRange(foldOut)] : await this.graphReads.rangesOf(foldOut.id, this.paths)
       if (!ranges.length) return
       await this.showLines(ranges.map(lines => ({ nodeId: foldOut.id, lines })))
     } catch (failure) {
@@ -286,9 +286,9 @@ export class FilesGraph {
   // review and send, or straight to it, as Send directly says (FixSending.send). No chat chosen, a view that no longer
   // shows the rule broken, or a chat that does not take it, says why in a toast.
   async fix({ rule = '', nodeId = '' }: GraphFix = {}): Promise<FixOutcome> {
-    const context = 'A Fix in the Files app graph view, calling session.graph_fix_prompt'
+    const context = 'A Fix in the Files app graph view'
     try {
-      const prompt = await this.session.graphFixPrompt(this.paths, NO_NODE_FILTER, rule, nodeId)
+      const prompt = await this.graphReads.fixPrompt(this.paths, rule, nodeId)
       if (!prompt) {
         this.notices.fail(rule ? `The graph view no longer shows ${rule} broken there: read the files again if it should be.` : 'The graph view shows no broken rule to fix.', context)
         return NOT_SENT

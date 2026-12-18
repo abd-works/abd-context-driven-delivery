@@ -45,7 +45,7 @@ export class LinkedFile {
       const file = read && !rules && !crossFile ? { ...read, violations: [] } : read
       this.shown(path, file)
     } catch (failure) {
-      this.notices.fail(`The Files app did not open ${path}: ${reasonOf(failure)}`, `Opening ${path} beside the open file, calling session.file`, { kind: 'file_display' })
+      this.notices.fail(`The Files app did not open ${path}: ${reasonOf(failure)}`, `Opening ${path} beside the open file`, { kind: 'file_display' })
     }
   }
 

@@ -15,8 +15,8 @@ import { useChosenNodes, type ChosenNodes } from '@guidance-panel/shared/files/c
 import { PanelSavingView } from '@guidance-panel/shared/panel-saving-view';
 import { failures } from '@guidance-panel/shared/page-failures';
 import { useEntriesCaught } from '@cdd/harness/graph/node-view';
-import { WindowSyncBar } from '@guidance-panel/shared/sync/WindowSyncBar';
-import { PaneActions, PaneSync } from '@panes-app/pane-actions';
+import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar';
+import { PaneActions, PaneSync, usePaneParent } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
 
 // The Knowledge Graph pane: the graph of the session open in the page as a tree, whose entries offer Edit, which shows
@@ -46,11 +46,13 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesC
   const panelWait = usePanelWait(practicesOn === null || patternsOn === null || nodeFilter === null, onAskPanelAgain);
   const waitingFor = waitOf(panelWait.isWaiting, isListingFiles);
   useServerProgress(status, status.loading || waitingFor !== '');
+  // The pane the sync toggle sits in, which it marks the parent while the hub lists this window the parent.
+  const pane = usePaneParent();
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
         <PaneSync>
-          <WindowSyncBar sync={sync} />
+          <WindowSyncBar sync={sync} pane={pane} />
         </PaneSync>
         <PaneActions>
           <SiteNav canReload={!status.loading} onReload={() => void graph.load()} />

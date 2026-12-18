@@ -3,14 +3,14 @@ import { useEffect, useRef } from 'react';
 import { useGraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
 import type { ChangedNodeData } from '@cdd/space/session/session';
 
-import { PaneSync } from '@panes-app/pane-actions';
+import { PaneSync, usePaneParent } from '@panes-app/pane-actions';
 
 import { STORY_MAP_PAGE } from '../../story_ui/story-map-page';
 import { FRAMED_CHOSEN, FRAMED_DISMISSED, FRAMED_FAILURE, FRAMED_OPENED, FRAMED_GRAPH_CHANGES, FRAMED_LOOK, FRAMED_READY, FRAMED_SAID, FRAMED_SCENARIOS_SHOWN, type FramedMessage } from '../../story_ui/story-map/story-map-framing';
 import type { ChosenNodes } from '../shared/files/chosen-nodes';
 import type { GraphFailures } from '../shared/graph-failures';
 import type { PageLook } from '../shared/page-look';
-import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
+import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar';
 import { isPaneOfThisPage, type WindowSync } from '@cdd/harness/windows/window-sync';
 
 // The Story UI pane: the Story UI editor's own page, framed under the guidance panel and served by the page's server, so
@@ -87,11 +87,13 @@ export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nod
       stopDismissed();
     };
   }, [failures, scenariosShown, look, sync, nodes]);
+  // The pane the sync toggle sits in, which it marks the parent while the hub lists this window the parent.
+  const pane = usePaneParent();
   return (
     <>
       <PaneSync>
         <span className="story-ui-pane-sync">
-          <WindowSyncBar sync={sync} />
+          <WindowSyncBar sync={sync} pane={pane} />
         </span>
       </PaneSync>
       <iframe ref={frame} className="story-ui-pane" title="Story UI" src={`${STORY_MAP_PAGE}/${window.location.search}`} />

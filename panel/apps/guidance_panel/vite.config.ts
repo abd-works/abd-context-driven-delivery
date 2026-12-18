@@ -88,6 +88,8 @@ export default defineConfig({
       '**/*.{test,spec}.?(c|m)[jt]s?(x)',
       ...PANES.map(pane => `${pane}/**/*.{test,spec}.?(c|m)[jt]s?(x)`),
       '../../../story_tests/**/*.story.ui.test.tsx',
+      // The base templates' own tests, beside what each tests, run against the files the install writes from them.
+      '../../../harness/installation/templates/typescript/**/*.{test,spec}.?(c|m)[jt]s?(x)',
     ],
     environment: 'jsdom',
     // Node 26 makes its own localStorage, empty without a file, which hides jsdom's; the tests use jsdom's.

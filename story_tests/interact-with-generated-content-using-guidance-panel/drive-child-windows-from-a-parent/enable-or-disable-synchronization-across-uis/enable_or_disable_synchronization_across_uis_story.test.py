@@ -11,7 +11,7 @@ from story_test import and_, but_, given, pending, scenario, story, then, when
 # The windows hub of the repo abd-cdd, harness/windows Windows, as the cdd server keeps it: each step makes the call a
 # window's page makes (join, choose_sync for a press on its Parent, Child and Off toggle, publish for a selection,
 # since_each for what it follows) and reads what the hub answers. How a page draws the toggle and what it shows of a
-# selection are the page's, proven by the page-tier story test beside this file and by WindowSyncBar.test.tsx.
+# selection are the page's, proven by the page-tier story test beside this file and by window-sync-bar.test.tsx beside the base's toggle (harness/installation/templates/typescript/harness/windows/).
 GRAPH = "knowledge-graph-1"
 STORY_EXPLORER = "practice-explorer-1"
 FILE_EXPLORER = "file-explorer-1"

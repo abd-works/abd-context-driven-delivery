@@ -83,7 +83,7 @@ export class FailureFixes {
   // none while every link leads somewhere. What is missing is the session's answer (session.file callouts), so a read
   // of the file with other filters replaces what the band said of it before.
   showMissingLinksOf(file: SessionFileData): void {
-    const context = `Showing ${file.path} in the Files app, calling session.file`
+    const context = `Showing ${file.path} in the Files app`
     const missing = file.callouts.map(callout => callout.missing).filter(Boolean)
     const links = missing.length === 1 ? 'a link that leads nowhere' : `${missing.length} links that lead nowhere`
     const failure = `${file.path} has ${links}: ${missing.join('; ')}`

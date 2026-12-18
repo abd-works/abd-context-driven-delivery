@@ -278,7 +278,7 @@ export class ChosenNodes {
       if (lines && lines.file !== '.') return [this.pathOf(lines.file)]
       return (await this.rangesOf(nodeId, this.page.graph.paths)).map(range => this.pathOf(range.path))
     } catch (failure) {
-      this.page.notices.fail(`The file that holds a node the File Explorer follows did not read: ${reasonOf(failure)}`, `Finding the file of ${nodeId}, calling graph.source`, { kind: 'file_display' })
+      this.page.notices.fail(`The file that holds a node the File Explorer follows did not read: ${reasonOf(failure)}`, `Finding the file of ${nodeId}`, { kind: 'file_display' })
       return []
     }
   }
@@ -384,7 +384,7 @@ export class ChosenNodes {
       const node = source?.node
       if (node && this.edited?.nodeId === nodeId) this.store.change(() => ({ edited: { nodeId, name: node.name, node } }))
     } catch (failure) {
-      this.page.notices.fail(`The node to edit did not read: ${reasonOf(failure)}`, `Reading ${nodeId} for the Node Editor, calling graph.source`, { kind: 'file_display' })
+      this.page.notices.fail(`The node to edit did not read: ${reasonOf(failure)}`, `Reading ${nodeId} for the Node Editor`, { kind: 'file_display' })
     }
   }
 
@@ -421,7 +421,7 @@ export class ChosenNodes {
   }
 
   private rangesOf(nodeId: string, paths: string[]): Promise<RangeData[]> {
-    return this.page.nodeSources.rangesOf(nodeId, paths)
+    return this.page.graphReads.rangesOf(nodeId, paths)
   }
 
   // The file at path as the session answers it without the graph, for its comments, the chat's changes and its links.
@@ -430,7 +430,7 @@ export class ChosenNodes {
     const file = await this.page.callouts.source(path).catch(failure => {
       // Until the page has listed the session's files it may not know the file by its own name; it is read again then.
       if (this.page.state.workpathFiles === null) return null
-      this.page.notices.fail(`The comments and links of ${path} did not read: ${reasonOf(failure)}`, 'Showing a node in the Content Viewer, calling session.file', { kind: 'file_display' })
+      this.page.notices.fail(`The comments and links of ${path} did not read: ${reasonOf(failure)}`, 'Showing a node in the Content Viewer', { kind: 'file_display' })
       return null
     })
     if (!file) return this.ofFile(path, node => ({ ...node, isReadingFile: false }))

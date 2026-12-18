@@ -1,9 +1,14 @@
+/** @jsxRuntime automatic @jsxImportSource react */
 import { useEffect, useReducer } from 'react';
 
-import { usePaneParent } from '@panes-app/pane-actions';
+import type { WindowSync, WindowSyncChoice } from './window-sync';
 
-import type { WindowSync, WindowSyncChoice } from '@cdd/harness/windows/window-sync';
-import './window-sync-bar.css';
+// The pane the toggle is drawn in, as the page that lays out its panes hands it: whether its layout marks the pane the
+// parent, and how the toggle makes it the parent the others follow, or a parent no longer.
+export type PaneParent = { isParent: boolean; makeParent: (isParent: boolean) => void };
+
+// A toggle drawn in no pane, as a spec draws it: no parent, and it makes nothing.
+const NO_PANE: PaneParent = { isParent: false, makeParent: () => undefined };
 
 const LABELS = { parent: 'Parent', child: 'Child', off: 'Off' } as const;
 const SAYS = {
@@ -21,12 +26,13 @@ const UNREACHABLE = 'The other windows cannot be reached';
 // nor follows. A press asks the hub alone; the pane's place as the parent of the page's layout (pane.make_parent), which
 // the guidance panel's formats read, follows the hub's answer, so the pane marked Parent is always the window the others
 // follow, a hand-over the hub made when a parent window closed included. While the hub cannot be reached the toggle
-// shows how the window was synchronized last, and offers no press.
-export function WindowSyncBar({ sync }: { sync: WindowSync }) {
+// shows how the window was synchronized last, and offers no press. It is drawn the same in every page, so it is the
+// base's; each page styles its class, window-sync-bar, and hands it the pane it sits in.
+export function WindowSyncBar({ sync, pane = NO_PANE }: { sync: WindowSync; pane?: PaneParent }) {
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   useEffect(() => sync.onChanged(redraw), [sync]);
   const chosen = sync.sync;
-  usePaneMarkedAs(chosen);
+  usePaneMarkedAs(chosen, pane);
   if (!chosen) return sync.isReachable ? null : <button type="button" className="window-sync-bar" aria-label="Sync this window: not reached" title={UNREACHABLE} disabled>Sync</button>;
   // The sync a press turns the toggle to, as the hub says: Parent, Child, Off and round again.
   const next = sync.nextSync ?? chosen;
@@ -40,8 +46,7 @@ export function WindowSyncBar({ sync }: { sync: WindowSync }) {
 
 // Marks the pane the parent of the layout while the hub lists its window the parent, and a parent no longer once it
 // lists it a child or off; nothing until the hub lists it.
-function usePaneMarkedAs(chosen: WindowSyncChoice | null): void {
-  const { isParent, makeParent } = usePaneParent();
+function usePaneMarkedAs(chosen: WindowSyncChoice | null, { isParent, makeParent }: PaneParent): void {
   const isListedParent = chosen === 'parent';
   useEffect(() => {
     if (chosen !== null && isListedParent !== isParent) makeParent(isListedParent);

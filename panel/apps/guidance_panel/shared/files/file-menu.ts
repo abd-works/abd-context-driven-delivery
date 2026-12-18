@@ -58,7 +58,7 @@ export class FileMenu {
       await this.page.session.deleteFile(path)
       this.page.notices.toast(`Deleted ${path}`)
     } catch (failure) {
-      this.page.notices.fail(`${path} was not deleted: ${reasonOf(failure)}`, `Deleting ${path} from the Files app's file menu, calling session.delete_file`)
+      this.page.notices.fail(`${path} was not deleted: ${reasonOf(failure)}`, `Deleting ${path} from the Files app's file menu`)
     }
     await this.page.forget(path)
   }
@@ -74,7 +74,7 @@ export class FileMenu {
       if (answer?.put_off) this.page.notices.toast(`${path} is validated later: ${answer.put_off}`)
       else this.page.notices.toast(checked.length ? `Validated ${path} with ${checked.join(', ')}` : `No fidelity the session shows declares ${path}`)
     } catch (failure) {
-      this.page.notices.fail(`${path} was not validated: ${reasonOf(failure)}`, `Validating ${path} from the Files app's file menu, calling session.check_changed_artifact`)
+      this.page.notices.fail(`${path} was not validated: ${reasonOf(failure)}`, `Validating ${path} from the Files app's file menu`)
     }
   }
 
@@ -86,7 +86,7 @@ export class FileMenu {
       const report = await this.page.ticket.violationsOf(path)
       if (report) this.page.store.change(() => ({ violations: { path, report } }))
     } catch (failure) {
-      this.page.notices.fail(`The violations of ${path} did not read: ${reasonOf(failure)}`, `Displaying the violations of ${path}, calling ticket.violations_of`)
+      this.page.notices.fail(`The violations of ${path} did not read: ${reasonOf(failure)}`, `Displaying the violations of ${path}`)
     }
   }
 

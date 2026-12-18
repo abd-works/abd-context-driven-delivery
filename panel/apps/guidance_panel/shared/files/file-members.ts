@@ -1,5 +1,5 @@
 import type { NodeSourceData } from '@cdd/harness/graph/graph'
-import { NodeSources } from '@cdd/harness/graph/node-sources'
+import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads'
 import type { SessionClientGenerated } from '@cdd/space/session/session'
 
 import type { FilesNotices } from './files-notices'
@@ -11,17 +11,17 @@ const NONE: NodeSourceData[] = []
 
 // The classes, operations and properties the lines of each open file reach, and those these reach in turn, which its
 // calls open in place from. Each file's are read by its own path, through the base's sources of the session's nodes
-// (NodeSources), so a call into a file nobody opened opens too.
+// (SessionGraphReads), so a call into a file nobody opened opens too.
 export class FileMembers {
   private readonly underWay = new Set<string>()
-  private readonly nodeSources: NodeSources<unknown, NodeSourceData, unknown>
+  private readonly graphReads: SessionGraphReads<unknown, NodeSourceData, unknown>
 
   constructor(
     private readonly store: FilesStore,
     session: SessionClientGenerated,
     private readonly notices: FilesNotices,
   ) {
-    this.nodeSources = new NodeSources(() => session)
+    this.graphReads = new SessionGraphReads(() => session)
   }
 
   of(path: string): NodeSourceData[] {
@@ -34,7 +34,7 @@ export class FileMembers {
     if (this.underWay.has(path)) return
     this.underWay.add(path)
     try {
-      const members = await this.nodeSources.membersOf(path)
+      const members = await this.graphReads.membersOf(path)
       this.store.change(state => ({ members: { ...state.members, [path]: members } }))
     } catch (failure) {
       this.notices.fail(`The Files app: ${reasonOf(failure)}`, `Opening ${path}`, { kind: 'graph_view' })

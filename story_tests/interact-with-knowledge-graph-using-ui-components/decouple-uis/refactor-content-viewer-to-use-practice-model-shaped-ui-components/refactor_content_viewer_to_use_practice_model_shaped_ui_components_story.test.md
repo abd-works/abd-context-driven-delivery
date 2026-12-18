@@ -30,7 +30,7 @@ section: body
 
 *Given* the Person chose the story *Add one book* in the Content Viewer and pressed Edit on it  
 *When* the Person renames the story *Pay for cart* in the Node Editor, a name its sub-epic holds already  
-*Then* the Node Editor says Not saved, with the graph's refusal  
+*Then* the guidance panel's error icon says Not saved in the Node Editor, with the graph's refusal  
   *And* the Content Viewer names the story *Add one book* again
 
 #### Scenario: An edit drawn on the Knowledge Graph's tree is drawn in the Content Viewer too

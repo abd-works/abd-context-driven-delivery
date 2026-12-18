@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import type { FilesPage } from '@guidance-panel/shared/files/files-page'
 import { useFilesState } from '@guidance-panel/shared/files/use-files-state'
-import { WindowSyncBar } from '@guidance-panel/shared/sync/WindowSyncBar'
-import { PaneSync } from '@panes-app/pane-actions'
+import { WindowSyncBar } from '@cdd/harness/windows/window-sync-bar'
+import { PaneSync, usePaneParent } from '@panes-app/pane-actions'
 import '@guidance-panel/shared/files/files.css'
 import './file-explorer.css'
 import { FileBarButtonsView, FileListView } from './file-list-view'
@@ -16,10 +16,12 @@ import { ViolationsPanelView } from './violations-view'
 export function FileExplorerPane({ page }: { page: FilesPage }) {
   // The File Explorer's window joins the others while this pane shows, and leaves once it is turned off.
   useEffect(() => page.joinWindows(), [page])
+  // The pane the sync toggle sits in, which it marks the parent while the hub lists this window the parent.
+  const pane = usePaneParent()
   return (
     <div className="files-ui file-explorer">
       <PaneSync>
-        <WindowSyncBar sync={page.sync} />
+        <WindowSyncBar sync={page.sync} pane={pane} />
       </PaneSync>
       <FileExplorerHeadView page={page} />
       <ViolationsPanelView page={page} />

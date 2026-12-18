@@ -26,7 +26,7 @@ The chain and the folders below are the same for every practice that has nodes i
 
 | Practice | Web package | Presentation folders |
 |---|---|---|
-| Stories | `cdd_guidance/practices/stories/web/` | `story_ui/`, `knowledge_graph/`, `story_explorer/`, `content_viewer/`, `file_explorer/` |
+| Stories | `cdd_guidance/practices/stories/web/` | `story_ui/`, `knowledge_graph/`, `story_explorer/` (drawn into the design canvas by Python, `ux.render_story_canvas`), `content_viewer/`, `file_explorer/` |
 | DDD | `cdd_guidance/practices/ddd/web/` | `knowledge_graph/`, `content_viewer/`, `file_explorer/`, and one for each app that shows its nodes |
 | UX | `cdd_guidance/practices/ux/web/` | the same |
 | BDD | `cdd_guidance/practices/bdd/web/` | the same |
@@ -41,11 +41,11 @@ An app that shows several practices, as the Knowledge Graph, the File Explorer a
 | `cdd_guidance/practices/stories/web/generated/` | The generated files for Stories nodes, in a sub-package of their own so they are easy to see. Each install writes them and git ignores them. |
 | `web/story_ui/` | The Story UI's presentation of Stories nodes. |
 | `web/knowledge_graph/` | The Knowledge Graph's presentation of Stories nodes, possibly only the order of children or the icon. |
-| `web/story_explorer/` | The UX mockup story explorer's presentation. |
+| `web/story_explorer/` | The story explorer's presentation. The story explorer is no app of `panel/apps/`: Python renders it into the UX practice's design canvas (`ux.render_story_canvas`), with each practice's `web/story_explorer/` saying how its nodes look there. |
 | `web/content_viewer/` | The Content Viewer's presentation, when it needs its own. |
 | `web/file_explorer/` | The File Explorer's presentation, when it needs its own. |
 
-The apps themselves go in `panel/apps/<app>/`, such as `panel/apps/story_explorer/`, never in a practice.
+The apps themselves go in `panel/apps/<app>/`, such as `panel/apps/story_ui/` or `panel/apps/knowledge_graph/`, never in a practice.
 
 Every presentation is built from the start, even when empty, so adding bespoke rendering later changes one file and no app's imports.
 

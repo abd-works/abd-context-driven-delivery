@@ -6,7 +6,7 @@ import { NodeTree } from '@cdd/harness/graph/node-tree'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
 import { SessionClientGenerated, type AreaNodeData, type ChangedNodeData, type FileEntryData, type NodeSourceData, type RangeData, type SessionFileData } from '@cdd/space/session/session'
-import { NodeSources } from '@cdd/harness/graph/node-sources'
+import { SessionGraphReads } from '@cdd/harness/graph/session-graph-reads'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '../source/source-callouts'
@@ -46,7 +46,7 @@ export class FilesPage {
   readonly store = new FilesStore()
   readonly session: SessionClientGenerated
   // Where the session's nodes are: a node's lines, a file's members and nodes, read through the base.
-  readonly nodeSources: NodeSources<RangeData, NodeSourceData, AreaNodeData>
+  readonly graphReads: SessionGraphReads<RangeData, NodeSourceData, AreaNodeData>
   // The ticket whose session the page shows, which lists its files and the violations its reports find.
   readonly ticket: TicketClientGenerated
   // Every comment of the session, on lines and on nodes, in the one client every pane and the guidance panel use.
@@ -115,7 +115,7 @@ export class FilesPage {
     this.fixSending = fixSending
     this.refusedEntries.namedBy(this.edits.places)
     this.session = SessionClientGenerated.named(api, link.sessionFile)
-    this.nodeSources = new NodeSources(() => this.session)
+    this.graphReads = new SessionGraphReads(() => this.session)
     this.ticket = TicketClientGenerated.named(api, link.ticket)
     this.notices = new FilesNotices(this.store, api, fixSending)
     this.foldKeys = new FilesFoldKeys(this.session, this.notices)
@@ -282,7 +282,7 @@ export class FilesPage {
       const session = await this.session.show()
       if (session) this.store.change(() => ({ place: [session.repoName, session.branch, session.root].filter(Boolean).join(' · ') }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not read where the session works: ${reasonOf(failure)}`, 'Opening the Files app, calling session.show', { kind: 'session_workpath' })
+      this.notices.fail(`The Files app did not read where the session works: ${reasonOf(failure)}`, 'Opening the Files app', { kind: 'session_workpath' })
     }
   }
 
@@ -325,7 +325,7 @@ export class FilesPage {
       const workpathFiles = (await this.ticket.filesUnderWorkpath(this.asked)) ?? []
       this.store.change(() => ({ workpathFiles }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not list the files under the session's workpath: ${reasonOf(failure)}`, 'Opening the Files app, calling ticket.files_under_workpath', { kind: 'session_workpath' })
+      this.notices.fail(`The Files app did not list the files under the session's workpath: ${reasonOf(failure)}`, 'Opening the Files app', { kind: 'session_workpath' })
     }
   }
 
@@ -367,7 +367,7 @@ export class FilesPage {
       const everyFile = (await this.session.allFiles()) ?? []
       this.store.change(() => ({ everyFile }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not list every file in the session's folders: ${reasonOf(failure)}`, 'Pressing All files, calling session.all_files', { kind: 'session_workpath' })
+      this.notices.fail(`The Files app did not list every file in the session's folders: ${reasonOf(failure)}`, 'Pressing All files', { kind: 'session_workpath' })
     }
   }
 
@@ -402,7 +402,7 @@ export class FilesPage {
     try {
       await this.showListed()
     } catch (failure) {
-      this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling session.listed_files', { kind: 'session_workpath' })
+      this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files', { kind: 'session_workpath' })
     }
     await this.readWorkpathFiles()
     if (this.state.scope === 'all') await this.listEveryFileAgain()
@@ -562,7 +562,7 @@ export class FilesPage {
       if (file) this.notices.fixes.showMissingLinksOf(file)
     } catch (failure) {
       this.store.change(() => ({ problem: `${path} did not open: ${reasonOf(failure)}`, isReadingFolds: false }))
-      this.notices.fail(`The Files app did not open ${path}: ${reasonOf(failure)}`, `Opening ${path} in the Files app, calling session.file`, { isShownOnPage: true, kind: 'file_display' })
+      this.notices.fail(`The Files app did not open ${path}: ${reasonOf(failure)}`, `Opening ${path} in the Files app`, { isShownOnPage: true, kind: 'file_display' })
     }
   }
 

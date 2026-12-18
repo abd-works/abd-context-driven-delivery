@@ -157,3 +157,10 @@
   height: 100%;
   border: 0;
 }
+
+/* The base's window sync toggle (@cdd/harness/windows/window-sync-bar), as every pane of this page shows it. */
+.window-sync-bar { font: inherit; font-size: var(--text-xs); padding: 0 var(--space-xs); background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; min-width: 4.5em; }
+.window-sync-bar.is-parent { background: var(--accent); border-color: var(--accent); color: #fff; }
+.window-sync-bar.is-child { color: var(--text); }
+/* While the hub cannot be reached the toggle keeps its last state and takes no press, dimmed as the panel's pane switches are. */
+.window-sync-bar:disabled { opacity: 0.5; cursor: default; }
