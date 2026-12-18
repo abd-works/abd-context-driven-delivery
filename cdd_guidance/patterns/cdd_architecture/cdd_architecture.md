@@ -26,7 +26,7 @@ The chain and the folders below are the same for every practice that has nodes i
 
 | Practice | Web package | Presentation folders |
 |---|---|---|
-| Stories | `cdd_guidance/practices/stories/web/` | `story_ui/`, `knowledge_graph/`, `content_viewer/`, `file_explorer/` |
+| Stories | `cdd_guidance/practices/stories/web/` | `story_ui/`, `knowledge_graph/`, `content_viewer/`, `file_explorer/`, `story_explorer/` |
 | DDD | `cdd_guidance/practices/ddd/web/` | `knowledge_graph/`, `content_viewer/`, `file_explorer/`, and one for each app that shows its nodes |
 | UX | `cdd_guidance/practices/ux/web/` | the same |
 | BDD | `cdd_guidance/practices/bdd/web/` | the same |
@@ -34,7 +34,7 @@ The chain and the folders below are the same for every practice that has nodes i
 
 An app that shows several practices, as the Knowledge Graph, the File Explorer and the Content Viewer do, takes each practice's nodes from that practice's own presentation folder for it. A practice added later gets the same folders from its first install.
 
-The story explorer is no app of `panel/apps/` and has no presentation folder: the UX practice's design canvas draws it, rendered by Python (`ux.render_story_canvas`, `cdd_guidance/practices/ux/model/claude_design/`), and reads no practice's `web/` package.
+The story explorer is drawn by Python on the UX practice's design canvas today (`ux.render_story_canvas`, `cdd_guidance/practices/ux/model/claude_design/`) and reads no practice's `web/` package. Its presentation folder, `web/story_explorer/`, is there in every practice, empty, for when it draws through node views.
 
 ### Folders of a practice's web package (Stories as the example)
 
@@ -56,14 +56,14 @@ Every presentation is built from the start, even when empty, so adding bespoke r
 - Loading, reading again, expanding, collapsing and a node's state belong to the base components, never to an app. The person, 2026-12-17: "ALL LOADING ETC is the repsonsiblity of the NODES".
 - Nodes are joined by path and identity, never by name.
 - Each format (markdown, drawio, whiteboard, code) is its own editable source; an edit is one event in the change log and reaches every format.
-- An app imports the practice presentation, never the generated files.
+- An app's file may import a generated client or view to instantiate or place it; it holds no logic of a node, and imports a practice's nodes through that practice's presentation, never from its `web/generated/` folder.
 - If managing a practice's nodes needs logic the generator cannot produce, the generated views and clients stay private and one hand-written sub-type of each wraps it, at layer 5; every presentation uses the sub-type.
 - Logic never sits in a practice presentation (layer 6). Logic two presentations would both need, such as the Story UI's and the Knowledge Graph's, goes in the layer 5 sub-type, because logic written in two presentations is fixed in one and left broken in the other. A presentation holds drawing and layout only.
 - Layers 4 and 5 are never edited by hand.
 
 ### Where today's code differs
 
-- A practice's layer 4 files and its generated base view are in its web package's `generated/` folder, `cdd_guidance/practices/stories/web/generated/`, which git ignores; the practice's web package imports them as `./generated/...`, never an app, and they reach what every practice shares (the base node view, the connection, the shared views) in `.claude/language-adapters/typescript/` as `@cdd/...`. The presentation folders of every app are there, each holding an empty `index.ts`, but no app imports them yet. An app's server takes each practice's node routes from the practice's `web/served.ts` (`STORIES_NODE_ROUTES` and the like, which the installer lists in `generated/{practice}-node-routes.ts`), and every page follows the windows hub through the base's `@cdd/harness/windows/window-sync`. `apps_hold_only_their_page_spec.py`, beside this document, fails when an app imports a generated file, reads a node of the session's graph or names a cdd tool, and when an app's test imports a generated file: a test of a base component sits beside its template in `harness/installation/templates/typescript/` (run by the guidance panel's vitest), and a test of a practice's generated or hand-written classes in that practice's `web/` (run by the Story UI's).
+- A practice's layer 4 files and its generated base view are in its web package's `generated/` folder, `cdd_guidance/practices/stories/web/generated/`, which git ignores; the practice's web package imports them as `./generated/...`, never an app, and they reach what every practice shares (the base node view, the connection, the shared views) in `.claude/language-adapters/typescript/` as `@cdd/...`. The presentation folders of every app are there, each holding an empty `index.ts`, but no app imports them yet. An app's server takes each practice's node routes from the practice's `web/served.ts` (`STORIES_NODE_ROUTES` and the like, which the installer lists in `generated/{practice}-node-routes.ts`), and every page follows the windows hub through the base's `@cdd/harness/windows/window-sync`. `apps_hold_only_their_page_spec.py`, beside this document, fails when an app's file imports from a practice's `web/generated/` folder, reads a node of the session's graph or names a cdd tool, and when an app's test imports from `web/generated/` or imports no file of an app (an app's file may import a generated client or view through `@cdd/` to instantiate or place it): a test of a base component sits beside its template in `harness/installation/templates/typescript/` (run by the guidance panel's vitest), and a test of a practice's generated or hand-written classes in that practice's `web/` (run by the Story UI's).
 - The apps in `panel/apps/` so far: the Story UI (`panel/apps/story_ui/`), whose presentation of Stories nodes is in `cdd_guidance/practices/stories/web/story_ui/`; the guidance page (`panel/apps/guidance_panel/`), one served page with its server and what its panes share; and its panes, the Knowledge Graph (`panel/apps/knowledge_graph/`), the File Explorer (`panel/apps/file_explorer/`), the Content Viewer (`panel/apps/content_viewer/`) and the Node Editor (`panel/apps/node_editor/`), each in a folder of its own, built, served and tested with that page: its `vite.config.ts` and `tsconfig.json` take them in, and they reach what the page shares by `@guidance-panel/`.
 - Loading, expanding and collapsing are written in each app (`graph-load.ts` and the explorer classes in the Knowledge Graph; `story-map-client.ts` and `story-map-node-reading.ts` in the Story UI), not in the base.
 - The base's override points (`NodeViewParts`) cover only the saving view, the read view and what the person entered.
@@ -231,7 +231,7 @@ Whenever you create, alter, or delete a practice, a view of a practice's nodes, 
 - **`presentation-holds-no-logic`** — A practice presentation (`web/<app>/`) holds only how that app draws the practice's nodes: order of children, an icon, layout. Logic there is hidden from every other app.
 - **`presentations-built-even-when-empty`** — Give every practice a presentation folder for every app, even when it holds nothing yet, so bespoke drawing is added later without a refactor.
 - **`app-holds-page-and-layout-only`** — An app (`panel/apps/<app>/`) holds only its page and where its panes sit. It loads no node and keeps no node state.
-- **`app-imports-the-presentation`** — An app imports a practice's presentation, never its generated files, so a change to the generated layer is made in one place.
+- **`app-imports-the-presentation`** — An app's file may import a generated client or view to instantiate or place it, and holds no logic of a node: it takes a practice's nodes from that practice's presentation, never from its `web/generated/` folder, so a change to the generated layer is made in one place. An app's test tests the app; a test of a generated class or a base component sits beside that class.
 - **`generated-is-never-edited`** — Never edit a generated file (layers 4 and 5). Change the Python or the YAML schema and install again, or the next install undoes the edit.
 
 ### The knowledge graph

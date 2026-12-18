@@ -1,10 +1,13 @@
-"""Each app in ``panel/apps/`` holds only its page and where its panes sit (``app-holds-page-and-layout-only``): it
-imports a practice's presentation, never its generated files (``app-imports-the-presentation``), reads no node and names
-no tool. A read of a node written in an app behaves differently from the same read in every other app, and a generated
-file imported there ties the app to the generated layer, so a change to it is made in more than one place (card
-cb64efdd777e). An app's test files import no generated file either: a test of a generated or practice class sits beside
-that class, in the practice's web package or beside the base template, where a change to the class finds it. Test files
-may name tools and read nodes: their fakes answer as the cdd server does, which names each tool it ran."""
+"""Each app in ``panel/apps/`` holds only its page and where its panes sit (``app-holds-page-and-layout-only``). An app's
+file may import a generated client or view through ``@cdd/`` to instantiate or place it, and holds no logic of a node:
+it imports no file of a practice's ``web/generated/`` folder, which only that practice's web package imports
+(``app-imports-the-presentation``), reads no node of the session's graph and names no tool. A read of a node written in
+an app behaves differently from the same read in every other app, and a generated file imported there ties the app to
+the generated layer, so a change to it is made in more than one place (card cb64efdd777e). An app's test tests the app:
+it imports a file of an app, and a test of a generated class or a base component sits beside that class, in the
+practice's web package or beside the base template, where a change to the class finds it. Test files may use a
+generated client as a fake, name tools and read nodes: their fakes answer as the cdd server does, which names each tool
+it ran."""
 
 import re
 from pathlib import Path
@@ -48,6 +51,15 @@ def _app_files(apps: Path, are_tests: bool) -> list[Path]:
     )
 
 
+# An import of a file of an app: beside it, or of the guidance page every pane is built with.
+APP_IMPORT = re.compile(r"""(?:from|import\()\s*['"](?:\./|\.\./|@guidance-panel/|@panes-app/)""")
+
+
+def _testing_no_app(tests: list[Path], root: Path) -> list[str]:
+    """Each test of tests that imports no file of an app, so tests a generated class or a base component instead."""
+    return [path.relative_to(root).as_posix() for path in tests if not APP_IMPORT.search(path.read_text(encoding="utf-8"))]
+
+
 # A line that is only a comment, which may name a tool to say what the code beside it reaches.
 COMMENT_LINE = re.compile(r"^\s*(?://|/\*|\*|\{/\*)")
 
@@ -78,6 +90,9 @@ with description("the apps in panel/apps") as self:
 
     with it("should import no generated file of a practice in their tests"):
         expect(_breaking(self.tests, GENERATED_IMPORT, REPO)).to(equal([]))
+
+    with it("should test an app in each of their tests"):
+        expect(_testing_no_app(self.tests, REPO)).to(equal([]))
 
 
 with description("an app's source as the check reads it") as self:
@@ -110,6 +125,15 @@ with description("an app's source as the check reads it") as self:
 
     with it("should find a repository tool named as text"):
         expect(bool(TOOL_NAME.search("'repo.push_commit'"))).to(equal(True))
+
+    with it("should find a test of a base component, which imports no file of an app"):
+        expect(bool(APP_IMPORT.search("import { NodeRemoval } from '@cdd/harness/graph/node-view';"))).to(equal(False))
+
+    with it("should find a test of an app's own file"):
+        expect(bool(APP_IMPORT.search("import { PanelPatterns } from './panel-patterns';"))).to(equal(True))
+
+    with it("should find a test of the page by a dynamic import"):
+        expect(bool(APP_IMPORT.search("const { PaneActions } = await import('@panes-app/pane-actions');"))).to(equal(True))
 
     with it("should find a file's name clean"):
         expect(bool(TOOL_NAME.search("'Ticket (ticket.py)'"))).to(equal(False))

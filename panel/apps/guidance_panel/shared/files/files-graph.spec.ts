@@ -1097,6 +1097,8 @@ describe('Show A Graph Read That Failed', () => {
       const { page, stop } = await showingGraph(server)
       stop()
       expect(page.state.failures.map(shown => shown.failure)).toEqual([expect.stringContaining("The session's graph answered no trees")])
+      // The page's own words name no tool; the server's answer, quoted as it came, may.
+      expect(page.state.failures.map(shown => `${shown.failure.replace(LANE_FAILURE, "")} ${shown.context}`).join(" ")).not.toMatch(/graph_trees/)
     })
   })
 
