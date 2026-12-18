@@ -70,7 +70,7 @@ with description("the TDD supplement") as self:
         with it("should say to use them first and to report a tool that fails or is missing"):
             expect(self.tdd.instructions).to(contain("through these MCP tools first", "`mcp-fail-loud`"))
 
-    with context("with a hardening fidelity of Stories or BDD, which holds no text of its own yet"):
+    with context("with a hardening fidelity of Stories or BDD"):
         with it("should be a fidelity of the Hardening stage"):
             for key in ("stories", "bdd"):
                 expect(self.fidelity(key, "hardening").stage).to(equal("hardening"))
@@ -86,6 +86,11 @@ with description("the TDD supplement") as self:
                 expect(slugs_of(self.fidelity(key, "hardening"))).to(contain(
                     "every-theme-has-a-robot-report", "every-story-judged-against-the-last-release",
                 ))
+
+        with it("should keep Stories' own rules for walking the increment's scenarios beside its own on Stories' hardening"):
+            expect(slugs_of(self.fidelity("stories", "hardening"))).to(contain(
+                "every-scenario-of-the-increment-walked", "walks-are-the-one-record", "every-theme-has-a-robot-report",
+            ))
 
         with it("should leave the hardening rules off the implementation fidelities"):
             expect(slugs_of(self.fidelity("bdd", "development"))).not_to(contain("every-theme-has-a-robot-report"))

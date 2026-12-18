@@ -23,6 +23,7 @@ Two epics that change the same module go to one bot. The discovery bot keeps the
 2. The first story, end to end, alone.
 3. The rest of the first epic, as one card.
 4. One card for each later epic, cut into stories only when its turn comes.
+5. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
 
 Every card names the increment and the stories of it that it delivers.
 

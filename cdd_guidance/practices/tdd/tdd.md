@@ -263,6 +263,8 @@ Settle how each building block is tested when you choose its pattern, and prove 
 
 Hardening makes the whole release ready for production. Implementation proved each story on its own; hardening looks at the release as one product, for the defects no story's tests were written to find and for the screens a change broke somewhere else. It has three parts, done in this order, and a release is ready when all are finished: first exploratory testing, which finds what the tests miss; then, once its defects are fixed, a regression run, which shows that nothing already accepted has changed without a reason; and last, a unit tier speed check, one file at a time, which leaves every test the next release runs within its budget. Clean Engineering has no hardening fidelity of its own, so this section's unit tier speed check also covers the tests of the code Clean Engineering writes (its code fidelity): every unit spec file in the repository is checked, whichever practice wrote it.
 
+Before these three parts, Stories hardening walks every scenario of the increment by hand, the AI first and then the person from a numbered list, epic by epic, each verdict recorded in its sub-epic's walk, and exploratory testing starts once the person has accepted every sub-epic's walk (Stories hardening's Guidance and its `every-scenario-of-the-increment-walked`).
+
 ### Exploratory testing
 
 An exploratory-testing supervisor hands out the testing, and tester robots do it (the `exploratory-testing-supervisor` and `exploratory-testing-tester` agents, `.claude/agents/`). The session's `exploratory-testing/` folder keeps the record: the themes, the charters, one file per defect, and the final report.

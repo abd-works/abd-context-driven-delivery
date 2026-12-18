@@ -35,6 +35,7 @@ Give each wrapping and moving bot its own session, worktree and sandbox. Write t
 6. The stubs compared with the real contracts.
 7. For each boundary: build it new, then pass the same story tests. The simplest goes first, then those others depend on, then the rest by value.
 8. Cutover: data, compatibility and the way back, on cards of their own.
+9. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
 
 Wrapping and moving overlap. A boundary can move as soon as its own tests pass on the old system and its stubs are checked.
 

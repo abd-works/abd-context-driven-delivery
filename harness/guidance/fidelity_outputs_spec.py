@@ -15,10 +15,11 @@ from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 
 
-def is_written(fidelity) -> bool:
-    """Whether the fidelity holds Guidance or Rules of its own; one with only an Overview, which describes it, such as
-    Stories' and BDD's hardening, is still to be written."""
-    return bool(fidelity.guidance or fidelity.rules.prose.strip())
+def writes_files_of_its_own(fidelity) -> bool:
+    """Whether the fidelity holds Guidance or Rules of its own and is not a hardening fidelity. One with only an Overview,
+    which describes it, such as BDD's hardening, is still to be written; a hardening fidelity, such as Stories', writes
+    through the node tools of the fidelities before it and into the end-to-end review's runs, never files of its own."""
+    return fidelity.stage != "hardening" and bool(fidelity.guidance or fidelity.rules.prose.strip())
 
 
 with description("a fidelity's declared outputs") as self:
@@ -58,14 +59,15 @@ with description("a fidelity's declared outputs") as self:
         with before.each:
             self.practices = [Stories(), Ddd(), Ux(), CleanEngineering(), Bdd()]
 
-        # A fidelity with no Guidance and no Rules of its own, such as Stories' and BDD's hardening, which hold only the
-        # Overview that describes them, is held empty until the person writes it, so it declares no outputs yet.
+        # A fidelity with no Guidance and no Rules of its own, such as BDD's hardening, which holds only the Overview that
+        # describes it, is held empty until the person writes it, so it declares no outputs yet; a hardening fidelity
+        # declares none at all, since it writes only through the fidelities before it and the end-to-end review.
         with it("should leave no written fidelity without declared outputs"):
             missing = [
                 f"{type(practice).__name__}.{name}"
                 for practice in self.practices
                 for name, fidelity in practice.fidelities.entries.items()
-                if is_written(fidelity) and not fidelity.outputs
+                if writes_files_of_its_own(fidelity) and not fidelity.outputs
             ]
             expect(missing).to(be_empty)
 
@@ -125,7 +127,7 @@ with description("a fidelity's declared outputs") as self:
                 f"{type(practice).__name__}.{name}"
                 for practice in self.practices
                 for name, fidelity in practice.fidelities.entries.items()
-                if fidelity.stage != "discovery" and is_written(fidelity)
+                if fidelity.stage != "discovery" and writes_files_of_its_own(fidelity)
                 and not set(fidelity.outputs) & {"python", "typescript", "html"}
             ]
             expect(without_code).to(be_empty)

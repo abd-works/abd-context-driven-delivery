@@ -30,6 +30,7 @@ The review bot is never left out here, even with one bot building.
 3. Regulated data, audit trail and retention: one story to a card.
 4. Reporting and logging.
 5. The rest, at normal size.
+6. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
 
 ## Practices
 1. Context: `partition`, `context-index.search` and `context-index.ask`, so each rule can be traced to its exact text.

@@ -35,6 +35,7 @@ A boundary is a module, a user journey or an API. Tracing covers every boundary 
 5. For each boundary: scenarios of what it does today, then story tests that [wrap the running system](../planning.md#wrap-an-existing-system-in-story-tests) and pass on today's code.
 6. The stubs compared with the real contracts, by a bot that did not write them.
 7. Only then, cards that change behaviour, kept apart from the cards that describe it.
+8. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
 
 ## Practices
 1. Context: `partition`, `context-setup`, and `context-index.search` and `context-index.ask` to find a passage later.

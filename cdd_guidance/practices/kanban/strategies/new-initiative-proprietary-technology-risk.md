@@ -30,6 +30,7 @@
 7. Code that already calls the API directly, moved behind the wrapper one operation at a time.
 8. The next integration, wrapped and tested the same way.
 9. The rest by value.
+10. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
 
 ## Practices
 1. Context: `partition`, then `context-index.search` and `context-index.ask`.

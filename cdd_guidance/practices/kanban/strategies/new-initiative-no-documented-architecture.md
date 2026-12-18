@@ -24,6 +24,7 @@ The spine is the simplest flow that goes through every layer. Nobody else writes
 2. The spine: one story, end to end.
 3. One card for each cross-cutting concern on top of it: sign-in, then stored data, then running it.
 4. The rest by business value. Cut only the next three epics into stories.
+5. Last, the walk of the increment's scenarios by hand, one card for each epic: the AI walks each scenario, then the person walks it from the numbered list the AI hands them, as Stories hardening's Guidance says.
 
 ## Practices
 1. Discovery: `stories-story-map`, `clean-engineering-modules`, `ddd-bounded-context`, `ux-ia`.
