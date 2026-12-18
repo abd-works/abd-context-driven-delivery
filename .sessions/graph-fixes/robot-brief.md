@@ -65,6 +65,18 @@ From the person on 2026-12-18: every item in the queue is judged, each one, not 
 - On a fail the judge reopens the card with item.reopen, naming each fault, and the card stays open until a judge passes it. A card that is done but not yet judged is reported as "built, not judged", never as finished.
 - Work that was against the architecture before the card touched it is not the card's fault: the judge names it separately, and the lead puts it on the refactor card.
 
+## Speed and memory are held on every card
+
+From the person on 2026-12-18: "keep the performance metrics --> all bots need to not create a memory and perf nightmare like before". The refactor keeps every speed and memory target and every measured fact; none is removed, raised or skipped to make a card pass.
+
+- Read `cdd_guidance/practices/performance/performance.md` before the first card, as the global instructions say, and hold its rules with the architecture's.
+- A card that moves loading or reading into the base components says in its report how many calls and how many file reads opening the page makes, before and after. More than before is a fault, not a detail.
+- Never read a file, a branch or a count the person has not opened. One whole read for each practice gives the tree; a file is read when its lowest sub-epic, module or aggregate is opened.
+- Never read the tree again after an edit or a filter. Draw the edit at once and take the node from the graph's answer; a filter narrows what is already drawn.
+- Keep no second copy of the graph, a tree or a file's text in a page or a presentation.
+- A call of 10 seconds or more is a failure and goes on the slow-calls card with its tool, arguments and time.
+- The judge fails a card that adds a read, a second copy or a re-read of the tree, or that removes a target or a measured fact.
+
 ## No human review steps
 
 From the person on 2026-12-15: the cards of this run need no human review. Put no [human review] step on a card and do not stop to ask the person to look at finished work; do the work, push it, mark the card done, and the judge robots check it. Asking only slows the run, since the person has said they will not review these cards. A real choice between designs, or anything the brief forbids without the person's word, still goes to the lead as a question.
