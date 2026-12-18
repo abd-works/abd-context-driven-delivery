@@ -77,6 +77,15 @@ From the person on 2026-12-18: "keep the performance metrics --> all bots need t
 - A call of 10 seconds or more is a failure and goes on the slow-calls card with its tool, arguments and time.
 - The judge fails a card that adds a read, a second copy or a re-read of the tree, or that removes a target or a measured fact.
 
+## Overnight, 2026-12-18: no questions, and the apps work at the end of every card
+
+From the person on 2026-12-18, going to bed: "you restart, redeploy whatever this needs to be working by mornfing".
+
+- Install, restart the cdd server and reopen the apps whenever a card needs it, and say so in the report. This replaces "do not restart the cdd server" on any card.
+- Ask the person nothing. Decide from the architecture document, this brief, the scenarios and the code, write the reason on the card, and go on.
+- At the end of every card the Graph app opens and shows its tree, and the Story UI opens. A card that leaves an app not opening is not done.
+- After the refactor's six cards, every scenario of the increment is walked by hand in Playwright, one epic at a time, with a screenshot and a verdict at every Then, then its story tests and code are made true to what the walk showed.
+
 ## No human review steps
 
 From the person on 2026-12-15: the cards of this run need no human review. Put no [human review] step on a card and do not stop to ask the person to look at finished work; do the work, push it, mark the card done, and the judge robots check it. Asking only slows the run, since the person has said they will not review these cards. A real choice between designs, or anything the brief forbids without the person's word, still goes to the lead as a question.
