@@ -352,10 +352,10 @@ body {
 .unassigned-label:active { cursor: default; }
 .unassigned-hint { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: 0.8; }
 
-/* Cross-parent drag visuals — Epic lanes, SubEpic lanes, and Story cards (see
-   makeEpicDragHandlers/makeSubEpicDragHandlers/makeStoryDragHandlers in
-   stories-client.tsx). No floating cursor-following ghost — the dragged node
-   itself renders full-size, in place, at its would-land position. */
+/* Cross-parent drag visuals — Epic lanes, SubEpic lanes, and Story cards (the base's
+   siblingDragHandlers, harness/graph/sibling-drag.ts, with the classes of
+   web/story_ui/drag-visuals.ts). No floating cursor-following ghost — the dragged
+   node itself renders full-size, in place, at its would-land position. */
 
 /* The node currently being dragged — grayed out and dashed at its live drop
    position while every sibling reflows around it (see computeColumnLayout). */

@@ -10,7 +10,7 @@ import { NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeViewPa
 
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { AddedButNotPlaced, StoryMapClient } from '@practices/stories/web/story-map-client';
-import { EnteredEdits, NamingContext, useNodeBeingNamed } from '@cdd/harness/graph/root-shown-whole';
+import { EnteredEdits, NamingContext, useNodeBeingNamed, type PageEdit } from '@cdd/harness/graph/root-shown-whole';
 import { WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
@@ -18,9 +18,9 @@ import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import type { EpicData } from '@practices/stories/web/generated/model/epic';
 import type { IncrementData } from '@practices/stories/web/generated/model/increment';
 import type { StoryData } from '@practices/stories/web/generated/model/story';
-import { addedAfter, canMoveUnder, delivers, epicsShown, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, NEW_NAMES, storiesShown as storiesWithin, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map';
+import { addedAfter, canMoveUnder, delivers, epicsShown, foldedForFocus, headedBy, holderOf, idsWithin, incrementOf, NEW_NAMES, storiesShown, unfoldedWithIncrement } from '@practices/stories/web/stories-on-the-map';
 import { useIncrementDrop } from '@practices/stories/web/increment-drop';
-import { OnMapContext, useOnMap, type Change, type Edit } from '@practices/stories/web/story-map-shown';
+import { OnMapContext, useOnMap } from '@practices/stories/web/story-map-shown';
 import { dropCommitted, dropLastZone, insertedBefore, reorderHandlers, siblingDragHandlers, type DraggedNode, type DropEdge } from '@cdd/harness/graph/sibling-drag';
 import { FRAMING_PAGE, useScenariosShown } from './story-map-framing';
 import { GraphChangesFollowed, type GraphChangesJoined } from '@cdd/harness/graph/graph-changes-followed';
@@ -266,7 +266,7 @@ interface StoryHierarchyViewProps {
   onNodeClick: (id: string) => void;
   onExpand: (id: string, descendantIds: string[]) => void;
   // Every edit goes here, each a call on the node a card shows.
-  edit: Edit;
+  edit: PageEdit<StoryMapClient>;
   // Opens an acceptance-test file in the chat bar's file viewer of the chat chosen for messages.
   onOpenFile: (path: string) => void;
   // The epics, sub-epics and increments folded and the widths nodes were dragged to, shared with the toolbar.
@@ -311,7 +311,7 @@ export function StoryHierarchyView({
   // A row of story cards: the stories no increment delivers, or every story when increments are not shown, or the
   // stories of one increment. Its buttons close and open every story card in it.
   const storyRowOf = (kind: string, stories: StoryData[]): RowOfCards => ({ kind, collapse: () => closeAll(stories), expand: () => openAll(stories) });
-  const epicRow = rowOf('epic', epics, storiesWithin);
+  const epicRow = rowOf('epic', epics, storiesShown);
   // The sub-epic row holds the sub-epics drawn under unfolded epics; an epic's lane of its own stories is the epic.
   const subEpicLanes = epics.filter((epic) => !folded.has(epic.read_path)).flatMap((epic) => lanes(epic).filter((lane) => lane.read_path !== epic.read_path));
   const subEpicRow = rowOf('sub-epic', subEpicLanes, (sub) => sub.stories);
@@ -327,8 +327,8 @@ export function StoryHierarchyView({
   const focusIncrement = (focused: string, delivered: (story: StoryData) => boolean) =>
     foldOnly(foldedForFocus(epics, [UNASSIGNED, ...increments.map((inc) => inc.read_path)].filter((id) => id !== focused), delivered));
   // The stories a drop names by id, among those the view draws.
-  const storiesShown = epics.flatMap(storiesWithin);
-  const storiesById = new Map(storiesShown.map((story) => [story.read_path, story]));
+  const storiesOnMap = epics.flatMap(storiesShown);
+  const storiesById = new Map(storiesOnMap.map((story) => [story.read_path, story]));
   // The node being dragged, shared by every lane and card so a drag of one kind is never taken for another's.
   const dragged: DraggedNode<DragKind> = { id: useRef<string | null>(null), kind: useRef<DragKind | null>(null), landsOnTarget: useRef(false) };
   const incDragRef = useRef<string | null>(null);
@@ -540,7 +540,7 @@ export function StoryHierarchyView({
               onFocus={() => focusIncrement(UNASSIGNED, (story) => !incrementOfStory(story))}
             />
           </IncrementBand>
-          {folded.has(UNASSIGNED) && stories.keptWidths(storiesShown.filter((story) => !incrementOfStory(story)), rows.unassignedLabel)}
+          {folded.has(UNASSIGNED) && stories.keptWidths(storiesOnMap.filter((story) => !incrementOfStory(story)), rows.unassignedLabel)}
           {!folded.has(UNASSIGNED) && (
             <IncrementCardsBand isOver={isOver} lane={unassignedLane} gridRow={rows.spine} columns={totalCols} drop={unassignedDrop} />
           )}
@@ -587,7 +587,7 @@ export function StoryHierarchyView({
       )}
 
       {epics.length > 0 && !(showIncrements && folded.has(UNASSIGNED)) && (
-        <RowButtons row={{ ...storyRowOf(showIncrements ? 'story in Unassigned' : 'story', storiesShown.filter((story) => !showIncrements || !incrementOfStory(story))), placement: `story-row-buttons${unassignedLane}` }} gridRow={rows.spine} />
+        <RowButtons row={{ ...storyRowOf(showIncrements ? 'story in Unassigned' : 'story', storiesOnMap.filter((story) => !showIncrements || !incrementOfStory(story))), placement: `story-row-buttons${unassignedLane}` }} gridRow={rows.spine} />
       )}
 
       {/* ── Rows 5+: Increment rows (label + cards) ──────────────────── */}
@@ -609,7 +609,7 @@ export function StoryHierarchyView({
               />
             </IncrementBand>
             {/* A folded increment keeps only its name bar, which still takes a dropped story. */}
-            {folded.has(inc.read_path) && stories.keptWidths(storiesShown.filter(delivered), labelRow)}
+            {folded.has(inc.read_path) && stories.keptWidths(storiesOnMap.filter(delivered), labelRow)}
             {!folded.has(inc.read_path) && (<>
             {/* Full-width drop band behind the cards row — lets a Story be dropped
                 anywhere in the Increment, not just on its thin label bar above.
@@ -624,7 +624,7 @@ export function StoryHierarchyView({
                 return filtered.map((story, storyIdx) => stories.cell(story, `increment-${inc.read_path}`, cardsRow, renderStoryCard(story, sub, storyIdx === 0, inc)));
               }),
             )}
-            <RowButtons row={storyRowOf(`story in ${inc.name}`, storiesShown.filter(delivered))} gridRow={cardsRow} />
+            <RowButtons row={storyRowOf(`story in ${inc.name}`, storiesOnMap.filter(delivered))} gridRow={cardsRow} />
             </>)}
           </React.Fragment>
         );
@@ -686,7 +686,7 @@ function useStoryInScenariosFiles(story: StoryData): StoryOnItsMap[] {
 // of its scenarios files holds, each edited through the map of the file that holds it and dragged to reorder among the
 // scenarios of that file. A new scenario goes into its first scenarios file, else through the story map's own story,
 // which writes the story its first scenarios file.
-function StoryExpansionPanel({ story, edit, onOpenFile }: { story: StoryData; edit: Edit; onOpenFile: (path: string) => void }) {
+function StoryExpansionPanel({ story, edit, onOpenFile }: { story: StoryData; edit: PageEdit<StoryMapClient>; onOpenFile: (path: string) => void }) {
   const scenarioDragRef = useRef<string | null>(null);
   // Framed in the guidance page, a story shows its scenarios only while the stages chosen there show them.
   const scenariosShown = useScenariosShown();
@@ -792,7 +792,7 @@ export class StoryMapFailureView extends Component<{ failures: StoryMapFailures;
 // The chat bar's chips show the same choice.
 // The formats the story map is saved in, drawn by FormatBadges: a press on a format holding every change turns it off,
 // on any other writes what it is behind.
-function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: (change: Change) => void }) {
+function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: PageEdit<StoryMapClient> }) {
   return (
     <FormatBadges badges={map.client.formatStates.map((state) => {
       const caughtUp = state.active && !state.behind && !state.failure;
@@ -844,7 +844,7 @@ type StoryMapToolbarProps = Pick<StoryMapCanvasProps, 'edit' | 'viewMode' | 'tog
 function StoryMapToolbar({ map, epics, increments, edit, viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, toggleShowScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, expandDescendants, collapseNode, collapseAll, folds, theme, setTheme }: StoryMapToolbarProps) {
   // Every epic and sub-epic card, and every story under them.
   const cards = epics.flatMap((epic) => [epic.read_path, ...lanes(epic).map((sub) => sub.read_path)]);
-  const stories = epics.flatMap((epic) => storiesWithin(epic).map((story) => story.read_path));
+  const stories = epics.flatMap((epic) => storiesShown(epic).map((story) => story.read_path));
   const scenariosShown = useScenariosShown();
   // Expand All unfolds every epic, sub-epic and increment, and opens every story's scenarios, whether or not Show
   // Scenarios is on (the person, 2026-12-17); Collapse All folds every epic and closes every open card.

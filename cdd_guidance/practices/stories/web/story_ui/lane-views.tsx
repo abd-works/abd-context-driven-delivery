@@ -6,9 +6,10 @@ import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stori
 import { EpicEdits, type EpicData } from '@practices/stories/web/generated/model/epic';
 import { IncrementEdits, type IncrementData } from '@practices/stories/web/generated/model/increment';
 import { isBeingNamed } from '@cdd/harness/graph/node-view';
-import { onRoot, removedOn, renamedOn } from '@cdd/harness/graph/root-shown-whole';
+import { onRoot, removedOn, renamedOn, type PageEdit } from '@cdd/harness/graph/root-shown-whole';
 import type { dropLastZone, reorderHandlers, siblingDragHandlers } from '@cdd/harness/graph/sibling-drag';
-import { useOnMap, type Edit } from '@practices/stories/web/story-map-shown';
+import { useOnMap } from '@practices/stories/web/story-map-shown';
+import type { StoryMapClient } from '@practices/stories/web/story-map-client';
 import { storiesOpenedWith, type NewNode } from '@practices/stories/web/stories-on-the-map';
 
 import { RemoveButton } from './node-buttons';
@@ -25,7 +26,7 @@ export type LaneControls = {
   expandedNodeIds: ReadonlySet<string>;
   onNodeClick: (id: string) => void;
   onExpand: (id: string, descendantIds: string[]) => void;
-  edit: Edit;
+  edit: PageEdit<StoryMapClient>;
 };
 
 type EpicLaneProps = {

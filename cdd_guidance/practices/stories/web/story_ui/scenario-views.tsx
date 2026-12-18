@@ -7,9 +7,10 @@ import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stori
 import { ExampleEdits, type ExampleData } from '@practices/stories/web/generated/model/example';
 import { ScenarioEdits, type ScenarioData } from '@practices/stories/web/generated/model/scenario';
 import { StepEdits, type StepData } from '@practices/stories/web/generated/model/step';
-import { isNewEntry, onRoot, removedOn, renamedOn, sentOn } from '@cdd/harness/graph/root-shown-whole';
+import { isNewEntry, onRoot, removedOn, renamedOn, sentOn, type PageEdit } from '@cdd/harness/graph/root-shown-whole';
 import { reorderHandlers } from '@cdd/harness/graph/sibling-drag';
-import { useOnMap, type Edit } from '@practices/stories/web/story-map-shown';
+import { useOnMap } from '@practices/stories/web/story-map-shown';
+import type { StoryMapClient } from '@practices/stories/web/story-map-client';
 import { NEW_NAMES, isOtherKeyword, newStep, stepsInOrder, type StepInOrder } from '@practices/stories/web/stories-on-the-map';
 
 import { RemoveButton } from './node-buttons';
@@ -20,14 +21,14 @@ import { exampleColumns } from './lanes';
 
 // A scenario on an opened story, drawn by ScenarioPanelShown: a dragged step reorders the steps of its scenario, and an
 // And or But line those chained onto its own step only, so each keeps a ref of its own.
-export function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit: Edit }) {
+export function ScenarioPanel({ scenario, edit }: { scenario: ScenarioData; edit: PageEdit<StoryMapClient> }) {
   const map = useOnMap();
   const stepDragRef = useRef<string | null>(null);
   const andDragRef = useRef<string | null>(null);
   const rowOf = ({ step, among, chained, ands }: StepInOrder): StepRowShown => ({
     key: step.read_path,
     drag: reorderHandlers(chained ? andDragRef : stepDragRef, step.read_path, () => among.map((s) => s.read_path), (ids) => edit(() => map.reorder(among, ids))),
-    line: <StepEditor step={step} chained={chained} />,
+    line: <StepEditor step={step} />,
     chained: ands.map(rowOf),
   });
   return (
@@ -52,9 +53,8 @@ function ScenarioHeaderControls({ scenario }: { scenario: ScenarioData }) {
 }
 
 // A step, drawn by StepLine: a keyword is saved through the step's edit_keyword as soon as it is picked, the text
-// through its rename when the field is left or Enter pressed. chained: an And or But line chained onto a step, rather
-// than a step of its scenario.
-function StepEditor({ step }: { step: StepData; chained: boolean }) {
+// through its rename when the field is left or Enter pressed.
+function StepEditor({ step }: { step: StepData }) {
   const map = useOnMap();
   return (
     <StoriesNodeViewGenerated node={onRoot(map, step)} kind="step">{(edited) => {

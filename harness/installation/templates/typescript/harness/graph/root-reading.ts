@@ -15,7 +15,7 @@ import { EditsMadeElsewhere, type ChangesMadeHere, type GraphChangesJoined } fro
 // The page reads its root whole again this long after its last read answered, though no edit the graph's change log told
 // of named it: only for what the log never tells, the root's file changed by hand and, on a page with no file, another
 // session opened in the project. Every node edit, a chat's among them, reaches the page through the graph's following at
-// once: a read every two seconds asked for the whole story map, 1.11 MB on CDD's own repository, thirty times a minute.
+// once, so a read made every few seconds would ask for the whole root again and again for nothing.
 export const ROOT_READ_AGAIN_MILLISECONDS = 60_000;
 // How often a read owed for an edit made elsewhere looks again whether the page's own edits have answered.
 const READ_OWED_LOOKS_MILLISECONDS = 250;
