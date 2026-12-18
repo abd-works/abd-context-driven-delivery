@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { BrowserApi, CallingAgain, isUnanswered, namesARestart, type Reached, type Send } from '@cdd/cdd-browser-api';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BrowserApi, CallingAgain, isUnanswered, namesARestart, ReadInTurn, type Reached, type Send } from '@cdd/cdd-browser-api';
 
 // Card 5257b958bc64, B6: every page's api calls again a call the cdd server's restart left unanswered or refused, in one
 // place the template gives every app (BrowserApi, CallingAgain), where the Story UI and the guidance page each kept their
@@ -103,6 +103,89 @@ describe('A call a page sends through the base browser api', () => {
         throw new RangeError('a broken page');
       };
       await expect(new SaidApi(broken, EVERY_SECOND_FOR_THREE, []).post('/story/rename')).rejects.toThrow('a broken page');
+    });
+  });
+});
+
+// Card 17d7688e8ff0: the Story UI made about 150 reads of its whole map in 5 minutes while the server held them, at one
+// point 4 within 0.3 s, since each thing that wanted the map read it. A read a page makes again and again is made in turn.
+describe('A read a page makes again and again, in turn', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  // A read that answers once let go, counting each start.
+  const heldRead = () => {
+    const let_go: ((answered: boolean) => void)[] = [];
+    const read = () => new Promise<boolean>((answer) => let_go.push(answer));
+    return { read, let_go, get started() { return let_go.length; } };
+  };
+
+  describe('asked for three times while one is out', () => {
+    it('should make one more read, not three', async () => {
+      const held = heldRead();
+      const reads = new ReadInTurn(held.read, 60_000);
+      void reads.asked();
+      void reads.asked();
+      void reads.asked();
+      void reads.asked();
+      held.let_go[0]!(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(held.started).toBe(2);
+    });
+
+    it('should answer every one of the three by that one read', async () => {
+      const held = heldRead();
+      const reads = new ReadInTurn(held.read, 60_000);
+      void reads.asked();
+      const owed = [reads.asked(), reads.asked(), reads.asked()];
+      held.let_go[0]!(false);
+      await vi.advanceTimersByTimeAsync(0);
+      held.let_go[1]!(true);
+      expect(await Promise.all(owed)).toEqual([true, true, true]);
+    });
+  });
+
+  describe('whose read failed', () => {
+    it('should read again after 2 s, then after longer waits', async () => {
+      const started: number[] = [];
+      const reads = new ReadInTurn(async () => { started.push(Date.now()); return false; }, 60_000);
+      const start = Date.now();
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(2_000 + 4_000 + 8_000);
+      expect(started.map((at) => at - start)).toEqual([0, 2_000, 6_000, 14_000]);
+    });
+
+    it('should wait 2 s again once a read has answered and the next fails', async () => {
+      const answers = [false, false, true, false, false];
+      const started: number[] = [];
+      const reads = new ReadInTurn(async () => { started.push(Date.now()); return answers.shift() ?? true; }, 60_000);
+      const start = Date.now();
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(6_000 + 60_000 + 2_000);
+      expect(started.map((at) => at - start)).toEqual([0, 2_000, 6_000, 66_000, 68_000]);
+    });
+  });
+
+  describe('whose read answered', () => {
+    it('should read again only once the wait it was given has passed', async () => {
+      let started = 0;
+      const reads = new ReadInTurn(async () => { started += 1; return true; }, 60_000);
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(started).toBe(1);
+    });
+  });
+
+  describe('once stopped', () => {
+    it('should read no more', async () => {
+      let started = 0;
+      const reads = new ReadInTurn(async () => { started += 1; return false; }, 60_000);
+      void reads.asked();
+      await vi.advanceTimersByTimeAsync(0);
+      reads.stop();
+      await vi.advanceTimersByTimeAsync(120_000);
+      void reads.asked();
+      expect(started).toBe(1);
     });
   });
 });

@@ -46,6 +46,80 @@ export class CallingAgain {
   }
 }
 
+// The waits before a read that failed is made again, each longer, so a server that cannot answer yet is not asked
+// again and again; past the last, the read waits as long as after one that answered.
+export const READ_AGAIN_AFTER_FAILURES_MS = [2_000, 4_000, 8_000, 16_000, 32_000]
+
+// A read a page makes again and again, such as its whole story map: whatever asks for it, the following of the graph's
+// edits, a timer, a Retry or the page opening, one read is out at a time. A read asked for while one is out is owed, and
+// one read follows it however many asked, answering each of them. A read that failed is read again after the waits of
+// failedWaits, each longer; one that answered is read again after answeredWaitMs, unless something asks sooner. read
+// answers whether it brought what it reads; it shows its own failures and never throws.
+export class ReadInTurn {
+  private out: Promise<boolean> | null = null
+  // The read owed while one is out, and how to answer those who asked for it once it is made.
+  private owed: { read: Promise<boolean>; made: (read: Promise<boolean>) => void } | null = null
+  private failedInARow = 0
+  private next: ReturnType<typeof setTimeout> | null = null
+  private stopped = false
+
+  constructor(
+    private readonly read: () => Promise<boolean>,
+    private readonly answeredWaitMs: number,
+    private readonly failedWaits: (failedBefore: number) => number | null = CallingAgain.atWaits(READ_AGAIN_AFTER_FAILURES_MS),
+  ) {}
+
+  // Whether a read is out now.
+  get isOut(): boolean {
+    return this.out !== null
+  }
+
+  // The read that answers this ask: the one made now when none is out, else the one owed after it.
+  asked(): Promise<boolean> {
+    if (this.stopped) return Promise.resolve(false)
+    if (!this.out) return this.readNow()
+    if (!this.owed) {
+      let made: (read: Promise<boolean>) => void = () => {}
+      const read = new Promise<boolean>(answer => { made = owed => void owed.then(answer) })
+      this.owed = { read, made }
+    }
+    return this.owed.read
+  }
+
+  // Reads no more, as when the page that read is closed.
+  stop(): void {
+    this.stopped = true
+    if (this.next) clearTimeout(this.next)
+  }
+
+  private readNow(): Promise<boolean> {
+    if (this.next) clearTimeout(this.next)
+    this.next = null
+    const reading = this.read().then(answered => {
+      this.ended(answered)
+      return answered
+    })
+    this.out = reading
+    return reading
+  }
+
+  // The read out ended: the owed one is made at once, in the same turn, so no ask between finds none out; with none
+  // owed, the next is made after the wait the last read's answer gives.
+  private ended(answered: boolean): void {
+    this.out = null
+    this.failedInARow = answered ? 0 : this.failedInARow + 1
+    const owed = this.owed
+    this.owed = null
+    if (this.stopped) return void owed?.made(Promise.resolve(false))
+    if (owed) return void owed.made(this.readNow())
+    this.next = setTimeout(() => void this.asked(), this.waitAfterRead())
+  }
+
+  private waitAfterRead(): number {
+    return this.failedInARow ? this.failedWaits(this.failedInARow - 1) ?? this.answeredWaitMs : this.answeredWaitMs
+  }
+}
+
 // The base of every page's api: sends each call to the page's own server, naming the project the page is open on, and
 // sends it again as the page's CallingAgain says, through a cdd server restart. What the answer means, a result or a
 // failure shown, is each page's own.

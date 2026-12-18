@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { READ_AGAIN_AFTER_FAILURES_MS } from '@cdd/cdd-browser-api'
 import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { PROJECT_HEADER, type BatchEdit } from '@cdd/cdd-shared'
 import { blankExplorerEntryData, type BatchAnsweredData, type MadeInTreeData } from '@cdd/harness/graph/graph'
@@ -1398,6 +1399,36 @@ describe('A read begun before an edit and answered after it leaves the edit show
     await later(100)
     // The lane's drop place is named from the map drawn, not from the name field, which keeps what was typed.
     expect([reads, screen.queryAllByLabelText(`Drop inside ${SUB_EPIC_NAME}`).length, screen.queryAllByLabelText(`Drop inside ${RENAMED}`).length]).toEqual([2, 0, 1])
+  })
+})
+
+// Card 17d7688e8ff0: the Story UI made about 150 reads of its whole map in 5 minutes while the server held them, at one
+// point 4 within 0.3 s. Whatever asks for the map while a read is out, one more read follows it.
+describe('a Story UI page asked for its map three times while a read is out', () => {
+  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const json = (answer: unknown) => new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+
+  it('should make one more read, not three', async () => {
+    let reads = 0
+    let answerRead: () => void = () => {}
+    const readAnswered = new Promise<void>(resolve => { answerRead = resolve })
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path.endsWith('/cdd/progress')) return json([])
+      if (path.endsWith('/show')) return ++reads === 2 ? readAnswered.then(() => json(CHECKOUT_FLOW)) : json(CHECKOUT_FLOW)
+      return json(CHECKOUT_FLOW)
+    })
+    const followed = followingFaked()
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} following={followed.following} />)
+    await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
+    for (let told = 0; told < 4; told++) {
+      followed.edited()
+      await later(100)
+    }
+    answerRead()
+    await later(100)
+    expect(reads).toBe(3)
   })
 })
 
@@ -2811,7 +2842,10 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     }
   }
   const aReadLater = () => later(READ_EVERY_MS + 100)
-  const READ_EVERY_MS = 2_000
+  const READ_EVERY_MS = READ_AGAIN_AFTER_FAILURES_MS[0]!
+  // A read that failed twice is read again after a longer wait than the first (ReadInTurn), so a server that cannot
+  // answer yet is not asked every 2 s.
+  const aSecondFailedReadLater = () => later(READ_AGAIN_AFTER_FAILURES_MS[1]! + 100)
 
   // Fake timers alone, with no real time moving the clock: under load a clock moved by real time read the map once
   // more while the server was down, and the chat was told SERVER_DOWN twice (as Panel's describes, bab81bcef).
@@ -2847,7 +2881,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     followed.goneDown()
     await aReadLater()
     server.up = true
-    await aReadLater()
+    await aSecondFailedReadLater()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -2869,7 +2903,7 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
     await aReadLater()
     expect(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' })).toBeTruthy()
     server.up = true
-    await aReadLater()
+    await aSecondFailedReadLater()
     expect([screen.getAllByText('Open Story UI Side Panel From Chat Bar').length > 0, screen.queryByRole('alert')]).toEqual([true, null])
   })
 

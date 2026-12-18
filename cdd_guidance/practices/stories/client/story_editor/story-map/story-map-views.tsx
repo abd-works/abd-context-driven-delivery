@@ -9,6 +9,7 @@ import { EditsSentThrough, SavingView } from '@cdd/harness/graph/node-edits-view
 import { BEING_NAMED, isBeingNamed, NodeViewPartsFor, RefusedEntries, RefusedEntriesKeptBy, type NodeEdited, type NodeViewParts } from '@cdd/harness/graph/node-view';
 import { StoriesNodeViewGenerated } from '@practices/stories/web/generated/stories-node-view';
 
+import { ReadInTurn } from '@cdd/cdd-browser-api';
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { AddedButNotPlaced, StoryMapClient, type Answer } from './story-map-client';
 import { EnteredEdits, isNewEntry, onMap } from './story-map-entered-edits';
@@ -102,15 +103,14 @@ import {
   UnassignedLabel,
 } from '@practices/stories/web/story_ui';
 
-// The page reads its map whole again this often, though no edit the graph's change log tells of named it: only for what
-// the log never tells, a story-map file changed by hand and, on a page with no file, another session opened in the
-// project. Every node edit, a chat's among them, reaches the page through the graph's following at once (card
-// 17d7688e8ff0, B2): the read every two seconds it replaces asked for the whole map, 1.11 MB on this repository, thirty
-// times a minute, and each waited 30 s and was refused while other chats' edits held the graph.
+// The page reads its map whole again this long after its last read answered, though no edit the graph's change log told
+// of named it: only for what the log never tells, a story-map file changed by hand and, on a page with no file, another
+// session opened in the project. Every node edit, a chat's among them, reaches the page through the graph's following at
+// once (card 17d7688e8ff0, B2): the read every two seconds it replaces asked for the whole map, 1.11 MB on this
+// repository, thirty times a minute, and each waited 30 s and was refused while other chats' edits held the graph. A read
+// that failed, as when the cdd server was down or the map was catching up with edits, is read again after 2 s, then
+// after longer waits (ReadInTurn), so the map shows by itself once the server can answer.
 const READ_FOR_HAND_EDITS_MILLISECONDS = 60_000;
-// How soon the page reads again while it shows no map or its last read failed, as when the cdd server was down or the
-// map was catching up with edits, so the map shows by itself once the server can answer.
-const READ_AFTER_A_FAILURE_MILLISECONDS = 2_000;
 // How often a read owed for an edit made elsewhere looks again whether the page's own edits have answered.
 const READ_OWED_LOOKS_MILLISECONDS = 250;
 
@@ -170,10 +170,11 @@ interface StoryMapPageCalls {
 
 // The map the page shows, read when the page opens, again once the graph's following tells of an edit of a Stories node
 // the page did not draw itself (StoryMapClient.madeHere), and again READ_FOR_HAND_EDITS_MILLISECONDS after the last read
-// that answered for what the change log never tells, or READ_AFTER_A_FAILURE_MILLISECONDS after one that failed; never while an edit is under way or the last read has not answered: a read owed meanwhile is
-// read once they end, and a slow read is never joined by another, which would only wait behind it. A read of the file
-// already shown is taken on by the client the views hold. A read that fails shows its failure, which Retry reads again
-// for; the next read that answers takes it away and tells the page the server answers again.
+// that answered for what the change log never tells, or after a growing wait after one that failed. Every read is made in
+// turn (ReadInTurn): one is out at a time, one asked for meanwhile is owed and one follows however many asked, and none
+// starts while an edit is under way. A read of the file already shown is taken on by the client the views hold. A read
+// that fails shows its failure, which Retry reads again for; the next read that answers takes it away and tells the page
+// the server answers again.
 function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, following: ChangesFollowing | null) {
   const [client, setClient] = useState<StoryMapClient | null>(null);
   const [failedRead, setFailedRead] = useState<string | null>(null);
@@ -182,69 +183,82 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
   useEffect(() => {
     const { api, failures, editing, refusal, serverAnswered } = calls;
     let stopped = false;
-    let reading = false;
     let held: StoryMapClient | null = null;
     let failed: string | null = null;
-    // When the last read answered with a map; none while no read has, or since the last read failed.
-    let answeredAt: number | null = null;
+    // Whether the last read answered with a map; false while no read has, or since the last read failed.
+    let hasAnswered = false;
+    // What the next read is for, as its failure says: what asked for it last, or the page's own wait when nothing did.
+    let doing: string | null = null;
     const failedWith = (failure: string | null) => { failed = failure; setFailedRead(failure); };
     const answered = () => {
-      answeredAt = Date.now();
+      hasAnswered = true;
       if (failed && failures.shown === failed) failures.dismiss();
       if (failed) failedWith(null);
       serverAnswered.current();
     };
     // Each read is numbered as it starts and read by a client of its own, so one begun before an edit and answered
     // after it is dropped rather than drawn over the edit's answer (StoryMapClient.takeOn).
-    const readOnce = async () => {
+    const readOnce = async (): Promise<boolean> => {
       refusal.current = null;
       const started = held?.readStarting();
       const next = file ? await new StoryMapClient(api, null, file).show() : await StoryMapClient.inOpenSession(api);
-      if (stopped) return;
+      if (stopped) return false;
       setCatchingUp(api.catchingUp);
       if (!next) {
-        answeredAt = null;
-        return void (refusal.current && failedWith(refusal.current));
+        hasAnswered = false;
+        if (refusal.current) failedWith(refusal.current);
+        return false;
       }
       answered();
       followed(next);
-      if (held && held.file === next.file) return void held.takeOn(next, started);
-      held = next;
-      setClient(next);
+      if (held && held.file === next.file) held.takeOn(next, started);
+      else {
+        held = next;
+        setClient(next);
+      }
+      return true;
     };
-    const read = async () => {
-      if (editing.current || reading) return;
-      reading = true;
-      try { await readOnce(); } finally { reading = false; }
+    const readReporting = async (): Promise<boolean> => {
+      while (editing.current && !stopped) await new Promise((resume) => setTimeout(resume, READ_OWED_LOOKS_MILLISECONDS));
+      const context = doing ?? (hasAnswered ? 'Reading the story map again for a file changed by hand' : 'Reading the story map again after a read that failed');
+      doing = null;
+      try {
+        return await readOnce();
+      } catch (thrown) {
+        hasAnswered = false;
+        failures.failWith(thrown, context);
+        failedWith(failures.shown);
+        return false;
+      }
     };
-    const readReporting = (context: string) => read().catch((thrown: unknown) => {
-      answeredAt = null;
-      failures.failWith(thrown, context);
-      failedWith(failures.shown);
-    });
-    // The edits the graph's following told of, looked at once the page's own edits and reads have answered, so an edit
-    // of the page's own is known by its answer's positions before it is taken for one made elsewhere.
+    const reads = new ReadInTurn(readReporting, READ_FOR_HAND_EDITS_MILLISECONDS);
+    const readFor = (context: string): Promise<boolean> => {
+      doing = context;
+      return reads.asked();
+    };
+    // The edits the graph's following told of, looked at once the page's own edits have answered, so an edit of the
+    // page's own is known by its answer's positions before it is taken for one made elsewhere.
     let told: { changed: ChangedNodeData[] | null; span: ChangesSpan | null }[] = [];
     let looking: ReturnType<typeof setTimeout> | null = null;
     const lookedAtTold = () => {
       looking = null;
       if (stopped) return;
-      if (editing.current || reading || held?.isSavingAny) return void (looking = setTimeout(lookedAtTold, READ_OWED_LOOKS_MILLISECONDS));
+      if (editing.current || held?.isSavingAny) return void (looking = setTimeout(lookedAtTold, READ_OWED_LOOKS_MILLISECONDS));
       const map = held;
       const elsewhere = told.filter(({ changed, span }) => !changed || !span || (map !== null && !map.madeHere.holdsAll(span) && changed.some(node => node.practice === map.shown.practice)));
       told = [];
-      if (elsewhere.length) void readReporting('Reading the story map again after an edit made elsewhere');
+      if (elsewhere.length) void readFor('Reading the story map again after an edit made elsewhere');
     };
     const shown: ChangesShown<ChangedNodeData> = {
       changedAt: async (changed, span) => { told.push({ changed, span }); looking ??= setTimeout(lookedAtTold, 0); },
       rootsChanged: async () => { told.push({ changed: null, span: null }); looking ??= setTimeout(lookedAtTold, 0); },
     };
     // The following's call held open failed, as when the cdd server went down: the map is read at once, so the page
-    // shows the failure a read meets, with Retry, and reads again soon until it answers; a read that answers leaves the
+    // shows the failure a read meets, with Retry, and reads again until it answers; a read that answers leaves the
     // following's own failure to be told.
-    const followingFailed = (reason: string, doing: string) => {
-      answeredAt = null;
-      void readReporting(doing).then(() => { if (answeredAt !== null) failures.fail(reason, doing); });
+    const followingFailed = (reason: string, doingThen: string) => {
+      hasAnswered = false;
+      void readFor(doingThen).then((isRead) => { if (isRead) failures.fail(reason, doingThen); });
     };
     // The graph's following of the session the map shown is in, joined once the map is read and joined again for
     // another session's map.
@@ -255,15 +269,11 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls, follo
       joined?.leave();
       joined = { session, ...following(api, session, followingFailed).join(shown) };
     };
-    void readReporting('Opening the story map in the Story UI');
-    readAgain.current = () => void readReporting('Reading the story map again from Retry');
-    const timer = setInterval(() => {
-      if (answeredAt === null) void readReporting('Reading the story map again after a read that failed');
-      else if (Date.now() - answeredAt >= READ_FOR_HAND_EDITS_MILLISECONDS) void readReporting('Reading the story map again for a file changed by hand');
-    }, READ_AFTER_A_FAILURE_MILLISECONDS);
+    void readFor('Opening the story map in the Story UI');
+    readAgain.current = () => void readFor('Reading the story map again from Retry');
     return () => {
       stopped = true;
-      clearInterval(timer);
+      reads.stop();
       if (looking) clearTimeout(looking);
       joined?.leave();
     };
