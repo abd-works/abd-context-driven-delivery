@@ -6,7 +6,7 @@
   "worktree": "C:\\dev\\abd-cdd-graph-fixes",
   "practices": {
     "stories": {
-      "enabled": true,
+      "enabled": false,
       "fidelities": {
         "story_map": {
           "formats": [
@@ -71,7 +71,7 @@
     }
   },
   "guidance": {
-    "version": 144,
+    "version": 145,
     "stages": [
       "discovery",
       "specification"
