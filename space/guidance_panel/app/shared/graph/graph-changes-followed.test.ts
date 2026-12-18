@@ -92,7 +92,7 @@ function sessionGiven(answers: GraphChangesData[], asked: number[]): () => Sessi
 }
 
 // The pane, recording what it was told.
-function shownRecorded(told: string[]): ChangesShown {
+function shownRecorded(told: string[]): ChangesShown<ChangedNodeData> {
   return {
     changedAt: async (nodes) => void told.push(nodes.map((node) => node.path).join(',')),
     rootsChanged: async () => void told.push('roots'),

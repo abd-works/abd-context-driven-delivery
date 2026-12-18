@@ -65,7 +65,7 @@ function treeWanting(reads: FakeReads, want: { current: TreeReadWith | null }) {
   let shown = ExplorerTrees.NONE;
   const whole = { count: 0 };
   const drawn = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (trees) => void (shown = trees), carryFirstIds);
-  const tree: NodeTree = new NodeTree(drawn, () => shown, () => reads, () => undefined, 'the tree', async () => { whole.count += 1; await tree.readWanted(); });
+  const tree: NodeTree<ChangedNodeData> = new NodeTree<ChangedNodeData>(drawn, () => shown, () => reads, () => undefined, 'the tree', async () => { whole.count += 1; await tree.readWanted(); });
   tree.wantedBy(() => want.current);
   return { tree, whole };
 }
@@ -219,7 +219,7 @@ describe('a tree of nodes the base reads (NodeTree)', () => {
           tree.owesTrees();
         }
       }, carryFirstIds);
-      const tree: NodeTree = new NodeTree(drawn, () => shown, () => reads, () => undefined, 'the tree', async () => {
+      const tree: NodeTree<ChangedNodeData> = new NodeTree<ChangedNodeData>(drawn, () => shown, () => reads, () => undefined, 'the tree', async () => {
         if (want.current) await tree.readWanted();
       });
       tree.wantedBy(() => want.current);

@@ -6,7 +6,11 @@ import type { ExplorerEntryData } from './graph';
 import type { DrawnEdits, NodePlaces } from './drawn-edits';
 import { ExplorerTrees } from './explorer-trees';
 import type { ChangesShown } from './graph-changes-followed';
-import type { ChangedNodeData } from '../../space/session/session';
+
+// A node an edit changed, as the tree needs it: its practice, the path it stood at and the path it stands at now, null
+// once removed. The app gives the type its session answers (the session's ChangedNodeData), so the base names nothing of
+// the session.
+export type NodeChanged = { practice: string; path: string; path_after: string | null };
 
 // The reads of the session's graph a tree makes: its roots for the files listed, kept to a filter, one node's branch for
 // the same files and filter, null when the graph no longer holds that node, and how many violations each node counts.
@@ -45,7 +49,7 @@ export function treesAnswered(answer: unknown): TreeReadSaid {
 // answer. A branch is read the first time its node opens. An edit of the graph reads again only the entries it changed,
 // each in place, and an entry the graph no longer holds has the entry above it read again; the trees are read whole
 // only once no entry above it is held either.
-export class NodeTree implements ChangesShown {
+export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Changed> {
   #shown: TreeReadWith | null = null;
   // The entries whose read again after an edit failed: each is read again at the next edit, until a read of it answers
   // or the trees are read whole, and each entry's run of failures is told once.
@@ -246,7 +250,7 @@ export class NodeTree implements ChangesShown {
 
   // Reads again the entries that show the nodes an edit changed, with every entry whose read again failed before: an
   // entry open stays open, so the tree keeps its open entries and where it is scrolled to.
-  async changedAt(changed: ChangedNodeData[]): Promise<void> {
+  async changedAt(changed: Changed[]): Promise<void> {
     const stale = [...this.#stale].filter((nodeId) => this.trees.nodeOf(nodeId));
     await this.#readEachAgain([...entriesToReadAgain(this.trees, changed, this.drawn.places), ...stale]);
   }
@@ -306,7 +310,7 @@ export class NodeTree implements ChangesShown {
 // practice, the practice's root. An entry the trees do not show needs no read, since the tree reads it when it is
 // opened. Each entry is found by its practice and its path as the page's record of places names it now, only where it is
 // placed under its parent, never where a relationship shows it.
-export function entriesToReadAgain(trees: ExplorerTrees, changed: ChangedNodeData[], places: NodePlaces): string[] {
+export function entriesToReadAgain(trees: ExplorerTrees, changed: NodeChanged[], places: NodePlaces): string[] {
   const found = new Set<string>();
   for (const node of changed) {
     for (const path of pathsToReadAgain(node)) {
@@ -340,7 +344,7 @@ function rootOf(entries: ExplorerEntryData[], practice: string): ExplorerEntryDa
   return entries.find((entry) => !entry.edge && entry.node.practice === practice) ?? null;
 }
 
-function pathsToReadAgain({ path, path_after }: ChangedNodeData): string[] {
+function pathsToReadAgain({ path, path_after }: NodeChanged): string[] {
   if (path_after === path) return [path];
   const above = [parentOf(path)];
   return path_after === null ? above : [...above, parentOf(path_after)];

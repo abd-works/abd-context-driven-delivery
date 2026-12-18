@@ -28,7 +28,7 @@ interface ExplorerFilterState {
   saving: Held<Saving>;
   drawn: DrawnEdits<ExplorerTrees>;
   // The trees as the base reads them: whole on opening, a branch when opened, only what an edit changed after it.
-  tree: NodeTree;
+  tree: NodeTree<ChangedNodeData>;
   // The panel's filter as one text.
   panelFilter: MutableRefObject<string>;
   // The session and the files the page has now.
@@ -43,14 +43,14 @@ interface ExplorerFilterState {
 
 // The trees the pane keeps and the filter they are read with: what the guidance panel has chosen, its only filter (the
 // person, 2026-12-15: "you can kill this we dont need connectors any more").
-export class ExplorerFilter implements ChangesShown {
+export class ExplorerFilter implements ChangesShown<ChangedNodeData> {
   constructor(private readonly state: ExplorerFilterState) {
     state.tree.wantedBy(() => this.#readFor);
   }
 
   // The trees as the base reads them, and decides when: whole on opening and for a filter they do not hold, a branch
   // when opened, only what an edit changed after it, the counts once the trees out land.
-  get tree(): NodeTree {
+  get tree(): NodeTree<ChangedNodeData> {
     return this.state.tree;
   }
 
@@ -181,9 +181,9 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   useEffect(() => trees.joined(), [trees]);
   const practices = useRef<string[] | null>(null);
   practices.current = practicesOn;
-  const tree = useRef<NodeTree | null>(null);
+  const tree = useRef<NodeTree<ChangedNodeData> | null>(null);
   const showAgain = useRef<() => Promise<void>>(async () => undefined);
-  tree.current ??= new NodeTree(trees, () => treesNow.current, () => sourceNow.current.session, (reason, doing) => failures.fail(reason, doing), "the Graph app's tree", () => showAgain.current());
+  tree.current ??= new NodeTree<ChangedNodeData>(trees, () => treesNow.current, () => sourceNow.current.session, (reason, doing) => failures.fail(reason, doing), "the Graph app's tree", () => showAgain.current());
   const filter = new ExplorerFilter({
     treesNow,
     saving,

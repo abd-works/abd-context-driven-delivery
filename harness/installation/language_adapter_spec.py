@@ -791,6 +791,15 @@ with description("a language adapter"):
             with it("should write no practice's file into the install, which keeps the files every practice shares"):
                 expect([(self.install_root / "practices").exists(), (self.install_root / "harness/graph/node-view.tsx").is_file()]).to(equal([False, True]))
 
+            with it("should import nothing of space into the base every practice shares, which takes what an app's objects answer as type parameters"):
+                naming_space = sorted(
+                    f"{path.name}: {line.strip()}"
+                    for path in self.graph_folder.glob("*.ts*")
+                    for line in path.read_text(encoding="utf-8").splitlines()
+                    if line.startswith("import") and "space/" in line
+                )
+                expect(naming_space).to(equal([]))
+
             with it("should reach the install's shared files from a practice's classes through the install's alias"):
                 expect([
                     "import type { CddConnection } from '@cdd/cdd-connection'" in self.epic_classes,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
-import type { SessionClientGenerated } from '@cdd/space/session/session';
+import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import type { PageSending } from '@cdd/harness/graph/drawn-edits';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useGraphLoad } from './explorer/graph-load';
@@ -35,7 +35,7 @@ import { api, sync } from './graph/graph-page';
 // onAskPanelAgain asks the guidance panel for what it has not answered, which Retry does once the pane stopped waiting for
 // it; why the panel did not answer shows on the guidance panel's error icon, never in this pane.
 // onOpenViolations opens a practice's violations in the right panel, as a press on a count in the tree asks.
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, edits, changes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; edits: PageSending<ExplorerTrees>; changes: GraphChangesFollowed; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesCounted = '', rulesShownOf, nodes, edits, changes, session, paths, isListingFiles = false, onAskPanelAgain = () => undefined, onOpenViolations }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesCounted?: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; edits: PageSending<ExplorerTrees>; changes: GraphChangesFollowed<ChangedNodeData>; session: SessionClientGenerated; paths: string[]; isListingFiles?: boolean; onAskPanelAgain?: () => void; onOpenViolations?: (practice: string) => void }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const practices = practicesOn === null ? null : practicesOn.split(',').filter(Boolean);

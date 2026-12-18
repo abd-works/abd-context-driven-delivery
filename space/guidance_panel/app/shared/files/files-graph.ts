@@ -49,7 +49,7 @@ export function ruleTitleOf(rule: RuleOnNodeData): string {
 // on them, each branch a person opens is read into them, and an edit, such as a node removed, is drawn on them at once
 // and said Saving, Saved or Not saved. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
 // the chat chosen for messages. Everything it shows is the session's answer, held in the store.
-export class FilesGraph implements ChangesShown {
+export class FilesGraph implements ChangesShown<ChangedNodeData> {
   // How many times the page changed the session's areas, which the session narrows its graph's trees to.
   private areaChanges = 0
   // The patterns the panel has on, which the session lays over its graph.
@@ -59,7 +59,7 @@ export class FilesGraph implements ChangesShown {
   readonly edits: DrawnEdits<ExplorerTrees>
   // The trees as the base reads them: whole when the list's files or filter change, a branch when opened, and only the
   // entries an edit of the graph changed after it (NodeTree).
-  readonly tree: NodeTree
+  readonly tree: NodeTree<ChangedNodeData>
   // The trees shown now, with every edit sent since drawn on them.
   private treesNow = ExplorerTrees.NONE
   // While the graph list is hidden: the page's following of the graph's changes, joined only to mark the list to read
@@ -76,14 +76,14 @@ export class FilesGraph implements ChangesShown {
     private readonly showLines: (selected: SelectedNode[]) => Promise<void>,
     private readonly fixSending: FixSendingClientGenerated,
     page: PageSending<ExplorerTrees>,
-    private readonly changes: GraphChangesFollowed,
+    private readonly changes: GraphChangesFollowed<ChangedNodeData>,
   ) {
     this.edits = new DrawnEdits<ExplorerTrees>(ExplorerTrees.NONE, (shown, saving) => {
       this.treesNow = shown
       this.store.change(({ graph }) => ({ graph: { ...graph, trees: shown.entries, saving } }))
     }, undefined, page)
     const failed = (reason: string, doing: string) => this.notices.fail(`The Files app did not read the session's graph: ${reason}`, doing, { kind: 'graph_view' })
-    this.tree = new NodeTree(this.edits, () => this.treesNow, () => this.session, failed, 'the Files app graph view', () => this.readWholeAgain())
+    this.tree = new NodeTree<ChangedNodeData>(this.edits, () => this.treesNow, () => this.session, failed, 'the Files app graph view', () => this.readWholeAgain())
   }
 
   // The files the graph is read for: those the bar lists that are there to read.

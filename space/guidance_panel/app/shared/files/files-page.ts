@@ -4,7 +4,7 @@ import { RefusedEntries } from '@cdd/harness/graph/node-view'
 import { GraphChangesFollowed } from '@cdd/harness/graph/graph-changes-followed'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
-import { SessionClientGenerated, type FileEntryData, type SessionFileData } from '@cdd/space/session/session'
+import { SessionClientGenerated, type ChangedNodeData, type FileEntryData, type SessionFileData } from '@cdd/space/session/session'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '../source/source-callouts'
@@ -69,7 +69,7 @@ export class FilesPage {
   readonly refusedEntries = new RefusedEntries()
   // The page's one following of the session's graph (session.graph_changes_after), which every pane showing nodes joins,
   // so a node a chat edits changes in each pane showing it through one call held open.
-  readonly changes: GraphChangesFollowed
+  readonly changes: GraphChangesFollowed<ChangedNodeData>
   readonly graph: FilesGraph
   // The nodes a person chose in any pane, which the Content Viewer shows in place of a whole file.
   readonly nodes: ChosenNodes
