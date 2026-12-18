@@ -137,7 +137,7 @@ Found on 2026-11-19 (exploratory testing, pixel-02): git writes such a name in q
 
 #### Scenario: Say so when the project folder the link names is not there
 
-Found on 2026-11-19 (exploratory testing, pixel-04): the page said the cdd server was not connected because `python.exe` was not found, which sent the person to repair a Python and a cdd server that were both fine. Acceptance tests: `panel/apps/guidance_panel/server/cdd-connection.spec.ts` for the guidance page's connection; `open-files-in-files-app.story.ui_e2e_spec.py` for the page.
+Found on 2026-11-19 (exploratory testing, pixel-04): the page said the cdd server was not connected because `python.exe` was not found, which sent the person to repair a Python and a cdd server that were both fine. Acceptance tests: `harness/installation/templates/typescript/cdd-connection.spec.ts` for the guidance page's connection; `open-files-in-files-app.story.ui_e2e_spec.py` for the page.
 
 *Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets)'s link names a project folder that is not there, such as a ticket's worktree removed while its Files tab stayed open
 *When* the Files app opens
