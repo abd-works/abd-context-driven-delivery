@@ -424,26 +424,19 @@ globs: "**/*.py,**/*-views.tsx,**/*-adapter.ts,**/*-routes.ts,**/cdd-connection*
 
 Whenever you create, alter, or delete a Python domain class, an operation an agent or an app calls, or TypeScript that reaches a domain class through its MCP tools. Follow these rules.
 
+These rules are the ones a judge, a scan of the code or the running system decides. What a node holds and links to, such as a toolset named after its domain class, one MCP tool for each published operation, and generated classes nobody writes by hand, is stated once in the pattern's schemas (`practices/*/model/schema.yaml`) and checked there, so it is not repeated as a rule. Each rule below is listed in the schema under the node types it judges.
+
 ### The domain class
 
 - **`domain-lives-in-python`** — Put every rule and decision in the Python domain class: what a state means, whether an action is allowed, what comes next. A rule written in TypeScript is lost to the agent's MCP tools, the skills, the commands and every other app.
-- **`tool-matches-the-object`** — Name the toolset after the Python object it acts on, so the tool reads `session.choose_workpath` or `ticket.move_next`. A toolset named after a pane or a view gathers several domain objects' operations into one class.
-- **`share-operations-through-a-hosted-only-base`** — Put an operation two domain classes share on a base annotated `@hosted_only`, so each subclass publishes it under its own toolset. A base the server is given as a toolset of its own stops the server from starting, and a copy of the operation in each subclass is fixed in one and left broken in the other.
 
 ### Publishing
 
-- **`publish-what-is-called`** — Annotate every operation that an app, a Claude Code mod or a chat calls with `@mcp` as well as `@agent_tool`. Without `@mcp` the server never serves the tool, and the unit specs still pass.
 - **`tool-stays-thin`** — A tool finds the domain object, calls one operation, and returns the object it answers with. Logic in a tool cannot be reached by Python that calls the domain class directly.
-- **`one-line-to-the-domain`** — One adapter operation reaches one MCP tool, which calls one domain operation. Work spanning several calls belongs in one domain operation, so an agent and a person get the same result.
-- **`same-verb-across-layers`** — Use the same verb and noun from app to Python: `chooseWorkpath`, `/session/:session/choose-workpath`, `session.choose_workpath`, `Session.choose_workpath`. A reader can then follow an action by searching one word.
 
 ### The generated TypeScript
 
-- **`annotate-what-typescript-reads`** — Annotate each property the generated TypeScript reads with `@data_field`, and give each published operation the domain class it returns as its return type. A plain `dict[str, Any]` generates an open record, which the compiler cannot check.
-- **`generated-is-never-edited`** — Never edit a generated file or an installed one. Change the Python and install again, because the next install generates the file again and the edit is gone.
-- **`adapter-is-generated`** — Let the installer install `CddConnection` and generate each domain object's model, client, routes, adapter and edits, and never write one by hand. A hand-kept copy drifts from the Python, and the compiler then checks the wrong thing.
 - **`one-class-per-object`** — Reach each domain object only through its own generated client and adapter, which call only that toolset's MCP tools. Code that calls a tool by its name, or posts to a route by hand, skips the typed operation and hides which domain object owns it.
-- **`compose-the-generated-client`** — A hand-written class may sub-type a generated client, wrap one, or both. What every caller needs belongs on the Python domain class, where the next install generates it into the client; the hand-written class holds only the UI logic the generator cannot produce.
 - **`views-start-from-the-generated-view`** — Build a practice presentation or an app's view on the generated view, and never ship the generated view as the app itself. It knows the domain object's data fields and operations but nothing about the pane it is drawn in.
 
 ### State and edits

@@ -67,6 +67,8 @@ cddDomainClass:
     - languageAdapter is the language its @language_adapter names, such as typescript; none for a class no other language reads
     - identity lists what names one object, as @identity writes it, such as session_file
     - generates is empty unless languageAdapter is given
+  rules:
+    - domain-lives-in-python
 
 cddSharedBase:
   # recognised by: a Python class annotated @hosted_only that holds an operation annotated @mcp
@@ -106,6 +108,10 @@ cddAgenticOperation:
     - annotations lists each annotation written on it, such as @mcp, @agent_tool, @edits, @long_call
     - an operation annotated @agent_tool and not @mcp is served by no server; without @agent_tool it is plain Python
     - changes is each data field @edits names; an operation that names none is offered as a form
+  rules:
+    - tool-stays-thin
+    - calls-answer-in-ten-seconds
+    - report-progress-on-long-calls
 
 cddAgenticInstructions:
   # recognised by: an operation annotated @agent_instructions
@@ -181,6 +187,8 @@ cddGeneratedModel:
   - extendedBy: cddGeneratedAdapter | cddGeneratedClient [2]    # owns: the two classes that take it as base class, one for the server, one for the browser
   where:
     - it holds the class's data fields typed for TypeScript, and no decision
+  rules:
+    - domain-lives-in-python
 
 cddGeneratedAdapter:
   # recognised by: the class {Object}Adapter, which extends {Object}; it runs on the app's server
@@ -258,6 +266,8 @@ cddGeneratedView:
   - drawnBy: cddAppPage [0..*]    # link: the app pages that place it in a pane; the other end of draws
   where:
     - it reads the domain object first, once, then draws each data field and offers each operation
+  rules:
+    - edits-go-through-operations
 
 # ---- written by hand only when needed, each under the generated node it extends or wraps
 
@@ -303,6 +313,9 @@ cddHandWrittenView:
   where:
     - it holds drawing the generator cannot produce and several apps need, written once
     - an app draws it in place of the generated view it wraps
+  rules:
+    - views-start-from-the-generated-view
+    - edits-go-through-operations
 
 # ---- written by hand as templates, installed beside the generated files
 
@@ -337,6 +350,8 @@ cddApp:
     - it holds a page and where the page's panes sit
     - an app opened on its own holds one server; an app shown only as a pane of another app holds none, and its routes are served by the server of the app that shows it
     - it holds no state of a domain object and decides nothing about one
+  rules:
+    - views-start-from-the-generated-view
 
 cddAppRoot:
   # recognised by: the class of a cddApp that instantiates a cddGeneratedClient or a cddHandWrittenClient, such as
@@ -350,6 +365,10 @@ cddAppRoot:
     - it instantiates one client object for each domain object the app shows and hands each to the page
     - it holds no state of a domain object: what it shows it reads from a client
     - it names no MCP tool and no route
+  rules:
+    - domain-lives-in-python
+    - one-class-per-object
+    - state-lives-behind-the-tool
 
 cddAppPage:
   # recognised by: the function component of a cddApp that draws a cddGeneratedView or a cddHandWrittenView, such as
@@ -364,6 +383,11 @@ cddAppPage:
     - it calls no operation that reads a domain object, since the view reads
     - it keeps no copy of a domain object's data
     - it names no MCP tool and no route
+  rules:
+    - domain-lives-in-python
+    - one-class-per-object
+    - state-lives-behind-the-tool
+    - fail-loud-on-mcp
 
 cddAppServer:
   # recognised by: the function of a cddApp that answers a request by running a route, and the constant that lists
@@ -380,6 +404,8 @@ cddAppServer:
     - it serves the generated routes of every domain object its app and the app's panes show
     - it answers each route by running it with the CddConnection of the request's project
     - it writes no route of its own for a domain object and names no MCP tool
+  rules:
+    - one-class-per-object
 
 # ---- what publishes and generates the others
 
