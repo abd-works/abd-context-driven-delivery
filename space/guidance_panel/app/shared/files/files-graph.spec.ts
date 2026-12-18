@@ -527,6 +527,83 @@ describe("Share The Knowledge Graph's Tree", () => {
       expect([page.state.graph.saving.state, said.some(saving => saving.state === 'saving')]).toEqual(['saving', false])
     })
   })
+
+  // Card 17d7688e8ff0, step 6: the list shows its nodes whenever the File Explorer is on, whatever the Knowledge Graph's
+  // pane does.
+  describe("with checkout-flow's graph list shown and the Knowledge Graph's pane turned off from the start", () => {
+    it('should show the nodes of the files listed', async () => {
+      const { page, stop } = await showingGraph()
+      stop()
+      expect(treeNames(page)).toEqual(['Stories', 'Clean Engineering'])
+    })
+  })
+
+  describe("with checkout-flow's graph list shown beside a Knowledge Graph turned off later", () => {
+    it('should still show the nodes of the files listed, reading them no more', async () => {
+      const server = new FakeFilesServer()
+      const page = pageOf(server, 'checkout-flow', LINK)
+      // The Knowledge Graph wants nothing while the page lists no file, as its pane does.
+      const joined = page.tree.joinedBy({ wanted: () => (page.graph.paths.length ? { filter: { types: ['Epic'] }, paths: page.graph.paths, answeredFor: '' } : null), readsWhole: async reading => void (await reading) })
+      const stop = openedInPanel(page)
+      await settled()
+      page.showScope('session')
+      page.fileBar.show('graph')
+      await settled()
+      page.tree.wantChecked()
+      await settled()
+      const readBefore = server.posted('/graph-trees').length
+      joined.leave()
+      page.graph.checked()
+      await settled()
+      stop()
+      expect([treeNames(page), server.posted('/graph-trees').length - readBefore]).toEqual([['Stories', 'Clean Engineering'], 0])
+    })
+  })
+
+  describe("with checkout-flow's graph list shown beside a Knowledge Graph whose guidance panel has not answered", () => {
+    // The Knowledge Graph's pane while the guidance panel has not read its practices or patterns, or failed to: it wants
+    // nothing, until wants says what it wants.
+    const waitingKnowledgeGraph = (page: FilesPage, wants: { now: Record<string, unknown> | null }) => page.tree.joinedBy({
+      wanted: () => (wants.now ? { filter: wants.now, paths: page.graph.paths, answeredFor: '' } : null),
+      readsWhole: async reading => void (await reading),
+    })
+
+    it('should show the nodes of the files listed', async () => {
+      const page = pageOf(new FakeFilesServer(), 'checkout-flow', LINK)
+      const joined = waitingKnowledgeGraph(page, { now: null })
+      const stop = openedInPanel(page)
+      await settled()
+      page.showScope('session')
+      page.fileBar.show('graph')
+      await settled()
+      page.tree.wantChecked()
+      await settled()
+      stop()
+      joined.leave()
+      expect(treeNames(page)).toEqual(['Stories', 'Clean Engineering'])
+    })
+
+    it('should read the trees no second time once the Knowledge Graph wants what the list holds', async () => {
+      const server = new FakeFilesServer()
+      const page = pageOf(server, 'checkout-flow', LINK)
+      const wants: { now: Record<string, unknown> | null } = { now: null }
+      const joined = waitingKnowledgeGraph(page, wants)
+      const stop = openedInPanel(page)
+      await settled()
+      page.showScope('session')
+      page.fileBar.show('graph')
+      await settled()
+      page.tree.wantChecked()
+      await settled()
+      wants.now = { types: ['Epic'] }
+      page.tree.wantChecked()
+      await settled()
+      const isOnPageTree = page.graph.tree === page.tree
+      stop()
+      joined.leave()
+      expect([server.posted('/graph-trees').length, isOnPageTree,page.tree.trees.entries.length > 0, treeNames(page)]).toEqual([1, true, true, ['Stories', 'Clean Engineering']])
+    })
+  })
 })
 
 describe('Read The Graph Again For Its Patterns', () => {

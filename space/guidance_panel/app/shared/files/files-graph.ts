@@ -147,12 +147,10 @@ export class FilesGraph {
     this.store.change(({ graph }) => ({ graph: { ...graph, trees: trees.entries, saving } }))
   }
 
-  // The list moved to the tree it shows now: the trees that tree holds show at once, none while it waits on the
-  // Knowledge Graph's want.
+  // The list moved to the tree it shows now: the trees that tree holds show at once.
   private showSide(side: TreeSide): void {
     if (side === 'page') return this.showTrees(this.pageTree.trees, this.said.saving)
-    if (side === 'own') return this.showTrees(this.own.trees, this.own.drawn.saving)
-    this.showTrees(ExplorerTrees.NONE, this.own.drawn.saving)
+    this.showTrees(this.own.trees, this.own.drawn.saving)
   }
 
   // Says the base the list's want may have changed, such as the patterns set as the page drew them.

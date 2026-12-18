@@ -60,9 +60,9 @@ export interface TreePane {
 }
 
 // Which tree a pane that may share the page's tree shows (NodeTree.sharedBy): the page's, while its want differs from
-// the want of the panes joined there by node types alone; its own, while it differs beside them; none yet, while a pane
-// joined there wants nothing yet, since that pane's want decides.
-export type TreeSide = 'page' | 'own' | 'waiting';
+// the want of the panes joined there by node types alone; its own, while it differs beside them, while a pane joined
+// there wants nothing yet, and while its own holds or reads the trees the page's takes from it once they land.
+export type TreeSide = 'page' | 'own';
 
 // A pane joined to the page's tree as one that may share it (NodeTree.sharedBy): the tree it shows now, which side that
 // is, its check of what it wants, and its leaving.
@@ -73,8 +73,9 @@ export interface TreeShared<Changed extends NodeChanged> {
   leave(): void;
 }
 
-// A pane that may share the page's tree, with its own tree and where it stands.
-type Guest<Changed extends NodeChanged> = { pane: TreePane; own: NodeTree<Changed>; side: TreeSide; told: (side: TreeSide) => void };
+// A pane that may share the page's tree, with its own tree, where it stands, and whether the page's tree is taking the
+// trees its own reads (NodeTree.#takenFrom), which then decides where it stands.
+type Guest<Changed extends NodeChanged> = { pane: TreePane; own: NodeTree<Changed>; side: TreeSide; told: (side: TreeSide) => void; isTaken: boolean };
 
 // The trees session.graph_trees answered, or none for no answer; an answer that names no trees throws, saying what it
 // answered, so a broken answer is told and never shown as an empty graph.
@@ -120,6 +121,8 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // changed while they were read, since that read may have asked before the change, unless they hold what is wanted
   // then; the counts, when what is counted changed, since a read of the trees may reach the server after the change did.
   #out = 0;
+  // The whole read of the trees out now, which a page's tree may take the trees of once it lands (#takenFrom).
+  #reading: Promise<TreeReadSaid> | null = null;
   #treesOwed = false;
   #countsOwed = false;
   // Whether a pane joined shows the trees, as it was at the last check of the wants: hidden, the tree reads nothing, and
@@ -246,7 +249,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // the page has drawn what each wants; with none, at its own check, keeping where it stands, its own tree at first.
   // told is told each time where it stands changes.
   sharedBy(pane: TreePane, own: NodeTree<Changed>, told: (side: TreeSide) => void = () => undefined): TreeShared<Changed> {
-    const guest: Guest<Changed> = { pane, own, side: this.#panes.size ? 'waiting' : 'own', told };
+    const guest: Guest<Changed> = { pane, own, side: 'own', told, isTaken: false };
     const ownJoined = own.joinedBy({ ...pane, isShown: () => isPaneShown(pane) && guest.side === 'own' });
     this.#guests.add(guest);
     const page = this;
@@ -259,7 +262,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
       },
       wantChecked: () => {
         if (!this.#panes.size) this.#decide(guest);
-        if (guest.side === 'page' && !this.#panes.size) this.wantChecked();
+        if (guest.side === 'page' || this.#panes.size) this.wantChecked();
         own.wantChecked();
       },
       leave: () => {
@@ -270,12 +273,13 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     };
   }
 
-  // Where a pane that may share the tree stands now, decided while it shows: waiting while the panes joined want nothing
-  // yet, the page's tree while its want differs from theirs by node types alone, else its own; with none joined, where it
-  // stood, its own tree once it waits on nobody. A pane moved to the page's tree lets go of what its own held, so no
-  // second copy of the trees is kept.
+  // Where a pane that may share the tree stands now, decided while it shows: the page's tree while its want differs from
+  // what the panes joined want by node types alone, else its own; with none joined, where it stood. A pane whose own tree
+  // holds or reads what the page's lacks stays on its own until the page's takes those trees (#takenFrom), so a pane
+  // that read while the panes joined wanted nothing yet is read no second time. A pane moved to the page's tree lets go
+  // of what its own held, so no second copy of the trees is kept.
   #decide(guest: Guest<Changed>): void {
-    if (!isPaneShown(guest.pane)) return;
+    if (!isPaneShown(guest.pane) || guest.isTaken) return;
     const side = this.#sideOf(guest);
     if (side === guest.side) return;
     guest.side = side;
@@ -285,11 +289,62 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   }
 
   #sideOf(guest: Guest<Changed>): TreeSide {
-    if (!this.#panes.size) return guest.side === 'waiting' ? 'own' : guest.side;
+    if (!this.#panes.size) return guest.side;
     const joined = this.#hostWanted();
-    if (joined === null) return 'waiting';
     const wanted = guest.pane.wanted();
-    return wanted !== null && isSharedWith(joined, wanted) ? 'page' : 'own';
+    if (joined === null || wanted === null || !isSharedWith(joined, wanted)) return 'own';
+    if (guest.side === 'page' || this.#holds(joinedWant(joined, wanted))) return 'page';
+    return guest.own.#hasTreesFor(joined) ? 'own' : 'page';
+  }
+
+  // Whether this tree holds, or is reading, trees that hold what wanted wants: read for the same files and filter but for
+  // node types, every type or each wanted, as the session answers now.
+  #hasTreesFor(wanted: TreeReadWith): boolean {
+    if (this.#out > 0) return this.#reading !== null;
+    return this.#holds(wanted);
+  }
+
+  // The guest shown on its own tree whose trees the page's tree takes in place of a read of its own: one that holds or
+  // reads what the panes joined want and the page's tree does not hold.
+  #guestToTakeFrom(): Guest<Changed> | null {
+    const joined = this.#hostWanted();
+    if (joined === null) return null;
+    for (const guest of this.#guests) {
+      const wanted = guest.pane.wanted();
+      if (guest.side !== 'own' || !isPaneShown(guest.pane) || wanted === null || !isSharedWith(joined, wanted)) continue;
+      if (!this.#holds(joinedWant(joined, wanted)) && guest.own.#hasTreesFor(joined)) return guest;
+    }
+    return null;
+  }
+
+  // The trees guest's own tree holds, or reads now, taken as this tree's once they land, in place of a read of its own:
+  // the guest moves to this tree and its own lets them go, so they are held once. Answers what the read said; trees
+  // already held say nothing new. Trees that no longer serve what the panes joined want are read by this tree itself;
+  // a read of them that failed is told as this tree's.
+  async #takenFrom(guest: Guest<Changed>): Promise<TreeReadSaid> {
+    this.#hasRead = true;
+    this.#out += 1;
+    guest.isTaken = true;
+    const started = this.drawn.reading();
+    try {
+      const own = guest.own;
+      const said = own.#reading ? await own.#reading : { trees: own.trees.entries, rebuiltBecause: '', filesWaiting: 0 };
+      const joined = this.#hostWanted();
+      if (own.#shown === null || guest.side !== 'own' || joined === null || !isSharedWith(joined, own.#shown)) return await this.readWanted();
+      this.#shown = own.#shown;
+      this.#answersShown = this.#answers;
+      this.drawn.read(own.trees, started);
+      guest.side = 'page';
+      this.#readKey = this.#keyOf(this.#wanted());
+      own.letGo();
+      guest.told('page');
+      return said;
+    } finally {
+      guest.isTaken = false;
+      this.drawn.abandoned(started);
+      this.#out -= 1;
+      if (this.#out === 0) this.#readOwed();
+    }
   }
 
   // A pane left: the tree stops drawing the page's edits once none shows it.
@@ -365,7 +420,8 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // the read out may have asked before the edit.
   async readWhole(): Promise<void> {
     const panes = this.#shownPanes();
-    const reading = this.readWanted();
+    const guest = this.#guestToTakeFrom();
+    const reading = guest ? this.#takenFrom(guest) : this.readWanted();
     reading.catch(() => undefined);
     await Promise.all(panes.map((pane) => pane.readsWhole(reading)));
   }
@@ -392,6 +448,7 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
     if (isCountChanged && (!this.#hasRead || this.#out > 0 || !isShown)) this.owesCounts();
     if (!isShown || this.#out > 0) return;
     if (isShownAgain && this.drawn.hasDroppedPlaces) return void this.readWhole();
+    if (this.#guestToTakeFrom()) return void this.readWhole();
     const wanted = this.#wanted();
     if (wanted === null && !this.#hasRead) return;
     const key = this.#keyOf(wanted);
@@ -490,8 +547,11 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
   // same filter but for the node types, which held every type or each of the types wanted, and holding, or read for,
   // each practice wanted.
   get holdsWanted(): boolean {
+    return this.#holds(this.#wanted());
+  }
+
+  #holds(wanted: TreeReadWith | null): boolean {
     const held = this.#shown;
-    const wanted = this.#wanted();
     if (!held || !wanted || this.#answersShown !== this.#answers || held.answeredFor !== wanted.answeredFor || held.paths.join('\n') !== wanted.paths.join('\n') || !isSameBesideTypes(held.filter, wanted.filter)) return false;
     const turnedOn = (wanted.practices ?? []).filter((practice) => !(held.practices ?? []).includes(practice));
     if (!this.holdsPractices(turnedOn)) return false;
@@ -509,7 +569,17 @@ export class NodeTree<Changed extends NodeChanged> implements ChangesShown<Chang
 
   // Reads the trees for what the pane wants, again while it wanted another read by the time one answered, and answers
   // what the last read said. Once the last read out lands, reads what was owed while it was out.
-  async readWanted(): Promise<TreeReadSaid> {
+  readWanted(): Promise<TreeReadSaid> {
+    const reading = this.#readWantedNow();
+    this.#reading = reading;
+    const done = () => {
+      if (this.#reading === reading) this.#reading = null;
+    };
+    reading.then(done, done);
+    return reading;
+  }
+
+  async #readWantedNow(): Promise<TreeReadSaid> {
     this.#hasRead = true;
     this.#out += 1;
     if (this.#out === 1) void this.#followProgress();
