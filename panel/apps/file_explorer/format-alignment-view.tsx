@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 
 import { FormatAlignmentClientGenerated, type AlignedFileData, type AlignmentFailureData, type AlignmentGapData } from '@cdd/align/format-alignment'
 
-import type { FilesPage } from '../shared/files/files-page'
+import type { FilesPage } from '@guidance-panel/shared/files/files-page'
 import { FormatAlignment } from './format-alignment'
 import { PaneActions } from '@panes-app/pane-actions'
 import './format-alignment.css'

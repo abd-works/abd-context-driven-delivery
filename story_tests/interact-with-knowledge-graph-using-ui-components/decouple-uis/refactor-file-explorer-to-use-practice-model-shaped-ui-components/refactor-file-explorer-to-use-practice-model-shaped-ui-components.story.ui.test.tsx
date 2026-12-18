@@ -16,7 +16,7 @@ import type { ExplorerEntryData } from '@cdd/space/session/session'
 
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
-import { FilesGraphView } from '../../../../panel/apps/guidance_panel/file-explorer/files-graph-view'
+import { FilesGraphView } from '../../../../panel/apps/file_explorer/files-graph-view'
 import { failures } from '../../../../panel/apps/guidance_panel/shared/page-failures'
 
 const STORY_MAP = '.context/story-map.md'

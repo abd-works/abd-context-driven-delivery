@@ -5,7 +5,7 @@ import { reasonOf } from '@cdd/cdd-page-failures';
 import { isBrowserNotice } from './browser-notices';
 
 import { ContentViewerPane } from '../content_viewer/content-viewer-pane';
-import { FileExplorerPane } from './file-explorer/file-explorer-pane';
+import { FileExplorerPane } from '../file_explorer/file-explorer-pane';
 import { GuidancePanelView } from './guidance-panel-view';
 import { FailuresPaneView } from './failures-pane-view';
 import { KnowledgeGraphPane } from './knowledge-graph/KnowledgeGraphPane';

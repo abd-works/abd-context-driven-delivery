@@ -58,17 +58,17 @@ One correction to card df2c3ae5d212: the Knowledge Graph's tree does **not** dra
 
 Also: the story *Refactor KG App To Use Practice Model Shaped UI Components* (`.context/story-map.md` 2365) has no scenarios and no commit, and *Generate Base UI Components For Knowledge Graph Nodes* (862) neither.
 
-## File Explorer (`app/file-explorer`, `app/shared/files`)
+## File Explorer (`panel/apps/file_explorer`, `app/shared/files`)
 
 | # | Exception in plain words | File and line | Architecture rule | Move | Sure |
 |---|---|---|---|---|---|
-| a1 | The file list is drawn by its own view, not built from `FileListViewGenerated`, and the model does not say it started from it | `app/file-explorer/file-list-view.tsx` | `read-files-through-the-file-manager`; `views-are-kept-source` | medium | likely |
+| a1 | The file list is drawn by its own view, not built from `FileListViewGenerated`, and the model does not say it started from it | `panel/apps/file_explorer/file-list-view.tsx` | `read-files-through-the-file-manager`; `views-are-kept-source` | medium | likely |
 | b1 | Posts `/cdd/progress` itself every 400 ms | `app/shared/files/files-graph.ts` 19-21, 142 | `report-progress-on-long-calls` | small | certain |
 | c1 | A third reader of the graph's trees: reads the trees and every open branch again whenever the listed files, areas or patterns change | `app/shared/files/files-graph.ts` 72-130, 222-250 | gap G1 | large (same move as Knowledge Graph c1) | certain |
 | c2 | A third store of open entries (`graph.openNodes` in the page's store) | `app/shared/files/files-graph.ts` 214-245; `files-state.ts` 37-44 | gap G1; `view-state-lives-in-the-domain` | medium | certain |
-| c3 | Its own loading words ("Reading the session's graph…", waiting for files) | `app/file-explorer/files-graph-view.tsx` 256-258 | gap G1 | small | certain |
+| c3 | Its own loading words ("Reading the session's graph…", waiting for files) | `panel/apps/file_explorer/files-graph-view.tsx` 256-258 | gap G1 | small | certain |
 | c4 | Reads everything again when the window gets focus | `app/shared/files/files-page.ts` 136 | gap G1 | small | certain |
-| d1 | Rename goes through the Knowledge Graph's `NodeNameView`, not through the base node view the row is drawn on | `app/file-explorer/files-graph-view.tsx` 11, 76 | Generated views: the base holds a field's edit | small (same move as Knowledge Graph d3) | certain |
+| d1 | Rename goes through the Knowledge Graph's `NodeNameView`, not through the base node view the row is drawn on | `panel/apps/file_explorer/files-graph-view.tsx` 11, 76 | Generated views: the base holds a field's edit | small (same move as Knowledge Graph d3) | certain |
 | e1 | Which files each "files shown" choice lists (All, Changes) is worked out in the page | `app/shared/files/file-bar.ts` 104-110 | `domain-lives-in-python` | small | certain |
 | e2 | The page keeps a store of what is chosen, pressed, followed and filtered (`FilesState`), a view model the architecture forbids. The person allowed presentation state there on 2026-12-16 ("that belongs there", commit 4e5d0d0c7); chosen nodes and the filter are not presentation | `app/shared/files/files-state.ts` 56-118 | `view-state-lives-in-the-domain` | large | likely |
 

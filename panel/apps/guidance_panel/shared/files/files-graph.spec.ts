@@ -12,10 +12,10 @@ import type { ChangedNodeData, ExplorerEntryData, GuidanceSelectionData } from '
 import type { WindowsData } from '@cdd/harness/windows/windows'
 
 import { isFailing, ruleTitleOf } from './files-graph'
-import { FilesGraphView } from '../../file-explorer/files-graph-view'
+import { FilesGraphView } from '../../../file_explorer/files-graph-view'
 import { FilesPage } from './files-page'
 import { linkTo, openedInPanel, pageOf } from './panel-of-files'
-import { FileExplorerPane } from '../../file-explorer/file-explorer-pane'
+import { FileExplorerPane } from '../../../file_explorer/file-explorer-pane'
 
 // Each stage's fidelities by practice, as checkout-flow's practices declare them.
 const FIDELITIES: Record<string, Record<string, string>> = {

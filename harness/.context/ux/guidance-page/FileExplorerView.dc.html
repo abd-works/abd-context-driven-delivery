@@ -14,7 +14,7 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- FileExplorerView: the File Explorer pane, once the Files app (panel/apps/guidance_panel/file-explorer/: files-head-view.tsx FilesHeadView, format-alignment-view.tsx FormatAlignmentView, violations-view.tsx ViolationsPanelView, and files-graph-view.tsx): its title and where the files are, the theme, Diagnose, a violations panel when a file's menu opened one, the file bar and folder tree, then the Knowledge Graph app's practice trees. As a pane it leaves out the stage, practice and format toggles, which files it lists (All files, Session files, Changes), Rules and Cross-file, Send fixes directly, and its failure band: the guidance panel draws them for every pane -->
+<!-- FileExplorerView: the File Explorer pane, once the Files app (panel/apps/file_explorer/: files-head-view.tsx FilesHeadView, format-alignment-view.tsx FormatAlignmentView, violations-view.tsx ViolationsPanelView, and files-graph-view.tsx): its title and where the files are, the theme, Diagnose, a violations panel when a file's menu opened one, the file bar and folder tree, then the Knowledge Graph app's practice trees. As a pane it leaves out the stage, practice and format toggles, which files it lists (All files, Session files, Changes), Rules and Cross-file, Send fixes directly, and its failure band: the guidance panel draws them for every pane -->
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
 <div style="display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; color: #E8E8ED">FILE EXPLORER</span>
@@ -120,7 +120,7 @@ function plainRow(paneKind, l, colors) {
     chips: (nodeKindOf(l.chips) ? l.chips.slice(1) : l.chips).map(treeChip),
   };
 }
-// A line of the File Explorer as it draws its folder tree (panel/apps/guidance_panel/file-explorer/file-list-view.tsx,
+// A line of the File Explorer as it draws its folder tree (panel/apps/file_explorer/file-list-view.tsx,
 // files.css): a folder is ▾ or ▸ in grey, 📂 or 📁 and its name, mono and a little bold; a file is 🗎 in grey and its
 // name in mono; each level one step in, with a thin line down its left; the open file framed in orange (the app's select blue is not an abd.works colour) on the
 // surface; a changed file or folder orange and bold. Folders, then files, as the session lists them: no chips.

@@ -21,7 +21,7 @@ import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph'
 import { SavingView } from '@cdd/harness/graph/node-edits-views'
 
 import { ChosenNodesView } from '../../../../panel/apps/content_viewer/chosen-nodes-view'
-import { FilesGraphView } from '../../../../panel/apps/guidance_panel/file-explorer/files-graph-view'
+import { FilesGraphView } from '../../../../panel/apps/file_explorer/files-graph-view'
 import { GraphView } from '../../../../panel/apps/guidance_panel/knowledge-graph/graph/GraphView'
 import { NODE_VIEWS } from '../../../../panel/apps/guidance_panel/knowledge-graph/graph/practice-node-views'
 import { PagelessGraphView } from '../../../../panel/apps/guidance_panel/knowledge-graph/graph/graph-view-fixtures'

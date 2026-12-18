@@ -1,10 +1,10 @@
 import type { FileEntryData } from '@cdd/space/session/session'
 
-import { entryClassesOf, publishedOf, type FileFolder, type PublishedFile } from '../shared/files/file-bar'
-import { BoardLinkView, DrawioTabLinkView } from '../shared/files/file-link-views'
-import type { FilesPage } from '../shared/files/files-page'
-import { isDrawio, missingNoteOf } from '../shared/files/files-paths'
-import { useFilesState } from '../shared/files/use-files-state'
+import { entryClassesOf, publishedOf, type FileFolder, type PublishedFile } from '@guidance-panel/shared/files/file-bar'
+import { BoardLinkView, DrawioTabLinkView } from '@guidance-panel/shared/files/file-link-views'
+import type { FilesPage } from '@guidance-panel/shared/files/files-page'
+import { isDrawio, missingNoteOf } from '@guidance-panel/shared/files/files-paths'
+import { useFilesState } from '@guidance-panel/shared/files/use-files-state'
 import { menuOn } from './file-menu-view'
 import { FilesGraphView } from './files-graph-view'
 

@@ -12,7 +12,7 @@ import type { CddApi } from '@cdd/cdd-shared'
 
 import { FilesPage } from './files-page'
 import { openedInPanel, pageOf } from './panel-of-files'
-import { FileExplorerPane } from '../../file-explorer/file-explorer-pane'
+import { FileExplorerPane } from '../../../file_explorer/file-explorer-pane'
 
 
 // Seed: the files under the session's workpath, as ticket.files_under_workpath answers them: two the selection lists, one it does not.

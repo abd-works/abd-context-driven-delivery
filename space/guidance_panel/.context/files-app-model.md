@@ -104,7 +104,7 @@ The Files app's classes, TypeScript in the master app (`panel/apps/guidance_pane
 - The comment operations a person presses on lines of the open file: add, add and send, edit, edit and send, send and remove, each through `FilesPage.attempt` on the page's one *SessionComments* client, so the guidance panel and every pane show them at once. Send all and Clear processed are the guidance panel's (*SessionCommentsView*).
   - -> FileComments.add, edit, send, remove
 
-## FileExplorerPane (file-explorer/file-explorer-pane.tsx)
+## FileExplorerPane (panel/apps/file_explorer/file-explorer-pane.tsx)
 
 - The page drawn, in the dark engineering look unless the person turned on the light one with the header's ☀ (`shared/files/files-theme.ts`, kept in this browser): the header with the ticket and one toggle per practice, filled in its colour while on and an outline while off; the file list; the toasts. The open file and its comment buttons are the *ContentViewerPane*'s.
 

@@ -1,5 +1,5 @@
 import type { AlignedFileData, AlignmentDiagnosisData, AlignmentFailureData, AlignmentGapData, AlignmentResultData } from '@cdd/align/format-alignment'
-import { reasonOf } from '../shared/files/reason'
+import { reasonOf } from '@guidance-panel/shared/files/reason'
 
 // What the page asks of the session: its diagnosis and its alignment (format-alignment.diagnose_alignment, format-alignment.align_formats).
 export type AlignmentSession = {

@@ -14,7 +14,7 @@ import type { ExplorerEntryData } from '@cdd/space/session/session'
 
 import { FilesPage } from '../../../../panel/apps/guidance_panel/shared/files/files-page'
 import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel-of-files'
-import { FilesGraphView } from '../../../../panel/apps/guidance_panel/file-explorer/files-graph-view'
+import { FilesGraphView } from '../../../../panel/apps/file_explorer/files-graph-view'
 import { ContentViewerPane } from '../../../../panel/apps/content_viewer/content-viewer-pane'
 import { WindowsHub } from '../windows-hub'
 

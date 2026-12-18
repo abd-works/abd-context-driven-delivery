@@ -74,11 +74,11 @@
     "*.tsx",
     "knowledge-graph",
     "story-ui",
-    "file-explorer",
     "shared",
     "server",
     "../node_editor",
     "../content_viewer",
+    "../file_explorer",
     "../../../harness/panes/app",
     "../../../harness/guidance/app",
     "../../../space/session/app"

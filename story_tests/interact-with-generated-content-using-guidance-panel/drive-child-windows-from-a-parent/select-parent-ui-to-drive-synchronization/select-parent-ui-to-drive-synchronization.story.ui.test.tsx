@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { blankExplorerEntryData, type ExplorerEntryData } from '@cdd/harness/graph/graph'
 
-import { FileExplorerPane } from '../../../../panel/apps/guidance_panel/file-explorer/file-explorer-pane'
+import { FileExplorerPane } from '../../../../panel/apps/file_explorer/file-explorer-pane'
 import { KnowledgeGraphPane } from '../../../../panel/apps/guidance_panel/knowledge-graph/KnowledgeGraphPane'
 import { sync as graphSync } from '../../../../panel/apps/guidance_panel/knowledge-graph/graph/graph-page'
 import { pageApi } from '../../../../panel/apps/guidance_panel/page-api'

@@ -1,5 +1,5 @@
-import type { FilesPage } from '../shared/files/files-page'
-import { useFilesState } from '../shared/files/use-files-state'
+import type { FilesPage } from '@guidance-panel/shared/files/files-page'
+import { useFilesState } from '@guidance-panel/shared/files/use-files-state'
 
 // The rules the latest reports find broken in the file or folder the file menu displayed the violations of: each
 // violation opens its file at its line.

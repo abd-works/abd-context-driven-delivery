@@ -1,9 +1,9 @@
 import type { MouseEvent } from 'react'
 
-import type { FilesPage } from '../shared/files/files-page'
-import { revealLabelOf } from '../shared/files/files-paths'
-import { AREAS } from '../shared/files/session-areas'
-import { useFilesState } from '../shared/files/use-files-state'
+import type { FilesPage } from '@guidance-panel/shared/files/files-page'
+import { revealLabelOf } from '@guidance-panel/shared/files/files-paths'
+import { AREAS } from '@guidance-panel/shared/files/session-areas'
+import { useFilesState } from '@guidance-panel/shared/files/use-files-state'
 
 // A right-click on a file or folder: its menu instead of the browser's.
 export const menuOn = (page: FilesPage, path: string) => (event: MouseEvent) => {
