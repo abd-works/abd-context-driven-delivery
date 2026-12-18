@@ -214,6 +214,34 @@ export function removalAsked(node: { name: string; type_label: string; removal_q
   return `Delete the ${kind} "${node.name}"? Are you sure?`
 }
 
+// A node that can be asked about before it is removed: its name, its kind and the question its Python node says.
+export type RemovableNode = { name: string; type_label: string; removal_question: string }
+
+// The ask before a removal, as a page's look over it reads it: whether it is asking, the question it asks, ask to start
+// asking, confirm to remove the node and stop asking, cancel to stop asking with nothing removed, and heldIn, the element
+// that holds the ask on the page: a press or the focus moving outside it stops asking, as Escape does.
+export type RemovalAsked = { asking: boolean; question: string; ask(): void; confirm(): void; cancel(): void; heldIn: (element: HTMLElement | null) => void }
+
+// The one ask-and-confirm every page's Delete builds on, so the Knowledge Graph's ✕ and the Story UI's − ask and remove
+// alike; each page draws only its own look over it (children). Confirm removes the node once, however often it is pressed.
+export function NodeRemoval({ node, onRemove, children }: { node: RemovableNode; onRemove: () => void; children: (asked: RemovalAsked) => ReactNode }): ReactNode {
+  const [asking, setAsking] = useState(false)
+  const open = useRef(false)
+  const holder = useRef<HTMLElement | null>(null)
+  const askedAs = (shown: boolean) => { open.current = shown; setAsking(shown) }
+  useEffect(() => {
+    if (!asking) return undefined
+    const outside = (event: Event) => { if (!holder.current?.contains(event.target as Node | null)) askedAs(false) }
+    const escaped = (event: KeyboardEvent) => { if (event.key === 'Escape') askedAs(false) }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escaped)
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); document.removeEventListener('keydown', escaped) }
+  }, [asking])
+  const confirm = () => { if (!open.current) return; askedAs(false); onRemove() }
+  return children({ asking, question: removalAsked(node), ask: () => askedAs(true), confirm, cancel: () => askedAs(false), heldIn: (element) => { holder.current = element } })
+}
+
 // What a practice's base view is handed by the node's view that builds on it; parts, the practice's own parts, which
 // the generated practice base view sets from what the practice keeps in its client folder.
 export type PracticeNodeViewProps = {

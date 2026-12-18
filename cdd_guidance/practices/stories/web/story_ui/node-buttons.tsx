@@ -3,7 +3,7 @@
 // app's, handed in.
 import type React from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { removalAsked } from '@cdd/harness/graph/node-view';
+import { NodeRemoval, type RemovableNode, type RemovalAsked } from '@cdd/harness/graph/node-view';
 
 // An add: onAdd shows the new node's card where the add puts it; a double-click on the button opens nothing behind it.
 export function AddButton({ className, title, buttonLabel = '+', style, onAdd }: {
@@ -64,26 +64,30 @@ export function NewNameField({ kind, placeholder, className, onNamed, onDropped 
   );
 }
 
-// A node's Delete: it asks whether the person is sure, naming the node and what goes with it (removalAsked, the base's
-// one question), and calls onRemove only on yes, so one stray press never takes a sub-epic and its stories off the map.
-export function RemoveButton({ title, node, onRemove }: { title: string; node: { name: string; type_label: string; removal_question: string }; onRemove: () => void }) {
-  const [asking, setAsking] = useState(false);
+// A node's Delete: the Story UI's look of the base's one ask before a removal (NodeRemoval), naming the node and what
+// goes with it, so one stray press never takes a sub-epic and its stories off the map. The − asks and, pressed again,
+// stops asking; Delete removes, Cancel, Escape or a press elsewhere leaves the node.
+export function RemoveButton({ title, node, onRemove }: { title: string; node: RemovableNode; onRemove: () => void }) {
+  return <NodeRemoval node={node} onRemove={onRemove}>{(asked) => <RemoveAsked title={title} asked={asked} />}</NodeRemoval>;
+}
+
+function RemoveAsked({ title, asked }: { title: string; asked: RemovalAsked }) {
   const [rightwards, setRightwards] = useState(false);
   const question = useRef<HTMLSpanElement>(null);
   // The question opens leftwards from the button; beside a button near the window's left edge, such as an increment's,
   // that runs off the window and hides Delete and Cancel, so there it opens rightwards instead.
   useLayoutEffect(() => {
-    if (!asking) { setRightwards(false); return; }
+    if (!asked.asking) { setRightwards(false); return; }
     if (question.current && question.current.getBoundingClientRect().left < 0) setRightwards(true);
-  }, [asking]);
+  }, [asked.asking]);
   return (
-    <span className="add-node-popover" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-      <button className="node-btn minus-btn" title={title} onClick={(e) => { e.stopPropagation(); setAsking((shown) => !shown); }}>−</button>
-      {asking && (
+    <span ref={asked.heldIn} className="add-node-popover" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <button className="node-btn minus-btn" title={title} onClick={(e) => { e.stopPropagation(); if (asked.asking) asked.cancel(); else asked.ask(); }}>−</button>
+      {asked.asking && (
         <span ref={question} className={`add-node-popover-card remove-node-question${rightwards ? ' opens-rightwards' : ''}`} role="dialog" aria-label={`${title} dialog`}>
-          <span>{removalAsked(node)}</span>
-          <button className="save-inline-btn" type="button" autoFocus onClick={() => { setAsking(false); onRemove(); }}>Delete</button>
-          <button className="cancel-inline-btn" type="button" onClick={() => setAsking(false)}>Cancel</button>
+          <span>{asked.question}</span>
+          <button className="save-inline-btn" type="button" autoFocus onClick={asked.confirm}>Delete</button>
+          <button className="cancel-inline-btn" type="button" onClick={asked.cancel}>Cancel</button>
         </span>
       )}
     </span>
