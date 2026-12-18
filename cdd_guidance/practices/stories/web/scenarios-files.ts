@@ -28,11 +28,12 @@ export const ScenariosFilesContext = createContext<ScenariosFilesOpened | null>(
 // A story as the map of one of its scenarios files holds it, edited through that map.
 export type StoryOnItsMap = { map: StoryMapClient; story: StoryData }
 
-// The story as each of its scenarios files holds it, read when the story is opened and again only when an edit made
-// elsewhere names the story or a node under it, each edited through its file's own map and drawn again when that map
-// answers an edit. A file that holds no story at the story's path shows nothing.
-export function useStoryInScenariosFiles(story: StoryData): StoryOnItsMap[] {
-  const maps = useRootsReadBeside(useContext(ScenariosFilesContext), story.scenarios_files, story.read_path)
+// The story as each of its scenarios files holds it, read when the story is opened while its scenarios are shown, and
+// again only when an edit made elsewhere names the story or a node under it, each edited through its file's own map and
+// drawn again when that map answers an edit. A file that holds no story at the story's path shows nothing, and no file
+// is read while the scenarios are not shown, as on a framed page whose stages hide them.
+export function useStoryInScenariosFiles(story: StoryData, scenariosShown: boolean): StoryOnItsMap[] {
+  const maps = useRootsReadBeside(useContext(ScenariosFilesContext), scenariosShown ? story.scenarios_files : [], story.read_path)
   return maps.flatMap(map => {
     const held = storyAt(map.shown.epics, story.read_path)
     return held ? [{ map, story: held }] : []

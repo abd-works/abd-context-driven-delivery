@@ -529,7 +529,7 @@ function StoryExpansionPanel({ story, edit, onOpenFile }: { story: StoryData; ed
   const scenarioDragRef = useRef<string | null>(null);
   // Framed in the guidance page, a story shows its scenarios only while the stages chosen there show them.
   const scenariosShown = useScenariosShown();
-  const inFiles = useStoryInScenariosFiles(story);
+  const inFiles = useStoryInScenariosFiles(story, scenariosShown);
   const holders: StoryOnItsMap[] = [{ map: useOnMap(), story }, ...inFiles];
   const addedTo = inFiles[0] ?? holders[0]!;
   return (

@@ -18,14 +18,14 @@ const openStory = (map: StoryMapData): StoryData => map.epics[0]!.epics[0]!.stor
 const OPENED: StoryData = { ...openStory(CHECKOUT_FLOW), scenarios_files: [SCENARIOS_FILE] }
 
 // A page's scenarios files read through a server that answers each file's show with map, and lent to the views under it.
-const storyIn = (map: StoryMapData, story = OPENED) => {
+const storyIn = (map: StoryMapData, story = OPENED, scenariosShown = true) => {
   const asked: string[] = []
   const opened = scenariosFilesOpened(new StoryMapClient(new AnsweringApi(async (path: string) => {
     asked.push(path)
     return json({ ...map, file: SCENARIOS_FILE })
   })))
   const wrapper = ({ children }: { children: ReactNode }) => createElement(ScenariosFilesContext.Provider, { value: opened }, children)
-  return { asked, ...renderHook(() => useStoryInScenariosFiles(story), { wrapper }) }
+  return { asked, ...renderHook(() => useStoryInScenariosFiles(story, scenariosShown), { wrapper }) }
 }
 
 describe('an opened story read as each of its scenarios files holds it', () => {
@@ -44,6 +44,13 @@ describe('an opened story read as each of its scenarios files holds it', () => {
     const { asked, result } = storyIn({ ...CHECKOUT_FLOW, epics: [] })
     await waitFor(() => expect(asked).toHaveLength(1))
     expect(result.current).toEqual([])
+  })
+
+  // From the judge of card 1fdf43015170's later commits (C): a framed page that hides scenarios read them all the same.
+  it('should read no scenarios file while the scenarios are not shown', async () => {
+    const { asked } = storyIn(CHECKOUT_FLOW, OPENED, false)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(asked).toEqual([])
   })
 
   it('should read nothing for a story with no scenarios file of its own', async () => {

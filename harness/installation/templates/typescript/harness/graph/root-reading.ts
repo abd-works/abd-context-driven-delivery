@@ -241,7 +241,8 @@ export interface RootReadBeside<Self> extends RootShown<Self> {
 
 // The roots a page reads beside the one it shows whole, several at once, each by its file: a root is read when a view
 // first asks for it, and one read of it is shared by every view showing it, so a file being read is not read again until
-// that read answers. While a view follows the node at a path of a root, the root is read again only once the graph's
+// that read answers. A view that follows a root already read takes it as held, reading it again only when the change log
+// has moved past that read. While a view follows the node at a path of a root, the root is read again only once the graph's
 // following tells of an edit made elsewhere of that node or a node under it, in turn (ReadInTurn), until a read holds
 // that edit; a root no edit names is never read again, so a page left still reads nothing. A read that fails is read
 // again after growing waits. following is the page's one following of the graph, none on a page that follows nothing;
@@ -272,11 +273,13 @@ export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends 
     return read;
   }
 
-  // The node at path of the root of file, while a view shows it: read now, and again as the top of this class says. Each
-  // read is handed to shown.
+  // The node at path of the root of file, while a view shows it: the root already read handed to shown at once, else read
+  // now; and read again as the top of this class says, a root held once the change log stands past the read it holds
+  // (the following's join says so). Each read is handed to shown.
   followed(file: string, path: string, shown: (root: Root) => void): { stop: () => void } {
     let wanted = -1;
-    let root: Root | null = this.#held.get(file) ?? null;
+    const held = this.#held.get(file) ?? null;
+    let root: Root | null = held;
     const editsMade = this.editsMade;
     const ownEdits = editsMade.followed();
     const reads = new ReadInTurn(async () => {
@@ -296,8 +299,9 @@ export class RootsReadBeside<Root extends RootReadBeside<Root>, Changed extends 
       },
       wentBack: () => { wanted = -1; },
     });
-    const joined = this.following?.join(edits);
-    void reads.asked();
+    const joined = this.following?.join(edits, held?.position);
+    if (held) shown(held);
+    else void reads.asked();
     return {
       stop: () => {
         reads.stop();

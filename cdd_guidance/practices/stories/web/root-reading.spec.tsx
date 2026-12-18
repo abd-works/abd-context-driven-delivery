@@ -65,17 +65,23 @@ class RootBeside implements RootShown<RootBeside> {
   readonly session = 'session'
   readonly practice = 'stories'
   reads = 0
-  constructor(readonly file: string, private readonly log: { position: number }, readonly editsMade: EditsMadeOnPage) {}
-  get position(): number { return this.log.position }
+  // Where the change log stood at the last read.
+  private readAt: number
+  constructor(readonly file: string, private readonly log: { position: number }, readonly editsMade: EditsMadeOnPage) { this.readAt = log.position }
+  get position(): number { return this.readAt }
   readStarting(): number { return 0 }
   takeOn(): void {}
-  async show(): Promise<RootBeside> { this.reads++; return this }
+  async show(): Promise<RootBeside> { this.reads++; this.readAt = this.log.position; return this }
 }
 
 // The page's one following of the graph, telling every pane joined the nodes an edit changed, at the next position.
+// A pane that joins saying the position its content was read at, while the log stands past it, reads its roots again,
+// as the page's following (GraphChangesFollowed) has it.
 class FollowingTold implements GraphChangesJoined<Changed> {
   readonly joined = new Set<ChangesShown<Changed>>()
-  join(shown: ChangesShown<Changed>): { leave: () => void } {
+  constructor(private readonly log: { position: number } = { position: 0 }) {}
+  join(shown: ChangesShown<Changed>, after = -1): { leave: () => void } {
+    if (after >= 0 && this.log.position > after) void shown.rootsChanged()
     this.joined.add(shown)
     return { leave: () => void this.joined.delete(shown) }
   }
@@ -143,7 +149,7 @@ describe('roots a page reads beside the one it shows whole, each followed at the
 
   beforeEach(() => {
     vi.useFakeTimers()
-    following = new FollowingTold()
+    following = new FollowingTold(log)
     made = new Map()
     page = new EditsMadeOnPage()
     roots = new RootsReadBeside<RootBeside, Changed>(file => {
@@ -184,6 +190,25 @@ describe('roots a page reads beside the one it shows whole, each followed at the
     followedAt('two.md', 'st-two')
     await vi.advanceTimersByTimeAsync(60_000)
     expect([readsOf('one.md'), readsOf('two.md')]).toEqual([1, 1])
+  })
+
+  // From the judge of card 1fdf43015170's later commits (C): a story card opened again read each scenarios file again.
+  it('should take the root already read when a view follows it again, reading nothing while the change log stands where it was read', async () => {
+    followedAt('one.md', 'st-one').stop()
+    await vi.advanceTimersByTimeAsync(0)
+    const shown: RootBeside[] = []
+    roots.followed('one.md', 'st-one', root => shown.push(root))
+    await vi.advanceTimersByTimeAsync(10)
+    expect([readsOf('one.md'), shown.map(each => each.file)]).toEqual([1, ['one.md']])
+  })
+
+  it('should read a root already read again when a view follows it again once the change log has moved past that read', async () => {
+    followedAt('one.md', 'st-one').stop()
+    await vi.advanceTimersByTimeAsync(0)
+    log.position++
+    followedAt('one.md', 'st-one')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(readsOf('one.md')).toBe(2)
   })
 
   it('should read no root again once its view stops following it', async () => {
