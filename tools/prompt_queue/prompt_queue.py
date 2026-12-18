@@ -131,6 +131,9 @@ ROBOT_KINDS = ("strategic", "tactical")
 _QUEUED_SOURCES = "handoffs"
 # The key under which the queue's file keeps the latest handoff that took its cards, and the ids of those cards.
 _HANDED_OFF = "handed_off"
+# Keys a queue's file kept once and nothing reads now, left out of it on its next save: last_card_cut, the time the chat
+# last cut a card, until the strategies a chat holds were kept in its own readings (commit bc22c613d).
+_RETIRED_KEYS = frozenset({"last_card_cut"})
 # How a robot's run on a card that went with a handoff ended: the chat that takes the handoff up works the card now.
 HANDED_OFF_OUTCOME = "handed off"
 # What a chat that opened a session is told once its latest handoff's next steps are on its queue.
@@ -2922,10 +2925,13 @@ class Queue:
             self._file.write({**self._file.read(), choice: is_on})
         return _ok()
 
-    def _keep(self, prompts: list[Item]) -> None:
-        """Write prompts as the queue, beside whatever else the queue's file holds. Its caller holds the file from the
-        read prompts were made from, so no other caller's change comes between that read and this write."""
-        self._file.write({**self._file.read(), "prompts": [prompt.record for prompt in prompts]})
+    def _keep(self, prompts: list[Item], beside: dict[str, object] | None = None) -> None:
+        """Write prompts as the queue, and what beside holds, such as the robots' themes a rename moves, in the same
+        write, beside whatever else the queue's file holds but the keys it no longer keeps (``_RETIRED_KEYS``). Its
+        caller holds the file from the read prompts were made from, so no other caller's change comes between that read
+        and this write."""
+        kept = {key: value for key, value in self._file.read().items() if key not in _RETIRED_KEYS}
+        self._file.write({**kept, "prompts": [prompt.record for prompt in prompts], **(beside or {})})
 
 
 class WholeAnswer:
