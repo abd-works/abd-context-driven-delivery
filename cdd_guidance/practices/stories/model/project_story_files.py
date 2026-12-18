@@ -20,9 +20,8 @@ from cdd_guidance.practices.stories.model.story_map_files import (
     is_story_map_file,
     path_from,
     story_path_in,
-    story_paths_in,
 )
-from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, StoryMap, StoryNode
+from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_recording import StorySource, StorySources
 
 # A story test names its story map: `# Map: ../../.context/story-map.md#story` or `Map: .context/story-map.md.`
@@ -136,21 +135,16 @@ class ProjectStoryFiles:
         return merged
 
     def _take_stories_only_code_holds(self, merged: StoryMap, tests: list[Path]) -> None:
-        """Each story the story tests in code hold that merged has no story at its path for (``story_path_in``), under the
-        epics of merged its test's folders name, each epic added where merged has none of that name; a story's own
-        folder, which the code map reads as an epic of the story's name, is not one. When merged was read from a story
-        map, the story is marked as not on it, so the rule scenarios-name-a-story-on-the-map reports its story test: a
-        story taken off the map would otherwise keep its test without a word."""
+        """The stories the story tests in code hold, under the epics their tests' folders name, when merged holds no story
+        of a map: with a story map, the map and its scenarios markdown alone say which stories exist, and a story test only
+        joins a story the map holds (``_take_story_test``), so a story only test code holds is drawn nowhere. One drawn
+        from a browser test left in another sub-epic's folder could be neither removed nor renamed, since a story test is
+        read and never edited (card 60fba6ae794c, issue 291)."""
         held = merged.descendants.stories()
-        from_a_map = bool(held)
-        # Each story test's story is at one path, which its file's folders and its name give (``story_path_in``): looked
-        # up there, never compared with every story of the map, 6 s of a whole read of this repository's story tests.
-        paths = {own.path_by(None) for own in held}
+        if held:
+            return
         for story in self._story_map_of_code_unheard(tests).descendants.stories():
-            if story.source is None or (paths - {""}).isdisjoint(story_paths_in(story.source.file, story.name)):
-                self._epic_along(merged, story).stories.append(story)
-                if from_a_map:
-                    story.set_fact(NOT_ON_STORY_MAP, True)
+            self._epic_along(merged, story).stories.append(story)
 
     def _epic_along(self, merged: StoryMap, story: StoryNode) -> StoryNode:
         """The epic of merged at the epic names above story in its code map, made where merged lacks one."""

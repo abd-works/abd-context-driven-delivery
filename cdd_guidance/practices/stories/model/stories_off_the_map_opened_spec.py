@@ -1,10 +1,11 @@
-"""The stories only story tests hold, which the story map has no story for, on a graph opened by names: the Graph app's
-page shows each under the epic its folders name once that epic is opened, reading those story tests alone, where it
-showed none of them until something read their files (card 300fb6bcbc31: 54 such stories on this repository)."""
+"""The stories only story tests hold, which the story map has no story for, on a graph opened by names: the story map
+and the scenarios markdown alone say which stories exist, so the Graph app's page draws none of them, and a story test
+only joins a story the map holds. One drawn from a browser test alone could not be removed or renamed, since a story
+test is read and never edited (card 60fba6ae794c, issue 291)."""
 
 from typing import Any
 
-from expects import be_empty, contain, equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, description, it
 
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
@@ -53,6 +54,16 @@ LEFT_BEHIND = {
 }
 
 
+# A browser story test left in the folder of the sub-epic Pay For Books while the map holds its story Add Book under Fill
+# Cart, as the board's Add Backlog Item test sat in Maintain Tickets' folder (2026-12-18, issue 291).
+ASTRAY_TEST = "story_tests/sell-books/pay-for-books/add-book.story.ui.spec.ts"
+ASTRAY = {
+    ".context/story-map.md": "# Story Map - Bookshop\n\n# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book\n\n## (E) Pay For Books\n\n### (S) Shopper --> Pay By Card\n",
+    ADD_BOOK: FILES[ADD_BOOK],
+    ASTRAY_TEST: "import { test } from '@playwright/test'\n\ntest.describe('Add Book', () => {\n  test('Add one book from the payment page', async () => {})\n})\n",
+}
+
+
 class _Page:
     """The Graph app's page opened on the bookshop, by its names alone."""
 
@@ -68,9 +79,6 @@ class _Page:
         reading = self.project.graph.practices.named("stories").reading
         return next(node.node_id for node in reading.in_graph.nodes_at_path(path) if node.type == node_type)
 
-    def has_read(self, file: str) -> bool:
-        return self.project.graph.reads.has_read(self.project.root / file)
-
 
 def _names(entry: dict[str, Any]) -> list[str]:
     return [child["node"]["name"] for child in entry["children"]]
@@ -79,41 +87,36 @@ def _names(entry: dict[str, Any]) -> list[str]:
 with description("a story only its story test holds, on the Graph app's page opened by names") as self:
     with before.all:
         self.page = _Page()
+        self.fill_cart = _names(self.page.opened("SubEpic", "sell-books/fill-cart"))
+        self.sell_books = _names(self.page.opened("Epic", "sell-books"))
+        self.reading = self.page.project.graph.practices.named("stories").reading
 
     with after.all:
         projects_closed()
 
-    with it("should not be read before the epic above it is opened"):
-        expect([self.page.has_read(REMOVE_BOOK), self.page.has_read(PAY_BY_CARD)]).to(equal([False, False]))
+    with it("should show under the sub-epic only the stories the story map holds there"):
+        expect(self.fill_cart).to(equal(["Add Book", "Empty Cart"]))
 
-    with it("should show under the sub-epic of the map its folder names, once that sub-epic is opened"):
-        expect(_names(self.page.opened("SubEpic", "sell-books/fill-cart"))).to(contain("Add Book", "Remove Book"))
+    with it("should draw no story a Python, browser or shared tier story test alone holds"):
+        expect([node.name for node in self.reading.in_graph.nodes("Story")]).to(equal(["Add Book", "Empty Cart"]))
 
-    with it("should show the story a browser story test names by its describe, and those a shared tier file names by its scenarios"):
-        reading = self.page.project.graph.practices.named("stories").reading
-        expect([node.path for node in reading.in_graph.nodes("Story")]).to(contain("sell-books/fill-cart/check-out/check-out-cart", "sell-books/fill-cart/keep-cart/save-cart", "sell-books/fill-cart/keep-cart/restore-cart"))
+    with it("should draw no sub-epic only story tests' folders give"):
+        expect(self.sell_books).to(equal(["Fill Cart"]))
 
-    with it("should give those stories the ids a whole read gives them"):
-        expect([self.page.id_of("Story", "sell-books/fill-cart/check-out/check-out-cart"), self.page.id_of("Story", "sell-books/fill-cart/keep-cart/save-cart")]).to(
-            equal([f"stories:Story:{CHECK_OUT}:Check Out Cart", f"stories:Story:{SHARED}:Save Cart"])
-        )
 
-    with it("should keep the id a whole read gives it"):
-        expect(self.page.id_of("Story", "sell-books/fill-cart/remove-book")).to(equal(f"stories:Story:{REMOVE_BOOK}:Remove Book"))
+with description("a browser story test left in another sub-epic's folder, on the Graph app's page opened by names") as self:
+    with before.all:
+        self.page = _Page(ASTRAY)
+        self.page.opened("Epic", "sell-books")
+        self.page.opened("SubEpic", "sell-books/fill-cart")
+        self.page.opened("SubEpic", "sell-books/pay-for-books")
+        self.reading = self.page.project.graph.practices.named("stories").reading
 
-    with it("should leave the scenarios of the map's stories under it unread"):
-        expect(self.page.has_read(ADD_BOOK)).to(equal(False))
+    with after.all:
+        projects_closed()
 
-    with it("should show the sub-epic only story tests give under the epic of the map, once that epic is opened"):
-        expect(_names(self.page.opened("Epic", "sell-books"))).to(contain("Fill Cart", "Pay For Books"))
-
-    with it("should show the story under that sub-epic once it is opened"):
-        expect(_names(self.page.opened("SubEpic", "sell-books/pay-for-books"))).to(equal(["Pay By Card"]))
-
-    with it("should hold no story twice"):
-        reading = self.page.project.graph.practices.named("stories").reading
-        names = [node.name for node in reading.in_graph.nodes("Story")]
-        expect([name for name in names if names.count(name) > 1]).to(be_empty)
+    with it("should draw no second story of the name the story map holds under another sub-epic"):
+        expect([node.path for node in self.reading.in_graph.nodes("Story") if node.name == "Add Book"]).to(equal(["sell-books/fill-cart/add-book"]))
 
 
 with description("story tests a story's own folder does not hold, on the Graph app's page opened by names") as self:

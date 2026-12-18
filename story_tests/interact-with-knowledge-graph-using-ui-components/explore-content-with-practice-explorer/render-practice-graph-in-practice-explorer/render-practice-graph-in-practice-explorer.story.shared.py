@@ -178,7 +178,7 @@ def _(s):
         expect(("Delete Ticket" in world.names, "Run Old Layout" in world.names)).to(equal((True, False)))
 
 
-@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The Stories tree holds a story listed only by its story test in code")
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The Stories tree holds a story the map holds from its story test in code alone")
 def _(s):
     @s.given("the Files app lists only the code formats, so of the Stories files only Delete Ticket's and Restore Ticket's story tests")
     def _(world):
@@ -194,9 +194,9 @@ def _(s):
     def _(world):
         expect(world.names).to(contain("Manage Tickets", "Remove Tickets", "Delete Ticket", "a ticket is deleted"))
 
-    @s.then("it holds Restore Ticket too, which has a story test but is not on the markdown map yet")
+    @s.then("no Restore Ticket, which only its story test holds and the story map does not")
     def _(world):
-        expect("Restore Ticket" in world.names).to(equal(True))
+        expect("Restore Ticket" in world.names).to(equal(False))
 
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "A story map listed with a code story test keeps every epic of the map")
@@ -223,10 +223,9 @@ def _(s):
         ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_id_of(world, "Delete Ticket", world.listed), paths=world.listed))
         expect([found["path"] for found in ranges]).to(equal([STORY_MAP, STORY_TEST, SHARED_STORY]))
 
-    @s.then("Restore Ticket, which only its story test holds, sits under Manage Tickets and Remove Tickets")
+    @s.and_("holds no Restore Ticket, which only its story test holds, under Manage Tickets or anywhere else")
     def _(world):
-        # The Stories tree holds the epics under its Story Map area, beside its Increments (explorer_areas_spec).
-        expect((names_above(world, "Restore Ticket", world.listed), world.names.count("Restore Ticket"))).to(equal((["stories", "Story Map", "Manage Tickets", "Remove Tickets"], 1)))
+        expect(world.names.count("Restore Ticket")).to(equal(0))
 
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "A story map listed in markdown and drawio is read once, from its markdown")

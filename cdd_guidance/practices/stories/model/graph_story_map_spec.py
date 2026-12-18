@@ -343,13 +343,13 @@ with description("a story map shown from the knowledge graph, with a screen spec
             equal({"Sell Books": _MAP_FILE, "Take Orders": _MAP_FILE, "Fill Basket": _MAP_FILE, "Pay": _MAP_FILE})
         )
 
-    with it("should read each test.describe nested in a story's as one of its scenarios, not as a story"):
-        expect(sorted(node.name for node in self.fixture.practice.reading.in_graph.nodes("Story"))).to(equal(["Gift Wrap", "Pay For Order", "Place Order"]))
+    with it("should read each test.describe nested in a story's as one of its scenarios, not as a story, and draw no story only a story test holds"):
+        expect(sorted(node.name for node in self.fixture.practice.reading.in_graph.nodes("Story"))).to(equal(["Pay For Order", "Place Order"]))
 
     with it("should read the scenario each nested test.describe names, with a step for each of its tests"):
         in_graph = self.fixture.practice.reading.in_graph
         expect(sorted((node.name, [step.name for step in in_graph.nodes() if step.parent is node]) for node in in_graph.nodes("Scenario"))).to(
-            equal([("Order one book", ["then the basket holds one book"]), ("Pay by card", ["then the order is paid"]), ("Wrap one book", ["given a Customer with one book in the basket"])])
+            equal([("Order one book", ["then the basket holds one book"]), ("Pay by card", ["then the order is paid"])])
         )
 
 

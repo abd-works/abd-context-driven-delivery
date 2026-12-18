@@ -173,13 +173,13 @@ Decided by the person on 2026-11-20 (round 3 of exploratory testing, r3-lens-08)
 *Then* the Stories tree holds Delete Ticket, read from .context/story-map.md  
   *And* holds none of the old story map's epics
 
-#### Scenario: The Stories tree holds a story listed only by its story test in code
+#### Scenario: The Stories tree holds a story the map holds from its story test in code alone
 
 *Given* the session's format filter chooses only the code formats, so of checkout-flow's Stories files the session reads only Delete Ticket's and Restore Ticket's story tests  
 *When* the Person opens the Knowledge Graph app  
 *Then* the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket, read from the folders the story test sits in under story_tests  
   *And* Delete Ticket holds the scenario its story test holds  
-  *And* Restore Ticket, which has a story test but is not on the markdown map yet
+  *But* no Restore Ticket, which only its story test holds and the story map does not
 
 #### Scenario: A story map listed with a code story test keeps every epic of the map
 
@@ -190,7 +190,7 @@ Requested 2026-11-16: the Files app listed the project's story map with a code s
 *When* the Person opens the Knowledge Graph app  
 *Then* the Stories tree holds Manage Tickets and Plan Releases, with Cut Release, read from the story map  
   *And* Delete Ticket is the story map's story, holding the scenario its story test holds  
-  *And* Restore Ticket, which only its story test holds, sits under Manage Tickets and Remove Tickets, the folders its story test sits in
+  *And* holds no Restore Ticket, which only its story test holds, under Manage Tickets or anywhere else
 
 #### Scenario: A story map listed in markdown and drawio is read once, from its markdown
 
@@ -389,3 +389,4 @@ From the review of card c5129c25659d (card 789435d8660d, 2026-12-17): the trees 
 *When* the Knowledge Graph pane reads its trees  
 *Then* the read reads ticket.py, and the Clean Engineering tree shows Ticket  
   *And* the pane says no file is left not read yet, since the notes are files no practice reads
+
