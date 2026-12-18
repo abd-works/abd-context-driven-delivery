@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLinks
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
 from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryNode, StoryType
+from cdd_guidance.practices.stories.model.story_files_behind import StoryFilesBehind
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from harness.annotations.name import Name
@@ -50,10 +51,16 @@ class GraphStoryMap:
         self._stories: dict[str, Story] = {}
         # The files of the graph's nodes the paths hold, each found once a node written there is kept.
         self._held: set[str] = set()
+        # On a graph opened by names, the scenarios files of each story's folders, listed once a folder, for the stories
+        # whose files the graph has not read yet; none on a graph that read every file.
+        self._behind = StoryFilesBehind(tree.stories) if tree.stories.graph.reads.opened_by_names else None
 
     def story_map(self) -> StoryMap:
         """The story map the files hold, made from the graph's nodes; it holds no epic when the graph holds no node of
-        them."""
+        them. Each story names its scenarios files: those the graph read its nodes from, and, on a graph opened by
+        names, the markdown scenarios files of its own folder and its sub-epic's folder the graph has not read yet,
+        found by listing those folders and reading none of them (StoryFilesBehind.scenarios_files_not_read), so the
+        Story UI reads them when the story is opened."""
         shown = StoryMap()
         kept = self._kept()
         tops = [self._epic(top, kept) for top in self._tops(kept)]
@@ -216,7 +223,7 @@ class GraphStoryMap:
         tests, scenarios_files = self._tree.tests_and_scenarios_files(node)
         story.node_links = self._links.of(node, tests)
         story.story_test_files = [self._from_project(file) for file in tests]
-        story.scenarios_file_paths = [self._from_project(file) for file in scenarios_files]
+        story.scenarios_file_paths = [self._from_project(file) for file in [*scenarios_files, *self._scenarios_files_not_read(node)]]
         for place, scenario in enumerate(self._tree.scenarios(node), start=1):
             if scenario.node_id in kept:
                 story.scenarios.append(self._parts.scenario(scenario, place))
@@ -226,6 +233,14 @@ class GraphStoryMap:
                 story.examples[example.name] = example
         self._stories[node.node_id] = story
         return story
+
+    def _scenarios_files_not_read(self, story: Node) -> list[str]:
+        """The scenarios files story's folders hold that the graph has not read yet, named as the graph names its files:
+        the Story UI reads each when the story is opened, and shows the story only from a file that holds it, by its
+        path (*StoryFilesBehind*)."""
+        if self._behind is None:
+            return []
+        return [_posix(os.path.relpath(file, self._root)) for file in self._behind.scenarios_files_not_read(story)]
 
     def _increments(self) -> list[Increment]:
         """The increments read from the thin slice beside each story map held, each delivering the stories made for the

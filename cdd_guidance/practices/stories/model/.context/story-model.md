@@ -221,7 +221,7 @@ The story map Stories files hold, made from the knowledge graph's Stories nodes 
 ------
 ----
 + story_map(): StoryMap
-	// the epics, sub-epics, stories, scenarios, steps and example rows the file holds, from the nodes' child lists and facts, each part made by GraphStoryParts; each story's acceptance tests from its places (`StoryTree.story_tests`); on a story map file, the increments of the thin slice beside it from the `increments` and `stories` edges
+	// The story map the files hold, made from the graph's nodes; it holds no epic when the graph holds no node of them. Each story names its scenarios files: those the graph read its nodes from, and, on a graph opened by names, the markdown scenarios files of its own folder and its sub-epic's folder the graph has not read yet, found by listing those folders and reading none of them (StoryFilesBehind.scenarios_files_not_read), so the Story UI reads them when the story is opened.
 + on_their_map(): StoryMap
 	// the stories the files write, each under every epic above it up to the map's own epics, as a render from story tests in code or of scenarios files to code draws them, naming each story test's folders for its epic and sub-epic
 

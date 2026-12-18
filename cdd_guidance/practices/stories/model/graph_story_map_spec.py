@@ -2,18 +2,21 @@
 facts, so the page shows what the graph read and never parses the file again. An edit still goes through the story map
 read from its file, so every node shown is the node a read of that file gives, in the same place."""
 
+from pathlib import Path
 from unittest.mock import patch
 
-from expects import equal, expect, have_key
-from mamba import before, context, description, it
+from expects import contain, equal, expect, have_key
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
 from cdd_guidance.practices.stories.model.story_part_files import files_read_from
 from cdd_guidance.practices.stories.stories import Stories
+from harness.graph.graph import Graph
 from harness.graph.rule_fixture import RuleFixture
 from harness.markdown.markdown import MarkdownText
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP_FILE = "story-map.md"
 _FOLDER = "story_tests/sell-books/take-orders"
@@ -409,3 +412,71 @@ with description("a story map read with a page-tier story test in its story's fo
         expect([sorted(place.file for _, place in step.places.items()) for step in in_graph.nodes() if step.parent is scenario]).to(
             equal([[_PAGE_TEST_FILE, _PLACE_ORDER_SCENARIOS_FILE]] * 3)
         )
+
+
+_ORDERS_MAP = """# (E) Sell Books
+## (E) Take Orders
+### (S) Customer --> Place Order
+### (S) Customer --> Cancel Order
+## (E) Ship Orders
+### (S) Clerk --> Pack Order
+"""
+_TAKE_ORDERS_FOLDER = "story_tests/sell-books/take-orders"
+# A scenarios file in a story's own folder, one in its sub-epic's folder, which may hold any story of that sub-epic, and
+# one of another sub-epic.
+_CANCEL_ORDER_FILE = f"{_TAKE_ORDERS_FOLDER}/cancel-order/cancel_order_story.test.md"
+_TAKE_ORDERS_FILE = f"{_TAKE_ORDERS_FOLDER}/take_orders_story.test.md"
+_PACK_ORDER_FILE = "story_tests/sell-books/ship-orders/pack-order/pack_order_story.test.md"
+_ORDERS_FILES = {
+    _MAP_FILE: _ORDERS_MAP,
+    _CANCEL_ORDER_FILE: "## Story: Cancel Order\n\n#### Scenario: Cancel an open order\n\n*Given* a Customer with an open order\n",
+    _TAKE_ORDERS_FILE: "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n#### Scenario: Order one book\n\n*Given* a Customer with an empty basket\n",
+    _PACK_ORDER_FILE: "## Story: Pack Order\n\n#### Scenario: Pack a paid order\n\n*Given* a paid order\n",
+    f"{_TAKE_ORDERS_FOLDER}/cancel-order/cancel_order_story.test.py": 'from story_test import scenario, story\n\nwith story("Cancel Order"):\n    pass\n',
+}
+
+
+# Card 9b39e3b56078, 2026-12-18: since the graph opens by names (1935bd539), a story's scenarios files are read only once
+# the story or its sub-epic is opened, and the map named a story's scenarios files from the nodes read from them, so on
+# the live app every one of 741 stories named none and the Story UI showed an opened story without its scenarios. The map
+# names them from the story's folders, listed and never read, as the graph-identity rule places every story's files.
+with description("a story map shown from a knowledge graph opened by names, no scenarios file read yet") as self:
+    with before.all:
+        self.folder = SPEC_FOLDERS.temporary()
+        self.root = Path(self.folder.name).resolve()
+        for relative, text in _ORDERS_FILES.items():
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / relative).write_text(text, encoding="utf-8")
+        self.graph = Graph()
+        self.tree = self.graph.practices.of(Stories).reading.story_tree
+        self.graph.reads.open_names(self.root)
+        self.shown = GraphStoryMap(self.tree, [self.root / _MAP_FILE], self.root).story_map()
+
+    with after.all:
+        self.folder.cleanup()
+
+    with it("should name the scenarios file in the story's own folder"):
+        expect(_stories(self.shown)["Cancel Order"].scenarios_files).to(contain(_CANCEL_ORDER_FILE))
+
+    with it("should name the scenarios file of the story's sub-epic folder for each story under it, since any of them may be written there"):
+        expect([_TAKE_ORDERS_FILE in _stories(self.shown)[name].scenarios_files for name in ("Place Order", "Cancel Order")]).to(equal([True, True]))
+
+    with it("should name no scenarios file of another sub-epic's folder"):
+        expect(_stories(self.shown)["Pack Order"].scenarios_files).to(equal([_PACK_ORDER_FILE]))
+
+    with it("should name no story test in code as a scenarios file"):
+        expect(_stories(self.shown)["Cancel Order"].scenarios_files).to(equal([_CANCEL_ORDER_FILE, _TAKE_ORDERS_FILE]))
+
+    with it("should read none of the scenarios files it names"):
+        expect([self.graph.reads.has_read(self.root / file) for file in (_CANCEL_ORDER_FILE, _TAKE_ORDERS_FILE, _PACK_ORDER_FILE)]).to(equal([False, False, False]))
+
+    with context("once the scenarios file of the sub-epic's folder is read"):
+        with before.all:
+            self.graph.reads.open_files([self.root / _TAKE_ORDERS_FILE])
+            self.again = GraphStoryMap(self.tree, [self.root / _MAP_FILE], self.root).story_map()
+
+        with it("should name it only for the stories it writes"):
+            expect([_TAKE_ORDERS_FILE in _stories(self.again)[name].scenarios_files for name in ("Place Order", "Cancel Order")]).to(equal([True, False]))
+
+        with it("should still name the scenarios file not read yet in the other story's own folder"):
+            expect(_stories(self.again)["Cancel Order"].scenarios_files).to(equal([_CANCEL_ORDER_FILE]))
