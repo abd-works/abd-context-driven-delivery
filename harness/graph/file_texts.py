@@ -272,9 +272,15 @@ class FileTexts:
 
     def move(self, old: Path, new: Path, text: str | None = None) -> None:
         """Move the file at old to new at once, holding text there when it is given, else its bytes as they are: new is
-        written first, so the words of the file are in one of the two at every moment."""
+        written first, so the words of the file are in one of the two at every moment. A text kept of a file at new that
+        is no longer there is forgotten first: the file moved there takes nothing of anybody's, and a folder put back by
+        hand after a rename moved it, then renamed again, was refused as a hand edit of the place it moves to (card
+        c03d9fe96bb4)."""
         self.write_held()
-        self._written_once(whole_path(new), (_whole(whole_path(old)) if text is None else text).splitlines(keepends=True))
+        resolved = whole_path(new)
+        if _stamp(resolved) is None:
+            self.forget(resolved)
+        self._written_once(resolved, (_whole(whole_path(old)) if text is None else text).splitlines(keepends=True))
         self.take_away(old)
 
     def take_away(self, path: Path) -> None:

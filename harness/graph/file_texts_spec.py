@@ -236,6 +236,29 @@ with description("the text a graph keeps of a file its nodes are written in"):
             _refused(lambda: self.texts.write(self.file, ["# Map\n"]))
             expect(self.file.read_text(encoding="utf-8")).to(equal("# Map\n\n## Changed\n"))
 
+    # Card c03d9fe96bb4: an epic renamed, its folder then put back by hand (a git checkout, a restore), then renamed again
+    # was refused as a hand edit of the file at its new place, which held nothing: the text kept of it was the one the
+    # first rename moved there, and the next map edit waited behind it until a synch, on the live dev lane in 2 of 3 runs.
+    with context("that another hand takes away after it was kept, another file then moved to it"):
+        with before.each:
+            read_again = [True]
+            self.texts = FileTexts(lambda path: read_again[0])
+            self.texts.of(self.file)
+            read_again[0] = False
+            self.file.unlink()
+            self.moved = self.root / "moved.md"
+            self.moved.write_bytes(b"# Moved\n")
+            self.texts.move(self.moved, self.file)
+
+        with it("should write the file moved there"):
+            expect(self.file.read_bytes()).to(equal(b"# Moved\n"))
+
+        with it("should take the file away from where it was"):
+            expect(self.moved.exists()).to(equal(False))
+
+        with it("should keep the file moved there as its text"):
+            expect(self.texts.of(self.file)).to(equal(["# Moved\n"]))
+
     # Card 2dcfb41d162f: a hand edit of the same size, saved within the clock tick the text was kept in, left the file's
     # time and size as they were kept, and its old text was answered as the file's.
     with context("that another hand changes, keeping its size, within the clock tick it was kept in"):
