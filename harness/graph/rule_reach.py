@@ -164,18 +164,25 @@ class RuleReach:
         self._facts_noted += 1
         root_of = self._roots.get(id(node))
         if root_of is not None:
-            if held != fact and self._means_another(held, fact):
-                self._facts_set.setdefault(root_of, set()).add(key)
+            self._count_set(root_of, key, held, fact)
             return
         if id(node) not in self._places_before:
             return
-        changes = held != fact and self._means_another(held, fact)
         for setting in [node, *self._answering(node)]:
             if id(setting) not in self._records_before:
                 self._records_before[id(setting)] = self._record(setting)
                 self._recorded.setdefault(setting.practice, []).append(setting)
-            if setting.practice is not None and changes:
-                self._facts_set.setdefault(setting.practice, set()).add(key)
+            if setting.practice is not None:
+                self._count_set(setting.practice, key, held, fact)
+
+    def _count_set(self, practice: PracticeGuidance, key: str, held: object, fact: object) -> None:
+        """Count key among the facts set in practice when fact means another value than held. A key counted already is
+        not compared again: UX keeps each link a read finds reaching nothing on its root, one entry longer each time,
+        and comparing the whole list as text at each of 1,000 settings took 0.77 s of an epic's rename (card
+        c03d9fe96bb4, sample lock-c03d sample-epic-rename)."""
+        counted = self._facts_set.setdefault(practice, set())
+        if key not in counted and held != fact and self._means_another(held, fact):
+            counted.add(key)
 
     def _answering(self, node: Node) -> list[Node]:
         """Each node held before that answers node's facts as its own (``PracticeReading.nodes_answering_facts_of``),

@@ -5,13 +5,14 @@ practice runs again only when a fact it reads changed, or a node of its types ca
 (harness/graph/.context/cdr/0005-session-graph-is-cached-and-filters-never-build.md)."""
 
 import sys
+import time
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import be_empty, contain, equal, expect  # noqa: E402
+from expects import be_below, be_empty, contain, equal, expect  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files  # noqa: E402
@@ -354,6 +355,29 @@ with description("what a refresh changed so far in a practice (ChangeSoFar)") as
 
         with it("should count the fact as changed"):
             expect(self.change.facts).to(equal({"imported_classes_outside"}))
+
+    # Card c03d9fe96bb4: UX keeps each link a read finds reaching nothing on its root, one entry more each time
+    # (unreached_story_links), and an epic renamed under 1,000 interaction pairs set it 1,000 times, each compared as text
+    # whole: 0.77 s of the rename (sample lock-c03d sample-epic-rename, RuleReach._means_another < setting_fact <
+    # _ServedStoryLinks._unreached).
+    with context("with a fact on the practice's root set again and again, one entry longer each time"):
+        with before.all:
+            held = practice_from_files(_SHOP)
+            root = held.practice.reading.in_graph.root
+            root.set_fact("unreached_story_links", [])
+            reach = _reach_kept_by_build(held)
+            entries = [{"file": "ux/guidance-page.md", "line": line, "link": f"[step](sell-books/fill-cart/add-book/step-{line})"} for line in range(1, 1001)]
+            started = time.perf_counter()
+            for count in range(1, len(entries) + 1):
+                root.set_fact("unreached_story_links", entries[:count])
+            self.took = time.perf_counter() - started
+            self.change = reach.so_far(held.practice)
+
+        with it("should count the fact as changed"):
+            expect(self.change.facts).to(equal({"unreached_story_links"}))
+
+        with it("should compare it once it is counted changed no more, each setting taking as long however long the fact is"):
+            expect(self.took).to(be_below(0.05))
 
 
 def _read_again(held: RuleFixture, node):
