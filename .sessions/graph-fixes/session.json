@@ -10,7 +10,9 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "markdown"
+            "markdown",
+            "drawio",
+            "claude_artifact"
           ],
           "drawn_from": ""
         },
@@ -29,7 +31,16 @@
       }
     },
     "ddd": {
-      "enabled": true
+      "enabled": true,
+      "fidelities": {
+        "bounded_context": {
+          "formats": [
+            "markdown",
+            "drawio",
+            "claude_artifact"
+          ]
+        }
+      }
     },
     "ux": {
       "enabled": true,
@@ -37,7 +48,9 @@
         "ia": {
           "formats": [
             "json",
-            "markdown"
+            "markdown",
+            "drawio",
+            "claude_artifact"
           ]
         },
         "mockup": {
@@ -59,7 +72,9 @@
       "fidelities": {
         "modules": {
           "formats": [
-            "markdown"
+            "markdown",
+            "drawio",
+            "claude_artifact"
           ],
           "drawn_from": ""
         },
@@ -85,13 +100,13 @@
     }
   },
   "guidance": {
-    "version": 312,
+    "version": 313,
     "stages": [
       "discovery",
       "implementation"
     ],
     "chips": {
-      "diagram": false,
+      "diagram": true,
       "markdown": true,
       "code": false
     },
