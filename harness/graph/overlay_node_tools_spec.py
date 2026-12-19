@@ -117,6 +117,65 @@ with description("the CDD overlay's node tools") as self:
             folder = self.project / "cdd_guidance/patterns/demo_tool"
             expect([(folder / "view_typing.py").is_file(), (folder / "web/view-examples.ts").is_file()]).to(equal([True, True]))
 
+    with description("an overlay renamed, called on a project"):
+        with before.each:
+            self.project = Path(SPEC_FOLDERS.made(prefix="overlay-rename-"))
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_overlay_document", self.project, node="demo_tool")
+            self.patterns = self.project / "cdd_guidance/patterns"
+
+        with after.each:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should move its folder and the document named after it"):
+            _tool(self.toolsets, "cdd-overlay.rename", self.project, node="demo_tool", name="demo_pattern")
+            expect([(self.patterns / "demo_tool").exists(), (self.patterns / "demo_pattern/demo_pattern.md").is_file()]).to(equal([False, True]))
+
+        with it("should answer the overlay at its new path identity"):
+            shown = _tool(self.toolsets, "cdd-overlay.rename", self.project, node="demo_tool", name="demo_pattern")
+            expect([shown["node"], shown["folder"]]).to(equal(["demo_pattern", "cdd_guidance/patterns/demo_pattern"]))
+
+        with it("should carry another overlay's link to its document"):
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="other_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_overlay_document", self.project, node="other_tool")
+            _tool(self.toolsets, "cdd-overlay-document.new_cdd_overlay_section", self.project, node="other_tool/cddOverlayDocument", heading="Overview",
+                  text="Builds on [demo_tool.md](../demo_tool/demo_tool.md).")
+            _tool(self.toolsets, "cdd-overlay.rename", self.project, node="demo_tool", name="demo_pattern")
+            written = (self.patterns / "other_tool/other_tool.md").read_text(encoding="utf-8")
+            expect(written).to(contain("Builds on [demo_pattern.md](../demo_pattern/demo_pattern.md)."))
+
+        with it("should refuse a name another overlay holds, moving nothing"):
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="other_tool")
+            taken = lambda: _tool(self.toolsets, "cdd-overlay.rename", self.project, node="demo_tool", name="other_tool")
+            expect(taken).to(raise_error(NodeAlreadyHeld))
+            expect((self.patterns / "demo_tool/demo_tool.md").is_file()).to(be_true)
+
+    with description("a node type's comments, called on a project"):
+        with before.each:
+            self.project = Path(SPEC_FOLDERS.made(prefix="overlay-comments-"))
+            _tool(self.toolsets, "cdd-overlay.new", self.project, name="demo_tool")
+            _tool(self.toolsets, "cdd-overlay.new_cdd_practice_overlay", self.project, node="demo_tool", practice="clean_engineering", schema="model/schema.yaml")
+            self.schema = self.project / "cdd_guidance/patterns/demo_tool/practices/clean_engineering/model/schema.yaml"
+
+        with after.each:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should add each line after the comments the node type holds"):
+            _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_node_type", self.project, node="demo_tool/clean_engineering", name="demoView", refinesType="class",
+                  comments=["recognised by: a view file"])
+            _tool(self.toolsets, "cdd-overlay-node-type.add_to_comments", self.project, node="demo_tool/clean_engineering/demoView", comments=["such as session-view.tsx"])
+            expect(self.schema.read_text(encoding="utf-8")).to(contain("demoView:\n  # recognised by: a view file\n  # such as session-view.tsx\n  - is: class"))
+
+        with it("should add the first comment under the node type's key"):
+            _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_node_type", self.project, node="demo_tool/clean_engineering", name="demoView", refinesType="class")
+            _tool(self.toolsets, "cdd-practice-overlay.new_cdd_overlay_node_type", self.project, node="demo_tool/clean_engineering", name="demoClient", refinesType="class")
+            _tool(self.toolsets, "cdd-overlay-node-type.add_to_comments", self.project, node="demo_tool/clean_engineering/demoClient", comments=["recognised by: a client file"])
+            expect(self.schema.read_text(encoding="utf-8")).to(contain("demoView:\n  - is: class", "demoClient:\n  # recognised by: a client file\n  - is: class"))
+
+        with it("should refuse a node type the practice overlay does not hold"):
+            missing = lambda: _tool(self.toolsets, "cdd-overlay-node-type.add_to_comments", self.project, node="demo_tool/clean_engineering/noView", comments=["x"])
+            expect(missing).to(raise_error(OwnerNotHeld))
+
     with description("an overlay's document, called on a project"):
         with before.each:
             self.project = Path(SPEC_FOLDERS.made(prefix="overlay-sections-"))

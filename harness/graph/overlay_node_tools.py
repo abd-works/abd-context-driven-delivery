@@ -87,6 +87,10 @@ class NodeToolOperation:
                 return nodes.show(tool, node)
             if tool.verb.startswith("edit_"):
                 return nodes.edit(tool, node, arguments[tool.target])
+            if tool.verb == "rename":
+                return nodes.rename(tool, node, arguments["name"])
+            if tool.verb.startswith("add_to_"):
+                return nodes.add_to(tool, node, arguments[tool.target])
             given = {name: value for name, value in arguments.items() if value not in ("", None, [])}
             return nodes.new_child(tool, node, given)
 
@@ -98,7 +102,7 @@ class NodeToolOperation:
             parameters.append(inspect.Parameter("node", _KEYWORD, annotation=str))
             annotations["node"] = str
         for name, held in tool.arguments:
-            required = name == "name" or tool.verb.startswith("edit_")
+            required = name == "name" or tool.verb.startswith(("edit_", "add_to_"))
             default = inspect.Parameter.empty if required else (_EMPTY.get(held) if held in _EMPTY else None)
             hint = held if required or held in _EMPTY else held | None
             parameters.append(inspect.Parameter(name, _KEYWORD, default=default, annotation=hint))
@@ -117,6 +121,13 @@ class NodeToolOperation:
         if tool.verb.startswith("edit_"):
             return (f"Write the {tool.target} of the {kind} at node, its path identity, again as given, under the same heading, every block under it "
                     f"left as it is, and answer it. A {kind} the project does not hold is refused before any line is written.")
+        if tool.verb == "rename":
+            return (f"Rename the {kind} at node, its path identity, to name: its folder moves, each file named after it moves with it, and every "
+                    f"markdown link beside its folder that reached them is pointed where they are now; answer it at its new path identity. "
+                    f"A name another {kind} holds, or a {kind} the project does not hold, is refused before anything moves.")
+        if tool.verb.startswith("add_to_"):
+            return (f"Add each line of {tool.target}, in order, to the {tool.target} of the {kind} at node, its path identity, after the ones it "
+                    f"holds, and answer it. A {kind} the project does not hold is refused before any line is written.")
         child = Name(tool.target).kebab.replace("-", " ")
         return (f"Add a {child} under the {kind} at node, its path identity, written from the {child}'s template with the values given, "
                 f"and answer where it is. A {child} it already holds, or a {kind} the project does not hold, is refused before any line is written.")

@@ -1,8 +1,8 @@
 """SchemaNodeTools: the node tools of one overlay schema's node types, made from the schema alone (CDR 0001).
 
-Each node type that is not generated gets show, rename, move_to and remove; a new_<child> for each type its owns: ends
+Each node type that is not generated gets show, rename (to name), move_to and remove; a new_<child> for each type its owns: ends
 name, which takes the child's value fields and each placeholder of the child's path that neither a field nor a node
-above it fills; an edit_<field> for each value field, an add_to_<field> for each list field ([string]) and a set_<link>
+above it fills; an edit_<field> for each value field, an add_to_<field> for each list field ([string]), taking the items to add, and a set_<link>
 for each link: end. A type nothing owns gets new, which makes it with its name. The kind of a field is read from the
 comment its line ends with (owns:, link:), since the schema has no other way to say it."""
 
@@ -52,7 +52,7 @@ class SchemaNodeTools:
         for key in self.node_types():
             if self.is_root(key):
                 tools.append(NodeTool(key, "new", key, (("name", str),)))
-            tools += [NodeTool(key, verb) for verb in _GENERIC_VERBS]
+            tools += [NodeTool(key, verb, arguments=(("name", str),) if verb == "rename" else ()) for verb in _GENERIC_VERBS]
             tools += self._field_tools(key, self.schema.types[key])
         return tools
 
@@ -145,7 +145,7 @@ class SchemaNodeTools:
             elif meaning.startswith("link:"):
                 tools.append(NodeTool(key, f"set_{Name(name).snake}", name))
             elif value.startswith("[") and value.strip("[]") in VALUE_TYPES:
-                tools.append(NodeTool(key, f"add_to_{Name(name).snake}", name))
+                tools.append(NodeTool(key, f"add_to_{Name(name).snake}", name, ((name, list[str]),)))
             elif value in VALUE_TYPES:
                 tools.append(NodeTool(key, f"edit_{Name(name).snake}", name, ((name, _TAKEN_AS.get(value, str)),)))
         return tools
