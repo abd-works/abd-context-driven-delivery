@@ -31,7 +31,7 @@
       }
     },
     "ddd": {
-      "enabled": true,
+      "enabled": false,
       "fidelities": {
         "bounded_context": {
           "formats": [
@@ -107,7 +107,7 @@
     }
   },
   "guidance": {
-    "version": 316,
+    "version": 317,
     "stages": [
       "discovery",
       "implementation"
