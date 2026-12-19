@@ -39,6 +39,13 @@
             "drawio",
             "claude_artifact"
           ]
+        },
+        "tactics": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
         }
       }
     },
@@ -100,7 +107,7 @@
     }
   },
   "guidance": {
-    "version": 313,
+    "version": 314,
     "stages": [
       "discovery",
       "implementation"
@@ -108,7 +115,7 @@
     "chips": {
       "diagram": true,
       "markdown": true,
-      "code": false
+      "code": true
     },
     "files_shown": "all",
     "rules_on": [
