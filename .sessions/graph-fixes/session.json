@@ -41,6 +41,7 @@
         },
         "mockup": {
           "formats": [
+            "drawio",
             "claude_artifact"
           ]
         },
@@ -65,8 +66,7 @@
         "model": {
           "formats": [
             "drawio",
-            "claude_artifact",
-            "markdown"
+            "claude_artifact"
           ],
           "drawn_from": "markdown"
         },
@@ -84,14 +84,14 @@
     }
   },
   "guidance": {
-    "version": 254,
+    "version": 255,
     "stages": [
       "specification",
       "implementation"
     ],
     "chips": {
-      "diagram": false,
-      "markdown": true,
+      "diagram": true,
+      "markdown": false,
       "code": false
     },
     "files_shown": "all",
