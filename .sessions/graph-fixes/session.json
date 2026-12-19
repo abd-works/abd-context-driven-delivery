@@ -105,7 +105,7 @@
     }
   },
   "guidance": {
-    "version": 359,
+    "version": 360,
     "stages": [
       "discovery",
       "specification",
@@ -117,9 +117,7 @@
       "code": false
     },
     "files_shown": "all",
-    "rules_on": [
-      "stories/scenarios"
-    ],
+    "rules_on": [],
     "master_format": "",
     "cross_file": false,
     "rules_counted": false
