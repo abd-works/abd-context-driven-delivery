@@ -226,8 +226,9 @@ class UxGraphSlice:
         """Point the stale link of the slice in file that names link at the step now at place (*StaleStepLink*): record
         it on the graph with the step's path, and, for an interaction's When or Then, link its pair again once no link of
         it is stale and its steps are a When→Then pair, or keep it broken and say why; answer the node the link is
-        from, its findings forgotten. A link the slice keeps no stale, or a place no step is at, is refused."""
-        links = self.links_of(file)
+        from, its findings forgotten. A link the slice keeps no stale, or a place no step is at, is refused. A link that
+        waits for its story file, on a graph opened by names, is settled first by reading that file (``_waiting_read``)."""
+        links = self._waiting_read(file, link)
         record = StaleStepLink(self.graph, links, link).relinked(place)
         parent, step = self.graph.node(record["parent"]), self.graph.node(record["child"])
         self._recorded(Edge.from_record(record).type, parent, step, record["facts"])
@@ -236,6 +237,18 @@ class UxGraphSlice:
         links.keep_on(self.part.root)
         parent.forget_rules()
         return parent
+
+    def _waiting_read(self, file: str, link: str) -> SliceLinks:
+        """What the last read of the slice in file did with each link, once the story file the waiting link named link
+        reaches into is read: nobody can say a link is stale until its file is read (*SliceLinks* ``waiting_edges``)."""
+        links = self.links_of(file)
+        form, read = LinkForm(self.graph), SliceLinkRead(self.graph, file)
+        waited = [read.file_not_read(edge["child"]) for edge in links.waiting_edges if link in (edge["child"], form.kept(edge["child"]), form.held(edge["child"]))]
+        unread = [found for found in waited if found is not None]
+        if not unread:
+            return links
+        self.graph.reads.open_files_linked(unread)
+        return self.links_of(file)
 
     def steps_forgotten(self, file: str, interaction: "Node") -> None:
         """Forget every stale or broken link of interaction, in the slice in file, to a step of its pair, once an edit

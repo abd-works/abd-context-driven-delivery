@@ -621,6 +621,14 @@ class GraphReads:
         unread = [file for file in GraphSources(self._graph).files if not self.has_read(file)]
         self.open_files(FilesNaming(unread, text).best_first[:FILES_OPENED_AT_ONCE])
 
+    def open_files_linked(self, files: list[Path]) -> None:
+        """Read files as ``open_files`` does, then make at once the links that read owes the practices that read after
+        them (*LinksOwed*), for an edit that needs those links before it answers: a relink of a UX map's link that waits
+        for a story file nobody opened, which only that practice's read again settles."""
+        with self.taken():
+            self.open_files(files)
+            self._owed_links_made()
+
     def open_files(self, files: list[Path]) -> None:
         """Read each of files the graph has not read yet and some practice reads, in this process and with no rule run.
         A file it has read is left as the graph holds it."""

@@ -133,20 +133,20 @@ CALLS = (
     ("screen.remove_step_served_alone", {**at(LIST), "step": OPENS}),
     ("screen.relink_step_served_alone", {**at(LIST), "step": OPENS, "to": LISTED}),
     ("screen.move_before", {**at(DETAILS), "other": at(LIST)}),
-    ("screen.move_after", {**at(DETAILS), "other": at(LIST)}),
+    ("screen.move_after", {**at(LIST), "other": at(DETAILS)}),
     ("screen.remove", at(DETAILS)),
     ("region.rename", {**at(BOOKS), "name": "Shelf"}),
     ("region.edit_field", {**at(BOOKS), "field": "area", "text": "main"}),
     ("region.edit_field", {**at(BOOKS), "field": "view", "text": "views/BooksView.dc.html"}),
     ("region.new_control", {**at(BOOKS), "name": "Search", "control_type": "input"}),
     ("region.move_before", {**at(f"{LIST}/filters"), "other": at(BOOKS)}),
-    ("region.move_after", {**at(f"{LIST}/filters"), "other": at(BOOKS)}),
+    ("region.move_after", {**at(BOOKS), "other": at(f"{LIST}/filters")}),
     ("region.remove", at(f"{LIST}/filters")),
     ("region.move_under", {**at(f"{LIST}/filters"), "parent": DETAILS}),
     ("control.rename", {**at(OPEN), "name": "View"}),
     ("control.edit_field", {**at(OPEN), "field": "label", "text": "Open the book"}),
     ("control.move_before", {**at(f"{BOOKS}/sort"), "other": at(OPEN)}),
-    ("control.move_after", {**at(f"{BOOKS}/sort"), "other": at(OPEN)}),
+    ("control.move_after", {**at(OPEN), "other": at(f"{BOOKS}/sort")}),
     ("control.remove", at(f"{BOOKS}/sort")),
     ("control.move_under", {**at(f"{BOOKS}/sort"), "parent": f"{LIST}/filters"}),
     ("control.link", {**at(f"{BOOKS}/sort"), "relation": "shows_scenarios", "target": f"{BROWSE}/sort-the-books"}),
@@ -166,7 +166,7 @@ CALLS = (
     ("interaction.relink", {**at(BACK), "relation": "destination", "old": LIST, "new": DETAILS}),
     ("interaction.move_under", {**at(PICKED), "parent": f"{BOOKS}/sort"}),
     ("interaction.move_before", {**at(BACK), "other": at(PICKED)}),
-    ("interaction.move_after", {**at(BACK), "other": at(PICKED)}),
+    ("interaction.move_after", {**at(PICKED), "other": at(BACK)}),
     ("interaction.remove", at(OPENED)),
     ("ux-map.new_transition", {**at("shop"), "name": "Open Details", "trigger": "open", "nav_type": "action",
                                 "from_screen": LIST, "to_screen": DETAILS}),
@@ -177,23 +177,23 @@ CALLS = (
     ("transition.unlink", {**at(REFRESH), "relation": "to_screen", "target": LIST}),
     ("transition.relink", {**at(REFRESH), "relation": "from_screen", "old": LIST, "new": DETAILS}),
     ("transition.move_before", {**at(SORTING), "other": at(REFRESH)}),
-    ("transition.move_after", {**at(SORTING), "other": at(REFRESH)}),
+    ("transition.move_after", {**at(REFRESH), "other": at(SORTING)}),
     ("transition.remove", at(SORTING)),
     ("ux-map.new_content_type", {**at("shop"), "name": "Author", "hierarchy": "Book > Author"}),
     ("content-type.rename", {**at(REVIEW), "name": "Book Review"}),
     ("content-type.edit_field", {**at(BOOK), "field": "hierarchy", "text": "Catalogue > Book"}),
     ("content-type.edit_field", {**at(BOOK), "field": "key_actions", "text": '["open", "buy"]'}),
     ("content-type.move_before", {**at(REVIEW), "other": at(BOOK)}),
-    ("content-type.move_after", {**at(REVIEW), "other": at(BOOK)}),
+    ("content-type.move_after", {**at(BOOK), "other": at(REVIEW)}),
     ("content-type.remove", at(BOOK)),
     ("ux-map.new_nav_component", {**at("shop"), "name": "Side Bar", "ux_type": "side nav"}),
     ("nav-component.rename", {**at(FOOTER), "name": "Page Footer"}),
     ("nav-component.edit_field", {**at(TOP_NAV), "field": "ux_type", "text": "tabs"}),
     ("nav-component.unlink", {**at(TOP_NAV), "relation": "destinations", "target": DETAILS}),
     ("nav-component.relink", {**at(TOP_NAV), "relation": "destinations", "old": LIST, "new": DETAILS}),
-    ("nav-component.link", {**at(TOP_NAV), "relation": "destinations", "target": LIST}),
+    ("nav-component.link", {**at(FOOTER), "relation": "destinations", "target": DETAILS}),
     ("nav-component.move_before", {**at(FOOTER), "other": at(TOP_NAV)}),
-    ("nav-component.move_after", {**at(FOOTER), "other": at(TOP_NAV)}),
+    ("nav-component.move_after", {**at(TOP_NAV), "other": at(FOOTER)}),
     ("nav-component.remove", at(FOOTER)),
     ("ux-context.edit_field", {**at(CONTEXT), "field": "notes", "text": '["Search is on every page"]'}),
     ("ux-context.remove", at(CONTEXT)),
@@ -203,6 +203,10 @@ CALLS = (
 # The tool that relinks a stale step link needs a map kept as the knowledge graph's slice whose link is stale: its call
 # is made on a project holding that map (*StaleSlice*), and its `link` is the stale step's old id.
 STALE_TOOL = "ux-map.relink_stale_step"
+# The tools the UX schema leaves no call that changes the map: a transition leads from one screen to one screen, each
+# required (schema.yaml transition from_screen and to_screen), so a link is refused while it leads to one and an unlink
+# of its last is refused, each naming the relink to make instead. Their calls show the refusal.
+REFUSED_BY_SCHEMA = {"transition.link": "LinkNotWritable", "transition.unlink": "LinkRequired"}
 REWORDED = ("the Customer opens the book list", "the Customer opens the shelf")
 
 

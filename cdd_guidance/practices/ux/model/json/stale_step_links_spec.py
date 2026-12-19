@@ -14,6 +14,7 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE as SHOP_MAP, STALE_TOOL, ShopProject, stale_slice
 from cdd_guidance.practices.ux.model.json.nodes import JsonScreen, JsonUxMap
 from cdd_guidance.practices.ux.model.slice_links import NoStepAtPlace, PlaceNotKept, StepLinkNotStale
 from cdd_guidance.practices.ux.rules.screen_rules import StepLinksReachAStep
@@ -248,3 +249,13 @@ with description("a UX map kept as the graph's slice whose step links name steps
         with it("should refuse, naming the stale links the map holds"):
             held = _step(self.old.graph, "given a Customer").node_id
             expect(lambda: self.old.relink(held, "step-1")).to(raise_error(StepLinkNotStale, contain(self.old.old_when)))
+
+
+with description("a UX map kept as the graph's slice, on a graph opened by names, whose stale When names a story file nobody opened"):
+    with before.all:
+        stale = stale_slice()
+        self.project = ShopProject("", stale.ux_map, files=stale.files)
+        self.refused = self.project.call_from_chat(STALE_TOOL, {"file": SHOP_MAP, "read_path": "shop", "place": "step-2", "link": stale.old_when})
+
+    with it("should read the story file and relink the When to the step at its place"):
+        expect(self.refused).to(equal(""))
