@@ -92,10 +92,15 @@ describe('Mark Comment Processed', () => {
       server.process(EMPTY_CART_COMMENT.anchor)
       server.letWaitGo()
       await waited(WAIT_ENDS_AFTER * 3)
-      // No call at all follows the close: no ask for the comments, no wait on them, no read of order.py.
-      expect(server.calls.slice(callsWhenClosed)).toEqual([])
+      // No ask for the comments and no wait on them follows the close.
+      expect(server.shows).toBe(2)
+    })
+
+    it("And checkout-flow's comments stay as they were before the page closed, and nothing more is read", () => {
       // The answer of the ask let go is dropped: the comments are kept as they were read before the close.
       expect(page.sessionComments.every.map((comment) => comment.state)).toEqual(['sent'])
+      // No call at all follows the close: no read of order.py, which the answer would have started, nor anything else.
+      expect(server.calls.slice(callsWhenClosed)).toEqual([])
       // Nothing is drawn of the answer: the page is closed.
       expect(screen.queryByLabelText('Comments')).toBeNull()
     })
