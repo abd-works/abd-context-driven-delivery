@@ -438,7 +438,7 @@ These rules are the ones a judge, a scan of the code or the running system decid
 ### The generated TypeScript
 
 - **`one-class-per-object`** — Reach each domain object only through its own generated client and adapter, which call only that toolset's MCP tools. Code that calls a tool by its name, or posts to a route by hand, skips the typed operation and hides which domain object owns it. {{decided.one_class_per_object}}
-- **`views-start-from-the-generated-view`** — Build a practice presentation or an app's view on the generated view, and never ship the generated view as the app itself. It knows the domain object's data fields and operations but nothing about the pane it is drawn in. {{decided.views_start_from_the_generated_view}}
+- **`views-start-from-the-generated-view`** — Build a practice presentation or an app's view on the generated view, either by wrapping it or by drawing with its view state and client and naming only the fields and operations it shows, and never ship the generated view as the app itself. It knows the domain object's data fields and operations but nothing about the pane it is drawn in. {{decided.views_start_from_the_generated_view}}
 
 ### State and edits
 

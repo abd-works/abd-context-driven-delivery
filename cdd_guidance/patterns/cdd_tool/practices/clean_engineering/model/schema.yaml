@@ -262,6 +262,7 @@ cddGeneratedViewState:
   - generatedFrom: cddDomainClass [1]    # generation: the Python class the installer reads to write this
   - isGenerated: true    # true when the installer writes it at every install; false when written by hand
   - reads: cddGeneratedClient [1]    # what it reads
+  - usedBy: cddHandWrittenView [0..*]    # owns: the hand-written views that draw with it in place of wrapping the generated view; the other end of uses
   where:
     - it gives a view the client's state and draws the view again when an operation answers
 
@@ -318,19 +319,22 @@ cddHandWrittenClient:
     - an app instantiates it in place of the generated client it sub-types or wraps
 
 cddHandWrittenView:
-  # recognised by: a component that wraps a cddGeneratedView, drawing it with fields or operations of its own, written beside the
-  # domain class and outside every cddApp
+  # recognised by: a component written beside the domain class and outside every cddApp that either wraps a
+  # cddGeneratedView, drawing it with fields or operations of its own, or draws the object itself with the generated view
+  # state and client, naming only the fields and operations it shows
   - is: class    # the Clean Engineering type this refines; it carries that type's rules too
   - refines: class [1]    # link: the Clean Engineering node it types, joined by identity; its parameters, return type, id and path are read there
   - path: "{module}/{file}.tsx"    # the file that holds it: a constraint, not a node
   - name: string
   - isGenerated: false    # true when the installer writes it at every install; false when written by hand
-  - wraps: cddGeneratedView [1]    # it draws the far end and passes it its own fields and operations
+  - wraps: cddGeneratedView [0..1]    # it draws the far end and passes it its own fields and operations
+  - uses: cddGeneratedViewState [0..1]    # it draws the object itself with the far end, in place of wrapping the generated view
   - shows: cddGeneratedClient | cddHandWrittenClient [1]    # the client whose data and operations it offers
   - usedBy: cddAppPage [1..*]    # link: the app pages that draw it
   where:
     - it holds drawing the generator cannot produce and several apps need, written once
-    - an app draws it in place of the generated view it wraps
+    - it has a wraps or a uses, exactly one of the two
+    - an app draws it in place of the generated view
   rules:
     - views-start-from-the-generated-view
     - edits-go-through-operations
