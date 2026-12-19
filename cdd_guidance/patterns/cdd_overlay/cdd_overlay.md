@@ -65,7 +65,8 @@ generated view or draws the object itself with the generated view state and clie
 
 The concrete node is the guidance panel's view of a session:
 `space/session/web/guidance_panel/session-view.tsx`, which draws a session with `useSession` and
-`SessionClientGenerated`, and names only what the panel shows.
+`SessionClientGenerated`, and names only what the panel shows. It is a hand-written view, so it does not exist until
+it is built: building it is part of the build plan below, and it is the first node this design is proven on.
 
 The model below uses the Clean Engineering model notation, as cdd_tool.md does: `+` is public, `<<Stereotype>>` says
 what kind of participant it is, a `//` line is a note on the member above it, and `->` is a call on another class.
@@ -85,8 +86,10 @@ cddHandWrittenView:
     - it has a wraps or a uses, exactly one of the two
 ```
 
-The schema today says `is: class` for this node type; a component is a function, so `operation` is used here (an open
-point for cdd_tool's schema). `found:` and `template:` are the proposed keys.
+A React component is a function, so the node type refines an `operation`: Clean Engineering already reads a
+top-level function or an exported arrow function of a TypeScript file as an operation of that file
+(`c_family_parse.py`), so `refines` holds for every component. cdd_tool's schema still says `is: class` for this node
+type and changes to `operation` in the build plan. `found:` and `template:` are the proposed keys.
 
 #### The example, published: the node type's tools
 
@@ -120,6 +123,8 @@ PatternNode <<Fixed>>
 + new_child(type, name, links, before): PatternNode
 	-> the practice node's new_* tool, where the child refines one (such as folder.new_class)
 	-> PatternedFiles.write, where it does not, or where its template says more than the practice tool writes
++ link(relation, far_end): PatternNode
+	-> the practice node's link tool, which writes the link into the scaffold (an import and the reference), never a body
 + rename(name): PatternNode
 	-> the refined practice node's rename, else PatternedFiles.rename
 + move_to(folder, before): PatternNode
@@ -138,11 +143,13 @@ overlay edits holds that practice's part of the graph, as a batch of practice ed
 
 ```
 PatternedFiles <<Fixed>>
-+ found(type, name): list[Location]
-	// the path pattern, then the pattern within the file where the node is part of one
++ found(type, read_path): Location
+	// by the node's path identity, as the graph holds it; the pattern only says where a new one goes and checks that
+	// a file found by path is the type it claims; a node is never found again by its name
 + write(type, name, links): Location
 	// the template filled from the name and the links
 + rename(location, name): Location
+	// moves the file to where the pattern puts the new name; the node keeps its identity
 + move(location, folder): Location
 + remove(location): None
 ```
@@ -224,9 +231,10 @@ graph.batch([
     -> schema checked: a uses and no wraps, exactly one
     -> PatternedFiles.write(...)                     // space/session/web/guidance_panel/session-view.tsx, from the template
     -> one change in the log
-  -> PatternNode.edit(draws, ...)
-    -> the practice's edit of guidance-page.tsx
+  -> PatternNode.link(draws, ...)
+    -> the practice's link tool: guidance-page.tsx gets the import and the reference in its scaffold
     -> one change in the log
+  // where in the page's JSX the view is placed is the page's body, written by hand afterwards
   // the files are written once, when the batch ends; the overlay types the new view on its next read
 ```
 
@@ -244,7 +252,22 @@ graph.batch([
 - **One interface.** Every overlay node type has the same verbs as a practice node, called the same way, alone or in
   `graph.batch`.
 
+## Build plan
+
+Agreed with the person on 2026-12-19, for CDD tools and the Clean Engineering overlay in general:
+
+1. **cdd_tool's schema:** `cddHandWrittenView` refines an `operation` (`is: operation`), as every React component does.
+2. **The overlay reading** (`cdd_tool/graph_overlay.py`) types hand-written views, with their `wraps` or `uses`, so
+   the schema's "exactly one of the two" is checked.
+3. **Templates:** one small template per node type, and the choice between plain substitution and a template engine.
+4. **PatternNode, PatternedFiles and SchemaNodeTools,** then their publishing by TemplatedMcpInstallation and
+   ProjectToolsets.
+5. **The worked example built:** `space/session/web/guidance_panel/session-view.tsx`, made through the overlay's own
+   tools, the first node the design is proven on.
+6. **Shared rules written:** each overlay node type has a schema entry, refines exactly one practice node where a
+   practice reads it, declares its pattern and template, is found by its path identity, and is changed only through
+   its tools.
+
 ## Shared rules
 
-To be written once the design is agreed: each overlay node type has a schema entry, refines exactly one practice node
-where a practice reads it, declares its pattern and template, and is changed only through its tools.
+Written in step 6 of the build plan.
