@@ -1,6 +1,6 @@
 import type { CddApi } from './cdd-shared'
 import { ReadInTurn } from './cdd-browser-api'
-import { FixSendingClientGenerated } from '__FIX_SENDING__'
+import { FixSendingClientGenerated, type FixSending } from '__FIX_SENDING__'
 import { FailureFixClientGenerated, type FailureFixData } from '__FAILURE_FIX__'
 
 export type { FailureFixData }
@@ -96,6 +96,9 @@ export class ChatToldFailures {
   private readonly toldAt = new Map<string, number>()
   // The failures met again within tellAgainAfterMs of the chat last being sent them, each sent when that time ends.
   private readonly heldBack = new Map<string, ReturnType<typeof setTimeout>>()
+  // The failures the chat did not get, each with what the page was doing, kept to send once a chat is chosen
+  // (sendUnsent): while no chat is chosen for messages every chat refuses them.
+  private readonly unsent = new Map<string, string>()
 
   // Telling the chat goes through an api of its own, whose failures are only said on the page: sending them to the chat
   // again would fail the same way.
@@ -136,9 +139,23 @@ export class ChatToldFailures {
     }, wait))
   }
 
-  // The page no longer counts failure as told, so meeting it again tells the chat again.
+  // The page no longer counts failure as told, so meeting it again tells the chat again; one the person took off is
+  // no longer kept to send either.
   forgetTold(failure: string): void {
     this.toldChat.delete(failure)
+    this.unsent.delete(failure)
+  }
+
+  // Whether a failure the chat did not get is kept to send.
+  get hasUnsent(): boolean {
+    return this.unsent.size > 0
+  }
+
+  // Send each failure the chat did not get, as once a person chooses a chat for messages; whether the chat now has
+  // them all.
+  async sendUnsent(): Promise<boolean> {
+    const sent = await Promise.all([...this.unsent].map(([failure, context]) => this.send(failure, context)))
+    return sent.every(Boolean)
   }
 
   // Send failure to the chat chosen for messages, even one it was told already, as the person asks from the page;
@@ -150,17 +167,20 @@ export class ChatToldFailures {
     this.toldChat.add(failure)
     try {
       const told = await new FixSendingClientGenerated(this.chatApi).tellFailure(failure, context, this.openedFrom)
-      if (told === null) {
-        this.toldChat.delete(failure)
-        return false
-      }
+      if (told === null) return this.notSent(failure, context)
+      this.unsent.delete(failure)
       this.fixWatch.watch(failure)
       return true
     } catch (reason) {
-      this.toldChat.delete(failure)
       this.telling.notTold(reasonOf(reason))
-      return false
+      return this.notSent(failure, context)
     }
+  }
+
+  private notSent(failure: string, context: string): false {
+    this.toldChat.delete(failure)
+    this.unsent.set(failure, context)
+    return false
   }
 }
 
@@ -263,6 +283,8 @@ export class PageFailureList {
   private readonly chat: ChatToldFailures
   private readonly listeners = new Set<FailuresListener>()
   private readonly dismissedFollowers = new Set<(failure: string) => void>()
+  // What the list said of each time the chat was not told, taken off once the chat has every failure it missed.
+  private readonly notToldSaid = new Set<string>()
   // Whether the person opened the failure list from the error icon; it opens only when they press the icon, never when
   // a failure comes (the person, 2026-12-17: "you need to notify the icon on the panel and hover to see details, and
   // click to see error list").
@@ -274,7 +296,7 @@ export class PageFailureList {
       openedFrom: listing.openedFrom,
       apiTelling: () => listing.api,
       show: failure => this.show(failure),
-      notTold: reason => this.show(`The chat was not told: ${reason}`),
+      notTold: reason => this.showNotTold(reason),
       fixReported: fix => this.fixReported(fix),
     })
   }
@@ -322,6 +344,33 @@ export class PageFailureList {
     this.chat.forgetTold(failure)
     this.list.dismiss(failure)
     this.dismissedFollowers.forEach(follower => follower(failure))
+  }
+
+  // Follows the chat chosen for messages, as the page reads it (FixSending): each time another chat is chosen, every
+  // failure the chat did not get, as while no chat was chosen, is sent to it, and once it has them all the list no
+  // longer says the chat was not told. Answers what stops following.
+  followChosenChat(chosen: Pick<FixSending, 'isRead' | 'chat' | 'onChanged'>): () => void {
+    // Until where messages go is first read, no chat is known to be chosen.
+    const chosenNow = (): string => (chosen.isRead ? (chosen.chat?.id ?? '') : '')
+    let following = chosenNow()
+    return chosen.onChanged(() => {
+      const now = chosenNow()
+      if (!now || now === following) return
+      following = now
+      void this.chatChosen()
+    })
+  }
+
+  private async chatChosen(): Promise<void> {
+    if (!this.chat.hasUnsent || !(await this.chat.sendUnsent())) return
+    this.list.takeOff(shown => this.notToldSaid.has(shown.failure))
+    this.notToldSaid.clear()
+  }
+
+  private showNotTold(reason: string): void {
+    const said = `The chat was not told: ${reason}`
+    this.notToldSaid.add(said)
+    this.show(said)
   }
 
   // follower is told each failure the person takes off the failure list, such as a pane framed on the page whose own
