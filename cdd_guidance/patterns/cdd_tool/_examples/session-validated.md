@@ -41,8 +41,9 @@ the 120 "has no annotations relationship" are gone, and 12 "has no readBy" are n
 | 12 | `CddAnnotation` has no `readBy` relationship to `CddInstaller`: each of the 12, `@agent_tool` twice | Difference 2; for `@idempotent`, `@noSessionLog`, `@long_call` and `@waits_for_news` also difference 12, since no installer reads them |
 | 7 | `CddDomainClass` has no `testedBy` relationship to `CddDomainStory`: all seven domain classes | Difference 4 |
 
-The requirement of `readBy` is kept: the 12 go once card 70268cfcb72f types the installer classes, except the four
-annotations no installer reads, which stay until the person decides open point 4.
+`readBy` was taken out of `cddAnnotation` on 2026-12-18, after this run: no load ever made the link, so the line
+reported every annotation and said nothing about any of them. The 12 are no longer reported, which leaves 105 by
+subtraction; validate has not been run again since.
 
 The checks of a count outside a written cardinality and of a link to a node of a type the schema does not name find
 nothing here: every base class of the seven domain classes is a shared base, every `annotations` link leads to a
@@ -92,22 +93,22 @@ none of them; card 70268cfcb72f writes them.
 | Open point 1 | Built-in and standard-library decorators keep annotation nodes | No: they have no overlay node, and no rule finds anything on an annotation node |
 | Open point 2 | A project decorator declared with `def` gets no annotation node | No: none of `space/session`'s decorators is one |
 | Open point 3 | Rule findings land on the Clean Engineering node only | Yes: 628 rule violations, none on an overlay node |
-| Open point 4 | `readBy` on annotations no installer reads | Yes: 4 of the 12 `readBy` violations |
+| Open point 4 | `readBy` on annotations no installer reads | Closed: `readBy` is out of the schema |
 | 1 | `SessionExplorer` missing | Gone: the whole folder was read |
-| 2 | No `publishedBy`, no `readBy` | Yes: 98 and 12 schema violations |
+| 2 | No `publishedBy`, no `readBy` | Yes: 98 schema violations for `publishedBy`; `readBy` is out of the schema |
 | 3 | No installed command file | No: a path is no relationship |
 | 4 | No `testedBy` | Yes: 7 schema violations |
 | 5 | No `generates` | No: `[0..*]` requires none, and its `where:` constraint (generates is empty unless languageAdapter is given) is not checked |
 | 6 | No app, no Stories or UX part | No: nothing requires a link from the Python side to them |
 | 7 | Nine skills the example lacks | No violation; their `publishedBy` is in the 9 above |
 | 8 | Four agentic instructions the example lacks | No violation; each links to its CDD annotations |
-| 9 | Five CDD annotations the example draws none of | No violation; their `readBy` is in the 12 above |
+| 9 | Five CDD annotations the example draws none of | No violation |
 | 10 | `returns` the example does not write | No: `returns` is `[0..1]` |
 | 11 | No `kind` on a CDD annotation | No: the schema check judges only relationships, and `kind` is a value |
-| 12 | No installer reads four annotations | Yes, as open point 4 |
+| 12 | No installer reads four annotations | Closed: `readBy` is out of the schema |
 | 13 | A data field links only to `@data_field` | No: `[1..*]` is met by `@data_field` |
 | 14 | Where a CDD annotation sits | No: a path is no relationship |
-| 15 | Two `@agent_tool` in this read | Yes: one more `readBy` violation than there are annotations of distinct spelling |
+| 15 | Two `@agent_tool` in this read | No violation since `readBy` left the schema |
 | 16 | `longCall` on no operation of the example | No: `longCall?:` is optional |
 
 ## The where: constraints, unnamed

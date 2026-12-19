@@ -49,17 +49,11 @@ space.session  (cddDomainModule)  refines → package space.session
 
 CDD annotations  a root of their own; no node owns them
 ├─ @mcp  (cddAnnotation)  kind mcp  refines → annotation harness.mcp.mcp_annotations.mcp
-│  └─ readBy  → McpInstallation
 ├─ @agent_tool  (cddAnnotation)  kind python  refines → annotation harness.agent_tools.agent_tools.agent_tool
-│  └─ readBy  → Installer, → McpInstallation
 ├─ @command  (cddAnnotation)  kind ide-files  refines → annotation harness.installation.files.command
-│  └─ readBy  → CommandInstallation
 ├─ @idempotent  (cddAnnotation)  kind mcp  refines → annotation harness.mcp.mcp_annotations.idempotent
-│  └─ readBy  none: the cdd server reads it at each call
 ├─ @noSessionLog  (cddAnnotation)  kind python  refines → annotation harness.agent_tools.agent_tools.noSessionLog
-│  └─ readBy  none: the agent tool reads it at each call
 └─ @data_field  (cddAnnotation)  kind typescript  refines → annotation harness.installation.data_class.data_field
-   └─ readBy  → LanguageAdapters, → TypeScriptToolset
 
 panel.apps.guidance_panel  (cddApp)  a root of its own, in the app's area  refines → module panel.apps.guidance_panel
 ├─ panes  knowledge_graph, file_explorer, content_viewer, story_ui
@@ -125,7 +119,7 @@ UX practice
 
 Each of the 46 typed nodes of `session.yaml` was read against the type it names in the three overlay schemas (Clean Engineering, Stories, UX) and the practice type its `is:` names, on 2026-12-18 (card 264895ac17ed): its `is:` agrees with the type's, and each attribute it writes is one the type or that practice type declares. A value the schema fixes (`fidelity: acceptance_tests`, `language: "typescript"`) is not written in the example, and the way back to an owner (`baseClass` of a generated adapter or client, `runs`, `reads`, `shows`) is given by where the node is written. What does not hold:
 
-- **The annotations.** The six `cddAnnotation` nodes carry `is: annotation`, `refines`, `spelled`, `kind` and `readBy`, and every `annotations` link of an operation or data field names one of them. `@idempotent` and `@noSessionLog` have no `readBy`: the schema asks for at least one installer, and no installer reads them; the cdd server and the agent tool read them at each call.
+- **The annotations.** The six `cddAnnotation` nodes carry `is: annotation`, `refines`, `spelled` and `kind`, and every `annotations` link of an operation or data field names one of them.
 - **The app's server** `answer` writes no `instantiates`, which `cddAppServer` asks for at least once.
 - **The Stories part.** The domain story writes no `states`, the e2e story no `scenarios`, and the three test stories write `exists`, which no Stories type declares. `Choose Session Workpath And Areas` writes `shownOn` and `scenarios`, which `cddToolStory` does not declare, and has no `domainStory`, which it asks for exactly once.
 - **The UX part.** The interaction `Choose the workpath` writes `when` and `thens`, which neither `cddOperationInteraction` nor the UX interaction declares.

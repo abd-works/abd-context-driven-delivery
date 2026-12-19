@@ -57,17 +57,11 @@ x                 └─ drawnBy  → GuidancePage
 
 =  CDD annotations  a root of their own; no node owns them
 ~  ├─ @mcp  (cddAnnotation)  kind mcp  refines → annotation harness.mcp.mcp_annotations.mcp   the load sets no kind
-x  │  └─ readBy  → McpInstallation                            no installer is typed until card 70268cfcb72f
 ~  ├─ @agent_tool  (cddAnnotation)  kind python  refines → annotation harness.agent_tools.agent_tools.agent_tool   the load sets no kind
-x  │  └─ readBy  → Installer, → McpInstallation               no installer is typed until card 70268cfcb72f
 ~  ├─ @command  (cddAnnotation)  kind ide-files  refines → annotation harness.installation.files.command   the load sets no kind
-x  │  └─ readBy  → CommandInstallation                        no installer is typed until card 70268cfcb72f
 ~  ├─ @idempotent  (cddAnnotation)  kind mcp  refines → annotation harness.mcp.mcp_annotations.idempotent   the load sets no kind
-=  │  └─ readBy  none: the cdd server reads it at each call
 ~  ├─ @noSessionLog  (cddAnnotation)  kind python  refines → annotation harness.agent_tools.agent_tools.noSessionLog   the load sets no kind
-=  │  └─ readBy  none: the agent tool reads it at each call
 ~  ├─ @data_field  (cddAnnotation)  kind typescript  refines → annotation harness.installation.data_class.data_field   the load sets no kind
-x  │  └─ readBy  → LanguageAdapters, → TypeScriptToolset      no installer is typed until card 70268cfcb72f
 +  └─ five more: @agent_instructions, @subAgent, @skill, @long_call, @waits_for_news
 
 x  panel.apps.guidance_panel  (cddApp)                           the app is outside this load

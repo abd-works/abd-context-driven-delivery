@@ -144,8 +144,7 @@ space.session:
 # The CDD annotations are a root of their own: no node owns them. Each is written once, refining the one Clean
 # Engineering annotation it types, which keeps its identity (the declaring module's dotted path and its name), its file
 # and its line, and every class, operation and property annotatedWith it. The six below are the ones the nodes above
-# use; the load of session.py holds eleven. readBy names the installer classes that act on it, by link; the installer
-# is typed on card 70268cfcb72f, so no load holds these links yet.
+# use; the load of session.py holds eleven.
 
 "@mcp":
   type: cddAnnotation
@@ -153,7 +152,6 @@ space.session:
   refines: -> Clean Engineering annotation harness.mcp.mcp_annotations.mcp, in harness/mcp/mcp_annotations.py
   spelled: "@mcp"
   kind: mcp
-  readBy: [-> McpInstallation]
 
 "@agent_tool":
   type: cddAnnotation
@@ -161,7 +159,6 @@ space.session:
   refines: -> Clean Engineering annotation harness.agent_tools.agent_tools.agent_tool, in harness/agent_tools/agent_tools.py
   spelled: "@agent_tool"
   kind: python
-  readBy: [-> Installer, -> McpInstallation]
 
 "@command":
   type: cddAnnotation
@@ -169,7 +166,6 @@ space.session:
   refines: -> Clean Engineering annotation harness.installation.files.command, in harness/installation/files.py
   spelled: "@command"
   kind: ide-files
-  readBy: [-> CommandInstallation]
 
 "@idempotent":
   type: cddAnnotation
@@ -177,7 +173,6 @@ space.session:
   refines: -> Clean Engineering annotation harness.mcp.mcp_annotations.idempotent, in harness/mcp/mcp_annotations.py
   spelled: "@idempotent"
   kind: mcp
-  readBy: []          # none: the cdd server reads it at each call (ProjectToolsets.is_idempotent), no installer; an open point against readBy [1..*]
 
 "@noSessionLog":
   type: cddAnnotation
@@ -185,7 +180,6 @@ space.session:
   refines: -> Clean Engineering annotation harness.agent_tools.agent_tools.noSessionLog, in harness/agent_tools/agent_tools.py
   spelled: "@noSessionLog"
   kind: python
-  readBy: []          # none: the agent tool reads it at each call (AgentTool.should_log_session_invocation), no installer; the same open point
 
 "@data_field":
   type: cddAnnotation
@@ -193,7 +187,6 @@ space.session:
   refines: -> Clean Engineering annotation harness.installation.data_class.data_field, in harness/installation/data_class.py
   spelled: "@data_field"
   kind: typescript
-  readBy: [-> LanguageAdapters, -> TypeScriptToolset]
 
 # The app is a root of its own, in the app's area of the graph. It is joined to the tool's hierarchy by links only:
 # its root instantiates the generated client, its page draws the generated view; its server serves the generated routes.

@@ -441,7 +441,6 @@ cddAnnotation:
   - name: string    # as code spells it, such as @agent_tool
   - spelled: string
   - kind: "python" | "mcp" | "ide-files" | "hooks" | "not-published" | "typescript"
-  - readBy: cddInstaller [1..*]    # the installer classes that act on it
   where:
     - spelled is how code writes it, such as @agent_tool
 
