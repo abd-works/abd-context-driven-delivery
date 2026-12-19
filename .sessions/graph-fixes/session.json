@@ -14,7 +14,7 @@
             "drawio",
             "claude_artifact"
           ],
-          "drawn_from": ""
+          "drawn_from": "diagram"
         },
         "scenarios": {
           "formats": [
@@ -91,7 +91,7 @@
             "claude_artifact",
             "markdown"
           ],
-          "drawn_from": ""
+          "drawn_from": "markdown"
         },
         "code": {
           "formats": [
@@ -107,7 +107,7 @@
     }
   },
   "guidance": {
-    "version": 349,
+    "version": 350,
     "stages": [
       "discovery",
       "specification",
@@ -124,7 +124,7 @@
       "stories/scenarios",
       "stories"
     ],
-    "master_format": "",
+    "master_format": "diagram",
     "cross_file": false,
     "rules_counted": false
   },
