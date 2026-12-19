@@ -42,8 +42,8 @@ space.session:
               refines: -> Clean Engineering operation mark_loop
               annotations: [-> "@mcp", -> "@command", -> "@agent_tool"]
               publishes:
-                session.mark_loop: {type: cddMcpTool, publishedBy: McpInstallation}
-                /mark-loop: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/mark-loop.md}
+                session.mark_loop: {type: cddMcpTool}
+                /mark-loop: {type: cddCommand, path: .claude/commands/space/session/mark-loop.md}
         # and six more shared bases: SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools,
         # SessionFilterTools, SessionDecisionTools
 
@@ -62,22 +62,22 @@ space.session:
           refines: -> Clean Engineering operation show
           annotations: [-> "@idempotent", -> "@mcp", -> "@agent_tool", -> "@noSessionLog"]
           publishes:
-            session.show: {type: cddMcpTool, publishedBy: McpInstallation}
+            session.show: {type: cddMcpTool}
         choose_workpath:
           type: cddAgenticOperation
           is: operation
           refines: -> Clean Engineering operation choose_workpath
           annotations: [-> "@mcp", -> "@agent_tool", -> "@noSessionLog"]
           publishes:
-            session.choose_workpath: {type: cddMcpTool, publishedBy: McpInstallation}
+            session.choose_workpath: {type: cddMcpTool}
         close:
           type: cddAgenticOperation
           is: operation
           refines: -> Clean Engineering operation close
           annotations: [-> "@mcp", -> "@command", -> "@agent_tool"]
           publishes:
-            session.close: {type: cddMcpTool, publishedBy: McpInstallation}
-            /close-session: {type: cddCommand, publishedBy: CommandInstallation, path: .claude/commands/space/session/close-session.md}
+            session.close: {type: cddMcpTool}
+            /close-session: {type: cddCommand, path: .claude/commands/space/session/close-session.md}
 
       testedBy: -> stories "Switch Session" / domainStory     # a link: the test is the story's, in the Stories practice
 

@@ -73,6 +73,28 @@ class Shelf(ShelfLogTools, Plain):
 '''
 
 
+# The installer's classes as harness writes them, cut down: each Installation names the annotation class it publishes
+# with in its class statements (destination = Mcp), as McpInstallation, SkillInstallation and CommandInstallation do.
+_HARNESS = {
+    "harness/__init__.py": "",
+    "harness/annotations/__init__.py": "",
+    "harness/annotations/annotation.py": "class Annotation:\n    flag = ''\n\n\nclass Destination(Annotation):\n    channel = ''\n\n\nclass HostedOnly(Annotation):\n    flag = '_hosted_only'\n\n\nhosted_only = HostedOnly\n",
+    "harness/agent_tools/__init__.py": "",
+    "harness/agent_tools/agent_tools.py": "from harness.annotations.annotation import Annotation\n\n\nclass AgentToolset(Annotation):\n    flag = '_toolset'\n\n\nclass AgentTool(Annotation):\n    flag = '_tool'\n\n\nagent_toolset = AgentToolset\nagent_tool = AgentTool\n",
+    "harness/mcp/__init__.py": "",
+    "harness/mcp/mcp_annotations.py": "from harness.annotations.annotation import Destination\n\n\nclass Mcp(Destination):\n    channel = 'mcp'\n\n\nmcp = Mcp\n",
+    "harness/mcp/mcp_server.py": "from harness.installation.destination import RegisteredChannel\nfrom harness.mcp.mcp_annotations import Mcp\n\n\nclass McpInstallation(RegisteredChannel):\n    destination = Mcp\n\n    def write(self, tool) -> None:\n        pass\n",
+    "harness/installation/__init__.py": "",
+    "harness/installation/destination.py": "class InstallPlace:\n    def wrote(self, written) -> None:\n        pass\n\n\nclass Installation(InstallPlace):\n    destination = None\n\n    def write(self, tool) -> None:\n        raise NotImplementedError\n\n\nclass RegisteredChannel(Installation):\n    server = None\n",
+    "harness/installation/files.py": "from harness.annotations.annotation import Destination\nfrom harness.installation.destination import Installation\n\n\nclass Command(Destination):\n    channel = 'command'\n\n\nclass Skill(Destination):\n    channel = 'skill'\n\n\nskill = Skill\ncommand = Command\n\n\nclass FileInstallation(Installation):\n    def write(self, tool) -> None:\n        pass\n\n\nclass SkillInstallation(FileInstallation):\n    destination = Skill\n\n\nclass CommandInstallation(FileInstallation):\n    destination = Command\n",
+    "harness/installation/installer.py": "class Installer:\n    def install(self) -> None:\n        pass\n",
+    "harness/installation/language_adapter.py": "from harness.installation.destination import InstallPlace\n\n\nclass GeneratedPlaces:\n    def place(self, name: str) -> str:\n        return name\n\n\nclass TypeScriptToolset:\n    def render(self) -> dict:\n        return {}\n\n\nclass TypeScriptViews:\n    def render(self) -> list:\n        return []\n\n\nclass LanguageAdapters(InstallPlace):\n    def write_all(self) -> list:\n        return []\n",
+    "store/__init__.py": "",
+    "store/shop/__init__.py": "",
+    "store/shop/shelf.py": "from harness.agent_tools.agent_tools import agent_tool, agent_toolset\nfrom harness.installation.files import command, skill\nfrom harness.mcp.mcp_annotations import mcp\n\n\n@agent_toolset\nclass Shelf:\n    @mcp\n    @command\n    @agent_tool\n    def show(self) -> None:\n        pass\n\n    @skill\n    @agent_tool\n    def guide(self) -> str:\n        return ''\n",
+}
+
+
 def _typed(fixture: RuleFixture, node_type: str) -> list:
     """The nodes of node_type the overlay put on the fixture's Clean Engineering part of the graph."""
     return fixture.practice.reading.in_graph.nodes(node_type)
@@ -247,6 +269,49 @@ with description("the CDD tool overlay reading a package of annotated classes") 
 
         with it("should keep the shared base under the domain class"):
             expect(_shared_bases(self.changed, _named(self.changed, "CddDomainClass", "Shelf"))).to(equal(["ShelfLogTools"]))
+
+    with context("read with the installer's classes beside it"):
+        with before.all:
+            self.installed = RuleFixture(CleanEngineering, _HARNESS)
+            graph = self.installed.practice.reading.graph
+            graph.applied_patterns.apply(["cdd_tool"])
+            graph.applied_patterns.graph_overlays[0].read(graph)
+
+        with it("should type the Installer and each class that publishes or generates for it as an installer, and no other class"):
+            expect(sorted(node.name for node in _typed(self.installed, "CddInstaller"))).to(equal([
+                "CommandInstallation", "FileInstallation", "GeneratedPlaces", "Installation", "Installer",
+                "LanguageAdapters", "McpInstallation", "RegisteredChannel", "SkillInstallation", "TypeScriptToolset",
+                "TypeScriptViews",
+            ]))
+
+        with it("should link each installer to the class Clean Engineering read"):
+            mcp = _named(self.installed, "CddInstaller", "McpInstallation")
+            refined = self.installed.practice.reading.graph.edges.from_parent("refines", mcp)
+            expect([(edge.child.type, edge.child.name) for edge in refined]).to(equal([("OoadClass", "McpInstallation")]))
+
+        with it("should link the MCP installation to each MCP tool, as its class statements name the class of @mcp"):
+            expect(_far_ends(self.installed, "publishes", _named(self.installed, "CddInstaller", "McpInstallation"))).to(equal(["shelf.show"]))
+
+        with it("should link the command installation to each command, as its class statements name the class of @command"):
+            expect(_far_ends(self.installed, "publishes", _named(self.installed, "CddInstaller", "CommandInstallation"))).to(equal(["/show"]))
+
+        with it("should link the skill installation to each skill, as its class statements name the class of @skill"):
+            expect(_far_ends(self.installed, "publishes", _named(self.installed, "CddInstaller", "SkillInstallation"))).to(equal(["guide"]))
+
+        with it("should link a published node to no installer from its own side"):
+            expect(_far_ends(self.installed, "publishedBy", _named(self.installed, "CddMcpTool", "shelf.show"))).to(equal([]))
+
+        with it("should leave a published node under the operation it is published from"):
+            tool = _named(self.installed, "CddMcpTool", "shelf.show")
+            expect(self.installed.practice.reading.graph.edges.direct_parent(tool).name).to(equal("show"))
+
+        with it("should link the installer to each CDD annotation whose class it names"):
+            expect(_far_ends(self.installed, "reads", _named(self.installed, "CddInstaller", "McpInstallation"))).to(equal(["@mcp"]))
+
+        with it("should leave no MCP tool, command or skill that no installer publishes"):
+            published = [node for kind in ("CddMcpTool", "CddCommand", "CddSkill") for node in _typed(self.installed, kind)]
+            publishing = {id(edge.child) for installer in _typed(self.installed, "CddInstaller") for edge in self.installed.practice.reading.graph.edges.from_parent("publishes", installer)}
+            expect([node.name for node in published if id(node) not in publishing]).to(equal([]))
 
     with context("that holds no class annotated @agent_toolset"):
         with before.all:

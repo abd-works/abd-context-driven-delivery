@@ -23,6 +23,7 @@ from harness.graph.location import Location
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.saved_graph import NodeIdentity
 
+from cdd_guidance.patterns.cdd_tool.installer_typing import InstallerTyping
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
 _TOOLSET = "Agent Toolset"
@@ -46,20 +47,27 @@ class CddToolOverlay(GraphOverlay):
         if practice is None:
             return
         nodes = graph.practices.part_of(practice)
-        typing = _ToolTyping(self, graph, nodes)
-        held = [typing.refined(node) for node in nodes.nodes("CddDomainClass")]
-        for node in dict.fromkeys([*nodes.nodes_read_now("OoadClass"), *(each for each in held if each is not None)]):
+        typing = ToolTyping(self, graph, nodes)
+        read_now = nodes.nodes_read_now("OoadClass")
+        typing.installers.read(dict.fromkeys([*read_now, *typing.held_refined("CddInstaller")]))
+        for node in dict.fromkeys([*read_now, *typing.held_refined("CddDomainClass")]):
             if typing.is_domain_class(node):
                 typing.domain_class(node)
 
 
-class _ToolTyping:
+class ToolTyping:
     """One read of the CDD tool types onto the Clean Engineering part of one graph."""
 
     def __init__(self, overlay: CddToolOverlay, graph: Graph, nodes: PracticeNodes) -> None:
         self.overlay = overlay
         self.graph = graph
         self.nodes = nodes
+        self.installers = InstallerTyping(self)
+
+    def held_refined(self, node_type: str) -> list[Node]:
+        """The Clean Engineering node each node of node_type typed before refines, for a read of other files to type
+        again; none for a node whose refined node is gone."""
+        return [each for each in (self.refined(node) for node in self.nodes.nodes(node_type)) if each is not None]
 
     def is_domain_class(self, node: Node) -> bool:
         """Whether node is a Python class annotated bare @agent_toolset."""
@@ -73,7 +81,7 @@ class _ToolTyping:
     def domain_class(self, read: Node) -> None:
         """The domain class of read, under its domain module, with its shared bases, data fields and operations."""
         toolset = Name(read.name).kebab
-        typed = self._typed("CddDomainClass", read, {
+        typed = self.typed("CddDomainClass", read, {
             "toolset": toolset,
             "languageAdapter": _keyword(read, "language_adapter", "language"),
             "identity": _arguments(read, "identity"),
@@ -82,15 +90,15 @@ class _ToolTyping:
         if holder is not None and holder.type in ("Package", "Module"):
             module = self._domain_module(holder)
             self._own("domainClasses", module, typed)
-        for base in self._edges_to("baseClass", read):
-            if _HOSTED_ONLY in (base.get_fact("stereotypes") or []) and any(each.get_fact("published_as_tool") for each in self._edges_to("owns", base)):
-                shared = self._typed("CddSharedBase", base, {})
+        for base in self.edges_to("baseClass", read):
+            if _HOSTED_ONLY in (base.get_fact("stereotypes") or []) and any(each.get_fact("published_as_tool") for each in self.edges_to("owns", base)):
+                shared = self.typed("CddSharedBase", base, {})
                 self._own("baseClass", typed, shared)
                 self._operations(base, shared, toolset)
             else:
                 # The schema narrows a domain class's base classes to shared bases, so a base that is none is linked
                 # as Clean Engineering read it, for the schema check to report, and placed nowhere: it keeps its own path.
-                self._link("baseClass", typed, base, "relationship")
+                self.link("baseClass", typed, base, "relationship")
         self._data_fields(read, typed)
         self._operations(read, typed, toolset)
 
@@ -99,17 +107,17 @@ class _ToolTyping:
         relative = holder.source_file
         context = f"{relative}/.context/module-context.md"
         folder = self.graph.folder
-        return self._typed("CddDomainModule", holder, {
+        return self.typed("CddDomainModule", holder, {
             "moduleContext": context if folder and (Path(folder) / context).is_file() else "",
         }, name=relative.replace("/", "."))
 
     def _data_fields(self, read: Node, typed: Node) -> None:
-        for member in self._edges_to("properties", read):
+        for member in self.edges_to("properties", read):
             annotated = _names(member)
             if "data_field" not in annotated:
                 continue
             value_type = member.get_fact("value_type") or ""
-            field = self._typed("CddDataField", member, {
+            field = self.typed("CddDataField", member, {
                 "key": _keyword(member, "data_field", "key"),
                 "sourceFile": "SourceFile" in value_type,
                 "valueType": value_type,
@@ -119,13 +127,13 @@ class _ToolTyping:
 
     def _operations(self, read: Node, typed: Node, toolset: str) -> None:
         """Each operation of read published as a tool, under typed, with what it publishes under toolset."""
-        for member in self._edges_to("owns", read):
+        for member in self.edges_to("owns", read):
             if member.type != "Operation" or not member.get_fact("published_as_tool"):
                 continue
             annotated = _names(member)
             kind = "CddAgenticInstructions" if "agent_instructions" in annotated else "CddAgenticOperation"
             facts = {"longCall": "long_call" in annotated} if kind == "CddAgenticOperation" else {}
-            operation = self._typed(kind, member, facts)
+            operation = self.typed(kind, member, facts)
             self._own("operations", typed, operation)
             self._annotations(member, operation)
             self._returns(member, operation)
@@ -135,15 +143,19 @@ class _ToolTyping:
         """Link typed to the CDD annotation of each annotation Clean Engineering linked member to (``annotatedWith``),
         in the order its decorators are written; what each use wrote, its arguments and keywords, stays in member's
         ``annotations`` fact."""
-        for annotation in self._edges_to("annotatedWith", member):
-            if self._is_cdd_annotation(annotation):
-                spelled = f"@{(annotation.get_fact('identity') or annotation.name).rpartition('.')[2]}"
-                self._link("annotations", typed, self._typed("CddAnnotation", annotation, {"spelled": spelled}, name=spelled))
+        for annotation in self.edges_to("annotatedWith", member):
+            if self.is_cdd_annotation(annotation):
+                self.link("annotations", typed, self.cdd_annotation(annotation))
 
-    def _is_cdd_annotation(self, annotation: Node) -> bool:
+    def cdd_annotation(self, annotation: Node) -> Node:
+        """The CDD annotation refining annotation, a Clean Engineering annotation of CDD's."""
+        spelled = _spelled(annotation)
+        return self.typed("CddAnnotation", annotation, {"spelled": spelled}, name=spelled)
+
+    def is_cdd_annotation(self, annotation: Node) -> bool:
         """Whether annotation is CDD's: its class derives from Annotation, or, when the graph holds no class of it, the
         module that declares it is in CDD's harness."""
-        classes = self._edges_to("hasType", annotation)
+        classes = self.edges_to("hasType", annotation)
         if classes:
             return any(self._derives_from_annotation(each, set()) for each in classes)
         return (annotation.get_fact("identity") or "").split(".")[0] == _CDD_PACKAGE
@@ -152,35 +164,41 @@ class _ToolTyping:
         if cls.node_id == _ANNOTATION_CLASS:
             return True
         seen.add(id(cls))
-        return any(self._derives_from_annotation(base, seen) for base in self._edges_to("baseClass", cls) if id(base) not in seen)
+        return any(self._derives_from_annotation(base, seen) for base in self.edges_to("baseClass", cls) if id(base) not in seen)
 
     def _returns(self, member: Node, operation: Node) -> None:
         """The domain class operation answers, else the class Clean Engineering joined its return type to."""
-        for answered in self._edges_to("returns", member):
+        for answered in self.edges_to("returns", member):
             domain = self.nodes.node(_id_of("CddDomainClass", answered))
-            self._link("returns", operation, domain if domain is not None else answered)
+            self.link("returns", operation, domain if domain is not None else answered)
 
     def _published(self, member: Node, operation: Node, toolset: str, annotated: list[str]) -> None:
-        """The MCP tool, command and skill the installer publishes from member, each under operation."""
+        """The MCP tool, command and skill the installer publishes from member, each under operation, and the installer's
+        link to each, read from its side: no published node names its installer."""
         published = []
         if "mcp" in annotated:
-            published.append(("CddMcpTool", f"{toolset}.{member.name}"))
+            published.append(("CddMcpTool", f"{toolset}.{member.name}", "@mcp"))
         if "command" in annotated:
-            published.append(("CddCommand", f"/{_keyword(member, 'command', 'name') or Name(member.name).kebab}"))
+            published.append(("CddCommand", f"/{_keyword(member, 'command', 'name') or Name(member.name).kebab}", "@command"))
         if "skill" in annotated:
-            published.append(("CddSkill", _keyword(member, "skill", "name") or Name(member.name).kebab))
-        for node_type, name in published:
+            published.append(("CddSkill", _keyword(member, "skill", "name") or Name(member.name).kebab, "@skill"))
+        # The installer that publishes with each annotation of member, found through the annotation's class.
+        publishers = {_spelled(each): self.installers.publisher(each) for each in self.edges_to("annotatedWith", member)}
+        for node_type, name, spelled in published:
             made = self._held(node_type, f"{_id_of(node_type, member)}:{toolset}", name, member)
             made.set_fact("name", name)
             self._own("publishes", operation, made)
-            self._link("publishedFrom", made, operation)
+            self.link("publishedFrom", made, operation)
+            installer = publishers.get(spelled)
+            if installer is not None:
+                self.link("publishes", installer, made, "relationship")
 
-    def _typed(self, node_type: str, read: Node, facts: dict, name: str = "") -> Node:
+    def typed(self, node_type: str, read: Node, facts: dict, name: str = "") -> Node:
         """The node of node_type refining read, at read's place in its file, holding facts."""
         typed = self._held(node_type, _id_of(node_type, read), name or read.name, read)
         for fact, value in facts.items():
             typed.set_fact(fact, value)
-        self._link(_REFINES, typed, read)
+        self.link(_REFINES, typed, read)
         return typed
 
     def _held(self, node_type: str, node_id: str, name: str, read: Node) -> Node:
@@ -194,16 +212,16 @@ class _ToolTyping:
         location = Location(source.file, source.start_line, source.end_line) if source is not None else Location()
         return self.nodes.add(node, node_id, location)
 
-    def _edges_to(self, kind: str, parent: Node) -> list[Node]:
+    def edges_to(self, kind: str, parent: Node) -> list[Node]:
         return [edge.child for edge in self.graph.edges.from_parent(kind, parent)]
 
     def _own(self, kind: str, owner: Node, owned: Node) -> None:
         """owned under owner by kind, and its way back to owner, as the schema names both ends."""
-        self._link(kind, owner, owned)
+        self.link(kind, owner, owned)
         if kind in ("operations", "dataFields", "domainClasses"):
-            self._link("belongsTo", owned, owner)
+            self.link("belongsTo", owned, owner)
 
-    def _link(self, kind: str, parent: Node, child: Node, display: str = "") -> None:
+    def link(self, kind: str, parent: Node, child: Node, display: str = "") -> None:
         self.graph.edges.record(EdgeType.from_kind(kind, display or self.overlay.display_of(kind)), parent, child)
 
 
@@ -213,6 +231,11 @@ def _id_of(node_type: str, read: Node) -> str:
     practice, _, rest = read.node_id.partition(":")
     _old, _, identity = rest.partition(":")
     return f"{practice}:{node_type}:{identity}"
+
+
+def _spelled(annotation: Node) -> str:
+    """How code writes annotation, a Clean Engineering annotation, such as @mcp: its name in the module declaring it."""
+    return f"@{(annotation.get_fact('identity') or annotation.name).rpartition('.')[2]}"
 
 
 def _annotations(node: Node) -> list[dict]:
