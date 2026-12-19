@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 
 from harness.graph.edit_in_log import LOSSLESS, same_text, with_endings_of
 from harness.graph.file_lines import SearchedTexts, bytes_at, bytes_on_disk, long_path
@@ -17,6 +17,8 @@ from harness.process.file_swap import FileSwap, take_away
 from harness.process.texts_waiting import text_waiting
 from harness.process.whole_path import whole_path
 
+# What a question asked of a file's text answers (``FileTexts.told_of``).
+Told = TypeVar("Told")
 # The line ending a file that ends no line yet is written with.
 _NEW_LINE = "\n"
 # How long after a file's modification time a save may still leave the file that same time: the file system dates a save
@@ -132,6 +134,8 @@ class FileTexts:
         # Each file's lines with their line endings, and its modification time and size, by its resolved path.
         self._lines: dict[Path, list[str]] = {}
         self._stamps: dict[Path, _KeptStamp | None] = {}
+        # What each question asked of a file's text answered (``told_of``), with the lines it was asked of.
+        self._told: dict[tuple[Path, Callable[[str], object]], tuple[list[str], object]] = {}
         # Whether the graph's read of a file still holds it as it is.
         self._as_read = as_read
         # Told each file written, which the graph then holds as it is.
@@ -172,8 +176,27 @@ class FileTexts:
     def kept(self, path: Path) -> list[str]:
         """The file's lines as ``of`` gives them, but as they stood before a drawing that waits (``write_drawn``), which
         it does not ask for: enough to tell what kind of document the file holds."""
+        return list(self._kept_now(path))
+
+    def told_of(self, path: Path, telling: Callable[[str], Told]) -> Told:
+        """What telling answers of the file's text as ``kept`` gives it, asked again only once that text is another: a
+        file's lines are replaced whole, never changed in place, whenever its text changes. Whether a UX map is kept as
+        the graph's slice was told by decoding its 690 KB text for each of an epic rename's relinks, 0.77 s of the
+        rename (card c03d9fe96bb4, sample lock-c03d sample-epic-rename)."""
+        resolved, lines = whole_path(path), self._kept_now(path)
+        told = self._told.get((resolved, telling))
+        if told is not None and told[0] is lines:
+            return told[1]
+        answer = telling("".join(lines))
+        self._told[(resolved, telling)] = (lines, answer)
+        return answer
+
+    def _kept_now(self, path: Path) -> list[str]:
+        """The lines ``kept`` gives of the file, as this keeps them, not copied."""
         held, resolved = self._held, whole_path(path)
-        return list(self._lines[resolved]) if held is not None and resolved in held.drawn else self.of(path)
+        if held is None or resolved not in held.drawn:
+            self.of(path)
+        return self._lines.get(resolved, [])
 
     def forget(self, path: Path) -> None:
         """Keep no text of the file at path, so the next time it is asked for it is read: one that came to wait, or waits
@@ -181,6 +204,7 @@ class FileTexts:
         resolved = whole_path(path)
         self._lines.pop(resolved, None)
         self._stamps.pop(resolved, None)
+        self._told = {asked: told for asked, told in self._told.items() if asked[0] != resolved}
 
     def new_line(self, path: Path) -> str:
         """The line ending the file's first line ends with, which a line written into it ends with too."""

@@ -189,7 +189,7 @@ class JsonRecordNode:
         """Whether file, named from the UX practice's root, is a UX map kept as the knowledge graph's slice, as the
         text the graph keeps of it reads, whether or not an edit waits to be drawn in it."""
         path = Path(self._graph_node.practice.reading.in_graph.source_root) / file
-        return _is_slice_text("".join(self.persisted_on.file_texts.kept(path)))
+        return self.persisted_on.file_texts.told_of(path, _is_slice_text)
 
     def writes_link_to(self, relation: str, path: str) -> bool:
         """Whether its record writes a link of relation to the node at path now (``PersistentNode.writes_link_to``):

@@ -308,6 +308,24 @@ with description("the text a graph keeps of a file its nodes are written in"):
         with it("should answer the file as the graph read it again"):
             expect(self.texts.of(self.file)).to(equal(["# Map\n", "\n", "## Changed\n"]))
 
+    # Card c03d9fe96bb4: whether a UX map is kept as the graph's slice was told by decoding its 690 KB text for each of an
+    # epic rename's relinks, 0.77 s (sample lock-c03d sample-epic-rename, FileTexts.kept < JsonRecordNode._in_slice).
+    with context("asked a question of its text twice, the text unchanged"):
+        with before.each:
+            self.asked = []
+            self.told = [self.texts.told_of(self.file, self.asked.append) for _ in range(2)]
+
+        with it("should ask the question of the text once"):
+            expect(self.asked).to(equal(["# Map\r\n\r\n## One\r\n"]))
+
+        with context("then written, and asked again"):
+            with before.each:
+                self.texts.write(self.file, ["# Map\r\n", "\r\n", "## Two\r\n"])
+                self.texts.told_of(self.file, self.asked.append)
+
+            with it("should ask the question of the text it holds now"):
+                expect(self.asked[-1]).to(equal("# Map\r\n\r\n## Two\r\n"))
+
 
 def _refused(write) -> FileChangedOutside:
     """The hand edit write was refused for."""
