@@ -85,8 +85,9 @@
     }
   },
   "guidance": {
-    "version": 281,
+    "version": 282,
     "stages": [
+      "discovery",
       "implementation"
     ],
     "chips": {
