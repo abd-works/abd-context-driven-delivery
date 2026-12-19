@@ -143,6 +143,9 @@ class RefreshedFiles:
 # The most files a page's list opens at once: about a second of reading on this repository, while every other call
 # waits; a page listing a folder of hundreds of files leaves the rest not read yet until it opens them.
 FILES_OPENED_AT_ONCE = 10
+# The most reads one opening of a node makes for the overlays applied to it: a tool's file, then its shared bases' files,
+# then theirs.
+OVERLAY_READS_AT_ONCE = 3
 
 
 class PathsOpened:
@@ -464,6 +467,19 @@ class GraphReads:
             viewed = reading.files_viewed(node)
             self.open_files(viewed)
             self._read_written_again(viewed)
+            self._open_overlays_viewed(node)
+
+    def _open_overlays_viewed(self, node: Node) -> None:
+        """Read the files each overlay applied to node's practice names for what it hangs under node
+        (``GraphOverlay.files_viewed``), asking again after each read, since what one read holds, such as a tool's
+        shared base, names the next file; at most ``OVERLAY_READS_AT_ONCE`` times, so an overlay that names a file the
+        read cannot take never holds the view."""
+        overlays = self._graph.applied_patterns.overlays_for(node.practice)
+        for _ in range(OVERLAY_READS_AT_ONCE):
+            unread = [file for overlay in overlays for file in overlay.files_viewed(node) if not self.has_read(file)]
+            if not unread:
+                return
+            self.open_files(unread)
 
     def written_by_edit(self, path: Path) -> None:
         """An edit made on the graph's nodes wrote the file at path: on a graph opened by names, the next view showing it

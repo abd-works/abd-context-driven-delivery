@@ -61,6 +61,13 @@ class GraphOverlay:
     def read(self, graph: Graph) -> None:
         """Add this pattern's nodes and edges to the practices ``graph`` holds."""
 
+    def files_viewed(self, node: Node) -> list[Path]:
+        """The files, beside those node's practice reads for it (``PracticeReading.files_viewed``), that a view opening
+        node on a graph opened by names reads for the nodes this overlay hangs under it, which it makes only from what is
+        read; none for an overlay that hangs nothing there. Asked again after they are read, so the files of what they
+        lead to can follow, until none is left (``GraphReads.open_viewed``)."""
+        return []
+
     def explorer_areas_of(self, practice: PracticeGuidance) -> tuple[tuple[str, str], ...]:
         """The areas the explorer tree shows the root of practice in, beside the practice's own
         (``PracticeReading.explorer_areas``), each its name and the kind of direct edge this overlay hangs its entries

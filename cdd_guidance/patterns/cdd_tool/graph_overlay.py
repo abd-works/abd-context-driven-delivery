@@ -27,6 +27,7 @@ from harness.graph.saved_graph import NodeIdentity
 from cdd_guidance.patterns.cdd_tool.app_typing import AppTyping
 from cdd_guidance.patterns.cdd_tool.generated_typing import GeneratedTyping
 from cdd_guidance.patterns.cdd_tool.installer_typing import InstallerTyping
+from cdd_guidance.patterns.cdd_tool.tool_files import ToolFiles
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
 if TYPE_CHECKING:
@@ -57,6 +58,11 @@ _CDD_PACKAGE = "harness"
 class CddToolOverlay(GraphOverlay):
     # The schema's owns: ends, which place a node under its owner in the explorer tree.
     direct_kinds = frozenset({"domainClasses", "baseClass", "operations", "dataFields", "publishes", _REFINED_BY, _CDD_ANNOTATIONS})
+
+    def files_viewed(self, node: Node) -> list[Path]:
+        """Of a Clean Engineering folder opened on a graph opened by names, the files its tools are declared in, then
+        those of their shared bases (*ToolFiles*), so the domain module shows under it as it opens."""
+        return ToolFiles(node).unread() if isinstance(node.practice, CleanEngineering) else []
 
     def explorer_areas_of(self, practice: PracticeGuidance) -> tuple[tuple[str, str], ...]:
         """The CDD annotations, a root of their own, in an area at the top of Clean Engineering's tree."""

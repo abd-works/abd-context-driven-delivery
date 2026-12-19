@@ -2,6 +2,9 @@
 and properties Clean Engineering reads, as the pattern's schema names them (practices/clean_engineering/model/schema.yaml).
 A small package of two annotated classes and a plain one stands for space/session."""
 
+import tempfile
+from pathlib import Path
+
 from expects import be_none, contain, equal, expect
 from mamba import after, before, context, description, it
 
@@ -9,6 +12,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns, cdd_tool among them
 from cdd_guidance.patterns.cdd_tool.cdd_tool import CddTool
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rule_fixture import RuleFixture
 from harness.graph.schema_conformance import ConformsToSchema
@@ -93,6 +97,16 @@ _HARNESS = {
     "store/shop/__init__.py": "",
     "harness/installation/data_class.py": "from harness.annotations.annotation import Annotation\n\n\nclass LanguageAdapter(Annotation):\n    flag = '_language_adapter'\n\n\nlanguage_adapter = LanguageAdapter\n",
     "store/shop/shelf.py": "from harness.agent_tools.agent_tools import agent_tool, agent_toolset\nfrom harness.installation.data_class import language_adapter\nfrom harness.installation.files import command, skill\nfrom harness.mcp.mcp_annotations import mcp\n\n\n@language_adapter(language='typescript')\n@agent_toolset\nclass Shelf:\n    @mcp\n    @command\n    @agent_tool\n    def show(self) -> None:\n        pass\n\n    @skill\n    @agent_tool\n    def guide(self) -> str:\n        return ''\n\n\n@agent_toolset\nclass Counter:\n    @mcp\n    @agent_tool\n    def count(self) -> int:\n        return 1\n",
+}
+
+
+# A package whose tool takes its operations from a shared base declared in another of its files, as Session takes most of
+# its own from SessionExplorer and the other tools of space/session's sub-packages, beside a file that holds no tool.
+_STOCK = {
+    "store/stock/__init__.py": "",
+    "store/stock/stock_log.py": "from harness.agent_tools.agent_tools import agent_tool\nfrom harness.annotations.annotation import hosted_only\nfrom harness.mcp.mcp_annotations import mcp\n\n\n@hosted_only\nclass StockLogTools:\n    @mcp\n    @agent_tool\n    def mark(self, note: str) -> str:\n        return note\n",
+    "store/stock/stock.py": "from harness.agent_tools.agent_tools import agent_tool, agent_toolset\nfrom harness.mcp.mcp_annotations import mcp\nfrom store.stock.stock_log import StockLogTools\n\n\n@agent_toolset\nclass Stock(StockLogTools):\n    @mcp\n    @agent_tool\n    def count(self) -> int:\n        return 1\n",
+    "store/stock/plain.py": "class Plain:\n    def count(self) -> int:\n        return 1\n",
 }
 
 
@@ -508,6 +522,40 @@ with description("the CDD tool overlay reading a package of annotated classes") 
 
         with it("should leave no two nodes at one path"):
             expect(self.tree.practice.reading.in_graph.duplicate_paths()).to(equal({}))
+
+    with context("opened by names, as a session's graph is opened, and a package holding a tool then opened"):
+        with before.all:
+            self.made = tempfile.TemporaryDirectory()
+            self.root = root = Path(self.made.name).resolve()
+            for path, text in {**_HARNESS, **_STOCK}.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.graph = Graph([CleanEngineering()])
+            self.graph.use_patterns_of(root)
+            self.graph.overlays = ["cdd_tool"]
+            self.graph.reads.open_names(root)
+            self.read_before = self.graph.reads.has_read(root / "store/stock/stock.py")
+            in_graph = self.graph.practices.named("clean_engineering").reading.in_graph
+            stock = next(node for node in in_graph.nodes("Package") if node.source_file == "store/stock")
+            self.opened = self.graph.explorer_branch(stock.node_id)
+            self.module = next(iter(in_graph.nodes("CddDomainModule")), None)
+
+        with after.all:
+            self.graph = None
+            self.made.cleanup()
+
+        with it("should read no file of the package before it is opened"):
+            expect(self.read_before).to(equal(False))
+
+        with it("should show the domain module under the package"):
+            expect([(child.label, child.node.type) for child in self.opened.children if child.edge is None]).to(contain(("store.stock", "CddDomainModule")))
+
+        with it("should show the shared base declared in another file of the package under the domain class"):
+            stock = next(child for child in self.graph.explorer_branch(self.module.node_id).children if child.label == "Stock")
+            expect([(child.label, child.node.type) for child in self.graph.explorer_branch(stock.node.node_id).children if child.edge is None]).to(contain(("StockLogTools", "CddSharedBase")))
+
+        with it("should read only the files declaring a tool and those declaring its shared bases"):
+            expect([self.graph.reads.has_read(self.root / f"store/stock/{name}.py") for name in ("stock", "stock_log", "plain")]).to(equal([True, True, False]))
 
     with context("that holds no class annotated @agent_toolset"):
         with before.all:
