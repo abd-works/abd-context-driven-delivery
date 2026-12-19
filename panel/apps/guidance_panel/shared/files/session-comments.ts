@@ -10,7 +10,7 @@ import { reasonOf } from '@cdd/cdd-page-failures'
 
 // What the error icon says when the server answers the wait on the comments with nothing, as a server that has no such
 // wait does: the page then shows a comment with a chat as sent until it is read again.
-const WAIT_MISSING = "The session's comments are not waited on: the cdd server answered the wait on them with nothing, as one without that wait does, so a comment a chat works on shows as sent until the page reads the comments again"
+const WAIT_MISSING = "The session's comments are not waited on: the cdd server answered the wait on them (file-comments.show_after) with nothing, as one without that wait does, so a comment a chat works on shows as sent until the page reads the comments again"
 const WAITING_ON_COMMENTS = 'Waiting on the comments of the session open in the guidance page'
 
 // Every comment of the session open in the page, on lines of a file or on a node, in the one FileComments client every

@@ -1,7 +1,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { WebSocketServer } from 'ws';
 
+import { HELD_CALLS_PATH } from '@cdd/cdd-browser-api';
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection';
 import { BUILD_HEADER, CddCallRefused, CddRequestError, CUT_OFF_HEADER, cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared';
 import { chatRoutes } from '@cdd/harness/chat/chat';
@@ -18,6 +20,7 @@ import { UX_NODE_ROUTES } from '@practices/ux/web/served';
 import { sessionsRoutes } from '@cdd/space/session/sessions';
 import ports from './ports.json';
 import { DrawioViewer } from './server/drawio-viewer';
+import { HeldCallsRelay, isPageOfThisMachine } from './server/held-calls';
 import { ProjectFolderMissingError, connectionOf, filesRoutes, serveFiles, textOf } from './server/files-routes';
 import { PageFiles } from './server/page-files';
 import { SERVER_BUILD } from './server/server-build';
@@ -154,6 +157,19 @@ app.get('/ping', (_request, response) => {
 // started on its own (`npm run server`): say so in one line the chat bar shows, instead of a stack.
 const listening = app.listen(port);
 keepConnectionsOpen(listening);
+
+// The socket a page holds its calls that wait for news on (HeldCallsChannel), so they take none of the connections a
+// browser keeps to this server; each call it carries is posted to this server's own route. Only this machine's own page
+// may open it, as for every call.
+const heldCalls = new HeldCallsRelay((route, init) => fetch(`http://127.0.0.1:${port}${route}`, init));
+const sockets = new WebSocketServer({ noServer: true });
+listening.on('upgrade', (request, socket, head) => {
+  if (request.url !== HELD_CALLS_PATH || !isFromThisMachine(request) || !isPageOfThisMachine(request.headers.origin)) {
+    socket.destroy();
+    return;
+  }
+  sockets.handleUpgrade(request, socket, head, (pageSocket) => heldCalls.serve(pageSocket));
+});
 listening.on('error', (failure: NodeJS.ErrnoException) => {
   const held = failure.code === 'EADDRINUSE' ? `port ${port} is held by another process, often another Graph server; stop it, or set PORT` : failure.message;
   console.error(`Error: the Graph web server did not start: ${held}`);

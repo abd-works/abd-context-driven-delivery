@@ -701,7 +701,9 @@ with description("a language adapter"):
                         """Show the note once it changes past version."""
                         return self
 
-                self.waited = next(path for path in _install_made_up(WaitedNote) if path.name == "waited-note.ts").read_text(encoding="utf-8")
+                written = _install_made_up(WaitedNote)
+                self.waited = next(path for path in written if path.name == "waited-note.ts").read_text(encoding="utf-8")
+                self.routes = next(path for path in written if path.name == "cdd-repeatable-routes.ts").read_text(encoding="utf-8")
 
             with it("should take the signal that lets go of the call"):
                 expect(self.waited).to(contain("  async showAfter(version: number, signal?: AbortSignal): Promise<this | null> {\n"))
@@ -714,6 +716,14 @@ with description("a language adapter"):
 
             with it("should take no signal for an operation that answers at once"):
                 expect(self.waited).to(contain("  async show(): Promise<this | null> {\n"))
+
+            # Card cde6a821b69f: a page holds each such call on one socket of its own, since three tabs' held calls took
+            # all six connections a browser keeps to the page's server, and every other call waited behind them.
+            with it("should list its route among the routes a page holds on its socket"):
+                expect(self.routes.split("HELD_ROUTES")[1]).to(contain("  '/waited-note/:note/show-after',\n"))
+
+            with it("should leave out of them the route of an operation that answers at once"):
+                expect(self.routes.split("HELD_ROUTES")[1]).not_to(contain("/show'"))
 
         with context("for an operation that edits a field"):
             with it("should not draw it again as a form"):
@@ -1250,3 +1260,4 @@ with description("the TypeScript files of the kanban toolsets being written"):
         with it("should leave out the route of a ticket's move to the next stage, which changes it"):
             written = (self.install / _ADAPTERS / "cdd-repeatable-routes.ts").read_text(encoding="utf-8")
             expect(written).not_to(contain("'/ticket/:ticket/move-next'"))
+

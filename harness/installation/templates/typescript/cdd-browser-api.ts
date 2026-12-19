@@ -1,4 +1,4 @@
-import { REPEATABLE_ROUTES } from './cdd-repeatable-routes'
+import { HELD_ROUTES, REPEATABLE_ROUTES } from './cdd-repeatable-routes'
 import { PROJECT_HEADER, projectOfPage, type CddApi, type CddProgress } from './cdd-shared'
 
 // Where every page's own server answers the page's calls: a POST under /api, which the generated routes take to cdd.
@@ -53,6 +53,111 @@ const failureSaid = ({ response, text }: { response: Response; text: string }): 
 export type Send = (path: string, init: RequestInit) => Promise<Response>
 const sentWithFetch: Send = (path, init) => fetch(path, init)
 const paused = (ms: number): Promise<void> => new Promise(resume => setTimeout(resume, ms))
+
+// Whether a call to path is held open until there is news: the route of a tool the cdd server marks @waits_for_news, as
+// the install writes them (cdd-repeatable-routes.ts), whatever node or session its path names.
+const HELD = HELD_ROUTES.map(routePattern)
+export const isHeldRoute = (path: string): boolean => HELD.some(held => held.test(path))
+
+// Where a page's own server takes the socket its held calls go on.
+export const HELD_CALLS_PATH = `${API_ROOT}/held-calls`
+
+// The socket a page holds its calls that wait for news on, as the browser's WebSocket is one.
+export interface HeldCallsSocket {
+  onopen: (() => void) | null
+  onmessage: ((event: { data: unknown }) => void) | null
+  onclose: (() => void) | null
+  send(text: string): void
+  close(): void
+}
+
+// What a page's server answers a call held on the socket, and what the page sends it: a call, or that it let one go.
+export type HeldCallAnswered = { id: number; status: number; headers: Record<string, string>; text: string }
+export type HeldCallSent = { id: number; path: string; headers: Record<string, string>; body: string }
+export type HeldCallLetGo = { id: number; letGo: true }
+
+// A socket to the server the page was served from.
+export const socketOfPage = (): HeldCallsSocket =>
+  new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${HELD_CALLS_PATH}`) as unknown as HeldCallsSocket
+
+// The statuses an answer carries no body with, which a Response refuses to be made with one.
+const NO_BODY_STATUSES = [101, 103, 204, 205, 304]
+
+type HeldCallWaiting = { answered: (answer: HeldCallAnswered) => void; lost: (cause: TypeError) => void }
+
+// How a page sends its calls: each call of a @waits_for_news tool on one socket of the page's own, every other call
+// fetched. A browser keeps six connections to one server, for every tab of it together, and a held call keeps one for
+// its whole wait, so three tabs each holding two took all six and every other call waited in the browser for one to
+// end (card cde6a821b69f: a graph_nodes_shown of 38 ms on the server took 5.2 s). A socket takes none of the six. The
+// socket is opened at the first held call and again after it closes; a call held when it closes fails as one no server
+// answered, which the page's api sends again as it does any read no server answered.
+export class HeldCallsChannel {
+  #socket: Promise<HeldCallsSocket> | null = null
+  readonly #waiting = new Map<number, HeldCallWaiting>()
+  #lastId = 0
+
+  constructor(
+    private readonly opened: () => HeldCallsSocket = socketOfPage,
+    private readonly fetched: Send = sentWithFetch,
+  ) {}
+
+  readonly send: Send = (path, init) => (isHeldRoute(path.slice(API_ROOT.length)) ? this.#held(path, init) : this.fetched(path, init))
+
+  async #held(path: string, init: RequestInit): Promise<Response> {
+    const signal = init.signal ?? undefined
+    const socket = await this.#open()
+    if (signal?.aborted) throw signal.reason
+    const id = (this.#lastId += 1)
+    return new Promise<Response>((resolve, reject) => {
+      const letGo = (): void => {
+        this.#waiting.delete(id)
+        socket.send(JSON.stringify({ id, letGo: true } satisfies HeldCallLetGo))
+        reject(signal?.reason)
+      }
+      signal?.addEventListener('abort', letGo, { once: true })
+      this.#waiting.set(id, {
+        answered: answer => {
+          signal?.removeEventListener('abort', letGo)
+          resolve(new Response(NO_BODY_STATUSES.includes(answer.status) ? null : answer.text, { status: answer.status, headers: answer.headers }))
+        },
+        lost: cause => {
+          signal?.removeEventListener('abort', letGo)
+          reject(cause)
+        },
+      })
+      socket.send(JSON.stringify({ id, path, headers: (init.headers ?? {}) as Record<string, string>, body: String(init.body ?? '{}') } satisfies HeldCallSent))
+    })
+  }
+
+  // The socket open now, opened when none is; it fails as no server answering when it closes before it opens.
+  #open(): Promise<HeldCallsSocket> {
+    this.#socket ??= new Promise<HeldCallsSocket>((resolve, reject) => {
+      const socket = this.opened()
+      socket.onopen = () => resolve(socket)
+      socket.onmessage = event => this.#answered(String(event.data))
+      socket.onclose = () => {
+        const lost = new TypeError(`The socket of held calls to ${HELD_CALLS_PATH} closed`)
+        this.#socket = null
+        reject(lost)
+        this.#lostAll(lost)
+      }
+    })
+    return this.#socket
+  }
+
+  #answered(text: string): void {
+    const answer = JSON.parse(text) as HeldCallAnswered
+    const waiting = this.#waiting.get(answer.id)
+    this.#waiting.delete(answer.id)
+    waiting?.answered(answer)
+  }
+
+  #lostAll(cause: TypeError): void {
+    const waiting = [...this.#waiting.values()]
+    this.#waiting.clear()
+    for (const each of waiting) each.lost(cause)
+  }
+}
 
 // When a page sends a call again: whether what one send met is sent again, and the wait before each send again, none
 // once the waits run out. Each page keeps its own, so the same calls are sent again the same number of times with the

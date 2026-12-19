@@ -92,6 +92,8 @@ export default defineConfig({
       '../../../harness/installation/templates/typescript/**/*.{test,spec}.?(c|m)[jt]s?(x)',
     ],
     environment: 'jsdom',
+    // A page's calls that wait for news go on a socket, which the specs answer through the fetches they answer.
+    setupFiles: ['./held-calls-socket-for-tests.ts'],
     // Node 26 makes its own localStorage, empty without a file, which hides jsdom's; the tests use jsdom's.
     poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
   },
