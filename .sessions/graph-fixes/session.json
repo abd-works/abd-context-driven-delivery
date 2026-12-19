@@ -15,7 +15,8 @@
         },
         "scenarios": {
           "formats": [
-            "markdown"
+            "markdown",
+            "python"
           ]
         },
         "acceptance_tests": {
@@ -41,7 +42,8 @@
         },
         "mockup": {
           "formats": [
-            "claude_artifact"
+            "claude_artifact",
+            "html"
           ]
         },
         "front_end_code": {
@@ -66,7 +68,7 @@
           "formats": [
             "drawio",
             "claude_artifact",
-            "markdown"
+            "python"
           ],
           "drawn_from": ""
         },
@@ -84,15 +86,15 @@
     }
   },
   "guidance": {
-    "version": 188,
+    "version": 189,
     "stages": [
       "specification",
       "implementation"
     ],
     "chips": {
       "diagram": false,
-      "markdown": true,
-      "code": false
+      "markdown": false,
+      "code": true
     },
     "files_shown": "session",
     "rules_on": [
