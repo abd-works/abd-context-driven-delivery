@@ -11,7 +11,7 @@ from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLin
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
 from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, STORY_KIND_FACT, Epic, Increment, Story, StoryMap, StoryNode, StoryType
 from cdd_guidance.practices.stories.model.story_files_behind import StoryFilesBehind
-from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOLDER, is_story_map_file
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from harness.annotations.name import Name
 
@@ -123,11 +123,24 @@ class GraphStoryMap:
         if not unplaced:
             return tops
         if not tops:
-            folder = PurePosixPath(self._files[0]).parent.name
-            tops = [Epic(" ".join(word.capitalize() for word in Name(folder).words))]
+            tops = [self._epic_of_folder(kept)]
         holder = tops[0]
         holder.stories = sorted([*holder.stories, *unplaced], key=self._line_written)
         return tops
+
+    def _epic_of_folder(self, kept: set[str]) -> Epic:
+        """The epic the file's folder names, which holds the stories the scenarios file writes that the map does not:
+        the epic or sub-epic the graph holds at the path of the folders the file sits in under ``story_tests``, or of
+        the folder above when the last is a story's own, standing on its node, so a page names it by the path an edit
+        finds. A sub-epic emptied of its stories on the map was otherwise an epic made for the folder, standing on no
+        node, at a path of its name alone, which every remove, move and comment of it then missed (issue 296). An epic
+        named for the folder, from no node, when the graph holds none there."""
+        for path in _folder_paths(self._files[0]):
+            held = [node for node in self._tree.stories.in_graph.nodes_at_path(path) if self._tree.is_epic(node)]
+            if held:
+                return self._epic(held[0], kept)
+        folder = PurePosixPath(self._files[0]).parent.name
+        return Epic(" ".join(word.capitalize() for word in Name(folder).words))
 
     def _line_written(self, story: Story) -> int:
         """The first line of the file that writes story or one of its scenarios."""
@@ -275,6 +288,17 @@ def with_parts(part: StoryNode) -> list[StoryNode]:
         found.append(each)
         pending.extend(reversed(each.parts))
     return found
+
+
+def _folder_paths(file: str) -> list[str]:
+    """The paths an epic holding the stories of file, a story file, may be at: the folders file sits in under
+    ``story_tests``, then those without the last, which is a story's own folder when the file is a story's; none for a
+    file outside ``story_tests``, whose folders name no epic."""
+    folders = PurePosixPath(_posix(file)).parent.parts
+    if STORY_TESTS_FOLDER not in folders:
+        return []
+    under = list(folders[len(folders) - folders[::-1].index(STORY_TESTS_FOLDER):])
+    return ["/".join(under[:count]) for count in (len(under), len(under) - 1) if count > 0]
 
 
 def _posix(file: str | None) -> str:

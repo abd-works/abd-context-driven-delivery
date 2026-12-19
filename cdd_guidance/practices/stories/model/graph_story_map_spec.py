@@ -281,6 +281,22 @@ with description("a story map with notes shown from the knowledge graph") as sel
         with it("should show that story"):
             expect(_stories(self.unplaced)).to(have_key("Wrap Order"))
 
+    # Issue 296: a sub-epic emptied of its stories on the map, whose scenarios file still writes a story the map does
+    # not hold, was shown as an epic made for the file's folder, standing on no node, at a path no tool finds.
+    with context("whose scenarios file writes only stories the story map does not hold, under a sub-epic the map writes"):
+        with before.all:
+            only_unplaced = "# Sub-epic: Take Orders\n\n## Story: Wrap Order\n\n#### Scenario: Wrap an order\n\n*Given* a Customer with an open order\n"
+            fixture = RuleFixture(Stories, {_MAP_FILE: "# (E) Sell Books\n## (E) Take Orders\n", _SCENARIOS_FILE: only_unplaced})
+            shown = GraphStoryMap(fixture.practice.reading.story_tree, [fixture.root / _SCENARIOS_FILE], fixture.root).story_map()
+            self.sub_epic = next(sub for epic in shown.epics for sub in epic.epics)
+            self.held = next(node for node in fixture.practice.reading.in_graph.nodes("SubEpic") if node.path == "sell-books/take-orders")
+
+        with it("should show the sub-epic the story map writes at the file's folder, standing on its node"):
+            expect(self.sub_epic.node_id).to(equal(self.held.node_id))
+
+        with it("should show that sub-epic at the path the story map gives it"):
+            expect(self.sub_epic.read_path).to(equal("sell-books/take-orders"))
+
 
 _NESTED_MAP = """# (E) Sell Books
 ## (E) Take Orders
