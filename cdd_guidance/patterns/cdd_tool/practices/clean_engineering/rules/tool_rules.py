@@ -25,6 +25,8 @@ _NAMED_CALL = re.compile(r"""\.(call|post)(?:<[^>]*>)?\(\s*['"`]([^'"`]+)['"`]""
 # What a function component calls to keep state of its own.
 _PAGE_STATE = frozenset({"useState", "useReducer", "createStore"})
 _CLIENT_TYPES = ("CddGeneratedClient", "CddHandWrittenClient")
+# What makes an object, which a tool may call to answer one or to raise a failure without deciding anything.
+_CONSTRUCTORS = frozenset({"__init__", "constructor"})
 
 
 def refined(node: Node, context: RuleCheckContext) -> Node | None:
@@ -123,7 +125,7 @@ class ToolStaysThin(PracticeGraphRule):
         if read is None or not (read.get_fact("max_control_flow_depth") or 0):
             return []
         own = read.get_fact("owner") or ""
-        others = sorted({called.get_fact("owner") for called in context.targets(read, "invokes") if called.type == "Operation" and called.get_fact("owner") not in ("", own, "_module")})
+        others = sorted({called.get_fact("owner") for called in context.targets(read, "invokes") if called.type == "Operation" and called.name not in _CONSTRUCTORS and called.get_fact("owner") not in ("", own, "_module")})
         if not others:
             return []
         return [Finding(node, f"{_where(read)}: `{node.name}` calls {', '.join(others)} and decides as well; read whether its decisions belong on the object it calls.", candidate=True)]
