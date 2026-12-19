@@ -65,8 +65,7 @@
         "model": {
           "formats": [
             "drawio",
-            "claude_artifact",
-            "markdown"
+            "claude_artifact"
           ],
           "drawn_from": "markdown"
         },
@@ -84,14 +83,14 @@
     }
   },
   "guidance": {
-    "version": 186,
+    "version": 187,
     "stages": [
       "specification",
       "implementation"
     ],
     "chips": {
       "diagram": false,
-      "markdown": true,
+      "markdown": false,
       "code": false
     },
     "files_shown": "session",
