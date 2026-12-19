@@ -40,9 +40,9 @@ _MODEL = "tools/.context/tools-model.md"
 _DRAWING = "tools/.context/tools-model.drawio"
 # The class the new classes go after: Echo, which tools/echo/echo.py declares.
 _ECHO = "tools/echo/echo"
-# A class a model document adds is held under the folder the document describes, tools.
-_ADDED = "tools/added-in-budget"
-_RENAMED = "tools/renamed-in-budget"
+# A class added after Echo is declared in the code that declares Echo, tools/echo/echo.py, and held under it (50a5be6b3).
+_ADDED = "tools/echo/added-in-budget"
+_RENAMED = "tools/echo/renamed-in-budget"
 # The class the drawing draws the most arrows to and from, 23 of them: its rename draws those arrows again.
 _QUEUE = "tools/prompt-queue/queue"
 _CLEAN_ENGINEERING = "clean_engineering"
