@@ -107,7 +107,7 @@
     }
   },
   "guidance": {
-    "version": 341,
+    "version": 342,
     "stages": [
       "discovery",
       "implementation"
@@ -117,7 +117,7 @@
       "markdown": true,
       "code": false
     },
-    "files_shown": "all",
+    "files_shown": "session",
     "rules_on": [
       "stories/story_map",
       "stories/scenarios",
