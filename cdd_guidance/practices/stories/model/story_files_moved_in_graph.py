@@ -40,6 +40,16 @@ class StoryFilesMovedInGraph:
         self._taken_away = taken_away or []
         # Whether the new folder gives a place to a story the graph kept under no epic, as one a move left behind.
         self._placed_anew = placed_anew
+        # Each path the move names, resolved, by the path as given (``_resolved``).
+        self._paths: dict[Path, Path] = {}
+
+    def _resolved(self, path: Path) -> Path:
+        """path resolved, once for the move: each moved file was resolved again for each practice and each question
+        asked of it, 5,306 times for an epic of 60 sub-epics, a fifth of its rename (card d0a4d2f67de2)."""
+        found = self._paths.get(path)
+        if found is None:
+            found = self._paths[path] = path.resolve()
+        return found
 
     @cached_property
     def held(self) -> list[tuple[Path, Path]]:
@@ -57,14 +67,14 @@ class StoryFilesMovedInGraph:
         graph takes in place (``held``), or from a folder under the old folder; worked out once, before the move is
         made, as ``held`` is: a story test in code is read by Clean Engineering as well as Stories, so the graph takes the
         move in place only when some practice read what moves."""
-        old_folder = self._folders[0].resolve()
+        old_folder = self._resolved(self._folders[0])
         return [nodes.root.practice.key for nodes in self._practices() if self._changes_nodes_of(nodes, old_folder) or any(self._read_of(nodes, file) for file in self._taken_away)]
 
     def _changes_nodes_of(self, nodes: PracticeNodes, old_folder: Path) -> bool:
         """Whether nodes holds a node read from a moved file held, or from a folder under old_folder."""
         if any(self._read_of(nodes, old) for old, _new in self.held):
             return True
-        root = Path(nodes.source_root).resolve()
+        root = self._resolved(Path(nodes.source_root))
         if not old_folder.is_relative_to(root):
             return False
         was = old_folder.relative_to(root).as_posix()
@@ -94,18 +104,18 @@ class StoryFilesMovedInGraph:
 
     def _read_of(self, nodes: PracticeNodes, file: Path) -> list[Node]:
         """Each of nodes read from file, or written at a place in it."""
-        root = Path(nodes.source_root).resolve()
-        if not file.resolve().is_relative_to(root):
+        root = self._resolved(Path(nodes.source_root))
+        if not self._resolved(file).is_relative_to(root):
             return []
-        name = file.resolve().relative_to(root).as_posix()
+        name = self._resolved(file).relative_to(root).as_posix()
         return [node for node in nodes.naming_lines_of(name) if (node.source is not None and node.source.file == name) or any(place[0] == name for place in (node.data.get(WRITTEN_IN_FACT) or {}).values()) or any(heading[0] == name for heading in node.data.get(HEADED_IN_FACT) or [])]
 
     def _made_in(self, nodes: PracticeNodes, held: list[tuple[Path, Path]]) -> None:
-        root = Path(nodes.source_root).resolve()
+        root = self._resolved(Path(nodes.source_root))
         for old, new in held:
-            if not (old.resolve().is_relative_to(root) and new.resolve().is_relative_to(root)):
+            if not (self._resolved(old).is_relative_to(root) and self._resolved(new).is_relative_to(root)):
                 continue
-            was, now = old.resolve().relative_to(root).as_posix(), new.resolve().relative_to(root).as_posix()
+            was, now = self._resolved(old).relative_to(root).as_posix(), self._resolved(new).relative_to(root).as_posix()
             read = self._read_of(nodes, old)
             if not read:
                 continue
@@ -126,9 +136,9 @@ class StoryFilesMovedInGraph:
         """Drop each of nodes read from a file taken away, and have each other one written or headed in it no longer
         name it, so no edit later writes to a file that is gone."""
         for file in self._taken_away:
-            if not file.resolve().is_relative_to(root):
+            if not self._resolved(file).is_relative_to(root):
                 continue
-            gone = file.resolve().relative_to(root).as_posix()
+            gone = self._resolved(file).relative_to(root).as_posix()
             named = nodes.naming_lines_of(gone)
             self._dropped(nodes, [node for node in named if node.source is not None and node.source.file == gone])
             for node in [node for node in named if node.source is None or node.source.file != gone]:
@@ -139,7 +149,7 @@ class StoryFilesMovedInGraph:
     def _folders_moved_in(self, nodes: PracticeNodes, root: Path) -> None:
         """Have each of nodes read from a folder under the old folder that is gone now read from the same folder under
         the new one, or dropped when the new one holds none, or another node is read from it already."""
-        old, new = (folder.resolve() for folder in self._folders)
+        old, new = (self._resolved(folder) for folder in self._folders)
         if not (old.is_relative_to(root) and new.is_relative_to(root)):
             return
         was, now = old.relative_to(root).as_posix(), new.relative_to(root).as_posix()
