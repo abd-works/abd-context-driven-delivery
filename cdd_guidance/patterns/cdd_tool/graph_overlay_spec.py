@@ -101,7 +101,8 @@ _HARNESS = {
 _HAND_WRITTEN = {
     "panel/apps/shop_app/shop-root.ts": "import { ShelfClientGenerated } from '@cdd/store/shop/shelf'\n\nexport class ShopRoot {\n  shelf(api: string): ShelfClientGenerated {\n    return ShelfClientGenerated.named(api, 'front')\n  }\n}\n",
     "panel/apps/shop_app/shop-page.tsx": "import { ShelfViewGenerated } from '@cdd/store/shop/shelf-views'\n\nexport function ShopPage(props: { client: string }) {\n  return <ShelfViewGenerated client={props.client} />\n}\n",
-    "panel/apps/shop_app/server.ts": "import { shelfRoutes } from '@cdd/store/shop/shelf'\n\nexport const routes = [...shelfRoutes]\n\nexport async function answer(route: { run: (request: string) => Promise<string> }, request: string): Promise<string> {\n  return route.run(request)\n}\n",
+    "panel/apps/shop_app/server/shop-routes.ts": "import { shelfRoutes } from '@cdd/store/shop/shelf'\n\nexport const shopRoutes = [...shelfRoutes]\n",
+    "panel/apps/shop_app/server.ts": "export async function answer(route: { run: (request: string) => Promise<string> }, request: string): Promise<string> {\n  return route.run(request)\n}\n",
     "store/shop/shelf-client.ts": "import { ShelfClientGenerated } from '@cdd/store/shop/shelf'\n\nexport class ShelfClient extends ShelfClientGenerated {\n  count(): number {\n    return 1\n  }\n}\n",
 }
 
@@ -440,7 +441,7 @@ with description("the CDD tool overlay reading a package of annotated classes") 
         with it("should place under the app the server function that runs a route"):
             expect(_far_ends(self.apps, "server", _named(self.apps, "CddApp", "panel.apps.shop_app"))).to(equal(["answer"]))
 
-        with it("should link the server to the generated routes its file imports"):
+        with it("should link the server to the generated routes the files of the app's server import"):
             expect(_far_ends(self.apps, "serves", _named(self.apps, "CddAppServer", "answer"))).to(equal(["shelfRoutes"]))
 
         with it("should leave no two nodes at one path"):

@@ -41,12 +41,21 @@ class AppTyping:
         if not generated:
             return
         members = self._members_by_file()
+        apps: dict[int, Node] = {}
         for relative, references in self._imports_by_file().items():
             imported = [generated[key] for key in references if key in generated]
             if imported:
-                self._file(relative, imported, members.get(relative, []))
+                app = self._file(relative, imported, members.get(relative, []))
+                apps.update({id(app): app} if app is not None else {})
+        for app in apps.values():
+            served = f"{app.source_file}/server.ts"
+            for node in members.get(served, []):
+                if node.type == "Operation" and self._is_function(node):
+                    self._server(app, node, served)
 
-    def _file(self, relative: str, imported: list[Node], members: list[Node]) -> None:
+    def _file(self, relative: str, imported: list[Node], members: list[Node]) -> Node | None:
+        """The hand-written nodes of the file at relative, which imports the generated nodes imported; the app it is in,
+        none outside every app."""
         app = self._app_of(relative)
         for node in members:
             if node.type == "OoadClass" and app is None:
@@ -55,13 +64,13 @@ class AppTyping:
                 self._root(app, node, imported)
             elif node.type == "Operation" and app is not None and self._is_function(node):
                 self._page(app, node, imported)
-                self._server(app, node, relative)
+        return app
 
     def _hand_written_client(self, read: Node, imported: list[Node]) -> None:
         """read, a class outside every app, as a hand-written client of each generated client it sub-types."""
         bases = set(read.get_fact("bases") or [])
         for client in (node for node in imported if node.type == "CddGeneratedClient" and node.name in bases):
-            typed = self._typing.typed("CddHandWrittenClient", read, {"isGenerated": False})
+            typed = self._typing.typed("CddHandWrittenClient", read, {"isGenerated": False, "path": read.source_file})
             self._typing.link("extendedBy", client, typed, "direct")
             self._typing.link("baseClass", typed, client, _RELATIONSHIP)
 
