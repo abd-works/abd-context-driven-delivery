@@ -91,7 +91,8 @@ _HARNESS = {
     "harness/installation/language_adapter.py": "from harness.installation.destination import InstallPlace\n\n\nclass GeneratedPlaces:\n    def place(self, name: str) -> str:\n        return name\n\n\nclass TypeScriptToolset:\n    def render(self) -> dict:\n        return {}\n\n\nclass TypeScriptViews:\n    def render(self) -> list:\n        return []\n\n\nclass LanguageAdapters(InstallPlace):\n    def write_all(self) -> list:\n        return []\n",
     "store/__init__.py": "",
     "store/shop/__init__.py": "",
-    "store/shop/shelf.py": "from harness.agent_tools.agent_tools import agent_tool, agent_toolset\nfrom harness.installation.files import command, skill\nfrom harness.mcp.mcp_annotations import mcp\n\n\n@agent_toolset\nclass Shelf:\n    @mcp\n    @command\n    @agent_tool\n    def show(self) -> None:\n        pass\n\n    @skill\n    @agent_tool\n    def guide(self) -> str:\n        return ''\n",
+    "harness/installation/data_class.py": "from harness.annotations.annotation import Annotation\n\n\nclass LanguageAdapter(Annotation):\n    flag = '_language_adapter'\n\n\nlanguage_adapter = LanguageAdapter\n",
+    "store/shop/shelf.py": "from harness.agent_tools.agent_tools import agent_tool, agent_toolset\nfrom harness.installation.data_class import language_adapter\nfrom harness.installation.files import command, skill\nfrom harness.mcp.mcp_annotations import mcp\n\n\n@language_adapter(language='typescript')\n@agent_toolset\nclass Shelf:\n    @mcp\n    @command\n    @agent_tool\n    def show(self) -> None:\n        pass\n\n    @skill\n    @agent_tool\n    def guide(self) -> str:\n        return ''\n\n\n@agent_toolset\nclass Counter:\n    @mcp\n    @agent_tool\n    def count(self) -> int:\n        return 1\n",
 }
 
 
@@ -243,6 +244,71 @@ with description("the CDD tool overlay reading a package of annotated classes") 
         with it("should keep the type it answers"):
             expect(_named(self.fixture, "CddDataField", "title").get_fact("valueType")).to(equal("str"))
 
+    with context("whose class is annotated @language_adapter"):
+        with it("should place under the domain class the generated model of the same name"):
+            expect(_far_ends(self.fixture, "generates", _named(self.fixture, "CddDomainClass", "Shelf"))).to(equal(["Shelf"]))
+
+        with it("should name the data type of the generated model"):
+            expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("dataType")).to(equal("ShelfData"))
+
+        with it("should give the generated model the file the installer writes it in"):
+            expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("path")).to(equal("{install}/language-adapters/typescript/store/shop/shelf.ts"))
+
+        with it("should say the generated model is generated"):
+            expect(_named(self.fixture, "CddGeneratedModel", "Shelf").get_fact("isGenerated")).to(equal(True))
+
+        with it("should link the generated model to the Python class it mirrors and its data fields"):
+            model = _named(self.fixture, "CddGeneratedModel", "Shelf")
+            expect((_far_ends(self.fixture, "mirrors", model), _far_ends(self.fixture, "fields", model))).to(equal((["Shelf"], ["title", "book_count"])))
+
+        with it("should place the generated adapter and client under the generated model they extend"):
+            expect(_far_ends(self.fixture, "extendedBy", _named(self.fixture, "CddGeneratedModel", "Shelf"))).to(equal(["ShelfAdapter", "ShelfClientGenerated"]))
+
+        with it("should link the generated client to the generated model as its base class, without moving the model"):
+            client = _named(self.fixture, "CddGeneratedClient", "ShelfClientGenerated")
+            model = _named(self.fixture, "CddGeneratedModel", "Shelf")
+            expect((_far_ends(self.fixture, "baseClass", client), self.fixture.practice.reading.graph.edges.direct_parent(model).name)).to(equal((["Shelf"], "Shelf")))
+
+        with it("should link each generated node to the Python class it is generated from"):
+            generated = [node for kind in ("CddGeneratedModel", "CddGeneratedAdapter", "CddGeneratedRoutes", "CddGeneratedClient", "CddGeneratedEdits", "CddGeneratedViewState", "CddGeneratedView") for node in _typed(self.fixture, kind)]
+            expect({name for node in generated for name in _far_ends(self.fixture, "generatedFrom", node)}).to(equal({"Shelf"}))
+
+        with it("should link the generated adapter to every MCP tool of the class"):
+            expect(_far_ends(self.fixture, "calls", _named(self.fixture, "CddGeneratedAdapter", "ShelfAdapter"))).to(equal(["shelf.mark", "shelf.show", "shelf.guide"]))
+
+        with it("should place the generated routes under the adapter they run"):
+            adapter = _named(self.fixture, "CddGeneratedAdapter", "ShelfAdapter")
+            expect((_far_ends(self.fixture, "runBy", adapter), _far_ends(self.fixture, "runs", _named(self.fixture, "CddGeneratedRoutes", "shelfRoutes")))).to(equal((["shelfRoutes"], ["ShelfAdapter"])))
+
+        with it("should link the generated client to the routes it posts to"):
+            expect(_far_ends(self.fixture, "postsTo", _named(self.fixture, "CddGeneratedClient", "ShelfClientGenerated"))).to(equal(["shelfRoutes"]))
+
+        with it("should place the generated edits under the client, for a class named by its identity"):
+            expect(_far_ends(self.fixture, "dependsOn", _named(self.fixture, "CddGeneratedClient", "ShelfClientGenerated"))).to(equal(["ShelfEdits"]))
+
+        with it("should link the generated edits to the MCP tool of each agentic operation"):
+            expect(_far_ends(self.fixture, "names", _named(self.fixture, "CddGeneratedEdits", "ShelfEdits"))).to(equal(["shelf.mark", "shelf.show"]))
+
+        with it("should link each MCP tool to the generated adapter and edits that call it"):
+            expect(_far_ends(self.fixture, "calledBy", _named(self.fixture, "CddMcpTool", "shelf.show"))).to(equal(["ShelfAdapter", "ShelfEdits"]))
+
+        with it("should place the view state and the view under the client they read and show"):
+            client = _named(self.fixture, "CddGeneratedClient", "ShelfClientGenerated")
+            expect((_far_ends(self.fixture, "readBy", client), _far_ends(self.fixture, "shownBy", client))).to(equal((["useShelf"], ["ShelfViewGenerated"])))
+
+        with it("should give the view the views file the installer writes"):
+            expect(_named(self.fixture, "CddGeneratedView", "ShelfViewGenerated").get_fact("path")).to(equal("{install}/language-adapters/typescript/store/shop/shelf-views.tsx"))
+
+        with it("should link the view to the client it shows and the view state it uses"):
+            view = _named(self.fixture, "CddGeneratedView", "ShelfViewGenerated")
+            expect((_far_ends(self.fixture, "shows", view), _far_ends(self.fixture, "uses", view))).to(equal((["ShelfClientGenerated"], ["useShelf"])))
+
+        with it("should link the view state to the client it reads"):
+            expect(_far_ends(self.fixture, "reads", _named(self.fixture, "CddGeneratedViewState", "useShelf"))).to(equal(["ShelfClientGenerated"]))
+
+        with it("should leave no two nodes at one path once the generated nodes are added"):
+            expect(self.fixture.practice.reading.in_graph.duplicate_paths()).to(equal({}))
+
     with context("read again"):
         with before.all:
             self.overlay.read(self.fixture.practice.reading.graph)
@@ -290,7 +356,7 @@ with description("the CDD tool overlay reading a package of annotated classes") 
             expect([(edge.child.type, edge.child.name) for edge in refined]).to(equal([("OoadClass", "McpInstallation")]))
 
         with it("should link the MCP installation to each MCP tool, as its class statements name the class of @mcp"):
-            expect(_far_ends(self.installed, "publishes", _named(self.installed, "CddInstaller", "McpInstallation"))).to(equal(["shelf.show"]))
+            expect(_far_ends(self.installed, "publishes", _named(self.installed, "CddInstaller", "McpInstallation"))).to(equal(["shelf.show", "counter.count"]))
 
         with it("should link the command installation to each command, as its class statements name the class of @command"):
             expect(_far_ends(self.installed, "publishes", _named(self.installed, "CddInstaller", "CommandInstallation"))).to(equal(["/show"]))
@@ -312,6 +378,18 @@ with description("the CDD tool overlay reading a package of annotated classes") 
             published = [node for kind in ("CddMcpTool", "CddCommand", "CddSkill") for node in _typed(self.installed, kind)]
             publishing = {id(edge.child) for installer in _typed(self.installed, "CddInstaller") for edge in self.installed.practice.reading.graph.edges.from_parent("publishes", installer)}
             expect([node.name for node in published if id(node) not in publishing]).to(equal([]))
+
+        with it("should link the TypeScript generator to the classes it writes in the class's file"):
+            expect(_far_ends(self.installed, "generates", _named(self.installed, "CddInstaller", "TypeScriptToolset"))).to(equal(["Shelf", "ShelfAdapter", "shelfRoutes", "ShelfClientGenerated"]))
+
+        with it("should link the views generator to the view state and the view it writes"):
+            expect(_far_ends(self.installed, "generates", _named(self.installed, "CddInstaller", "TypeScriptViews"))).to(equal(["useShelf", "ShelfViewGenerated"]))
+
+        with it("should generate no edits for a class no identity names"):
+            expect(_typed(self.installed, "CddGeneratedEdits")).to(equal([]))
+
+        with it("should generate nothing for a domain class not annotated @language_adapter"):
+            expect(_far_ends(self.installed, "generates", _named(self.installed, "CddDomainClass", "Counter"))).to(equal([]))
 
     with context("that holds no class annotated @agent_toolset"):
         with before.all:

@@ -23,12 +23,15 @@ from harness.graph.location import Location
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.saved_graph import NodeIdentity
 
+from cdd_guidance.patterns.cdd_tool.generated_typing import GeneratedTyping
 from cdd_guidance.patterns.cdd_tool.installer_typing import InstallerTyping
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
 _TOOLSET = "Agent Toolset"
 _HOSTED_ONLY = "Hosted Only"
 _REFINES = "refines"
+# The language a @language_adapter names for which the installer generates the TypeScript the overlay types.
+_TYPESCRIPT = "typescript"
 # The class every CDD annotation derives from, by its identity, and the package CDD's annotations are declared in: an
 # annotation whose class the graph does not hold, as one of harness in a read of space/session alone, is CDD's when the
 # module that declares it is in that package.
@@ -63,6 +66,7 @@ class ToolTyping:
         self.graph = graph
         self.nodes = nodes
         self.installers = InstallerTyping(self)
+        self.generated = GeneratedTyping(self)
 
     def held_refined(self, node_type: str) -> list[Node]:
         """The Clean Engineering node each node of node_type typed before refines, for a read of other files to type
@@ -101,6 +105,8 @@ class ToolTyping:
                 self.link("baseClass", typed, base, "relationship")
         self._data_fields(read, typed)
         self._operations(read, typed, toolset)
+        if typed.get_fact("languageAdapter") == _TYPESCRIPT:
+            self.generated.domain_class(read, typed)
 
     def _domain_module(self, holder: Node) -> Node:
         """The domain module of the package or module holder, named by its dotted path, with its module context."""
@@ -185,7 +191,7 @@ class ToolTyping:
         # The installer that publishes with each annotation of member, found through the annotation's class.
         publishers = {_spelled(each): self.installers.publisher(each) for each in self.edges_to("annotatedWith", member)}
         for node_type, name, spelled in published:
-            made = self._held(node_type, f"{_id_of(node_type, member)}:{toolset}", name, member)
+            made = self.held(node_type, f"{_id_of(node_type, member)}:{toolset}", name, member)
             made.set_fact("name", name)
             self._own("publishes", operation, made)
             self.link("publishedFrom", made, operation)
@@ -195,13 +201,13 @@ class ToolTyping:
 
     def typed(self, node_type: str, read: Node, facts: dict, name: str = "") -> Node:
         """The node of node_type refining read, at read's place in its file, holding facts."""
-        typed = self._held(node_type, _id_of(node_type, read), name or read.name, read)
+        typed = self.held(node_type, _id_of(node_type, read), name or read.name, read)
         for fact, value in facts.items():
             typed.set_fact(fact, value)
         self.link(_REFINES, typed, read)
         return typed
 
-    def _held(self, node_type: str, node_id: str, name: str, read: Node) -> Node:
+    def held(self, node_type: str, node_id: str, name: str, read: Node) -> Node:
         """The practice's node node_id, else one made of node_type called name at read's place, which a refresh of
         read's file takes away with read."""
         held = self.nodes.node(node_id)
