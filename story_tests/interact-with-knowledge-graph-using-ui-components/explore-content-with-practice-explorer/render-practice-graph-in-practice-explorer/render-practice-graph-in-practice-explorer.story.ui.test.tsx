@@ -23,15 +23,17 @@ import { linkTo } from '../../../../panel/apps/guidance_panel/shared/files/panel
 // The files the page lists, which the Knowledge Graph reads the session's graph for.
 const PAGE_FILES = ['.context/story-map.md', 'src/ticket.py']
 
-// A practice's tree as session.graph_trees sends it: its root entry, closed.
+// A practice's tree as session.graph_trees sends it: its root entry, closed, saying the node types below it.
+const TYPES_BELOW: Record<string, string[]> = { stories: ['Epic', 'Story'], clean_engineering: ['Module', 'OoadClass'] }
 const tree = (name: string) => ({
   node: { node_id: name, name, type: 'Practice', type_label: 'Practice', practice: name, source: null },
-  label: name, children: [], rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: 1,
+  label: name, children: [], rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: 1, files: [], format_groups: [],
+  below: { types: TYPES_BELOW[name] ?? [], practices: [name], format_groups: [], files: [], are_files_named: false, is_whole: true },
 })
 
-// A read of the trees the server holds until the test answers it: with the trees of the stage it was asked for, with
-// trees the test names, or with a failure.
-type HeldRead = { stage: string | undefined; answer: (trees: unknown[]) => void; fail: (failure: Error) => void }
+// A read of the trees the server holds until the test answers it: with every practice's tree, read whole, with trees
+// the test names, or with a failure.
+type HeldRead = { answer: (trees: unknown[]) => void; fail: (failure: Error) => void }
 
 // The cdd server as the pane reaches it: each read of the trees waits until the test answers it, and answers the
 // practices of the stage chosen when it was asked; the windows the page joins answer at once, and the change log answers
@@ -42,7 +44,7 @@ class SlowTreesServer {
   private position = 0
 
   answerReads(): void {
-    this.waiting.splice(0).forEach((read) => read.answer(read.stage === 'implementation' ? [tree('clean_engineering')] : [tree('stories'), tree('clean_engineering')]))
+    this.waiting.splice(0).forEach((read) => read.answer([tree('stories'), tree('clean_engineering')]))
   }
 
   // Answers the read held at index (0 the oldest) with trees, leaving the others held.
@@ -74,8 +76,7 @@ class SlowTreesServer {
 
   private async answer(operation: string, body: Record<string, unknown>): Promise<unknown> {
     if (operation === 'graph_trees') {
-      const stage = (body.node_filter as { stage?: string }).stage
-      const trees = await new Promise<unknown[]>((answer, fail) => this.waiting.push({ stage, answer, fail }))
+      const trees = await new Promise<unknown[]>((answer, fail) => this.waiting.push({ answer, fail }))
       return { trees, files_waiting: [], rebuilt_because: '' }
     }
     if (operation === 'graph_changes_after') return this.changesAfter(body.position as number)
@@ -236,10 +237,15 @@ function PaneOfPage() {
   return <KnowledgeGraphPane practicesOn="stories,clean_engineering" patternsOn="" nodeFilter={nodeFilter} rulesShownOf={(entry) => entry.rules} nodes={files.nodes} tree={files.tree} session={files.session} paths={PAGE_FILES} />
 }
 
+// What the guidance panel answers it shows for a stage (GuidanceSelection.graph_filter): the node types of its
+// fidelities, which the pane keeps the trees it holds to.
+const SPECIFICATION = '{"types": ["Epic", "Story", "Module", "OoadClass"]}'
+const IMPLEMENTATION = '{"types": ["Module", "OoadClass"]}'
+
 // The pane shown with the trees of the specification stage read.
 async function shownWithTrees(server: SlowTreesServer): Promise<void> {
   render(<PaneOfPage />)
-  await act(async () => choose('{"stage": "specification"}'))
+  await act(async () => choose(SPECIFICATION))
   await settled()
   expect(server.readsWaiting).toBe(1)
   server.answerReads()
@@ -273,7 +279,7 @@ describe('Render Practice Graph In Practice Explorer', () => {
     })
 
     it("And once the panel has answered, it shows it reads the session's graph, with the time it has taken, until the Stories and Clean Engineering trees show", async () => {
-      await act(async () => choose('{"stage": "specification"}'))
+      await act(async () => choose(SPECIFICATION))
       await settled()
       expect(server.readsWaiting).toBe(1)
       expect(loadView()?.textContent ?? '').toContain("Reading the session's graph")
@@ -291,7 +297,7 @@ describe('Render Practice Graph In Practice Explorer', () => {
     })
   })
 
-  describe('A tree read again for a new choice shows it is reading', () => {
+  describe('A new choice keeps the trees held and reads none', () => {
     const server = new SlowTreesServer()
     treesServedBy(server)
 
@@ -300,15 +306,12 @@ describe('Render Practice Graph In Practice Explorer', () => {
     })
 
     it('When the Person chooses another stage in the guidance panel', async () => {
-      await act(async () => choose('{"stage": "implementation"}'))
+      await act(async () => choose(IMPLEMENTATION))
       await settled()
-      expect(server.readsWaiting).toBe(1)
     })
 
-    it("Then the pane shows it reads the session's graph until the trees of the new choice show", async () => {
-      expect(loadView()?.textContent ?? '').toContain("Reading the session's graph")
-      server.answerReads()
-      await settled()
+    it("Then the pane shows the trees of the new choice at once, kept from those it holds, and asks the cdd server for no tree", () => {
+      expect(server.readsWaiting).toBe(0)
       expect(treeNamed('stories')).toBeNull()
       expect(treeNamed('clean_engineering')).toBeTruthy()
       expect(loadView()).toBeNull()
@@ -442,7 +445,7 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
       it("Given the Knowledge Graph pane reads checkout-flow's graph for the guidance panel's choice", async () => {
         render(<PaneOfPage />)
-        await act(async () => choose('{"stage": "specification"}'))
+        await act(async () => choose(SPECIFICATION))
         await settled()
         expect(server.readsWaiting).toBe(1)
       })
@@ -467,7 +470,7 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
       it("Given the Knowledge Graph pane reads checkout-flow's graph for the guidance panel's choice", async () => {
         render(<PaneOfPage />)
-        await act(async () => choose('{"stage": "specification"}'))
+        await act(async () => choose(SPECIFICATION))
         await settled()
         expect(server.readsWaiting).toBe(1)
       })
@@ -481,9 +484,9 @@ describe('Render Practice Graph In Practice Explorer', () => {
         expect(loadView()).toBeNull()
       })
 
-      it("And it says the session's graph holds no node of the chosen stages, practices and formats in the files the page lists", async () => {
+      it("And it says the session's graph holds no node of the practices on", async () => {
         await settled()
-        expect(screen.getByRole('status').textContent).toContain("The session's graph holds no node of the chosen stages, practices and formats in the 2 files the page lists.")
+        expect(screen.getByRole('status').textContent).toContain("The session's graph holds no node of the practices on.")
       })
     })
   })
@@ -494,7 +497,7 @@ describe('Render Practice Graph In Practice Explorer', () => {
 
     it("Given the Knowledge Graph pane reads checkout-flow's trees as it opens", async () => {
       render(<PaneOfPage />)
-      await act(async () => choose('{"stage": "specification"}'))
+      await act(async () => choose(SPECIFICATION))
       await settled()
       expect(server.readsWaiting).toBe(1)
     })
@@ -561,11 +564,11 @@ describe('Render Practice Graph In Practice Explorer', () => {
   describe('An edit while the pane shows no node of the choice asks for no trees again', () => {
     const server = new SlowTreesServer()
     treesServedBy(server)
-    const NO_NODE_SAID = "The session's graph holds no node of the chosen stages, practices and formats in the 2 files the page lists."
+    const NO_NODE_SAID = "The session's graph holds no node of the practices on."
 
-    it("Given the Knowledge Graph pane says the session's graph holds no node of the chosen stages, practices and formats in checkout-flow's files", async () => {
+    it("Given the Knowledge Graph pane says the session's graph holds no node of the practices on", async () => {
       render(<PaneOfPage />)
-      await act(async () => choose('{"stage": "specification"}'))
+      await act(async () => choose(SPECIFICATION))
       await settled()
       server.answerRead(0, [])
       await settled()
@@ -581,7 +584,7 @@ describe('Render Practice Graph In Practice Explorer', () => {
       expect(server.readsWaiting).toBe(0)
     })
 
-    it("And it still says the session's graph holds no node of the chosen stages, practices and formats", () => {
+    it("And it still says the session's graph holds no node of the practices on", () => {
       expect(screen.getByRole('status').textContent).toContain(NO_NODE_SAID)
     })
   })

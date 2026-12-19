@@ -246,11 +246,11 @@ Asked by the person on 2026-12-16 ("need some kind of indication when a ui is lo
   *And* once the panel has answered, it shows it reads the session's graph, with the time it has taken, until the Stories and Clean Engineering trees show  
   *But* the pane is never empty with no sign while it waits
 
-#### Scenario: A tree read again for a new choice shows it is reading
+#### Scenario: A new choice keeps the trees held and reads none
 
 *Given* the Knowledge Graph pane shows checkout-flow's Stories and Clean Engineering trees  
 *When* the Person chooses another stage in the guidance panel  
-*Then* the pane shows it reads the session's graph until the trees of the new choice show
+*Then* the pane shows the trees of the new choice at once, kept from those it holds, and asks the cdd server for no tree
 
 #### Scenario: The Knowledge Graph stops waiting for a guidance panel that does not answer
 
@@ -274,7 +274,7 @@ From the review of card 41f445872b18 (2026-12-16): the pane said it waited for t
 | example | ends | said |
 | --- | --- | --- |
 | read fails | fails with the cdd server's error | nothing of the failure, which shows on the guidance panel's error icon with the server's error |
-| read holds nothing | answers no tree | the session's graph holds no node of the chosen stages, practices and formats in the files the page lists |
+| read holds nothing | answers no tree | the session's graph holds no node of the practices on |
 
 #### Scenario: A read answered after a newer one never shows its trees
 
@@ -295,10 +295,10 @@ From the review of card 41f445872b18 (2026-12-16), which feared a whole read aft
 
 #### Scenario: An edit while the pane shows no node of the choice asks for no trees again
 
-*Given* the Knowledge Graph pane says the session's graph holds no node of the chosen stages, practices and formats in checkout-flow's files  
+*Given* the Knowledge Graph pane says the session's graph holds no node of the practices on  
 *When* a chat edits a node at the top of a practice in the session's graph  
 *Then* the pane asks the cdd server for no trees again  
-  *And* it still says the session's graph holds no node of the chosen stages, practices and formats
+  *And* it still says the session's graph holds no node of the practices on
 
 #### Scenario: The File Explorer's graph view shows it waits until its graph is read
 
@@ -387,15 +387,14 @@ From the review of card c5129c25659d (card 789435d8660d, 2026-12-17): the trees 
 
 *Given* the page lists twelve notes in text files, which no practice reads, before checkout-flow's ticket.py, which holds Ticket, and the session's graph has read none of them  
 *When* the Knowledge Graph pane reads its trees  
-*Then* the read reads ticket.py, and the Clean Engineering tree shows Ticket  
-  *And* the pane says no file is left not read yet, since the notes are files no practice reads
+*Then* the read reads none of the files listed, and the Clean Engineering tree shows Ticket once the Person opens it, which reads ticket.py  
+  *And* none of the notes is read, since no practice reads them
 
 #### Scenario: A practice switched off reads no file for the trees
 
 *Given* only Stories is switched on for checkout-flow, and the session lists its story map, its ticket code and its board code, which the graph has not read  
 *When* the Person opens the Knowledge Graph app  
-*Then* the Stories tree shows, and neither the ticket code nor the board code is read, since only practices switched off read them  
-  *And* the pane says no file is left not read yet
+*Then* the Stories tree shows, and neither the ticket code nor the board code is read, since only practices switched off read them
 
 #### Scenario: Coming back to the window reads no tree again
 

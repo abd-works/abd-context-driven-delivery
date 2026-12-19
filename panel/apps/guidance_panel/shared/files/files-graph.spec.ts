@@ -47,6 +47,9 @@ const BROKEN_RULE = { range: { path: TICKET_CODE, start_line: 460, end_line: 465
 // A label is what the graph shows for a node that another beside it shares a name with; any other shows its name.
 type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; edge?: string; label?: string; rules?: RuleOnNodeData[]; metrics?: NodeMetricData[]; violationTotal?: number }
 
+// The format group of a seed file, told by its extension, as the explorer names it.
+const groupOf = (file: string): string => (file.endsWith('.md') ? 'markdown' : file.endsWith('.drawio') ? 'diagram' : 'code')
+
 // Seed: a rule a node carries, as the graph answers it in the node's rules group.
 const ruleOf = (name: string, status: string, violations: ViolationData[] = []): RuleOnNodeData => ({ slug: name, status, violations })
 // Seed: Ticket.activate breaks keep-operations-small-focused on lines 460 to 465, passes use-intention-revealing-names,
@@ -81,6 +84,9 @@ const FIX_PROMPT = 'Fix this violation using the Clean Engineering practice guid
 // graph_branch, graph_node_ranges and graph_members do: only the nodes read from the files a call names, each root opened
 // one level and every entry below it closed, its own entries left out; and the cdd server's progress reports while the
 // trees are held back.
+// Every file the seed's nodes are read from: the trees are read whole, never for the files a page lists.
+const EVERY_FILE: string[] = []
+
 class FakeFilesServer implements CddApi {
   readonly posts: { path: string; body: Record<string, unknown> }[] = []
   version = 0
@@ -196,12 +202,12 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/listed-files')) return { files: this.workpathFiles().filter(file => file.is_listed), hidden_by_formats: [] } as Result
     if (path.endsWith('/files-under-workpath')) await this.workpathFilesHeld
     if (path.endsWith('/files-under-workpath')) return this.workpathFiles() as Result
-    if (path.endsWith('/graph-trees') && this.keepsOpenNodes && body.page) return { ...(await this.heldTrees(body.paths as string[], this.openOn(String(body.page)))), open_node_ids: [...this.openOn(String(body.page))] } as Result
-    if (path.endsWith('/graph-trees')) return (await this.heldTrees(body.paths as string[])) as Result
+    if (path.endsWith('/graph-trees') && this.keepsOpenNodes && body.page) return { ...(await this.heldTrees(EVERY_FILE, this.openOn(String(body.page)))), open_node_ids: [...this.openOn(String(body.page))] } as Result
+    if (path.endsWith('/graph-trees')) return (await this.heldTrees(EVERY_FILE)) as Result
     if (path.endsWith('/graph-nodes-shown') && this.keepsOpenNodes) return this.nodesShown(String(body.page), body.opened as string[], body.closed as string[]) as Result
     if (path.endsWith('/graph-branch') && this.keepsOpenNodes && body.opened_on) this.openOn(String(body.opened_on)).add(String(body.node_id))
     if (path.endsWith('/graph-members') && this.membersAnswer !== undefined) return this.membersAnswer as Result
-    if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
+    if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), EVERY_FILE, true) as Result
     if (path.endsWith('/graph-source')) await this.heldSources.get(String(body.node_id))
     if (path.endsWith('/graph-source')) return this.source(this.node(String(body.node_id))) as Result
     if (path.endsWith('/graph-node-ranges')) return this.ranges(this.node(String(body.node_id)), body.paths as string[]) as Result
@@ -282,6 +288,7 @@ class FakeFilesServer implements CddApi {
 
   // Whether a node, or one below it, was read from one of paths.
   private holds(node: SeedNode, paths: string[]): boolean {
+    if (paths === EVERY_FILE) return true
     return paths.includes(node.file) || CHECKOUT_FLOW_NODES.some(child => child.parent === node.id && this.holds(child, paths))
   }
 
@@ -296,8 +303,19 @@ class FakeFilesServer implements CddApi {
     const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, practice: node.type === 'Practice' ? node.id : '', path: '', source: null }
     const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
     const violation_total = node.violationTotal ?? 0
-    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length, is_unread: false, violation_total } as unknown as ExplorerEntryData
-    return { node: sent, label, children: below.map(child => this.entry(child, paths, open.has(child.id), open)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0, is_unread: false, violation_total } as unknown as ExplorerEntryData
+    // The files the node is read from, and what lies below a closed entry, as the explorer names them (card 9b39e3b56078).
+    const files = node.file ? [node.file] : []
+    const filed = { files, format_groups: files.map(groupOf) }
+    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length, is_unread: false, violation_total, ...filed, ...(below.length ? { below: this.below(node) } : {}) } as unknown as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, open.has(child.id), open)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0, is_unread: false, violation_total, ...filed } as unknown as ExplorerEntryData
+  }
+
+  // What lies below node, every level down, as EntriesBelow answers it: every file of the seed read.
+  private below(node: SeedNode) {
+    const under = (each: SeedNode): SeedNode[] => CHECKOUT_FLOW_NODES.filter(child => child.parent === each.id).flatMap(child => [child, ...under(child)])
+    const nodes = under(node)
+    const files = [...new Set(nodes.map(each => each.file).filter(Boolean))]
+    return { types: [...new Set(nodes.map(each => each.type))], practices: [], format_groups: [...new Set(files.map(groupOf))], files, are_files_named: true, is_whole: true }
   }
 
   // The roots of the files at paths, each answered with the entries below it, and each node of open below them too.
@@ -727,18 +745,20 @@ describe('Show Only Chosen Practices And Patterns In Every Open UI', () => {
   })
 })
 
-describe('Read Open Nodes Again For A Switched Scope', () => {
+describe('Keep Open Nodes For A Switched File List', () => {
   describe("with Clean Engineering and Ticket open in checkout-flow's graph", () => {
-    it('should read each open node again for the changed files once the Person switches the file list to them', async () => {
+    // Card 9b39e3b56078: the trees are read whole, so a switch of the file list keeps the open nodes to the changed files
+    // with no read of the graph.
+    it('should keep each open node, kept to the changed files, once the Person switches the file list to them, reading no graph', async () => {
       const { page, server, stop } = await showingGraph()
       await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
       await page.graph.toggle(entryNamed(page, 'Ticket'))
-      const ticket = entryNamed(page, 'Ticket').node.node_id
+      const before = server.posts.length
       page.showScope('changes')
       await settled()
       stop()
-      const readForChanged = server.posted('/graph-branch').filter(post => (post.body.paths as string[]).join() === [STORY_MAP, TICKET_CODE].join())
-      expect(readForChanged.map(post => post.body.node_id)).toContain(ticket)
+      const read = server.posts.slice(before).filter(post => post.path.endsWith('/graph-trees') || post.path.endsWith('/graph-branch'))
+      expect([read.length, entryNamed(page, 'Ticket').children.length > 0]).toEqual([0, true])
     })
   })
 })

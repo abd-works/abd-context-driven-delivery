@@ -11,7 +11,7 @@ import { FakeReads, entry, settled } from './node-tree-fixtures';
 // its one whole read, a node opened sends its place once, a node closed sends once and reads nothing, and two panes of
 // one page keep theirs apart (card 17d7688e8ff0, B3).
 
-const READ_WITH: TreeReadWith = { filter: {}, paths: ['story-map.md'] };
+const READ_WITH: TreeReadWith = { answeredFor: '' };
 const PAUSE = 1;
 const paused = () => new Promise((resolve) => setTimeout(resolve, 10));
 

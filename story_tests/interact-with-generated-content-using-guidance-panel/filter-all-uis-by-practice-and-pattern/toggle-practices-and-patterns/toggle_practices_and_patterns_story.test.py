@@ -59,10 +59,17 @@ def is_on(chips: list[dict], pattern: str) -> bool:
 
 
 def rules_on_ticket(page: GuidancePageProject, path: str) -> set[str]:
-    """The rules every pane shows on Ticket read from the file at path, by slug: the trees the session answers for
-    both tickets, each entry opened as a pane opens it."""
-    paths = [TICKET_CODE, TICKET_DOMAIN_TIER]
-    arguments = {"session": SESSION, "paths": paths, "node_filter": {}}
+    """The rules every pane shows on Ticket read from the file at path, by slug: the trees the session answers, each
+    entry opened as a pane opens it, read a second time. The trees are read whole with no file read (card 9b39e3b56078),
+    and DDD finds its entity roots among the classes Clean Engineering reads from the code, so the Ticket of each file
+    shows under DDD once the Person has opened Clean Engineering's tree down to it, which reads its file."""
+    _opened_whole(page)
+    return _opened_whole(page, path)
+
+
+def _opened_whole(page: GuidancePageProject, path: str = "") -> set[str]:
+    """The rules on Ticket read from the file at path, by slug, in the trees the session answers, each entry opened."""
+    arguments = {"session": SESSION}
     pending = list(page.ask(page.repository, "session.graph_trees", arguments)["trees"])
     slugs: set[str] = set()
     while pending:

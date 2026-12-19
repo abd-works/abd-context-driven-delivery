@@ -29,14 +29,16 @@ def open_with_both_formats() -> GuidancePageProject:
 
 
 def files_drawn(page: GuidancePageProject) -> tuple[set[str], list[str]]:
-    """What the Knowledge Graph app holds of Stories, as the pane reads it (session.graph_trees, the files the page lists
-    and the filter the session's selection answers): the files its epics were read from, and the files the filter lets
-    a node be read from. The graph reads the story map's nodes from its markdown, the drawing being a render of the same
-    map, so only the filter tells a drawing shown from one left out."""
+    """What the Knowledge Graph app shows of Stories: the trees the session answers whole (session.graph_trees), kept by
+    the page to the filter the session's selection answers, each entry by the files it names (ExplorerEntry.files): the
+    files its epics shown were read from, and the files the filter lets a node be read from. The graph reads the story
+    map's nodes from its markdown, the drawing being a render of the same map, so only the filter tells a drawing shown
+    from one left out."""
     narrowed = page.graph_filter()
-    answered = page.ask(page.repository, "session.graph_trees", {"session": "checkout-flow", "paths": page.files_listed(), "node_filter": narrowed})
+    answered = page.ask(page.repository, "session.graph_trees", {"session": "checkout-flow"})
     areas = [entry for tree in answered["trees"] for entry in tree["children"] if entry["node"]["type"] == "Area"]
-    epics = {entry["node"]["source"]["file"] for area in areas for entry in area["children"] if entry["node"]["type"] == "Epic"}
+    written_in = set(narrowed.get("written_in") or [])
+    epics = {entry["node"]["source"]["file"] for area in areas for entry in area["children"] if entry["node"]["type"] == "Epic" and (not written_in or written_in & set(entry["files"]))}
     return epics, narrowed["written_in"]
 
 

@@ -325,16 +325,6 @@ class PracticeReading:
         """The folders, each absolute, whose names a view opening node lists; none unless the practice says."""
         return []
 
-    def read_when_opened(self, file: Path) -> bool:
-        """Whether file, one this practice reads, is read only once a view opens the node it holds (``files_viewed``),
-        never to draw the practice's tree, which shows from the names the graph took from ``files_of_names``: the
-        module cards, domain documents and UX maps give each tree its nodes, and every other file is read when a node it
-        holds opens (the person, 2026-12-17: "open the file when you get to the lowest node eg story ... same logic for
-        all practices"). Asked only of a practice that names some files (``GraphReads``); a graph not opened by names
-        took no names, so reads every file listed."""
-        named = self.graph.scope.named
-        return named is not None and whole_path(Path(file)) not in named
-
     def files_listed_in(self, folder: Path) -> list[Path]:
         """The files whose names are listed with folder, each absolute, of ``files_named_in_text``."""
         return []
@@ -383,6 +373,10 @@ class PracticeReading:
         many nodes at once gives one looked_up, where a practice keeps what it found in their folders, so it looks
         there once: a tree kept to one format asks it of every class."""
         return self.files_behind(node) if node.type in self.types_viewed_whole else self.own_file(node)
+
+    # The node types whose view shows their children with what those link, so opening one reads ``files_linked_in`` of
+    # its files too, as a scenario shows its steps with the operations they invoke; none for a practice that links none.
+    types_showing_links: tuple[str, ...] = ()
 
     def files_linked_in(self, files: Iterable[Path]) -> list[Path]:
         """The files that the links in files, of this practice, lead to, each once, which a view that shows what its nodes

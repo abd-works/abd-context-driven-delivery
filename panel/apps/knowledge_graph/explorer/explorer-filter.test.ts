@@ -21,13 +21,15 @@ const TREES = new ExplorerTrees([entry('', [entry('sell-books', [entry('sell-boo
 
 const REMOVED: ChangedNodeData[] = [{ practice: 'stories', path: 'sell-books/add-book/add-one', path_after: null, files: [] }];
 
-// What the trees on the page were read with: sell-books's stories in the story map.
-const SHOWN = { filter: { stories: ['sell-books'] }, paths: ['.context/story-map.md'] };
+// What the trees on the page were read for: the session's answer with no pattern laid; and what the guidance panel
+// chose, sell-books's stories.
+const SHOWN = { answeredFor: '' };
+const CHOSEN = { stories: ['sell-books'] };
 
 // The pane's filter over trees, whose session reads each branch with read, and the whole trees with readTrees; drawn
 // keeps the edits drawn on them. shown is what the trees on the page were read with, null while no read has answered,
 // and chosen what the guidance panel has chosen, null when nothing is.
-function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES, { shown = SHOWN as typeof SHOWN | null, chosen = SHOWN.filter as Record<string, string[]> | null, practices = [] as string[] | null } = {}): ExplorerFilter {
+function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | null>, drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds), readTrees: () => Promise<unknown> = async () => null, trees = TREES, { shown = SHOWN as typeof SHOWN | null, chosen = CHOSEN as Record<string, string[]> | null, practices = [] as string[] | null } = {}): ExplorerFilter {
   const session = { graphBranch: read, graphTrees: readTrees } as unknown as SessionClientGenerated;
   const treesNow = { current: trees };
   const kept = new TreesKept();
@@ -37,12 +39,12 @@ function filterReading(read: (nodeId: string) => Promise<ExplorerEntryData | nul
     saving: [{ state: 'idle' }, () => undefined],
     tree,
     panelFilter: { current: JSON.stringify(chosen) },
-    source: { current: { session, paths: SHOWN.paths } },
+    source: { current: { session, paths: ['.context/story-map.md'] } },
     patternsOn: { current: '' },
     rulesCounted: { current: '' },
     kept,
     openNodes: new OpenNodesShown('knowledge-graph', () => tree, () => session, (reason, doing) => failures.fail(reason, doing)),
-    reads: new TreeReadsShown({ begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined }, () => ({ paths: SHOWN.paths, isChosen: chosen !== null })),
+    reads: new TreeReadsShown({ begin: () => undefined, say: () => undefined, end: () => undefined, failed: () => undefined }, () => ({ isChosen: chosen !== null })),
   });
   // The pane shown, joined to its tree as useExplorerFilter joins it.
   tree.joinedBy({ wanted: () => filter.wanted, readsWhole: (reading) => filter.reads.shown(reading), failed: (reason, doing) => failures.fail(reason, doing) });
@@ -325,7 +327,7 @@ describe('a Knowledge Graph whose read begun before an edit answered ends withou
     const filter = filterReading(async () => null, drawn, () => asked.shift()!.asked);
     const shown = filter.tree.readWanted();
     await filter.sending.sent(RENAMED, async () => null);
-    (filter as unknown as { state: { panelFilter: { current: string } } }).state.panelFilter.current = JSON.stringify({ stories: ['check-out'] });
+    (filter as unknown as { state: { patternsOn: { current: string } } }).state.patternsOn.current = 'cdd_architecture';
     reads[0].answer({ trees: [] });
     await new Promise((settled) => setTimeout(settled, 0));
     reads[1].answer({ trees: [] });
@@ -380,9 +382,9 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     expect(drawn.editsDrawn).toBe(0);
   });
 
-  // The read made again for the new filter fails, so nothing lands to let the first read go: only show()'s end of each
+  // The read made again for the new patterns fails, so nothing lands to let the first read go: only show()'s end of each
   // read it starts again does, which a catch of the failure alone would not.
-  it('should let the edit go once the read of the trees made again for a filter changed while it was out fails', async () => {
+  it('should let the edit go once the read of the trees made again for patterns changed while it was out fails', async () => {
     const drawn = new DrawnEdits(TREES, () => undefined, carryFirstIds);
     const reads = [held<unknown>(), held<unknown>()];
     const asked = [...reads];
@@ -390,7 +392,7 @@ describe('a Knowledge Graph whose read again of an entry, begun before an edit a
     const shown = filter.tree.readWanted();
     shown.catch(() => undefined);
     await filter.sending.sent(RENAMED, async () => null);
-    (filter as unknown as { state: { panelFilter: { current: string } } }).state.panelFilter.current = JSON.stringify({ stories: ['check-out'] });
+    (filter as unknown as { state: { patternsOn: { current: string } } }).state.patternsOn.current = 'cdd_architecture';
     reads[0].answer({ trees: [] });
     await settled();
     reads[1].fail(new Error('The server answered 500 to /session/graph_trees.'));

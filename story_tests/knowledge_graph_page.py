@@ -112,15 +112,15 @@ class KnowledgeGraphPage:
         return self.tree_of("stories", MAP, SCENARIOS)
 
     def tree_of(self, practice: str, *paths: str) -> list[tuple[str, ...]]:
-        """Every entry of practice's tree the Knowledge Graph app draws of the files at paths, each opened, by the names
-        from its root down to it, in the order drawn; the path its tools name each by is kept (path_of)."""
-        node_filter = {"practices": [practice]}
-        trees = self.answered("session.graph_trees", session=SESSION_NAME, paths=list(paths), node_filter=node_filter)["trees"]
-        shown, closed = [], [(entry, ()) for entry in trees]
+        """Every entry of practice's tree the Knowledge Graph app draws, each opened, by the names from its root down to
+        it, in the order drawn; the path its tools name each by is kept (path_of). The session answers the trees whole,
+        so paths, the files the example writes, name what the tree holds only by what the project holds."""
+        trees = self.answered("session.graph_trees", session=SESSION_NAME)["trees"]
+        shown, closed = [], [(entry, ()) for entry in trees if entry["node"]["practice"] == practice]
         while closed:
             entry, above = closed.pop(0)
             if entry["children_left_out"]:
-                entry = self.answered("session.graph_branch", session=SESSION_NAME, node_id=entry["node"]["node_id"], paths=list(paths), node_filter=node_filter)
+                entry = self.answered("session.graph_branch", session=SESSION_NAME, node_id=entry["node"]["node_id"])
             named = (*above, entry["node"]["name"])
             shown.append(named)
             self.paths[named] = entry["node"]["path"]

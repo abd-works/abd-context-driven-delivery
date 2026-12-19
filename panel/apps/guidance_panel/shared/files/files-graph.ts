@@ -27,10 +27,6 @@ import { reasonOf } from '@cdd/cdd-page-failures'
 // Which Fix was pressed in the graph view: Fix all names neither, Fix rule the rule, Fix this one the rule and its node.
 export type GraphFix = { rule?: string; nodeId?: string }
 
-// The node filter the graph view reads the session's graph with: none of its own, since the files listed and the
-// session's guidance selection decide what it holds (the person, 2026-12-15: "you can kill this we dont need connectors
-// any more").
-const NO_NODE_FILTER: Record<string, unknown> = {}
 
 // The page the session keeps the File Explorer's open nodes for (OpenNodes, harness/graph/open_nodes.py).
 const FILE_EXPLORER_PAGE = 'file-explorer'
@@ -58,6 +54,8 @@ export class FilesGraph {
   private readonly own: NodeTree<ChangedNodeData>
   // The list joined to the page's tree, while the page follows: which tree it shows now.
   private shared: TreeShared<ChangedNodeData> | null = null
+  // The files the bar listed when the trees were last shown, as one text.
+  private pathsShown = ''
   // What the list says of the edits it sends through the page's tree while it shows it: Saving, Saved or why not, said in
   // the list alone, since the person looks where they made the edit (PageSending.saidBy).
   private readonly said: SaidSending<ExplorerTrees>
@@ -91,7 +89,7 @@ export class FilesGraph {
     this.said = page.saidBy(saving => this.store.change(({ graph }) => ({ graph: { ...graph, saving } })))
     this.graphReads = new SessionGraphReads(() => this.session)
     this.openNodes = new OpenNodesShown(FILE_EXPLORER_PAGE, () => this.tree, () => this.session, failed, undefined, sharing)
-    this.reads = new TreeReadsShown(this.readStatus(), () => ({ paths: this.paths, isChosen: false }))
+    this.reads = new TreeReadsShown(this.readStatus(), () => ({ isChosen: false }))
   }
 
   // The tree the list shows now: the page's while it shares it, else its own.
@@ -115,10 +113,11 @@ export class FilesGraph {
     return this.store.state.isListing || this.fileBar.isReadingEveryFile
   }
 
-  // What the trees are wanted read with: the files listed, with no node filter of its own, every node type, and the
-  // patterns the session's answer depends on, so a change of either reads them again.
+  // What the trees are wanted read for: the patterns the session's answer depends on, so a change of them reads them
+  // again; none while the bar lists no file, when the list shows no tree. The trees are read whole and kept to the files
+  // listed in the page (showTrees).
   private get wanted(): TreeReadWith | null {
-    return treesWantedWith({ filter: NO_NODE_FILTER, paths: this.paths, patterns: this.patterns }, null)
+    return this.paths.length ? treesWantedWith({ patterns: this.patterns }) : null
   }
 
   // The page changed the session's areas, which the session narrows its graph's trees to: the trees of both the list's
@@ -134,7 +133,10 @@ export class FilesGraph {
   follow(): () => void {
     const shared = this.pageTree.sharedBy(this.pane(), this.own, side => this.showSide(side))
     this.shared = shared
-    const checked = () => shared.wantChecked()
+    const checked = () => {
+      shared.wantChecked()
+      this.filesChecked()
+    }
     checked()
     const unsubscribe = this.store.subscribe(checked)
     return () => {
@@ -156,8 +158,18 @@ export class FilesGraph {
     }
   }
 
+  // Shows the trees kept to the files the bar lists, as the File Explorer lists them, and none while it lists none; the
+  // files listed when they were shown are kept, so a change of the list shows them again with no read (filesChecked).
   private showTrees(trees: ExplorerTrees, saving: Saving): void {
-    this.store.change(({ graph }) => ({ graph: { ...graph, trees: this.kept.of(trees, []).entries, saving } }))
+    const paths = this.paths
+    this.pathsShown = paths.join('\n')
+    this.store.change(({ graph }) => ({ graph: { ...graph, trees: this.kept.of(trees, paths.length ? { written_in: paths } : null).entries, saving } }))
+  }
+
+  // Shows the trees held again once the files the bar lists changed since they were shown, kept to the new list.
+  private filesChecked(): void {
+    if (this.store.state.graph.trees === null || this.paths.join('\n') === this.pathsShown) return
+    this.showTrees(this.tree.trees, this.store.state.graph.saving)
   }
 
   // The list moved to the tree it shows now: the trees that tree holds show at once.

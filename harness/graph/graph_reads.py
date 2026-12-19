@@ -226,9 +226,6 @@ class GraphReads:
         # Whether the graph was opened by names (``open_names``): it reads a node's files when the node is opened, in
         # this process, and saves what it read with the manifest of those files alone.
         self.opened_by_names = False
-        # The keys of the practices whose first read took names from files of their own (``files_of_names``) when the
-        # graph was opened by names: each draws its tree from them, so reads every other file once its node opens.
-        self._practices_naming: set[str] = set()
         # The checks of a graph opened by names, which read into it what they check and run the rules there.
         self.whole_check = WholeCheck(graph)
         self.files_not_read = FilesNotRead(graph)
@@ -308,7 +305,6 @@ class GraphReads:
         with self.taken():
             with WALKS.walked_once():
                 named_by = {practice.key: practice.reading.files_of_names() for practice in graph.practices.chosen}
-                self._practices_naming = {key for key, named in named_by.items() if named}
                 files = sorted({whole_path(path) for named in named_by.values() for path in named})
                 self._named_on(folder, files)
                 dropped = self._restored_by_names(folder, files)
@@ -480,8 +476,18 @@ class GraphReads:
                 self._names_held_again()
             viewed = reading.files_viewed(node)
             self.open_files(viewed)
+            if node.type in reading.types_showing_links:
+                self.open_files(self._linked_in(viewed))
             self._read_written_again(viewed)
             self._open_overlays_viewed(node)
+
+    def _linked_in(self, files: list[Path]) -> list[Path]:
+        """The files those of files link, by each practice switched on (``PracticeReading.files_linked_in``), such as the
+        code a story test imports, which its steps invoke and observe: the trees are read with no file named (card
+        9b39e3b56078), so a step opened with its story test links what it reaches only once these are read too. Only a
+        node of ``types_showing_links`` reads them, such as a scenario, whose steps show with their links: a story or a
+        sub-epic shows only names, so opening it reads no code."""
+        return [linked for practice in self._graph.practices.opened.values() for linked in practice.reading.files_linked_in(files)]
 
     def _open_overlays_viewed(self, node: Node) -> None:
         """Read the files each overlay applied to node's practice names for what it hangs under node
@@ -728,22 +734,6 @@ class GraphReads:
             return []
         shown, is_read_by = self._graph.practices.shown.values(), self.files_not_read.is_read_by
         return [file for file in files if file.is_file() and not self.has_read(file) and any(is_read_by(practice, file) for practice in shown)]
-
-    def read_for_trees(self, files: list[Path]) -> list[Path]:
-        """Those of files, which a view lists, that drawing the practices' trees reads: each but those every practice
-        reading it reads only once the node it holds is opened (``_read_when_opened``), such as a story's scenarios or
-        the code of a module its card names (the person, 2026-12-17: "open the file when you get to the lowest node eg
-        story ... same logic for all practices"). A read of a file for itself, such as the Files app opening it, or of
-        every file, reads them all."""
-        return [file for file in files if not self._read_when_opened(file)]
-
-    def _read_when_opened(self, file: Path) -> bool:
-        """Whether every practice switched on that reads file reads it once the node it holds is opened, never to draw a
-        tree: each names files its tree shows from (``files_of_names``), which file is not; so too a file no practice
-        switched on reads, which no tree shows. A practice that names none, such as BDD, draws its tree from the files
-        listed, so reads them."""
-        readers = [practice for practice in self._graph.practices.shown.values() if self.files_not_read.is_read_by(practice, file)]
-        return all(practice.key in self._practices_naming and practice.reading.read_when_opened(file) for practice in readers)
 
     def _owes_links_to(self, practices: list[str]) -> bool:
         """Whether a practice keyed in practices owes its links (*LinksOwed*): a call naming it right after an edit's

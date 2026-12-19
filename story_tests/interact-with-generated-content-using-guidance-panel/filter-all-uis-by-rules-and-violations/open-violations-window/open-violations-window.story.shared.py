@@ -54,7 +54,7 @@ def seed_stories_chosen(world) -> None:
     for stage in ("implementation", "hardening"):
         session.toggle_guidance("stage", stage)
     session.toggle_guidance("practice", "clean_engineering")
-    session.graph_trees(paths=STORIES_LISTED)
+    session.graph_trees()
     for path in STORIES_LISTED:
         world.data_of(session.file(path=path, rules=True))
 
@@ -75,7 +75,7 @@ def _(s):
     @s.given("the guidance panel shows a count of 2 on the Stories story map's rules, for Manage Tickets and Remove Tickets, each an epic with a single child, while an older story map the session also lists, whose Run Old Layout holds a single child, is not read yet")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
-        session_of(world).graph_trees(paths=LISTED)
+        session_of(world).graph_trees()
         for path in LISTED:
             world.data_of(session_of(world).file(path=path, rules=True))
         world.slugs, world.count = story_map_rules(world)
@@ -125,7 +125,7 @@ def _(s):
     @s.given("the Knowledge Graph app counts 3 violations on Stories, 2 of the story map's rules and 1 of the scenarios'")
     def _(world):
         seed_stories_chosen(world)
-        trees = world.data_of(session_of(world).graph_trees(paths=STORIES_LISTED))["trees"]
+        trees = world.data_of(session_of(world).graph_trees())["trees"]
         world.total = next(tree["violation_total"] for tree in trees if tree["node"]["practice"] == "stories")
 
     @s.when("the Person presses the count on Stories in the Knowledge Graph app")
@@ -164,7 +164,7 @@ def _(s):
     @s.given("the session lists two files of the Stories story map, *.context/story-map.md* and an older map, *harness/.context/stories/story-map.md*")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
-        session_of(world).graph_trees(paths=LISTED)
+        session_of(world).graph_trees()
 
     @s.when("the Person opens the story map's violations from its count")
     def _(world):

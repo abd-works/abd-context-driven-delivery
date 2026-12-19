@@ -12,12 +12,12 @@ Mixed into *Session*: the published graph tools a page browsing the session's fi
 
 ------
 ----
-+ graph_trees(paths: list[str], node_filter: FilterRequest | None = None, call: ToolCall | None = None): ExplorerTrees
-	-> SessionPaths.in_project
-	-> Graph.load_files
++ graph_trees(page: str = "", call: ToolCall | None = None): ExplorerTrees
+	-> SessionGraph.viewed_whole
 	-> Graph.explorer_trees
 	-> ExplorerTrees.totalled
-+ graph_branch(node_id: str, paths: list[str]): ExplorerEntry | None
++ graph_branch(node_id: str, opened_on: str = ""): ExplorerEntry | None
+	-> SessionGraph.viewed_whole
 	-> Graph.explorer_branch
 	-> ExplorerEntry.totalled
 + graph_node_ranges(node_id: str, paths: list[str]): list[Range]

@@ -156,7 +156,7 @@ describe('the edits a tree of nodes missed while hidden (MissedEdits)', () => {
       const reads = new FakeReads();
       const want = { current: STORIES as TreeReadWith | null };
       const { tree, shownPane } = await hiddenTree(reads, want);
-      want.current = { ...STORIES, paths: ['other.md'] };
+      want.current = { ...STORIES, answeredFor: 'cdd_architecture' };
       tree.wantChecked();
       await settled();
       const whileHidden = [...reads.asked];
