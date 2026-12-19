@@ -118,8 +118,14 @@ with description("a kind of persistent node that declares what is edited of it")
             equal({"StoryNode": (True, True), "Aggregate": (True, True), "OoadClass": (True, True)}))
 
     with it("should take the node an aggregate and a class move after as one of their own kind, and answer what their move_before answers"):
-        expect({kind.__name__: (inspect.signature(kind.move_after).parameters["other"].annotation.__qualname__, inspect.signature(kind.move_after).return_annotation == inspect.signature(kind.move_before).return_annotation) for kind in (Aggregate, OoadClass)}).to(
+        expect({kind.__name__: (inspect.signature(kind.move_after).parameters["other"].annotation.__qualname__, get_type_hints(kind.move_after)["return"] is get_type_hints(kind.move_before)["return"]) for kind in (Aggregate, OoadClass)}).to(
             equal({"Aggregate": ("Aggregate", True), "OoadClass": ("OoadClass", True)}))
+
+    # Issue 302: move_after answered a name its kind's move_before gives as text, which the tool's own module could not
+    # resolve, so the server read no hints and handed the node to move after on as the dict the call named it by.
+    with it("should resolve every hint of move_after on a kind whose move_before is written by hand, in that kind's module"):
+        expect({kind.__name__: get_type_hints(kind.move_after)["other"].__name__ for kind in (StoryNode, Aggregate, OoadClass)}).to(
+            equal({"StoryNode": "StoryNode", "Aggregate": "Aggregate", "OoadClass": "OoadClass"}))
 
     with it("should take the node it moves before as one of its own kind"):
         expect(inspect.signature(Shelf.move_before).parameters["other"].annotation).to(be(Shelf))

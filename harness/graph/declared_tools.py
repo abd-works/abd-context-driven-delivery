@@ -171,11 +171,15 @@ class DeclaredTools:
         def move_after(self: PersistentNode, other: PersistentNode) -> Any:
             return self.moved_after(other)
 
+        # What its kind's move_before answers, resolved in the kind's module: a name such as "StoryMap", which a module
+        # of postponed annotations gives as text, names nothing in this one, so no hint of the tool resolved and the
+        # server handed other on as the dict the call named it by (issue 302).
+        answers = ForwardRef(self._answers.strip("'\""), module=self._kind.__module__) if isinstance(self._answers, str) else self._answers
         return self._tool(move_after, {"other": self._kind},
                           f"Move this {self._called} to just after other, {_with_article(self._called)} of its own kind, last when other is "
                           f"the last of its siblings, as its move before other then other's move before it, the call naming this "
                           f"{self._called} as the node it edited (``PersistentNode.moved_after``). other is named by its path. Refused "
-                          "as move_before refuses, before any line is written.")
+                          "as move_before refuses, before any line is written.", answers=answers)
 
     def placed_add(self, child: str, body: Callable[..., Any]) -> Callable[..., Any]:
         """The kind's ``new_<type>`` tool for child, a type of its ``child_kinds`` whose add its class writes by hand as
