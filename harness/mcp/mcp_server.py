@@ -493,13 +493,17 @@ class ProjectToolsets:
     def start(self, toolsets: Iterable[ToolsetReference]) -> None:
         """Enroll the ``@mcp`` operations of each toolset its reference names, made for this server's project, and of
         its child toolsets: on another project than the checkout, with that project's guidelines chosen among them
-        (``_with_guidelines``). A toolset whose code or configuration is wrong is skipped and recorded, so the server
-        still serves the rest."""
+        (``_with_guidelines``). Every toolset's module is imported before any toolset is made, on the checkout as on any
+        project, since making one may need what another's module registers as it is imported: the Graph is made from
+        the practices a practice's package registers, and on the checkout it was made first and skipped, so graph.batch
+        was not served there (card 37ec4aa6804e). A toolset whose code or configuration is wrong is skipped and
+        recorded, so the server still serves the rest."""
         self._toolsets = tuple(toolsets)
         self._tools.clear()
         self._prompts.clear()
         self.skipped.clear()
-        served = self._toolsets if self.project == self.repo else self._with_guidelines(self._toolsets)
+        loaded = [reference for reference in self._toolsets if self._loads(reference)]
+        served = self._toolsets if self.project == self.repo else self._with_guidelines(self._toolsets, loaded)
         for reference in served:
             try:
                 toolset = reference.made()
@@ -524,14 +528,14 @@ class ProjectToolsets:
         server.start(self._toolsets)
         return server
 
-    def _with_guidelines(self, toolsets: Iterable[ToolsetReference]) -> list[ToolsetReference]:
-        """toolsets with this server's project's guidelines chosen among them. A reference whose class cannot be loaded
-        is kept, so starting records why; a guideline of the project's own folder that cannot be imported is recorded
-        and left out. A config file that cannot be read is recorded, and every guideline left out, so the tool list
-        still answers with the rest while a call that needs the config says what to repair."""
+    def _with_guidelines(self, toolsets: Iterable[ToolsetReference], loaded: list[ToolsetReference]) -> list[ToolsetReference]:
+        """toolsets with this server's project's guidelines chosen among them, of which loaded are those whose class
+        loads. A reference whose class cannot be loaded is kept, so starting records why; a guideline of the project's
+        own folder that cannot be imported is recorded and left out. A config file that cannot be read is recorded, and
+        every guideline left out, so the tool list still answers with the rest while a call that needs the config says
+        what to repair."""
         guidelines = PROJECT_GUIDELINES.of(self.project)
         self._guidelines_choice = guidelines.choice
-        loaded = [reference for reference in toolsets if self._loads(reference)]
         classes = [reference.toolset_class for reference in loaded]
         try:
             chosen = guidelines.toolsets(classes)
