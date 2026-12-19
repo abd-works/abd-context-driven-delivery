@@ -103,10 +103,9 @@
     }
   },
   "guidance": {
-    "version": 369,
+    "version": 370,
     "stages": [
-      "discovery",
-      "specification"
+      "discovery"
     ],
     "chips": {
       "diagram": false,
