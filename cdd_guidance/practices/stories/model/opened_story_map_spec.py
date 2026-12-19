@@ -753,6 +753,46 @@ with description("a story map an edit saved, opened by the next call"):
             expect(self.names).to(equal(["Wrap Order", "Pay Order"]))
 
 
+with description("a story map shown by its file, opened by the next call"):
+    with context("while the graph has changed in nothing since"):
+        with before.all:
+            self.project = _Project()
+            self.shown = StoryMap.load(_MAP_FILE, call=self.project.call).show(call=self.project.call)
+            self.opened = StoryMap.load(_MAP_FILE, call=ToolCall({}, self.project.root))
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be answered the map shown, not one made again"):
+            expect(self.opened is self.shown).to(equal(True))
+
+    with context("once an edit changed the graph since"):
+        with before.all:
+            self.project = _Project()
+            StoryMap.load(_MAP_FILE, call=self.project.call).show(call=self.project.call)
+            self.project.story(_MAP_FILE, "Gift Order").rename("Wrap Order")
+            self.names = [story.name for epic in StoryMap.load(_MAP_FILE, call=ToolCall({}, self.project.root)).show(call=self.project.call).epics for sub_epic in epic.epics for story in sub_epic.stories]
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be answered the map holding the edit"):
+            expect(self.names).to(equal(["Wrap Order", "Pay Order"]))
+
+    with context("then changed by that call without being saved, as an edit refused part way"):
+        with before.all:
+            self.project = _Project()
+            StoryMap.load(_MAP_FILE, call=self.project.call).show(call=self.project.call)
+            self.project.story(_MAP_FILE, "Gift Order").name = "Never Saved"
+            self.names = [story.name for epic in StoryMap.load(_MAP_FILE, call=ToolCall({}, self.project.root)).epics for sub_epic in epic.epics for story in sub_epic.stories]
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be answered the map the graph holds to the call after it"):
+            expect(self.names).to(equal(["Gift Order", "Pay Order"]))
+
+
 with description("a story map two of whose stories one call names, as a move names the story and the story it goes before"):
     with context("while the call loads them"):
         with before.all:

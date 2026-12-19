@@ -144,8 +144,9 @@ class OpenedStoryMap(OpenedSections):
         # Each epic and story of the map last shown, as its kind and name, in map order: a drawing beside the file that
         # names one otherwise at its place was edited in the drawing alone.
         self._names_shown: list[tuple[str, str]] = []
-        # Whether the map was last shown once an edit saved it, and kept for the next call (*MapsKeptAfterEdits*).
-        self._kept_after_save = False
+        # Whether the map last shown, once an edit saved it or a read showed it, is kept for the next call
+        # (*MapsKeptAfterEdits*).
+        self._kept_for_next = False
         # What a move of a story's scenarios left in the scenarios file they left, and why, as its answer says it
         # (``scenarios_moved_to``); empty when it left nothing.
         self.text_left = ""
@@ -905,7 +906,7 @@ class OpenedStoryMap(OpenedSections):
     def _told_by_this_answer_alone(self) -> StoryMap:
         """The map an edit just saved, not kept for the next call, which would say again what this edit's answer says."""
         MAPS_KEPT_AFTER_EDITS.taken(self._path, self._session)
-        self._kept_after_save = False
+        self._kept_for_next = False
         return self._model
 
     def story_test_told(self, story: StoryNode, language: str) -> StoryMap:
@@ -2319,26 +2320,35 @@ class OpenedStoryMap(OpenedSections):
         chat when an edit meets it, never read over in silence."""
         self._session.session_graph.current_of(self._practice.key, [self._path, *map_files_beside(self._path)], call)
         with self.graph.reads.unchanging([self._practice.key]):
-            return self._shown if self._still_as_saved else self._made_from_graph()
+            return self._shown if self._still_as_kept else self._made_from_graph()
 
     def shown_with_hand_edits(self) -> StoryMap:
         """The map as shown, its file and the drawings and thin slice beside it first read again when a hand changed them
         since the graph read them (``GraphReads.read_changed_by_hand``), so a person who edits the map by hand sees the
         edit the next time it is shown. An edit's own load reads no file this way: it takes the hand edit as it writes.
-        A map an edit saved, taken by this call to be shown, is kept again for the next call while the graph has changed
-        in nothing since (*MapsKeptAfterEdits*), since showing it edits nothing: the Story editor shows the map before
-        each edit, and the edit then made the map from the graph again, 0.1 s of a story's rename (card 1c8992500983)."""
+        The map shown is kept for the next call while the graph has changed in nothing since (*MapsKeptAfterEdits*),
+        since showing it edits nothing: the Story editor shows the map before each edit, and the edit then made the map
+        from the graph again, 0.1 s of a story's rename (card 1c8992500983), and each read of the map by its file made it
+        again (card f630740e1c89)."""
         if self.graph.reads.read_changed_by_hand([self._path, *map_files_beside(self._path)]):
-            return self._made_from_graph()
-        if self._still_as_saved:
-            MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
+            self._made_from_graph()
+        self._kept_once_shown()
         return self._model
 
     def kept_again(self) -> None:
         """Keep the map an edit saved for the next call again, once a call that only reads it took it, while the graph
         has changed in nothing since (*MapsKeptAfterEdits*); nothing for a map no edit kept."""
-        if self._still_as_saved:
+        if self._still_as_kept:
             MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
+
+    def _kept_once_shown(self) -> None:
+        """Keep the map a read showed for the next call that opens the file, while the graph has changed in nothing
+        since it was shown (*MapsKeptAfterEdits*), whether an edit saved it or the read made it: a story map read by its
+        file (``StoryMap.show``) made the map from the graph again on every read, listing every story's folder, when no
+        edit came between (card f630740e1c89). Nothing is kept for a map changed since it was shown, or once the graph
+        changed."""
+        if self._shown is not None and self._model is self._shown and self._held_as_shown:
+            self._kept_for_next_call(self._model)
 
     def keep_held_still(self) -> None:
         """Keep the map last shown as the model a render of its file draws while the graph is held still (*HeldStill*
@@ -2357,10 +2367,10 @@ class OpenedStoryMap(OpenedSections):
         return self.shown_at == self.graph.changes.last_position and self._shown_revision == self.graph.build.revision
 
     @property
-    def _still_as_saved(self) -> bool:
-        """Whether the map an edit last saved here is still the graph's: this opened map was kept after that save
-        (*MapsKeptAfterEdits*), the map is the one shown then, and the graph has changed in nothing since."""
-        return self._kept_after_save and self._shown is not None and self._model is self._shown and self._held_as_shown
+    def _still_as_kept(self) -> bool:
+        """Whether the map last kept here is still the graph's: this opened map was kept after an edit saved it or a read
+        showed it (*MapsKeptAfterEdits*), the map is the one shown then, and the graph has changed in nothing since."""
+        return self._kept_for_next and self._shown is not None and self._model is self._shown and self._held_as_shown
 
     def _shown_as_held(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, once an edit saved it, without making the graph
@@ -2369,11 +2379,12 @@ class OpenedStoryMap(OpenedSections):
         return self._kept_for_next_call(self._made_from_graph())
 
     def _kept_for_next_call(self, shown: StoryMap) -> StoryMap:
-        """shown, the map an edit saved, kept for the next call that opens the file (*MapsKeptAfterEdits*); not kept when
-        the edit's answer says what it took out (``text_taken``), which the next answer would say again."""
+        """shown, the map an edit saved or a read showed, kept for the next call that opens the file
+        (*MapsKeptAfterEdits*); not kept when the edit's answer says what it took out (``text_taken``), which the next
+        answer would say again."""
         if self.text_taken:
             return shown
-        self._kept_after_save = True
+        self._kept_for_next = True
         MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
         return shown
 

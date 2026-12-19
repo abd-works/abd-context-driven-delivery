@@ -22,8 +22,9 @@ class MapsKeptAfterEdits:
 
     The next call takes the map out, since it may edit the map in place: a call that took it and then had its edit
     refused leaves nothing kept, so no later call is answered a map an edit changed without the graph taking it. A save
-    keeps a map, and so does a show of a map a save kept (``OpenedStoryMap.shown_with_hand_edits``), which edits
-    nothing; a call that loads the map for a tool of its own never keeps it, since it may still edit it. Whether the graph has
+    keeps a map, and so does a show (``OpenedStoryMap.shown_with_hand_edits``), which edits nothing, whether a save
+    kept the map it shows or the show made it: a story map read by its file made the map from the graph on every read
+    (card f630740e1c89). A call that loads the map for a tool of its own never keeps it, since it may still edit it. Whether the graph has
     changed in nothing since is the opened map's own to say (``OpenedStoryMap.shown``)."""
 
     def __init__(self) -> None:

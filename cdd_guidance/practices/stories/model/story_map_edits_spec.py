@@ -1189,11 +1189,13 @@ with description("a story map edited through its tools") as self:
             self.project = StoryMapProject.fresh()
             names = ("Open Story UI Side Panel From Chat Bar", "Open Kanban Side Panel From Chat Bar", "Trace Story Through Artifacts")
             edits = [{"tool": "story.rename", "arguments": {**self.project.named(name), "name": f"Again {name}"}} for name in names]
-            with patch.object(GraphStoryMap, "story_map", autospec=True, side_effect=GraphStoryMap.story_map) as self.made:
+            # Only the count is kept: the mock's recorded calls hold the map made, and with it the graph.
+            with patch.object(GraphStoryMap, "story_map", autospec=True, side_effect=GraphStoryMap.story_map) as made:
                 self.batch = self.project.batch_from_chat(edits)
+            self.made = made.call_count
 
         with it("should make the map from the graph at most once, each edit and each write in another format taking the map the edit before saved"):
-            expect(self.made.call_count).to(be_below_or_equal(1))
+            expect(self.made).to(be_below_or_equal(1))
 
         with it("should write each new name in story-map.md"):
             expect([line for line in self.project.text(MAP_FILE).splitlines() if line.startswith("### ")]).to(equal([
@@ -1941,14 +1943,19 @@ with description("a story map edited through its tools") as self:
         with context("with a story's description edited"):
             with before.all:
                 self.project, self.written, _, story = _scenario_project()
-                with patch.object(GraphStoryMap, "story_map", autospec=True, side_effect=GraphStoryMap.story_map) as self.made:
+                # Only the count is kept: the mock's recorded calls hold the map made, and with it the graph, which
+                # the let-go of the graph at the end of the file then found still held.
+                with patch.object(GraphStoryMap, "story_map", autospec=True, side_effect=GraphStoryMap.story_map) as made:
                     self.described = self.project.call("story.edit_description", **_subject(story), description="The Story UI app reaches the story model through the web domain access pattern.")
+                self.made = made.call_count
 
             with it("should answer the map with the story on it"):
                 expect(self.project.story_at(self.described, "Refactor Story UI App To Web Domain Access")["name"]).to(equal("Refactor Story UI App To Web Domain Access"))
 
-            with it("should make the map from the graph once to edit and once to read the edit back"):
-                expect(self.made.call_count).to(equal(2))
+            # The setup showed the map before the edit, and the edit takes the map that show kept, while the graph has
+            # changed in nothing since (card f630740e1c89): the map is made once, to read the edit back.
+            with it("should make the map from the graph once, to read the edit back, the edit taking the map shown before it"):
+                expect(self.made).to(equal(1))
 
         with context("with a step added to a scenario"):
             with before.all:
