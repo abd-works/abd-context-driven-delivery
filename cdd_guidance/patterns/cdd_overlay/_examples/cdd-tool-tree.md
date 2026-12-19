@@ -1,15 +1,32 @@
 # The cdd_tool overlay as one hierarchy
 
-The `cdd_tool` overlay drawn as the CDD overlay types it, from the overlay down to the practice node each of its nodes
-stands on:
+## The CDD overlay's schema: what every overlay is
 
 ```
-overlay
-└─ practice overlays          one for each practice it lays node types over
-   └─ practice overlay        its schema.yaml and its rules
-      └─ overlay node type    a templated node: written from its template, its verbs made from its schema entry
-         └─ refines → the practice node type it stands on
+cddOverlay                                         an overlay's folder under cdd_guidance/patterns/
+├─ ◆ reading       cddOverlayReading [1]            the GraphOverlay subclass in graph_overlay.py
+├─ ◆ patternClass  cddOverlayPatternClass [0..1]    only for extras; Pattern finds the reading and rules by convention
+├─ ◆ sharedRules   cddOverlayRule [0..*]
+└─ ◆ practiceOverlays  cddPracticeOverlay           clean_engineering and stories always, ux optional
+   │  schema  practices/<practice>/model/schema.yaml
+   ├─ ◆ rules  cddOverlayRule [0..*]
+   └─ ◆ nodeTypes  cddOverlayNodeType [1..*]        nested as the overlay's own schema nests them
+         → refines  the practice node type it stands on [1]
+         kind: exactly one of
+         ├─ SchemaNode     its tools are made from its schema entry and pass to the practice's own node tools
+         ├─ PatternNode    a new one is written from templates/<practice>/<nodeType>.<ext> at its found: place,
+         │                 then edited through the practice's own node tools
+         └─ GeneratedNode  the installer writes it: no template, no tools
 ```
+
+The code behind the kinds is written once in harness, the same for every overlay: SchemaNodeTools makes a SchemaNode's
+and a PatternNode's tools from the schema, PatternNode runs them, PatternedFiles writes a PatternNode from its
+template, and TemplatedMcpInstallation and ProjectToolsets publish and enroll the tools (build plan steps 4 and 5).
+
+## The cdd_tool overlay, filled in
+
+The tree below is that schema filled in by one overlay, the CDD tool: each `cdd…` entry is one of its node types,
+marked with its kind.
 
 **Refines, not wraps.** An overlay node stands on one practice node, joined by identity, and adds the architecture's
 meaning to it: what it must link to, where its code sits, which rules it carries. It holds no copy of that node and
@@ -32,7 +49,7 @@ overlay's `schema.yaml` declares them:
 | `→ relation  Type [n]` | a link to a node type drawn elsewhere in the tree |
 | `refines → node` | the practice node it stands on, always exactly one |
 | `[1]` `[0..1]` `[1..*]` `[0..*]` `[2]` | exactly one, at most one, one or more, any number, exactly two |
-| *(generated)* | written by the installer from its domain class: no template, no tools |
+| «SchemaNode» «PatternNode» «GeneratedNode» | the node type's kind, as the schema above defines them |
 | **gap** | the schema gives the node type no owner, so nothing says which module holds it |
 
 Everything is in the code today except what is marked *(proposed)* (templates, node tools, the machinery other than
@@ -44,57 +61,57 @@ cdd_tool  (cddOverlay)  cdd_guidance/patterns/cdd_tool/   refines → package cd
 │  reading  CddToolOverlay  graph_overlay.py
 │  pattern class  CddTool  cdd_tool.py  (goes)
 │
-└─ ◆ practiceOverlays  cddPracticeOverlay [1..*]
+└─ ◆ practiceOverlays  cddPracticeOverlay       clean_engineering and stories always, ux optional
    │
    ├─ clean_engineering  practices/clean_engineering/model/schema.yaml
    │  │
-   │  ├─ cddDomainModule                                   refines → module | package
-   │  │  └─ ◆ domainClasses  cddDomainClass [1..*]          a module holds one or more; a domain class belongs to exactly 1 module
+   │  ├─ cddDomainModule «SchemaNode»                                   refines → module | package
+   │  │  └─ ◆ domainClasses  cddDomainClass «SchemaNode» [1..*]          a module holds one or more; a domain class belongs to exactly 1 module
    │  │     │                                              refines → class
    │  │     │  → baseClass  cddSharedBase [0..*]
    │  │     │  → testedBy   cddDomainStory [1..*]           (stories overlay)
    │  │     │
    │  │     ├─ ◆ operations  cddAgenticOperation | cddAgenticInstructions [1..*]   each belongs to exactly 1 class or shared base
-   │  │     │  ├─ cddAgenticOperation                       refines → operation
+   │  │     │  ├─ cddAgenticOperation «SchemaNode»                       refines → operation
    │  │     │  │  │  → annotations  cddAnnotation [1..*]
    │  │     │  │  │  → returns      cddDomainClass | class [0..1]
    │  │     │  │  │  → changes      cddDataField [0..*]
-   │  │     │  │  └─ ◆ publishes  cddMcpTool | cddSkill | cddCommand | cddHook [0..*]      each publishedFrom exactly 1
-   │  │     │  └─ cddAgenticInstructions                    refines → operation
+   │  │     │  │  └─ ◆ publishes  cddMcpTool | cddSkill | cddCommand | cddHook [0..*]      each publishedFrom exactly 1   each «GeneratedNode»
+   │  │     │  └─ cddAgenticInstructions «SchemaNode»                    refines → operation
    │  │     │     │  → annotations  cddAnnotation [1..*]
-   │  │     │     └─ ◆ publishes  cddMcpTool | cddSkill | cddCommand | cddRulesFile [1..*]  each publishedFrom exactly 1
+   │  │     │     └─ ◆ publishes  cddMcpTool | cddSkill | cddCommand | cddRulesFile [1..*]  each publishedFrom exactly 1   each «GeneratedNode»
    │  │     │
-   │  │     ├─ ◆ dataFields  cddDataField [0..*]            each belongs to exactly 1 class
+   │  │     ├─ ◆ dataFields  cddDataField «SchemaNode» [0..*]            each belongs to exactly 1 class
    │  │     │     refines → property
    │  │     │     → annotations  cddAnnotation [1..*]
    │  │     │
-   │  │     └─ ◆ generates  cddGeneratedModel [0..1]        (generated) only when the class names a languageAdapter
+   │  │     └─ ◆ generates  cddGeneratedModel «GeneratedNode» [0..1]        only when the class names a languageAdapter
    │  │        │                                           refines → class;  → mirrors cddDomainClass [1]
    │  │        └─ ◆ extendedBy  [2]: one adapter, one client
    │  │           │
-   │  │           ├─ cddGeneratedAdapter                    (generated) refines → class
+   │  │           ├─ cddGeneratedAdapter «GeneratedNode»                    refines → class
    │  │           │  │  → calls    cddMcpTool [1..*]
    │  │           │  │  → through  cddBaseComponent [1]
-   │  │           │  ├─ ◆ runBy  cddGeneratedRoutes [1]     (generated) refines nothing
+   │  │           │  ├─ ◆ runBy  cddGeneratedRoutes «GeneratedNode» [1]     refines nothing
    │  │           │  │     → servedBy  cddAppServer [0..*]
-   │  │           │  └─ ◆ extendedBy  cddHandWrittenAdapter [0..1]          refines → class
+   │  │           │  └─ ◆ extendedBy  cddHandWrittenAdapter «PatternNode» [0..1]          refines → class
    │  │           │        → usedBy  cddAppServer [1..*]
    │  │           │
-   │  │           └─ cddGeneratedClient                     (generated) refines → class
+   │  │           └─ cddGeneratedClient «GeneratedNode»                     refines → class
    │  │              │  → postsTo  cddGeneratedRoutes [1]
-   │  │              ├─ ◆ dependsOn  cddGeneratedEdits [0..1]          (generated) refines → class
+   │  │              ├─ ◆ dependsOn  cddGeneratedEdits «GeneratedNode» [0..1]          refines → class
    │  │              │     → names  cddMcpTool [1..*]
-   │  │              ├─ ◆ extendedBy  cddHandWrittenClient [0..1]      refines → class
+   │  │              ├─ ◆ extendedBy  cddHandWrittenClient «PatternNode» [0..1]      refines → class
    │  │              │     → wraps   cddGeneratedClient [0..1]
    │  │              │     → usedBy  cddAppRoot [1..*]
-   │  │              ├─ ◆ readBy  cddGeneratedViewState [1]            (generated) refines → operation
-   │  │              │  └─ ◆ usedBy  cddHandWrittenView [0..*]          (drawn below, under wrappedBy)
-   │  │              └─ ◆ shownBy  cddGeneratedView [1..*]             (generated) refines → operation
+   │  │              ├─ ◆ readBy  cddGeneratedViewState «GeneratedNode» [1]            refines → operation
+   │  │              │  └─ ◆ usedBy  cddHandWrittenView «PatternNode» [0..*]          (drawn below, under wrappedBy)
+   │  │              └─ ◆ shownBy  cddGeneratedView «GeneratedNode» [1..*]             refines → operation
    │  │                 │  → uses      cddGeneratedViewState [1]
    │  │                 │  → composes  cddBaseComponent [1..*]
    │  │                 │  → drawnBy   cddAppPage [0..*]
-   │  │                 └─ ◆ wrappedBy  cddHandWrittenView [0..*]
-   │  │                    └─ cddHandWrittenView               refines → operation (the schema says class today; build plan step 1)
+   │  │                 └─ ◆ wrappedBy  cddHandWrittenView «PatternNode» [0..*]
+   │  │                    └─ cddHandWrittenView «PatternNode»               refines → operation (the schema says class today; build plan step 1)
    │  │                       │  → wraps   cddGeneratedView [0..1]
    │  │                       │  → uses    cddGeneratedViewState [0..1]     exactly one of wraps and uses
    │  │                       │  → shows   cddGeneratedClient | cddHandWrittenClient [1]
@@ -103,26 +120,26 @@ cdd_tool  (cddOverlay)  cdd_guidance/patterns/cdd_tool/   refines → package cd
    │  │                       ├─ found     "{module}/web/{app}/{object}-view.tsx"  (proposed)
    │  │                       └─ tools     show, rename, move_to, remove, link, set_wraps, set_uses, set_shows  (proposed)
    │  │
-   │  ├─ cddApp                                            refines → module | package
+   │  ├─ cddApp «SchemaNode»                                            refines → module | package
    │  │  │  → panes     cddApp [0..*]
    │  │  │  → testedBy  cddSharedStory [0..*]               (stories overlay)
    │  │  ├─ ◆ root    cddAppRoot [1]                        belongs to exactly 1 app;  refines → class
    │  │  │     → instantiates  cddGeneratedClient | cddHandWrittenClient [1..*]
    │  │  ├─ ◆ page    cddAppPage [1]                        belongs to exactly 1 app;  refines → operation
    │  │  │     → draws  cddGeneratedView | cddHandWrittenView [1..*]
-   │  │  └─ ◆ server  cddAppServer [0..1]                   belongs to exactly 1 app;  refines → operation
+   │  │  └─ ◆ server  cddAppServer «PatternNode» [0..1]                   belongs to exactly 1 app;  refines → operation
    │  │        → serves        cddGeneratedRoutes [1..*]
    │  │        → instantiates  cddGeneratedAdapter | cddHandWrittenAdapter [1..*]
    │  │        → through       cddBaseComponent [1]
    │  │
-   │  ├─ cddSharedBase      gap      a Python base class (@hosted_only) whose @mcp operations its domain classes publish,
+   │  ├─ cddSharedBase «SchemaNode»      gap      a Python base class (@hosted_only) whose @mcp operations its domain classes publish,
    │  │                               as SessionLogTools gives Session mark_loop; not a test.  refines → class
    │  │     ◆ operations  cddAgenticOperation | cddAgenticInstructions [1..*]
-   │  ├─ cddBaseComponent   gap      refines → class | operation
-   │  ├─ cddInstaller       gap      refines → class
+   │  ├─ cddBaseComponent «SchemaNode»   gap      refines → class | operation
+   │  ├─ cddInstaller «SchemaNode»       gap      refines → class
    │  │     → reads  cddAnnotation [1..*];  → publishes  the 5 published types [0..*];  → generates  the 7 generated types [0..*]
    │  │     → installs  cddBaseComponent [0..*]
-   │  ├─ cddAnnotation      gap      refines → annotation
+   │  ├─ cddAnnotation «SchemaNode»      gap      refines → annotation
    │  │
    │  └─ rules  rules/tool_rules.py: report-progress-on-long-calls, one-class-per-object, domain-lives-in-python,
    │           tool-stays-thin, fail-loud-on-mcp, views-start-from-the-generated-view, state-lives-behind-the-tool,
@@ -130,51 +147,38 @@ cdd_tool  (cddOverlay)  cdd_guidance/patterns/cdd_tool/   refines → package cd
    │
    ├─ stories  practices/stories/model/schema.yaml
    │  │
-   │  ├─ cddToolStory                                      refines → story
-   │  │  ├─ ◆ domainStory  cddDomainStory [1]               refines → story;  → tests  cddDomainClass [1]
-   │  │  │  ├─ ◆ scenarios  cddPythonScenario [1..*]        refines → scenario;  → invokes  cddAgenticOperation | cddDataField | cddMcpTool [0..*]
+   │  ├─ cddToolStory «SchemaNode»                                      refines → story
+   │  │  ├─ ◆ domainStory  cddDomainStory «PatternNode» [1]               refines → story;  → tests  cddDomainClass [1]
+   │  │  │  ├─ ◆ scenarios  cddPythonScenario «SchemaNode» [1..*]        refines → scenario;  → invokes  cddAgenticOperation | cddDataField | cddMcpTool [0..*]
    │  │  │  └─ → provenBy  cddHeavyStory [0..1]
    │  │  ├─ ◆ heavyStory   cddHeavyStory [0..1]             refines → story;  → proves  cddDomainStory [1];  → calls  cddMcpTool [1..*]
-   │  │  │  └─ ◆ scenarios  cddPythonScenario [1..*]
-   │  │  ├─ ◆ sharedStory  cddSharedStory [0..1]            refines → story
-   │  │  │  ├─ ◆ scenarios  cddSharedScenario [1..*]        refines → scenario
+   │  │  │  └─ ◆ scenarios  cddPythonScenario «SchemaNode» [1..*]
+   │  │  ├─ ◆ sharedStory  cddSharedStory «PatternNode» [0..1]            refines → story
+   │  │  │  ├─ ◆ scenarios  cddSharedScenario «SchemaNode» [1..*]        refines → scenario
    │  │  │  └─ → executedBy  cddClientStory | cddServerStory | cddE2eStory [1..*]
-   │  │  ├─ ◆ clientStory  cddClientStory [0..1]            refines → story;  → executes  cddSharedStory [1]
+   │  │  ├─ ◆ clientStory  cddClientStory «PatternNode» [0..1]            refines → story;  → executes  cddSharedStory [1]
    │  │  │  │  → tests  cddHandWrittenClient | cddHandWrittenView [1..*]
-   │  │  │  └─ ◆ scenarios  cddTierScenario [1..*]          refines → scenario;  → executes  cddSharedScenario [1]
-   │  │  ├─ ◆ serverStory  cddServerStory [0..1]            refines → story;  → executes  cddSharedStory [1];  → tests  class [1..*]
-   │  │  │  └─ ◆ scenarios  cddTierScenario [1..*]
+   │  │  │  └─ ◆ scenarios  cddTierScenario «SchemaNode» [1..*]          refines → scenario;  → executes  cddSharedScenario [1]
+   │  │  ├─ ◆ serverStory  cddServerStory «PatternNode» [0..1]            refines → story;  → executes  cddSharedStory [1];  → tests  class [1..*]
+   │  │  │  └─ ◆ scenarios  cddTierScenario «SchemaNode» [1..*]
    │  │  └─ ◆ e2eStory     cddE2eStory [0..1]               refines → story;  → executes  cddSharedStory [1];  → opens  cddApp [1]
-   │  │     └─ ◆ scenarios  cddTierScenario [1..*]
+   │  │     └─ ◆ scenarios  cddTierScenario «SchemaNode» [1..*]
    │  │     where: sharedStory is there exactly when a client, server or e2e story is; e2eStory whenever sharedStory is
    │  │
    │  └─ rules  rules/__init__.py: test-the-adapter-against-real-cdd, act-on-a-throwaway-project
    │
    └─ ux  practices/ux/model/schema.yaml
       │
-      └─ cddAppScreen                                      refines → screen
+      └─ cddAppScreen «SchemaNode»                                      refines → screen
          │  → drawnBy  cddAppPage [1]
          │  → shows    cddToolStory [1..*]
-         └─ ◆ regions  cddViewRegion [1..*]                 belongs to exactly 1 screen;  refines → region
+         └─ ◆ regions  cddViewRegion «SchemaNode» [1..*]                 belongs to exactly 1 screen;  refines → region
             │  → view  cddGeneratedView | cddHandWrittenView [1]
             └─ ◆ controls  [0..*]                            each belongs to exactly 1 region
-               ├─ cddFieldControl                           refines → control;  → drawnBy  cddBaseComponent [1]
-               └─ cddOperationControl                       refines → control;  → drawnBy  cddBaseComponent [1]
-                  └─ ◆ interactions  cddOperationInteraction [1..*]   belongs to exactly 1 control;  refines → interaction
+               ├─ cddFieldControl «SchemaNode»                           refines → control;  → drawnBy  cddBaseComponent [1]
+               └─ cddOperationControl «SchemaNode»                       refines → control;  → drawnBy  cddBaseComponent [1]
+                  └─ ◆ interactions  cddOperationInteraction «SchemaNode» [1..*]   belongs to exactly 1 control;  refines → interaction
                         → invokes  cddAgenticOperation [1]
-```
-
-The machinery is a second root: harness code written once, the same for every overlay, joined to the overlay by
-links only.
-
-```
-machinery
-├─ PatternNode  harness/graph/pattern_node.py  (proposed)          runs every overlay node type's tools
-│  └─ → goesThrough  PatternedFiles [1]
-├─ PatternedFiles  harness/graph/patterned_files.py  (proposed)    writes a new node from its template, at its found: place
-├─ SchemaNodeTools  harness/graph/schema_node_tools.py  (proposed) reads each practice overlay's schema, makes the tools
-├─ TemplatedMcpInstallation  harness/mcp  (proposed)              records the tools at install; baseClass → McpInstallation
-└─ ProjectToolsets  harness/mcp/mcp_server.py                      enrolls them when the server starts (enrolling is proposed)
 ```
 
 ## Gaps the tree shows
@@ -187,5 +191,6 @@ it is installed from.
 ## In numbers
 
 - 3 practice overlays holding 43 node types: 28 on Clean Engineering, 10 on Stories, 5 on UX.
-- 12 have no template and no tools: 7 generated, 5 derived from what the installer publishes.
+- By kind: 19 SchemaNode, 12 PatternNode (the hand-written adapter, client and view, the app's root, page and server,
+  and the six story test files), 12 GeneratedNode (7 generated classes and views, 5 published files).
 - 11 rules: 9 on Clean Engineering, 2 on Stories, none on UX.
