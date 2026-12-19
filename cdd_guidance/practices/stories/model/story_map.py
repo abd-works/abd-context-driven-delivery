@@ -4429,7 +4429,8 @@ class Story(Grounded):
         each later edit of it finds it there, with none of its steps, then each step it has, each put at its own
         path (``steps_put_in_code``), so a change written again, as a replay writes one from the map as it now stands,
         puts no scenario or step twice. A story no story test of format could hold has nothing to write there,
-        and passes, as does one only a browser story test holds, which the answer names (``browser_tests_lacking``); a
+        and passes, a tier test a pattern overlay reads under it being no story test (``story_tests_under``), as does
+        one only a browser story test holds, which the answer names (``browser_tests_lacking``); a
         story test that writes none of its scenarios has no place for a new one."""
         opened = self.story_map.opened
         names = opened.story_names_in(format)
@@ -4439,7 +4440,7 @@ class Story(Grounded):
         places = opened.code_places_of(self.read_path, format)
         beside = [] if places else names.last_naming(self.read_path, path) or names.last_beside(self)
         if not beside and (not places or not any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format))):
-            return all(is_screen_spec_file(file) for file in opened.files_under(self, frozenset({Format(format).extension})))
+            return all(is_screen_spec_file(file) for file in opened.story_tests_under(self, format))
         shell = added.without_steps()
         put = all([self.put_in_code(holder, at, "scenario_put", {"scenario": shell}, shell) for holder, at in places])
         for block in beside:

@@ -1700,6 +1700,13 @@ class OpenedStoryMap(OpenedSections):
         root = Path(self._practice.reading.in_graph.source_root)
         return sorted(root / file for file in found)
 
+    def story_tests_under(self, part: StoryNode, format: str) -> list[Path]:
+        """The story tests of format the knowledge graph read the nodes under part from (``files_under``): only the
+        files a story test reader of the practice reads (``ProjectStoryFiles.reader_of``), never another file of the
+        language a pattern overlay reads under the story, such as the browser test the CDD tool overlay reads as its
+        e2e story (``*.story.ui_e2e_spec.py``), which CDD writes nothing in (card f082be60da69)."""
+        return [file for file in self.files_under(part, frozenset({Format(format).extension})) if self._story_files.reader_of(file) is not None]
+
     def holds_at(self, path: str) -> bool:
         """Whether the knowledge graph holds a node at path."""
         return bool(self._practice.reading.in_graph.nodes_at_path(path))
