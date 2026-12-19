@@ -27,6 +27,7 @@ What every robot in session graph-fixes follows, beside the global and project i
 - At every Then, take a screenshot and write a verdict: what the scenario says, what the screen shows, pass or fail.
 - Keep each scenario's screenshots and verdicts in `.sessions/graph-fixes/walks/<epic>/<story>/<scenario>/`, and one report for each epic.
 - On a fail, find which is wrong, the code or the scenario, by the stories, the mockup and the models; fix it, raise it as a discrepancy when the sources disagree, and make the story test match what the walk showed. Then walk that scenario again.
+- Once a story's walk is settled, make its e2e spec (`*.story.ui_e2e_spec.py`) and any heavy spec of it do what the walk did, step for step with the same checks, and run that one spec; a story with no e2e spec gets one when its scenarios show on a screen. Fix what the run finds and run it again. A walk proves the story once; the e2e spec is what keeps it proven, and one left as it was before the walk tests the old behaviour.
 - The last card runs every story test of the increment once and writes one walk report, `.sessions/graph-fixes/walks/walk-report.md`.
 
 ## Where you work
@@ -34,7 +35,7 @@ What every robot in session graph-fixes follows, beside the global and project i
 - Work in this worktree, `C:\dev\abd-cdd-graph-fixes`, on branch `graph-fixes`, never in the main checkout.
 - Push to `origin graph-fixes` only, as a fast-forward. Nothing goes to main; the lead merges to main on its last card.
 - The lead installs, restarts the cdd server and moves the live checkout `C:\dev\abd-cdd-graph-fixes-live` to each pushed commit whenever a card needs it, without asking, and then checks the Graph app answers.
-- The lead runs heavy and e2e specs only on the person's yes.
+- The e2e and heavy specs of a walked story are run by the robot that walked it, one spec at a time, as the walk card rule says. Any other heavy or e2e spec the lead runs only on the person's yes.
 
 ## Code areas
 
