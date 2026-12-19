@@ -1,11 +1,30 @@
 ## Overview
 
-A draft for the person to correct (2026-12-19). Nothing here is built yet; it says how every practice overlay is to be
-designed, the way [cdd_tool.md](../cdd_tool/cdd_tool.md) says how every CDD tool is designed. Only this document exists
-for now. Later, CDD overlays are built the way CDD tools are: their pieces typed by an overlay of their own, and their
-node tools made from their schema.
+A draft for the person to correct (2026-12-19). It says how every CDD overlay is designed, the way
+[cdd_tool.md](../cdd_tool/cdd_tool.md) says how every CDD tool is designed.
 
-**A practice overlay** is a pattern that lays node types of its own over a practice's knowledge graph, such as the
+The words this document and the patterns beside it use:
+
+- **CDD tool**: a component built on the CDD tool pattern to provide a capability, such as Session. It can be expressed
+  as a knowledge graph enhanced by the CDD tool pattern: its classes, operations and files typed by the `cdd_tool`
+  overlay.
+- **CDD tool pattern**: the guidance for building a CDD tool.
+- **CDD guidance pattern**: the guidance for building guidance, built on the CDD tool pattern.
+- **CDD practice guidance pattern**: the guidance for building a practice's guidance, built on the CDD guidance pattern.
+- **CDD overlay**: decorator guidance. It adds YAML (its schema), node tools, rules and guidance to the existing
+  practice guidance, so the practice generates content from the knowledge graph in the overlay's terms.
+- **CDD overlay pattern**: this document, the guidance for making a CDD overlay.
+
+The CDD patterns build on each other in this order, and each one's document says which it builds on:
+
+| Pattern | Builds on | What it is the guidance for | Example |
+|---|---|---|---|
+| **CDD tool pattern** ([cdd_tool.md](../cdd_tool/cdd_tool.md)) | nothing: it comes first | Building a CDD tool: a Python domain class whose agentic operations the installer publishes as MCP tools, skills, commands, rules files and hooks, and generates TypeScript from | `Session`, `space/session` |
+| **CDD guidance pattern** ([cdd_guidance_pattern.md](../cdd_guidance_pattern/cdd_guidance_pattern.md)) | the CDD tool pattern | A CDD tool whose class is a piece of guidance: its document, its instructions, its rules and their examples, its templates, and the catalogue it is registered in | the `cdd_tool` pattern itself, `CddTool` |
+| **CDD practice guidance pattern** (card c7542a53935f) | the CDD guidance pattern | Guidance that is a practice: its fidelities, its formats, its schema, its node classes and node tools, and its reading of the knowledge graph | to agree on that card |
+| **CDD overlay pattern** (this document) | sits beside all three | Making a CDD overlay; it says how any of the three is made | the `cdd_tool` overlay |
+
+**A CDD overlay** is a pattern that lays node types of its own over a practice's knowledge graph, such as the
 `cdd_tool` overlay on Clean Engineering, which types the classes, operations and files of a CDD tool as a domain class,
 an agentic operation, a generated client or a hand-written view. Each overlay node type **refines** one node the practice
 already reads, and adds the architecture's meaning to it: what it must link to, where its code must sit, and what rules

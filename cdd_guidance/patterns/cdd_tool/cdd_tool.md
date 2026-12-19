@@ -2,7 +2,14 @@
 
 A draft for the person to correct (card d897d6120891). It replaces nothing yet: `cdd_guidance/patterns/cdd_architecture/` stays as it is until this pattern is accepted.
 
-**CDD tool** is plain CDD. In the person's words (2026-12-18), it is "python with agentic methods -> mcp -> generated type script files". A Python domain class holds every rule and decision of one object. Its operations are annotated as agentic, which means an agent or an app may run them. The installer reads those annotations, publishes each operation as an MCP tool, installs it as a skill, a command, a rules file or a hook where it carries `@skill`, `@command`, `@rules` or `@hook`, and generates the TypeScript language adapter of each domain class: the model, the client, the routes, the adapter, the edits, the view state and the view.
+**The CDD tool pattern** is the guidance for building a CDD tool. A **CDD tool** is a component built on this
+pattern to provide a capability, such as Session, and it can be expressed as a knowledge graph enhanced by this pattern,
+through the `cdd_tool` overlay. The pattern builds on no other: it is the first of the CDD patterns. The CDD guidance
+pattern ([cdd_guidance_pattern.md](../cdd_guidance_pattern/cdd_guidance_pattern.md)) builds on it, the CDD practice
+guidance pattern builds on that, and the CDD overlay pattern ([cdd_overlay.md](../cdd_overlay/cdd_overlay.md)) sits
+beside all three and says how any of them is made.
+
+A CDD tool is plain CDD. In the person's words (2026-12-18), it is "python with agentic methods -> mcp -> generated type script files". A Python domain class holds every rule and decision of one object. Its operations are annotated as agentic, which means an agent or an app may run them. The installer reads those annotations, publishes each operation as an MCP tool, installs it as a skill, a command, a rules file or a hook where it carries `@skill`, `@command`, `@rules` or `@hook`, and generates the TypeScript language adapter of each domain class: the model, the client, the routes, the adapter, the edits, the view state and the view.
 
 ### Participants
 
@@ -416,7 +423,7 @@ A field is editable in a generated view only where an operation changes it. A fi
 
 ### Overlay node tools
 
-How an overlay's node types, this pattern's among them, get their node tools is the design of every practice
+How an overlay's node types, this pattern's among them, get their node tools is the design of every CDD
 overlay, not of a CDD tool: see [cdd_overlay.md](../cdd_overlay/cdd_overlay.md), which uses this pattern as its worked example.
 
 A CDD tool is built the same way as an overlay: its domain class, its operations and its story tests start empty and are
