@@ -124,9 +124,10 @@ with description("the cdd server's listening loop") as self:
 
                 self.sock = ResetSocket()
                 self.protocol = SimpleNamespace(lost=[], connection_lost=lambda exc: self.protocol.lost.append(exc))
-                self.server = SimpleNamespace(detached=0)
-                self.server._detach = lambda: setattr(self.server, "detached", self.server.detached + 1)
-                transport = _DropTolerantSocketTransport.__new__(_DropTolerantSocketTransport)
+                # asyncio's own Server._detach(transport), as Python 3.14 declares it.
+                self.server = SimpleNamespace(detached=[])
+                self.server._detach = lambda transport: self.server.detached.append(transport)
+                transport = self.transport = _DropTolerantSocketTransport.__new__(_DropTolerantSocketTransport)
                 transport._called_connection_lost = False
                 transport._protocol = self.protocol
                 transport._sock = self.sock
@@ -140,4 +141,4 @@ with description("the cdd server's listening loop") as self:
                 expect(self.sock.closed).to(equal(True))
 
             with it("should free the connection on the listening server"):
-                expect(self.server.detached).to(equal(1))
+                expect(self.server.detached).to(equal([self.transport]))
