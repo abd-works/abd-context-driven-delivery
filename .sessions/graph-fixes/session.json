@@ -28,7 +28,7 @@
       }
     },
     "ddd": {
-      "enabled": false
+      "enabled": true
     },
     "ux": {
       "enabled": true,
@@ -85,7 +85,7 @@
     }
   },
   "guidance": {
-    "version": 273,
+    "version": 274,
     "stages": [
       "implementation"
     ],
