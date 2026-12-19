@@ -154,15 +154,25 @@ class RobotBrief:
     @classmethod
     @tool_subject
     def load(cls, chat: str, *, call: ToolCall) -> RobotBrief:
-        """The robot instructions of chat, with chat empty of the chat the call came from: global in the CDD the server runs from, project
+        """The robot instructions of chat, with chat empty of the chat the call came from: global in the chat's checkout when it keeps them itself, as a checkout of CDD does, else in the CDD the server runs from, project
         in the checkout the chat works in, session in the folder of the session it has open; a call in no session keeps
         the session level nowhere."""
         named = chat.strip() or call.chat_id
         work_folder = getattr(call.session, "work_folder", None)
-        levels = [BriefLevel(GLOBAL, GLOBAL_BRIEF),
+        levels = [BriefLevel(GLOBAL, cls._global_brief_of(call.project)),
                   BriefLevel(PROJECT, Path(call.project) / PROJECT_FOLDER / BRIEF_FILE if call.project is not None else None),
                   BriefLevel(SESSION, Path(work_folder) / BRIEF_FILE if work_folder is not None else None)]
         return cls(named, levels, STANDING_RULES, CHATS_FOLDER.path / named / BRIEF_FILE, getattr(call.session, "session_files", None))
+
+    @classmethod
+    def _global_brief_of(cls, project: Path | str | None) -> Path:
+        """The global instructions' file for a chat working in project: the checkout's own, when it keeps one, as a
+        checkout of CDD does, since that is the file its branch commits and the session's files read; else the one
+        shipped with the CDD the server runs from. A cdd server run from another checkout than the session's, as a
+        lane's is, would otherwise open and join its own copy, which the viewer refuses as outside the session's roots
+        and whose edits the lane's next move to a commit would lose."""
+        own = Path(project) / PROJECT_FOLDER / GLOBAL_BRIEF.name if project is not None else None
+        return own if own is not None and own.is_file() else GLOBAL_BRIEF
 
     @property
     @data_field

@@ -633,7 +633,7 @@ What a chat's robots are told before their first card: the standing rules the qu
 	// global, project and session, in that order: the order they are joined in
 ----
 + load(chat: str, call: ToolCall): RobotBrief
-	// global in the .cdd folder of the CDD the server runs from (`.cdd/global-robot-brief.md`, a name of its own so it is never the CDD repository's own project level), versioned and shipped with it; project in the chat's checkout's .cdd/; session in the work folder of the session the chat has open, none when the call works in no session
+	// global in the chat's checkout when it keeps the file itself, as a checkout of CDD does, so the session's files read it whichever checkout the cdd server runs from; else in the .cdd folder of the CDD the server runs from (`.cdd/global-robot-brief.md`, a name of its own so it is never the CDD repository's own project level), versioned and shipped with it; project in the chat's checkout's .cdd/; session in the work folder of the session the chat has open, none when the call works in no session
 + show_whole(): RobotBrief
 + open(level: str): BriefLevel
 	// creates the level's file from its template when not there, reads it through the session's files so a file the viewer would refuse is refused here, then sends the chat open_file; a level kept nowhere is refused (BriefLevelKeptNowhere)

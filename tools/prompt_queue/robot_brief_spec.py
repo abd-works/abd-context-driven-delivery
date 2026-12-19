@@ -135,6 +135,14 @@ with describe(RobotBrief):
         with it("keeps the global level in the .cdd folder of the CDD the server runs from, under a name of its own, so it ships with CDD and is never the project level of the CDD repository itself"):
             expect(RobotBrief.load("", call=self.call).levels[0].path).to(equal(str(CDD_ROOT / ".cdd" / "global-robot-brief.md")))
 
+        with context("whose checkout keeps the global instructions itself, as a checkout of CDD does"):
+            with before.each:
+                (self.folder / "repo" / ".cdd").mkdir(parents=True, exist_ok=True)
+                (self.folder / "repo" / ".cdd" / "global-robot-brief.md").write_text("# Global robot instructions\n", encoding="utf-8")
+
+            with it("keeps the global level in that checkout, so the person edits the file their branch commits and the viewer reads it under the session's roots, whichever checkout the cdd server runs from"):
+                expect(RobotBrief.load("", call=self.call).levels[0].path).to(equal(str(self.folder / "repo" / ".cdd" / "global-robot-brief.md")))
+
         with it("keeps the project level in the chat's checkout's .cdd folder"):
             expect(RobotBrief.load("", call=self.call).levels[1].path).to(equal(str(self.folder / "repo" / ".cdd" / "robot-brief.md")))
 
