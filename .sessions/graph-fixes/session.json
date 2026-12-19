@@ -71,7 +71,7 @@
             "markdown",
             "python"
           ],
-          "drawn_from": ""
+          "drawn_from": "markdown"
         },
         "code": {
           "formats": [
@@ -87,9 +87,10 @@
     }
   },
   "guidance": {
-    "version": 239,
+    "version": 241,
     "stages": [
       "discovery",
+      "specification",
       "implementation"
     ],
     "chips": {
@@ -103,7 +104,7 @@
       "stories/scenarios",
       "stories"
     ],
-    "master_format": "",
+    "master_format": "code",
     "cross_file": false,
     "rules_counted": false
   },
