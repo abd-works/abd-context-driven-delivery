@@ -2,10 +2,15 @@
 the module that declares it and its name, and an ``annotatedWith`` edge from each class, operation and property to each
 annotation its own decorators name, resolved through the imports of the file that uses it."""
 
-from expects import be, contain_exactly, contain_only, equal, expect
-from mamba import before, description, it
+from pathlib import Path
+
+from expects import be, be_false, be_true, contain_exactly, contain_only, equal, expect
+from mamba import after, before, description, it
 
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+from harness.graph.graph import Graph
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A shop's mark, declared in one file by a module-level assignment and re-exported by its package, and a car that uses
 # it through the package, with a property, its setter and a cached property read from functools through the module.
@@ -18,6 +23,15 @@ _SHOP = {
         "    @wheels.setter\n    def wheels(self, value: int) -> None:\n        pass\n\n"
         "    @functools.cached_property\n    def doors(self) -> int:\n        return 2\n"
     ),
+}
+
+# The same mark passed on by a star import of its package, as harness.agent_tools passes on agent_tool, and used both
+# through the package and from the file that declares it.
+_SHOP_PASSED_ON = {
+    "shop/marks.py": "class Mark:\n    pass\n\n\nmark = Mark\n",
+    "shop/__init__.py": "from .marks import *  # noqa: F403\n",
+    "shop/car.py": "from shop import mark\n\n\n@mark\nclass Car:\n    pass\n",
+    "shop/van.py": "from shop.marks import mark\n\n\n@mark\nclass Van:\n    pass\n",
 }
 
 _MARK = "clean_engineering:Annotation:shop.marks.mark"
@@ -93,3 +107,55 @@ with description("the annotations Clean Engineering reads from the decorators of
 
         with it("should hold the annotation once"):
             expect(_annotations(self.practice).count("shop.marks.mark")).to(equal(1))
+
+    with description("whose declaring file is in the project and not read yet, in a graph opened by names"):
+        with before.all:
+            self.made = SPEC_FOLDERS.temporary()
+            root = Path(self.made.name).resolve()
+            for path, text in _SHOP.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.graph = Graph(PRACTICE_CATALOGUE.create_all())
+            self.graph.reads.open_names(root)
+            self.graph.reads.open_files([root / "shop/car.py"])
+            self.in_graph = self.graph.practices.named("clean_engineering").reading.in_graph
+            self.named = self.in_graph.node(_MARK)
+            self.root = root
+
+        with after.all:
+            self.made.cleanup()
+
+        with it("should hold the annotation by its name alone, at the id the declaring file's read gives it"):
+            expect(self.named.is_named_only).to(be_true)
+
+        with it("should hold it at the declaring file"):
+            expect(self.named.source.file).to(equal("shop/marks.py"))
+
+        with it("should link the class that uses it to it"):
+            car = self.in_graph.node("clean_engineering:OoadClass:shop/car.py:Car")
+            expect([edge.child.node_id for edge in self.in_graph.edge_index.from_parent("annotatedWith", car)]).to(contain_exactly(_MARK))
+
+        with description("then the declaring file opened"):
+            with before.all:
+                self.graph.reads.open_files([self.root / "shop/marks.py"])
+                self.read = self.in_graph.node(_MARK)
+
+            with it("should hold the annotation read, at the same id"):
+                expect(self.read.is_named_only).to(be_false)
+
+            with it("should keep the class linked to it"):
+                car = self.in_graph.node("clean_engineering:OoadClass:shop/car.py:Car")
+                expect([edge.child.node_id for edge in self.in_graph.edge_index.from_parent("annotatedWith", car)]).to(contain_exactly(_MARK))
+
+    with description("passed on by a star import of its package and used both through the package and from its own file"):
+        with before.all:
+            self.practice = practice_from_files(_SHOP_PASSED_ON).practice
+
+        with it("should hold one node for it, at the file that declares it"):
+            expect(_annotations(self.practice)).to(contain_exactly("shop.marks.mark"))
+
+        with it("should link the class that uses it through the package to it"):
+            expect(_annotated(self.practice, "clean_engineering:OoadClass:shop/car.py:Car")).to(contain_exactly("shop.marks.mark"))
+
+        with it("should link the class that uses it from its own file to it"):
+            expect(_annotated(self.practice, "clean_engineering:OoadClass:shop/van.py:Van")).to(contain_exactly("shop.marks.mark"))
