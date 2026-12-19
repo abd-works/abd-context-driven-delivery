@@ -31,7 +31,7 @@
       "enabled": false
     },
     "ux": {
-      "enabled": true,
+      "enabled": false,
       "fidelities": {
         "ia": {
           "formats": [
@@ -84,7 +84,7 @@
     }
   },
   "guidance": {
-    "version": 192,
+    "version": 193,
     "stages": [
       "implementation"
     ],
