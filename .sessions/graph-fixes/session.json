@@ -50,7 +50,7 @@
       }
     },
     "ux": {
-      "enabled": false,
+      "enabled": true,
       "fidelities": {
         "ia": {
           "formats": [
@@ -75,7 +75,7 @@
       }
     },
     "clean_engineering": {
-      "enabled": false,
+      "enabled": true,
       "fidelities": {
         "modules": {
           "formats": [
@@ -107,7 +107,7 @@
     }
   },
   "guidance": {
-    "version": 346,
+    "version": 348,
     "stages": [
       "discovery",
       "implementation"
