@@ -70,9 +70,9 @@
     }
   },
   "guidance": {
-    "version": 172,
+    "version": 174,
     "stages": [
-      "implementation"
+      "discovery"
     ],
     "chips": {
       "diagram": false,
