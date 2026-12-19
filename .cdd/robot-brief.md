@@ -41,19 +41,6 @@ Nothing of a node stays in an app, and nothing is written twice. A failing examp
 - **Every fix in this repository follows CDD and uses the CDD architecture.** No exception for a small fix, a test or a review follow-up: build every piece of code and every test on the chain above.
 - **A Claude Code mod** (the queue band, the chat bar, the Files app): `cdd_guidance/patterns/cdd_claude_mod/cdd_claude_mod.md`.
 
-## Faults against the architecture that judges keep finding
-
-Check your own change against each before you report, because every one of these cost another robot and another judge.
-
-- **Half of a move.** Logic moved to the base while its timer, its loop or its store change stayed in the app. Move the whole thing: after your change, search the app for what you moved (`setTimeout`, `setInterval`, `focus`, `visibilitychange`, `.store.change`, `JSON.parse`, the route's name) and say in the report what each remaining hit is.
-- **One mechanism written twice.** Before you write a loop that holds a call, reads in turn, backs off after a failure or pauses on a hidden page, or a list of failures told to the chat, look in `harness/installation/templates/typescript/` (`cdd-browser-api.ts`: `HeldCall`, `ReadInTurn`, `ProgressFollowed`; `cdd-page-failures.ts`: `ChatToldFailures`, `PageFailureList`) and build on what is there. A second copy drifts from the first. When you replace an app's list or loop with the base's, delete the old one's logic and its constants in the same change, and move to the base any constant the base needs: a base file never imports from an app.
-- **An app class that extends a base class.** An app composes a base class and holds it; it never sub-classes one. What every app needs goes into the base, given through its constructor.
-- **A call still out when the page closes.** Stopping a read must also cancel the call already sent (`HeldCall.stop` fires its `AbortSignal`) and drop its answer, or a closed page changes its model and starts a read.
-- **A join by how a name ends** (`endsWith('/' + file)`). Compare a file by its whole path from the project, with `===`.
-- **A test that cannot fail.** "Nothing more happened" is checked with fake timers moved past every wait and an exact count of every kind of call, never by one turn of the event loop, by a region missing from an unmounted page, or by counting one route while another does the work. Loosening a test to make it pass is told to the lead with the reason.
-- **Work a server keeps doing for nobody.** A call that waits for news reads nothing whole on a timer: compare a file's modification time and size first.
-- **Documents left behind.** After you delete, move or rename a file or a class, search `.context/` and every module's `.context/` for its name, and correct each line that names it (`.context/cdd-architecture-exceptions.md`, a model file, a module card, `cdd_architecture.md`) in the same commit. Three judges in a row found lines that still named deleted files, so a reader believed an app still loaded the graph by itself.
-
 ## How nodes are loaded, edited and written
 
 Every builder follows these, and a judge answers each as yes or no for every card that touches how a node is read, shown, edited or written. A no fails the card.

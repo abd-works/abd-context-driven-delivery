@@ -26,11 +26,13 @@ A judge is a robot that built none of the work and checks it against written cri
 **The lead, when it sets up the queue for a goal:**
 
 - **Weigh the goal and its strategy for a judge.** Recommend one when a fault would be copied into later work or would lose somebody's work, when the work must follow a written design such as an architecture, a model or the scenarios, when the person has corrected the same kind of work before, or when the robots run with nobody watching. Recommend none for research, a change one test proves, or work the person reviews themself, because a judge there costs more time than the faults it finds.
+
+ **When no judge is used for the goal, skip the rest of this section and do not read it.**
+
 - **Write the rubric the judge will use**: each check as a question with a yes or no answer, the document and rule the check comes from, and what fails a card as against what is only noted. Take the checks from the goal, the strategy's done conditions, the practice rules of the files the cards change, and the speed and memory targets that apply.
 - **Review the recommendation and the rubric with the person before the first card is handed out**, in one message: whether a judge is used and why, what it checks, how often (each card, each theme, or only work other work stands on), and what a fail does. Use what the person answers. When the person has said to ask nothing, decide it, and say what was decided in the next report.
 - **Put the agreed rubric and how often in the session's robot brief**, so the builders and the judge read the same checks.
 
-**When no judge is used for the goal, skip the rest of this section and do not read it.**
 
 **The judge:**
 
@@ -43,12 +45,19 @@ A judge is a robot that built none of the work and checks it against written cri
 
 **Where nothing was agreed on how often**, the lead has the finished cards of one theme judged together, once the theme is built, because judging each card after each fix takes a judge longer than the fix. A change to code that other work stands on, or one that could lose somebody's work, is judged as soon as it is pushed, because faults there are copied into everything built on it. After a fix, the judge checks that fault and what the fix touched, not the whole card again.
 
-**Learn from each verdict, so the same fault is not built twice.** A fault a judge finds is fixed once in the code; the kind of fault comes back with the next robot unless the instructions that robot reads change.
+**Learn from each verdict, so the same fault is not built twice.** A fault a judge finds is fixed once in the code; the kind of fault comes back with the next robot unless it is written down where the next robot reads it.
 
-- **The judge is given the earlier verdicts** on the same goal, and ends its report with the themes: each kind of fault it found, whether an earlier judge found the same kind, and the one instruction that would have stopped a builder making it. A fault seen by two judges is a fault of the instructions, and the judge says so.
-- **The lead writes each theme into the brief the next builder reads, before it starts that builder**: the global brief when the theme holds for any project, the project's when it holds for that repository's architecture, the session's when it holds for this goal alone. Each is written as what to check before reporting, with what went wrong for a person when it was missed.
-- **The lead changes the plan to match**: the next builder's card or step names the theme and the check that proves it is gone (a search of the code, a test), and a theme that needs work of its own gets a step or a card.
-- **A theme that keeps coming back after its instruction was written** means the instruction is wrong or goes unread: the lead rewrites it, or moves it to where the robot does read, and tells the person.
+- **Themes are kept in one file for the session, `.sessions/<session>/judge-themes.md`, never copied into a brief.** The session's robot brief holds one line that links to it, and every builder and judge reads the file before its first step. Briefs stay short however many themes are found.
+- **Each theme is one entry, written in this form:**
+  - **Theme:** a name of a few words.
+  - **Wrong behaviour:** what the builder did, in one or two plain sentences, and what went wrong for a person because of it.
+  - **Evidence:** each place it was seen: the card, the judge's run or the step of the chat that reported it, and the file and line.
+  - **Don't:** the exact thing not to do.
+  - **Do:** the exact thing to do, with the check that proves it before reporting (a search of the code with its pattern, a test, a file to open).
+- **The judge is given the file with the card**, and ends its report with the themes: a new entry in that form for each kind of fault no entry covers, and for each fault an entry already covers, that entry's name. A fault an entry already covers means its Don't and Do were unclear or unread, and the judge says which.
+- **The lead adds the judge's new entries to the file, and each new place seen to its entry's Evidence, before it starts the next builder.** It rewrites the Don't and Do of an entry that was met again, and tells the person which entry came back.
+- **The lead changes the plan to match**: a theme that needs work of its own gets a step or a card, and the next builder's card names the entries that touch its work.
+- **A builder says in its report, for each entry that touches its change, the check it ran and what it found.**
 
 **Builders and reports:** a builder never waits for a judge, never puts a judge step on its card and never judges its own card. It pushes a finished card, says in the report what it changed, and starts its next card at once. A card that is built and not yet judged is reported as "built, not judged", never as finished. A fault the judge finds goes back on the card that was judged, which stays open until a judge passes it.
 

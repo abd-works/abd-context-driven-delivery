@@ -16,7 +16,8 @@ What every robot in session graph-fixes follows, beside the global and project i
 
 ## Who checks what
 
-- **Refactor: a judge checks every card**, each one, not a theme at a time. The lead starts one judge for each finished card and gives it the earlier verdicts. On a fail the card is reopened with each fault named. The rubric is the project instructions' architecture sections ("What a card may never do", "Faults against the architecture that judges keep finding", "How nodes are loaded, edited and written", "Speed and memory are held on every card") and the card's own words.
+- **Refactor: a judge checks every card**, each one, not a theme at a time. The lead starts one judge for each finished card and gives it the earlier verdicts. On a fail the card is reopened with each fault named. The rubric is the project instructions' architecture sections ("What a card may never do", "How nodes are loaded, edited and written", "Speed and memory are held on every card") and the card's own words.
+- **Themes the judges found: [judge-themes.md](judge-themes.md).** Read it before your first step, builder and judge alike, and say in your report the check you ran for each entry that touches your change.
 - **Refactor: no human review steps.** Put no [human review] step on a Refactor card and do not stop to ask the person to look at finished work. Decide from the architecture document, the briefs, the scenarios, the module's `.context` and the code, and write on the card which source decided it. A discrepancy between those sources is written down and shown to the person, as the global instructions say.
 - **Overlay: the person reviews, and there is no judge.** The Overlay robot shows each result, with its open points, and waits for the person's answer before the next card. Constraints, rules and names the person has not seen are shown before they are built on.
 
