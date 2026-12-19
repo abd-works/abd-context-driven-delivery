@@ -1,6 +1,7 @@
 """Add Comment To Node Or Edge In Any Window, on text selected in the Files app's rendered view, in a real browser on the
 Files app served for real (files_app_browser.FilesStack, files_app_comments): the selection is kept by the real cdd
-server as a file comment on the lines it was drawn from (file-comments.add) and marked on the page.
+server as a file comment on the lines it was drawn from (file-comments.add) and marked on the page, then opened from
+its marker and deleted from its card, as the walk of 2026-12-19 did on this repository's README.
 
 Scenarios: comment_on_any_window_story.test.md, in the comment-on-any-window folder above."""
 
@@ -39,6 +40,11 @@ with description("Story: Add Comment To Node Or Edge In Any Window") as self:
             self.card = self.page.get_by_role("group", name=f"Comment on {SELECTED_ANCHOR}")
             self.card.wait_for(timeout=SHOWN_MILLISECONDS)
             self.card_words = self.card.get_by_label("Comment").input_value()
+            # As the walk of 2026-12-19 did: the comment is deleted from the card its rendered marker opened.
+            self.card.get_by_role("button", name="Delete", exact=True).click()
+            self.card.wait_for(state="detached", timeout=SHOWN_MILLISECONDS)
+            self.page.locator(".rendered-comment-marker").wait_for(state="detached", timeout=SHOWN_MILLISECONDS)
+            self.held_after_delete = held_comments(self.stack)
 
         with after.all:
             self.page.close()
@@ -49,5 +55,5 @@ with description("Story: Add Comment To Node Or Edge In Any Window") as self:
         with it("And a comment marker shows beside Handle Ticket Deletion on the rendered page, not sent"):
             expect([SELECTED_FROM in self.marked_line, self.marker.get_attribute("class")]).to(equal([True, "rendered-comment-marker is-not_sent"]))
 
-        with it("And the Person can open it from that marker as from the source view's"):
-            expect(self.card_words).to(equal(PERSON_GOALS))
+        with it("And the Person can open, edit, delete and send it from that marker as from the source view's"):
+            expect((self.card_words, self.held_after_delete)).to(equal((PERSON_GOALS, [])))
