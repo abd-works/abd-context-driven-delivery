@@ -170,7 +170,7 @@ class SessionExplorer:
         if parent is None:
             return None
         in_graph = parent.practice.reading.in_graph
-        groups = [in_graph.area(name) for name, _ in parent.practice.reading.explorer_areas] if parent is in_graph.root else [child for child in parent.children if child.is_group]
+        groups = [in_graph.area(name) for name, _ in in_graph.explorer_areas] if parent is in_graph.root else [child for child in parent.children if child.is_group]
         return next((group for group in groups if OpenNode.of(group) == open_node), None)
 
     @idempotent

@@ -693,7 +693,7 @@ class MadeInTree:
 
 
 class _RootAreas:
-    """The areas a practice's root shows its entries in (``PracticeReading.explorer_areas``), such as the Story Map
+    """The areas a practice's root shows its entries in (``PracticeNodes.explorer_areas``), such as the Story Map
     holding the epics and the Increments holding the thin slice's increments: each area an entry of its own, in the
     order the reading names them, holding the root's entries its edge kind hangs under the root, in their order. An area
     holding none is left out, and an entry no area names stays straight under the root, after the areas. Entries keep
@@ -704,7 +704,7 @@ class _RootAreas:
 
     def holding(self, entries: list[ExplorerEntry]) -> list[ExplorerEntry]:
         node = self._node
-        areas = node.practice.reading.explorer_areas if node.type == "Practice" and node.practice is not None else ()
+        areas = node.practice.reading.in_graph.explorer_areas if node.type == "Practice" and node.practice is not None else ()
         if not areas:
             return entries
         placed: set[str] = set()
@@ -721,7 +721,7 @@ class _RootAreas:
         """The entry child sits under at this node, the area holding it at a practice's root that has areas, else this
         node, with the nodes beside it there, in their order."""
         node = self._node
-        areas = node.practice.reading.explorer_areas if node.type == "Practice" and node.practice is not None else ()
+        areas = node.practice.reading.in_graph.explorer_areas if node.type == "Practice" and node.practice is not None else ()
         for name, kind in areas:
             ids = {edge.child.node_id for edge in node.graph.edges.from_parent(kind, node)}
             if child.node_id in ids:

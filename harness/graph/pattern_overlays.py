@@ -61,6 +61,12 @@ class GraphOverlay:
     def read(self, graph: Graph) -> None:
         """Add this pattern's nodes and edges to the practices ``graph`` holds."""
 
+    def explorer_areas_of(self, practice: PracticeGuidance) -> tuple[tuple[str, str], ...]:
+        """The areas the explorer tree shows the root of practice in, beside the practice's own
+        (``PracticeReading.explorer_areas``), each its name and the kind of direct edge this overlay hangs its entries
+        under the root by; none for an overlay that hangs nothing there."""
+        return ()
+
     def let_go_of(self, graph: Graph) -> None:
         """Keep nothing of graph once its holder lets go of it while the overlay lives on, as a supplement's does with
         the practices that hold it (``GraphPractices.let_go``); nothing for an overlay that keeps nothing from one read

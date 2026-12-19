@@ -27,6 +27,8 @@
 # the domain module, the app and each installer. The explorer tree shows such a node under the package or class it
 # refines (the domain module under its package, the app under its folder's package, an installer under its class), so a
 # person opening that package or class finds the tool's hierarchy there; every node below it is shown by its owns: ends.
+# No node owns a cddAnnotation either: each hangs straight under Clean Engineering's root by cddAnnotations, which the
+# explorer tree shows in an area of its own, CDD annotations.
 # A field that holds a value (name, path, a string, a boolean) is optional when written name?:.
 # A field that names another node type is a relationship, and ends with its cardinality, as Clean Engineering's
 # relationship carries one: [1] exactly one, [0..1] none or one, [1..*] one or more, [0..*] any number.

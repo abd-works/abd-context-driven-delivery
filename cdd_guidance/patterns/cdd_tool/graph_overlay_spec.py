@@ -136,6 +136,17 @@ def _class(fixture: RuleFixture, name: str):
     return next(node for node in _typed(fixture, "OoadClass") if node.name == name)
 
 
+def _top(fixture: RuleFixture) -> list[tuple[str, str]]:
+    """The label and type of each entry straight under the top of the practice's tree, as graph.explorer_trees answers it."""
+    return [(child.label, child.node.type) for child in fixture.practice.reading.graph.explorer_trees()[0].children]
+
+
+def _area(fixture: RuleFixture, name: str) -> list[tuple[str, str]]:
+    """The label and type of each entry the area called name holds at the top of the practice's tree."""
+    area = next(child for child in fixture.practice.reading.graph.explorer_trees()[0].children if child.label == name)
+    return [(child.label, child.node.type) for child in area.children]
+
+
 def _branch(fixture: RuleFixture, node) -> list[tuple[str, str]]:
     """The label and type of each entry the explorer tree shows straight under node, at its home, as a person opening it
     is answered (graph.explorer_branch)."""
@@ -485,6 +496,15 @@ with description("the CDD tool overlay reading a package of annotated classes") 
 
         with it("should show a package that holds no CDD tool as before"):
             expect(_branch(self.tree, _package(self.tree, "harness/annotations"))).to(equal([("Annotation", "OoadClass"), ("Destination", "OoadClass"), ("HostedOnly", "OoadClass")]))
+
+        with it("should show the CDD annotations in an area of their own at the top of the tree"):
+            expect(_top(self.tree)).to(contain(("CDD annotations", "Area")))
+
+        with it("should hold each CDD annotation in that area"):
+            expect(sorted(label for label, _type in _area(self.tree, "CDD annotations"))).to(equal(["@agent_tool", "@command", "@mcp", "@skill"]))
+
+        with it("should show no CDD annotation straight under the top of the tree"):
+            expect([label for label, node_type in _top(self.tree) if node_type == "CddAnnotation"]).to(equal([]))
 
         with it("should leave no two nodes at one path"):
             expect(self.tree.practice.reading.in_graph.duplicate_paths()).to(equal({}))

@@ -1056,7 +1056,7 @@ class RelationshipGroup(Node):
 class RootArea(RelationshipGroup):
     """One area the explorer tree shows a practice's root in, such as the Story Map and the Increments of Stories: the
     entries the root's direct edges of one kind hang under it, shown together under the area's name
-    (``PracticeReading.explorer_areas``). It holds no node and no edge of its own: each entry stays the root's child, at
+    (``PracticeNodes.explorer_areas``). It holds no node and no edge of its own: each entry stays the root's child, at
     its own path, so an edit, a filter or a path reads it as before, and the practice holds it as a group, so an explorer
     opens it by its id."""
 
@@ -1777,6 +1777,14 @@ class PracticeNodes:
         if self._root is None:
             raise GraphFailure("root", f"{self.practice.key} is not open in this graph")
         return self._root
+
+    @property
+    def explorer_areas(self) -> tuple[tuple[str, str], ...]:
+        """The areas the explorer tree shows the practice's root in: the practice's own (``PracticeReading.explorer_areas``),
+        then each that an overlay applied to it adds (``GraphOverlay.explorer_areas_of``), such as the CDD tool
+        pattern's CDD annotations."""
+        added = (area for overlay in self.graph.applied_patterns.overlays_for(self.practice) for area in overlay.explorer_areas_of(self.practice))
+        return (*self.practice.reading.explorer_areas, *added)
 
     @property
     def is_open(self) -> bool:

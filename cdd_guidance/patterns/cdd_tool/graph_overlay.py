@@ -15,6 +15,7 @@ annotation Clean Engineering linked it to (``annotatedWith``)."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from harness.annotations.name import Name
 from harness.graph.edge import EdgeType
@@ -28,6 +29,9 @@ from cdd_guidance.patterns.cdd_tool.generated_typing import GeneratedTyping
 from cdd_guidance.patterns.cdd_tool.installer_typing import InstallerTyping
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
+if TYPE_CHECKING:
+    from harness.guidance.guidance import PracticeGuidance
+
 _TOOLSET = "Agent Toolset"
 _HOSTED_ONLY = "Hosted Only"
 _REFINES = "refines"
@@ -36,6 +40,11 @@ _REFINES = "refines"
 # types, where a person opening that package or class finds it, since the walk from the practice's root reaches nothing
 # else of the overlay.
 _REFINED_BY = "refinedBy"
+# The kind of edge that hangs each CDD annotation straight under Clean Engineering's root, in an area of its own: no
+# node owns an annotation, and the Clean Engineering annotation it refines has a place in the tree only once the module
+# declaring it is read.
+_CDD_ANNOTATIONS = "cddAnnotations"
+_ANNOTATIONS_AREA = "CDD annotations"
 # The language a @language_adapter names for which the installer generates the TypeScript the overlay types.
 _TYPESCRIPT = "typescript"
 # The class every CDD annotation derives from, by its identity, and the package CDD's annotations are declared in: an
@@ -47,7 +56,11 @@ _CDD_PACKAGE = "harness"
 
 class CddToolOverlay(GraphOverlay):
     # The schema's owns: ends, which place a node under its owner in the explorer tree.
-    direct_kinds = frozenset({"domainClasses", "baseClass", "operations", "dataFields", "publishes", _REFINED_BY})
+    direct_kinds = frozenset({"domainClasses", "baseClass", "operations", "dataFields", "publishes", _REFINED_BY, _CDD_ANNOTATIONS})
+
+    def explorer_areas_of(self, practice: PracticeGuidance) -> tuple[tuple[str, str], ...]:
+        """The CDD annotations, a root of their own, in an area at the top of Clean Engineering's tree."""
+        return ((_ANNOTATIONS_AREA, _CDD_ANNOTATIONS),) if isinstance(practice, CleanEngineering) else ()
 
     def read(self, graph: Graph) -> None:
         """Type the Python side of each CDD tool among the classes Clean Engineering read: each class read now, and each
@@ -164,7 +177,9 @@ class ToolTyping:
     def cdd_annotation(self, annotation: Node) -> Node:
         """The CDD annotation refining annotation, a Clean Engineering annotation of CDD's."""
         spelled = _spelled(annotation)
-        return self.typed("CddAnnotation", annotation, {"spelled": spelled}, name=spelled)
+        typed = self.typed("CddAnnotation", annotation, {"spelled": spelled}, name=spelled)
+        self.link(_CDD_ANNOTATIONS, self.nodes.root, typed)
+        return typed
 
     def is_cdd_annotation(self, annotation: Node) -> bool:
         """Whether annotation is CDD's: its class derives from Annotation, or, when the graph holds no class of it, the
