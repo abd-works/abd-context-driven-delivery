@@ -47,7 +47,20 @@ The page was in a background pane, so screenshots can lag the page; every verdic
 
 - **D1, the comment box stays open after Add.** `FilesPage.attempt` awaited `refreshShown()` before answering the press, so the box closed only after the open file had been read again (24.5 s on the live graph), and Add could be pressed again meanwhile. Fixed in ef7e67e51: the press is answered once the session answers, and the page reads again after. Failing example first in `files-page.spec.ts`.
 - **D3, the Content Viewer showed a processed comment as sent.** `refreshOpen` kept whichever read of the open file answered last, and three were out at once after one press. Fixed in ef7e67e51: the open file's reads go one at a time through the base's `ReadInTurn`, one for each file opened, so the newest read asked is the one kept. Failing example first.
-- Both need walking again once deployed: Add closes the box at once; the CV marker turns processed with the KG.
+- Both walked again on the live app at 6bacf15f6 (2026-12-19, see below): both meet.
+
+## Walked again after the deploy of ef7e67e51 and 6bacf15f6
+
+Live app at 6bacf15f6, same panel choices as found above, in a tab of the robot's own; README.md opened from the File Explorer, Source view.
+
+| Story | Scenario | Step | Screenshot | Verdict | Reason |
+|---|---|---|---|---|---|
+| Add Comment To Node Or Edge In Any Window | Mark a comment beside the selection's first line | When the Person adds a comment on lines 7 to 8 of README.md in the source view | redeploy-when-add-box-typed.jpg | meets | The box says "Comment on lines 7 to 8". Add was pressed twice, the second press at once after the first. |
+| | | Then the marker shows beside line 7, not sent, and the count reads 1 | redeploy-then-add-box-closed-at-once-count-1.jpg, redeploy-then-marker-beside-line-7.jpg | meets (D1 fixed) | The screenshot taken straight after the two presses shows the box closed and "1 comment not sent"; the orange marker beside line 7 within 2 s. `file-comments.show` held one comment, README.md:L7-L8, not sent: the second press posted nothing. |
+| Send Comments To Chat As Draft | Send every open comment at once | When the Person presses Send all | redeploy-then-send-all-cv-sent.jpg | meets | Within 3 s the marker turned blue (sent) and the count read "No comments not sent". |
+| Mark Comment Processed | Mark a comment processed once the chat has worked on it | Then every pane shows it processed | redeploy-then-cv-processed.jpg, redeploy-then-cv-and-right-panel-processed.jpg | meets (D3 fixed) | Under 45 s after the send (the lead chat was busy), `file-comments.show` answered processed; the Content Viewer's marker was green without a reload, its card said processed, the right panel listed README.md:L7-L8 processed and Clear processed read 6. The Knowledge Graph shows node comments only, so a file comment has no marker there; its processed node comment was walked before. |
+
+Put back: the comment deleted from its card (Clear processed back to 5), the right panel closed. Sent to the lead chat by Send all, with "direct to chat" on: README.md:7-8, "ROBOT WALK TEST by the Refactor robot (card 693e8979e4f3): walking Add again after the deploy. No action needed.", with lines 7-8 quoted.
 
 ## Not built (discrepancy, raised to the lead)
 
