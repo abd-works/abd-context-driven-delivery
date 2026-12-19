@@ -66,3 +66,17 @@ Evidence names the card judged and where the fault was. The judges' reports are 
 - **Evidence:** card b4ff53a63098, judge of 2026-12-18: `space/kanban/app/src/kanban/board/board-reader.ts`; `board-page.ts` lines 139-140.
 - **Don't:** add a timer or a `visibilitychange` read to any app.
 - **Do:** leave the Kanban's as they are until the board's increment; name them in a report when a card touches those files.
+
+## 10. A test moved, its name left in the comments that point to it
+
+- **Wrong behaviour:** a test file was deleted or moved, and comments in story tests that say where a step is proven kept the old file name. A reader looking for the proof of those steps finds no such file.
+- **Evidence:** card 48669ed1404d, judge of 2026-12-18, commit 431a1d297: `story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/edit_node_in_practice_explorer_story.test.py` lines 279, 305 and 331 name the deleted `node-graph-view.test.tsx`.
+- **Don't:** move or delete a file and search only the `.md` files for its name.
+- **Do:** run `git grep -n "<old file name>"` over every file, comments included, and correct each hit in the same commit. This extends entry 8 from documents to code comments.
+
+## 11. A check that knows only some of the names
+
+- **Wrong behaviour:** an overlay check for a store of nodes in an app knew some node types and not others, so one store passed unreported and was on no exceptions list. Someone relying on the check believed the app kept no such store.
+- **Evidence:** card 48669ed1404d, judge of 2026-12-18: `panel/apps/guidance_panel/shared/files/files-state.ts` line 90 (`members: Record<string, NodeSourceData[]>`), filled by `file-members.ts` line 38; `cdd_guidance/patterns/cdd_architecture/layer_facts.py`.
+- **Don't:** report a new check as complete after running it only on the cases it was written from.
+- **Do:** search the code by hand for the fault the check names (`git grep` for the stores, timers or calls), compare with what the check reports, and add a failing example for each one it missed.
