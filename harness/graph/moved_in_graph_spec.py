@@ -176,3 +176,39 @@ with description("a class's members read again from its code, in a practice of m
 
     with it("should walk no node of the practice but the class's own"):
         expect(self.walks).to(equal([]))
+
+
+# Card 0addf4996dae: a dev lane's first call after a restart replayed the Change Log and stood in
+# MovedInGraph._read_here_under for over ten minutes, its memory growing, every other graph call waiting behind it: a part
+# that leads back to itself, as an operation with no direct parent that calls itself does, was walked again each time.
+with description("a class's parts read again when one part leads back to itself"):
+    with before.each:
+        from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+        from harness.graph.edge import EdgeType
+
+        fixture = practice_from_files({"shop/.context/module-context.md": "# shop\n", _LEDGER_CODE: _LEDGER})
+        in_graph = fixture.practice.reading.in_graph
+        index = in_graph.edge_index
+        ledger = next(node for node in in_graph.nodes("OoadClass") if node.name == "Ledger")
+        post = next(edge.child for edge in index.leaving(ledger) if edge.child.name == "post")
+        index.drop(lambda edge: edge.child is post and edge.display == "direct")
+        calls = EdgeType("invokes", 9, "relationship")
+        index.record(calls, ledger, post)
+        index.record(calls, post, post)
+        moved = MovedInGraph(in_graph, _LEDGER_CODE)
+        walked = []
+        every = moved._parts_of
+        moved._parts_of = lambda node: (walked.append(node), every(node), _stop_past(walked))[1]
+        self.found = [node.name for node in moved._read_here_under(ledger)]
+
+    with it("should walk each part once"):
+        expect(sorted(self.found)).to(equal(sorted(set(self.found))))
+
+
+# More walks than the class has nodes mean the walk came back to a node it walked; the spec stops it there.
+_WALKS_HELD = 50
+
+
+def _stop_past(walked: list) -> None:
+    if len(walked) > _WALKS_HELD:
+        raise RecursionError(f"the walk passed {_WALKS_HELD} parts: it came back to a part it walked")

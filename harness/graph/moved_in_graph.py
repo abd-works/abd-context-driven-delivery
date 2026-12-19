@@ -453,11 +453,17 @@ class MovedInGraph:
     def _read_here_under(self, node: Node) -> list[Node]:
         """node and every node under it that the graph read from this file, under the kinds of edge its practice holds
         its parts by (``under_kinds``), else under every direct edge and every edge to a part no direct edge places,
-        such as a class's property its group holds or an operation's parameter (``_parts_of``)."""
-        found, pending = [], [node]
+        such as a class's property its group holds or an operation's parameter (``_parts_of``). Each node once: a part
+        that leads back to itself, as an operation no direct edge places that calls itself does, was walked again each
+        time it came round, and a dev lane's replay stood in this walk for over ten minutes, its memory growing and every
+        other graph call waiting behind it (card 0addf4996dae)."""
+        found, pending, seen = [], [node], set()
         index = self._nodes.edge_index
         while pending:
             each = pending.pop()
+            if id(each) in seen:
+                continue
+            seen.add(id(each))
             found.append(each)
             if self.under_kinds:
                 edges = [edge for kind in self.under_kinds for edge in index.from_parent(kind, each) if edge.display == "direct"]
