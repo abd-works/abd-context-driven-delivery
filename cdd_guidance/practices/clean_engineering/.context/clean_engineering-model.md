@@ -436,3 +436,9 @@ A rounded modules-view cell.
 ## AnnotationLinks
 
 The annotations the code's decorators name: one node for each definition, joined by the dotted path of the module that declares it and its name, and an annotatedWith edge from each class, operation and property to each annotation its own decorators name, resolved through the imports of the file that uses it.
+
++ AnnotationLinks(reading: GraphReading)
+------
+----
++ link(): None
++ link_again(class_node: Node): None
