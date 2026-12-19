@@ -69,7 +69,7 @@ with story("List Session Files"):
         with then("the guidance panel shows All files chosen"):
             expect(self.guidance["files_shown"]).to(equal("all"))
     with scenario("List all files, then the session's files"):
-        pending("The fixture holds no Specification scenarios file; Show all files in every pane and Start on Session files in every pane prove the same on its story map and src/order.py, and the walk saw it on the live page")
+        pending("The fixture holds no Specification scenarios file: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list-session-files.story.ui_e2e_spec.py runs it on checkout-flow's scenarios file, as the walk saw it on the live page")
         with given("the guidance panel has Discovery chosen, and the session's root holds *.context/stories-story-map.md* of the story map, *specs/checkout.md* of Specification's scenarios, and *notes/plain.txt* and *src/order.py* of no fidelity"):
             raise NotImplementedError
         with when("the Person presses All files in the guidance panel"):
@@ -83,7 +83,7 @@ with story("List Session Files"):
         with then("the File Explorer lists *stories-story-map.md* alone"):
             raise NotImplementedError
     with scenario("List the files again on each press"):
-        pending("The page decides it: panel/apps/guidance_panel/shared/files/files-page.spec.ts 'with a file renamed on disk since the page listed it'; story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list-session-files.story.ui_e2e_spec.py runs it in a browser")
+        pending("The page and the server's listing decide it: panel/apps/guidance_panel/shared/files/files-page.spec.ts 'with a file renamed on disk since the page listed it'; story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list-session-files.story.ui_e2e_spec.py runs it in a browser")
         with given("the File Explorer lists *src/order.py* with All files chosen, and *order.py* was renamed *basket.py* on disk since the page opened"):
             raise NotImplementedError
         with when("the Person presses Session files, then All files again"):
@@ -124,7 +124,7 @@ with story("List Session Files"):
         pending("Needs a second project and the draw.io viewer: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list-session-files.story.ui_e2e_spec.py 'opened on another project'")
         with given("the guidance page is opened on another project, its link naming design-review's stories-story-map"):
             raise NotImplementedError
-        with when("the Person presses All files"):
+        with when("the Person presses Session files"):
             raise NotImplementedError
         with then("the File Explorer lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard"):
             raise NotImplementedError

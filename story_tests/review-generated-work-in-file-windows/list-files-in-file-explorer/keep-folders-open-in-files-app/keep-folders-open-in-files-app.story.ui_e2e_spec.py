@@ -14,8 +14,9 @@ from mamba import after, before, context, description, it
 
 from files_app_browser import DESIGN_REVIEW, SHOWN_MILLISECONDS, FilesStack
 
-# Seed: checkout-flow's branch changed space/kanban/ticket.py, so space/kanban, a top folder of its Session files, holds a
-# changed file.
+# Seed: space/kanban/ticket.py is written on checkout-flow's branch and never committed (files_app_browser._seed_project
+# commits only README.md and board.py), so it is changed since the last commit, what orange means (6a9db69bc), and
+# space/kanban, a top folder of its Session files, holds a changed file.
 CHANGED_FOLDER = "space/kanban"
 # design-review's All files tree, as the seeded project lays it out for its selection, every practice on: design is its
 # top folder; design/.context and design/ux/design-canvas sit one level in, the design canvas listed in design-canvas

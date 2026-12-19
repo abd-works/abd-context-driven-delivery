@@ -95,7 +95,7 @@ Reported (Nov 18 demo, 2026-11-18): in a plain folder This session listed nothin
 #### Scenario: List the story map files of another project
 
 *Given* the guidance page is opened on ++another project++, its link naming design-review's stories-story-map
-*When* the Person presses All files
+*When* the Person presses Session files
 *Then* the File Explorer lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard  
   *And* marks the story map files it does not hold, such as *thin-slice.whiteboard*, as not generated yet
 

@@ -22,7 +22,7 @@ Requested (the person, 2026-12-02): "we should only open top level folders by de
 
 #### Scenario: Open on Session files, changed work in orange
 
-*Given* the branch of ticket checkout-flow changed *space/kanban/ticket.py*
+*Given* ticket checkout-flow's *space/kanban/ticket.py* changed since its last commit
 *When* the Person opens the Files app on checkout-flow
 *Then* Session files are shown, those of the chosen practices, stages, fidelities and formats
 *And* *space/kanban*, the top folder holding the changed file, shows in orange
