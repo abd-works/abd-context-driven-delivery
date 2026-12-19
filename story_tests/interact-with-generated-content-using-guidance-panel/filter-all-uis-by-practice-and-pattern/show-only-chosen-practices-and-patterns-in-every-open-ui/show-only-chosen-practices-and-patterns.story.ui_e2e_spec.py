@@ -18,9 +18,11 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 
 from expects import equal, expect
 from mamba import _it, after, before, context, description, it
-from filter_page_browser import FilterPageStack, settled, show_files, turn_practice
+from filter_page_browser import STORY_MAP, FilterPageStack, files_listed, practices_on, settled, show_files, turn_practice
 
 STORIES_AND_DDD = ("stories", "ddd")
+# Seed: a note no practice declares, beside checkout-flow's own files.
+NOTES = "notes.md"
 STORIES_UX_AND_CLEAN_ENGINEERING = ("stories", "ux", "clean_engineering")
 ROOTS = """pane => [...pane.querySelectorAll('ul')].filter(list => !list.parentElement.closest('ul'))
     .flatMap(list => [...list.children].map(entry => entry.querySelector('.node-name')?.textContent))"""
@@ -117,3 +119,29 @@ with description("Story: Show Only Chosen Practices And Patterns In Every Open U
         with it("And the File Explorer's graph shows no DDD tree"):
             after_off = settled(lambda: files_graph_roots(self.page), lambda roots: "ddd" not in roots)
             expect(("ddd" in self.before[1], "ddd" in after_off)).to(equal((True, False)))
+
+
+    with context("Scenario: Every practice turned off lists no file of a practice"):
+        with before.all:
+            # Given the File Explorer lists checkout-flow's Session files, story-map.md among them
+            self.stack = FilterPageStack(more_files={NOTES: "# Notes\n\nWhat the shop's owner said.\n"})
+            self.page = self.stack.open()
+            show_files(self.page, "Session files")
+            self.before = settled(lambda: files_listed(self.page), lambda listed: STORY_MAP in listed)
+            # When the Person turns every practice off in the guidance panel
+            for practice in practices_on(self.page):
+                turn_practice(self.page, practice, False)
+            self.after_off = settled(lambda: files_listed(self.page), lambda listed: STORY_MAP not in listed)
+
+        with after.all:
+            if getattr(self, "stack", None) is not None:
+                self.stack.close()
+
+        with it("Given the File Explorer lists checkout-flow's Session files, story-map.md among them"):
+            expect(STORY_MAP in self.before).to(equal(True))
+
+        with it("Then the File Explorer lists no file of a practice, story-map.md gone"):
+            expect((practices_on(self.page), STORY_MAP in self.after_off)).to(equal(([], False)))
+
+        with it("And it lists notes.md, which no practice declares"):
+            expect(NOTES in self.after_off).to(equal(True))
