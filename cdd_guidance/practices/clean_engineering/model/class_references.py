@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator
 
 from cdd_guidance.practices.clean_engineering.model.code_names import TYPED, WORD, CodeNames, CodePlace
 from cdd_guidance.practices.clean_engineering.model.kept_of_text import KeptOfText
+from cdd_guidance.practices.clean_engineering.model.names_left import python_code
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.source_code import STAR, ClassReference, ImportRoots, ScriptImports, files_importing, module_name
 from harness.annotations.name import Name
@@ -694,10 +695,21 @@ class ClassReferences:
         """The files that bring in the class declared is (``files_bringing_in``) and may declare a class extending it:
         each declaring it, each writing a class heading that names it among its bases, and each bringing it in under
         another name. A file that only uses the class, as every story test of it does, is left unread: a story test read
-        makes Stories read it and the story map beside it, 9 s of an ooad-class.new_member of 10 s (card 6016e7e26b03)."""
+        makes Stories read it and the story map beside it, 9 s of an ooad-class.new_member of 10 s (card 6016e7e26b03).
+        A heading written in a string of Python, as a test's example code is, declares no class, so it is left unread
+        too: a story test whose example code extends ChangeLog was read for a new_member of ChangeLog, 18 s of 19 s."""
         declaring = {self._root / place.file for format, place in declared.places.items() if Format(format).is_code}
         may_extend = _may_extend(declared.name)
-        return [path for path in self.files_bringing_in(declared) if path in declaring or may_extend(self.text_of(path))]
+        return [path for path in self.files_bringing_in(declared) if path in declaring or self._may_extend_in(path, may_extend)]
+
+    def _may_extend_in(self, path: Path, may_extend: Callable[[str], bool]) -> bool:
+        """Whether the code of the file at path may declare a class extending the one may_extend looks for: its text,
+        and of a Python file its text with every string and comment blanked, which is worked out only for a text that
+        names a heading at all."""
+        text = self.text_of(path)
+        if not may_extend(text):
+            return False
+        return path.suffix != ".py" or may_extend("".join(python_code(text.splitlines(keepends=True))))
 
     def files_bringing_in(self, declared: Node) -> list[Path]:
         """Each code file that declares the class declared is, and each whose imports bring it in from that file, or

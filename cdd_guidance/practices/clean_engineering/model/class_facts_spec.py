@@ -634,6 +634,8 @@ _EXTENDED = {
     "desk/crate.py": "from shop.counter import Counter as Kept\n\n\nclass Crate(Kept):\n    pass\n",
     "desk/notes.py": "# A Counter counts.\nSAID = 'Counter'\n\n\nclass Note:\n    pass\n",
     "desk/till.py": "from shop.counter import Counter\n\n\nclass Till:\n    def __init__(self, counter: Counter) -> None:\n        self.counter = Counter()\n",
+    # A test whose fixture text declares a class extending Counter, as a story test's example code does.
+    "desk/fixture.py": 'from shop.counter import Counter\n\nEXAMPLE = """\nclass Ledger(Counter):\n    pass\n"""\n\n\nclass Fixture:\n    counter = Counter()\n',
 }
 
 with description("the classes extending a class, in a graph opened by names that has read only its file"):
@@ -651,6 +653,7 @@ with description("the classes extending a class, in a graph opened by names that
         self.extending = sorted(each.name for each in OoadClass.from_graph_node(counter, practice, "shop/counter.py").references.classes_extending(counter))
         self.notes_read = graph.reads.has_read(root / "desk/notes.py")
         self.till_read = graph.reads.has_read(root / "desk/till.py")
+        self.fixture_read = graph.reads.has_read(root / "desk/fixture.py")
 
     with after.all:
         self.made.cleanup()
@@ -665,6 +668,11 @@ with description("the classes extending a class, in a graph opened by names that
     # test read makes Stories read it and the story map beside it: 9 s of an ooad-class.new_member of 10 s.
     with it("should not read a file that imports it but declares no class extending it"):
         expect(self.till_read).to(equal(False))
+
+    # Card 6016e7e26b03: a story test whose example code, a string, declares a class extending ChangeLog was read for an
+    # ooad-class.new_member of ChangeLog, and a story test read first makes Stories read every story file: 18 s of 19 s.
+    with it("should not read a file that declares a class extending it only in a string"):
+        expect(self.fixture_read).to(equal(False))
 
 
 _STOCK = "shop/stock.py"
