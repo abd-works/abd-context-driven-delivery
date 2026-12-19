@@ -24,7 +24,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.actions.render.render import Render  # noqa: E402
 from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject  # noqa: E402
-from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import DETAILS, ShopProject  # noqa: E402
+from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import DETAILS, LIST, ShopProject  # noqa: E402
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE as SHOP_MAP  # noqa: E402
 from harness.graph.node_links import LinkNotHeld  # noqa: E402
 from harness.graph.persistent_node import PersistentNode  # noqa: E402
@@ -452,6 +452,15 @@ with description("a node a node tool renames or moves, another file linking it")
 
         with it("should lead the nav component's link to the screen's new path"):
             expect([nav.get("destinations") for nav in self.map["nav_components"] if nav["name"] == "Top Nav"]).to(equal([[{"path": "book-list"}, {"path": "book-page"}]]))
+
+    with description("a UX screen an interaction of its own control leads back to, renamed"):
+        with before.all:
+            self.project = ShopProject()
+            self.project.server.invoke("screen.rename", {"file": SHOP_MAP, "read_path": LIST, "name": "Book Shelf"})
+            self.map = json.loads((self.project.root / SHOP_MAP).read_text(encoding="utf-8"))
+
+        with it("should lead the interaction's destination, held under the screen, to the screen's new path"):
+            expect(re.findall(r'"path": "book-list"', json.dumps(self.map))).to(be_empty)
 
     with description("a DDD class a scenario's step and a UX screen link, renamed"):
         with before.all:

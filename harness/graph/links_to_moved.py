@@ -52,6 +52,11 @@ class MovedLink(NamedTuple):
         if holder is not None:
             holder.relink(relation=self.reaching.relation, old=self.written, new=led)
 
+    def moved_with_holder(self, now_at: Callable[[str], str]) -> MovedLink:
+        """The link as it stands once the edit moved its holder with the node it leads to: its holder found at the path
+        the edit gave it (now_at)."""
+        return self._replace(reaching=self.reaching._replace(path=now_at(self.reaching.path)))
+
     def _left_behind(self, standing: PersistentNode, now: str, led: str, loaded: Callable[[], PersistentNode]) -> PersistentNode | None:
         """Whether standing, the holder, still writes the link to the old path once the edit is made: as it held it, and
         not to now, or, for a link the graph joins from the words of its file (*JoinedLinks*), which the graph leads to
@@ -95,8 +100,10 @@ class HoldersLoaded:
 
 class LinksToMoved(LinksReaching):
     """*LinksToMoved* are the links that reach node, which a node tool is about to rename or move, or a node under it,
-    from nodes outside them (``held``, read before the edit); ``led_on`` leads each to its node's new path once the edit
-    is made."""
+    from nodes outside them, or from one of them, as an interaction of a screen renamed that leads back to the screen
+    (``held``, read before the edit); ``led_on`` leads each to its node's new path once the edit is made."""
+
+    holders_inside_reach = True
 
     @property
     def held(self) -> list[MovedLink]:
@@ -115,7 +122,7 @@ class LinksToMoved(LinksReaching):
         holders = HoldersLoaded(call, self._graph)
         with LEADING_LINKS_TO_MOVED.editing():
             for link in held:
-                link.led_on(holders, now_at(link.path))
+                (link.moved_with_holder(now_at) if link.reaching.inside else link).led_on(holders, now_at(link.path))
         self._graph.moves_told.moved(self._practice, now_at)
 
     def told(self, change: NodeChange) -> None:

@@ -38,6 +38,8 @@ class ReachingLink(NamedTuple):
     path: str
     relation: str
     target: Node
+    # Whether the holder is among the nodes the edit takes in, as an interaction of a screen that leads back to it.
+    inside: bool = False
 
     @property
     def standing(self) -> PersistentNode | None:
@@ -87,6 +89,10 @@ class LinksReaching:
     outside them, each written by its holder's kind as a link (``reaching``). The files read_too, which the edit needs
     read before it is made, are read in the same read as the files that link them (``_linking_files_read``)."""
 
+    # Whether a link held by a node the edit takes in, to another node it takes in, is among them: a removal takes such a
+    # link out with its holder, while a rename or a move changes the path it names (*LinksToMoved*).
+    holders_inside_reach = False
+
     def __init__(self, node: PersistentNode, read_too: list[Path] | None = None) -> None:
         self._node = node
         self._graph: Graph = node.persisted_on
@@ -99,8 +105,9 @@ class LinksReaching:
 
     @property
     def reaching(self) -> list[ReachingLink]:
-        """Each link, once: an edge that reaches the node or one under it from a node outside them, which is not the edge
-        that places that node under its parent, of a relation the holder's kind writes as links. On a graph opened by
+        """Each link, once: an edge that reaches the node or one under it from a node outside them, or from one of them
+        when ``holders_inside_reach``, which is not the edge that places that node under its parent, of a relation the
+        holder's kind writes as links. On a graph opened by
         names, the files not read yet that write a link to one of them are read first, so a link in a file nobody opened
         is found too."""
         taken_in = self._read_with_linking_files()
@@ -111,11 +118,12 @@ class LinksReaching:
             for target in taken_in:
                 placing = index.direct_edge(target)
                 for edge in index.reaching(target):
-                    if id(edge.parent) in ids or edge is placing:
+                    inside = id(edge.parent) in ids
+                    if (inside and not self.holders_inside_reach) or edge is placing:
                         continue
                     kind = kind_writing(edge.parent, edge.kind, target.path)
                     if kind is not None:
-                        found.setdefault((id(edge.parent), edge.kind, target.path), ReachingLink(kind, edge.parent, edge.parent.source.file, edge.parent.path, edge.kind, target))
+                        found.setdefault((id(edge.parent), edge.kind, target.path), ReachingLink(kind, edge.parent, edge.parent.source.file, edge.parent.path, edge.kind, target, inside))
         return list(found.values())
 
     def taken_in(self) -> list[Node]:
