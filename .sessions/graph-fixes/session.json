@@ -103,7 +103,7 @@
     }
   },
   "guidance": {
-    "version": 387,
+    "version": 388,
     "stages": [
       "discovery",
       "specification"
