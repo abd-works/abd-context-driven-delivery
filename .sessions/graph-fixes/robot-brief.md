@@ -27,7 +27,7 @@ What every robot in session graph-fixes follows, beside the global and project i
 - At every Then, take a screenshot and write a verdict: what the scenario says, what the screen shows, pass or fail.
 - Keep each scenario's screenshots and verdicts in `.sessions/graph-fixes/walks/<epic>/<story>/<scenario>/`, and one report for each epic.
 - On a fail, find which is wrong, the code or the scenario, by the stories, the mockup and the models; fix it, raise it as a discrepancy when the sources disagree, and make the story test match what the walk showed. Then walk that scenario again.
-- Once a story's walk is settled, make its e2e spec (`*.story.ui_e2e_spec.py`) and any heavy spec of it do what the walk did, step for step with the same checks, and run that one spec; a story with no e2e spec gets one when its scenarios show on a screen. Fix what the run finds and run it again. A walk proves the story once; the e2e spec is what keeps it proven, and one left as it was before the walk tests the old behaviour.
+- A story test is every tier the story has: the domain tier, the page tier and the e2e tier (`*.story.ui_e2e_spec.py`), with a heavy tier where it has one. Making the story test match the walk means every one of those tiers follows the scenario's steps with the same checks, and each is run: the e2e tier one file at a time. A story whose scenarios show on a screen and that has no e2e tier gets one. A tier left as it was before the walk tests the old behaviour.
 - The last card runs every story test of the increment once and writes one walk report, `.sessions/graph-fixes/walks/walk-report.md`.
 
 ## Where you work
