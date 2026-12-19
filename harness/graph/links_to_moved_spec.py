@@ -6,6 +6,7 @@ Before card 553fc9c6c837 only the Stories practice followed links to a node it r
 Clean Engineering class renamed or moved left links in other files naming its old path."""
 
 import json
+import logging
 import re
 from pathlib import Path
 from unittest.mock import patch
@@ -130,6 +131,24 @@ def _project(edit: str, **arguments) -> BoardsProject:
     return project
 
 
+class _WritesFailed(logging.Handler):
+    """What the graph logged as failed while it was held: a write after an edit's answer, which no caller is left to catch."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.ERROR)
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage() + (f": {record.exc_info[1]!r}" if record.exc_info else ""))
+
+    def __enter__(self) -> "_WritesFailed":
+        logging.getLogger("harness.graph").addHandler(self)
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        logging.getLogger("harness.graph").removeHandler(self)
+
+
 def _idea_file(project: BoardsProject):
     """The idea file of the session project's chat works in."""
     return ToolCall({}, project.root).session.idea_file
@@ -160,10 +179,17 @@ with description("a node a node tool renames or moves, another file linking it")
                 loaded.append(reaching.kind.__name__)
                 return holder_named_by_tools(reaching, call, graph)
 
-            with patch.object(ReachingLink, "holder_named_by_tools", counted):
+            spans_rendered = PersistentNode._spans_rendered
+
+            def rendered(node: PersistentNode, format: str, place, edits: list, logged: bool = False) -> bool:
+                loaded.append(f"rendered {type(node).__name__}")
+                return spans_rendered(node, format, place, edits, logged)
+
+            with patch.object(ReachingLink, "holder_named_by_tools", counted), patch.object(PersistentNode, "_spans_rendered", rendered):
                 self.project = _project("story.rename", file=MAP_FILE, read_path=_STORY, name="Put Book In Cart")
             self.ux = self.project.text_of(_UX_FILE)
             self.screens_loaded = loaded.count("Screen")
+            self.screens_rendered = loaded.count("rendered JsonScreen")
 
         with it("should lead the screen's links to the story and its scenario to their new paths"):
             expect(_paths_linked(self.ux)).to(equal(["sell-books/fill-cart/put-book-in-cart", "sell-books/fill-cart/put-book-in-cart/add-one-book"]))
@@ -172,6 +198,10 @@ with description("a node a node tool renames or moves, another file linking it")
         # epic's stories, each load working out the files of its 260 links again: 11 s of the rename under cProfile.
         with it("should load the screen once for both of its links"):
             expect(self.screens_loaded).to(equal(1))
+
+        # The same rename read and rendered the screen's record of 260 links again for each relink: 8 s under cProfile.
+        with it("should write the screen's record once for both of its links"):
+            expect(self.screens_rendered).to(equal(1))
 
         with it("should give the screen's link to the scenario the story's new name"):
             expect(json.loads(self.ux)["screens"][0]["shows_scenarios"]).to(equal(["[Put Book In Cart › Add one book](#sell-books/fill-cart/put-book-in-cart/add-one-book)"]))
@@ -287,7 +317,11 @@ with description("a node a node tool renames or moves, another file linking it")
 
     with description("a DDD class a scenario's step and a UX screen link, renamed"):
         with before.all:
-            self.project = _project("domain-class.rename", file=_MODEL, read_path="ordering/cart/cart-line", name="CartItem")
+            with _WritesFailed() as self.failed:
+                self.project = _project("domain-class.rename", file=_MODEL, read_path="ordering/cart/cart-line", name="CartItem")
+
+        with it("should write the rename in every format, no write after its answer failing"):
+            expect(self.failed.messages).to(be_empty)
 
         with it("should lead the step's link to the class's new heading"):
             expect(self.project.text_of(_SCENARIOS)).to(contain("*Then* the cart holds one [CartItem](../../../.context/domain-model.md#cartitem-value-object)"))

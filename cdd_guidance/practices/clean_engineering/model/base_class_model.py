@@ -693,8 +693,11 @@ class OoadClass(OoadNode):
         # every file it read, a hundred thousand objects, stayed until the class's next edit (card 80a52d31028f).
         self._graph_node.__dict__.pop("_names_read", None)
         # An edit takes the decorators of the class and its members from its code in place, so their annotations are
-        # linked again here, as a read of the file would link them (*AnnotationLinks*).
-        AnnotationLinks(self._graph_node.practice.reading).link_again(self._graph_node)
+        # linked again here, as a read of the file would link them (*AnnotationLinks*). Only Clean Engineering's reading
+        # reads annotations: a class of a practice built on it, such as a DDD domain class, gets its links when Clean
+        # Engineering reads its files, and DDD's reading has no code index to resolve a decorator with.
+        if self._is_clean_engineering:
+            AnnotationLinks(self._graph_node.practice.reading).link_again(self._graph_node)
 
     @property
     def _writes_cards(self) -> bool:
