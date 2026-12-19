@@ -1211,15 +1211,22 @@ class PersistentNode(ModelNode):
         has no span, and refuses the edit (``span_lines_edited``). An edit the change log keeps (logged), taken already
         in another file, counts as written where the span holds its outcome (``span_holds_edit``); one being made is
         refused there by its kind, as a wrong name is."""
+        return self._spans_rendered(format, place, [(operation, arguments)], logged)
+
+    def _spans_rendered(self, format: str, place: Location | None, edits: list[tuple[str, dict[str, Any]]], logged: bool = False) -> bool:
+        """Write edits, each an operation and its arguments, in format, as ``_span_rendered`` writes one: its span read
+        once, each edit made on it in order, and the lines they changed written once, as the relinks a rename leads one
+        record on are written (*RelinksGathered*)."""
         written = self._written_by(format)
-        lines = written.span_lines_edited(self.persisted_on.file_texts, place, operation)
+        lines = written.span_lines_edited(self.persisted_on.file_texts, place, edits[0][0])
         read = written.span_read(lines.text, self._formats_writing(format).adapter_class(format)) if lines is not None else None
         if read is None:
             return False
-        if logged and self.span_holds_edit(read, operation, arguments):
+        if logged and len(edits) == 1 and self.span_holds_edit(read, *edits[0]):
             return True
         before = written.span_render(read)
-        self.span_edited(read, operation, arguments)
+        for operation, arguments in edits:
+            self.span_edited(read, operation, arguments)
         return written.span_written(lines, read, before)
 
     def span_written(self, lines: NodeLines, read: PersistentNode, before: list[str]) -> bool:

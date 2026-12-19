@@ -117,6 +117,29 @@ class RecordSpan:
         return None
 
 
+class RelinksGathered:
+    """The relinks a rename or a move leads one record on, each checked and taken by the graph as it is made, and
+    written in the record together once the last is made (``WritesPutOff.gathered``): the record read once, every
+    relink made on it in order, and the lines they changed rendered over it once. An epic rename relinked the Guidance
+    page's screen once for each of its 79 links to the epic's stories, reading and rendering its record of 260 links
+    each time: 8 s of the rename under cProfile (card c03d9fe96bb4). A record whose lines cannot be found then refuses
+    the whole edit (*OwnLinesNotWritten*), as the parts a page draws do."""
+
+    def __init__(self, node: JsonRecordNode, format: str) -> None:
+        self._node = node
+        self._format = format
+        self._relinks: list[dict[str, Any]] = []
+
+    def add(self, arguments: dict[str, Any]) -> None:
+        """Gather one relink, by its arguments, to be written with the others."""
+        self._relinks.append(dict(arguments))
+
+    def written(self) -> None:
+        """Write every relink gathered in the record, once, at the place the record is at now: a record written before
+        it in the same file may have moved it."""
+        self._node.again().relinks_written(self._format, self._relinks)
+
+
 class JsonRecordNode:
     """*JsonRecordNode* is a node of the map the JSON document writes as one record: a screen, a region, a control, a
     transition, a content type, a navigation component, or the map itself, its whole document. An edit renders the
@@ -145,10 +168,22 @@ class JsonRecordNode:
 
     def _record_written(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool = False) -> bool:
         """Write operation's edit in its record alone, rendered through the adapter (``PersistentNode._span_rendered``);
-        nothing in a slice, which is written again from the graph once the graph took the edit (``_placed_again``)."""
-        if self._in_slice(place.file if place is not None else self._graph_node.source.file):
+        nothing in a slice, which is written again from the graph once the graph took the edit (``_placed_again``). The
+        relinks a rename or a move leads the record on are gathered and written together once the last is made
+        (*RelinksGathered*)."""
+        file = place.file if place is not None else self._graph_node.source.file
+        if self._in_slice(file):
             return True
-        return super()._span_rendered(format, place, operation, arguments, logged)
+        if operation != "relink" or logged or not WRITES_PUT_OFF.is_holding():
+            return super()._span_rendered(format, place, operation, arguments, logged)
+        WRITES_PUT_OFF.gathered(("relinks", format, file, self._graph_node.node_id), lambda: RelinksGathered(self, format)).add(arguments)
+        return True
+
+    def relinks_written(self, format: str, relinks: list[dict[str, Any]]) -> None:
+        """Write relinks, each a relink's arguments, in its record in format, together (*RelinksGathered*); refused when
+        its record's lines cannot be found (*OwnLinesNotWritten*)."""
+        if not self._spans_rendered(format, self._own_place, [("relink", each) for each in relinks]):
+            raise OwnLinesNotWritten(self, "relink")
 
     def _in_slice(self, file: str) -> bool:
         """Whether file, named from the UX practice's root, is a UX map kept as the knowledge graph's slice, as the
