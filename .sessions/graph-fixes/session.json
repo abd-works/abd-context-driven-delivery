@@ -12,7 +12,7 @@
           "formats": [
             "markdown"
           ],
-          "drawn_from": "diagram"
+          "drawn_from": ""
         },
         "scenarios": {
           "formats": [
@@ -85,7 +85,7 @@
     }
   },
   "guidance": {
-    "version": 299,
+    "version": 300,
     "stages": [
       "discovery",
       "implementation"
@@ -101,7 +101,7 @@
       "stories/scenarios",
       "stories"
     ],
-    "master_format": "",
+    "master_format": "code",
     "cross_file": false,
     "rules_counted": false
   },
