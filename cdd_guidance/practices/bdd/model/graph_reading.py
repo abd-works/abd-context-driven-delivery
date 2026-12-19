@@ -300,9 +300,12 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         root = self.in_graph.source_root
         if not root:
             return None
-        if self._realizations is None:
-            self._realizations = RealizationDocuments(Path(root))
-        return self._realizations
+        # Taken once, so a refresh on another thread that lets go of them between here and the answer still answers the
+        # documents found (issue #299).
+        realizations = self._realizations
+        if realizations is None:
+            realizations = self._realizations = RealizationDocuments(Path(root))
+        return realizations
 
     def _record_developed_specs(self) -> None:
         """Whether each description and observation sits in a finished spec (``in_developed_spec``), one whose every

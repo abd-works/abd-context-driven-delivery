@@ -7,7 +7,7 @@ graph read from it."""
 import time
 from pathlib import Path
 
-from expects import be, be_below, equal, expect
+from expects import be, be_below, equal, expect, have_key
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -15,6 +15,7 @@ from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.stories.stories import Stories
+from harness.graph.realization_documents import RealizationDocuments
 from harness.graph.rule_fixture import RuleFixture
 
 _MODEL_DOCUMENT = "# Order model\n\n## Module: orders\n\n**Order**\n- total: Number\n- place(customer)\n- cancel()\n"
@@ -302,6 +303,36 @@ with description("the files a practice's fidelity is written in, as the graph re
         with it("should say a realization heading no scenario the graph read holds none of its model"):
             reading = self.scenario_fixture.practice.reading
             expect(reading.holds_none_of_its_model(self.scenario_fixture.root / ".context/other-scenario-realization.md")).to(equal(True))
+
+    # Issue #299: story-map.show and session.file failed with "'NoneType' object has no attribute 'lines_of'": a refresh
+    # on another thread let go of the realizations one read had found while a view was placing a scenario with them.
+    with context("with a refresh that reads the stories again while a scenario is placed among its realizations"):
+        with before.all:
+            self.interleaved_fixture = RuleFixture(Stories, {
+                ".context/story-map.md": _MAP,
+                "story_tests/sell-books/take-orders/take_orders_story.test.md": _SCENARIOS,
+                ".context/take-orders-scenario-realization.md": _SCENARIO_REALIZATION,
+            })
+            reading = self.interleaved_fixture.practice.reading
+            scenario = reading.in_graph.nodes("Scenario")[0]
+            near = RealizationDocuments.near
+            refreshed: list[bool] = []
+
+            def refreshed_between(documents: RealizationDocuments, file: str) -> list[str]:
+                # The refresh runs once, after the placing found the realizations and before it reads their lines.
+                if not refreshed:
+                    refreshed.append(True)
+                    reading.read_working_copy()
+                return near(documents, file)
+
+            RealizationDocuments.near = refreshed_between
+            try:
+                self.interleaved_shown = reading.fidelities_shown(scenario)
+            finally:
+                RealizationDocuments.near = near
+
+        with it("should place the scenario's realization with the realizations it found"):
+            expect(self.interleaved_shown).to(have_key(".context/take-orders-scenario-realization.md", "scenarios"))
 
     # Issue #205: the after-edit check of one file waited on placing each file at its fidelity, and each scenario near a
     # scenario realization read every link of the realization's headings again, so placing one that heads many took

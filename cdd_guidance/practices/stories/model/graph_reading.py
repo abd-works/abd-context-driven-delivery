@@ -20,7 +20,7 @@ from harness.graph.names_in_text import NameInText
 from harness.graph.node_creation import NodeCreation
 from harness.graph.practice_reading import PracticeReading, files_read_under
 from harness.graph.earlier_reads import EarlierReads
-from harness.graph.realization_documents import RealizationDocuments, is_realization_document
+from harness.graph.realization_documents import is_realization_document
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.format import Format
 from harness.process.whole_path import whole_path
@@ -52,7 +52,8 @@ from cdd_guidance.practices.stories.model.story_tests_off_the_map import StoryTe
 from cdd_guidance.practices.stories.model.story_part_files import MAP_TYPES, files_read_from
 from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
-from cdd_guidance.practices.stories.model.term_links import ModelHeadings, ModelLinks, TermLinks, documents_linked_in
+from cdd_guidance.practices.stories.model.scenario_realizations import ScenarioRealizations
+from cdd_guidance.practices.stories.model.term_links import ModelLinks, TermLinks, documents_linked_in
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, may_hold_scenarios
@@ -119,19 +120,14 @@ class StoriesReading(PracticeReading):
     on_demand_types = TEST_RUN_TYPES
     facts_naming_lines = (WRITTEN_IN_FACT, HEADED_IN_FACT)
     types = StoryNodeTypes()
-    # The scenario realizations beside the files one read read, looked for once for each read.
-    _realizations: RealizationDocuments | None = None
+    # The scenario realizations beside the files one read read and the scenarios they head, found once for each read and
+    # let go of whole by the next (*ScenarioRealizations*).
+    _scenario_realizations: ScenarioRealizations | None = None
 
     def parts_as_read(self, file: str) -> StoryPartsAsRead:
         """file, a Stories file, as it reads now, once an edit put a new epic or story's lines in it
         (*StoryPartsAsRead*)."""
         return StoryPartsAsRead(FileAsItReads(self.in_graph, file), self.practice)
-    # The model's headings the realizations link, by the file each node was read from, built once for each read: each
-    # build resolves every node's file on disk, so building it for each scenario held the server for seconds.
-    _realization_headings: ModelHeadings | None = None
-    # The scenarios each realization's headings link, by the realization, with the headings they were found in: one
-    # realization heads many scenarios, and reading its links again for each of them took seconds (#205).
-    _headed: dict[str, tuple[str, list[Node]]] | None = None
     # The files a read of a story map with the scope it read in takes its stories from (``_with_the_maps_story_files``).
     _map_read: tuple[LoadScope, list[Path]] | None = None
     # The folder the nodes name their files from, and the files they were read from (``_files_held``).
@@ -596,9 +592,7 @@ class StoriesReading(PracticeReading):
         if edited and self._increments_alone(edited, self._files_held()):
             self._read_increments([path for path in edited if path.name in THIN_SLICING_FILES])
             return
-        self._realizations = None
-        self._realization_headings = None
-        self._headed = None
+        self._scenario_realizations = None
         alone = StoriesReadAgain(self).reads_stories_alone([path for path in self.scope.named or [] if not self._draws_the_map_held(path)])
         story_map = None if self.carries_edges else self._story_map(alone)
         report_progress("stories · record")
@@ -694,30 +688,17 @@ class StoriesReading(PracticeReading):
     def _realizations_of(self, scenario: Node) -> dict[str, str]:
         """Each scenario realization near a file scenario is written in whose heading links it, by its scenarios file and
         the anchor of its heading there (``### Scenario: [Pack a paid order](pack_order_story.test.md#scenario-pack-a-paid-order)``),
-        at the scenarios fidelity, which writes it (*RealizationDocuments*). A heading that only writes the scenario's
+        at the scenarios fidelity, which writes it (*ScenarioRealizations*). A heading that only writes the scenario's
         name links nothing. No reading reads a realization as nodes of its own, and one that heads no scenario the graph
         read is placed nowhere."""
         if not self.in_graph.source_root:
             return {}
-        if self._realizations is None:
-            self._realizations = RealizationDocuments(self.root)
-        if self._realization_headings is None:
-            self._realization_headings = ModelHeadings(self.root, self)
-        headings = self._realization_headings
-        files = {place.file for place in scenario.places.values() if place.file}
-        near = {document for file in files for document in self._realizations.near(file)}
-        return {document: "scenarios" for document in near if self._heads(headings, document, scenario)}
-
-    def _heads(self, headings: ModelHeadings, document: str, scenario: Node) -> bool:
-        """Whether a heading of the realization at document links scenario: the nodes its headings link are found once
-        for the headings as written, and kept for each scenario asked about after."""
-        written = "\n".join(line for line in self._realizations.lines_of(document) if line.lstrip().startswith("#"))
-        if self._headed is None:
-            self._headed = {}
-        kept = self._headed.get(document)
-        if kept is None or kept[0] != written:
-            kept = self._headed[document] = (written, headings.nodes_at_each(headings.links_written_in(document, written)))
-        return any(node is scenario for node in kept[1])
+        # Taken once, so a refresh on another thread that lets go of them leaves this placing the realizations it began
+        # with (issue #299).
+        realizations = self._scenario_realizations
+        if realizations is None:
+            realizations = self._scenario_realizations = ScenarioRealizations(self.root, self)
+        return realizations.heading(scenario)
 
     def _record_read_fidelities(self) -> None:
         """Record the fidelity each story was read at (``Node.read_at``), by what it holds and never by its format: a
