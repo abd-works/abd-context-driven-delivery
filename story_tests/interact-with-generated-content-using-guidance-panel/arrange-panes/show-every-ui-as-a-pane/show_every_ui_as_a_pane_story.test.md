@@ -197,7 +197,7 @@ The person, 2026-12-15: "callouts work when file viewer is open; file viewer ope
 
 #### Scenario: Show the node chosen in the File Explorer's graph list
 
-*Given* the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) lists the session's graph, and the Content Viewer is on beside it
+*Given* the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) is the Parent and lists the session's graph, and the Content Viewer is on beside it
 *When* the Person presses the scenario *Add a book in stock* there
 *Then* the Content Viewer shows it as it shows the same scenario pressed in the Knowledge Graph app
 *And* both trees mark it as the one chosen
