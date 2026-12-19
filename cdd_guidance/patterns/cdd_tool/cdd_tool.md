@@ -414,6 +414,25 @@ A field is editable in a generated view only where an operation changes it. A fi
 - **A long operation says what it is doing.** Python calls `report_progress` (`harness/agent_tools/progress.py`), and an app shows each step with `ProgressViewGenerated`.
 - **A failed call is told, never hidden.** The connection raises `CddToolError` for a failed tool and `CddNotConnectedError` when the cdd server cannot be reached.
 
+### Overlay node tools: a pattern and a template for each node type
+
+Proposed (2026-12-19), not built. An overlay's node types, such as `cddHandWrittenView` or `cddAppPage`, get the same
+node tools as a practice's (add, rename, move, remove), but with no hand-written Python model of their own: the overlay's
+`schema.yaml` validates them and Clean Engineering's reading keeps them type safe. What is left to say for each node type
+is where its code is and what a new one holds, so one generic tool writes, moves and removes the code of every overlay
+node type, and each node type declares only:
+
+- **A pattern** that finds it: a regular expression over file paths (such as `space/*/web/*/*-view.tsx`) and, where the
+  node is part of a file rather than the whole of one, a regular expression within the file (such as an exported
+  function whose body calls `use{Object}`). The same pattern finds the node to rename, move or remove.
+- **A template** for a new one, and for where a moved one goes: the file or the part of a file a new node is written as,
+  filled from the node's name and its links in the schema (the client it shows, the view state it uses).
+
+A new node type is a new pattern and a new template, with no Python. The tool still goes through the change log and
+answers the node it changed, as every node tool does, and the overlay's schema check runs on what it wrote. Templating
+was tried before with Jinja (the transformers, retired on 2026-10-31); the templates here are kept small, one per node
+type, so a plain substitution may be enough.
+
 ---
 
 ## Shared rules
