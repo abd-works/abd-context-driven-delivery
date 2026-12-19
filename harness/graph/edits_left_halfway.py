@@ -104,8 +104,8 @@ class EditsLeftHalfway:
         log.kept_to_finish(edit, reached)
         self._finished = True
         unreached = sorted(file for file in held if file not in reached)
-        said = (f"The cdd server ended in the middle of an edit, before it answered: it is finished from the change log as "
-                f"the graph is read, written in {', '.join(unreached) or 'no file'}; "
+        said = (f"The cdd server ended in the middle of an edit, before it answered: it is finished from the change log when "
+                f"the graph is next read, which writes it in {', '.join(unreached) or 'no file'}; "
                 f"{', '.join(sorted(reached)) or 'no file'} {'hold' if len(reached) > 1 else 'holds'} it already")
         self._graph.failures_told.taken_back(said, edit.chat)
 
