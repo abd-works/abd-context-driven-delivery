@@ -10,9 +10,7 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "markdown",
-            "drawio",
-            "claude_artifact"
+            "markdown"
           ],
           "drawn_from": ""
         },
@@ -39,8 +37,7 @@
         "ia": {
           "formats": [
             "json",
-            "drawio",
-            "claude_artifact"
+            "markdown"
           ]
         },
         "mockup": {
@@ -62,9 +59,7 @@
       "fidelities": {
         "modules": {
           "formats": [
-            "markdown",
-            "drawio",
-            "claude_artifact"
+            "markdown"
           ],
           "drawn_from": ""
         },
@@ -90,13 +85,13 @@
     }
   },
   "guidance": {
-    "version": 304,
+    "version": 306,
     "stages": [
       "discovery"
     ],
     "chips": {
-      "diagram": true,
-      "markdown": false,
+      "diagram": false,
+      "markdown": true,
       "code": false
     },
     "files_shown": "all",
