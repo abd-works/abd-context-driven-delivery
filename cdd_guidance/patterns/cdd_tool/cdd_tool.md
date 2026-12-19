@@ -419,6 +419,11 @@ A field is editable in a generated view only where an operation changes it. A fi
 How an overlay's node types, this pattern's among them, get their node tools is the design of every practice
 overlay, not of a CDD tool: see [cdd_overlay.md](../cdd_overlay/cdd_overlay.md), which uses this pattern as its worked example.
 
+A CDD tool is built the same way as an overlay: its domain class, its operations and its story tests start empty and are
+made through Clean Engineering's and Stories' node tools, the first epic of its story map included. Only bodies are
+written by hand, and a hand edit is read back as the node edits a tool would have made and caught up across every
+format (cdd_overlay.md, Guidance).
+
 ---
 
 ## Shared rules

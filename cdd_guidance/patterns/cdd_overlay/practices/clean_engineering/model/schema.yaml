@@ -1,6 +1,7 @@
 # CDD overlay overlay on clean_engineering: the pieces every practice overlay is made of, and the fixed machinery that
-# turns an overlay's schema into node tools. It follows cdd_overlay.md, a draft the person is reviewing (2026-12-19).
-# Nothing here is built yet: no pattern class, no reading, no rules. Extend only.
+# turns an overlay's schema into node tools. It follows cdd_overlay.md. An overlay starts empty and is built only
+# through these node types' tools, then Clean Engineering's for members; what no tool writes, such as a body, is a
+# hand edit, which the graph reads as node edits. Extend only.
 #
 # The node types make TWO hierarchies, written from their roots down:
 #   - an overlay: its folder owns its pattern class, its reading, one schema per practice it refines, and its rules;
@@ -20,7 +21,7 @@
 # "recognised by" comments say how a reading would find each node; the reader skips comment lines.
 # No written: block on purpose: harness/guidance/written_blocks.py reads every pattern folder's schema.
 
-# ---- an overlay: written by hand, or by the overlay editing tools
+# ---- an overlay: made by its node tools, from cdd-overlay.new on
 
 cddOverlay:
   # recognised by: a folder of cdd_guidance/patterns holding a class that subclasses Pattern and at least one

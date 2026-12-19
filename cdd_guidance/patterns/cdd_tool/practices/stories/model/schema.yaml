@@ -23,6 +23,10 @@
 # client, view, routes or adapter is extended by a hand-written sub-type. A Mamba spec beside a class is welcome
 # and never required.
 #
+# Each is made through Stories' node tools (story-map.new_epic for the map's first epic, epic.new_story,
+# story.new_scenario, scenario.new_example, story.make_story_test), never written by hand, and a story or scenario
+# renamed by story.rename or scenario.rename is renamed in every tier file that holds it, shared ones included.
+#
 # Written as the clean_engineering overlay is: a relationship ends with its cardinality, a comment after an
 # attribute says what it means, and an attribute the base type already carries is narrowed under its own name.
 

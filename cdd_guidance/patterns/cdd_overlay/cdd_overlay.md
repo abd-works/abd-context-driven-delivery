@@ -39,15 +39,15 @@ chat or app  →  overlay node tool (published from the schema)  →  PatternNod
 | **PatternNode** | the node behind every `cdd_tool` node type | Written by hand, once, in `harness/graph/` | The node CRUD interface for every overlay node type: checks the schema, finds the node, adds, loads, moves, renames and removes it, through the practice node it refines or by its pattern and template. |
 | **Hand-written subclass** | none in `cdd_tool` today | Written by hand, only when needed | A `PatternNode` subclass for a node type whose verbs need more than the generic ones. |
 | **PatternedFiles** | writes `space/session/web/guidance_panel/session-view.tsx` | Written by hand, once | Finds, writes, moves and removes the code or text of a node type by its pattern, and writes a new one from its template. |
-| **Overlay schema** | `cdd_tool/practices/clean_engineering/model/schema.yaml` | Written by hand | Every node type: `is:` (the practice type it refines), `refines:`, its fields and links with cardinality, `where:` constraints, rules, and its pattern and template. |
-| **Pattern and template** | `found: space/*/web/*/*-view.tsx`, `templates/clean_engineering/cddHandWrittenView.tsx` | Written by hand | Where a new node of the type goes, and what it is written as; the template is found by convention, `templates/<practice>/<nodeType>.<ext>`, so no schema entry names it. |
-| **Overlay reading** | `CddToolOverlay.read` (`cdd_tool/graph_overlay.py`) | Written by hand | Types the practice's nodes as the overlay's, linked by `refines`. |
-| **Pattern class** | `CddTool` (`cdd_tool/cdd_tool.py`), registered by its folder's name | Written by hand, only for extras (build plan step 2) | The overlay as a graph applies it, by name, with its reading and its rules. |
+| **Overlay schema** | `cdd_tool/practices/clean_engineering/model/schema.yaml` | Made empty by `cdd-overlay.new_cdd_practice_overlay`, then one entry per `cdd-practice-overlay.new_cdd_overlay_node_type` | Every node type: `is:` (the practice type it refines), `refines:`, its fields and links with cardinality, `where:` constraints, rules, and its pattern and template. |
+| **Pattern and template** | `found: space/*/web/*/*-view.tsx`, `templates/clean_engineering/cddHandWrittenView.tsx` | The pattern is the node type's `found`; the template file is made by `cdd-overlay-node-type.new_cdd_overlay_template` and its text written by hand | Where a new node of the type goes, and what it is written as; the template is found by convention, `templates/<practice>/<nodeType>.<ext>`, so no schema entry names it. |
+| **Overlay reading** | `CddToolOverlay.read` (`cdd_tool/graph_overlay.py`) | Written from its template (`cdd-overlay.new_cdd_overlay_reading`), then its members through Clean Engineering's node tools; only bodies by hand | Types the practice's nodes as the overlay's, linked by `refines`. |
+| **Pattern class** | `CddTool` (`cdd_tool/cdd_tool.py`), registered by its folder's name | Written from its template (`cdd-overlay.new_cdd_overlay_pattern_class`), only for extras (build plan step 2), then through Clean Engineering's node tools | The overlay as a graph applies it, by name, with its reading and its rules. |
 | **Practice** | Clean Engineering | Written by hand | The practice the overlay refines. Its node tools (`folder.new_class`, `ooad-class.rename`, …) are what a refining overlay node's verbs go through. |
 | **Overlay document and its sections** | `cdd_tool.md`, its `## Overview`, `### Participants`, `## Shared rules` | Written by the overlay's node tools: `cdd-overlay.new_cdd_overlay_document`, then `new_cdd_overlay_section` and `edit_text` | A section is named by its heading under what holds it, holds its text (the lines under its heading before its first subsection), and owns its subsections, each one heading level deeper. |
 | **Python domain helper module** | `cdd_tool/story_typing.py`, `cdd_tool/tool_files.py` | Written empty from its template (`cdd-overlay.new_cdd_overlay_python_helper_module`), then its classes and members through Clean Engineering's node tools | Python the reading, several rules or several story tests share. See Guidance for when one is needed. |
 | **TypeScript helper module** | none in `cdd_tool` today | Written empty from its template (`cdd-overlay.new_cdd_overlay_typescript_helper_module`), then through Clean Engineering's node tools | TypeScript the overlay's own presentations or its page and browser story tests share. Never mixed with the Python helper. |
-| **The overlay's story and its tier tests** | the story of `cdd_tool` and its `{story_snake}_story.test.md` and `{story_snake}_story.test.py` | Written by Stories' node tools (`epic.new_story`, `story.new_scenario`, `scenario.new_example`, `story.make_story_test`) | The overlay's tests, typed by its Stories practice overlay (`practices/stories/model/schema.yaml`); see Testing below. |
+| **The overlay's story and its tier tests** | the story of `cdd_tool` and its `{story_snake}_story.test.md` and `{story_snake}_story.test.py` | Written by Stories' node tools (`story-map.new_epic`, `epic.new_story`, `story.new_scenario`, `scenario.new_example`, `story.make_story_test`) | The overlay's tests, typed by its Stories practice overlay (`practices/stories/model/schema.yaml`); see Testing below. |
 
 Four more participants publish the ones above, at install and when the cdd server starts:
 
@@ -284,6 +284,19 @@ graph.batch([
   from their templates, then their members are added and changed through Clean Engineering's own node tools
   (`module.new_class`, `ooad-class.new_member`, `ooad-class.edit_member`), which the cdd server serves beside the
   overlay's. Only a member's body is written by hand, because no node tool writes a body.
+- **Start every model empty and build it only through node tools.** A new overlay is `cdd-overlay.new`; its document
+  starts with nothing under its title, each schema with no entry, and its story map with only its title. Every section,
+  node type, class, member, epic, story and scenario after that is one node tool call, alone or in `graph.batch`, the
+  first of each included: `story-map.new_epic` writes the first epic of an empty map. A tool writes every format the
+  node has and checks the practice's rules, which a seed written by hand skips.
+- **A hand edit is a node edit like any other.** What no node tool writes, such as a member's body, is written by hand,
+  and the graph reads it as the node edits a tool would have made (a rename, a field changed, a node added, removed or
+  moved), keeps them in the change log and catches up every other format switched on for that node, in every practice,
+  overlays included. It is noticed when the graph next touches the file: the chat bar's check after an agent's edit, a
+  node edit, a refresh, `graph.synch` or validate; there is no file watcher. A node renamed by hand is matched by its
+  place among its siblings, never by its words, so change one node at a time by hand, and use the node tool wherever
+  one exists. Until that catch-up is served (card 5fa31c1a5773), call `graph.synch` on the file after a hand edit,
+  before the next node tool touches it.
 - **Write every part of the document through its section's tools.** Pass each section's text when it is made and
   change it with `edit_text`; the bullets of Shared rules are that section's text. A schema's header lines are its
   practice overlay's `header`, and the comment lines under a node type's key, such as how a reading recognises it,
@@ -321,6 +334,11 @@ An overlay's tests are its story's, laid out as the Stories practice's acceptanc
 | Page | `{story}.story.ui.test.tsx` in the story's folder | Only when the overlay ships a hand-written TypeScript presentation of its node types; the api is faked. |
 | Browser | `{story}.story.ui.spec.ts` in the story's folder | Only when an app draws the overlay's node types otherwise than the generic node view. |
 | Shared TypeScript scenarios | `{story}.story.shared.ts` in the story's folder | Only with a page or browser tier, which execute it. |
+
+The story map the tests hang on is built the same way: it starts as a file holding only its title, and its first epic is
+made by `story-map.new_epic`, its sub-epics by `epic.new_epic` and its stories by `epic.new_story`, as every later one is.
+A story or scenario is renamed only by `story.rename` or `scenario.rename`, which carries the new name into every tier
+file that holds it, shared story files included, so no test keeps running a scenario by its old name.
 
 ## Build plan
 
