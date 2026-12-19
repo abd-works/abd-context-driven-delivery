@@ -64,7 +64,7 @@ with description("Story: List Session Files") as self:
         with after.all:
             self.stack.close()
 
-        with context("Scenario: List all session files, then this session's, Example: another project"):
+        with context("Scenario: List the story map files of another project, Example: another project"):
             with before.all:
                 self.page = self.stack.open(DESIGN_REVIEW)
                 listed(self.page, DIAGRAM)

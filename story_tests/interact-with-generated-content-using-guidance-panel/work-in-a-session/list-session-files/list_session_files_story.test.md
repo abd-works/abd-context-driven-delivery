@@ -51,56 +51,78 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 ## Story: List Session Files
 
-Requested (the person, 2026-11-15): two buttons. All session files lists every file under the session's root; This session lists the files the session's branch changed against main. The stages, practices and formats selected narrow both: a file shows in a format selected, and when it belongs to a fidelity of a stage and practice selected, or to no fidelity at all. So a person can list, for example, every drawio file, or only this session's markdown and code. The session answers each file with its format and the fidelities it belongs to; the page filters.
+Requested (the person, 2026-11-15), and moved to the guidance panel's three choices beside the formats (FilesShownView, space/session/practices/app/files-shown-view.tsx; GuidanceSelection.files_shown, space/session/practices/.context/practices-model.md line 100): All files lists every file in the session's folders, whatever stages, practices and formats are chosen; Session files, the start, lists the files of the stages, practices and formats chosen; Changes lists those of them changed since the last commit. Every pane follows the choice, the File Explorer listing the files and the Knowledge Graph app drawing their nodes, and it is kept in the session, so a reload keeps it. A press on the choice already made goes back to Session files.
 
-#### Scenario: List all session files, then this session's
+#### Scenario: List all files, then the session's files
 
-*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filebar-sharedfilesfile-barts) has Discovery selected, and the session's root holds *.context/stories-story-map.md* of the story map, *specs/checkout.md* of Specification's scenarios, and *notes/plain.txt* and *src/order.py* of no fidelity, the branch having changed only *order.py*
-*When* the Person lists All session files
-*Then* the file bar lists *stories-story-map.md*, *plain.txt* and *order.py*
-*And* leaves out *checkout.md*, whose stage is not selected
-*When* the Person lists This session
-*Then* the file bar lists *order.py* alone
+*Given* the guidance panel has Discovery chosen, and the session's root holds *.context/stories-story-map.md* of the story map, *specs/checkout.md* of Specification's scenarios, and *notes/plain.txt* and *src/order.py* of no fidelity
+*When* the Person presses All files in the guidance panel
+*Then* the File Explorer lists *stories-story-map.md*, *checkout.md*, *plain.txt* and *order.py*
+*And* lists *checkout.md* though its stage is not chosen
+*When* the Person presses Session files
+*Then* the File Explorer lists *stories-story-map.md* alone
 
 #### Scenario: List the files again on each press
 
 Found on 2026-11-19 (exploratory testing, pixel-01): the files were listed once as the page opened, so a file renamed on disk kept its old name in the list until the page was loaded again. Acceptance tests: `panel/apps/guidance_panel/shared/files/files-page.spec.ts`; `open-files-in-files-app.story.ui_e2e_spec.py` for the page.
 
-*Given* the file bar lists *src/order.py*, and *order.py* was renamed *basket.py* on disk since the page opened
-*When* the Person lists All session files again
-*Then* the file bar lists *src/basket.py*
+*Given* the File Explorer lists *src/order.py* with All files chosen, and *order.py* was renamed *basket.py* on disk since the page opened
+*When* the Person presses Session files, then All files again
+*Then* the File Explorer lists *src/basket.py*
 *And* lists *src/order.py* no longer as a file to open
 
 #### Scenario: List this session's own files in a folder with no git
 
 Reported (Nov 18 demo, 2026-11-18): in a plain folder This session listed nothing, since with no branch no file is ever changed; and the Files app opened without the sketch just written, since no fidelity declares it. The sketch holds a section for each practice, so it is every fidelity's.
 
-*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filebar-sharedfilesfile-barts) is opened on a project in a plain folder, with no git repository, whose session's root holds its story map *.context/story-map.md*, the session's sketch *.context/{session}-sketch.md*, and *notes/plain.txt* of no fidelity
-*When* the Person lists This session
-*Then* the file bar lists *story-map.md*, the file the session's story map fidelity declares, and the session's sketch
+*Given* the guidance page is opened on a project in a plain folder, with no git repository, whose session's root holds its story map *.context/story-map.md*, the session's sketch *.context/{session}-sketch.md*, and *notes/plain.txt* of no fidelity
+*When* the Person presses Session files
+*Then* the File Explorer lists *story-map.md*, the file the session's story map fidelity declares, and the session's sketch
 *And* leaves out *plain.txt*
 
-#### Scenario: List all session files in the formats selected
+#### Scenario: List every file whatever formats are chosen
 
-*Given* the Files app has Discovery and the markdown format selected
-*When* the Person lists All session files
-*Then* the file bar lists only the Discovery markdown files
+*Given* the guidance panel has Discovery chosen and the code format off
+*When* the Person presses All files
+*Then* the File Explorer lists every file of the session's folders, its code and pictures too
 
 #### Scenario: Keep a published design canvas
 
-*Given* the Files app lists a design canvas published at its link, unchanged, and *cart.py*, unchanged
-*When* the Person lists This session
-*Then* the file bar lists the design canvas alone, which opens at its link
+*Given* the File Explorer lists a design canvas published at its link, unchanged, and *cart.py*, unchanged
+*When* the Person presses Changes
+*Then* the File Explorer lists the design canvas alone, which opens at its link
 
 #### Scenario: List the story map files of another project
 
-*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-sharedfilesfiles-pagets) is opened on ++another project++, its link naming design-review's stories-story-map
-*When* the Person lists All session files
-*Then* the file bar lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard  
+*Given* the guidance page is opened on ++another project++, its link naming design-review's stories-story-map
+*When* the Person presses All files
+*Then* the File Explorer lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard  
   *And* marks the story map files it does not hold, such as *thin-slice.whiteboard*, as not generated yet
 
 #### Scenario: List this session's files of the plain folder the page's link names
 
-*Given* the Files app is opened on ++a plain folder++, its link naming plain-work's stories-story-map
-*When* the Person lists This session
-*Then* the file bar lists *.context/plain-work-sketch.md* and *.context/story-map.md*
+*Given* the guidance page is opened on ++a plain folder++, its link naming plain-work's stories-story-map
+*When* the Person presses Session files
+*Then* the File Explorer lists *.context/plain-work-sketch.md* and *.context/story-map.md*
+
+#### Scenario: Start on Session files in every pane
+
+*Given* nobody chose which files checkout-flow's panes show, and only Discovery is chosen  
+*When* the Person opens the guidance page  
+*Then* the guidance panel shows Session files chosen  
+  *And* the File Explorer lists the story map, which Discovery writes  
+  *But* not src/order.py, which it does not  
+  *And* the Knowledge Graph app does not show the class Order
+
+#### Scenario: Show all files in every pane
+
+*Given* only Discovery is chosen, so neither pane shows src/order.py  
+*When* the Person presses All files in the guidance panel  
+*Then* the File Explorer lists src/order.py and the story map  
+  *And* the Knowledge Graph app shows the class Order
+
+#### Scenario: Keep the files chosen after a reload
+
+*Given* the Person chose All files in the guidance panel  
+*When* the Person loads the page again  
+*Then* the guidance panel shows All files chosen
