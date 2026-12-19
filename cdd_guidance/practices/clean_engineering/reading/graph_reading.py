@@ -53,6 +53,7 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     ChosenTools,
     NotMeasuredYet,
 )
+from cdd_guidance.practices.clean_engineering.measures.measures_waiting import MeasuresWaiting
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.annotation_links import AnnotationLinks
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
@@ -226,8 +227,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             kept.settle(self.in_graph)
 
     def rules_about_to_run(self) -> None:
-        """Record the compared facts a read that ran no rule left to the rules (``ComparedFacts.waiting_recorded``)."""
+        """Record the compared facts a read that ran no rule left to the rules (``ComparedFacts.waiting_recorded``), and
+        take the code measures it left waiting (*MeasuresWaiting*), of those files alone."""
         ComparedFacts(self).waiting_recorded()
+        MeasuresWaiting(self).take()
 
     @property
     def chosen_tools(self) -> ChosenTools:
@@ -680,7 +683,14 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         FieldLinks(self).link()
         ComparedFacts(self).record()
         if self.graph.build.refreshing or not self.scope.over_whole:
-            self.keep_code_measures(list(self.scope.edited_files or []), self.graph.build.checking)
+            # Only a rule reads a code measure: a read that runs none leaves its files' measures to the next run of the
+            # rules (card 9b39e3b56078: the refresh that opened the saved graph after a deploy measured every changed
+            # file, holding the graph for minutes with Rules off).
+            edited = list(self.scope.edited_files or [])
+            if self.graph.build.checking:
+                self.keep_code_measures(edited)
+            else:
+                MeasuresWaiting(self).leave([file for file in edited if file.suffix in _MEASURED_SUFFIXES])
         self._exempt_test_code()
 
     def _exempt_test_code(self) -> None:

@@ -682,8 +682,11 @@ with description("a module's measures after a refresh of one of its files") as s
         with after.all:
             self.made_all.remove()
 
-        with it("should measure only the file changed"):
-            expect(self.asked_by_refresh).to(equal(["cart.py"]))
+        # Card 9b39e3b56078: a refresh that runs no rules, such as the one that opens the saved graph after a deploy
+        # changed files, or any while Rules is off, took the code measures of every file it read, holding the graph for
+        # minutes; only a rule reads them, so they wait for the next run of the rules.
+        with it("should measure no file, leaving the file changed to the next run of the rules"):
+            expect(self.asked_by_refresh).to(equal([]))
 
         with it("should say of the module's measures that they are not measured yet, never nothing and never zero"):
             expect([said for said in self.shown if said.startswith(LONGEST_FILE_LINES.label)]).to(equal([f"{LONGEST_FILE_LINES.label}: not measured yet, limit 800"]))
@@ -693,6 +696,28 @@ with description("a module's measures after a refresh of one of its files") as s
 
         with it("should still say the module's longest file is not measured yet"):
             expect([said for said in _said_of_module(self.fixture) if said.startswith(LONGEST_FILE_LINES.label)]).to(equal([f"{LONGEST_FILE_LINES.label}: not measured yet, limit 800"]))
+
+    # Card 9b39e3b56078: Rules turned on runs the rules over the graph held, reading no file: the measures the refreshes
+    # left waiting are taken then, of those files alone, and are not taken again.
+    with context("that runs no rules, then whose rules run with no read, as Rules turned on runs them"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            self.asked: list[str] = []
+            self.fixture = _changed_by_hand(self.asked)
+            self.asked.clear()
+            self.fixture.practice.reading.rules_about_to_run()
+            self.asked_by_rules = sorted(set(self.asked))
+            self.asked.clear()
+            self.fixture.practice.reading.rules_about_to_run()
+
+        with after.all:
+            self.made_all.remove()
+
+        with it("should measure only the file the refresh left waiting"):
+            expect(self.asked_by_rules).to(equal(["cart.py"]))
+
+        with it("should measure nothing more at the run after"):
+            expect(self.asked).to(equal([]))
 
     # Card 02991e4881d9: the first check of one file of harness/graph after a start measured all 102 files of the module,
     # 2.8 s of the check; a check now measures the files it names, and a validate of the module's folder all of them.
