@@ -446,6 +446,29 @@ with description("a session's graph"):
         with it("should answer each node's count alone, as its entry counts it, and 0 for a node the graph does not hold"):
             expect(self.counted).to(equal({self.ticket_id: 1, self.root_id: 1, "no-such-node": 0}))
 
+    # The person: with Rules off nothing is checked, and turning Rules on redraws the counts only. After a deploy at
+    # b966b1276 the page's count with Rules off made the graph current, which read every file the deploy changed and
+    # took Clean Engineering's code measures of each, holding the graph so the Knowledge Graph's tree read waited behind
+    # it for over 15 minutes (card 9b39e3b56078).
+    with context("asked for the violation counts of its trees while Rules is off"):
+        with before.all:
+            def counts(session):
+                ticket = _entry_named(session, session.graph_trees([TICKET_FILE, BOARD_FILE]).trees, [TICKET_FILE, BOARD_FILE], "Ticket")
+                session.rules_chosen.count(False)
+                made_current = []
+                carried_out = type(session.session_graph).current
+                with patch.object(type(session.session_graph), "current", lambda graph, *arguments, **named: made_current.append(True) or carried_out(graph, *arguments, **named)):
+                    counted = session.graph_violation_totals([ticket.node.node_id])
+                return counted, ticket.node.node_id, made_current
+
+            self.counted, self.ticket_id, self.made_current = _read_once(counts)
+
+        with it("should count no violation on any node"):
+            expect(self.counted).to(equal({self.ticket_id: 0}))
+
+        with it("should not make the graph current, so no file is read and nothing measured"):
+            expect(self.made_current).to(equal([]))
+
     # A violation two practices both hold, such as one found in a file both read, is one violation: it counts once, by
     # the rule that found it, not once for each practice holding it.
     with context("asked for the trees of both code files while two practices hold the same violation on the class Ticket"):
