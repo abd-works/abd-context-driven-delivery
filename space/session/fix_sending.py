@@ -25,9 +25,10 @@ _CHAT_CHOSEN = "chat_for_messages"
 SendingKind = Literal["command", "fill"]
 
 
-class NoChatChosenError(LookupError):
+class ChatNotChosenRefused(LookupError):
     """A message sent while no chat is chosen for messages, or while the chat chosen has stopped checking in: nothing
-    is sent, and the person is asked to pick one."""
+    is sent, and the person is asked to pick one. Its kind ends in Refused, so a page's server answers it as a refusal
+    the page shows where the call was made (HTTP 400, cdd-connection's TOOL_REFUSAL), never as a server failure."""
 
     def __init__(self, chat: str = "") -> None:
         super().__init__("Pick the chat to send to in the chat list first.")
@@ -148,7 +149,7 @@ class FixSending:
         """The chat chosen for messages, refused while none is chosen or the one chosen is not checking in."""
         chat = self.chat
         if chat is None:
-            raise NoChatChosenError(self._chosen)
+            raise ChatNotChosenRefused(self._chosen)
         return chat
 
     @property

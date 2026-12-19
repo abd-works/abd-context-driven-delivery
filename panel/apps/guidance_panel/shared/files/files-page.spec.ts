@@ -923,7 +923,7 @@ describe('Send Files App Failures To Chat', () => {
   })
 
   describe('with files that do not list and no chat chosen for messages', () => {
-    // FixSending.tell_failure refuses while no chat is chosen (NoChatChosenError).
+    // FixSending.tell_failure refuses while no chat is chosen (ChatNotChosenRefused).
     class NoChatServer extends FakeFilesServer {
       override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
         if (path.endsWith('/fix-sending/tell-failure')) throw new Error('Pick the chat to send to in the chat list first.')

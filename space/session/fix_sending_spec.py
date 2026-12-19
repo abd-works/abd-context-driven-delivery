@@ -11,7 +11,7 @@ from mamba import after, before, context, description, it
 
 from space.kanban.session_board_examples import CHECKOUT_CHAT, CHECKOUT_FLOW_IN_SRC_CHECKOUT, EMPTY_CART_COMMENT, seed_checkout_flow, seed_connected_chat, seed_file_comments
 from space.kanban.session_board_tiers import DomainTier
-from space.session.fix_sending import NoChatChosenError
+from space.session.fix_sending import ChatNotChosenRefused
 
 CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
 # Seed: what the board's file already keeps beside the switch, a stage's WIP limit.
@@ -139,7 +139,7 @@ with description("the chat chosen for messages") as self:
             DomainTier().close(self.world)
 
         with it("should refuse to send it"):
-            expect(lambda: self.world.FixSending.load().send(text="/actions-sketch stories-story-map")).to(raise_error(NoChatChosenError))
+            expect(lambda: self.world.FixSending.load().send(text="/actions-sketch stories-story-map")).to(raise_error(ChatNotChosenRefused))
 
     with context("that is chosen while a message is sent with Send directly off"):
         with before.all:
@@ -212,7 +212,7 @@ with description("a page's failure") as self:
             DomainTier().close(self.world)
 
         with it("should refuse to tell it"):
-            expect(lambda: self.world.FixSending.load().tell_failure(failure=PAGE_FAILURE, context=PAGE_CONTEXT, opened_from="")).to(raise_error(NoChatChosenError))
+            expect(lambda: self.world.FixSending.load().tell_failure(failure=PAGE_FAILURE, context=PAGE_CONTEXT, opened_from="")).to(raise_error(ChatNotChosenRefused))
 
 
 with description("a file a page shows in the chat") as self:

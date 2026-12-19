@@ -170,11 +170,13 @@ class Sessions:
         without opening it. A board command names its ticket's session this way, because it runs in whichever chat it
         is sent to, and that chat's open session can be another. The main session always exists, as ``named`` and
         ``switch`` treat it, so its own session.json path finds it before anything has written that file. A bare name,
-        such as ``checkout-flow``, finds the session ``named`` finds, as ``switch`` opens it by that name."""
+        such as ``checkout-flow``, finds the session ``named`` finds, as ``switch`` opens it by that name. A path from
+        the top is read in the main clone, whose ``.sessions`` keeps every session, so a page opened on a ticket's
+        worktree finds the same sessions as one opened on the main clone."""
         if self._is_bare_name(session_file):
             return self._by_name(session_file)
         named = Path(session_file)
-        found = named if named.is_absolute() else self.root / named
+        found = named if named.is_absolute() else self.folder.parent / named
         is_main = found.name == SESSION_FILE and found.parent.resolve() == self.folder_of(MAIN_SESSION_NAME).resolve()
         if not session_file or not (found.is_file() or is_main):
             raise SessionNotFoundError(session_file)

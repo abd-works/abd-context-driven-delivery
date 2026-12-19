@@ -70,6 +70,16 @@ with description("the sessions a page can open") as self:
         with it("should leave the ticket's session open in its worktree"):
             expect(self.home.sessions(self.worktree).open_session.name).to(equal("graph-fixes"))
 
+    # A page names its session by the session.json's path from the checkout's top, and a page opened on a ticket's
+    # worktree, such as the live lane's, names main's before anything has written it: the sessions are kept in the main
+    # clone's .sessions, so the path is read there, not in the worktree's (session listed-files answered HTTP 500).
+    with context("named by its session.json's path from a ticket's worktree"):
+        with it("should find main before anything has written its session.json"):
+            expect(self.home.sessions(self.worktree).with_file(".sessions/main/session.json").name).to(equal("main"))
+
+        with it("should find the ticket's session, kept in the main clone"):
+            expect(self.home.sessions(self.worktree).with_file(".sessions/graph-fixes/session.json").name).to(equal("graph-fixes"))
+
     with context("with main opened by one page, and a session of no worktree of its own by another, on the main clone"):
         with before.each:
             self.home.sessions(self.repo).create("loose")

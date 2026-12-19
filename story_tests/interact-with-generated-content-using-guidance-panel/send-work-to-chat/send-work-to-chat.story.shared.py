@@ -36,7 +36,7 @@ from space.kanban.session_board_examples import (
 )
 from space.kanban.story_test import SharedStories, expect_refused, refusal_of
 from harness.chat.chat import CHAT_GONE_SECONDS, Chat, ChatNotConnectedError
-from space.session.fix_sending import NoChatChosenError
+from space.session.fix_sending import ChatNotChosenRefused
 
 shared_stories = SharedStories("Send Work To Chat")
 
@@ -202,7 +202,7 @@ def _(s):
 
     @s.then("nothing is sent, and the guidance panel says Pick the chat to send to in the chat list first.")
     def _(world):
-        expect_refused(world.refusal, NoChatChosenError, "Pick the chat to send to in the chat list first.")
+        expect_refused(world.refusal, ChatNotChosenRefused, "Pick the chat to send to in the chat list first.")
         expect(messages_of(world, BILLING_CHAT) + messages_of(world, CHECKOUT_CHAT)).to(equal([]))
 
     @s.when("billing-chat checks in again")

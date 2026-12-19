@@ -2,7 +2,7 @@ import { CddNotReadError } from '@cdd/cdd-shared'
 import type { FixSending } from '@cdd/space/session/fix-sending'
 
 // What the page says when a message has no chat to go to, in the words FixSending refuses a send with
-// (space/session/fix_sending.py NoChatChosenError).
+// (space/session/fix_sending.py ChatNotChosenRefused).
 export const NO_CHAT_CHOSEN = 'Pick the chat to send to in the chat list first.'
 
 // The id of the chat chosen for every window's messages, as the guidance panel last read FixSending; empty while none is
