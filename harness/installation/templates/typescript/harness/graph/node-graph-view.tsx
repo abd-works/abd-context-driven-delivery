@@ -138,6 +138,7 @@ export function useDragEndedWhenGone(node: NodeData): void {
 
 // The drag and drop that move an entry's node through graph.batch, with the moves its generated client offers: dropped near an entry's top edge it goes
 // before that node (moveBefore), near its bottom edge after it, which is before the next node of its kind (moveBefore)
+// (a kind is what its practice declares, so an epic and a sub-epic are one kind)
 // or, when the entry is the last of its kind, last under the entry's parent (moveUnder), or, where the parent has no path
 // to move under, after the entry, the node's own move after it, one edit (moveAfter); dropped in the middle of an
 // entry of a type its practice lets it move under it goes there, last (moveUnder). Where the part of the entry it is
@@ -168,9 +169,12 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
     const edits = movedViews?.client(editing.api, draggedPlace.file, draggedPlace.read_path).edits;
     const moveBefore = edits?.moveBefore?.bind(edits);
     const moveAfter = edits?.moveAfter?.bind(edits);
-    const before = moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ edit: moveBefore(places.placeOf(other)), to: { before: other.node_id } }) : null;
+    // A node of the dragged one's kind, whatever type the graph gives it: an epic and a sub-epic are one kind, which its
+    // tools move before each other (card 6ca69e300aec: a sub-epic took no drop before or after an epic).
+    const ofItsKind = (other: NodeData | null | undefined): other is NodeData => !!other && !!movedViews && editing.views.ofType(other.type) === movedViews;
+    const before = moveBefore && ofItsKind(node) ? (other: NodeData): DropMove => ({ edit: moveBefore(places.placeOf(other)), to: { before: other.node_id } }) : null;
     const under = (parent: NodeData | null | undefined): DropMove | undefined => (movedViews?.moveUnder && parent?.path && movedViews.movableUnder.includes(parent.type) ? { edit: movedViews.moveUnder(draggedPlace, places.placeOf(parent)), to: { under: parent.node_id } } : undefined);
-    const next = around.next?.type === node.type ? around.next : null;
+    const next = ofItsKind(node) && ofItsKind(around.next) ? around.next : null;
     const afterIt = moveAfter && before ? { edit: moveAfter(places.placeOf(node)), to: { after: node.node_id } } : undefined;
     const last = before ? under(around.parent) ?? afterIt : undefined;
     return {
@@ -230,7 +234,8 @@ function moveSent(editing: NodeEditing, dragged: Dragged, move: DropMove): void 
 // and said nothing).
 function areaDropping(children: NodeData[], editing: NodeEditing, show: (drop: NodeDrop | null) => void): NodeDragging {
   const moveFor = (dragged: Dragged | null): DropMove | null => {
-    const first = dragged ? children.find((each) => each.type === dragged.type) : undefined;
+    const kind = dragged ? editing.views.ofType(dragged.type) : null;
+    const first = kind ? children.find((each) => editing.views.ofType(each.type) === kind) : undefined;
     const movedViews = dragged && first && first.node_id !== dragged.node_id ? editing.views.ofType(dragged.type) : null;
     const now = dragged && editing.sending.places.named(dragged);
     const edits = now && movedViews?.client(editing.api, now.file, now.read_path).edits;

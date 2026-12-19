@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { NodePlaces } from '@cdd/harness/graph/drawn-edits';
-import { cleanup, createEvent, fireEvent, render } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { STORIES_IN_THE_KNOWLEDGE_GRAPH } from '@practices/stories/web/knowledge_graph';
 import { ExplorerTrees } from '@cdd/harness/graph/explorer-trees';
@@ -143,5 +143,73 @@ describe('The Knowledge Graph tree, an epic dragged over an example, which its t
     dragged('dragStart', rowOf('One'));
     dragged('dragOver', rowOf('Two'), 0.9);
     expect([...rowOf('Two').classList].filter((each) => each.startsWith('is-drop'))).toEqual([]);
+  });
+});
+
+// Card 6ca69e300aec: a sub-epic dragged in the Knowledge Graph could only be dropped inside another, never before or after
+// a sibling, so sub-epics could not be put in order.
+describe('The Knowledge Graph tree, a sub-epic dragged over a sibling under its epic', () => {
+  afterEach(() => {
+    carried.clear();
+    cleanup();
+  });
+
+  function subEpic(name: string): ExplorerEntryData {
+    const entry = epic(name);
+    return { ...entry, node: { ...entry.node, type: 'SubEpic', type_label: 'Sub-epic', path: `top/${name.toLowerCase()}` } } as ExplorerEntryData;
+  }
+
+  async function shown() {
+    const top = { ...epic('Top'), children: ['One', 'Two', 'Three'].map(subEpic) } as ExplorerEntryData;
+    render(<PagelessGraphView trees={new ExplorerTrees([top])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} editing={EDITING} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Top' }));
+    await waitFor(() => expect(rowOf('One')).toBeTruthy());
+    dragged('dragStart', rowOf('One'));
+  }
+
+  it('should draw a line over the sibling near its top edge, to drop the sub-epic before it', async () => {
+    await shown();
+    dragged('dragOver', rowOf('Three'), 0.1);
+    expect(cues()).toEqual({ One: '', Two: '', Three: 'is-drop-before' });
+  });
+
+  it('should draw a line under the last sibling near its bottom edge, to drop the sub-epic after it', async () => {
+    await shown();
+    dragged('dragOver', rowOf('Three'), 0.9);
+    expect(cues()).toEqual({ One: '', Two: '', Three: 'is-drop-after' });
+  });
+});
+
+// An epic and a sub-epic are one kind of node, which the story map's tools move before each other (Epic.move_before
+// takes any epic), so a sub-epic dragged to the top of the map, or an epic into a list of sub-epics, goes before or after.
+describe('The Knowledge Graph tree, a sub-epic dragged over an epic at the top of the map', () => {
+  afterEach(() => {
+    carried.clear();
+    cleanup();
+  });
+
+  async function shown() {
+    const inner = { ...epic('Inner'), node: { ...epic('Inner').node, type: 'SubEpic', type_label: 'Sub-epic', path: 'two/inner' } } as ExplorerEntryData;
+    const two = { ...epic('Two'), children: [inner] } as ExplorerEntryData;
+    render(<PagelessGraphView trees={new ExplorerTrees([epic('One'), two])} loading={false} selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} editing={EDITING} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Two' }));
+    await waitFor(() => expect(rowOf('Inner')).toBeTruthy());
+    dragged('dragStart', rowOf('Inner'));
+  }
+
+  function cue(name: string): string {
+    return [...rowOf(name).classList].filter((each) => each.startsWith('is-drop')).join(' ');
+  }
+
+  it('should draw a line over the epic near its top edge, to put the sub-epic before it at the top of the map', async () => {
+    await shown();
+    dragged('dragOver', rowOf('One'), 0.1);
+    expect(cue('One')).toBe('is-drop-before');
+  });
+
+  it('should draw a line under the epic near its bottom edge, to put the sub-epic after it', async () => {
+    await shown();
+    dragged('dragOver', rowOf('One'), 0.9);
+    expect(cue('One')).toBe('is-drop-after');
   });
 });
