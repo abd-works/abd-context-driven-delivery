@@ -31,7 +31,7 @@
       "enabled": false
     },
     "ux": {
-      "enabled": true,
+      "enabled": false,
       "fidelities": {
         "ia": {
           "formats": [
@@ -85,7 +85,7 @@
     }
   },
   "guidance": {
-    "version": 263,
+    "version": 264,
     "stages": [],
     "chips": {
       "diagram": false,
