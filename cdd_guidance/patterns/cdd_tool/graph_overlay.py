@@ -23,6 +23,7 @@ from harness.graph.location import Location
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.saved_graph import NodeIdentity
 
+from cdd_guidance.patterns.cdd_tool.app_typing import AppTyping
 from cdd_guidance.patterns.cdd_tool.generated_typing import GeneratedTyping
 from cdd_guidance.patterns.cdd_tool.installer_typing import InstallerTyping
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -56,6 +57,7 @@ class CddToolOverlay(GraphOverlay):
         for node in dict.fromkeys([*read_now, *typing.held_refined("CddDomainClass")]):
             if typing.is_domain_class(node):
                 typing.domain_class(node)
+        typing.apps.read()
 
 
 class ToolTyping:
@@ -67,6 +69,7 @@ class ToolTyping:
         self.nodes = nodes
         self.installers = InstallerTyping(self)
         self.generated = GeneratedTyping(self)
+        self.apps = AppTyping(self)
 
     def held_refined(self, node_type: str) -> list[Node]:
         """The Clean Engineering node each node of node_type typed before refines, for a read of other files to type

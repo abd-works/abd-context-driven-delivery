@@ -96,6 +96,16 @@ _HARNESS = {
 }
 
 
+# The hand-written TypeScript beside a CDD tool: an app of panel/apps/ whose root makes the generated client, whose page
+# draws the generated view and whose server runs the generated routes, and a class that sub-types the generated client.
+_HAND_WRITTEN = {
+    "panel/apps/shop_app/shop-root.ts": "import { ShelfClientGenerated } from '@cdd/store/shop/shelf'\n\nexport class ShopRoot {\n  shelf(api: string): ShelfClientGenerated {\n    return ShelfClientGenerated.named(api, 'front')\n  }\n}\n",
+    "panel/apps/shop_app/shop-page.tsx": "import { ShelfViewGenerated } from '@cdd/store/shop/shelf-views'\n\nexport function ShopPage(props: { client: string }) {\n  return <ShelfViewGenerated client={props.client} />\n}\n",
+    "panel/apps/shop_app/server.ts": "import { shelfRoutes } from '@cdd/store/shop/shelf'\n\nexport const routes = [...shelfRoutes]\n\nexport async function answer(route: { run: (request: string) => Promise<string> }, request: string): Promise<string> {\n  return route.run(request)\n}\n",
+    "store/shop/shelf-client.ts": "import { ShelfClientGenerated } from '@cdd/store/shop/shelf'\n\nexport class ShelfClient extends ShelfClientGenerated {\n  count(): number {\n    return 1\n  }\n}\n",
+}
+
+
 def _typed(fixture: RuleFixture, node_type: str) -> list:
     """The nodes of node_type the overlay put on the fixture's Clean Engineering part of the graph."""
     return fixture.practice.reading.in_graph.nodes(node_type)
@@ -390,6 +400,51 @@ with description("the CDD tool overlay reading a package of annotated classes") 
 
         with it("should generate nothing for a domain class not annotated @language_adapter"):
             expect(_far_ends(self.installed, "generates", _named(self.installed, "CddDomainClass", "Counter"))).to(equal([]))
+
+    with context("beside hand-written TypeScript that imports its generated TypeScript"):
+        with before.all:
+            files = {"store/__init__.py": "", "store/shop/__init__.py": "", "store/shop/shelf.py": _SHELF, **_HAND_WRITTEN}
+            self.apps = RuleFixture(CleanEngineering, files)
+            graph = self.apps.practice.reading.graph
+            graph.applied_patterns.apply(["cdd_tool"])
+            graph.applied_patterns.graph_overlays[0].read(graph)
+
+        with it("should type a class that sub-types the generated client as a hand-written client under it"):
+            client = _named(self.apps, "CddGeneratedClient", "ShelfClientGenerated")
+            expect(_far_ends(self.apps, "extendedBy", client)).to(equal(["ShelfClient"]))
+
+        with it("should link the hand-written client to the generated client as its base class"):
+            expect(_far_ends(self.apps, "baseClass", _named(self.apps, "CddHandWrittenClient", "ShelfClient"))).to(equal(["ShelfClientGenerated"]))
+
+        with it("should say the hand-written client is not generated"):
+            expect(_named(self.apps, "CddHandWrittenClient", "ShelfClient").get_fact("isGenerated")).to(equal(False))
+
+        with it("should type the folder of panel/apps as an app, a root of its own"):
+            app = _named(self.apps, "CddApp", "panel.apps.shop_app")
+            expect(self.apps.practice.reading.graph.edges.direct_parent(app)).to(be_none)
+
+        with it("should place under the app the root that makes the generated client"):
+            expect(_far_ends(self.apps, "root", _named(self.apps, "CddApp", "panel.apps.shop_app"))).to(equal(["ShopRoot"]))
+
+        with it("should link the root to the generated client it instantiates"):
+            expect(_far_ends(self.apps, "instantiates", _named(self.apps, "CddAppRoot", "ShopRoot"))).to(equal(["ShelfClientGenerated"]))
+
+        with it("should place under the app the page that draws the generated view"):
+            expect(_far_ends(self.apps, "page", _named(self.apps, "CddApp", "panel.apps.shop_app"))).to(equal(["ShopPage"]))
+
+        with it("should link the page to the generated view it draws, and the view back to it"):
+            page = _named(self.apps, "CddAppPage", "ShopPage")
+            view = _named(self.apps, "CddGeneratedView", "ShelfViewGenerated")
+            expect((_far_ends(self.apps, "draws", page), _far_ends(self.apps, "drawnBy", view))).to(equal((["ShelfViewGenerated"], ["ShopPage"])))
+
+        with it("should place under the app the server function that runs a route"):
+            expect(_far_ends(self.apps, "server", _named(self.apps, "CddApp", "panel.apps.shop_app"))).to(equal(["answer"]))
+
+        with it("should link the server to the generated routes its file imports"):
+            expect(_far_ends(self.apps, "serves", _named(self.apps, "CddAppServer", "answer"))).to(equal(["shelfRoutes"]))
+
+        with it("should leave no two nodes at one path"):
+            expect(self.apps.practice.reading.in_graph.duplicate_paths()).to(equal({}))
 
     with context("that holds no class annotated @agent_toolset"):
         with before.all:
