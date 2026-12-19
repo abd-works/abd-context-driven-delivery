@@ -15,7 +15,8 @@
         },
         "scenarios": {
           "formats": [
-            "markdown"
+            "markdown",
+            "python"
           ]
         },
         "acceptance_tests": {
@@ -35,13 +36,13 @@
       "fidelities": {
         "ia": {
           "formats": [
-            "json",
-            "markdown"
+            "json"
           ]
         },
         "mockup": {
           "formats": [
-            "claude_artifact"
+            "claude_artifact",
+            "html"
           ]
         },
         "front_end_code": {
@@ -58,15 +59,14 @@
         "modules": {
           "formats": [
             "drawio",
-            "claude_artifact",
-            "markdown"
+            "claude_artifact"
           ]
         },
         "model": {
           "formats": [
             "drawio",
             "claude_artifact",
-            "markdown"
+            "python"
           ],
           "drawn_from": ""
         },
@@ -84,7 +84,7 @@
     }
   },
   "guidance": {
-    "version": 229,
+    "version": 230,
     "stages": [
       "discovery",
       "specification",
@@ -92,8 +92,8 @@
     ],
     "chips": {
       "diagram": false,
-      "markdown": true,
-      "code": false
+      "markdown": false,
+      "code": true
     },
     "files_shown": "session",
     "rules_on": [
