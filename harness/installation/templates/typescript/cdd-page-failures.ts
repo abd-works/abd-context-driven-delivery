@@ -164,10 +164,82 @@ export class ChatToldFailures {
   }
 }
 
-// One failure a page's failure list shows, how many times the page met it while it showed, when the page first met it
-// among every failure of the page (metNext), and the stage the chat reports of its fix: '' until the chat reports one,
+// The most failures a failure list keeps, the latest; a failure whose words change each time, such as one naming a count
+// or an id, would otherwise fill the list.
+export const MOST_FAILURES_SHOWN = 20
+
+// The most times a failure's line counts it met; a read every few seconds meets a lasting failure without end, and a
+// count past this tells the person nothing more, so the list is not drawn again for it.
+export const MOST_REPEATS_COUNTED = 99
+
+let metSoFar = 0
+
+// The place of a failure just met among every failure the page met, in whichever of its lists, so the error icon takes
+// the colour of the newest of them all.
+export function metNext(): number {
+  metSoFar += 1
+  return metSoFar
+}
+
+// What every failure a list shows holds: what failed, how many times the page met it while it showed, and when the page
+// first met it among every failure of the page (metNext).
+export type FailureMet = { failure: string; count: number; met: number }
+
+// Where a list keeps the failures it shows: a page that draws them from a store of its own keeps them there.
+export type FailuresKept<Shown extends FailureMet> = { kept: () => Shown[]; keep: (failures: Shown[]) => void }
+
+// The failures a page shows until the person takes them off: a failure met again while it shows is counted on its line,
+// up to MOST_REPEATS_COUNTED, and never shown twice; the list keeps the latest MOST_FAILURES_SHOWN and says which it
+// dropped, so the page forgets what it did for them. Every failure list of a page is one of these, each line holding
+// what its page adds to a failure (Shown), such as the Files pane's Fix with causes.
+export class FailuresShown<Shown extends FailureMet> {
+  constructor(
+    private readonly where: FailuresKept<Shown>,
+    private readonly dropped: (failure: string) => void = () => undefined,
+  ) {}
+
+  get shown(): Shown[] {
+    return this.where.kept()
+  }
+
+  find(failure: string): Shown | undefined {
+    return this.shown.find(shown => shown.failure === failure)
+  }
+
+  // Whether failure is new to the list: one already shown is counted again on its line; a new one is made by made from
+  // what every line holds.
+  show(failure: string, made: (met: FailureMet) => Shown): boolean {
+    const met = this.find(failure)
+    if (met) {
+      if (met.count < MOST_REPEATS_COUNTED) this.changed(failure, { count: met.count + 1 } as Partial<Shown>)
+      return false
+    }
+    const kept = [...this.shown, made({ failure, count: 1, met: metNext() })]
+    kept.slice(0, -MOST_FAILURES_SHOWN).forEach(gone => this.dropped(gone.failure))
+    this.where.keep(kept.slice(-MOST_FAILURES_SHOWN))
+    return true
+  }
+
+  // What changed on failure's line, when it shows.
+  changed(failure: string, change: Partial<Shown>): void {
+    if (!this.find(failure)) return
+    this.where.keep(this.shown.map(shown => (shown.failure === failure ? { ...shown, ...change } : shown)))
+  }
+
+  // The person took failure off the list.
+  dismiss(failure: string): void {
+    this.takeOff(shown => shown.failure === failure)
+  }
+
+  // Takes off every failure isGone says, such as what the page said before of a file it read again.
+  takeOff(isGone: (shown: Shown) => boolean): void {
+    if (this.shown.some(isGone)) this.where.keep(this.shown.filter(shown => !isGone(shown)))
+  }
+}
+
+// One failure a page's failure list shows, and the stage the chat reports of its fix: '' until the chat reports one,
 // then fixing, fixed, reload or reinstall.
-export type ShownPageFailure = { failure: string; count: number; met: number; fixStage: string }
+export type ShownPageFailure = FailureMet & { fixStage: string }
 
 // What a page gives its failure list (PageFailureList).
 export type PageFailureListing = {
@@ -175,12 +247,6 @@ export type PageFailureListing = {
   api: CddApi
   // The chat whose ?chat= link opened the page, none for a page opened otherwise.
   openedFrom: string
-  // When the page met a failure among every failure it met, the same count its other failure lists take theirs from.
-  metNext: () => number
-  // The most failures the list keeps: the latest ones.
-  mostShown: number
-  // The most times the list counts one failure met.
-  mostRepeatsCounted: number
 }
 
 type FailuresListener = (failures: ShownPageFailure[]) => void
@@ -190,9 +256,10 @@ type FailuresListener = (failures: ShownPageFailure[]) => void
 // so the person can have the chat fix it. A failure met again while it shows, as a progress read every few hundred
 // milliseconds meets it, is counted on its line and not sent again; once the person takes it off, or the list drops it
 // for newer ones, meeting it again shows it and sends it again, since a fault that comes back is still broken. The list
-// keeps the latest mostShown.
+// keeps the latest MOST_FAILURES_SHOWN (FailuresShown).
 export class PageFailureList {
   private failures: ShownPageFailure[] = []
+  private readonly list: FailuresShown<ShownPageFailure>
   private readonly chat: ChatToldFailures
   private readonly listeners = new Set<FailuresListener>()
   private readonly dismissedFollowers = new Set<(failure: string) => void>()
@@ -201,7 +268,8 @@ export class PageFailureList {
   // click to see error list").
   private listOpen = false
 
-  constructor(private readonly listing: PageFailureListing) {
+  constructor(listing: PageFailureListing) {
+    this.list = new FailuresShown({ kept: () => this.failures, keep: failures => this.change(failures) }, dropped => this.chat.forgetTold(dropped))
     this.chat = new ChatToldFailures({
       openedFrom: listing.openedFrom,
       apiTelling: () => listing.api,
@@ -252,7 +320,7 @@ export class PageFailureList {
   // The person took failure off the failure list.
   dismiss(failure: string): void {
     this.chat.forgetTold(failure)
-    this.change(this.failures.filter(shown => shown.failure !== failure))
+    this.list.dismiss(failure)
     this.dismissedFollowers.forEach(follower => follower(failure))
   }
 
@@ -264,23 +332,13 @@ export class PageFailureList {
   }
 
   private show(failure: string): void {
-    const met = this.failures.find(shown => shown.failure === failure)
-    if (met) return this.countAgain(met)
-    const kept = [...this.failures, { failure, count: 1, met: this.listing.metNext(), fixStage: '' }]
-    kept.slice(0, -this.listing.mostShown).forEach(dropped => this.chat.forgetTold(dropped.failure))
-    this.change(kept.slice(-this.listing.mostShown))
-  }
-
-  private countAgain(met: ShownPageFailure): void {
-    if (met.count >= this.listing.mostRepeatsCounted) return
-    this.change(this.failures.map(shown => (shown === met ? { ...shown, count: shown.count + 1 } : shown)))
+    this.list.show(failure, met => ({ ...met, fixStage: '' }))
   }
 
   // Each stage the chat reports of its fix of a failure the page shows, drawn on its line and, while it is the newest
   // failure, on the error icon.
   private fixReported(fix: FailureFixData): void {
-    if (!this.failures.some(shown => shown.failure === fix.failure)) return
-    this.change(this.failures.map(shown => (shown.failure === fix.failure ? { ...shown, fixStage: fix.state } : shown)))
+    this.list.changed(fix.failure, { fixStage: fix.state })
   }
 
   private change(failures: ShownPageFailure[]): void {

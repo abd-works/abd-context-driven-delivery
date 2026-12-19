@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ChatToldFailures, PageFailureList, type PageFailureListing } from '@cdd/cdd-page-failures';
+import { ChatToldFailures, FailuresShown, MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED, PageFailureList, type FailureMet, type PageFailureListing } from '@cdd/cdd-page-failures';
 import { chatOfPage, type CddApi } from '@cdd/cdd-shared';
 
 // Card b4ff53a63098, step 14: every page held the failures it tells the chat of by extending ChatToldFailures, the
@@ -38,9 +38,8 @@ class FakePageServer implements CddApi {
   }
 }
 
-// The limits the guidance page gives its failure list, small so an example reaches them.
-let met = 0;
-const listing = (api: CddApi, openedFrom = 'chat-1'): PageFailureListing => ({ api, openedFrom, metNext: () => ++met, mostShown: 3, mostRepeatsCounted: 4 });
+// What a page gives its failure list: its way to the server and the chat that opened it; the list holds its own limits.
+const listing = (api: CddApi, openedFrom = 'chat-1'): PageFailureListing => ({ api, openedFrom });
 
 const said = (failures: PageFailureList): string[] => failures.shown.map((shown) => shown.failure);
 const counted = (failures: PageFailureList) => failures.shown.map(({ failure, count }) => ({ failure, count }));
@@ -214,12 +213,12 @@ describe('the failure list of a page', () => {
       describe('more often than the list counts', () => {
         function metPastTheCount(): PageFailureList {
           const failures = new PageFailureList(listing(new FakePageServer()));
-          Array.from({ length: 5 }).forEach(() => failures.fail(DIAGNOSIS, CONTEXT));
+          Array.from({ length: MOST_REPEATS_COUNTED + 1 }).forEach(() => failures.fail(DIAGNOSIS, CONTEXT));
           return failures;
         }
 
         it('should stop counting at the most the list counts', () => {
-          expect(counted(metPastTheCount())).toEqual([{ failure: DIAGNOSIS, count: 4 }]);
+          expect(counted(metPastTheCount())).toEqual([{ failure: DIAGNOSIS, count: MOST_REPEATS_COUNTED }]);
         });
 
         it('should not change the list once the count stopped', () => {
@@ -262,7 +261,7 @@ describe('the failure list of a page', () => {
     describe('that meets more failures than the list holds', () => {
       it('should keep the latest ones', () => {
         const failures = new PageFailureList(listing(new FakePageServer()));
-        const metFailures = Array.from({ length: 5 }, (_, each) => `Reading the progress failed: attempt ${each}`);
+        const metFailures = Array.from({ length: MOST_FAILURES_SHOWN + 2 }, (_, each) => `Reading the progress failed: attempt ${each}`);
         metFailures.forEach((failure) => failures.fail(failure, 'Reading the progress'));
         expect(said(failures)).toEqual(metFailures.slice(2));
       });
@@ -271,7 +270,7 @@ describe('the failure list of a page', () => {
         const server = new FakePageServer();
         server.isChatTaking = true;
         const failures = new PageFailureList(listing(server));
-        Array.from({ length: 4 }, (_, each) => `attempt ${each}`).forEach((failure) => failures.fail(failure, 'Reading the progress'));
+        Array.from({ length: MOST_FAILURES_SHOWN + 1 }, (_, each) => `attempt ${each}`).forEach((failure) => failures.fail(failure, 'Reading the progress'));
         await answered();
         failures.fail('attempt 0', 'Reading the progress');
         await answered();
@@ -344,5 +343,52 @@ describe('the failure list of a page', () => {
       new PageFailureList(listing(server, '')).fail(DIAGNOSIS, CONTEXT);
       expect(server.sent()).toEqual([{ failure: DIAGNOSIS, context: CONTEXT, opened_from: '' }]);
     });
+  });
+});
+
+// Card 48669ed1404d: the Files pane's failure list listed, counted, limited and dismissed its failures again beside the
+// base's, and the base's list took its limits from that app file. The listing is the base's, kept where the page says.
+describe('a list of failures a page keeps in its own store', () => {
+  type Kept = FailureMet & { context: string };
+
+  function keptIn() {
+    const store = { kept: [] as Kept[] };
+    const dropped: string[] = [];
+    const list = new FailuresShown<Kept>({ kept: () => store.kept, keep: (failures) => void (store.kept = failures) }, (failure) => dropped.push(failure));
+    return { store, dropped, list };
+  }
+
+  it('should keep each failure it shows in the store, with what the page adds to it', () => {
+    const { store, list } = keptIn();
+    list.show(DIAGNOSIS, (counts) => ({ ...counts, context: CONTEXT }));
+    expect(store.kept.map(({ failure, count, context }) => ({ failure, count, context }))).toEqual([{ failure: DIAGNOSIS, count: 1, context: CONTEXT }]);
+  });
+
+  it('should count a failure met again on its line, and answer that it is not new', () => {
+    const { store, list } = keptIn();
+    list.show(DIAGNOSIS, (counts) => ({ ...counts, context: CONTEXT }));
+    expect([list.show(DIAGNOSIS, (counts) => ({ ...counts, context: CONTEXT })), store.kept.map((shown) => shown.count)]).toEqual([false, [2]]);
+  });
+
+  it('should keep the latest it holds room for, and say which it dropped', () => {
+    const { store, dropped, list } = keptIn();
+    const metFailures = Array.from({ length: MOST_FAILURES_SHOWN + 1 }, (_, each) => `attempt ${each}`);
+    metFailures.forEach((failure) => list.show(failure, (counts) => ({ ...counts, context: CONTEXT })));
+    expect([store.kept.map((shown) => shown.failure), dropped]).toEqual([metFailures.slice(1), ['attempt 0']]);
+  });
+
+  it('should take a failure off when the person dismisses it', () => {
+    const { store, list } = keptIn();
+    list.show(DIAGNOSIS, (counts) => ({ ...counts, context: CONTEXT }));
+    list.dismiss(DIAGNOSIS);
+    expect(store.kept).toEqual([]);
+  });
+
+  it('should give every failure a later place than the one met before it, in whichever list it is', () => {
+    const { store, list } = keptIn();
+    const page = new PageFailureList(listing(new FakePageServer()));
+    list.show('first', (counts) => ({ ...counts, context: CONTEXT }));
+    page.fail('second', CONTEXT);
+    expect(page.shown[0]!.met).toBeGreaterThan(store.kept[0]!.met);
   });
 });

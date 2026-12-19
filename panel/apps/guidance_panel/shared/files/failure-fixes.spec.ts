@@ -3,13 +3,12 @@
 // story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-error-to-chat-to-fix.story.ui_e2e_spec.py.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { FIX_READ_MS } from '@cdd/cdd-page-failures'
+import { FIX_READ_MS, MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED } from '@cdd/cdd-page-failures'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { SessionFileData } from '@cdd/space/session/session'
 
-import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED } from './failure-fixes'
 import { FilesNotices } from './files-notices'
 import { FilesStore } from './files-state'
 

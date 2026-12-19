@@ -1,5 +1,5 @@
 import type { CddApi } from '@cdd/cdd-shared'
-import { FailureFixWatch, reasonOf, type FailureFixData } from '@cdd/cdd-page-failures'
+import { FailureFixWatch, FailuresShown, reasonOf, type FailureFixData, type FailureMet } from '@cdd/cdd-page-failures'
 import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { SessionFileData } from '@cdd/space/session/session'
 import { FailureClientGenerated, type FailureData } from '@cdd/tools/error_display/failure'
@@ -10,33 +10,11 @@ import type { FilesStore } from './files-state'
 // failure.describe takes; a failure of none of these names no kind.
 export type FailureKindName = '' | 'file_display' | 'missing_link' | 'graph_view' | 'render' | 'generate' | 'session_workpath'
 
-// The most failures a failure list keeps, the latest; a failure whose words change each time, such as one naming a count
-// or an id, would otherwise fill the failure pane.
-export const MOST_FAILURES_SHOWN = 20
-
-// The most times a failure's line counts it met; a read every few seconds meets a lasting failure without end, and a
-// count past this tells the person nothing more, so the pane is not drawn again for it.
-export const MOST_REPEATS_COUNTED = 99
-
-let metSoFar = 0
-
-// The place of a failure just met among every failure the page met, its own and its files', so the error icon takes the
-// colour of the newest of them all whichever list holds it.
-export function metNext(): number {
-  metSoFar += 1
-  return metSoFar
-}
-
 // A failure the page shows with its Fix button: what failed, the context it failed in and its kind, as the page met it;
 // once Fix is pressed, Python's description of it, with the most common causes of its kind and the command sent to the
 // chat; how far sending it has come, with why it did not get there; and, once sent, the stage the chat reports of its
 // fix: fixing with the root cause it found, then fixed, reload or reinstall.
-export type ShownFailure = {
-  failure: string
-  // How many times the page met the failure while it showed.
-  count: number
-  // When the page first met it among every failure of the page (metNext).
-  met: number
+export type ShownFailure = FailureMet & {
   context: string
   kind: FailureKindName
   // Whether the page's problem line already says what failed, so the band does not say it a second time.
@@ -49,33 +27,27 @@ export type ShownFailure = {
   reported: FailureFixData | null
 }
 
-// The failures the page shows until a person dismisses them, each with Fix. Fix asks Python for the failure's most
-// common causes (failure.describe), shows them, and sends the chat chosen for messages the command Python answered with,
-// which has the chat fix the failure with those causes to check first: straight to the chat, or into its prompt to edit
-// and send, as Send directly says (FixSending.send). The page decides none of the rest. A failure met again while it
-// shows is counted on its line; once a person takes it off, meeting it again shows it again, since a fault that comes
-// back is still broken. The list keeps the latest MOST_FAILURES_SHOWN.
+// The Files pane's failures, each with Fix: the base's list (FailuresShown) shows, counts, limits and takes them off,
+// kept in the pane's store, and this adds what the base lacks. Fix asks Python for the failure's most common causes
+// (failure.describe), shows them, and sends the chat chosen for messages the command Python answered with, which has the
+// chat fix the failure with those causes to check first: straight to the chat, or into its prompt to edit and send, as
+// Send directly says (FixSending.send). The page decides none of the rest.
 export class FailureFixes {
   // How far the chat's fix of each failure sent to it has come, read until the chat reports it done.
   private readonly watches = new Map<string, FailureFixWatch>()
+  private readonly list: FailuresShown<ShownFailure>
 
   constructor(
     private readonly store: FilesStore,
     private readonly api: CddApi,
     private readonly fixSending: FixSendingClientGenerated,
-  ) {}
+  ) {
+    this.list = new FailuresShown({ kept: () => store.state.failures, keep: failures => store.change(() => ({ failures })) }, dropped => this.stopWatching(dropped))
+  }
 
   // Whether failure is new to the list: one already shown is counted again on its line, never shown twice.
   show(failure: string, context: string, kind: FailureKindName = '', isOnProblemLine = false, isFixable = true): boolean {
-    const shown = this.store.state.failures.find(each => each.failure === failure)
-    if (shown) {
-      if (shown.count < MOST_REPEATS_COUNTED) this.changed(failure, { count: shown.count + 1 })
-      return false
-    }
-    const kept = [...this.store.state.failures, { failure, context, kind, isOnProblemLine, isFixable, count: 1, met: metNext(), described: null, fix: 'not_asked' as const, note: '', reported: null }]
-    kept.slice(0, -MOST_FAILURES_SHOWN).forEach(dropped => this.stopWatching(dropped.failure))
-    this.store.change(() => ({ failures: kept.slice(-MOST_FAILURES_SHOWN) }))
-    return true
+    return this.list.show(failure, met => ({ ...met, context, kind, isOnProblemLine, isFixable, described: null, fix: 'not_asked', note: '', reported: null }))
   }
 
   // The links of the open file that lead to a file or a heading that is not there, as one failure, which says each;
@@ -86,8 +58,7 @@ export class FailureFixes {
     const missing = file.callouts.map(callout => callout.missing).filter(Boolean)
     const links = missing.length === 1 ? 'a link that leads nowhere' : `${missing.length} links that lead nowhere`
     const failure = `${file.path} has ${links}: ${missing.join('; ')}`
-    const isSaidBefore = (shown: ShownFailure) => shown.kind === 'missing_link' && shown.context === context && shown.failure !== failure
-    if (this.store.state.failures.some(isSaidBefore)) this.store.change(state => ({ failures: state.failures.filter(shown => !isSaidBefore(shown)) }))
+    this.list.takeOff(shown => shown.kind === 'missing_link' && shown.context === context && shown.failure !== failure)
     if (missing.length) this.show(failure, context, 'missing_link')
   }
 
@@ -105,12 +76,12 @@ export class FailureFixes {
   // The person took failure off the page; the page forgets it, so meeting it again shows it again.
   dismiss(failure: string): void {
     this.stopWatching(failure)
-    this.store.change(state => ({ failures: state.failures.filter(shown => shown.failure !== failure) }))
+    this.list.dismiss(failure)
   }
 
   // A second press while the first is on its way sends nothing more.
   async fix(failure: string): Promise<void> {
-    const shown = this.store.state.failures.find(each => each.failure === failure)
+    const shown = this.list.find(failure)
     if (!shown || shown.fix === 'asking') return
     this.changed(failure, { fix: 'asking', note: '' })
     try {
@@ -137,6 +108,6 @@ export class FailureFixes {
   }
 
   private changed(failure: string, change: Partial<ShownFailure>): void {
-    this.store.change(state => ({ failures: state.failures.map(shown => (shown.failure === failure ? { ...shown, ...change } : shown)) }))
+    this.list.changed(failure, change)
   }
 }
