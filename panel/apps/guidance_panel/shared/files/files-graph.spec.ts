@@ -602,7 +602,8 @@ describe("Share The Knowledge Graph's Tree", () => {
       await settled()
       page.tree.wantChecked()
       await settled()
-      void page.graph.sending.sent(trees => trees, () => new Promise(() => {}))
+      // An edit the server never answers fails after EDIT_ANSWER_WAIT_MS, which this example does not wait for.
+      page.graph.sending.sent(trees => trees, () => new Promise(() => {})).catch(() => undefined)
       stop()
       joined.leave()
       expect([page.state.graph.saving.state, said.some(saving => saving.state === 'saving')]).toEqual(['saving', false])

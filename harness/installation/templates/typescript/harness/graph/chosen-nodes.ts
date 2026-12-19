@@ -18,9 +18,14 @@ export const OPEN_PARTS = 10;
 // Lines of a file, as the session answers a node's lines in it (its Range).
 export type LinesOfFile = { path: string; start_line: number; end_line: number; content: string; anchor: string };
 
+// Where a node stands: its practice and the path its tools name it by, as the change log tells an edit of it.
+export type NodePlace = { practice: string; path: string };
+
 // A node as a pane hands it over when it is pressed: its id and name, the rules it runs, the one pressed under it, if
-// any, and the node as the pane holds it, which the Node Editor edits; a pane that holds no more than its id leaves it out.
-export type PressedNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule?: string; node?: NodeData };
+// any, and the node as the pane holds it, which the Node Editor edits; a pane that holds no more than its id leaves it out,
+// and gives where the node stands (place) when it knows, by which the node is followed when the graph no longer holds its
+// id, as when a rename of it lands as it is pressed (card db4eb3ba1918).
+export type PressedNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule?: string; node?: NodeData; place?: NodePlace };
 
 // The node a tree hands over when one of its entries is pressed: the node as the tree holds it, with the rules the graph
 // sent with it and, when a rule under it was pressed, that rule. Every pane that draws a tree hands it over the same way.
@@ -30,16 +35,18 @@ export function pressedOf(node: NodeData, rules: RuleOnNodeData[], rule?: string
 }
 
 // A node chosen, one part of what the page shows for it: its id, name and rules, the rule chosen on it, the file the
-// part shows (named from the project), the path its tools name it by, its source as the graph answered it, the file as
-// the page reads it for its comments and links (File, the session's), whether that read is out, and why it does not show.
-export type ChosenNode<File> = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule: string; path: string; nodePath: string; source: NodeSourceData | null; file: File | null; isReadingFile: boolean; note: string };
+// part shows (named from the project), its practice and the path its tools name it by, by which it is followed, its
+// source as the graph answered it, the file as the page reads it for its comments and links (File, the session's),
+// whether that read is out, and why it does not show.
+export type ChosenNode<File> = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule: string; path: string; practice: string; nodePath: string; source: NodeSourceData | null; file: File | null; isReadingFile: boolean; note: string };
 
 // A node pressed in a pane: its id, and the path its tools name it by, empty when the pane handed over no more than its
 // id, so a node removed above it leaves the pane's marks (nodeRemoved).
 export type PressedPlace = { nodeId: string; nodePath: string };
 
-// The node the Node Editor edits: its id and name, and the node as the graph answered it, none until it is read.
-export type EditedNode = { nodeId: string; name: string; node: NodeData | null };
+// The node the Node Editor edits: its id and name, the node as the graph answered it, none until it is read, and, until
+// then, where the pane that pressed it said it stands, by which it is followed.
+export type EditedNode = { nodeId: string; name: string; node: NodeData | null; place: NodePlace | null };
 
 // What the base keeps of the chosen nodes in the page's one store: the nodes, the one edited, the nodes pressed in each
 // pane by the id it joins the project's windows with, and the parts collapsed to their names (partKeyOf).
@@ -86,7 +93,13 @@ export interface ChosenNodesPage<File> {
 // What tells one part of a node from another: a folder's node shows one part for each file.
 export const partKeyOf = (node: { nodeId: string; path: string }): string => `${node.nodeId}\n${node.path}`;
 
-const started = <File>({ nodeId, name, rules, rule = '', node }: PressedNode): ChosenNode<File> => ({ nodeId, name, rules, rule, path: '', nodePath: node?.path ?? '', source: null, file: null, isReadingFile: true, note: '' });
+const placeOf = ({ node, place }: PressedNode): NodePlace | null => (node ? { practice: node.practice, path: node.path } : place ?? null);
+
+const started = <File>(pressed: PressedNode): ChosenNode<File> => {
+  const { nodeId, name, rules, rule = '' } = pressed;
+  const { practice, path } = placeOf(pressed) ?? { practice: '', path: '' };
+  return { nodeId, name, rules, rule, path: '', practice, nodePath: path, source: null, file: null, isReadingFile: true, note: '' };
+};
 
 // Lines of a file a folder's node covers, as a source of that node.
 const sourceOfRange = <File>(node: ChosenNode<File>, range: LinesOfFile): NodeSourceData => ({
@@ -206,7 +219,7 @@ export class ChosenNodes<File> {
   // A node pressed in pane, alone or, with also, after those pressed there before, each once: what the pane marks now.
   press(pane: string, pressed: PressedNode, also = false): PressedPlace[] {
     const before = also ? this.pressedIn(pane).filter((place) => place.nodeId !== pressed.nodeId) : [];
-    const places = [...before, { nodeId: pressed.nodeId, nodePath: pressed.node?.path ?? '' }];
+    const places = [...before, { nodeId: pressed.nodeId, nodePath: placeOf(pressed)?.path ?? '' }];
     this.page.store.change(({ pressed: inPanes }) => ({ pressed: { ...inPanes, [pane]: places } }));
     return places;
   }
@@ -218,13 +231,16 @@ export class ChosenNodes<File> {
   }
 
   // The node pressed becomes the one the Node Editor edits. A pane that handed over no more than its id leaves the node
-  // to be read from the graph; one the graph no longer holds by that id, as when it was renamed as it was pressed, is let
-  // go, so the Node Editor never says it is reading it for ever (card db4eb3ba1918). The node edited already, pressed
-  // again by its id alone, as a double-click in the Story UI presses it twice, is kept as it is, never read again: a
-  // rename made as it was pressed has the read find it at a path that is gone, while the edits followed take it there.
-  chooseToEdit({ nodeId, name, node }: PressedNode): void {
+  // to be read from the graph; one the graph no longer holds by that id is read where the pane said it stands, and,
+  // when the graph holds it there no more either, as when a rename of it landed as it was pressed, followed from there
+  // by the edit the change log tells (card db4eb3ba1918). One pressed with no place is let go, so the Node Editor never
+  // says it is reading it for ever. The node edited already, pressed again by its id alone, as a double-click in the
+  // Story UI presses it twice, is kept as it is, never read again: a rename made as it was pressed has the read find it
+  // at a path that is gone, while the edits followed take it there.
+  chooseToEdit(pressed: PressedNode): void {
+    const { nodeId, name, node } = pressed;
     if (!node && this.edited?.nodeId === nodeId && this.edited.node) return;
-    this.page.store.change(() => ({ edited: { nodeId, name, node: node ?? null } }));
+    this.page.store.change(() => ({ edited: { nodeId, name, node: node ?? null, place: node ? null : placeOf(pressed) } }));
     if (!node) void this.#readToEdit(nodeId);
   }
 
@@ -239,8 +255,8 @@ export class ChosenNodes<File> {
   nodeChanged(nodeId: string, node: NodeData): void {
     const now = (place: PressedPlace): PressedPlace => (place.nodeId === nodeId ? { ...place, nodeId: node.node_id } : place);
     this.page.store.change(({ edited, nodes, pressed }) => ({
-      edited: edited?.nodeId === nodeId ? { nodeId: node.node_id, name: node.name, node } : edited,
-      nodes: nodes.map((each) => (each.nodeId === nodeId ? { ...each, nodeId: node.node_id, name: node.name } : each)),
+      edited: edited?.nodeId === nodeId ? { nodeId: node.node_id, name: node.name, node, place: null } : edited,
+      nodes: nodes.map((each) => (each.nodeId === nodeId ? { ...each, nodeId: node.node_id, name: node.name, practice: node.practice } : each)),
       pressed: Object.fromEntries(Object.entries(pressed).map(([window, places]) => [window, places.map(now)])),
     }));
   }
@@ -253,7 +269,7 @@ export class ChosenNodes<File> {
     const gone = removed.path && places.pathNow(removed.path);
     const isGone = (nodeId: string, path = '') => nodeId === removed.node_id || (!!gone && !!path && places.pathNow(path).startsWith(`${gone}/`));
     this.page.store.change(({ edited, nodes, pressed }) => ({
-      edited: edited && isGone(edited.nodeId, edited.node?.path) ? null : edited,
+      edited: edited && isGone(edited.nodeId, edited.node?.path ?? edited.place?.path) ? null : edited,
       nodes: nodes.filter((each) => !isGone(each.nodeId, each.nodePath)),
       pressed: Object.fromEntries(Object.entries(pressed).map(([window, held]) => [window, held.filter((place) => !isGone(place.nodeId, place.nodePath))])),
     }));
@@ -265,18 +281,26 @@ export class ChosenNodes<File> {
   // again, when the change log could not say every edit, each is looked for where it stands too, and let go when the
   // graph holds it there no more, so none is read again at a path that is gone (card db4eb3ba1918).
   async followed(changed: readonly NodeChanged[], placesUnsure = false): Promise<void> {
-    const edited = this.edited;
-    const shown = [...this.all.map((node) => ({ nodeId: node.nodeId, practice: node.source?.node.practice ?? '', path: node.nodePath })), ...(edited?.node ? [{ nodeId: edited.nodeId, practice: edited.node.practice, path: edited.node.path }] : [])];
+    const edited = this.#editedPlace();
+    const shown = [...this.all.map((node) => ({ nodeId: node.nodeId, practice: node.practice, path: node.nodePath })), ...(edited ? [edited] : [])];
     await this.#following.followed(shown, changed, placesUnsure);
   }
 
   // Whether changed, an edit the change log tells, is of a chosen node or a node under one, or of the node the Node
-  // Editor edits or a node under it, before the edit or after it, so the page follows them through it. The edited node
-  // counts on its own: one chosen by its id as it was renamed holds no lines to say where it is (card db4eb3ba1918).
+  // Editor edits or a node under it, before the edit or after it, so the page follows them through it. Each counts by
+  // where it stands, whether its lines were read or not: one chosen by its id as a rename of it landed holds no lines,
+  // and only the place its pane handed over says where it is (card db4eb3ba1918).
   isChangedBy(changed: NodeChanged): boolean {
-    const edited = this.edited?.node;
+    const edited = this.#editedPlace();
     if (edited && changesAtOrUnder(changed, edited.practice, edited.path)) return true;
-    return this.all.some((node) => !!node.nodePath && !!node.source && changesAtOrUnder(changed, node.source.node.practice, node.nodePath));
+    return this.all.some((node) => !!node.practice && !!node.nodePath && changesAtOrUnder(changed, node.practice, node.nodePath));
+  }
+
+  // Where the node the Node Editor edits stands: as the graph answered it, else as the pane that pressed it said.
+  #editedPlace(): { nodeId: string; practice: string; path: string } | null {
+    const edited = this.edited;
+    const place = edited?.node ? { practice: edited.node.practice, path: edited.node.path } : edited?.place;
+    return edited && place ? { nodeId: edited.nodeId, ...place } : null;
   }
 
   // The files that hold the nodes nodeIds, as the page lists them: each node's own file, or, for a node of no lines of
@@ -390,10 +414,11 @@ export class ChosenNodes<File> {
 
   async #readToEdit(nodeId: string): Promise<void> {
     try {
-      const node = (await this.reads.sourceOf(nodeId))?.node;
-      if (this.edited?.nodeId !== nodeId) return;
-      if (node) this.page.store.change(() => ({ edited: { nodeId, name: node.name, node } }));
-      else this.page.store.change(() => ({ edited: null }));
+      const node = (await this.reads.sourceOf(nodeId))?.node ?? (await this.#atPlace(this.edited?.place))?.node;
+      const edited = this.edited;
+      if (edited?.nodeId !== nodeId) return;
+      if (node) this.page.store.change(() => ({ edited: { nodeId: node.node_id, name: node.name, node, place: null } }));
+      else if (!edited.place) this.page.store.change(() => ({ edited: null }));
     } catch (failure) {
       this.page.failed(`The node to edit did not read: ${reasonOf(failure)}`, `Reading ${nodeId} for the Node Editor`);
     }
@@ -405,12 +430,30 @@ export class ChosenNodes<File> {
     try {
       const source = await this.reads.sourceOf(nodeId);
       const path = source?.files[0];
-      if (!source?.text || !source.node.source || !path) return await this.#readBelow(nodeId);
-      this.#change(nodeId, (node) => ({ ...node, name: source.node.name, path, nodePath: source.node.path || node.nodePath, source, note: '' }));
+      if (!source) return await this.#readAtPlace(nodeId);
+      if (!source.text || !source.node.source || !path) return await this.#readBelow(nodeId);
+      this.#change(nodeId, (node) => ({ ...node, name: source.node.name, path, practice: source.node.practice || node.practice, nodePath: source.node.path || node.nodePath, source, note: '' }));
       await this.#readFile(path);
     } catch (failure) {
       this.#tell(nodeId, failure);
     }
+  }
+
+  // A chosen node the graph no longer holds by its id, read where its pane said it stands, as the page's record of
+  // places names it now: found there, it takes the id the graph holds it by and is read by that; not found, as when a
+  // rename of it landed as it was pressed, it shows why and waits for the change log to tell where the edit put it.
+  async #readAtPlace(nodeId: string): Promise<void> {
+    const held = this.all.find((node) => node.nodeId === nodeId);
+    const found = (await this.#atPlace(held && { practice: held.practice, path: held.nodePath }))?.node;
+    if (!found || found.node_id === nodeId) return await this.#readBelow(nodeId);
+    this.nodeChanged(nodeId, found);
+    await this.#read(found.node_id);
+  }
+
+  // The node the graph holds where place says, named where the page's record of places names it now; none without one.
+  async #atPlace(place: NodePlace | null | undefined): Promise<NodeSourceData | null> {
+    if (!place?.practice || !place.path) return null;
+    return await this.graph.sourceAt(place.practice, this.page.edits.places.pathNow(place.path));
   }
 
   // The lines a node of no lines of its own covers, in each file listed: one part for each file, in the node's place.

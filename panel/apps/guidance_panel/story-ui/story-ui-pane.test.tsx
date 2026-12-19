@@ -124,10 +124,11 @@ describe('the Story UI pane synced with the other windows', () => {
     expect(document.querySelector('.story-ui-pane-sync')).not.toBeNull();
   });
 
-  it('should choose a node pressed in the Story UI in its own window, as every pane chooses one', async () => {
+  it('should choose a node pressed in the Story UI in its own window, as every pane chooses one, with where it stands', async () => {
     const { said, nodes } = shown();
-    await said({ cdd: FRAMED_CHOSEN, nodes: [{ nodeId: 'stories:Story:one', name: 'Add one book' }] });
-    expect(nodes.chosen).toEqual([{ window: 'story-ui', pressed: { nodeId: 'stories:Story:one', name: 'Add one book', rules: [] } }]);
+    const place = { practice: 'stories', path: 'sell-books/add-one-book' };
+    await said({ cdd: FRAMED_CHOSEN, nodes: [{ nodeId: 'stories:Story:one', name: 'Add one book', place }] });
+    expect(nodes.chosen).toEqual([{ window: 'story-ui', pressed: { nodeId: 'stories:Story:one', name: 'Add one book', rules: [], place } }]);
   });
 
   it('should hand the Story UI the nodes a pane of this page chose, which already show here', async () => {

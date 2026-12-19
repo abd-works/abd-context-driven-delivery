@@ -199,6 +199,49 @@ describe('A node handed to the Node Editor by its id alone', () => {
   });
 });
 
+// Card db4eb3ba1918: an epic double-clicked in the Story UI was chosen by its id just as a rename of it landed, so the
+// graph held that id no more when it was read; the Content Viewer stayed on the old name, saying the graph held no source
+// for it, and the Node Editor let it go. The pane hands over where the node stands (place), by which it is followed.
+describe('A node chosen by an id the graph no longer holds, as a rename of it lands', () => {
+  const OLD = 'stories:Epic:.:Fill Cart';
+  const NEW = 'stories:Epic:.:Fill Big Cart';
+  const atPath = (nodeId: string, path: string): NodeSourceData => ({ ...sourceOf(nodeId), node: { ...sourceOf(nodeId).node, name: nodeId.split(':').at(-1)!, path } });
+  class ReadsAfterTheRename extends SessionReads {
+    override async sourceOf(nodeId: string): Promise<NodeSourceData | null> {
+      this.asked.push(nodeId);
+      return nodeId === NEW ? atPath(NEW, 'fill-big-cart') : null;
+    }
+  }
+  const graphAfterTheRename = { post: async (_route: string, body: { path: string }) => (body.path === 'fill-big-cart' ? atPath(NEW, 'fill-big-cart') : null) } as unknown as CddApi;
+  const RENAME = { practice: 'stories', path: 'fill-cart', path_after: 'fill-big-cart' };
+  const pressed = { nodeId: OLD, name: 'Fill Cart', rules: [], place: { practice: 'stories', path: 'fill-cart' } };
+
+  const chosenAsTheRenameLands = async () => {
+    const nodes = new ChosenNodes(pageOf([]), graphAfterTheRename, new ReadsAfterTheRename());
+    nodes.chooseToEdit(pressed);
+    await nodes.choose(pressed);
+    return nodes;
+  };
+
+  it('should be changed by the rename the change log tells', async () => {
+    const nodes = await chosenAsTheRenameLands();
+    expect(nodes.isChangedBy(RENAME)).toBe(true);
+  });
+
+  it('should be followed to the new path and shown there', async () => {
+    const nodes = await chosenAsTheRenameLands();
+    await nodes.followed([RENAME]);
+    await nodes.readAgain();
+    expect(nodes.all.map(({ nodeId, nodePath, note }) => [nodeId, nodePath, note])).toEqual([[NEW, 'fill-big-cart', '']]);
+  });
+
+  it('should be the node the Node Editor edits, at the new path', async () => {
+    const nodes = await chosenAsTheRenameLands();
+    await nodes.followed([RENAME]);
+    expect([nodes.edited?.nodeId, nodes.edited?.node?.path]).toEqual([NEW, 'fill-big-cart']);
+  });
+});
+
 // Card db4eb3ba1918: after the cdd server started again, the change log could not say which nodes changed, and the node
 // the Node Editor edits stayed at a path a rename had left.
 describe('The node the Node Editor edits, when the change log could not say which nodes changed', () => {

@@ -25,7 +25,7 @@ export const MapChosenContext = createContext<MapChosen>(NONE_CHOSEN)
 export const useChosen = (): MapChosen => useContext(MapChosenContext)
 
 // The nodes chosen on map, as its frame tells them: a node pressed is handed to the frame by the id the graph holds it
-// at, and the nodes the frame hands down are chosen here by their paths, every lane of epics above them unfolded so
+// at and where it stands, and the nodes the frame hands down are chosen here by their paths, every lane of epics above them unfolded so
 // none is hidden. A node the graph holds no id for, such as one being added, is chosen nowhere.
 export function useMapChosen(map: StoryMapData, epics: EpicData[], change: MapOpenedChange): MapChosen {
   const framing = useContext(PageFramingContext)
@@ -43,7 +43,9 @@ export function useMapChosen(map: StoryMapData, epics: EpicData[], change: MapOp
     isChosen: path => paths.has(path),
     choose: path => {
       const node = MAP_NODES.found(map, path)
-      if (node?.node_id) framing.choose([{ nodeId: node.node_id, name: String(node.name ?? '') }])
+      if (!node?.node_id) return
+      const place = node.practice && node.path ? { practice: String(node.practice), path: String(node.path) } : undefined
+      framing.choose([{ nodeId: node.node_id, name: String(node.name ?? ''), ...(place && { place }) }])
     },
   }), [paths, map, framing])
 }

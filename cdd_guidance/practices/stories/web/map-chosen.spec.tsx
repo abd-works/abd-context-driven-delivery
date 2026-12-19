@@ -11,10 +11,11 @@ import type { StoryData } from '@practices/stories/web/generated/model/story'
 import type { StoryMapData } from '@practices/stories/web/generated/model/story-map'
 
 import { useMapChosen } from './map-chosen'
+import type { FramedNode } from './map-framed'
 import { MapOpened } from './map-opened'
 import { PageFramingContext, type PageFraming } from './story-map-shown'
 
-const STORY = { read_path: 'top/fill/one', type: 'Story', name: 'Add one book', node_id: 'stories:Story:one' } as StoryData
+const STORY = { read_path: 'top/fill/one', practice: 'stories', path: 'top/fill/one', type: 'Story', name: 'Add one book', node_id: 'stories:Story:one' } as StoryData
 const FILL = { read_path: 'top/fill', type: 'SubEpic', name: 'Fill Cart', node_id: 'stories:SubEpic:fill', epics: [], stories: [STORY] } as unknown as EpicData
 const TOP = { read_path: 'top', type: 'Epic', name: 'Sell Books', node_id: 'stories:Epic:top', epics: [FILL], stories: [] } as unknown as EpicData
 const MAP = { read_path: 'story-map', type: 'StoryMap', file: 'map.md', epics: [TOP], increments: [] } as unknown as StoryMapData
@@ -22,14 +23,14 @@ const MAP = { read_path: 'story-map', type: 'StoryMap', file: 'map.md', epics: [
 // The guidance page framing the Story UI: what the Story UI handed up, and the nodes the pane hands down.
 class Frame implements PageFraming {
   chosen: readonly string[] = []
-  handedUp: { nodeId: string; name: string }[][] = []
+  handedUp: FramedNode[][] = []
   private readonly listeners = new Set<() => void>()
   say(): void {}
   shareOpened(): void {}
   onOpened(): () => void {
     return () => {}
   }
-  choose(nodes: { nodeId: string; name: string }[]): void {
+  choose(nodes: FramedNode[]): void {
     this.handedUp.push(nodes)
   }
   subscribe = (listener: () => void) => {
@@ -51,10 +52,12 @@ function chosenOn(frame: Frame, folded: string[] = []) {
 }
 
 describe('a node of the story map a person presses', () => {
-  it('should be handed to the pane by the id the graph holds it at, with its name', () => {
+  // Card db4eb3ba1918: a node pressed as a rename of it lands is held by an id the graph no longer holds, and the pane
+  // follows it by where it stands.
+  it('should be handed to the pane by the id the graph holds it at, with its name and where it stands', () => {
     const frame = new Frame()
     chosenOn(frame).hook.result.current.choose('top/fill/one')
-    expect(frame.handedUp).toEqual([[{ nodeId: 'stories:Story:one', name: 'Add one book' }]])
+    expect(frame.handedUp).toEqual([[{ nodeId: 'stories:Story:one', name: 'Add one book', place: { practice: 'stories', path: 'top/fill/one' } }]])
   })
 
   it('should hand nothing up for a node the graph holds no id for, such as one being added', () => {

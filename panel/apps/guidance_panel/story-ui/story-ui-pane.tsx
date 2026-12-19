@@ -82,7 +82,7 @@ export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nod
         failures.say(message.said);
       }
       if (message?.cdd === FRAMED_OPENED) sync.opened(message.opened, message.closed);
-      if (message?.cdd === FRAMED_CHOSEN) for (const { nodeId, name } of message.nodes) void nodes.chooseIn(sync, { nodeId, name, rules: [] });
+      if (message?.cdd === FRAMED_CHOSEN) for (const { nodeId, name, place } of message.nodes) void nodes.chooseIn(sync, { nodeId, name, rules: [], place });
       if (message?.cdd !== FRAMED_READY) return;
       told();
       lookTold();

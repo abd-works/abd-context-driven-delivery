@@ -42,8 +42,10 @@ export const FRAMED_CHOSEN = 'cdd-story-ui-chosen'
 // pane's window hands the panes synced with it; the pane hands down those they opened and closed (card 1a0d457442ba).
 export const FRAMED_OPENED = 'cdd-story-ui-opened'
 
-// A node chosen, by the id the graph holds it at, with its name.
-export type FramedNode = { nodeId: string; name: string }
+// A node chosen, by the id the graph holds it at, with its name and, when the map holds it, where it stands (its practice
+// and the path its tools name it by), by which the pane follows it when the graph no longer holds that id, as when a
+// rename of it lands as it is pressed (card db4eb3ba1918).
+export type FramedNode = { nodeId: string; name: string; place?: { practice: string; path: string } }
 
 export type FramedMessage =
   | { cdd: typeof FRAMED_FAILURE; failure: string; context: string }
