@@ -27,8 +27,10 @@ from harness.graph.saved_graph import NodeIdentity
 from cdd_guidance.patterns.cdd_tool.app_typing import AppTyping
 from cdd_guidance.patterns.cdd_tool.generated_typing import GeneratedTyping
 from cdd_guidance.patterns.cdd_tool.installer_typing import InstallerTyping
+from cdd_guidance.patterns.cdd_tool.story_typing import PLACES, StoryTyping
 from cdd_guidance.patterns.cdd_tool.tool_files import ToolFiles
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.stories.stories import Stories
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
@@ -57,7 +59,7 @@ _CDD_PACKAGE = "harness"
 
 class CddToolOverlay(GraphOverlay):
     # The schema's owns: ends, which place a node under its owner in the explorer tree.
-    direct_kinds = frozenset({"domainClasses", "baseClass", "operations", "dataFields", "publishes", _REFINED_BY, _CDD_ANNOTATIONS})
+    direct_kinds = frozenset({"domainClasses", "baseClass", "operations", "dataFields", "publishes", _REFINED_BY, _CDD_ANNOTATIONS, "scenarios", *PLACES})
 
     def files_viewed(self, node: Node) -> list[Path]:
         """Of a Clean Engineering folder opened on a graph opened by names, the files its tools are declared in, then
@@ -69,12 +71,19 @@ class CddToolOverlay(GraphOverlay):
         return ((_ANNOTATIONS_AREA, _CDD_ANNOTATIONS),) if isinstance(practice, CleanEngineering) else ()
 
     def read(self, graph: Graph) -> None:
-        """Type the Python side of each CDD tool among the classes Clean Engineering read: each class read now, and each
-        domain class typed before, whose shared bases a refresh of another file may have taken away."""
+        """Type the Python side of each CDD tool among the classes Clean Engineering read, then the tests of each story
+        the Stories practice read (*StoryTyping*)."""
         practice = graph.practices.loaded(CleanEngineering)
-        if practice is None:
-            return
-        nodes = graph.practices.part_of(practice)
+        if practice is not None:
+            self._read_code(graph, graph.practices.part_of(practice))
+        stories = graph.practices.loaded(Stories)
+        if stories is not None:
+            nodes = graph.practices.part_of(stories)
+            StoryTyping(ToolTyping(self, graph, nodes), graph, nodes).read()
+
+    def _read_code(self, graph: Graph, nodes: PracticeNodes) -> None:
+        """Type each class read now, and each domain class typed before, whose shared bases a refresh of another file
+        may have taken away."""
         typing = ToolTyping(self, graph, nodes)
         read_now = nodes.nodes_read_now("OoadClass")
         typing.installers.read(dict.fromkeys([*read_now, *typing.held_refined("CddInstaller")]))
