@@ -318,7 +318,7 @@ class GraphReads:
             self._loaded_named = graph.scope
             graph.manifest = None
             self.opened_by_names = False
-            EditsLeftHalfway(graph).taken_back()
+            EditsLeftHalfway(graph).settled()
             if graph.files_waiting.graph is graph:
                 graph.files_waiting.tried()
                 graph.edits_taken_out.every_file_told()

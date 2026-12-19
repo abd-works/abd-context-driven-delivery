@@ -1,4 +1,5 @@
-"""EditsLeftHalfway. The edits a cdd server was killed in the middle of, taken back as the next one opens the graph."""
+"""EditsLeftHalfway. The edits a cdd server was killed in the middle of, settled as the next one opens the graph: kept
+when every file holds what it wrote, else taken back (GitHub #303)."""
 
 from __future__ import annotations
 
@@ -6,7 +7,9 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.graph.edit_in_log import same_text
 from harness.graph.file_texts import FileChangedOutside, FileTexts
+from harness.graph.files_waiting import text_on_disk
 from harness.process.file_swap import FileSwap
 from harness.process.whole_path import whole_path
 
@@ -16,22 +19,28 @@ if TYPE_CHECKING:
 
 
 class EditsLeftHalfway:
-    """The edits a graph's change log holds that no line says were answered, whose server was killed: each is taken back
-    as a graph opens, before it reads a file, since nobody was told it was made. An edit another running process makes in
-    the same log is left to it (``ChangeLog.left_halfway``)."""
+    """The edits a graph's change log holds that no line says were answered, whose server was killed, each settled as a
+    graph opens, before it reads a file. One whose every file holds what it wrote is kept as the files hold it, since a
+    person may have read or committed them already; any other is taken back, since nobody was told it was made. An edit
+    another running process makes in the same log is left to it (``ChangeLog.left_halfway``)."""
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
 
-    def taken_back(self) -> list[Path]:
-        """Have each file of each such edit hold what it did before it, the last edit first, and take its changes out of
-        the log; answer those files. A file another hand changed since is left as it is and named to the chat that asked
-        for the edit, or in the server's log: nothing here keeps a server from starting. Changes a synch was writing as
-        its server was killed wait in the log as before it, so nobody is told of those but for a file left."""
+    def settled(self) -> list[Path]:
+        """Take each such edit's changes out of the log, the last edit first, and answer the files it wrote, for the graph
+        to read as they are. An edit, but for a discard, whose every file holds what it wrote last is kept in its files,
+        and the chat that asked for it is told so. Any other has each file hold what it did before it; a file another hand
+        changed since is left as it is and named to that chat, or in the server's log: nothing here keeps a server from
+        starting. Changes a synch was writing as its server was killed wait in the log as before it, so nobody is told of
+        those but for a file left."""
         files: list[Path] = []
         log = self._graph.changes
         for edit in log.left_halfway:
             files.extend(self._on_disk(file) for file, _ in edit.files)
+            if self._is_written_whole(edit):
+                self._kept(edit)
+                continue
             # What is put back is an edit of its own, so a server killed in the middle of that puts the rest back too, and
             # a file the system will not write waits to be put back.
             with log.edit_whole(edit.chat, edit.branch):
@@ -40,6 +49,23 @@ class EditsLeftHalfway:
             if edit.positions or edit.undoes is not None or left:
                 self._graph.failures_told.taken_back(self._said(edit, left), edit.chat)
         return files
+
+    def _is_written_whole(self, edit: EditInLog) -> bool:
+        """Whether edit, which makes a change rather than discarding one, wrote every file it began to, each holding on
+        disk what it wrote there last."""
+        return edit.undoes is None and bool(edit.writes) and all(same_text(text_on_disk(self._on_disk(file)), writes[-1].after) for file, writes in edit.files)
+
+    def _kept(self, edit: EditInLog) -> None:
+        """Keep edit in its files, with nothing left staged beside them, its changes out of the log, and tell its chat."""
+        for file, _ in edit.files:
+            FileSwap(self._on_disk(file)).clear_left_behind()
+        self._graph.changes.taken_back(edit)
+        files = sorted(file for file, _ in edit.files)
+        many = len(files) > 1
+        said = (f"The cdd server ended in the middle of an edit, after writing it and before it answered: {', '.join(files)} "
+                f"{'hold' if many else 'holds'} what it wrote, read into the graph as {'they are' if many else 'it is'}; "
+                f"call graph.synch to bring the other formats to it")
+        self._graph.failures_told.taken_back(said, edit.chat)
 
     def _files_taken_back(self, edit: EditInLog) -> dict[Path, str]:
         left = {}

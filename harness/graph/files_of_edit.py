@@ -53,7 +53,7 @@ def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
     if log.edit_made_here is not None:
         yield log.edit_made_here
         return
-    read_again = [*EditsLeftHalfway(graph).taken_back(), *(waiting.tried() if tries_waiting else ())]
+    read_again = [*EditsLeftHalfway(graph).settled(), *(waiting.tried() if tries_waiting else ())]
     if read_again:
         graph.reads.refresh([str(path) for path in read_again], checks=False)
     call = CALLS_BEING_ANSWERED.current

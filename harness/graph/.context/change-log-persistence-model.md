@@ -433,11 +433,11 @@ Such a change was never written there: its format was off, or failed. Its file m
 
 ## EditsLeftHalfway
 
-*EditsLeftHalfway* are the edits in a graph's log whose server was killed before it answered them (`edits_left_halfway.py`). Each is taken back as the graph opens, and before an edit for one left since, through the same `FileTexts.put_back` a failed edit uses, and the chat that asked for it is told in one line (*WriteFailuresTold* `taken_back`).
+*EditsLeftHalfway* are the edits in a graph's log whose server was killed before it answered them (`edits_left_halfway.py`). Each is settled as the graph opens, and before an edit for one left since. An edit whose every file holds what it wrote last is kept as its files hold it: its changes leave the log, the graph reads the files as they are, and the chat that asked for it is told in one line which files hold it and that graph.synch brings the other formats to it (GitHub #303: a person had committed such a file before the next server put it back). Any other is taken back through the same `FileTexts.put_back` a failed edit uses, and the chat is told in one line (*WriteFailuresTold* `taken_back`); a discard left halfway is always taken back.
 
 + EditsLeftHalfway(graph: Graph)
 ------
-+ taken_back(): list[Path]
++ settled(): list[Path]
 	-> [ChangeLog](change-log-persistence-model.md#changelog).left_halfway
 	-> [ChangeLog](change-log-persistence-model.md#changelog).taken_back(edit)
 

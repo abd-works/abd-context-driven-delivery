@@ -1,5 +1,6 @@
 """An edit of several files whose cdd server is killed before it answered: the next server takes it back as it opens the
-project, so each file is as it was before the edit and the change log does not hold it (card 9e638dacde0f). Each kill is
+project, so each file is as it was before the edit and the change log does not hold it (card 9e638dacde0f), unless every
+file holds what it wrote already, when the files are kept as they are (GitHub #303). Each kill is
 made here by copying the project as it is on disk at that moment, its edit then that of a process no longer there, and
 opening the copy; edit_taken_back_heavy_spec.py kills a real process."""
 
@@ -96,12 +97,13 @@ with description("an edit of several files whose server is killed before it answ
     with after.all:
         projects_closed()
 
-    with context("at any moment of it"):
+    with context("at any moment before its last file is written"):
         with before.all:
             _, self.killed = _renamed()
-            self.before = [_tree(copy.root) for copy in self.killed.copies]
-            self.kept = [_log_of(copy).read_text(encoding="utf-8") for copy in self.killed.copies]
-            self.next = [_NextServer(copy) for copy in self.killed.copies]
+            copies = self.killed.copies[:-1]
+            self.before = [_tree(copy.root) for copy in copies]
+            self.kept = [_log_of(copy).read_text(encoding="utf-8") for copy in copies]
+            self.next = [_NextServer(copy) for copy in copies]
             self.opened = [each.project.texts for each in self.next]
             self.next[-1].project.call("ooad-class.rename", file="work/job.py", read_path="work/job", name="Task")
             self.made_again = self.next[-1].project.texts
@@ -111,7 +113,7 @@ with description("an edit of several files whose server is killed before it answ
             expect((len(first), self.before[0])).to(equal((1, {file: text.encode() for file, text in _FILES.items()})))
 
         with it("should have every file as before the edit once the next server opened the project"):
-            expect(self.opened).to(equal([_FILES] * 5))
+            expect(self.opened).to(equal([_FILES] * 4))
 
         with it("should hold no change of it in the change log"):
             expect([each.logged for each in self.next]).to(equal([[]] * len(self.next)))
@@ -122,6 +124,27 @@ with description("an edit of several files whose server is killed before it answ
 
         with it("should be made whole when the chat makes it again"):
             expect(self.made_again).to(equal({file: text.replace("Job", "Task") for file, text in _FILES.items()}))
+
+    # GitHub #303: a server ended after every file of an edit was written, before it answered; the next server put the
+    # files back, taking out a line a person had committed already, and said they were as before.
+    with context("once every file is written, before it answered"):
+        with before.all:
+            _, killed = _renamed()
+            self.written = _tree(killed.copies[-1].root)
+            self.next = _NextServer(killed.copies[-1])
+
+        with it("should keep every file as the edit wrote it"):
+            expect(self.next.tree).to(equal(self.written))
+
+        with it("should hold no change of it in the change log"):
+            expect(self.next.logged).to(equal([]))
+
+        with it("should read the edit into the graph from the files"):
+            expect(self.next.project.call("ooad-class.show", file="work/job.py", read_path="work/task")).not_to(be_empty)
+
+        with it("should tell the chat that asked for it, in one line, that each file holds what it wrote"):
+            expect([(chat, said.count("\n")) for chat, said in self.next.told]).to(equal([(_CHAT, 0)]))
+            expect(self.next.told[0][1]).to(contain("after writing it", "use/first.py", _CARD, "hold what it wrote", "graph.synch"))
 
     # Card 92a30153e17a: what such a kill left beside a file kept the folder a module move had made for it, so the module
     # moved again was refused: the folder was there already.
@@ -168,13 +191,14 @@ with description("an edit of several files whose server is killed before it answ
     with context("with a file whose line endings git changed before the next server started"):
         with before.all:
             _, killed = _renamed()
-            copy = killed.copies[-1]
-            file = copy.root / "use/first.py"
+            copy = killed.copies[-2]
+            self.changed = next(name for name, text in _tree(copy.root).items() if text != _FILES[name].encode())
+            file = copy.root / self.changed
             file.write_bytes(file.read_bytes().replace(b"\n", b"\r\n"))
-            self.put_back = _NextServer(copy).tree["use/first.py"]
+            self.put_back = _NextServer(copy).tree[self.changed]
 
         with it("should put its text back with the line endings the file has"):
-            expect(self.put_back).to(equal(_FILES["use/first.py"].replace("\n", "\r\n").encode()))
+            expect(self.put_back).to(equal(_FILES[self.changed].replace("\n", "\r\n").encode()))
 
     with context("that another server, still running, makes"):
         with before.all:
@@ -203,13 +227,17 @@ with description("an edit of several files whose server is killed before it answ
 
             self.killed = _Killed(project, moved)
             self.after = _tree(project.root)
-            self.next = [_NextServer(copy) for copy in self.killed.copies]
+            self.next = [_NextServer(copy) for copy in self.killed.copies[:-1]]
+            self.whole = _NextServer(self.killed.copies[-1])
 
         with it("should have moved every file, whatever it holds"):
             expect((self.after["desk/use/picture.png"], "use/picture.png" in self.after)).to(equal((self.before["use/picture.png"], False)))
 
-        with it("should have every file where it was and as it was"):
+        with it("should have every file where it was and as it was, killed before its last file"):
             expect([each.tree for each in self.next]).to(equal([self.before] * len(self.next)))
+
+        with it("should keep every file where the edit put it, killed once each was written"):
+            expect(self.whole.tree).to(equal(self.after))
 
         with it("should leave no folder it made"):
             expect([folder for each in self.next for folder in ("made", "desk") if (each.project.root / folder).exists()]).to(be_empty)
