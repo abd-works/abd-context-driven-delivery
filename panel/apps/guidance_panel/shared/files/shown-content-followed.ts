@@ -32,9 +32,11 @@ export class ShownContentFollowed implements PaneReadAgain<ChangedNodeData> {
   }
 
   // Read again what the edits told changed, a chosen node a chat renamed, moved or removed first followed to where they
-  // left it (ChosenNodes.followed), so it is read where it is now and never by an id that names it as it was.
-  readAgain(_upTo: number, changed: ChangedNodeData[] | null): void {
-    void this.page.nodes.chosen.followed(changed ?? []).then(() => this.page.readShownAgain())
+  // left it (ChosenNodes.followed), so it is read where it is now and never by an id that names it as it was. When the log
+  // could not say every edit (changed null), as after the cdd server started again, a chosen node is followed through the
+  // edits it still knew, then looked for where it stands, and let go when it is there no more (card db4eb3ba1918).
+  readAgain(_upTo: number, changed: ChangedNodeData[] | null, known: ChangedNodeData[] = []): void {
+    void this.page.nodes.chosen.followed(changed ?? known, changed === null).then(() => this.page.readShownAgain())
   }
 
   // An edit the page sent was answered: its positions are its own, and a file shown it wrote is read again, the chosen

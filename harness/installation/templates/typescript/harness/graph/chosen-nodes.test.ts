@@ -169,3 +169,43 @@ describe('The nodes pressed in a pane', () => {
     expect(chosen.pressedIn('graph')).toEqual([{ nodeId: 'Cart', nodePath: '' }, { nodeId: 'Order', nodePath: '' }]);
   });
 });
+
+// Card db4eb3ba1918: an epic renamed in the Story UI as it was pressed was handed to the Node Editor by its old id, which
+// the graph no longer held, and the Node Editor said it was reading it for ever.
+describe('A node handed to the Node Editor by an id the graph no longer holds', () => {
+  class ReadsHoldingNone extends SessionReads {
+    override async sourceOf(nodeId: string): Promise<NodeSourceData | null> {
+      this.asked.push(nodeId);
+      return null;
+    }
+  }
+
+  it('should be let go, so the Node Editor asks for a node to be chosen', async () => {
+    const nodes = new ChosenNodes(pageOf([]), NO_API, new ReadsHoldingNone());
+    nodes.chooseToEdit({ nodeId: 'stories:Epic:.context:Browse Books', name: 'Browse Books', rules: [] });
+    await new Promise((settled) => setTimeout(settled, 0));
+    expect(nodes.edited).toBeNull();
+  });
+});
+
+// Card db4eb3ba1918: after the cdd server started again, the change log could not say which nodes changed, and the node
+// the Node Editor edits stayed at a path a rename had left.
+describe('The node the Node Editor edits, when the change log could not say which nodes changed', () => {
+  const editing = (nodes: ChosenNodes<string>) => nodes.chooseToEdit({ nodeId: 'browse-books', name: 'Browse Books', rules: [], node: { ...sourceOf('browse-books').node, path: 'browse-books' } });
+
+  it('should be let go when the graph holds no node where it was', async () => {
+    const nodes = new ChosenNodes(pageOf([]), { post: async () => null } as unknown as CddApi, new SessionReads());
+    editing(nodes);
+    await nodes.followed([], true);
+    expect(nodes.edited).toBeNull();
+  });
+
+  it('should be followed to where an edit the log still names put it', async () => {
+    const asked: unknown[] = [];
+    const api = { post: async (_route: string, body: { path: string }) => (asked.push(body.path), { ...sourceOf('browse-many-books'), node: { ...sourceOf('browse-many-books').node, path: body.path } }) } as unknown as CddApi;
+    const nodes = new ChosenNodes(pageOf([]), api, new SessionReads());
+    editing(nodes);
+    await nodes.followed([{ practice: 'stories', path: 'browse-books', path_after: 'browse-many-books' }], true);
+    expect([asked, nodes.edited?.nodeId, nodes.edited?.node?.path]).toEqual([['browse-many-books'], 'browse-many-books', 'browse-many-books']);
+  });
+});

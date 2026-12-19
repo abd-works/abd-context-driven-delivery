@@ -218,7 +218,8 @@ export class ChosenNodes<File> {
   }
 
   // The node pressed becomes the one the Node Editor edits. A pane that handed over no more than its id leaves the node
-  // to be read from the graph.
+  // to be read from the graph; one the graph no longer holds by that id, as when it was renamed as it was pressed, is let
+  // go, so the Node Editor never says it is reading it for ever (card db4eb3ba1918).
   chooseToEdit({ nodeId, name, node }: PressedNode): void {
     this.page.store.change(() => ({ edited: { nodeId, name, node: node ?? null } }));
     if (!node) void this.#readToEdit(nodeId);
@@ -257,11 +258,13 @@ export class ChosenNodes<File> {
 
   // The chosen nodes and the node the Node Editor edits as edits made elsewhere, such as a chat's, left them, followed by
   // their places (ShownNodesFollowed): a node moved takes the id and name the graph gives it where it stands now; a node
-  // removed is let go, as an edit of the page's own that removed it is.
-  async followed(changed: readonly NodeChanged[]): Promise<void> {
+  // removed is let go, as an edit of the page's own that removed it is. With placesUnsure, as after the cdd server started
+  // again, when the change log could not say every edit, each is looked for where it stands too, and let go when the
+  // graph holds it there no more, so none is read again at a path that is gone (card db4eb3ba1918).
+  async followed(changed: readonly NodeChanged[], placesUnsure = false): Promise<void> {
     const edited = this.edited;
     const shown = [...this.all.map((node) => ({ nodeId: node.nodeId, practice: node.source?.node.practice ?? '', path: node.nodePath })), ...(edited?.node ? [{ nodeId: edited.nodeId, practice: edited.node.practice, path: edited.node.path }] : [])];
-    await this.#following.followed(shown, changed);
+    await this.#following.followed(shown, changed, placesUnsure);
   }
 
   // The files that hold the nodes nodeIds, as the page lists them: each node's own file, or, for a node of no lines of
@@ -376,7 +379,9 @@ export class ChosenNodes<File> {
   async #readToEdit(nodeId: string): Promise<void> {
     try {
       const node = (await this.reads.sourceOf(nodeId))?.node;
-      if (node && this.edited?.nodeId === nodeId) this.page.store.change(() => ({ edited: { nodeId, name: node.name, node } }));
+      if (this.edited?.nodeId !== nodeId) return;
+      if (node) this.page.store.change(() => ({ edited: { nodeId, name: node.name, node } }));
+      else this.page.store.change(() => ({ edited: null }));
     } catch (failure) {
       this.page.failed(`The node to edit did not read: ${reasonOf(failure)}`, `Reading ${nodeId} for the Node Editor`);
     }

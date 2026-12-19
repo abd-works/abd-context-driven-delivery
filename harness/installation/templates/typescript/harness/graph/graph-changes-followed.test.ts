@@ -104,11 +104,11 @@ function sessionGiven(answers: GraphChangesData[], asked: number[]): () => Sessi
   return () => session;
 }
 
-// The pane, recording what it was told.
+// The pane, recording what it was told: the roots read again with each edit known, as its path before and after.
 function shownRecorded(told: string[]): ChangesShown<ChangedNodeData> {
   return {
     changedAt: async (nodes) => void told.push(nodes.map((node) => node.path).join(',')),
-    rootsChanged: async () => void told.push('roots'),
+    rootsChanged: async (known = []) => void told.push(['roots', ...known.map((node) => `${node.path}>${node.path_after}`)].join(' ')),
   };
 }
 
@@ -181,13 +181,27 @@ describe("a page following the edits of its session's graph", () => {
     expect(told).toEqual(['roots']);
   });
 
-  it("should read each practice's root again once the log went back before that position, as after the cdd server started again", async () => {
+  // Card db4eb3ba1918: after the cdd server started again, an epic renamed in the Story UI stayed in the Node Editor and
+  // the Content Viewer under its old name, since the log began anew below the position the page knew and the edit was
+  // never named; the log names it from its start.
+  it("should read each practice's root again once the log went back before that position, as after the cdd server started again, with the edits the log names since it began anew", async () => {
+    const asked: number[] = [];
     const told: string[] = [];
-    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 3, changed: [changed('sell-books', 'sell-books')] }], []), () => undefined, 'the Graph app');
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 3, changed: [] }, { position: 3, changed: [changed('browse-books', 'browse-many-books')] }], asked), () => undefined, 'the Graph app');
     const joined = followed.join(shownRecorded(told));
     await settled();
     joined.leave();
-    expect(told).toEqual(['roots']);
+    expect({ told, asked }).toEqual({ told: ['roots browse-books>browse-many-books'], asked: [-1, 7, 0, 3] });
+  });
+
+  it("should ask nothing more of a log that went back to its start, as after the cdd server started again with no edit", async () => {
+    const asked: number[] = [];
+    const told: string[] = [];
+    const followed = new GraphChangesFollowed(sessionGiven([{ position: 7, changed: [] }, { position: 0, changed: [] }], asked), () => undefined, 'the Graph app');
+    const joined = followed.join(shownRecorded(told));
+    await settled();
+    joined.leave();
+    expect({ told, asked }).toEqual({ told: ['roots'], asked: [-1, 7, 0] });
   });
 
   // F1 of the seventh judge of card 17d7688e8ff0: the Story UI joins after its map's read answered, and the following
@@ -521,6 +535,16 @@ describe('a node a pane shows, followed through the edits the change log tells',
     await new Promise((weighed) => setTimeout(weighed, 0));
     expect(asked).toEqual([null]);
   });
+
+  it('should be handed, when the change log could not say which nodes changed, the edits it still named, in the order made', async () => {
+    const asked: { changes: ChangedNodeData[] | null; known: ChangedNodeData[] | undefined }[] = [];
+    const pane: PaneReadAgain<ChangedNodeData> = { shows: () => true, madeHere: new ChangesMadeHere(), isSaving: false, readAgain: (_upTo, changes, known) => void asked.push({ changes, known }) };
+    const elsewhere = new EditsMadeElsewhere(pane);
+    await elsewhere.rootsChanged([changed('browse-books', 'browse-many-books')]);
+    await elsewhere.changedAt([changed('browse-many-books', 'browse-all-books')], { after: 3, upTo: 4 });
+    await new Promise((weighed) => setTimeout(weighed, 0));
+    expect(asked).toEqual([{ changes: null, known: [changed('browse-books', 'browse-many-books'), changed('browse-many-books', 'browse-all-books')] }]);
+  });
 });
 
 // The judge of card 17d7688e8ff0, F2: the Content Viewer followed a chosen node renamed, moved or removed elsewhere in the
@@ -582,6 +606,25 @@ describe('the nodes a pane shows, followed through edits made elsewhere (ShownNo
     const { followed, told } = following({ 'sell-online': new Error('the cdd server is restarting') });
     await followed.followed([shown('sell-books')], [changed('sell-books', 'sell-online')]);
     expect(told).toEqual(['failed id:sell-books: the cdd server is restarting']);
+  });
+
+  // Card db4eb3ba1918: after the cdd server started again the Node Editor read its epic at the path a rename had left.
+  it('should tell the pane a node the edits left where it was removed, when the places are unsure and the graph holds none there', async () => {
+    const { followed, asked, told } = following({ 'browse-books': null });
+    await followed.followed([shown('browse-books')], [], true);
+    expect([asked, told]).toEqual([['stories:browse-books'], ['removed id:browse-books at browse-books']]);
+  });
+
+  it('should tell the pane the node the graph holds where a node the edits left stands, when the places are unsure and it is another', async () => {
+    const { followed, told } = following({ 'browse-books': { node: { ...entry('browse-books').node, node_id: 'id:browse-books:2' } } as unknown as NodeSourceData });
+    await followed.followed([shown('browse-books')], [], true);
+    expect(told).toEqual(['moved id:browse-books to id:browse-books:2']);
+  });
+
+  it('should tell the pane nothing of a node the graph holds where it was shown, when the places are unsure', async () => {
+    const { followed, asked, told } = following();
+    await followed.followed([shown('browse-books')], [], true);
+    expect([asked, told]).toEqual([['stories:browse-books'], []]);
   });
 
   it('should leave out a node shown with no practice or no path', async () => {

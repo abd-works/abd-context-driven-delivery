@@ -34,12 +34,14 @@ export type ChangesSpan = { after: number; upTo: number };
 
 // What a pane does with the nodes an edit changed: reads again what shows them, those the edits of span changed, which
 // a pane that drew its own edits at once reads nothing for (ChangesMadeHere); and, when the change log cannot say which
-// nodes changed, as after the cdd server started again, the root of each practice it shows. A pane that shows files
+// nodes changed, as after the cdd server started again, the root of each practice it shows, with known, the edits the
+// log still names since it went back, in the order they were made, so a node shown that one of them renamed is followed
+// to where it stands now (card db4eb3ba1918). A pane that shows files
 // whole names them by the version it read (shownWhole), and is told each the call found holding another (filesChanged),
 // since a file written outside the node tools never reaches the change log.
 export interface ChangesShown<Changed> {
   changedAt(changed: Changed[], span: ChangesSpan): Promise<void>;
-  rootsChanged(): Promise<void>;
+  rootsChanged(known?: Changed[]): Promise<void>;
   shownWhole?(): ShownWhole;
   filesChanged?(files: string[]): Promise<void>;
 }
@@ -123,32 +125,35 @@ export interface ShownNodeFollowing {
 // The nodes a pane shows, followed through the edits made elsewhere, such as a chat's, that the change log tells: each
 // is held by its place, never by an id that names it as it was, so a node renamed or moved, or under one that was, is
 // read where it stands now (pathAfter) and the pane told the node the graph holds there; a node removed, or under one
-// that was, or one the graph no longer holds where the edits put it, is told removed. A node shown with no practice or
-// no path, as a folder's, is not followed.
+// that was, or one the graph no longer holds where the edits put it, is told removed. When the change log could not say
+// every node changed (placesUnsure), as after the cdd server started again, each node the edits it still names left
+// where it was is read there too: one the graph holds there under another id is told moved, and one it holds nowhere
+// there told removed, so a node renamed by an edit the log lost is never read again at a path that is gone (card
+// db4eb3ba1918). A node shown with no practice or no path, as a folder's, is not followed.
 export class ShownNodesFollowed {
   constructor(
     private readonly sources: GraphSourceRead,
     private readonly pane: ShownNodeFollowing,
   ) {}
 
-  async followed(shown: readonly ShownNode[], changed: readonly NodeChanged[]): Promise<void> {
-    const moved = new Map<string, { practice: string; path: string; was: string }>();
+  async followed(shown: readonly ShownNode[], changed: readonly NodeChanged[], placesUnsure = false): Promise<void> {
+    const toRead = new Map<string, { practice: string; path: string; was: string }>();
     const seen = new Set<string>();
     for (const { nodeId, practice, path } of shown) {
       if (!practice || !path || seen.has(nodeId)) continue;
       seen.add(nodeId);
       const now = pathAfter(changed, practice, path);
       if (now === null) this.pane.removed(nodeId, path);
-      else if (now !== path) moved.set(nodeId, { practice, path: now, was: path });
+      else if (now !== path || placesUnsure) toRead.set(nodeId, { practice, path: now, was: path });
     }
-    await Promise.all([...moved].map(([nodeId, place]) => this.#read(nodeId, place)));
+    await Promise.all([...toRead].map(([nodeId, place]) => this.#read(nodeId, place)));
   }
 
   async #read(nodeId: string, { practice, path, was }: { practice: string; path: string; was: string }): Promise<void> {
     try {
       const source = await this.sources.sourceAt(practice, path);
-      if (source) this.pane.moved(nodeId, source.node);
-      else this.pane.removed(nodeId, was);
+      if (!source) this.pane.removed(nodeId, was);
+      else if (path !== was || source.node.node_id !== nodeId) this.pane.moved(nodeId, source.node);
     } catch (failure) {
       this.pane.failed(nodeId, failure);
     }
@@ -159,13 +164,14 @@ export class ShownNodesFollowed {
 // the positions of its own edits (none while it shows nothing), whether one of its own is still saving, how it reads
 // again, given the last position told, -1 when the log could not say, with every node the edits made elsewhere changed,
 // in the order they were made, so a node it shows is read where they put it (pathAfter), none when the log could not
-// say; and what it lets go of when the log went back.
+// say, and then known, the edits the log still names, in the order they were made; and what it lets go of when the log
+// went back.
 // A pane showing files whole also names them by the version it read, and reads again those told changed.
 export interface PaneReadAgain<Changed> {
   shows(changed: Changed): boolean;
   readonly madeHere: ChangesMadeHere | null;
   readonly isSaving: boolean;
-  readAgain(upTo: number, changed: Changed[] | null): void;
+  readAgain(upTo: number, changed: Changed[] | null, known?: Changed[]): void;
   wentBack?(): void;
   shownWhole?(): ShownWhole;
   filesChanged?(files: string[]): void;
@@ -175,7 +181,8 @@ export interface PaneReadAgain<Changed> {
 // positions before it is taken for one made elsewhere. For every edit made elsewhere that changed a node the pane shows,
 // and when the log cannot say which nodes changed, the pane reads again, once for all those told meanwhile.
 export class EditsMadeElsewhere<Changed> implements ChangesShown<Changed> {
-  #told: { changed: Changed[] | null; span: ChangesSpan | null }[] = [];
+  // Each change told and not yet weighed; known, for a log that could not say every node changed, the edits it still named.
+  #told: { changed: Changed[] | null; span: ChangesSpan | null; known?: Changed[] }[] = [];
   #looking: ReturnType<typeof setTimeout> | null = null;
   #stopped = false;
 
@@ -196,10 +203,10 @@ export class EditsMadeElsewhere<Changed> implements ChangesShown<Changed> {
 
   // The log cannot say which nodes changed, as after the cdd server started again, when its positions begin low and
   // name other edits than those the pane wrote or waited for (seventh judge of card 17d7688e8ff0, F3).
-  async rootsChanged(): Promise<void> {
+  async rootsChanged(known: Changed[] = []): Promise<void> {
     this.pane.wentBack?.();
     this.pane.madeHere?.forget();
-    this.#told.push({ changed: null, span: null });
+    this.#told.push({ changed: null, span: null, known });
     this.#lookAfter(0);
   }
 
@@ -220,8 +227,9 @@ export class EditsMadeElsewhere<Changed> implements ChangesShown<Changed> {
     const elsewhere = this.#told.filter(({ changed, span }) => !changed || !span || this.#isElsewhere(changed, span));
     this.#told = [];
     if (!elsewhere.length) return;
-    const changed = elsewhere.some((told) => !told.changed) ? null : elsewhere.flatMap((told) => told.changed ?? []);
-    this.pane.readAgain(Math.max(-1, ...elsewhere.map(({ span }) => span?.upTo ?? -1)), changed);
+    const upTo = Math.max(-1, ...elsewhere.map(({ span }) => span?.upTo ?? -1));
+    if (elsewhere.every((told) => told.changed)) return this.pane.readAgain(upTo, elsewhere.flatMap((told) => told.changed ?? []));
+    this.pane.readAgain(upTo, null, elsewhere.flatMap((told) => told.changed ?? told.known ?? []));
   }
 
   // Whether span holds an edit not the pane's own that changed a node it shows; its own spans are let go of either way.
@@ -317,18 +325,36 @@ export class GraphChangesFollowed<Changed> implements GraphChangesJoined<Changed
     if (typeof answer?.position !== 'number' || !Array.isArray(answer.changed)) throw new Error(`The session's graph answered no position and no nodes changed: ${JSON.stringify(answer)}`);
     this.#hasFailed = false;
     this.#failedInARow = 0;
-    await this.#toldOf(following, answer, shownWhole);
+    const known = await this.#knownSinceWentBack(following, answer, signal);
+    if (signal.aborted) return null;
+    await this.#toldOf(following, answer, shownWhole, known);
     return answer;
   }
 
-  // Tells the panes what answer names: the files changed, and the nodes changed past the position the following knew.
-  async #toldOf(following: Following, answer: GraphChangesAnswered<Changed>, shownWhole: ShownWhole): Promise<void> {
+  // The edits the change log names since it went back before the position the following knew, as after the cdd server
+  // started again and began its log anew: asked from its start, which it answers at once while it holds any. Its
+  // positions past the following's are the following's own to wait past, so none is asked for a log that did not go back.
+  async #knownSinceWentBack(following: Following, answer: GraphChangesAnswered<Changed>, signal: AbortSignal): Promise<Changed[]> {
+    if (following.position < 0 || answer.position >= following.position || answer.position <= 0) return [];
+    const since = await this.asked().graphChangesAfter(0, {}, signal);
+    return since?.changed ?? [];
+  }
+
+  // Tells the panes what answer names: the files changed, and the nodes changed past the position the following knew;
+  // for a log that went back, with the roots read again, the edits known since it went back.
+  async #toldOf(following: Following, answer: GraphChangesAnswered<Changed>, shownWhole: ShownWhole, known: Changed[]): Promise<void> {
     if (answer.files_changed?.length) await this.#filesTold(answer.files_changed, shownWhole);
     const was = following.position;
     following.position = answer.position;
     following.isQuiet = was >= 0 && answer.position === was && !answer.files_changed?.length;
     if (was < 0) await this.#toldPast(answer.position);
-    else if (answer.position !== was) await this.#told(answer.position < was || answer.changed.length === 0 ? null : answer.changed, { after: was, upTo: answer.position });
+    else if (answer.position < was) await this.#rootsTold(known);
+    else if (answer.position !== was) await this.#told(answer.changed.length === 0 ? null : answer.changed, { after: was, upTo: answer.position });
+  }
+
+  // Tells every pane joined its roots changed, with the edits known since the log went back.
+  async #rootsTold(known: Changed[]): Promise<void> {
+    await Promise.all([...this.#panes].map(({ shown }) => shown.rootsChanged(known)));
   }
 
   // Tells each pane that joined saying a position before position, while the following did not know where the log
@@ -385,7 +411,7 @@ export function useGraphChangesFollowed<Changed>(followed: GraphChangesJoined<Ch
   const newest = useRef(shown);
   newest.current = shown;
   useEffect(() => {
-    const joining = followed.join({ changedAt: (changed, span) => newest.current.changedAt(changed, span), rootsChanged: () => newest.current.rootsChanged() });
+    const joining = followed.join({ changedAt: (changed, span) => newest.current.changedAt(changed, span), rootsChanged: (known) => newest.current.rootsChanged(known) });
     joined.current = joining;
     return () => {
       joining.leave();
