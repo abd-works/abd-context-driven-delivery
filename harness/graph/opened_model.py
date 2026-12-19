@@ -60,6 +60,13 @@ class LinesEdit:
     kind: EditKind | None = None
 
 
+class FileOfNoFidelity(LookupError):
+    """A file asked for as a practice's model that no fidelity of the practice declares, lists or was placed at."""
+
+    def __init__(self, file: str, practice: str) -> None:
+        super().__init__(f"FileOfNoFidelity: {file} is a file of no fidelity of the {practice} practice, so it holds no model of it to open")
+
+
 class OpenedModel(ABC, Generic[Model]):
     """*OpenedModel* is where one practice's model was opened in a session: the file, the session's practice that reads
     and writes it, and the session whose knowledge graph holds the model a view and an agent edit. It owns the writes of
@@ -111,10 +118,15 @@ class OpenedModel(ABC, Generic[Model]):
         """The fidelity of the session's practice that declares the file. A session that moved the practice's root
         (outputs.<practice>.root) puts the file under that root, so a fidelity whose files the session lists there
         declares it too. A file the session's knowledge graph read the model from is at the fidelity the graph placed
-        it at, wherever it lies."""
+        it at, wherever it lies. A file none of them declares, such as a robot brief asked for as a story map, is
+        refused by name (*FileOfNoFidelity*)."""
         # The graph's placement is worked out only when a fidelity's own declaration does not name the file first:
         # working it out reads every node of the practice.
-        return next(fidelity for fidelity in self._practice.fidelities if fidelity.declared.includes(self.file) or self._lists(fidelity) or fidelity.name == self._placed_at)
+        declaring = (fidelity for fidelity in self._practice.fidelities if fidelity.declared.includes(self.file) or self._lists(fidelity) or fidelity.name == self._placed_at)
+        found = next(declaring, None)
+        if found is None:
+            raise FileOfNoFidelity(self.file, self._practice.key)
+        return found
 
     @property
     def _placed_at(self) -> str:

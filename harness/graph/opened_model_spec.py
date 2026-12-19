@@ -13,7 +13,7 @@ from mamba import after, before, context, description, it
 import harness.graph.opened_model as opened_model_module
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.location import Location
-from harness.graph.opened_model import LinesEdit, OpenedModel
+from harness.graph.opened_model import FileOfNoFidelity, LinesEdit, OpenedModel
 from harness.graph.refused_writes_spec_support import NoFilesWait
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -221,3 +221,18 @@ with description("a model opened from one file in a session"):
 
         with it("should write nothing over the hand edit"):
             expect(self.path.read_text(encoding="utf-8")).to(equal("# First by hand\n"))
+
+
+with description("a model opened from a file no fidelity of its practice declares"):
+    with before.each:
+        session = SimpleNamespace(paths=SimpleNamespace(named_by_tools=lambda path: ".sessions/shop/robot-brief.md"))
+        practice = SimpleNamespace(key="notes", fidelities=[])
+        self.opened = OpenedNotes(Path("robot-brief.md"), session, practice)
+
+    with it("should refuse its fidelity by name, naming the file and the practice"):
+        try:
+            self.opened.fidelity
+            refused = None
+        except FileOfNoFidelity as met:
+            refused = str(met)
+        expect(refused).to(equal("FileOfNoFidelity: .sessions/shop/robot-brief.md is a file of no fidelity of the notes practice, so it holds no model of it to open"))

@@ -15,8 +15,10 @@ import { isPaneOfThisPage, type WindowSync } from '@cdd/harness/windows/window-s
 
 // The Story UI pane: the Story UI editor's own page, framed under the guidance panel and served by the page's server, so
 // its edits go through the same cdd server as every other pane. It is framed rather than drawn into the page because its
-// stylesheet and theme set the whole document's look. The page's own query goes with it: ?chat= names the chat whose
-// file viewer shows a story's acceptance tests, and ?project= the project whose story map it opens. Each failure the
+// stylesheet and theme set the whole document's look. The page's ?chat= and ?project= go with it: ?chat= names the chat
+// whose file viewer shows a story's acceptance tests, and ?project= the project whose story map it opens. The page's
+// ?file= stays behind: it names the file this page was opened on, such as a robot brief, which is no story map, and the
+// Story UI given none follows the story map of the session open in the project. Each failure the
 // Story UI meets it hands to this page's failures, which list it on the error icon with every other pane's; an edit it
 // could not save it hands over too (said), shown there and told to no chat. When the person dismisses one of those on the
 // error icon, the Story UI is told, and lets go of what the person typed in the edits it refused. It is told whether the
@@ -33,6 +35,16 @@ import { isPaneOfThisPage, type WindowSync } from '@cdd/harness/windows/window-s
 // page's window chose are chosen on this page too, as the Knowledge Graph follows them. The nodes a person opens and
 // closes in the Story UI are handed to its window, and those the windows synced with it open and close are handed down,
 // so the Story UI and the other panes open and close the same nodes, both ways, while neither is off.
+// The query the framed Story UI is opened with: the project and the chat of this page's own query, in that order, and
+// nothing else of it.
+function framedQuery(search: string): string {
+  const own = new URLSearchParams(search);
+  const framed = new URLSearchParams();
+  for (const name of ['project', 'chat']) if (own.has(name)) framed.set(name, own.get(name)!);
+  const query = framed.toString();
+  return query ? `?${query}` : '';
+}
+
 export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nodes }: { failures: Pick<GraphFailures, 'fail' | 'say' | 'onDismissed'>; scenariosShown: boolean; changes: GraphChangesJoined<ChangedNodeData>; look: Pick<PageLook, 'worn' | 'onChanged'>; sync: WindowSync; nodes: Pick<ChosenInPanes, 'chooseIn' | 'follow'> }) {
   const frame = useRef<HTMLIFrameElement>(null);
   // The failures the Story UI handed this page, whose dismissal it is told of.
@@ -96,7 +108,7 @@ export function StoryUiPane({ failures, scenariosShown, changes, look, sync, nod
           <WindowSyncBar sync={sync} pane={pane} />
         </span>
       </PaneSync>
-      <iframe ref={frame} className="story-ui-pane" title="Story UI" src={`${STORY_MAP_PAGE}/${window.location.search}`} />
+      <iframe ref={frame} className="story-ui-pane" title="Story UI" src={`${STORY_MAP_PAGE}/${framedQuery(window.location.search)}`} />
     </>
   );
 }

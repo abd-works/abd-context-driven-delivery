@@ -84,7 +84,7 @@ function shown(look: LookShown = new LookShown('light'), scenariosShown = true, 
   const openedTold = () => posted.mock.calls.map(([message]) => message as { cdd: string }).filter((message) => message.cdd === FRAMED_OPENED);
   const followedOpened = (change: SyncedOpened, window: string) => act(async () => void (await Promise.all(openedFollowers.map((follower) => follower(change, window)))));
   const toldOf = (cdd: string) => posted.mock.calls.map(([message]) => message as { cdd: string }).filter((message) => message.cdd === cdd);
-  return { ready, looksTold, said, nodes, chosenTold, selected, shared, openedTold, followedOpened, toldOf };
+  return { frame, ready, looksTold, said, nodes, chosenTold, selected, shared, openedTold, followedOpened, toldOf };
 }
 
 // The Story UI wears the guidance page's look, one look for the whole page (the person, 2026-12-18: "dark mode light
@@ -107,6 +107,17 @@ describe('the Story UI pane in the guidance page', () => {
 
 // Card 1a0d457442ba: the Story UI pane has the same Parent, Child and Off toggle as every other pane, and its window
 // drives or follows the others through the hub.
+describe('the Story UI pane in a guidance page opened on a file', () => {
+  it('should frame the Story UI with the project and chat of the page, never the file the page was opened on', () => {
+    window.history.replaceState(null, '', '?project=C%3A%5Cdev%5Cshop&file=.sessions%2Fshop%2Frobot-brief.md&chat=chat-1');
+    const { frame } = shown();
+    const query = new URL(frame.src, window.location.origin).searchParams;
+    window.history.replaceState(null, '', window.location.pathname);
+
+    expect([...query.entries()]).toEqual([['project', 'C:\\dev\\shop'], ['chat', 'chat-1']]);
+  });
+});
+
 describe('the Story UI pane synced with the other windows', () => {
   it('should show the sync toggle in its header', () => {
     shown();
